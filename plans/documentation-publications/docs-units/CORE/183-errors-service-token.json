@@ -1,0 +1,129 @@
+{
+  "batchId": "docs-core-errors-service-token",
+  "units": [
+    {
+      "unitKey": "error:apps/api/service-token/no-scope-for-audience",
+      "kind": "error",
+      "title": "No scope for audience",
+      "summary": "The API key has no scope for this audience.",
+      "fields": {
+        "code": "service-token/no-scope-for-audience",
+        "namespace": "service-token",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The API key has no scope for this audience.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`service-token/no-scope-for-audience` · HTTP 403\n\nThe API key has no scope for this audience."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "service-token/no-scope-for-audience"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/service-token/organization-mismatch",
+      "kind": "error",
+      "title": "Organization mismatch",
+      "summary": "The organization does not match the API key boundary.",
+      "fields": {
+        "code": "service-token/organization-mismatch",
+        "namespace": "service-token",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The organization does not match the API key boundary.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`service-token/organization-mismatch` · HTTP 403\n\nThe organization does not match the API key boundary."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "service-token/organization-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/service-token/organization-not-entitled",
+      "kind": "error",
+      "title": "Organization not entitled",
+      "summary": "The organization is not entitled to this app.",
+      "fields": {
+        "code": "service-token/organization-not-entitled",
+        "namespace": "service-token",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "The organization is not entitled to this app.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`service-token/organization-not-entitled` · HTTP 403\n\nThe organization is not entitled to this app."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "service-token/organization-not-entitled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/service-token/organization-required",
+      "kind": "error",
+      "title": "Organization required",
+      "summary": "An organization is required for this API key.",
+      "fields": {
+        "code": "service-token/organization-required",
+        "namespace": "service-token",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "An organization is required for this API key.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`service-token/organization-required` · HTTP 400\n\nAn organization is required for this API key."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/api-keys.ts",
+          "symbol": "service-token/organization-required"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

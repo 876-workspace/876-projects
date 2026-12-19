@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-core-errors-access-grant",
+  "units": [
+    {
+      "unitKey": "error:apps/api/access-grant/not-break-glass",
+      "kind": "error",
+      "title": "Not break glass",
+      "summary": "Only break-glass access needs to be acknowledged.",
+      "fields": {
+        "code": "access-grant/not-break-glass",
+        "namespace": "access-grant",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Only break-glass access needs to be acknowledged.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`access-grant/not-break-glass` · HTTP 409\n\nOnly break-glass access needs to be acknowledged."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/access-requests.ts",
+          "symbol": "access-grant/not-break-glass"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

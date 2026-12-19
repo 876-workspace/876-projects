@@ -1,0 +1,43 @@
+{
+  "batchId": "docs-work-api-sync-connections-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/sync-connections/setup",
+      "kind": "endpoint",
+      "title": "Run setup",
+      "summary": "Run setup through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/sync-connections/setup",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/sync-connections/setup\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/sync-connections/setup"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

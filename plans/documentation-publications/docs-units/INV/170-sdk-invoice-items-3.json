@@ -1,0 +1,437 @@
+{
+  "batchId": "docs-inv-sdk-invoice-items-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/items.updateVariant",
+      "kind": "sdk-method",
+      "title": "Update variant",
+      "summary": "Update variant with items.updateVariant in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.updateVariant",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemVariantUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.updateVariant(itemId: string, variantId: string, params: ItemVariantUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.updateVariant(itemId: string, variantId: string, params: ItemVariantUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `params` | `ItemVariantUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "updateVariant"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.adjustVariantStock",
+      "kind": "sdk-method",
+      "title": "Adjust variant stock",
+      "summary": "Adjust variant stock with items.adjustVariantStock in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.adjustVariantStock",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemStockAdjustmentParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.adjustVariantStock(itemId: string, variantId: string, params: ItemStockAdjustmentParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.adjustVariantStock(itemId: string, variantId: string, params: ItemStockAdjustmentParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `params` | `ItemStockAdjustmentParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "adjustVariantStock"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.listMedia",
+      "kind": "sdk-method",
+      "title": "List media",
+      "summary": "List media with items.listMedia in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.listMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.listMedia(itemId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.listMedia(itemId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "listMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.attachMedia",
+      "kind": "sdk-method",
+      "title": "Attach media",
+      "summary": "Attach media with items.attachMedia in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.attachMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "position",
+            "type": "number | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.attachMedia(itemId: string, fileId: string, position?: number | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.attachMedia(itemId: string, fileId: string, position?: number | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `fileId` | `string` | Yes |  |\n| `position` | `number \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "attachMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.reorderMedia",
+      "kind": "sdk-method",
+      "title": "Reorder media",
+      "summary": "Reorder media with items.reorderMedia in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.reorderMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "fileIds",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.reorderMedia(itemId: string, fileIds: string[]): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.reorderMedia(itemId: string, fileIds: string[]): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `fileIds` | `string[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "reorderMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.removeMedia",
+      "kind": "sdk-method",
+      "title": "Remove media",
+      "summary": "Remove media with items.removeMedia in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.removeMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.removeMedia(itemId: string, fileId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.removeMedia(itemId: string, fileId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `fileId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "removeMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.listVariantMedia",
+      "kind": "sdk-method",
+      "title": "List variant media",
+      "summary": "List variant media with items.listVariantMedia in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.listVariantMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "items.listVariantMedia(itemId: string, variantId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.listVariantMedia(itemId: string, variantId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "listVariantMedia"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/items.attachVariantMedia",
+      "kind": "sdk-method",
+      "title": "Attach variant media",
+      "summary": "Attach variant media with items.attachVariantMedia in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "items",
+        "qualifiedName": "items.attachVariantMedia",
+        "parameters": [
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "variantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "fileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "position",
+            "type": "number | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "items.attachVariantMedia(itemId: string, variantId: string, fileId: string, position?: number | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitems.attachVariantMedia(itemId: string, variantId: string, fileId: string, position?: number | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `itemId` | `string` | Yes |  |\n| `variantId` | `string` | Yes |  |\n| `fileId` | `string` | Yes |  |\n| `position` | `number \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/items.ts",
+          "symbol": "attachVariantMedia"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

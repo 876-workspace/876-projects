@@ -1,0 +1,331 @@
+{
+  "batchId": "docs-work-sdk-work-taskassignments",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/taskAssignments",
+      "kind": "sdk-resource",
+      "title": "Task assignments",
+      "summary": "The taskAssignments resource of the 876 Work SDK, with 5 methods.",
+      "fields": {
+        "name": "taskAssignments",
+        "package": "@876/work",
+        "methods": [
+          "taskAssignments.list",
+          "taskAssignments.create",
+          "taskAssignments.update",
+          "taskAssignments.respond",
+          "taskAssignments.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taskAssignments` is a resource of `@876/work`. Call its methods on the client as `client.taskAssignments.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taskAssignments.list`\n- `taskAssignments.create`\n- `taskAssignments.update`\n- `taskAssignments.respond`\n- `taskAssignments.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "taskAssignments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskAssignments.list",
+      "kind": "sdk-method",
+      "title": "List task assignments",
+      "summary": "List task assignments with taskAssignments.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskAssignments",
+        "qualifiedName": "taskAssignments.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskAssignments.list(organizationId: string, taskId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskAssignments.list(organizationId: string, taskId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `taskId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-assignments.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskAssignments.create",
+      "kind": "sdk-method",
+      "title": "Create a task assignment",
+      "summary": "Create a task assignment with taskAssignments.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskAssignments",
+        "qualifiedName": "taskAssignments.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskAssignments.create(organizationId: string, taskId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskAssignments.create(organizationId: string, taskId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `taskId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-assignments.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskAssignments.update",
+      "kind": "sdk-method",
+      "title": "Update a task assignment",
+      "summary": "Update a task assignment with taskAssignments.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskAssignments",
+        "qualifiedName": "taskAssignments.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskAssignments.update(organizationId: string, taskId: string, assignmentId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskAssignments.update(organizationId: string, taskId: string, assignmentId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `taskId` | `string` | Yes |  |\n| `assignmentId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-assignments.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskAssignments.respond",
+      "kind": "sdk-method",
+      "title": "Respond task assignments",
+      "summary": "Respond task assignments with taskAssignments.respond in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskAssignments",
+        "qualifiedName": "taskAssignments.respond",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskAssignments.respond(organizationId: string, taskId: string, assignmentId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskAssignments.respond(organizationId: string, taskId: string, assignmentId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `taskId` | `string` | Yes |  |\n| `assignmentId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-assignments.ts",
+          "symbol": "respond"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskAssignments.delete",
+      "kind": "sdk-method",
+      "title": "Delete a task assignment",
+      "summary": "Delete a task assignment with taskAssignments.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskAssignments",
+        "qualifiedName": "taskAssignments.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskAssignments.delete(organizationId: string, taskId: string, assignmentId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskAssignments.delete(organizationId: string, taskId: string, assignmentId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `taskId` | `string` | Yes |  |\n| `assignmentId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-assignments.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

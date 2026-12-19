@@ -1,0 +1,44 @@
+{
+  "batchId": "docs-core-api-workos-webhooks",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /webhooks/workos",
+      "kind": "endpoint",
+      "title": "Receive a WorkOS webhook event",
+      "summary": "Receives a WorkOS event authenticated by its `WorkOS-Signature` header.",
+      "fields": {
+        "method": "POST",
+        "path": "/webhooks/workos",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "workosWebhookEventSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "webhookProcessedSchema"
+          },
+          "403": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /webhooks/workos\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `workosWebhookEventSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `webhookProcessedSchema` | Event acknowledged. |\n| 403 |  | The request signature did not verify. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/workos-webhooks/workos-webhooks.routes.ts",
+          "symbol": "workos-webhooks-receive"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

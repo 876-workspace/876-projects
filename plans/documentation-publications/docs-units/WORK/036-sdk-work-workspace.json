@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-work-sdk-work-workspace",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/workspace",
+      "kind": "sdk-resource",
+      "title": "Workspace",
+      "summary": "The workspace resource of the 876 Work SDK, with 1 method.",
+      "fields": {
+        "name": "workspace",
+        "package": "@876/work",
+        "methods": [
+          "workspace.ensure"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`workspace` is a resource of `@876/work`. Call its methods on the client as `client.workspace.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `workspace.ensure`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/operator.ts",
+          "symbol": "workspace"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/workspace.ensure",
+      "kind": "sdk-method",
+      "title": "Ensure workspace",
+      "summary": "Ensure workspace with workspace.ensure in the 876 Work SDK.",
+      "fields": {
+        "resource": "workspace",
+        "qualifiedName": "workspace.ensure",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connection",
+            "type": "{ appId: string; scopes: readonly (\"work.tasks.read\" | \"work.tasks.write\" | \"work.reminders.read\" | \"work.reminders.write\" | \"work.calendars.read\" | \"work.calendars.write\" | \"work.events.read\" | \"work.events.write\" | \"work.alerts.read\" | \"work.alerts.write\" | \"work.my-work.read\" | \"work.resource-work.read\" | \"work.sync.read\" | \"work.sync.write\")[]; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "workspace.ensure(organizationId: string, connection?: { appId: string; scopes: readonly (\"work.tasks.read\" | \"work.tasks.write\" | \"work.reminders.read\" | \"work.reminders.write\" | \"work.calendars.read\" | \"work.calendars.write\" | \"work.events.read\" | \"work.events.write\" | \"work.alerts.read\" | \"work.alerts.write\" | \"work.my-work.read\" | \"work.resource-work.read\" | \"work.sync.read\" | \"work.sync.write\")[]; } | undefined): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkspace.ensure(organizationId: string, connection?: { appId: string; scopes: readonly (\"work.tasks.read\" | \"work.tasks.write\" | \"work.reminders.read\" | \"work.reminders.write\" | \"work.calendars.read\" | \"work.calendars.write\" | \"work.events.read\" | \"work.events.write\" | \"work.alerts.read\" | \"work.alerts.write\" | \"work.my-work.read\" | \"work.resource-work.read\" | \"work.sync.read\" | \"work.sync.write\")[]; } | undefined): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connection` | `{ appId: string; scopes: readonly (\"work.tasks.read\" \\| \"work.tasks.write\" \\| \"work.reminders.read\" \\| \"work.reminders.write\" \\| \"work.calendars.read\" \\| \"work.calendars.write\" \\| \"work.events.read\" \\| \"work.events.write\" \\| \"work.alerts.read\" \\| \"work.alerts.write\" \\| \"work.my-work.read\" \\| \"work.resource-work.read\" \\| \"work.sync.read\" \\| \"work.sync.write\")[]; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/workspace.ts",
+          "symbol": "ensure"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,331 @@
+{
+  "batchId": "docs-core-api-communications",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /communications/calls",
+      "kind": "endpoint",
+      "title": "List communications calls",
+      "summary": "Returns server-owned outbound voice call records.",
+      "fields": {
+        "method": "GET",
+        "path": "/communications/calls",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(communicationCallSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.communications.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /communications/calls\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.communications.read`.\n\nThe query is validated by `listCommunicationsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(communicationCallSchema)` | Calls returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/communications/communications.routes.ts",
+          "symbol": "communications-list_calls"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /communications/calls",
+      "kind": "endpoint",
+      "title": "Create outbound voice call",
+      "summary": "Places a call using a registered server-owned voice template.",
+      "fields": {
+        "method": "POST",
+        "path": "/communications/calls",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "createCallBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "communicationCallSchema"
+          },
+          "400": {},
+          "503": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.communications.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /communications/calls\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.communications.write`.\n\nThe request body is validated by `createCallBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `communicationCallSchema` | Call accepted. |\n| 400 |  | The template is unavailable or voice is off. |\n| 503 |  | Outbound voice is not configured. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/communications/communications.routes.ts",
+          "symbol": "communications-create_call"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /communications/calls/:call_id",
+      "kind": "endpoint",
+      "title": "Retrieve communications call",
+      "summary": "Returns an outbound voice call record.",
+      "fields": {
+        "method": "GET",
+        "path": "/communications/calls/:call_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "call_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "communicationCallSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.communications.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /communications/calls/:call_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.communications.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `call_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `communicationCallSchema` | Call returned. |\n| 404 |  | Call not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/communications/communications.routes.ts",
+          "symbol": "communications-retrieve_call"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /communications/messages",
+      "kind": "endpoint",
+      "title": "List communications messages",
+      "summary": "Returns server-owned message delivery records without full bodies.",
+      "fields": {
+        "method": "GET",
+        "path": "/communications/messages",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(communicationMessageSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.communications.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /communications/messages\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.communications.read`.\n\nThe query is validated by `listCommunicationsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(communicationMessageSchema)` | Messages returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/communications/communications.routes.ts",
+          "symbol": "communications-list_messages"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /communications/messages",
+      "kind": "endpoint",
+      "title": "Create transactional message",
+      "summary": "Sends a registered server-owned template over an enabled communications channel.",
+      "fields": {
+        "method": "POST",
+        "path": "/communications/messages",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "createMessageBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "communicationMessageSchema"
+          },
+          "400": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.communications.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /communications/messages\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.communications.write`.\n\nThe request body is validated by `createMessageBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `communicationMessageSchema` | Message accepted. |\n| 400 |  | The template is unavailable or the channel is off. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/communications/communications.routes.ts",
+          "symbol": "communications-create_message"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /communications/messages/:message_id",
+      "kind": "endpoint",
+      "title": "Retrieve communications message",
+      "summary": "Returns a message delivery record without its full body.",
+      "fields": {
+        "method": "GET",
+        "path": "/communications/messages/:message_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "message_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "communicationMessageSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.communications.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /communications/messages/:message_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.communications.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `message_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `communicationMessageSchema` | Message returned. |\n| 404 |  | Message not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/communications/communications.routes.ts",
+          "symbol": "communications-retrieve_message"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /communications/phone-lookups",
+      "kind": "endpoint",
+      "title": "Look up a phone number",
+      "summary": "Validates and formats a phone number through the configured provider, using the cost-control cache.",
+      "fields": {
+        "method": "POST",
+        "path": "/communications/phone-lookups",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "createPhoneLookupBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "phoneLookupSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.communications.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /communications/phone-lookups\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.communications.write`.\n\nThe request body is validated by `createPhoneLookupBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `phoneLookupSchema` | Lookup resolved. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/communications/communications.routes.ts",
+          "symbol": "communications-create_phone_lookup"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

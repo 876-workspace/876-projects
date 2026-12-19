@@ -1,0 +1,443 @@
+{
+  "batchId": "docs-core-api-auth-policies-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/DELETE /apps/:app_id/auth-policy",
+      "kind": "endpoint",
+      "title": "Reset an app's sign-in policy to its tier",
+      "summary": "Removes every override, so the app inherits its tier everywhere.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/apps/:app_id/auth-policy",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "authPolicyChangeSchema"
+          },
+          "404": {},
+          "422": {},
+          "428": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth-policies.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /apps/:app_id/auth-policy\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.auth-policies.write`.\n\nThe query is validated by `dryRunQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `authPolicyChangeSchema` | App follows its tier again, or the dry-run count. |\n| 404 |  | App not found. |\n| 422 |  |  |\n| 428 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth-policies/auth-policies.routes.ts",
+          "symbol": "auth-policies-reset_app"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/auth-policy",
+      "kind": "endpoint",
+      "title": "Retrieve an app's sign-in policy overrides",
+      "summary": "Returns the app's own overrides.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/auth-policy",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "authPolicySchema"
+          },
+          "404": {},
+          "422": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth-policies.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/auth-policy\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.auth-policies.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `authPolicySchema` | App overrides returned. |\n| 404 |  | App not found. |\n| 422 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth-policies/auth-policies.routes.ts",
+          "symbol": "auth-policies-retrieve_app"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /apps/:app_id/auth-policy",
+      "kind": "endpoint",
+      "title": "Update an app's sign-in policy overrides",
+      "summary": "Update an app's sign-in policy overrides through the Core API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/apps/:app_id/auth-policy",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateAppPolicyBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "authPolicyChangeSchema"
+          },
+          "404": {},
+          "422": {},
+          "428": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth-policies.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /apps/:app_id/auth-policy\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.auth-policies.write`.\n\nThe request body is validated by `updateAppPolicyBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `authPolicyChangeSchema` | App overrides changed, or the dry-run count. |\n| 404 |  | App not found. |\n| 422 |  |  |\n| 428 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth-policies/auth-policies.routes.ts",
+          "symbol": "auth-policies-update_app"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/auth-policy/effective",
+      "kind": "endpoint",
+      "title": "Retrieve an app's effective sign-in policy",
+      "summary": "The policy Core enforces for this app, each value with the level it comes from (`tier`, `app` or `organization`).",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/auth-policy/effective",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "effectiveAuthPolicySchema"
+          },
+          "404": {},
+          "422": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth-policies.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/auth-policy/effective\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.auth-policies.read`.\n\nThe query is validated by `effectivePolicyQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `effectiveAuthPolicySchema` | Effective policy returned. |\n| 404 |  | App or organization not found. |\n| 422 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth-policies/auth-policies.routes.ts",
+          "symbol": "auth-policies-retrieve_effective"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /apps/:app_id/security-tier",
+      "kind": "endpoint",
+      "title": "Change an app's security tier",
+      "summary": "Change an app's security tier through the Core API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/apps/:app_id/security-tier",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "setAppSecurityTierBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appSecurityTierChangeSchema"
+          },
+          "404": {},
+          "422": {},
+          "428": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth-policies.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /apps/:app_id/security-tier\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.auth-policies.write`.\n\nThe request body is validated by `setAppSecurityTierBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appSecurityTierChangeSchema` | Tier changed, or the dry-run count. |\n| 404 |  | App not found. |\n| 422 |  |  |\n| 428 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth-policies/auth-policies.routes.ts",
+          "symbol": "auth-policies-set_app_tier"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /auth-policies/providers",
+      "kind": "endpoint",
+      "title": "List sign-in provider configuration",
+      "summary": "Lists the enabled and configured states of sign-in providers.",
+      "fields": {
+        "method": "GET",
+        "path": "/auth-policies/providers",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(authProviderSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth-policies.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /auth-policies/providers\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.auth-policies.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(authProviderSchema)` | Provider configuration returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth-policies/auth-policies.routes.ts",
+          "symbol": "auth-policies-list_providers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /auth-policies/tiers/:tier",
+      "kind": "endpoint",
+      "title": "Retrieve a security tier policy",
+      "summary": "Returns the sign-in policy of one security tier (`standard`, `sensitive`, `critical`).",
+      "fields": {
+        "method": "GET",
+        "path": "/auth-policies/tiers/:tier",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "tier",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "authPolicySchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth-policies.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /auth-policies/tiers/:tier\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.auth-policies.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `tier` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `authPolicySchema` | Tier policy returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth-policies/auth-policies.routes.ts",
+          "symbol": "auth-policies-retrieve_tier"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /auth-policies/tiers/:tier",
+      "kind": "endpoint",
+      "title": "Update a security tier policy",
+      "summary": "Update a security tier policy through the Core API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/auth-policies/tiers/:tier",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "tier",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateTierPolicyBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "authPolicyChangeSchema"
+          },
+          "422": {},
+          "428": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth-policies.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /auth-policies/tiers/:tier\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.auth-policies.write`.\n\nThe request body is validated by `updateTierPolicyBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `tier` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `authPolicyChangeSchema` | Tier policy changed, or the dry-run count. |\n| 422 |  |  |\n| 428 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth-policies/auth-policies.routes.ts",
+          "symbol": "auth-policies-update_tier"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

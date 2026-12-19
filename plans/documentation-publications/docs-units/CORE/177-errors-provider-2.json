@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-core-errors-provider-2",
+  "units": [
+    {
+      "unitKey": "error:apps/api/provider/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "An unexpected provider error occurred.",
+      "fields": {
+        "code": "provider/internal-error",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unexpected provider error occurred."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/internal-error` · HTTP 500\n\nAn unexpected provider error occurred."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/invalid-client",
+      "kind": "error",
+      "title": "Invalid client",
+      "summary": "The OAuth client is invalid.",
+      "fields": {
+        "code": "provider/invalid-client",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The OAuth client is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/invalid-client` · HTTP 401\n\nThe OAuth client is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/invalid-client"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/invalid-client-secret",
+      "kind": "error",
+      "title": "Invalid client secret",
+      "summary": "The OAuth client secret is invalid.",
+      "fields": {
+        "code": "provider/invalid-client-secret",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The OAuth client secret is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/invalid-client-secret` · HTTP 401\n\nThe OAuth client secret is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/invalid-client-secret"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/invalid-code-challenge",
+      "kind": "error",
+      "title": "Invalid code challenge",
+      "summary": "A valid PKCE code challenge is required.",
+      "fields": {
+        "code": "provider/invalid-code-challenge",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "A valid PKCE code challenge is required.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/invalid-code-challenge` · HTTP 400\n\nA valid PKCE code challenge is required."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/invalid-code-challenge"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/invalid-code-verifier",
+      "kind": "error",
+      "title": "Invalid code verifier",
+      "summary": "The PKCE code verifier is invalid.",
+      "fields": {
+        "code": "provider/invalid-code-verifier",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The PKCE code verifier is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/invalid-code-verifier` · HTTP 400\n\nThe PKCE code verifier is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/invalid-code-verifier"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/invalid-redirect-uri",
+      "kind": "error",
+      "title": "Invalid redirect uri",
+      "summary": "The redirect URI is not registered for this app.",
+      "fields": {
+        "code": "provider/invalid-redirect-uri",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The redirect URI is not registered for this app.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/invalid-redirect-uri` · HTTP 400\n\nThe redirect URI is not registered for this app."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/invalid-redirect-uri"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/invalid-request",
+      "kind": "error",
+      "title": "Invalid request",
+      "summary": "The OAuth request is invalid.",
+      "fields": {
+        "code": "provider/invalid-request",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The OAuth request is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/invalid-request` · HTTP 400\n\nThe OAuth request is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/invalid-request"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/invalid-scope",
+      "kind": "error",
+      "title": "Invalid scope",
+      "summary": "The requested scope is not allowed for this app.",
+      "fields": {
+        "code": "provider/invalid-scope",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The requested scope is not allowed for this app.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/invalid-scope` · HTTP 400\n\nThe requested scope is not allowed for this app."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/invalid-scope"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,345 @@
+{
+  "batchId": "docs-inv-api-expense-categories",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/expense-categories",
+      "kind": "endpoint",
+      "title": "List expense categories",
+      "summary": "List expense categories through the Invoice app's expense-categories operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/expense-categories",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "expenses:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/expense-categories\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:read`.\n\nResource `expense-categories`, operation `list`, served by `billing`.\n\nPagination: cursor."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `status` | query |  | No |  |\n| `q` | query |  | No |  |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenseCategories.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expense-categories.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expense-categories.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expense-categories.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/expense-categories",
+      "kind": "endpoint",
+      "title": "Create an expense category",
+      "summary": "Create an expense category through the Invoice app's expense-categories operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/expense-categories",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "expenses:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/expense-categories\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:write`.\n\nResource `expense-categories`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenseCategories.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expense-categories.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expense-categories.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/expense-categories/:categoryId",
+      "kind": "endpoint",
+      "title": "Retrieve an expense category",
+      "summary": "Retrieve an expense category through the Invoice app's expense-categories operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/expense-categories/:categoryId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "expenses:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/expense-categories/:categoryId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:read`.\n\nResource `expense-categories`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `categoryId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenseCategories.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expense-categories.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expense-categories.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/expense-categories/:categoryId",
+      "kind": "endpoint",
+      "title": "Update an expense category",
+      "summary": "Update an expense category through the Invoice app's expense-categories operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/expense-categories/:categoryId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "expenses:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/expense-categories/:categoryId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:write`.\n\nResource `expense-categories`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `categoryId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenseCategories.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expense-categories.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expense-categories.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/expense-categories/:categoryId/activate",
+      "kind": "endpoint",
+      "title": "Run activate",
+      "summary": "Run activate through the Invoice app's expense-categories operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/expense-categories/:categoryId/activate",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "expenses:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/expense-categories/:categoryId/activate\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:write`.\n\nResource `expense-categories`, operation `activate`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `categoryId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenseCategories.activate`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expense-categories.activate"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expense-categories.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/expense-categories/:categoryId/deactivate",
+      "kind": "endpoint",
+      "title": "Run deactivate",
+      "summary": "Run deactivate through the Invoice app's expense-categories operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/expense-categories/:categoryId/deactivate",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "expenses:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/expense-categories/:categoryId/deactivate\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `expenses:write`.\n\nResource `expense-categories`, operation `deactivate`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `categoryId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `expenseCategories.deactivate`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "expense-categories.deactivate"
+        },
+        {
+          "path": "apps/billing-api/src/modules/expenses/expense-categories.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

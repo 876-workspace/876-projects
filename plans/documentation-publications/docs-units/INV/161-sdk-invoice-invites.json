@@ -1,0 +1,225 @@
+{
+  "batchId": "docs-inv-sdk-invoice-invites",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/invites",
+      "kind": "sdk-resource",
+      "title": "Invites",
+      "summary": "The invites resource of the 876 Invoice SDK, with 4 methods.",
+      "fields": {
+        "name": "invites",
+        "package": "@876/invoice",
+        "methods": [
+          "invites.list",
+          "invites.create",
+          "invites.revoke",
+          "invites.link"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`invites` is a resource of `@876/invoice`. Call its methods on the client as `client.invites.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `invites.list`\n- `invites.create`\n- `invites.revoke`\n- `invites.link`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "invites"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invites.list",
+      "kind": "sdk-method",
+      "title": "List invites",
+      "summary": "List invites with invites.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invites",
+        "qualifiedName": "invites.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Pick<ListParams, \"limit\" | \"cursor\" | \"beforeCursor\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invites.list(params?: Pick<ListParams, \"limit\" | \"cursor\" | \"beforeCursor\">, options?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvites.list(params?: Pick<ListParams, \"limit\" | \"cursor\" | \"beforeCursor\">, options?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Pick<ListParams, \"limit\" \\| \"cursor\" \\| \"beforeCursor\">` | No | `{}` |\n| `options` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invites.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invites.create",
+      "kind": "sdk-method",
+      "title": "Create an invite",
+      "summary": "Create an invite with invites.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invites",
+        "qualifiedName": "invites.create",
+        "parameters": [
+          {
+            "name": "input",
+            "type": "{ email: string; role: string; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invites.create(input: { email: string; role: string; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvites.create(input: { email: string; role: string; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `input` | `{ email: string; role: string; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invites.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invites.revoke",
+      "kind": "sdk-method",
+      "title": "Revoke invites",
+      "summary": "Revoke invites with invites.revoke in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invites",
+        "qualifiedName": "invites.revoke",
+        "parameters": [
+          {
+            "name": "inviteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invites.revoke(inviteId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvites.revoke(inviteId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `inviteId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invites.ts",
+          "symbol": "revoke"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invites.link",
+      "kind": "sdk-method",
+      "title": "Link invites",
+      "summary": "Link invites with invites.link in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invites",
+        "qualifiedName": "invites.link",
+        "parameters": [
+          {
+            "name": "inviteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invites.link(inviteId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvites.link(inviteId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `inviteId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invites.ts",
+          "symbol": "link"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

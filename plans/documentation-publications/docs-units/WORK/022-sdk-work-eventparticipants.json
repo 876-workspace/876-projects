@@ -1,0 +1,331 @@
+{
+  "batchId": "docs-work-sdk-work-eventparticipants",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/eventParticipants",
+      "kind": "sdk-resource",
+      "title": "Event participants",
+      "summary": "The eventParticipants resource of the 876 Work SDK, with 5 methods.",
+      "fields": {
+        "name": "eventParticipants",
+        "package": "@876/work",
+        "methods": [
+          "eventParticipants.list",
+          "eventParticipants.create",
+          "eventParticipants.update",
+          "eventParticipants.respond",
+          "eventParticipants.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`eventParticipants` is a resource of `@876/work`. Call its methods on the client as `client.eventParticipants.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `eventParticipants.list`\n- `eventParticipants.create`\n- `eventParticipants.update`\n- `eventParticipants.respond`\n- `eventParticipants.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "eventParticipants"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/eventParticipants.list",
+      "kind": "sdk-method",
+      "title": "List event participants",
+      "summary": "List event participants with eventParticipants.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "eventParticipants",
+        "qualifiedName": "eventParticipants.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "eventParticipants.list(organizationId: string, eventId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\neventParticipants.list(organizationId: string, eventId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `eventId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/event-participants.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/eventParticipants.create",
+      "kind": "sdk-method",
+      "title": "Create an event participant",
+      "summary": "Create an event participant with eventParticipants.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "eventParticipants",
+        "qualifiedName": "eventParticipants.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "eventParticipants.create(organizationId: string, eventId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\neventParticipants.create(organizationId: string, eventId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `eventId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/event-participants.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/eventParticipants.update",
+      "kind": "sdk-method",
+      "title": "Update an event participant",
+      "summary": "Update an event participant with eventParticipants.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "eventParticipants",
+        "qualifiedName": "eventParticipants.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "participantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "eventParticipants.update(organizationId: string, eventId: string, participantId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\neventParticipants.update(organizationId: string, eventId: string, participantId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `eventId` | `string` | Yes |  |\n| `participantId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/event-participants.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/eventParticipants.respond",
+      "kind": "sdk-method",
+      "title": "Respond event participants",
+      "summary": "Respond event participants with eventParticipants.respond in the 876 Work SDK.",
+      "fields": {
+        "resource": "eventParticipants",
+        "qualifiedName": "eventParticipants.respond",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "participantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "eventParticipants.respond(organizationId: string, eventId: string, participantId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\neventParticipants.respond(organizationId: string, eventId: string, participantId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `eventId` | `string` | Yes |  |\n| `participantId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/event-participants.ts",
+          "symbol": "respond"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/eventParticipants.delete",
+      "kind": "sdk-method",
+      "title": "Delete an event participant",
+      "summary": "Delete an event participant with eventParticipants.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "eventParticipants",
+        "qualifiedName": "eventParticipants.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "participantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "eventParticipants.delete(organizationId: string, eventId: string, participantId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\neventParticipants.delete(organizationId: string, eventId: string, participantId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `eventId` | `string` | Yes |  |\n| `participantId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/event-participants.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

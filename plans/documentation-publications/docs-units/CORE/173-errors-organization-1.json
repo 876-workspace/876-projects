@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-core-errors-organization-1",
+  "units": [
+    {
+      "unitKey": "error:apps/api/organization/duplicate-slug",
+      "kind": "error",
+      "title": "Duplicate slug",
+      "summary": "An organization with this slug already exists.",
+      "fields": {
+        "code": "organization/duplicate-slug",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An organization with this slug already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/duplicate-slug` · HTTP 409\n\nAn organization with this slug already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/duplicate-slug"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/duplicate-workos-id",
+      "kind": "error",
+      "title": "Duplicate workos ID",
+      "summary": "An organization with this WorkOS identifier already exists.",
+      "fields": {
+        "code": "organization/duplicate-workos-id",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An organization with this WorkOS identifier already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/duplicate-workos-id` · HTTP 409\n\nAn organization with this WorkOS identifier already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/duplicate-workos-id"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/has-members",
+      "kind": "error",
+      "title": "Has members",
+      "summary": "This organization still has active members.",
+      "fields": {
+        "code": "organization/has-members",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This organization still has active members.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/has-members` · HTTP 409\n\nThis organization still has active members."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/has-members"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "An unexpected error occurred while processing the organization.",
+      "fields": {
+        "code": "organization/internal-error",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unexpected error occurred while processing the organization."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/internal-error` · HTTP 500\n\nAn unexpected error occurred while processing the organization."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/invalid-support-address",
+      "kind": "error",
+      "title": "Invalid support address",
+      "summary": "The address shown to customers must be a saved address of this organization.",
+      "fields": {
+        "code": "organization/invalid-support-address",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The address shown to customers must be a saved address of this organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/invalid-support-address` · HTTP 422\n\nThe address shown to customers must be a saved address of this organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/invalid-support-address"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/legal-permission-required",
+      "kind": "error",
+      "title": "Legal permission required",
+      "summary": "You don't have permission to change your organization's legal and tax details.",
+      "fields": {
+        "code": "organization/legal-permission-required",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "You don't have permission to change your organization's legal and tax details.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/legal-permission-required` · HTTP 403\n\nYou don't have permission to change your organization's legal and tax details."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/legal-permission-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "No organization exists with the provided identifier.",
+      "fields": {
+        "code": "organization/not-found",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "No organization exists with the provided identifier.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/not-found` · HTTP 404\n\nNo organization exists with the provided identifier."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/organization/provider-conflict",
+      "kind": "error",
+      "title": "Provider conflict",
+      "summary": "The identity provider rejected this organization request.",
+      "fields": {
+        "code": "organization/provider-conflict",
+        "namespace": "organization",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The identity provider rejected this organization request.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`organization/provider-conflict` · HTTP 409\n\nThe identity provider rejected this organization request."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/organizations.ts",
+          "symbol": "organization/provider-conflict"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

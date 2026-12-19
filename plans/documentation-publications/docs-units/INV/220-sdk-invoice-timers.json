@@ -1,0 +1,186 @@
+{
+  "batchId": "docs-inv-sdk-invoice-timers",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/timers",
+      "kind": "sdk-resource",
+      "title": "Timers",
+      "summary": "The timers resource of the 876 Invoice SDK, with 4 methods.",
+      "fields": {
+        "name": "timers",
+        "package": "@876/invoice",
+        "methods": [
+          "timers.current",
+          "timers.start",
+          "timers.stop",
+          "timers.discard"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`timers` is a resource of `@876/invoice`. Call its methods on the client as `client.timers.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `timers.current`\n- `timers.start`\n- `timers.stop`\n- `timers.discard`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "timers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timers.current",
+      "kind": "sdk-method",
+      "title": "Current timers",
+      "summary": "Current timers with timers.current in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timers",
+        "qualifiedName": "timers.current",
+        "parameters": [],
+        "signature": "timers.current(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimers.current(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timers.ts",
+          "symbol": "current"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timers.start",
+      "kind": "sdk-method",
+      "title": "Start timers",
+      "summary": "Start timers with timers.start in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timers",
+        "qualifiedName": "timers.start",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TimerStartParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timers.start(params: TimerStartParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimers.start(params: TimerStartParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TimerStartParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timers.ts",
+          "symbol": "start"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timers.stop",
+      "kind": "sdk-method",
+      "title": "Stop timers",
+      "summary": "Stop timers with timers.stop in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timers",
+        "qualifiedName": "timers.stop",
+        "parameters": [],
+        "signature": "timers.stop(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimers.stop(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timers.ts",
+          "symbol": "stop"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timers.discard",
+      "kind": "sdk-method",
+      "title": "Discard timers",
+      "summary": "Discard timers with timers.discard in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timers",
+        "qualifiedName": "timers.discard",
+        "parameters": [],
+        "signature": "timers.discard(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimers.discard(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timers.ts",
+          "symbol": "discard"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

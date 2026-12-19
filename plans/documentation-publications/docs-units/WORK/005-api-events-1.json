@@ -1,0 +1,420 @@
+{
+  "batchId": "docs-work-api-events-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/events",
+      "kind": "endpoint",
+      "title": "List events",
+      "summary": "List events through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/events",
+        "auth": "A credential with the `work.events.read` scope for the organization; a signed-in member also needs `events.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.events.read",
+          "events.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/events\n```\n\nWho can call it: A credential with the `work.events.read` scope for the organization; a signed-in member also needs `events.view`.\n\nPermissions: `work.events.read`, `events.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/events"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/events",
+      "kind": "endpoint",
+      "title": "Create an event",
+      "summary": "Create an event through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/events",
+        "auth": "A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.create`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.events.write",
+          "events.create"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/events\n```\n\nWho can call it: A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.create`.\n\nPermissions: `work.events.write`, `events.create`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/events"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/DELETE /v1/organizations/:organizationId/events/:eventId",
+      "kind": "endpoint",
+      "title": "Delete an event",
+      "summary": "Delete an event through the Work API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/events/:eventId",
+        "auth": "A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.delete`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.events.write",
+          "events.delete"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/events/:eventId\n```\n\nWho can call it: A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.delete`.\n\nPermissions: `work.events.write`, `events.delete`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/events/:eventId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/events/:eventId",
+      "kind": "endpoint",
+      "title": "Retrieve an event",
+      "summary": "Retrieve an event through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/events/:eventId",
+        "auth": "A credential with the `work.events.read` scope for the organization; a signed-in member also needs `events.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.events.read",
+          "events.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/events/:eventId\n```\n\nWho can call it: A credential with the `work.events.read` scope for the organization; a signed-in member also needs `events.view`.\n\nPermissions: `work.events.read`, `events.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/events/:eventId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/PATCH /v1/organizations/:organizationId/events/:eventId",
+      "kind": "endpoint",
+      "title": "Update an event",
+      "summary": "Update an event through the Work API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/events/:eventId",
+        "auth": "A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.events.write",
+          "events.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/events/:eventId\n```\n\nWho can call it: A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.edit`.\n\nPermissions: `work.events.write`, `events.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/events/events.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/events/:eventId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/events/:eventId/participants",
+      "kind": "endpoint",
+      "title": "List participants",
+      "summary": "List participants through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/events/:eventId/participants",
+        "auth": "A credential with the `work.events.read` scope for the organization; a signed-in member also needs `events.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.events.read",
+          "events.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/events/:eventId/participants\n```\n\nWho can call it: A credential with the `work.events.read` scope for the organization; a signed-in member also needs `events.view`.\n\nPermissions: `work.events.read`, `events.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/events/:eventId/participants"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/events/:eventId/participants",
+      "kind": "endpoint",
+      "title": "Create a participant",
+      "summary": "Create a participant through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/events/:eventId/participants",
+        "auth": "A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.invite`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.events.write",
+          "events.invite"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/events/:eventId/participants\n```\n\nWho can call it: A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.invite`.\n\nPermissions: `work.events.write`, `events.invite`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/events/:eventId/participants"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/DELETE /v1/organizations/:organizationId/events/:eventId/participants/:participantId",
+      "kind": "endpoint",
+      "title": "Delete a participant",
+      "summary": "Delete a participant through the Work API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/events/:eventId/participants/:participantId",
+        "auth": "A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.invite`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.events.write",
+          "events.invite"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/events/:eventId/participants/:participantId\n```\n\nWho can call it: A credential with the `work.events.write` scope for the organization; a signed-in member also needs `events.invite`.\n\nPermissions: `work.events.write`, `events.invite`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n| `participantId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/event-participants/event-participants.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/events/:eventId/participants/:participantId"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,238 @@
+{
+  "batchId": "docs-inv-api-project-rates",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/projects/:projectId/rates",
+      "kind": "endpoint",
+      "title": "List rates",
+      "summary": "List rates through the Invoice app's project-rates operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/projects/:projectId/rates",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "projects.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/projects/:projectId/rates\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `projects.view`.\n\nResource `project-rates`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `projectRates.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "project-rates.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/projects/:projectId/rates",
+      "kind": "endpoint",
+      "title": "Create a rate",
+      "summary": "Create a rate through the Invoice app's project-rates operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/projects/:projectId/rates",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "projects.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/projects/:projectId/rates\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `projects.manage`.\n\nResource `project-rates`, operation `rates`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `projectId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `projectRates.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "project-rates.rates"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/projects/:projectId/rates/:childId",
+      "kind": "endpoint",
+      "title": "Delete a rate",
+      "summary": "Delete a rate through the Invoice app's project-rates operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/projects/:projectId/rates/:childId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "childId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "projects.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/projects/:projectId/rates/:childId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `projects.manage`.\n\nResource `project-rates`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `projectId` | path | `string` | Yes |  |\n| `childId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `projectRates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "project-rates.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/projects/:projectId/rates/:childId",
+      "kind": "endpoint",
+      "title": "Update a rate",
+      "summary": "Update a rate through the Invoice app's project-rates operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/projects/:projectId/rates/:childId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "childId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "projects.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/projects/:projectId/rates/:childId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `projects.manage`.\n\nResource `project-rates`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `projectId` | path | `string` | Yes |  |\n| `childId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `projectRates.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "project-rates.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/projects/projects.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

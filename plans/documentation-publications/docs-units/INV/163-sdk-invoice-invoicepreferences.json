@@ -1,0 +1,151 @@
+{
+  "batchId": "docs-inv-sdk-invoice-invoicepreferences",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/invoicePreferences",
+      "kind": "sdk-resource",
+      "title": "Invoice preferences",
+      "summary": "The invoicePreferences resource of the 876 Invoice SDK, with 3 methods.",
+      "fields": {
+        "name": "invoicePreferences",
+        "package": "@876/invoice",
+        "methods": [
+          "invoicePreferences.retrieve",
+          "invoicePreferences.update",
+          "invoicePreferences.assessLateFees"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`invoicePreferences` is a resource of `@876/invoice`. Call its methods on the client as `client.invoicePreferences.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `invoicePreferences.retrieve`\n- `invoicePreferences.update`\n- `invoicePreferences.assessLateFees`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "invoicePreferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoicePreferences.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an invoice preference",
+      "summary": "Retrieve an invoice preference with invoicePreferences.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoicePreferences",
+        "qualifiedName": "invoicePreferences.retrieve",
+        "parameters": [],
+        "signature": "invoicePreferences.retrieve(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoicePreferences.retrieve(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoice-preferences.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoicePreferences.update",
+      "kind": "sdk-method",
+      "title": "Update an invoice preference",
+      "summary": "Update an invoice preference with invoicePreferences.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoicePreferences",
+        "qualifiedName": "invoicePreferences.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "InvoicePreferenceUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "invoicePreferences.update(params: InvoicePreferenceUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoicePreferences.update(params: InvoicePreferenceUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `InvoicePreferenceUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoice-preferences.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/invoicePreferences.assessLateFees",
+      "kind": "sdk-method",
+      "title": "Assess late fees",
+      "summary": "Assess late fees with invoicePreferences.assessLateFees in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "invoicePreferences",
+        "qualifiedName": "invoicePreferences.assessLateFees",
+        "parameters": [],
+        "signature": "invoicePreferences.assessLateFees(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoicePreferences.assessLateFees(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/invoice-preferences.ts",
+          "symbol": "assessLateFees"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

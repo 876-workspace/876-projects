@@ -1,0 +1,438 @@
+{
+  "batchId": "docs-core-api-users-5",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/pin",
+      "kind": "endpoint",
+      "title": "Set or replace the account PIN",
+      "summary": "Sets the account PIN, replacing any existing one and clearing its lockout.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/pin",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "userPinSetBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('pin'), user_id: z.string(), scope: z.string(), is_set: z.boolean(), set_at: z.number().int"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.security.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/pin\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.security.write`.\n\nThe request body is validated by `userPinSetBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('pin'), user_id: z.string(), scope: z.string(), is_set: z.boolean(), set_at: z.number().int` | PIN set. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/pins.routes.ts",
+          "symbol": "users-set_user_pin"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/pin/verify",
+      "kind": "endpoint",
+      "title": "Verify the account PIN",
+      "summary": "Checks a PIN.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/pin/verify",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "userPinVerifyBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('pin_verification'), verified: z.boolean(), locked_until: z.number().int().nullable(), })"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.security.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/pin/verify\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.security.write`.\n\nThe request body is validated by `userPinVerifyBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('pin_verification'), verified: z.boolean(), locked_until: z.number().int().nullable(), })` | Verification result. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/pins.routes.ts",
+          "symbol": "users-verify_user_pin"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /users/:user_id/profile",
+      "kind": "endpoint",
+      "title": "Delete user profile",
+      "summary": "Deletes a user profile.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/users/:user_id/profile",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('consumer_profile'), id: z.string(), deleted: z.literal(true), })"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /users/:user_id/profile\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('consumer_profile'), id: z.string(), deleted: z.literal(true), })` | Deleted. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/profiles.routes.ts",
+          "symbol": "users-delete_user_profile"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/:user_id/profile",
+      "kind": "endpoint",
+      "title": "Retrieve user profile",
+      "summary": "Returns a user profile.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/:user_id/profile",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('consumer_profile'), id: z.string(), user_id: z.string(), email: z.string(), username: z.st"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/:user_id/profile\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('consumer_profile'), id: z.string(), user_id: z.string(), email: z.string(), username: z.st` | Profile. |\n| 404 |  | Not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/profiles.routes.ts",
+          "symbol": "users-retrieve_user_profile"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /users/:user_id/profile",
+      "kind": "endpoint",
+      "title": "Update user profile",
+      "summary": "Updates a user profile.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/users/:user_id/profile",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "consumerProfileUpdateBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('consumer_profile'), id: z.string(), user_id: z.string(), email: z.string(), username: z.st"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /users/:user_id/profile\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`.\n\nThe request body is validated by `consumerProfileUpdateBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('consumer_profile'), id: z.string(), user_id: z.string(), email: z.string(), username: z.st` | Updated. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/profiles.routes.ts",
+          "symbol": "users-update_user_profile"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/profile",
+      "kind": "endpoint",
+      "title": "Create user profile",
+      "summary": "Creates a consumer profile for a user.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/profile",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "consumerProfileUpdateBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "z.object({ object: z.literal('consumer_profile'), id: z.string(), user_id: z.string(), email: z.string(), username: z.st"
+          },
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/profile\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`.\n\nThe request body is validated by `consumerProfileUpdateBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `z.object({ object: z.literal('consumer_profile'), id: z.string(), user_id: z.string(), email: z.string(), username: z.st` | Created. |\n| 409 |  | Profile already exists. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/profiles.routes.ts",
+          "symbol": "users-create_user_profile"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /users/:user_id/purge",
+      "kind": "endpoint",
+      "title": "Purge user",
+      "summary": "Permanently removes a user.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/users/:user_id/purge",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('user'), id: z.string(), deleted: z.literal(true), })"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /users/:user_id/purge\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('user'), id: z.string(), deleted: z.literal(true), })` | Purged. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-purge_user"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/restore",
+      "kind": "endpoint",
+      "title": "Restore user",
+      "summary": "Restores a soft-deleted user: clears the tombstone and re-registers the Billing customer as active.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/restore",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "userSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/restore\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userSchema` | User restored. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-restore_user"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

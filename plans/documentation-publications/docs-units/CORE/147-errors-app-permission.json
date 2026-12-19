@@ -1,0 +1,67 @@
+{
+  "batchId": "docs-core-errors-app-permission",
+  "units": [
+    {
+      "unitKey": "error:apps/api/app-permission/duplicate",
+      "kind": "error",
+      "title": "Duplicate in app permission",
+      "summary": "This app permission is already registered.",
+      "fields": {
+        "code": "app-permission/duplicate",
+        "namespace": "app-permission",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This app permission is already registered.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-permission/duplicate` · HTTP 409\n\nThis app permission is already registered."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-permission/duplicate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app-permission/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "App permission not found.",
+      "fields": {
+        "code": "app-permission/not-found",
+        "namespace": "app-permission",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "App permission not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app-permission/not-found` · HTTP 404\n\nApp permission not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/app-access.ts",
+          "symbol": "app-permission/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

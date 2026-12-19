@@ -1,0 +1,243 @@
+{
+  "batchId": "docs-inv-sdk-invoice-projectmembers",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/projectMembers",
+      "kind": "sdk-resource",
+      "title": "Project members",
+      "summary": "The projectMembers resource of the 876 Invoice SDK, with 4 methods.",
+      "fields": {
+        "name": "projectMembers",
+        "package": "@876/invoice",
+        "methods": [
+          "projectMembers.list",
+          "projectMembers.create",
+          "projectMembers.update",
+          "projectMembers.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`projectMembers` is a resource of `@876/invoice`. Call its methods on the client as `client.projectMembers.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `projectMembers.list`\n- `projectMembers.create`\n- `projectMembers.update`\n- `projectMembers.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "projectMembers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projectMembers.list",
+      "kind": "sdk-method",
+      "title": "List project members",
+      "summary": "List project members with projectMembers.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projectMembers",
+        "qualifiedName": "projectMembers.list",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projectMembers.list(projectId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectMembers.list(projectId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/project-members.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projectMembers.create",
+      "kind": "sdk-method",
+      "title": "Create a project member",
+      "summary": "Create a project member with projectMembers.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projectMembers",
+        "qualifiedName": "projectMembers.create",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingProjectMemberCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projectMembers.create(projectId: string, params: BillingProjectMemberCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectMembers.create(projectId: string, params: BillingProjectMemberCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `params` | `BillingProjectMemberCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/project-members.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projectMembers.update",
+      "kind": "sdk-method",
+      "title": "Update a project member",
+      "summary": "Update a project member with projectMembers.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projectMembers",
+        "qualifiedName": "projectMembers.update",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "memberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingProjectMemberUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projectMembers.update(projectId: string, memberId: string, params: BillingProjectMemberUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectMembers.update(projectId: string, memberId: string, params: BillingProjectMemberUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `memberId` | `string` | Yes |  |\n| `params` | `BillingProjectMemberUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/project-members.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projectMembers.delete",
+      "kind": "sdk-method",
+      "title": "Delete a project member",
+      "summary": "Delete a project member with projectMembers.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projectMembers",
+        "qualifiedName": "projectMembers.delete",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "memberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projectMembers.delete(projectId: string, memberId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectMembers.delete(projectId: string, memberId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `memberId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/project-members.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

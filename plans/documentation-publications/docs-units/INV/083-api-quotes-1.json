@@ -1,0 +1,483 @@
+{
+  "batchId": "docs-inv-api-quotes-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/quotes",
+      "kind": "endpoint",
+      "title": "List quotes",
+      "summary": "List quotes through the Invoice app's quotes operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/quotes",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Searches number, customer.name."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "billingProjectId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales:read",
+          "billing.quotes.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/quotes\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:read`, `billing.quotes.read`.\n\nResource `quotes`, operation `list`, served by `billing`.\n\nPagination: bidirectional keyset."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query |  | No | Searches number, customer.name. |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n| `status` | query |  | No |  |\n| `billingProjectId` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationQuotes.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "quotes.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/quotes",
+      "kind": "endpoint",
+      "title": "Create a quote",
+      "summary": "Create a quote through the Invoice app's quotes operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/quotes",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.quotes.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/quotes\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.quotes.write`.\n\nResource `quotes`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationQuotes.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "quotes.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/quotes/:quoteId",
+      "kind": "endpoint",
+      "title": "Delete a quote",
+      "summary": "Delete a quote through the Invoice app's quotes operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/quotes/:quoteId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "quotes:delete"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/quotes/:quoteId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `quotes:delete`.\n\nResource `quotes`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `quotes.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "quotes.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/quotes/:quoteId",
+      "kind": "endpoint",
+      "title": "Retrieve a quote",
+      "summary": "Retrieve a quote through the Invoice app's quotes operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/quotes/:quoteId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "sales:read",
+          "billing.quotes.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/quotes/:quoteId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:read`, `billing.quotes.read`.\n\nResource `quotes`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationQuotes.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "quotes.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/quotes/:quoteId",
+      "kind": "endpoint",
+      "title": "Update a quote",
+      "summary": "Update a quote through the Invoice app's quotes operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/quotes/:quoteId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.quotes.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/quotes/:quoteId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.quotes.write`.\n\nResource `quotes`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationQuotes.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "quotes.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/quotes/:quoteId/accept",
+      "kind": "endpoint",
+      "title": "Run accept",
+      "summary": "Run accept through the Invoice app's quotes operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/quotes/:quoteId/accept",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/quotes/:quoteId/accept\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`.\n\nResource `quotes`, operation `accept`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `quotes.accept`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "quotes.accept"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/quotes/:quoteId/cancel",
+      "kind": "endpoint",
+      "title": "Run cancel",
+      "summary": "Run cancel through the Invoice app's quotes operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/quotes/:quoteId/cancel",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/quotes/:quoteId/cancel\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`.\n\nResource `quotes`, operation `cancel`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `quotes.cancel`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "quotes.cancel"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/documents.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/quotes/:quoteId/convert-to-invoice",
+      "kind": "endpoint",
+      "title": "Run convert to invoice",
+      "summary": "Run convert to invoice through the Invoice app's quotes operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/quotes/:quoteId/convert-to-invoice",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "sales:write",
+          "billing.quotes.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/quotes/:quoteId/convert-to-invoice\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `sales:write`, `billing.quotes.write`.\n\nResource `quotes`, operation `convertToInvoice`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationQuotes.convertToInvoice`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "quotes.convertToInvoice"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/quote-lifecycle.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/quote-lifecycle.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

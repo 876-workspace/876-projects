@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-core-sdk-account-appmemberships",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/appMemberships",
+      "kind": "sdk-resource",
+      "title": "App memberships",
+      "summary": "The appMemberships resource of the 876 Core account SDK, with 1 method.",
+      "fields": {
+        "name": "appMemberships",
+        "package": "@876/account",
+        "methods": [
+          "appMemberships.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`appMemberships` is a resource of `@876/account`. Call its methods on the client as `client.appMemberships.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `appMemberships.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "appMemberships"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/appMemberships.list",
+      "kind": "sdk-method",
+      "title": "List app memberships",
+      "summary": "List app memberships with appMemberships.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "appMemberships",
+        "qualifiedName": "appMemberships.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ organizationId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "appMemberships.list(params: { organizationId: string; }, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nappMemberships.list(params: { organizationId: string; }, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ organizationId: string; }` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/app-memberships.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

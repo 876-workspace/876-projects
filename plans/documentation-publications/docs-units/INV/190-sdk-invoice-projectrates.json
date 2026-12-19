@@ -1,0 +1,243 @@
+{
+  "batchId": "docs-inv-sdk-invoice-projectrates",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/projectRates",
+      "kind": "sdk-resource",
+      "title": "Project rates",
+      "summary": "The projectRates resource of the 876 Invoice SDK, with 4 methods.",
+      "fields": {
+        "name": "projectRates",
+        "package": "@876/invoice",
+        "methods": [
+          "projectRates.list",
+          "projectRates.create",
+          "projectRates.update",
+          "projectRates.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`projectRates` is a resource of `@876/invoice`. Call its methods on the client as `client.projectRates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `projectRates.list`\n- `projectRates.create`\n- `projectRates.update`\n- `projectRates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "projectRates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projectRates.list",
+      "kind": "sdk-method",
+      "title": "List project rates",
+      "summary": "List project rates with projectRates.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projectRates",
+        "qualifiedName": "projectRates.list",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projectRates.list(projectId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectRates.list(projectId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/project-rates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projectRates.create",
+      "kind": "sdk-method",
+      "title": "Create a project rate",
+      "summary": "Create a project rate with projectRates.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projectRates",
+        "qualifiedName": "projectRates.create",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ProjectRateCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projectRates.create(projectId: string, params: ProjectRateCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectRates.create(projectId: string, params: ProjectRateCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `params` | `ProjectRateCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/project-rates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projectRates.update",
+      "kind": "sdk-method",
+      "title": "Update a project rate",
+      "summary": "Update a project rate with projectRates.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projectRates",
+        "qualifiedName": "projectRates.update",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "rateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Partial<ProjectRateCreateParams>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projectRates.update(projectId: string, rateId: string, params: Partial<ProjectRateCreateParams>): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectRates.update(projectId: string, rateId: string, params: Partial<ProjectRateCreateParams>): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `rateId` | `string` | Yes |  |\n| `params` | `Partial<ProjectRateCreateParams>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/project-rates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/projectRates.delete",
+      "kind": "sdk-method",
+      "title": "Delete a project rate",
+      "summary": "Delete a project rate with projectRates.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "projectRates",
+        "qualifiedName": "projectRates.delete",
+        "parameters": [
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "rateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "projectRates.delete(projectId: string, rateId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojectRates.delete(projectId: string, rateId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `projectId` | `string` | Yes |  |\n| `rateId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/project-rates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

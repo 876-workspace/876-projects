@@ -1,0 +1,197 @@
+{
+  "batchId": "docs-inv-sdk-invoice-documenttemplateselections",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/documentTemplateSelections",
+      "kind": "sdk-resource",
+      "title": "Document template selections",
+      "summary": "The documentTemplateSelections resource of the 876 Invoice SDK, with 3 methods.",
+      "fields": {
+        "name": "documentTemplateSelections",
+        "package": "@876/invoice",
+        "methods": [
+          "documentTemplateSelections.retrieve",
+          "documentTemplateSelections.replace",
+          "documentTemplateSelections.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documentTemplateSelections` is a resource of `@876/invoice`. Call its methods on the client as `client.documentTemplateSelections.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documentTemplateSelections.retrieve`\n- `documentTemplateSelections.replace`\n- `documentTemplateSelections.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "documentTemplateSelections"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplateSelections.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a document template selection",
+      "summary": "Retrieve a document template selection with documentTemplateSelections.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplateSelections",
+        "qualifiedName": "documentTemplateSelections.retrieve",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "resourceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplateSelections.retrieve(documentType: string, resourceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplateSelections.retrieve(documentType: string, resourceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `string` | Yes |  |\n| `resourceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-template-selections.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplateSelections.replace",
+      "kind": "sdk-method",
+      "title": "Replace document template selections",
+      "summary": "Replace document template selections with documentTemplateSelections.replace in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplateSelections",
+        "qualifiedName": "documentTemplateSelections.replace",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "resourceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "templateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplateSelections.replace(documentType: string, resourceId: string, templateId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplateSelections.replace(documentType: string, resourceId: string, templateId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `string` | Yes |  |\n| `resourceId` | `string` | Yes |  |\n| `templateId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-template-selections.ts",
+          "symbol": "replace"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentTemplateSelections.delete",
+      "kind": "sdk-method",
+      "title": "Delete a document template selection",
+      "summary": "Delete a document template selection with documentTemplateSelections.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentTemplateSelections",
+        "qualifiedName": "documentTemplateSelections.delete",
+        "parameters": [
+          {
+            "name": "documentType",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "resourceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentTemplateSelections.delete(documentType: string, resourceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentTemplateSelections.delete(documentType: string, resourceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `documentType` | `string` | Yes |  |\n| `resourceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-template-selections.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

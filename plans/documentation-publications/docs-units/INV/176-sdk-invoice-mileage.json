@@ -1,0 +1,271 @@
+{
+  "batchId": "docs-inv-sdk-invoice-mileage",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/mileage",
+      "kind": "sdk-resource",
+      "title": "Mileage",
+      "summary": "The mileage resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "mileage",
+        "package": "@876/invoice",
+        "methods": [
+          "mileage.list",
+          "mileage.retrieve",
+          "mileage.create",
+          "mileage.update",
+          "mileage.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`mileage` is a resource of `@876/invoice`. Call its methods on the client as `client.mileage.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `mileage.list`\n- `mileage.retrieve`\n- `mileage.create`\n- `mileage.update`\n- `mileage.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "mileage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/mileage.list",
+      "kind": "sdk-method",
+      "title": "List mileage",
+      "summary": "List mileage with mileage.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "mileage",
+        "qualifiedName": "mileage.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "mileage.list(params?: ListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmileage.list(params?: ListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/mileage.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/mileage.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a mileage",
+      "summary": "Retrieve a mileage with mileage.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "mileage",
+        "qualifiedName": "mileage.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "mileage.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmileage.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/mileage.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/mileage.create",
+      "kind": "sdk-method",
+      "title": "Create a mileage",
+      "summary": "Create a mileage with mileage.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "mileage",
+        "qualifiedName": "mileage.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "MileageEntryCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "mileage.create(params: MileageEntryCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmileage.create(params: MileageEntryCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `MileageEntryCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/mileage.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/mileage.update",
+      "kind": "sdk-method",
+      "title": "Update a mileage",
+      "summary": "Update a mileage with mileage.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "mileage",
+        "qualifiedName": "mileage.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "MileageEntryUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "mileage.update(id: string, params: MileageEntryUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmileage.update(id: string, params: MileageEntryUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `MileageEntryUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/mileage.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/mileage.delete",
+      "kind": "sdk-method",
+      "title": "Delete a mileage",
+      "summary": "Delete a mileage with mileage.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "mileage",
+        "qualifiedName": "mileage.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "mileage.delete(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmileage.delete(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/mileage.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

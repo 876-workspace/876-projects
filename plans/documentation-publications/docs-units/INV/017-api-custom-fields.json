@@ -1,0 +1,303 @@
+{
+  "batchId": "docs-inv-api-custom-fields",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/custom-fields",
+      "kind": "endpoint",
+      "title": "List custom fields",
+      "summary": "List custom fields through the Invoice app's custom-fields operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/custom-fields",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "resource",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant', permission: 'sales:read' } as const"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/custom-fields\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant', permission: 'sales:read' } as const`.\n\nResource `custom-fields`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resource` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `customFields.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "custom-fields.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/custom-fields",
+      "kind": "endpoint",
+      "title": "Create a custom field",
+      "summary": "Create a custom field through the Invoice app's custom-fields operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/custom-fields",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant', permission: 'sales:write' } as const"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/custom-fields\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant', permission: 'sales:write' } as const`.\n\nResource `custom-fields`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `customFields.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "custom-fields.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/custom-fields/:customFieldId",
+      "kind": "endpoint",
+      "title": "Delete a custom field",
+      "summary": "Delete a custom field through the Invoice app's custom-fields operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/custom-fields/:customFieldId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customFieldId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant', permission: 'sales:write' } as const"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/custom-fields/:customFieldId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant', permission: 'sales:write' } as const`.\n\nResource `custom-fields`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customFieldId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `customFields.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "custom-fields.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/custom-fields/:customFieldId",
+      "kind": "endpoint",
+      "title": "Retrieve a custom field",
+      "summary": "Retrieve a custom field through the Invoice app's custom-fields operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/custom-fields/:customFieldId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customFieldId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant', permission: 'sales:read' } as const"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/custom-fields/:customFieldId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant', permission: 'sales:read' } as const`.\n\nResource `custom-fields`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customFieldId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `customFields.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "custom-fields.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/custom-fields/:customFieldId",
+      "kind": "endpoint",
+      "title": "Update a custom field",
+      "summary": "Update a custom field through the Invoice app's custom-fields operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/custom-fields/:customFieldId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "customFieldId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant', permission: 'sales:write' } as const"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/custom-fields/:customFieldId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant', permission: 'sales:write' } as const`.\n\nResource `custom-fields`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `customFieldId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `customFields.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "custom-fields.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/custom-fields/reorder",
+      "kind": "endpoint",
+      "title": "Run reorder",
+      "summary": "Run reorder through the Invoice app's custom-fields operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/custom-fields/reorder",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "{ kind: 'tenant', permission: 'sales:write' } as const"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/custom-fields/reorder\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `{ kind: 'tenant', permission: 'sales:write' } as const`.\n\nResource `custom-fields`, operation `reorder`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `customFields.reorder`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "custom-fields.reorder"
+        },
+        {
+          "path": "apps/billing-api/src/modules/custom-fields/custom-fields.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

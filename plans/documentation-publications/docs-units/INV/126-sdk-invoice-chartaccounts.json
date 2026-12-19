@@ -1,0 +1,162 @@
+{
+  "batchId": "docs-inv-sdk-invoice-chartaccounts",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/chartAccounts",
+      "kind": "sdk-resource",
+      "title": "Chart accounts",
+      "summary": "The chartAccounts resource of the 876 Invoice SDK, with 3 methods.",
+      "fields": {
+        "name": "chartAccounts",
+        "package": "@876/invoice",
+        "methods": [
+          "chartAccounts.list",
+          "chartAccounts.retrieve",
+          "chartAccounts.tree"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`chartAccounts` is a resource of `@876/invoice`. Call its methods on the client as `client.chartAccounts.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `chartAccounts.list`\n- `chartAccounts.retrieve`\n- `chartAccounts.tree`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "chartAccounts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/chartAccounts.list",
+      "kind": "sdk-method",
+      "title": "List chart accounts",
+      "summary": "List chart accounts with chartAccounts.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ChartAccountListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "chartAccounts.list(params?: ChartAccountListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.list(params?: ChartAccountListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ChartAccountListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/chart-accounts.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/chartAccounts.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a chart account",
+      "summary": "Retrieve a chart account with chartAccounts.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.retrieve",
+        "parameters": [
+          {
+            "name": "chartAccountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "chartAccounts.retrieve(chartAccountId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.retrieve(chartAccountId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `chartAccountId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/chart-accounts.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/chartAccounts.tree",
+      "kind": "sdk-method",
+      "title": "Tree chart accounts",
+      "summary": "Tree chart accounts with chartAccounts.tree in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.tree",
+        "parameters": [],
+        "signature": "chartAccounts.tree(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.tree(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/chart-accounts.ts",
+          "symbol": "tree"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

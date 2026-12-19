@@ -1,0 +1,364 @@
+{
+  "batchId": "docs-inv-sdk-invoice-emailconnections-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/emailConnections",
+      "kind": "sdk-resource",
+      "title": "Email connections",
+      "summary": "The emailConnections resource of the 876 Invoice SDK, with 13 methods.",
+      "fields": {
+        "name": "emailConnections",
+        "package": "@876/invoice",
+        "methods": [
+          "emailConnections.list",
+          "emailConnections.retrieve",
+          "emailConnections.authorize",
+          "emailConnections.update",
+          "emailConnections.test",
+          "emailConnections.disconnect",
+          "emailConnections.createRelay",
+          "emailConnections.createProviderAccount",
+          "emailConnections.updateProviderAccount",
+          "emailConnections.testProviderAccount",
+          "emailConnections.enableProviderAccount",
+          "emailConnections.disableProviderAccount",
+          "emailConnections.deleteProviderAccount"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`emailConnections` is a resource of `@876/invoice`. Call its methods on the client as `client.emailConnections.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `emailConnections.list`\n- `emailConnections.retrieve`\n- `emailConnections.authorize`\n- `emailConnections.update`\n- `emailConnections.test`\n- `emailConnections.disconnect`\n- `emailConnections.createRelay`\n- `emailConnections.createProviderAccount`\n- `emailConnections.updateProviderAccount`\n- `emailConnections.testProviderAccount`\n- `emailConnections.enableProviderAccount`\n- `emailConnections.disableProviderAccount`\n- `emailConnections.deleteProviderAccount`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "emailConnections"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.list",
+      "kind": "sdk-method",
+      "title": "List email connections",
+      "summary": "List email connections with emailConnections.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.list",
+        "parameters": [],
+        "signature": "emailConnections.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an email connection",
+      "summary": "Retrieve an email connection with emailConnections.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.retrieve",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.retrieve(connectionId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.retrieve(connectionId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `connectionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.authorize",
+      "kind": "sdk-method",
+      "title": "Authorize email connections",
+      "summary": "Authorize email connections with emailConnections.authorize in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.authorize",
+        "parameters": [
+          {
+            "name": "provider",
+            "type": "\"google\" | \"microsoft\"",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ connectionId?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "emailConnections.authorize(provider: \"google\" | \"microsoft\", params?: { connectionId?: string | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.authorize(provider: \"google\" | \"microsoft\", params?: { connectionId?: string | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `provider` | `\"google\" \\| \"microsoft\"` | Yes |  |\n| `params` | `{ connectionId?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "authorize"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.update",
+      "kind": "sdk-method",
+      "title": "Update an email connection",
+      "summary": "Update an email connection with emailConnections.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.update",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "UpdateEmailTransportConnectionInput",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.update(connectionId: string, params: UpdateEmailTransportConnectionInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.update(connectionId: string, params: UpdateEmailTransportConnectionInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `connectionId` | `string` | Yes |  |\n| `params` | `UpdateEmailTransportConnectionInput` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.test",
+      "kind": "sdk-method",
+      "title": "Test email connections",
+      "summary": "Test email connections with emailConnections.test in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.test",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.test(connectionId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.test(connectionId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `connectionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "test"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.disconnect",
+      "kind": "sdk-method",
+      "title": "Disconnect email connections",
+      "summary": "Disconnect email connections with emailConnections.disconnect in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.disconnect",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.disconnect(connectionId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.disconnect(connectionId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `connectionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "disconnect"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailConnections.createRelay",
+      "kind": "sdk-method",
+      "title": "Create relay",
+      "summary": "Create relay with emailConnections.createRelay in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailConnections",
+        "qualifiedName": "emailConnections.createRelay",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CreateSmtpRelayInput",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailConnections.createRelay(params: CreateSmtpRelayInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailConnections.createRelay(params: CreateSmtpRelayInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CreateSmtpRelayInput` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-connections.ts",
+          "symbol": "createRelay"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

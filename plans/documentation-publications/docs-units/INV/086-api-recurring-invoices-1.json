@@ -1,0 +1,486 @@
+{
+  "batchId": "docs-inv-api-recurring-invoices-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/recurring-invoices",
+      "kind": "endpoint",
+      "title": "List recurring invoices",
+      "summary": "List recurring invoices through the Invoice app's recurring-invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/recurring-invoices",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Searches profileName."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ending_before",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "recurring-invoices:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/recurring-invoices\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `recurring-invoices:read`, `billing.invoices.read`.\n\nResource `recurring-invoices`, operation `list`, served by `billing`.\n\nPagination: bidirectional keyset."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query |  | No | Searches profileName. |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n| `starting_after` | query |  | No |  |\n| `ending_before` | query |  | No |  |\n| `status` | query |  | No |  |\n| `customerId` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationRecurringInvoices.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "recurring-invoices.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/recurring-invoices",
+      "kind": "endpoint",
+      "title": "Create a recurring invoice",
+      "summary": "Create a recurring invoice through the Invoice app's recurring-invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/recurring-invoices",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "recurring-invoices:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/recurring-invoices\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `recurring-invoices:write`, `billing.invoices.write`.\n\nResource `recurring-invoices`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationRecurringInvoices.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "recurring-invoices.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/recurring-invoices/:recurringInvoiceId",
+      "kind": "endpoint",
+      "title": "Delete a recurring invoice",
+      "summary": "Delete a recurring invoice through the Invoice app's recurring-invoices operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/recurring-invoices/:recurringInvoiceId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "recurring-invoices:delete",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/recurring-invoices/:recurringInvoiceId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `recurring-invoices:delete`, `billing.invoices.write`.\n\nResource `recurring-invoices`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `recurringInvoiceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationRecurringInvoices.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "recurring-invoices.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/recurring-invoices/:recurringInvoiceId",
+      "kind": "endpoint",
+      "title": "Retrieve a recurring invoice",
+      "summary": "Retrieve a recurring invoice through the Invoice app's recurring-invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/recurring-invoices/:recurringInvoiceId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "recurring-invoices:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/recurring-invoices/:recurringInvoiceId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `recurring-invoices:read`, `billing.invoices.read`.\n\nResource `recurring-invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `recurringInvoiceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationRecurringInvoices.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "recurring-invoices.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/recurring-invoices/:recurringInvoiceId",
+      "kind": "endpoint",
+      "title": "Update a recurring invoice",
+      "summary": "Update a recurring invoice through the Invoice app's recurring-invoices operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/recurring-invoices/:recurringInvoiceId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "recurring-invoices:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/recurring-invoices/:recurringInvoiceId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `recurring-invoices:write`, `billing.invoices.write`.\n\nResource `recurring-invoices`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `recurringInvoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationRecurringInvoices.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "recurring-invoices.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/recurring-invoices/:recurringInvoiceId/invoices",
+      "kind": "endpoint",
+      "title": "List invoices",
+      "summary": "List invoices through the Invoice app's recurring-invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/recurring-invoices/:recurringInvoiceId/invoices",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "recurring-invoices:read",
+          "billing.invoices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/recurring-invoices/:recurringInvoiceId/invoices\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `recurring-invoices:read`, `billing.invoices.read`.\n\nResource `recurring-invoices`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `recurringInvoiceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationRecurringInvoices.listInvoices`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "recurring-invoices.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/recurring-invoices/:recurringInvoiceId/pause",
+      "kind": "endpoint",
+      "title": "Run pause",
+      "summary": "Run pause through the Invoice app's recurring-invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/recurring-invoices/:recurringInvoiceId/pause",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "recurring-invoices:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/recurring-invoices/:recurringInvoiceId/pause\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `recurring-invoices:write`, `billing.invoices.write`.\n\nResource `recurring-invoices`, operation `pause`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `recurringInvoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationRecurringInvoices.pause`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "recurring-invoices.pause"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/recurring-invoices/:recurringInvoiceId/resume",
+      "kind": "endpoint",
+      "title": "Run resume",
+      "summary": "Run resume through the Invoice app's recurring-invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/recurring-invoices/:recurringInvoiceId/resume",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "recurringInvoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "recurring-invoices:write",
+          "billing.invoices.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/recurring-invoices/:recurringInvoiceId/resume\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `recurring-invoices:write`, `billing.invoices.write`.\n\nResource `recurring-invoices`, operation `resume`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `recurringInvoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `integrationRecurringInvoices.resume`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "recurring-invoices.resume"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/documents/recurring-invoices.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

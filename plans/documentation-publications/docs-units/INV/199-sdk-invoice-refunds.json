@@ -1,0 +1,306 @@
+{
+  "batchId": "docs-inv-sdk-invoice-refunds",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/refunds",
+      "kind": "sdk-resource",
+      "title": "Refunds",
+      "summary": "The refunds resource of the 876 Invoice SDK, with 6 methods.",
+      "fields": {
+        "name": "refunds",
+        "package": "@876/invoice",
+        "methods": [
+          "refunds.list",
+          "refunds.counts",
+          "refunds.viewFields",
+          "refunds.exportCsv",
+          "refunds.retrieve",
+          "refunds.create"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`refunds` is a resource of `@876/invoice`. Call its methods on the client as `client.refunds.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `refunds.list`\n- `refunds.counts`\n- `refunds.viewFields`\n- `refunds.exportCsv`\n- `refunds.retrieve`\n- `refunds.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "refunds"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/refunds.list",
+      "kind": "sdk-method",
+      "title": "List refunds",
+      "summary": "List refunds with refunds.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.list",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "RefundListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "refunds.list(__0?: RefundListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.list(__0?: RefundListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `RefundListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/refunds.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/refunds.counts",
+      "kind": "sdk-method",
+      "title": "Counts refunds",
+      "summary": "Counts refunds with refunds.counts in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.counts",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "refunds.counts(__0?: any): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.counts(__0?: any): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `any` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/refunds.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/refunds.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with refunds.viewFields in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.viewFields",
+        "parameters": [],
+        "signature": "refunds.viewFields(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.viewFields(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/refunds.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/refunds.exportCsv",
+      "kind": "sdk-method",
+      "title": "Export CSV",
+      "summary": "Export CSV with refunds.exportCsv in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.exportCsv",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "refunds.exportCsv(__0?: any): Promise<ClientApiResult<Response>>",
+        "returns": {
+          "type": "ClientApiResult<Response>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.exportCsv(__0?: any): Promise<ClientApiResult<Response>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `any` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<Response>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/refunds.ts",
+          "symbol": "exportCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/refunds.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a refund",
+      "summary": "Retrieve a refund with refunds.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.retrieve",
+        "parameters": [
+          {
+            "name": "refundId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "refunds.retrieve(refundId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.retrieve(refundId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `refundId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/refunds.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/refunds.create",
+      "kind": "sdk-method",
+      "title": "Create a refund",
+      "summary": "Create a refund with refunds.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "refunds",
+        "qualifiedName": "refunds.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "RefundCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "{ idempotencyKey: string; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "refunds.create(params: RefundCreateParams, options?: { idempotencyKey: string; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrefunds.create(params: RefundCreateParams, options?: { idempotencyKey: string; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `RefundCreateParams` | Yes |  |\n| `options` | `{ idempotencyKey: string; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/refunds.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

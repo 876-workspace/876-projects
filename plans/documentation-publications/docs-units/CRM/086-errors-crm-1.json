@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-crm-errors-crm-1",
+  "units": [
+    {
+      "unitKey": "error:apps/crm-api/crm/action-not-approved",
+      "kind": "error",
+      "title": "Action not approved",
+      "summary": "Only an approved action that has not run yet can be executed; approve the action first.",
+      "fields": {
+        "code": "crm/action-not-approved",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Only an approved action that has not run yet can be executed; approve the action first.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/action-not-approved` · HTTP 409\n\nOnly an approved action that has not run yet can be executed; approve the action first."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/action-not-approved"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/action-not-found",
+      "kind": "error",
+      "title": "Action not found",
+      "summary": "Action not found.",
+      "fields": {
+        "code": "crm/action-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Action not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/action-not-found` · HTTP 404\n\nAction not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/action-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/action-not-pending",
+      "kind": "error",
+      "title": "Action not pending",
+      "summary": "This action has already been decided; propose a new action to try again.",
+      "fields": {
+        "code": "crm/action-not-pending",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This action has already been decided; propose a new action to try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/action-not-pending` · HTTP 409\n\nThis action has already been decided; propose a new action to try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/action-not-pending"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/action-self-approval",
+      "kind": "error",
+      "title": "Action self approval",
+      "summary": "An action must be approved by someone other than the person who requested it.",
+      "fields": {
+        "code": "crm/action-self-approval",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "An action must be approved by someone other than the person who requested it.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/action-self-approval` · HTTP 403\n\nAn action must be approved by someone other than the person who requested it."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/action-self-approval"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/assignee-not-in-team",
+      "kind": "error",
+      "title": "Assignee not in team",
+      "summary": "The assignee must be a member of the team the request moves to.",
+      "fields": {
+        "code": "crm/assignee-not-in-team",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The assignee must be a member of the team the request moves to.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/assignee-not-in-team` · HTTP 422\n\nThe assignee must be a member of the team the request moves to."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/assignee-not-in-team"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/canned-reply-not-found",
+      "kind": "error",
+      "title": "Canned reply not found",
+      "summary": "Canned reply not found.",
+      "fields": {
+        "code": "crm/canned-reply-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Canned reply not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/canned-reply-not-found` · HTTP 404\n\nCanned reply not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/canned-reply-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/category-in-use",
+      "kind": "error",
+      "title": "Category in use",
+      "summary": "Category is in use by a live request.",
+      "fields": {
+        "code": "crm/category-in-use",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Category is in use by a live request.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/category-in-use` · HTTP 409\n\nCategory is in use by a live request."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/category-in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/category-not-found",
+      "kind": "error",
+      "title": "Category not found",
+      "summary": "Request category not found.",
+      "fields": {
+        "code": "crm/category-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request category not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/category-not-found` · HTTP 404\n\nRequest category not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/category-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

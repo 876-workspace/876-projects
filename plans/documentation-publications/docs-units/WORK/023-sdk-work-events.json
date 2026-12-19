@@ -1,0 +1,307 @@
+{
+  "batchId": "docs-work-sdk-work-events",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/events",
+      "kind": "sdk-resource",
+      "title": "Events",
+      "summary": "The events resource of the 876 Work SDK, with 5 methods.",
+      "fields": {
+        "name": "events",
+        "package": "@876/work",
+        "methods": [
+          "events.list",
+          "events.retrieve",
+          "events.create",
+          "events.update",
+          "events.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`events` is a resource of `@876/work`. Call its methods on the client as `client.events.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `events.list`\n- `events.retrieve`\n- `events.create`\n- `events.update`\n- `events.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "events"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/events.list",
+      "kind": "sdk-method",
+      "title": "List events",
+      "summary": "List events with events.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "events",
+        "qualifiedName": "events.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkEventResourceListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "events.list(organizationId: string, filter?: WorkEventResourceListFilter): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nevents.list(organizationId: string, filter?: WorkEventResourceListFilter): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `filter` | `WorkEventResourceListFilter` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/events.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/events.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an event",
+      "summary": "Retrieve an event with events.retrieve in the 876 Work SDK.",
+      "fields": {
+        "resource": "events",
+        "qualifiedName": "events.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "events.retrieve(organizationId: string, eventId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nevents.retrieve(organizationId: string, eventId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `eventId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/events.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/events.create",
+      "kind": "sdk-method",
+      "title": "Create an event",
+      "summary": "Create an event with events.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "events",
+        "qualifiedName": "events.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "events.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nevents.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/events.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/events.update",
+      "kind": "sdk-method",
+      "title": "Update an event",
+      "summary": "Update an event with events.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "events",
+        "qualifiedName": "events.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "events.update(organizationId: string, eventId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nevents.update(organizationId: string, eventId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `eventId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/events.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/events.delete",
+      "kind": "sdk-method",
+      "title": "Delete an event",
+      "summary": "Delete an event with events.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "events",
+        "qualifiedName": "events.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "eventId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "deletedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "events.delete(organizationId: string, eventId: string, deletedBy: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nevents.delete(organizationId: string, eventId: string, deletedBy: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `eventId` | `string` | Yes |  |\n| `deletedBy` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/events.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

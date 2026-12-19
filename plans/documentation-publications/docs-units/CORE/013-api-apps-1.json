@@ -1,0 +1,425 @@
+{
+  "batchId": "docs-core-api-apps-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /apps",
+      "kind": "endpoint",
+      "title": "List apps",
+      "summary": "Returns a paginated list of apps.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(appSchema)"
+          },
+          "400": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.apps.read`.\n\nThe query is validated by `listAppsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(appSchema)` | Apps returned. |\n| 400 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-list_apps"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /apps",
+      "kind": "endpoint",
+      "title": "Create an app",
+      "summary": "Registers a new application.",
+      "fields": {
+        "method": "POST",
+        "path": "/apps",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "createAppBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "appCreatedSchema"
+          },
+          "400": {},
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /apps\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.write`.\n\nThe request body is validated by `createAppBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `appCreatedSchema` | App created. |\n| 400 |  |  |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-create_app_endpoint"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /apps/:app_id",
+      "kind": "endpoint",
+      "title": "Delete an app",
+      "summary": "Deletes a registered app not defined in code.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/apps/:app_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appDeleteSchema"
+          },
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /apps/:app_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appDeleteSchema` | App deleted. |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-delete_app"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id",
+      "kind": "endpoint",
+      "title": "Retrieve an app",
+      "summary": "Returns a single registered app by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.apps.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appSchema` | App returned. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-retrieve_app"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /apps/:app_id",
+      "kind": "endpoint",
+      "title": "Update an app",
+      "summary": "Updates a registered app.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/apps/:app_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "updateAppBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "appSchema"
+          },
+          "400": {},
+          "403": {},
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /apps/:app_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.write`.\n\nThe request body is validated by `updateAppBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appSchema` | App updated. |\n| 400 |  |  |\n| 403 |  | OAuth configuration is editable only for operator-managed external apps. |\n| 404 |  |  |\n| 409 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-update_app"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/features",
+      "kind": "endpoint",
+      "title": "List features for an app",
+      "summary": "Returns a paginated list of feature flags assigned to this app.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/features",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(z.object({}))"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/features\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.read`.\n\nThe query is validated by `listAppFeaturesQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(z.object({}))` | Features returned. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-list_app_features"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/features/export-rows",
+      "kind": "endpoint",
+      "title": "List rows for a feature flag export",
+      "summary": "List rows for a feature flag export through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/features/export-rows",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(z.object({}))"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/features/export-rows\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.read`.\n\nThe query is validated by `listAppFeaturesQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(z.object({}))` | Feature flags in this export. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-export_feature_view_rows"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /apps/:app_id/features/view-counts",
+      "kind": "endpoint",
+      "title": "Count feature flags by view",
+      "summary": "Count feature flags by view through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/apps/:app_id/features/view-counts",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.apps.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /apps/:app_id/features/view-counts\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.apps.read`.\n\nThe query is validated by `appFeatureViewCountsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Counts for this app. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/apps/apps.routes.ts",
+          "symbol": "apps-count_feature_views"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

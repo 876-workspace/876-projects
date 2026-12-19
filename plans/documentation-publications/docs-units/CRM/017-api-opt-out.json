@@ -1,0 +1,30 @@
+{
+  "batchId": "docs-crm-api-opt-out",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/opt-out",
+      "kind": "endpoint",
+      "title": "Run opt out",
+      "summary": "Run opt out through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/opt-out",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/opt-out\n```\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/communication-preferences/communication-preferences.routes.ts",
+          "symbol": "POST /v1/opt-out"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

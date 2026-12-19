@@ -1,0 +1,260 @@
+{
+  "batchId": "docs-inv-sdk-invoice-exchangerates",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/exchangeRates",
+      "kind": "sdk-resource",
+      "title": "Exchange rates",
+      "summary": "The exchangeRates resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "exchangeRates",
+        "package": "@876/invoice",
+        "methods": [
+          "exchangeRates.list",
+          "exchangeRates.lookup",
+          "exchangeRates.create",
+          "exchangeRates.update",
+          "exchangeRates.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`exchangeRates` is a resource of `@876/invoice`. Call its methods on the client as `client.exchangeRates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `exchangeRates.list`\n- `exchangeRates.lookup`\n- `exchangeRates.create`\n- `exchangeRates.update`\n- `exchangeRates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "exchangeRates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/exchangeRates.list",
+      "kind": "sdk-method",
+      "title": "List exchange rates",
+      "summary": "List exchange rates with exchangeRates.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "exchangeRates",
+        "qualifiedName": "exchangeRates.list",
+        "parameters": [],
+        "signature": "exchangeRates.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexchangeRates.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/exchange-rates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/exchangeRates.lookup",
+      "kind": "sdk-method",
+      "title": "Lookup exchange rates",
+      "summary": "Lookup exchange rates with exchangeRates.lookup in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "exchangeRates",
+        "qualifiedName": "exchangeRates.lookup",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "ExchangeRateLookupParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "signal",
+            "type": "AbortSignal | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "exchangeRates.lookup(__0: ExchangeRateLookupParams, signal?: AbortSignal | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexchangeRates.lookup(__0: ExchangeRateLookupParams, signal?: AbortSignal | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `ExchangeRateLookupParams` | Yes |  |\n| `signal` | `AbortSignal \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/exchange-rates.ts",
+          "symbol": "lookup"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/exchangeRates.create",
+      "kind": "sdk-method",
+      "title": "Create an exchange rate",
+      "summary": "Create an exchange rate with exchangeRates.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "exchangeRates",
+        "qualifiedName": "exchangeRates.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ManualExchangeRateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exchangeRates.create(params: ManualExchangeRateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexchangeRates.create(params: ManualExchangeRateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ManualExchangeRateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/exchange-rates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/exchangeRates.update",
+      "kind": "sdk-method",
+      "title": "Update an exchange rate",
+      "summary": "Update an exchange rate with exchangeRates.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "exchangeRates",
+        "qualifiedName": "exchangeRates.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ManualExchangeRateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exchangeRates.update(params: ManualExchangeRateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexchangeRates.update(params: ManualExchangeRateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ManualExchangeRateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/exchange-rates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/exchangeRates.delete",
+      "kind": "sdk-method",
+      "title": "Delete an exchange rate",
+      "summary": "Delete an exchange rate with exchangeRates.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "exchangeRates",
+        "qualifiedName": "exchangeRates.delete",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "ExchangeRateKey",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exchangeRates.delete(__0: ExchangeRateKey): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexchangeRates.delete(__0: ExchangeRateKey): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `ExchangeRateKey` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/exchange-rates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

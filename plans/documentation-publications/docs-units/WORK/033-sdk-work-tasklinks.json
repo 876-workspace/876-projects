@@ -1,0 +1,203 @@
+{
+  "batchId": "docs-work-sdk-work-tasklinks",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/taskLinks",
+      "kind": "sdk-resource",
+      "title": "Task links",
+      "summary": "The taskLinks resource of the 876 Work SDK, with 3 methods.",
+      "fields": {
+        "name": "taskLinks",
+        "package": "@876/work",
+        "methods": [
+          "taskLinks.list",
+          "taskLinks.create",
+          "taskLinks.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taskLinks` is a resource of `@876/work`. Call its methods on the client as `client.taskLinks.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taskLinks.list`\n- `taskLinks.create`\n- `taskLinks.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "taskLinks"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskLinks.list",
+      "kind": "sdk-method",
+      "title": "List task links",
+      "summary": "List task links with taskLinks.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskLinks",
+        "qualifiedName": "taskLinks.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskLinks.list(organizationId: string, taskId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLinks.list(organizationId: string, taskId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `taskId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-links.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskLinks.create",
+      "kind": "sdk-method",
+      "title": "Create a task link",
+      "summary": "Create a task link with taskLinks.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskLinks",
+        "qualifiedName": "taskLinks.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskLinks.create(organizationId: string, taskId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLinks.create(organizationId: string, taskId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `taskId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-links.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/taskLinks.delete",
+      "kind": "sdk-method",
+      "title": "Delete a task link",
+      "summary": "Delete a task link with taskLinks.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "taskLinks",
+        "qualifiedName": "taskLinks.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "taskId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "linkId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taskLinks.delete(organizationId: string, taskId: string, linkId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaskLinks.delete(organizationId: string, taskId: string, linkId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `taskId` | `string` | Yes |  |\n| `linkId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/task-links.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

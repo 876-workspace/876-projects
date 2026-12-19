@@ -1,0 +1,54 @@
+{
+  "batchId": "docs-inv-api-chart-accounts-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/chart-accounts/tree",
+      "kind": "endpoint",
+      "title": "List tree",
+      "summary": "List tree through the Invoice app's chart-accounts operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/chart-accounts/tree",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "accounting:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/chart-accounts/tree\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `accounting:read`.\n\nResource `chart-accounts`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `chartAccounts.tree`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "chart-accounts.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/accounting/accounts/chart-accounts.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

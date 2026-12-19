@@ -1,0 +1,271 @@
+{
+  "batchId": "docs-inv-sdk-invoice-timeentries",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/timeEntries",
+      "kind": "sdk-resource",
+      "title": "Time entries",
+      "summary": "The timeEntries resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "timeEntries",
+        "package": "@876/invoice",
+        "methods": [
+          "timeEntries.list",
+          "timeEntries.retrieve",
+          "timeEntries.create",
+          "timeEntries.update",
+          "timeEntries.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`timeEntries` is a resource of `@876/invoice`. Call its methods on the client as `client.timeEntries.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `timeEntries.list`\n- `timeEntries.retrieve`\n- `timeEntries.create`\n- `timeEntries.update`\n- `timeEntries.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "timeEntries"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeEntries.list",
+      "kind": "sdk-method",
+      "title": "List time entries",
+      "summary": "List time entries with timeEntries.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "timeEntries.list(params?: any): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.list(params?: any): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-entries.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeEntries.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a time entry",
+      "summary": "Retrieve a time entry with timeEntries.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.retrieve",
+        "parameters": [
+          {
+            "name": "timeEntryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timeEntries.retrieve(timeEntryId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.retrieve(timeEntryId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `timeEntryId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-entries.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeEntries.create",
+      "kind": "sdk-method",
+      "title": "Create a time entry",
+      "summary": "Create a time entry with timeEntries.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TimeEntryCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timeEntries.create(params: TimeEntryCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.create(params: TimeEntryCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TimeEntryCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-entries.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeEntries.update",
+      "kind": "sdk-method",
+      "title": "Update a time entry",
+      "summary": "Update a time entry with timeEntries.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.update",
+        "parameters": [
+          {
+            "name": "timeEntryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TimeEntryUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timeEntries.update(timeEntryId: string, params: TimeEntryUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.update(timeEntryId: string, params: TimeEntryUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `timeEntryId` | `string` | Yes |  |\n| `params` | `TimeEntryUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-entries.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timeEntries.delete",
+      "kind": "sdk-method",
+      "title": "Delete a time entry",
+      "summary": "Delete a time entry with timeEntries.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.delete",
+        "parameters": [
+          {
+            "name": "timeEntryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timeEntries.delete(timeEntryId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.delete(timeEntryId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `timeEntryId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-entries.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

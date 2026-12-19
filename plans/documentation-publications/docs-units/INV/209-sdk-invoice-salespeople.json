@@ -1,0 +1,271 @@
+{
+  "batchId": "docs-inv-sdk-invoice-salespeople",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/salespeople",
+      "kind": "sdk-resource",
+      "title": "Salespeople",
+      "summary": "The salespeople resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "salespeople",
+        "package": "@876/invoice",
+        "methods": [
+          "salespeople.list",
+          "salespeople.retrieve",
+          "salespeople.create",
+          "salespeople.update",
+          "salespeople.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`salespeople` is a resource of `@876/invoice`. Call its methods on the client as `client.salespeople.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `salespeople.list`\n- `salespeople.retrieve`\n- `salespeople.create`\n- `salespeople.update`\n- `salespeople.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "salespeople"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salespeople.list",
+      "kind": "sdk-method",
+      "title": "List salespeople",
+      "summary": "List salespeople with salespeople.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salespeople",
+        "qualifiedName": "salespeople.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "SalespersonListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "salespeople.list(params?: SalespersonListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalespeople.list(params?: SalespersonListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `SalespersonListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/salespeople.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salespeople.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a salespeople",
+      "summary": "Retrieve a salespeople with salespeople.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salespeople",
+        "qualifiedName": "salespeople.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "salespeople.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalespeople.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/salespeople.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salespeople.create",
+      "kind": "sdk-method",
+      "title": "Create a salespeople",
+      "summary": "Create a salespeople with salespeople.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salespeople",
+        "qualifiedName": "salespeople.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "SalespersonCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "salespeople.create(params: SalespersonCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalespeople.create(params: SalespersonCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `SalespersonCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/salespeople.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salespeople.update",
+      "kind": "sdk-method",
+      "title": "Update a salespeople",
+      "summary": "Update a salespeople with salespeople.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salespeople",
+        "qualifiedName": "salespeople.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "SalespersonUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "salespeople.update(id: string, params: SalespersonUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalespeople.update(id: string, params: SalespersonUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `SalespersonUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/salespeople.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/salespeople.delete",
+      "kind": "sdk-method",
+      "title": "Delete a salespeople",
+      "summary": "Delete a salespeople with salespeople.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "salespeople",
+        "qualifiedName": "salespeople.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "salespeople.delete(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalespeople.delete(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/salespeople.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

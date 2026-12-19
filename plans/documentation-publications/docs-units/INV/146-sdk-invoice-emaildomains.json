@@ -1,0 +1,254 @@
+{
+  "batchId": "docs-inv-sdk-invoice-emaildomains",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/emailDomains",
+      "kind": "sdk-resource",
+      "title": "Email domains",
+      "summary": "The emailDomains resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "emailDomains",
+        "package": "@876/invoice",
+        "methods": [
+          "emailDomains.list",
+          "emailDomains.retrieve",
+          "emailDomains.create",
+          "emailDomains.verify",
+          "emailDomains.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`emailDomains` is a resource of `@876/invoice`. Call its methods on the client as `client.emailDomains.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `emailDomains.list`\n- `emailDomains.retrieve`\n- `emailDomains.create`\n- `emailDomains.verify`\n- `emailDomains.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "emailDomains"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailDomains.list",
+      "kind": "sdk-method",
+      "title": "List email domains",
+      "summary": "List email domains with emailDomains.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailDomains",
+        "qualifiedName": "emailDomains.list",
+        "parameters": [],
+        "signature": "emailDomains.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailDomains.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-domains.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailDomains.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an email domain",
+      "summary": "Retrieve an email domain with emailDomains.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailDomains",
+        "qualifiedName": "emailDomains.retrieve",
+        "parameters": [
+          {
+            "name": "domainId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailDomains.retrieve(domainId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailDomains.retrieve(domainId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `domainId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-domains.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailDomains.create",
+      "kind": "sdk-method",
+      "title": "Create an email domain",
+      "summary": "Create an email domain with emailDomains.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailDomains",
+        "qualifiedName": "emailDomains.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ name: string; providerAccountId?: string | undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailDomains.create(params: { name: string; providerAccountId?: string | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailDomains.create(params: { name: string; providerAccountId?: string | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ name: string; providerAccountId?: string \\| undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-domains.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailDomains.verify",
+      "kind": "sdk-method",
+      "title": "Verify email domains",
+      "summary": "Verify email domains with emailDomains.verify in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailDomains",
+        "qualifiedName": "emailDomains.verify",
+        "parameters": [
+          {
+            "name": "domainId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailDomains.verify(domainId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailDomains.verify(domainId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `domainId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-domains.ts",
+          "symbol": "verify"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailDomains.delete",
+      "kind": "sdk-method",
+      "title": "Delete an email domain",
+      "summary": "Delete an email domain with emailDomains.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailDomains",
+        "qualifiedName": "emailDomains.delete",
+        "parameters": [
+          {
+            "name": "domainId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailDomains.delete(domainId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailDomains.delete(domainId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `domainId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-domains.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

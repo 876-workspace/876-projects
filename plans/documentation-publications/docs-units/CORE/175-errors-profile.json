@@ -1,0 +1,67 @@
+{
+  "batchId": "docs-core-errors-profile",
+  "units": [
+    {
+      "unitKey": "error:apps/api/profile/already-exists",
+      "kind": "error",
+      "title": "Already exists",
+      "summary": "A profile already exists for this user.",
+      "fields": {
+        "code": "profile/already-exists",
+        "namespace": "profile",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A profile already exists for this user.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`profile/already-exists` · HTTP 409\n\nA profile already exists for this user."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/profiles.ts",
+          "symbol": "profile/already-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/profile/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Profile not found.",
+      "fields": {
+        "code": "profile/not-found",
+        "namespace": "profile",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Profile not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`profile/not-found` · HTTP 404\n\nProfile not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/profiles.ts",
+          "symbol": "profile/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

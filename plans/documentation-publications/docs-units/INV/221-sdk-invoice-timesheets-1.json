@@ -1,0 +1,382 @@
+{
+  "batchId": "docs-inv-sdk-invoice-timesheets-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/timesheets",
+      "kind": "sdk-resource",
+      "title": "Timesheets",
+      "summary": "The timesheets resource of the 876 Invoice SDK, with 8 methods.",
+      "fields": {
+        "name": "timesheets",
+        "package": "@876/invoice",
+        "methods": [
+          "timesheets.list",
+          "timesheets.retrieve",
+          "timesheets.create",
+          "timesheets.submit",
+          "timesheets.recall",
+          "timesheets.approve",
+          "timesheets.reject",
+          "timesheets.events"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`timesheets` is a resource of `@876/invoice`. Call its methods on the client as `client.timesheets.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `timesheets.list`\n- `timesheets.retrieve`\n- `timesheets.create`\n- `timesheets.submit`\n- `timesheets.recall`\n- `timesheets.approve`\n- `timesheets.reject`\n- `timesheets.events`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "timesheets"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timesheets.list",
+      "kind": "sdk-method",
+      "title": "List timesheets",
+      "summary": "List timesheets with timesheets.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TimesheetListParams | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "timesheets.list(params?: TimesheetListParams | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.list(params?: TimesheetListParams | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TimesheetListParams \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timesheets.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timesheets.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a timesheet",
+      "summary": "Retrieve a timesheet with timesheets.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.retrieve",
+        "parameters": [
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timesheets.retrieve(timesheetId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.retrieve(timesheetId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `timesheetId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timesheets.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timesheets.create",
+      "kind": "sdk-method",
+      "title": "Create a timesheet",
+      "summary": "Create a timesheet with timesheets.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TimesheetCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timesheets.create(params: TimesheetCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.create(params: TimesheetCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TimesheetCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timesheets.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timesheets.submit",
+      "kind": "sdk-method",
+      "title": "Submit timesheets",
+      "summary": "Submit timesheets with timesheets.submit in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.submit",
+        "parameters": [
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TransitionTimesheetInput",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.submit(timesheetId: string, params?: TransitionTimesheetInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.submit(timesheetId: string, params?: TransitionTimesheetInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `timesheetId` | `string` | Yes |  |\n| `params` | `TransitionTimesheetInput` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timesheets.ts",
+          "symbol": "submit"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timesheets.recall",
+      "kind": "sdk-method",
+      "title": "Recall timesheets",
+      "summary": "Recall timesheets with timesheets.recall in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.recall",
+        "parameters": [
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TransitionTimesheetInput",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.recall(timesheetId: string, params?: TransitionTimesheetInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.recall(timesheetId: string, params?: TransitionTimesheetInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `timesheetId` | `string` | Yes |  |\n| `params` | `TransitionTimesheetInput` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timesheets.ts",
+          "symbol": "recall"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timesheets.approve",
+      "kind": "sdk-method",
+      "title": "Approve timesheets",
+      "summary": "Approve timesheets with timesheets.approve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.approve",
+        "parameters": [
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TransitionTimesheetInput",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timesheets.approve(timesheetId: string, params?: TransitionTimesheetInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.approve(timesheetId: string, params?: TransitionTimesheetInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `timesheetId` | `string` | Yes |  |\n| `params` | `TransitionTimesheetInput` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timesheets.ts",
+          "symbol": "approve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timesheets.reject",
+      "kind": "sdk-method",
+      "title": "Reject timesheets",
+      "summary": "Reject timesheets with timesheets.reject in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timesheets",
+        "qualifiedName": "timesheets.reject",
+        "parameters": [
+          {
+            "name": "timesheetId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TransitionTimesheetInput",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timesheets.reject(timesheetId: string, params: TransitionTimesheetInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimesheets.reject(timesheetId: string, params: TransitionTimesheetInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `timesheetId` | `string` | Yes |  |\n| `params` | `TransitionTimesheetInput` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/timesheets.ts",
+          "symbol": "reject"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

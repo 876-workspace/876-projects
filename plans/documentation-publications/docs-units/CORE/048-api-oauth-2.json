@@ -1,0 +1,127 @@
+{
+  "batchId": "docs-core-api-oauth-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /oauth/revoke",
+      "kind": "endpoint",
+      "title": "Revoke token",
+      "summary": "Revokes an access token, invalidating the associated session.",
+      "fields": {
+        "method": "POST",
+        "path": "/oauth/revoke",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "tokenActionBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "revokeResponseSchema"
+          },
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /oauth/revoke\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `tokenActionBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `revokeResponseSchema` | The token was revoked. |\n| 401 |  | The API key is invalid. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-post_revoke"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /oauth/token",
+      "kind": "endpoint",
+      "title": "Token endpoint",
+      "summary": "OAuth 2.0 Token endpoint — exchanges an authorization code for tokens.",
+      "fields": {
+        "method": "POST",
+        "path": "/oauth/token",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "tokenBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "tokenResponseSchema"
+          },
+          "400": {},
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /oauth/token\n```\n\nWho can call it: No credential: the route is public.\n\nThe request body is validated by `tokenBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `tokenResponseSchema` | Tokens issued. |\n| 400 |  | The grant could not be redeemed. |\n| 401 |  | The client could not be authenticated. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-post_token"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /oauth/userinfo",
+      "kind": "endpoint",
+      "title": "UserInfo endpoint",
+      "summary": "OIDC UserInfo endpoint.",
+      "fields": {
+        "method": "GET",
+        "path": "/oauth/userinfo",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userinfoResponseSchema"
+          },
+          "401": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /oauth/userinfo\n```\n\nWho can call it: No credential: the route is public."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userinfoResponseSchema` | The claims released by the token. |\n| 401 |  | The access token is invalid or expired. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/oauth/oauth.routes.ts",
+          "symbol": "oauth-get_userinfo"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

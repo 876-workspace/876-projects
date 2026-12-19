@@ -1,0 +1,145 @@
+{
+  "batchId": "docs-core-sdk-account-oauthgrants",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/oauthGrants",
+      "kind": "sdk-resource",
+      "title": "OAuth grants",
+      "summary": "The oauthGrants resource of the 876 Core account SDK, with 2 methods.",
+      "fields": {
+        "name": "oauthGrants",
+        "package": "@876/account",
+        "methods": [
+          "oauthGrants.list",
+          "oauthGrants.revoke"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`oauthGrants` is a resource of `@876/account`. Call its methods on the client as `client.oauthGrants.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `oauthGrants.list`\n- `oauthGrants.revoke`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "oauthGrants"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/oauthGrants.list",
+      "kind": "sdk-method",
+      "title": "List OAuth grants",
+      "summary": "List OAuth grants with oauthGrants.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "oauthGrants",
+        "qualifiedName": "oauthGrants.list",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "oauthGrants.list(userId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\noauthGrants.list(userId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `userId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/oauth-grants.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/oauthGrants.revoke",
+      "kind": "sdk-method",
+      "title": "Revoke OAuth grants",
+      "summary": "Revoke OAuth grants with oauthGrants.revoke in the 876 Core account SDK.",
+      "fields": {
+        "resource": "oauthGrants",
+        "qualifiedName": "oauthGrants.revoke",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "grantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "oauthGrants.revoke(userId: string, grantId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\noauthGrants.revoke(userId: string, grantId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `userId` | `string` | Yes |  |\n| `grantId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/oauth-grants.ts",
+          "symbol": "revoke"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

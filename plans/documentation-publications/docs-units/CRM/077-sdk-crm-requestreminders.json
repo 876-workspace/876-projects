@@ -1,0 +1,297 @@
+{
+  "batchId": "docs-crm-sdk-crm-requestreminders",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/requestReminders",
+      "kind": "sdk-resource",
+      "title": "Request reminders",
+      "summary": "The requestReminders resource of the 876 CRM SDK, with 4 methods.",
+      "fields": {
+        "name": "requestReminders",
+        "package": "@876/crm",
+        "methods": [
+          "requestReminders.list",
+          "requestReminders.create",
+          "requestReminders.update",
+          "requestReminders.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`requestReminders` is a resource of `@876/crm`. Call its methods on the client as `client.requestReminders.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `requestReminders.list`\n- `requestReminders.create`\n- `requestReminders.update`\n- `requestReminders.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources.ts",
+          "symbol": "requestReminders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestReminders.list",
+      "kind": "sdk-method",
+      "title": "List request reminders",
+      "summary": "List request reminders with requestReminders.list in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestReminders",
+        "qualifiedName": "requestReminders.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestReminders.list(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestReminders.list(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-reminders.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestReminders.create",
+      "kind": "sdk-method",
+      "title": "Create a request reminder",
+      "summary": "Create a request reminder with requestReminders.create in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestReminders",
+        "qualifiedName": "requestReminders.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateRequestReminderInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestReminders.create(organizationId: string, requestId: string, input: CreateRequestReminderInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestReminders.create(organizationId: string, requestId: string, input: CreateRequestReminderInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `input` | `CreateRequestReminderInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-reminders.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestReminders.update",
+      "kind": "sdk-method",
+      "title": "Update a request reminder",
+      "summary": "Update a request reminder with requestReminders.update in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestReminders",
+        "qualifiedName": "requestReminders.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateRequestReminderInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestReminders.update(organizationId: string, requestId: string, reminderId: string, input: UpdateRequestReminderInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestReminders.update(organizationId: string, requestId: string, reminderId: string, input: UpdateRequestReminderInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `reminderId` | `string` | Yes |  |\n| `input` | `UpdateRequestReminderInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-reminders.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestReminders.delete",
+      "kind": "sdk-method",
+      "title": "Delete a request reminder",
+      "summary": "Delete a request reminder with requestReminders.delete in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestReminders",
+        "qualifiedName": "requestReminders.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "DeleteNestedRequestInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestReminders.delete(organizationId: string, requestId: string, reminderId: string, input: DeleteNestedRequestInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestReminders.delete(organizationId: string, requestId: string, reminderId: string, input: DeleteNestedRequestInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `reminderId` | `string` | Yes |  |\n| `input` | `DeleteNestedRequestInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-reminders.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+{
+  "batchId": "docs-inv-sdk-invoice-documentsequences",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/documentSequences",
+      "kind": "sdk-resource",
+      "title": "Document sequences",
+      "summary": "The documentSequences resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "documentSequences",
+        "package": "@876/invoice",
+        "methods": [
+          "documentSequences.list",
+          "documentSequences.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documentSequences` is a resource of `@876/invoice`. Call its methods on the client as `client.documentSequences.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documentSequences.list`\n- `documentSequences.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "documentSequences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentSequences.list",
+      "kind": "sdk-method",
+      "title": "List document sequences",
+      "summary": "List document sequences with documentSequences.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentSequences",
+        "qualifiedName": "documentSequences.list",
+        "parameters": [],
+        "signature": "documentSequences.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentSequences.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-sequences.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documentSequences.update",
+      "kind": "sdk-method",
+      "title": "Update a document sequence",
+      "summary": "Update a document sequence with documentSequences.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documentSequences",
+        "qualifiedName": "documentSequences.update",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "DocumentSequenceType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentSequenceUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documentSequences.update(type: DocumentSequenceType, params: DocumentSequenceUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocumentSequences.update(type: DocumentSequenceType, params: DocumentSequenceUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `DocumentSequenceType` | Yes |  |\n| `params` | `DocumentSequenceUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/document-sequences.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,343 @@
+{
+  "batchId": "docs-core-sdk-core-onboarding",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/onboarding",
+      "kind": "sdk-resource",
+      "title": "Onboarding",
+      "summary": "The onboarding resource of the 876 Core platform SDK, with 5 methods.",
+      "fields": {
+        "name": "onboarding",
+        "package": "@876/core",
+        "methods": [
+          "onboarding.retrieveCatalog",
+          "onboarding.retrieve",
+          "onboarding.replaceAnswers",
+          "onboarding.validate",
+          "onboarding.submit"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`onboarding` is a resource of `@876/core`. Call its methods on the client as `client.onboarding.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `onboarding.retrieveCatalog`\n- `onboarding.retrieve`\n- `onboarding.replaceAnswers`\n- `onboarding.validate`\n- `onboarding.submit`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "onboarding"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/onboarding.retrieveCatalog",
+      "kind": "sdk-method",
+      "title": "Retrieve catalog",
+      "summary": "Retrieve catalog with onboarding.retrieveCatalog in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "onboarding",
+        "qualifiedName": "onboarding.retrieveCatalog",
+        "parameters": [
+          {
+            "name": "targetType",
+            "type": "PlatformOnboardingTargetType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "targetKey",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "countryCode",
+            "type": "string",
+            "required": false,
+            "default": "'JM'"
+          }
+        ],
+        "signature": "onboarding.retrieveCatalog(targetType: PlatformOnboardingTargetType, targetKey: string, countryCode?: string): Promise<LookupResult<PlatformOnboardingCatalog>>",
+        "returns": {
+          "type": "LookupResult<PlatformOnboardingCatalog>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nonboarding.retrieveCatalog(targetType: PlatformOnboardingTargetType, targetKey: string, countryCode?: string): Promise<LookupResult<PlatformOnboardingCatalog>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `targetType` | `PlatformOnboardingTargetType` | Yes |  |\n| `targetKey` | `string` | Yes |  |\n| `countryCode` | `string` | No | `'JM'` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformOnboardingCatalog>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/onboarding.ts",
+          "symbol": "retrieveCatalog"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/onboarding.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an onboarding",
+      "summary": "Retrieve an onboarding with onboarding.retrieve in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "onboarding",
+        "qualifiedName": "onboarding.retrieve",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "targetType",
+            "type": "PlatformOnboardingTargetType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "targetKey",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "countryCode",
+            "type": "string",
+            "required": false,
+            "default": "'JM'"
+          }
+        ],
+        "signature": "onboarding.retrieve(orgId: string, targetType: PlatformOnboardingTargetType, targetKey: string, countryCode?: string): Promise<LookupResult<PlatformOnboardingSession>>",
+        "returns": {
+          "type": "LookupResult<PlatformOnboardingSession>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nonboarding.retrieve(orgId: string, targetType: PlatformOnboardingTargetType, targetKey: string, countryCode?: string): Promise<LookupResult<PlatformOnboardingSession>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `targetType` | `PlatformOnboardingTargetType` | Yes |  |\n| `targetKey` | `string` | Yes |  |\n| `countryCode` | `string` | No | `'JM'` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformOnboardingSession>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/onboarding.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/onboarding.replaceAnswers",
+      "kind": "sdk-method",
+      "title": "Replace answers",
+      "summary": "Replace answers with onboarding.replaceAnswers in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "onboarding",
+        "qualifiedName": "onboarding.replaceAnswers",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "targetType",
+            "type": "PlatformOnboardingTargetType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "targetKey",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ countryCode: string; answers: Record<string, unknown>; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "onboarding.replaceAnswers(orgId: string, targetType: PlatformOnboardingTargetType, targetKey: string, params: { countryCode: string; answers: Record<string, unknown>; }): Promise<LookupResult<PlatformOnboardingSession>>",
+        "returns": {
+          "type": "LookupResult<PlatformOnboardingSession>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nonboarding.replaceAnswers(orgId: string, targetType: PlatformOnboardingTargetType, targetKey: string, params: { countryCode: string; answers: Record<string, unknown>; }): Promise<LookupResult<PlatformOnboardingSession>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `targetType` | `PlatformOnboardingTargetType` | Yes |  |\n| `targetKey` | `string` | Yes |  |\n| `params` | `{ countryCode: string; answers: Record<string, unknown>; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformOnboardingSession>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/onboarding.ts",
+          "symbol": "replaceAnswers"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/onboarding.validate",
+      "kind": "sdk-method",
+      "title": "Validate onboarding",
+      "summary": "Validate onboarding with onboarding.validate in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "onboarding",
+        "qualifiedName": "onboarding.validate",
+        "parameters": [
+          {
+            "name": "targetType",
+            "type": "PlatformOnboardingTargetType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "targetKey",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ countryCode: string; answers: Record<string, unknown>; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "onboarding.validate(targetType: PlatformOnboardingTargetType, targetKey: string, params: { countryCode: string; answers: Record<string, unknown>; }): Promise<LookupResult<PlatformOnboardingValidation>>",
+        "returns": {
+          "type": "LookupResult<PlatformOnboardingValidation>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nonboarding.validate(targetType: PlatformOnboardingTargetType, targetKey: string, params: { countryCode: string; answers: Record<string, unknown>; }): Promise<LookupResult<PlatformOnboardingValidation>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `targetType` | `PlatformOnboardingTargetType` | Yes |  |\n| `targetKey` | `string` | Yes |  |\n| `params` | `{ countryCode: string; answers: Record<string, unknown>; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformOnboardingValidation>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/onboarding.ts",
+          "symbol": "validate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/onboarding.submit",
+      "kind": "sdk-method",
+      "title": "Submit onboarding",
+      "summary": "Submit onboarding with onboarding.submit in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "onboarding",
+        "qualifiedName": "onboarding.submit",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "targetType",
+            "type": "PlatformOnboardingTargetType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "targetKey",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "countryCode",
+            "type": "string",
+            "required": false,
+            "default": "'JM'"
+          }
+        ],
+        "signature": "onboarding.submit(orgId: string, targetType: PlatformOnboardingTargetType, targetKey: string, countryCode?: string): Promise<LookupResult<PlatformOnboardingSession>>",
+        "returns": {
+          "type": "LookupResult<PlatformOnboardingSession>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nonboarding.submit(orgId: string, targetType: PlatformOnboardingTargetType, targetKey: string, countryCode?: string): Promise<LookupResult<PlatformOnboardingSession>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `targetType` | `PlatformOnboardingTargetType` | Yes |  |\n| `targetKey` | `string` | Yes |  |\n| `countryCode` | `string` | No | `'JM'` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformOnboardingSession>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/onboarding.ts",
+          "symbol": "submit"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

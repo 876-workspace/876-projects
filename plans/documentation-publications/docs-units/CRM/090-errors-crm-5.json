@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-crm-errors-crm-5",
+  "units": [
+    {
+      "unitKey": "error:apps/crm-api/crm/priority-default-required",
+      "kind": "error",
+      "title": "Priority default required",
+      "summary": "Choose another default priority before changing this one.",
+      "fields": {
+        "code": "crm/priority-default-required",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Choose another default priority before changing this one.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/priority-default-required` · HTTP 409\n\nChoose another default priority before changing this one."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/priority-default-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/priority-in-use",
+      "kind": "error",
+      "title": "Priority in use",
+      "summary": "Priority is in use and must be archived instead.",
+      "fields": {
+        "code": "crm/priority-in-use",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Priority is in use and must be archived instead.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/priority-in-use` · HTTP 409\n\nPriority is in use and must be archived instead."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/priority-in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/priority-not-found",
+      "kind": "error",
+      "title": "Priority not found",
+      "summary": "Request priority not found.",
+      "fields": {
+        "code": "crm/priority-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request priority not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/priority-not-found` · HTTP 404\n\nRequest priority not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/priority-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/provisioning-invalid",
+      "kind": "error",
+      "title": "Provisioning invalid",
+      "summary": "CRM provisioning configuration contains an invalid reference.",
+      "fields": {
+        "code": "crm/provisioning-invalid",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "CRM provisioning configuration contains an invalid reference."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/provisioning-invalid` · HTTP 500\n\nCRM provisioning configuration contains an invalid reference."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/provisioning-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/registry-not-connected",
+      "kind": "error",
+      "title": "Registry not connected",
+      "summary": "Connect the CRM service to the customer registry with the required scopes to continue.",
+      "fields": {
+        "code": "crm/registry-not-connected",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Connect the CRM service to the customer registry with the required scopes to continue.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/registry-not-connected` · HTTP 403\n\nConnect the CRM service to the customer registry with the required scopes to continue."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/registry-not-connected"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/registry-unavailable",
+      "kind": "error",
+      "title": "Registry unavailable",
+      "summary": "The customer registry could not be reached.",
+      "fields": {
+        "code": "crm/registry-unavailable",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The customer registry could not be reached.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/registry-unavailable` · HTTP 502\n\nThe customer registry could not be reached."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/registry-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/registry-workspace-missing",
+      "kind": "error",
+      "title": "Registry workspace missing",
+      "summary": "Provision this organization’s Billing workspace to continue.",
+      "fields": {
+        "code": "crm/registry-workspace-missing",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Provision this organization’s Billing workspace to continue.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/registry-workspace-missing` · HTTP 404\n\nProvision this organization’s Billing workspace to continue."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/registry-workspace-missing"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/relationship-assignment-not-found",
+      "kind": "error",
+      "title": "Relationship assignment not found",
+      "summary": "Relationship assignment not found.",
+      "fields": {
+        "code": "crm/relationship-assignment-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Relationship assignment not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/relationship-assignment-not-found` · HTTP 404\n\nRelationship assignment not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/relationship-assignment-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

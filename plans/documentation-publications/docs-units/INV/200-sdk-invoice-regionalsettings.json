@@ -1,0 +1,116 @@
+{
+  "batchId": "docs-inv-sdk-invoice-regionalsettings",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/regionalSettings",
+      "kind": "sdk-resource",
+      "title": "Regional settings",
+      "summary": "The regionalSettings resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "regionalSettings",
+        "package": "@876/invoice",
+        "methods": [
+          "regionalSettings.retrieve",
+          "regionalSettings.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`regionalSettings` is a resource of `@876/invoice`. Call its methods on the client as `client.regionalSettings.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `regionalSettings.retrieve`\n- `regionalSettings.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "regionalSettings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/regionalSettings.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a regional setting",
+      "summary": "Retrieve a regional setting with regionalSettings.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "regionalSettings",
+        "qualifiedName": "regionalSettings.retrieve",
+        "parameters": [],
+        "signature": "regionalSettings.retrieve(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nregionalSettings.retrieve(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/organization-profile.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/regionalSettings.update",
+      "kind": "sdk-method",
+      "title": "Update a regional setting",
+      "summary": "Update a regional setting with regionalSettings.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "regionalSettings",
+        "qualifiedName": "regionalSettings.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "RegionalSettingsUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "regionalSettings.update(params: RegionalSettingsUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nregionalSettings.update(params: RegionalSettingsUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `RegionalSettingsUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/organization-profile.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,317 @@
+{
+  "batchId": "docs-crm-api-contacts",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/contacts/:contactId/communication-preferences",
+      "kind": "endpoint",
+      "title": "List communication preferences",
+      "summary": "List communication preferences through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/contacts/:contactId/communication-preferences",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/contacts/:contactId/communication-preferences\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `contactId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/communication-preferences/communication-preferences.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/contacts/:contactId/communication-preferences"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/PUT /v1/organizations/:organizationId/contacts/:contactId/communication-preferences",
+      "kind": "endpoint",
+      "title": "Replace communication preferences",
+      "summary": "Replace communication preferences through the CRM API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/v1/organizations/:organizationId/contacts/:contactId/communication-preferences",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /v1/organizations/:organizationId/contacts/:contactId/communication-preferences\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `contactId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/communication-preferences/communication-preferences.routes.ts",
+          "symbol": "PUT /v1/organizations/:organizationId/contacts/:contactId/communication-preferences"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/contacts/:contactId/consent-check",
+      "kind": "endpoint",
+      "title": "Run consent check",
+      "summary": "Run consent check through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/contacts/:contactId/consent-check",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/contacts/:contactId/consent-check\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `contactId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/communication-preferences/communication-preferences.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/contacts/:contactId/consent-check"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/contacts/:contactId/consent-events",
+      "kind": "endpoint",
+      "title": "List consent events",
+      "summary": "List consent events through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/contacts/:contactId/consent-events",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/contacts/:contactId/consent-events\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `contactId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/communication-preferences/communication-preferences.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/contacts/:contactId/consent-events"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/contacts/:contactId/consent-events",
+      "kind": "endpoint",
+      "title": "Create a consent event",
+      "summary": "Create a consent event through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/contacts/:contactId/consent-events",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/contacts/:contactId/consent-events\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `contactId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/communication-preferences/communication-preferences.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/contacts/:contactId/consent-events"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/contacts/:contactId/opt-out-links",
+      "kind": "endpoint",
+      "title": "Create an opt out link",
+      "summary": "Create an opt out link through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/contacts/:contactId/opt-out-links",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "contactId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/contacts/:contactId/opt-out-links\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `contactId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/communication-preferences/communication-preferences.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/contacts/:contactId/opt-out-links"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

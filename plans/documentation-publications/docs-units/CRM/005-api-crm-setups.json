@@ -1,0 +1,108 @@
+{
+  "batchId": "docs-crm-api-crm-setups",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/crm-setups/:hostApp",
+      "kind": "endpoint",
+      "title": "Retrieve a crm setup",
+      "summary": "Retrieve a crm setup through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/crm-setups/:hostApp",
+        "auth": "A scoped service token with `crm.platform.manage`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "hostApp",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/crm-setups/:hostApp\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`.\n\nPermissions: `crm.platform.manage`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `hostApp` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/setups/setup.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/crm-setups/:hostApp"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/PUT /v1/organizations/:organizationId/crm-setups/:hostApp",
+      "kind": "endpoint",
+      "title": "Replace a crm setup",
+      "summary": "Replace a crm setup through the CRM API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/v1/organizations/:organizationId/crm-setups/:hostApp",
+        "auth": "A scoped service token with `crm.platform.manage`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "hostApp",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /v1/organizations/:organizationId/crm-setups/:hostApp\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`.\n\nPermissions: `crm.platform.manage`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `hostApp` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/setups/setup.routes.ts",
+          "symbol": "PUT /v1/organizations/:organizationId/crm-setups/:hostApp"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,354 @@
+{
+  "batchId": "docs-inv-sdk-invoice-payments-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/payments",
+      "kind": "sdk-resource",
+      "title": "Payments",
+      "summary": "The payments resource of the 876 Invoice SDK, with 9 methods.",
+      "fields": {
+        "name": "payments",
+        "package": "@876/invoice",
+        "methods": [
+          "payments.list",
+          "payments.counts",
+          "payments.viewFields",
+          "payments.exportCsv",
+          "payments.retrieve",
+          "payments.create",
+          "payments.update",
+          "payments.apply",
+          "payments.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`payments` is a resource of `@876/invoice`. Call its methods on the client as `client.payments.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `payments.list`\n- `payments.counts`\n- `payments.viewFields`\n- `payments.exportCsv`\n- `payments.retrieve`\n- `payments.create`\n- `payments.update`\n- `payments.apply`\n- `payments.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "payments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/payments.list",
+      "kind": "sdk-method",
+      "title": "List payments",
+      "summary": "List payments with payments.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.list",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "payments.list(__0?: any): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.list(__0?: any): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `any` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payments.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/payments.counts",
+      "kind": "sdk-method",
+      "title": "Counts payments",
+      "summary": "Counts payments with payments.counts in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ResourceViewCountsParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "payments.counts(params?: ResourceViewCountsParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.counts(params?: ResourceViewCountsParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ResourceViewCountsParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payments.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/payments.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with payments.viewFields in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.viewFields",
+        "parameters": [],
+        "signature": "payments.viewFields(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.viewFields(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payments.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/payments.exportCsv",
+      "kind": "sdk-method",
+      "title": "Export CSV",
+      "summary": "Export CSV with payments.exportCsv in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.exportCsv",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "payments.exportCsv(__0?: any): Promise<ClientApiResult<Response>>",
+        "returns": {
+          "type": "ClientApiResult<Response>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.exportCsv(__0?: any): Promise<ClientApiResult<Response>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `any` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<Response>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payments.ts",
+          "symbol": "exportCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/payments.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a payment",
+      "summary": "Retrieve a payment with payments.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "payments.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payments.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/payments.create",
+      "kind": "sdk-method",
+      "title": "Create a payment",
+      "summary": "Create a payment with payments.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentReceivedSubmitParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "payments.create(params: PaymentReceivedSubmitParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.create(params: PaymentReceivedSubmitParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentReceivedSubmitParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payments.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/payments.update",
+      "kind": "sdk-method",
+      "title": "Update a payment",
+      "summary": "Update a payment with payments.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "payments",
+        "qualifiedName": "payments.update",
+        "parameters": [
+          {
+            "name": "paymentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PaymentReceivedSubmitParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "payments.update(paymentId: string, params: PaymentReceivedSubmitParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npayments.update(paymentId: string, params: PaymentReceivedSubmitParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentId` | `string` | Yes |  |\n| `params` | `PaymentReceivedSubmitParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payments.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

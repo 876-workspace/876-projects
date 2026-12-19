@@ -1,0 +1,116 @@
+{
+  "batchId": "docs-inv-sdk-invoice-timepreferences",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/timePreferences",
+      "kind": "sdk-resource",
+      "title": "Time preferences",
+      "summary": "The timePreferences resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "timePreferences",
+        "package": "@876/invoice",
+        "methods": [
+          "timePreferences.retrieve",
+          "timePreferences.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`timePreferences` is a resource of `@876/invoice`. Call its methods on the client as `client.timePreferences.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `timePreferences.retrieve`\n- `timePreferences.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "timePreferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timePreferences.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a time preference",
+      "summary": "Retrieve a time preference with timePreferences.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timePreferences",
+        "qualifiedName": "timePreferences.retrieve",
+        "parameters": [],
+        "signature": "timePreferences.retrieve(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimePreferences.retrieve(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-preferences.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/timePreferences.update",
+      "kind": "sdk-method",
+      "title": "Update a time preference",
+      "summary": "Update a time preference with timePreferences.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "timePreferences",
+        "qualifiedName": "timePreferences.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<UpdateTimePreferencesInput, \"timeZone\">",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timePreferences.update(params: Omit<UpdateTimePreferencesInput, \"timeZone\">): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimePreferences.update(params: Omit<UpdateTimePreferencesInput, \"timeZone\">): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Omit<UpdateTimePreferencesInput, \"timeZone\">` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/time-preferences.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

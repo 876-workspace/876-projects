@@ -1,0 +1,296 @@
+{
+  "batchId": "docs-inv-api-vendors",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/vendors",
+      "kind": "endpoint",
+      "title": "List vendors",
+      "summary": "List vendors through the Invoice app's vendors operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/vendors",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Searches name, email."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": "Page size, from 1 to 100."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "vendors:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/vendors\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `vendors:read`.\n\nResource `vendors`, operation `list`, served by `billing`.\n\nPagination: bidirectional keyset."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `status` | query |  | No |  |\n| `q` | query |  | No | Searches name, email. |\n| `limit` | query |  | No | Page size, from 1 to 100. |\n| `cursor` | query |  | No |  |\n| `beforeCursor` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `vendors.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "vendors.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/vendors/vendors.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/vendors/vendors.schemas.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/vendors",
+      "kind": "endpoint",
+      "title": "Create a vendor",
+      "summary": "Create a vendor through the Invoice app's vendors operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/vendors",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "vendors:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/vendors\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `vendors:write`.\n\nResource `vendors`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `vendors.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "vendors.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/vendors/vendors.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/vendors/:vendorId",
+      "kind": "endpoint",
+      "title": "Delete a vendor",
+      "summary": "Delete a vendor through the Invoice app's vendors operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/vendors/:vendorId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "vendors:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/vendors/:vendorId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `vendors:write`.\n\nResource `vendors`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `vendorId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `vendors.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "vendors.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/vendors/vendors.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/vendors/:vendorId",
+      "kind": "endpoint",
+      "title": "Retrieve a vendor",
+      "summary": "Retrieve a vendor through the Invoice app's vendors operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/vendors/:vendorId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "vendors:read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/vendors/:vendorId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `vendors:read`.\n\nResource `vendors`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `vendorId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `vendors.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "vendors.retrieve"
+        },
+        {
+          "path": "apps/billing-api/src/modules/vendors/vendors.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/vendors/:vendorId",
+      "kind": "endpoint",
+      "title": "Update a vendor",
+      "summary": "Update a vendor through the Invoice app's vendors operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/vendors/:vendorId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "vendors:write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/vendors/:vendorId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `vendors:write`.\n\nResource `vendors`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `vendorId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `vendors.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "vendors.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/vendors/vendors.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

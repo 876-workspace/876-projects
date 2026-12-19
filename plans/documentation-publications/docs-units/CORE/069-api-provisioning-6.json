@@ -1,0 +1,221 @@
+{
+  "batchId": "docs-core-api-provisioning-6",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/DELETE /provisioning/setups/:setup_key/resources/:resource_type/:resource_key",
+      "kind": "endpoint",
+      "title": "Delete provisioning setup resource",
+      "summary": "Deletes one draft resource when doing so preserves the catalog minimum and does not break another resource reference.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/provisioning/setups/:setup_key/resources/:resource_type/:resource_key",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "setup_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resource_type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resource_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "deletedProvisioningSetupResourceResponseSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /provisioning/setups/:setup_key/resources/:resource_type/:resource_key\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `setup_key` | path | `string` | Yes |  |\n| `resource_type` | path | `string` | Yes |  |\n| `resource_key` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `deletedProvisioningSetupResourceResponseSchema` | Provisioning resource deleted. |\n| 404 |  | Setup, resource type, or resource not found. |\n| 409 |  | Draft changed or the resource is required or referenced by another resource. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning-resource.routes.ts",
+          "symbol": "provisioning-delete_setup_resource"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /provisioning/setups/:setup_key/resources/:resource_type/:resource_key",
+      "kind": "endpoint",
+      "title": "Retrieve provisioning setup resource",
+      "summary": "Retrieves one effective resource by its stable resource type and key.",
+      "fields": {
+        "method": "GET",
+        "path": "/provisioning/setups/:setup_key/resources/:resource_type/:resource_key",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "setup_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resource_type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resource_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningResourceResponseSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /provisioning/setups/:setup_key/resources/:resource_type/:resource_key\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `setup_key` | path | `string` | Yes |  |\n| `resource_type` | path | `string` | Yes |  |\n| `resource_key` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningResourceResponseSchema` | Provisioning resource returned. |\n| 404 |  | Setup, resource type, or resource not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning-resource.routes.ts",
+          "symbol": "provisioning-retrieve_setup_resource"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /provisioning/setups/:setup_key/resources/:resource_type/:resource_key",
+      "kind": "endpoint",
+      "title": "Update provisioning setup resource",
+      "summary": "Updates one draft resource.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/provisioning/setups/:setup_key/resources/:resource_type/:resource_key",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "setup_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resource_type",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "resource_key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "provisioningSetupResourceUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningResourceResponseSchema"
+          },
+          "404": {},
+          "409": {},
+          "422": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /provisioning/setups/:setup_key/resources/:resource_type/:resource_key\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.write`.\n\nThe request body is validated by `provisioningSetupResourceUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `setup_key` | path | `string` | Yes |  |\n| `resource_type` | path | `string` | Yes |  |\n| `resource_key` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningResourceResponseSchema` | Provisioning resource updated. |\n| 404 |  | Setup, resource type, or resource not found. |\n| 409 |  | Draft changed or the resource key or position conflicts. |\n| 422 |  | Resource does not match the provisioning catalog. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning-resource.routes.ts",
+          "symbol": "provisioning-update_setup_resource"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

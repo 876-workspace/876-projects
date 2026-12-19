@@ -1,0 +1,155 @@
+{
+  "batchId": "docs-core-errors-session",
+  "units": [
+    {
+      "unitKey": "error:apps/api/session/expired",
+      "kind": "error",
+      "title": "Expired in session",
+      "summary": "Your session has expired. Please sign in again.",
+      "fields": {
+        "code": "session/expired",
+        "namespace": "session",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "Your session has expired. Please sign in again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`session/expired` · HTTP 401\n\nYour session has expired. Please sign in again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/sessions.ts",
+          "symbol": "session/expired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/session/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "An unexpected error occurred while managing your session. Please try again later.",
+      "fields": {
+        "code": "session/internal-error",
+        "namespace": "session",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unexpected error occurred while managing your session. Please try again later."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`session/internal-error` · HTTP 500\n\nAn unexpected error occurred while managing your session. Please try again later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/sessions.ts",
+          "symbol": "session/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/session/invalid",
+      "kind": "error",
+      "title": "Invalid in session",
+      "summary": "The session token is invalid. Please sign in again.",
+      "fields": {
+        "code": "session/invalid",
+        "namespace": "session",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The session token is invalid. Please sign in again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`session/invalid` · HTTP 401\n\nThe session token is invalid. Please sign in again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/sessions.ts",
+          "symbol": "session/invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/session/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "No session exists with the provided identifier.",
+      "fields": {
+        "code": "session/not-found",
+        "namespace": "session",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "No session exists with the provided identifier.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`session/not-found` · HTTP 404\n\nNo session exists with the provided identifier."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/sessions.ts",
+          "symbol": "session/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/session/validation-failed",
+      "kind": "error",
+      "title": "Validation failed",
+      "summary": "The session data is invalid. Please try again.",
+      "fields": {
+        "code": "session/validation-failed",
+        "namespace": "session",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The session data is invalid. Please try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`session/validation-failed` · HTTP 400\n\nThe session data is invalid. Please try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/sessions.ts",
+          "symbol": "session/validation-failed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

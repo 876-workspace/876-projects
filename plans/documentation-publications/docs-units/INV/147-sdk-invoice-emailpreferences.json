@@ -1,0 +1,116 @@
+{
+  "batchId": "docs-inv-sdk-invoice-emailpreferences",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/emailPreferences",
+      "kind": "sdk-resource",
+      "title": "Email preferences",
+      "summary": "The emailPreferences resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "emailPreferences",
+        "package": "@876/invoice",
+        "methods": [
+          "emailPreferences.retrieve",
+          "emailPreferences.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`emailPreferences` is a resource of `@876/invoice`. Call its methods on the client as `client.emailPreferences.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `emailPreferences.retrieve`\n- `emailPreferences.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "emailPreferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailPreferences.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an email preference",
+      "summary": "Retrieve an email preference with emailPreferences.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailPreferences",
+        "qualifiedName": "emailPreferences.retrieve",
+        "parameters": [],
+        "signature": "emailPreferences.retrieve(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailPreferences.retrieve(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-preferences.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailPreferences.update",
+      "kind": "sdk-method",
+      "title": "Update an email preference",
+      "summary": "Update an email preference with emailPreferences.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailPreferences",
+        "qualifiedName": "emailPreferences.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "EmailPreferences",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailPreferences.update(params: EmailPreferences): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailPreferences.update(params: EmailPreferences): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `EmailPreferences` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-preferences.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

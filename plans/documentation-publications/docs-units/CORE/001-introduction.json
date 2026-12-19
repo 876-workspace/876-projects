@@ -1,0 +1,51 @@
+{
+  "batchId": "docs-core-introduction",
+  "units": [
+    {
+      "unitKey": "concept:apps/api/how-the-core-api-works",
+      "kind": "concept",
+      "title": "How the Core API works",
+      "summary": "What every Core API request shares: credentials, the response envelope and the SDKs.",
+      "fields": {
+        "definition": "The Core API is the 876 platform backend: identity, organizations, memberships, apps, access, API keys and the shared directories.",
+        "invariants": [
+          "Authentication",
+          "Requests and responses",
+          "Pagination"
+        ],
+        "relationships": [
+          "@876/core exposes the platform client (createPlatformClient), and @876/account the session client for a signed-in user (createCoreSessionClient)."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Definition",
+          "markdown": "The Core API is the 876 platform backend: identity, organizations, memberships, apps, access, API keys and the shared directories."
+        },
+        {
+          "heading": "Invariants",
+          "markdown": "### Authentication\n\nRoutes name a security tier. Most take a scoped secret key (`876_sk_…`) in `X-876-API-Key`; session routes also take an OAuth access token as a Bearer token; scheduler routes take the scheduler secret; public routes take none. Admin routes need a key whose grant includes the route's scope, such as `core.directory.write`.\n\n### Requests and responses\n\nEvery JSON response is `{ data, error }`, applied by middleware. A failure returns `error` with `code` and `message`, as in `{ \"code\": \"auth/no-session\", \"message\": \"No active session.\" }`.\n\n### Pagination\n\nLists are list objects with `object: \"list\"` and the items in `data`."
+        },
+        {
+          "heading": "Relationships",
+          "markdown": "### SDKs\n\n`@876/core` exposes the platform client (`createPlatformClient`), and `@876/account` the session client for a signed-in user (`createCoreSessionClient`)."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/api-router.ts",
+          "symbol": "createApiRouter"
+        },
+        {
+          "path": "apps/api/src/http/openapi/registry.ts",
+          "symbol": "SECURITY_SCHEMES"
+        },
+        {
+          "path": "apps/api/src/http/envelope.ts",
+          "symbol": "errorEnvelopeSchema"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

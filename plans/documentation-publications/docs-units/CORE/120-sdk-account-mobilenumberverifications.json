@@ -1,0 +1,157 @@
+{
+  "batchId": "docs-core-sdk-account-mobilenumberverifications",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/mobileNumberVerifications",
+      "kind": "sdk-resource",
+      "title": "Mobile number verifications",
+      "summary": "The mobileNumberVerifications resource of the 876 Core account SDK, with 2 methods.",
+      "fields": {
+        "name": "mobileNumberVerifications",
+        "package": "@876/account",
+        "methods": [
+          "mobileNumberVerifications.create",
+          "mobileNumberVerifications.approve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`mobileNumberVerifications` is a resource of `@876/account`. Call its methods on the client as `client.mobileNumberVerifications.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `mobileNumberVerifications.create`\n- `mobileNumberVerifications.approve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "mobileNumberVerifications"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/mobileNumberVerifications.create",
+      "kind": "sdk-method",
+      "title": "Create a mobile number verification",
+      "summary": "Create a mobile number verification with mobileNumberVerifications.create in the 876 Core account SDK.",
+      "fields": {
+        "resource": "mobileNumberVerifications",
+        "qualifiedName": "mobileNumberVerifications.create",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mobileNumberVerifications.create(mobileNumberId: string, params: z.input<any>, options?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmobileNumberVerifications.create(mobileNumberId: string, params: z.input<any>, options?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `mobileNumberId` | `string` | Yes |  |\n| `params` | `z.input<any>` | Yes |  |\n| `options` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/mobile-number-verifications.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/mobileNumberVerifications.approve",
+      "kind": "sdk-method",
+      "title": "Approve mobile number verifications",
+      "summary": "Approve mobile number verifications with mobileNumberVerifications.approve in the 876 Core account SDK.",
+      "fields": {
+        "resource": "mobileNumberVerifications",
+        "qualifiedName": "mobileNumberVerifications.approve",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "verificationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mobileNumberVerifications.approve(mobileNumberId: string, verificationId: string, params: z.input<any>, options?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmobileNumberVerifications.approve(mobileNumberId: string, verificationId: string, params: z.input<any>, options?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `mobileNumberId` | `string` | Yes |  |\n| `verificationId` | `string` | Yes |  |\n| `params` | `z.input<any>` | Yes |  |\n| `options` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/mobile-number-verifications.ts",
+          "symbol": "approve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

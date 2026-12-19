@@ -1,0 +1,177 @@
+{
+  "object": "projects.docs-discovery",
+  "adapters": [
+    "typescript-sdk",
+    "express-routes",
+    "nextjs-routes",
+    "openapi",
+    "errors"
+  ],
+  "packages": [
+    {
+      "path": ".",
+      "name": "@876/work-api",
+      "sdk": false,
+      "reason": "exports no client with a resource"
+    }
+  ],
+  "containers": [
+    "."
+  ],
+  "entities": [
+    {
+      "key": "api-resource:./sync",
+      "kind": "api-resource",
+      "name": "sync",
+      "adapter": "express-routes",
+      "container": ".",
+      "symbol": {
+        "path": "src/modules/sync-connections/sync-oauth.routes.ts",
+        "name": "sync",
+        "kind": "resource"
+      },
+      "fingerprint": "fp1:8da14402a8289aff6b10f388b862c77655db5c6264c2bc26bad3cc4e7b79bf4c",
+      "fingerprintType": "openapi-operation",
+      "details": {
+        "endpoints": 1
+      }
+    },
+    {
+      "key": "api-resource:./health",
+      "kind": "api-resource",
+      "name": "health",
+      "adapter": "express-routes",
+      "container": ".",
+      "symbol": {
+        "path": "src/application.ts",
+        "name": "health",
+        "kind": "resource"
+      },
+      "fingerprint": "fp1:bcee7b7ffe8c17b628f8c7247d09f2d294256a7c9e60940573c59b4b7fac50a4",
+      "fingerprintType": "openapi-operation",
+      "details": {
+        "endpoints": 1
+      }
+    },
+    {
+      "key": "endpoint:./GET /health",
+      "kind": "api-endpoint",
+      "name": "GET /health",
+      "adapter": "express-routes",
+      "container": ".",
+      "symbol": {
+        "path": "src/application.ts",
+        "name": "GET /health",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:8274a106ac3f29fe7c9314c4fe0f5d2e871e762a02bec241ab44f00b66f899e0",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./health",
+      "details": {
+        "method": "GET",
+        "path": "/health",
+        "resource": "health",
+        "middleware": [
+          "helmet",
+          "cors",
+          "express.json",
+          "express.urlencoded",
+          "compression",
+          "requestContext",
+          "notFoundHandler",
+          "errorHandler"
+        ],
+        "handler": "(_req, res) => res.json({ data: { status: 'ok', service: 'work-api' } })",
+        "line": 20
+      }
+    },
+    {
+      "key": "endpoint:./GET /v1/sync/oauth/:provider/callback",
+      "kind": "api-endpoint",
+      "name": "GET /v1/sync/oauth/:provider/callback",
+      "adapter": "express-routes",
+      "container": ".",
+      "symbol": {
+        "path": "src/modules/sync-connections/sync-oauth.routes.ts",
+        "name": "GET /v1/sync/oauth/:provider/callback",
+        "kind": "http-route",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d17d3f8e350c98acd052517afa86cbf90993ddde2e12b82a33e68099262c461b",
+      "fingerprintType": "openapi-operation",
+      "parentKey": "api-resource:./sync",
+      "details": {
+        "method": "GET",
+        "path": "/v1/sync/oauth/:provider/callback",
+        "resource": "sync",
+        "middleware": [
+          "helmet",
+          "cors",
+          "express.json",
+          "express.urlencoded",
+          "compression",
+          "requestContext",
+          "notFoundHandler",
+          "errorHandler"
+        ],
+        "handler": "(req: Request, res: Response, next) => { Promise.resolve() .then(async () => { const { provider } = oauthProviderParamsSchema.parse(req.params) const query = oauthCallbackQuerySchema.parse(req.query)…",
+        "line": 21
+      }
+    }
+  ],
+  "unmatched": {
+    "methods": [],
+    "endpoints": [
+      "endpoint:./GET /health",
+      "endpoint:./GET /v1/sync/oauth/:provider/callback"
+    ]
+  },
+  "counts": {
+    "api-resource": 2,
+    "api-endpoint": 2
+  },
+  "references": [
+    {
+      "code": "work/internal",
+      "path": "src/modules/sync-connections/sync-oauth.routes.ts",
+      "from": "endpoint:./GET /v1/sync/oauth/:provider/callback"
+    },
+    {
+      "code": "work/invalid-request",
+      "path": "src/modules/sync-connections/sync-oauth.routes.ts",
+      "from": "endpoint:./GET /v1/sync/oauth/:provider/callback"
+    },
+    {
+      "code": "work/sync-oauth-invalid-state",
+      "path": "src/modules/sync-connections/sync-oauth.routes.ts",
+      "from": "endpoint:./GET /v1/sync/oauth/:provider/callback"
+    },
+    {
+      "code": "work/sync-provider-authorization-required",
+      "path": "src/modules/sync-connections/sync-oauth.routes.ts",
+      "from": "endpoint:./GET /v1/sync/oauth/:provider/callback"
+    },
+    {
+      "code": "work/sync-provider-invalid-response",
+      "path": "src/modules/sync-connections/sync-oauth.routes.ts",
+      "from": "endpoint:./GET /v1/sync/oauth/:provider/callback"
+    },
+    {
+      "code": "work/sync-provider-not-configured",
+      "path": "src/modules/sync-connections/sync-oauth.routes.ts",
+      "from": "endpoint:./GET /v1/sync/oauth/:provider/callback"
+    },
+    {
+      "code": "work/sync-provider-rate-limited",
+      "path": "src/modules/sync-connections/sync-oauth.routes.ts",
+      "from": "endpoint:./GET /v1/sync/oauth/:provider/callback"
+    },
+    {
+      "code": "work/sync-provider-unavailable",
+      "path": "src/modules/sync-connections/sync-oauth.routes.ts",
+      "from": "endpoint:./GET /v1/sync/oauth/:provider/callback"
+    }
+  ],
+  "warnings": []
+}

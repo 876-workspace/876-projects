@@ -1,0 +1,359 @@
+{
+  "batchId": "docs-work-sdk-work-calendars",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/calendars",
+      "kind": "sdk-resource",
+      "title": "Calendars",
+      "summary": "The calendars resource of the 876 Work SDK, with 6 methods.",
+      "fields": {
+        "name": "calendars",
+        "package": "@876/work",
+        "methods": [
+          "calendars.list",
+          "calendars.retrieve",
+          "calendars.create",
+          "calendars.ensurePrimary",
+          "calendars.update",
+          "calendars.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`calendars` is a resource of `@876/work`. Call its methods on the client as `client.calendars.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `calendars.list`\n- `calendars.retrieve`\n- `calendars.create`\n- `calendars.ensurePrimary`\n- `calendars.update`\n- `calendars.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "calendars"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/calendars.list",
+      "kind": "sdk-method",
+      "title": "List calendars",
+      "summary": "List calendars with calendars.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "calendars",
+        "qualifiedName": "calendars.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkCalendarListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "calendars.list(organizationId: string, filter?: WorkCalendarListFilter): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendars.list(organizationId: string, filter?: WorkCalendarListFilter): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `filter` | `WorkCalendarListFilter` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/calendars.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/calendars.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a calendar",
+      "summary": "Retrieve a calendar with calendars.retrieve in the 876 Work SDK.",
+      "fields": {
+        "resource": "calendars",
+        "qualifiedName": "calendars.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "calendars.retrieve(organizationId: string, calendarId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendars.retrieve(organizationId: string, calendarId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `calendarId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/calendars.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/calendars.create",
+      "kind": "sdk-method",
+      "title": "Create a calendar",
+      "summary": "Create a calendar with calendars.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "calendars",
+        "qualifiedName": "calendars.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "calendars.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendars.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/calendars.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/calendars.ensurePrimary",
+      "kind": "sdk-method",
+      "title": "Ensure primary",
+      "summary": "Ensure primary with calendars.ensurePrimary in the 876 Work SDK.",
+      "fields": {
+        "resource": "calendars",
+        "qualifiedName": "calendars.ensurePrimary",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ userId: string; timeZone: string; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "calendars.ensurePrimary(organizationId: string, input: { userId: string; timeZone: string; }): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendars.ensurePrimary(organizationId: string, input: { userId: string; timeZone: string; }): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `{ userId: string; timeZone: string; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/calendars.ts",
+          "symbol": "ensurePrimary"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/calendars.update",
+      "kind": "sdk-method",
+      "title": "Update a calendar",
+      "summary": "Update a calendar with calendars.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "calendars",
+        "qualifiedName": "calendars.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "calendars.update(organizationId: string, calendarId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendars.update(organizationId: string, calendarId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `calendarId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/calendars.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/calendars.delete",
+      "kind": "sdk-method",
+      "title": "Delete a calendar",
+      "summary": "Delete a calendar with calendars.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "calendars",
+        "qualifiedName": "calendars.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "calendarId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "deletedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "calendars.delete(organizationId: string, calendarId: string, deletedBy: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncalendars.delete(organizationId: string, calendarId: string, deletedBy: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `calendarId` | `string` | Yes |  |\n| `deletedBy` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/calendars.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

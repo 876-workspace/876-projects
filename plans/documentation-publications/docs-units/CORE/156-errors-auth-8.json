@@ -1,0 +1,217 @@
+{
+  "batchId": "docs-core-errors-auth-8",
+  "units": [
+    {
+      "unitKey": "error:apps/api/auth/unknown-error",
+      "kind": "error",
+      "title": "Unknown error",
+      "summary": "An unknown authentication error occurred. Please try again.",
+      "fields": {
+        "code": "auth/unknown-error",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unknown authentication error occurred. Please try again."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/unknown-error` · HTTP 500\n\nAn unknown authentication error occurred. Please try again."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/unknown-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/user-disabled",
+      "kind": "error",
+      "title": "User disabled",
+      "summary": "This account has been disabled. Please contact support for assistance.",
+      "fields": {
+        "code": "auth/user-disabled",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This account has been disabled. Please contact support for assistance.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/user-disabled` · HTTP 403\n\nThis account has been disabled. Please contact support for assistance."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/user-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/user-not-found",
+      "kind": "error",
+      "title": "User not found",
+      "summary": "No account exists with this email address.",
+      "fields": {
+        "code": "auth/user-not-found",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "No account exists with this email address.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/user-not-found` · HTTP 404\n\nNo account exists with this email address."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/user-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/user-suspended",
+      "kind": "error",
+      "title": "User suspended",
+      "summary": "This account has been suspended. Please contact support for more information.",
+      "fields": {
+        "code": "auth/user-suspended",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This account has been suspended. Please contact support for more information.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/user-suspended` · HTTP 403\n\nThis account has been suspended. Please contact support for more information."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/user-suspended"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/verification-failed",
+      "kind": "error",
+      "title": "Verification failed",
+      "summary": "Verification failed. Please try again.",
+      "fields": {
+        "code": "auth/verification-failed",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "Verification failed. Please try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/verification-failed` · HTTP 401\n\nVerification failed. Please try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/verification-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/weak-password",
+      "kind": "error",
+      "title": "Weak password",
+      "summary": "Password is too weak. Please choose a stronger password with at least 8 characters, including uppercase, lowercase, and numbers.",
+      "fields": {
+        "code": "auth/weak-password",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Password is too weak. Please choose a stronger password with at least 8 characters, including uppercase, lowercase, and numbers.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/weak-password` · HTTP 400\n\nPassword is too weak. Please choose a stronger password with at least 8 characters, including uppercase, lowercase, and numbers."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/weak-password"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/wrong-realm",
+      "kind": "error",
+      "title": "Wrong realm",
+      "summary": "This account cannot sign in through this portal.",
+      "fields": {
+        "code": "auth/wrong-realm",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This account cannot sign in through this portal.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/wrong-realm` · HTTP 403\n\nThis account cannot sign in through this portal."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/wrong-realm"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

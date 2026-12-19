@@ -1,0 +1,297 @@
+{
+  "batchId": "docs-crm-sdk-crm-requestchecklists",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/crm/requestChecklists",
+      "kind": "sdk-resource",
+      "title": "Request checklists",
+      "summary": "The requestChecklists resource of the 876 CRM SDK, with 4 methods.",
+      "fields": {
+        "name": "requestChecklists",
+        "package": "@876/crm",
+        "methods": [
+          "requestChecklists.list",
+          "requestChecklists.create",
+          "requestChecklists.update",
+          "requestChecklists.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`requestChecklists` is a resource of `@876/crm`. Call its methods on the client as `client.requestChecklists.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `requestChecklists.list`\n- `requestChecklists.create`\n- `requestChecklists.update`\n- `requestChecklists.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources.ts",
+          "symbol": "requestChecklists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestChecklists.list",
+      "kind": "sdk-method",
+      "title": "List request checklists",
+      "summary": "List request checklists with requestChecklists.list in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestChecklists",
+        "qualifiedName": "requestChecklists.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestChecklists.list(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestChecklists.list(organizationId: string, requestId: string, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-checklists.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestChecklists.create",
+      "kind": "sdk-method",
+      "title": "Create a request checklist",
+      "summary": "Create a request checklist with requestChecklists.create in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestChecklists",
+        "qualifiedName": "requestChecklists.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateRequestChecklistInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestChecklists.create(organizationId: string, requestId: string, input: CreateRequestChecklistInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestChecklists.create(organizationId: string, requestId: string, input: CreateRequestChecklistInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `input` | `CreateRequestChecklistInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-checklists.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestChecklists.update",
+      "kind": "sdk-method",
+      "title": "Update a request checklist",
+      "summary": "Update a request checklist with requestChecklists.update in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestChecklists",
+        "qualifiedName": "requestChecklists.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "checklistId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateRequestChecklistInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestChecklists.update(organizationId: string, requestId: string, checklistId: string, input: UpdateRequestChecklistInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestChecklists.update(organizationId: string, requestId: string, checklistId: string, input: UpdateRequestChecklistInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `checklistId` | `string` | Yes |  |\n| `input` | `UpdateRequestChecklistInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-checklists.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/crm/requestChecklists.delete",
+      "kind": "sdk-method",
+      "title": "Delete a request checklist",
+      "summary": "Delete a request checklist with requestChecklists.delete in the 876 CRM SDK.",
+      "fields": {
+        "resource": "requestChecklists",
+        "qualifiedName": "requestChecklists.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "checklistId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "DeleteNestedRequestInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "requestChecklists.delete(organizationId: string, requestId: string, checklistId: string, input: DeleteNestedRequestInput, options?: RequestOptions): Promise<Result<unknown>>",
+        "returns": {
+          "type": "Result<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nrequestChecklists.delete(organizationId: string, requestId: string, checklistId: string, input: DeleteNestedRequestInput, options?: RequestOptions): Promise<Result<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `requestId` | `string` | Yes |  |\n| `checklistId` | `string` | Yes |  |\n| `input` | `DeleteNestedRequestInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/crm/src/resources/request-checklists.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

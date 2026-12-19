@@ -1,0 +1,319 @@
+{
+  "batchId": "docs-inv-sdk-invoice-documents",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/documents",
+      "kind": "sdk-resource",
+      "title": "Documents",
+      "summary": "The documents resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "documents",
+        "package": "@876/invoice",
+        "methods": [
+          "documents.prepareEmail",
+          "documents.sendEmail",
+          "documents.sendTestEmail",
+          "documents.previewEmail",
+          "documents.timeline"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`documents` is a resource of `@876/invoice`. Call its methods on the client as `client.documents.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `documents.prepareEmail`\n- `documents.sendEmail`\n- `documents.sendTestEmail`\n- `documents.previewEmail`\n- `documents.timeline`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "documents"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documents.prepareEmail",
+      "kind": "sdk-method",
+      "title": "Prepare email",
+      "summary": "Prepare email with documents.prepareEmail in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documents",
+        "qualifiedName": "documents.prepareEmail",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "EmailableDocumentType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "documentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailPrepareParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "documents.prepareEmail(type: EmailableDocumentType, documentId: string, params?: DocumentEmailPrepareParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocuments.prepareEmail(type: EmailableDocumentType, documentId: string, params?: DocumentEmailPrepareParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `EmailableDocumentType` | Yes |  |\n| `documentId` | `string` | Yes |  |\n| `params` | `DocumentEmailPrepareParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/documents.ts",
+          "symbol": "prepareEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documents.sendEmail",
+      "kind": "sdk-method",
+      "title": "Send email",
+      "summary": "Send email with documents.sendEmail in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documents",
+        "qualifiedName": "documents.sendEmail",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "EmailableDocumentType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "documentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailSendParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documents.sendEmail(type: EmailableDocumentType, documentId: string, params: DocumentEmailSendParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocuments.sendEmail(type: EmailableDocumentType, documentId: string, params: DocumentEmailSendParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `EmailableDocumentType` | Yes |  |\n| `documentId` | `string` | Yes |  |\n| `params` | `DocumentEmailSendParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/documents.ts",
+          "symbol": "sendEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documents.sendTestEmail",
+      "kind": "sdk-method",
+      "title": "Send test email",
+      "summary": "Send test email with documents.sendTestEmail in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documents",
+        "qualifiedName": "documents.sendTestEmail",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "EmailableDocumentType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "documentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "DocumentEmailTestParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documents.sendTestEmail(type: EmailableDocumentType, documentId: string, params: DocumentEmailTestParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocuments.sendTestEmail(type: EmailableDocumentType, documentId: string, params: DocumentEmailTestParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `EmailableDocumentType` | Yes |  |\n| `documentId` | `string` | Yes |  |\n| `params` | `DocumentEmailTestParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/documents.ts",
+          "symbol": "sendTestEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documents.previewEmail",
+      "kind": "sdk-method",
+      "title": "Preview email",
+      "summary": "Preview email with documents.previewEmail in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documents",
+        "qualifiedName": "documents.previewEmail",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "any",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "html",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "{ senderId?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "documents.previewEmail(type: any, html: string, options?: { senderId?: string | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocuments.previewEmail(type: any, html: string, options?: { senderId?: string | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `any` | Yes |  |\n| `html` | `string` | Yes |  |\n| `options` | `{ senderId?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/documents.ts",
+          "symbol": "previewEmail"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/documents.timeline",
+      "kind": "sdk-method",
+      "title": "Timeline documents",
+      "summary": "Timeline documents with documents.timeline in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "documents",
+        "qualifiedName": "documents.timeline",
+        "parameters": [
+          {
+            "name": "type",
+            "type": "TimelineDocumentType",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "resourceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "documents.timeline(type: TimelineDocumentType, resourceId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocuments.timeline(type: TimelineDocumentType, resourceId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `type` | `TimelineDocumentType` | Yes |  |\n| `resourceId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/documents.ts",
+          "symbol": "timeline"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

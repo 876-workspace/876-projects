@@ -1,0 +1,245 @@
+{
+  "batchId": "docs-crm-api-leads",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/leads",
+      "kind": "endpoint",
+      "title": "List leads",
+      "summary": "List leads through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/leads",
+        "auth": "A scoped service token with `crm.platform.manage`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/leads\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`.\n\nPermissions: `crm.platform.manage`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/leads/leads.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/leads"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/leads",
+      "kind": "endpoint",
+      "title": "Create a lead",
+      "summary": "Create a lead through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/leads",
+        "auth": "A scoped service token with `crm.platform.manage`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/leads\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`.\n\nPermissions: `crm.platform.manage`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/leads/leads.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/leads"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/leads/:id",
+      "kind": "endpoint",
+      "title": "Retrieve a lead",
+      "summary": "Retrieve a lead through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/leads/:id",
+        "auth": "A scoped service token with `crm.platform.manage`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/leads/:id\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`.\n\nPermissions: `crm.platform.manage`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/leads/leads.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/leads/:id"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/PATCH /v1/organizations/:organizationId/leads/:id",
+      "kind": "endpoint",
+      "title": "Update a lead",
+      "summary": "Update a lead through the CRM API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/leads/:id",
+        "auth": "A scoped service token with `crm.platform.manage`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/leads/:id\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`.\n\nPermissions: `crm.platform.manage`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/leads/leads.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/leads/:id"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/leads/:id/archive",
+      "kind": "endpoint",
+      "title": "Run archive",
+      "summary": "Run archive through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/leads/:id/archive",
+        "auth": "A scoped service token with `crm.platform.manage`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/leads/:id/archive\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`.\n\nPermissions: `crm.platform.manage`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/leads/leads.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/leads/:id/archive"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

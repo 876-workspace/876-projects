@@ -1,0 +1,271 @@
+{
+  "batchId": "docs-inv-sdk-invoice-paymentterms",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/paymentTerms",
+      "kind": "sdk-resource",
+      "title": "Payment terms",
+      "summary": "The paymentTerms resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "paymentTerms",
+        "package": "@876/invoice",
+        "methods": [
+          "paymentTerms.list",
+          "paymentTerms.create",
+          "paymentTerms.update",
+          "paymentTerms.delete",
+          "paymentTerms.setDefault"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`paymentTerms` is a resource of `@876/invoice`. Call its methods on the client as `client.paymentTerms.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `paymentTerms.list`\n- `paymentTerms.create`\n- `paymentTerms.update`\n- `paymentTerms.delete`\n- `paymentTerms.setDefault`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "paymentTerms"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentTerms.list",
+      "kind": "sdk-method",
+      "title": "List payment terms",
+      "summary": "List payment terms with paymentTerms.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentTerms",
+        "qualifiedName": "paymentTerms.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentTermListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "paymentTerms.list(params?: PaymentTermListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentTerms.list(params?: PaymentTermListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentTermListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-terms.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentTerms.create",
+      "kind": "sdk-method",
+      "title": "Create a payment term",
+      "summary": "Create a payment term with paymentTerms.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentTerms",
+        "qualifiedName": "paymentTerms.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentTermCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentTerms.create(params: PaymentTermCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentTerms.create(params: PaymentTermCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentTermCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-terms.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentTerms.update",
+      "kind": "sdk-method",
+      "title": "Update a payment term",
+      "summary": "Update a payment term with paymentTerms.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentTerms",
+        "qualifiedName": "paymentTerms.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PaymentTermUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentTerms.update(id: string, params: PaymentTermUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentTerms.update(id: string, params: PaymentTermUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `PaymentTermUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-terms.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentTerms.delete",
+      "kind": "sdk-method",
+      "title": "Delete a payment term",
+      "summary": "Delete a payment term with paymentTerms.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentTerms",
+        "qualifiedName": "paymentTerms.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentTerms.delete(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentTerms.delete(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-terms.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/paymentTerms.setDefault",
+      "kind": "sdk-method",
+      "title": "Set default",
+      "summary": "Set default with paymentTerms.setDefault in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "paymentTerms",
+        "qualifiedName": "paymentTerms.setDefault",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentTerms.setDefault(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentTerms.setDefault(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/payment-terms.ts",
+          "symbol": "setDefault"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
