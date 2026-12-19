@@ -1,0 +1,396 @@
+{
+  "batchId": "docs-proj-errors-projects-22",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/discussion-not-found",
+      "kind": "error",
+      "title": "Discussion not found",
+      "summary": "The post could not be found.",
+      "fields": {
+        "code": "projects/discussion-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId",
+          "POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/client-visibility",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/issues/:issueRef",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/issues/:issueRef",
+          "GET /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts",
+          "POST /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts",
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId"
+        ],
+        "status": 404,
+        "meaning": "The post could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/client-visibility.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/issues/:issueRef.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/issues/:issueRef.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/discussion-not-found` · HTTP 404\n\nThe post could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId`\n- `POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/client-visibility`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/issues/:issueRef`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/issues/:issueRef`\n- `GET /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts`\n- `POST /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts`\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/discussion-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/discussion-post-forbidden",
+      "kind": "error",
+      "title": "Discussion post forbidden",
+      "summary": "Only the reply author can change this reply.",
+      "fields": {
+        "code": "projects/discussion-post-forbidden",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId"
+        ],
+        "status": 403,
+        "meaning": "Only the reply author can change this reply.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/discussion-post-forbidden` · HTTP 403\n\nOnly the reply author can change this reply."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/discussion-post-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/discussion-post-not-found",
+      "kind": "error",
+      "title": "Discussion post not found",
+      "summary": "The reply could not be found.",
+      "fields": {
+        "code": "projects/discussion-post-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId"
+        ],
+        "status": 404,
+        "meaning": "The reply could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/discussion-post-not-found` · HTTP 404\n\nThe reply could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts/:postId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/discussion-post-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-approval-forbidden",
+      "kind": "error",
+      "title": "Docs approval forbidden",
+      "summary": "Only a person who maintains Docs can approve documentation.",
+      "fields": {
+        "code": "projects/docs-approval-forbidden",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/catalog",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/catalog/sets/:setKey",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/pages",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/approve",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/archive",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/by-key",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/delete",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/restore"
+        ],
+        "status": 403,
+        "meaning": "Only a person who maintains Docs can approve documentation.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/catalog.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/catalog/sets/:setKey.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/pages.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/approve.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/archive.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/by-key.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/delete.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/restore."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-approval-forbidden` · HTTP 403\n\nOnly a person who maintains Docs can approve documentation."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/catalog`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/catalog/sets/:setKey`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/pages`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/approve`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/archive`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/by-key`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/delete`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/restore`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-approval-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-approval-not-pending",
+      "kind": "error",
+      "title": "Docs approval not pending",
+      "summary": "Nothing on this page is waiting for approval.",
+      "fields": {
+        "code": "projects/docs-approval-not-pending",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Nothing on this page is waiting for approval.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-approval-not-pending` · HTTP 409\n\nNothing on this page is waiting for approval."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-approval-not-pending"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-draft-conflict",
+      "kind": "error",
+      "title": "Docs draft conflict",
+      "summary": "This Run already has an open Docs draft for the page.",
+      "fields": {
+        "code": "projects/docs-draft-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/revisions/:revisionId/publish",
+          "POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote"
+        ],
+        "status": 409,
+        "meaning": "This Run already has an open Docs draft for the page.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/revisions/:revisionId/publish.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-draft-conflict` · HTTP 409\n\nThis Run already has an open Docs draft for the page."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/revisions/:revisionId/publish`\n- `POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-draft-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-page-key-reserved",
+      "kind": "error",
+      "title": "Docs page key reserved",
+      "summary": "This page key starts with a word Docs uses for its own pages (maintain, new, revisions, products, sets). Choose another key.",
+      "fields": {
+        "code": "projects/docs-page-key-reserved",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch",
+          "POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote"
+        ],
+        "status": 422,
+        "meaning": "This page key starts with a word Docs uses for its own pages (maintain, new, revisions, products, sets). Choose another key.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-page-key-reserved` · HTTP 422\n\nThis page key starts with a word Docs uses for its own pages (maintain, new, revisions, products, sets). Choose another key."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch`\n- `POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-page-key-reserved"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-page-not-found",
+      "kind": "error",
+      "title": "Docs page not found",
+      "summary": "The Docs page could not be found.",
+      "fields": {
+        "code": "projects/docs-page-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/daily-review",
+          "POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote",
+          "GET /v1/organizations/:organizationId/projects/:projectId/daily-review",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/page-reads",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/approve",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/reads",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/review",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/revisions",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/by-key",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch",
+          "POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote"
+        ],
+        "status": 404,
+        "meaning": "The Docs page could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/daily-review.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/daily-review.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/page-reads.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/approve.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/reads.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/review.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/revisions.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/by-key.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-page-not-found` · HTTP 404\n\nThe Docs page could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/daily-review`\n- `POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote`\n- `GET /v1/organizations/:organizationId/projects/:projectId/daily-review`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/entities/by-key`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/page-reads`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/approve`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/reads`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/review`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/revisions`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/by-key`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch`\n- `POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-page-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

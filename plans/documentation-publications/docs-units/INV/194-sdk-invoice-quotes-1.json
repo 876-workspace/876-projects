@@ -1,0 +1,362 @@
+{
+  "batchId": "docs-inv-sdk-invoice-quotes-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/quotes",
+      "kind": "sdk-resource",
+      "title": "Quotes",
+      "summary": "The quotes resource of the 876 Invoice SDK, with 17 methods.",
+      "fields": {
+        "name": "quotes",
+        "package": "@876/invoice",
+        "methods": [
+          "quotes.list",
+          "quotes.counts",
+          "quotes.viewFields",
+          "quotes.retrieve",
+          "quotes.create",
+          "quotes.clone",
+          "quotes.update",
+          "quotes.delete",
+          "quotes.send",
+          "quotes.markSent",
+          "quotes.accept",
+          "quotes.decline",
+          "quotes.cancel",
+          "quotes.expire",
+          "quotes.convertToInvoice",
+          "quotes.billStage",
+          "quotes.convertToSalesReceipt"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`quotes` is a resource of `@876/invoice`. Call its methods on the client as `client.quotes.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `quotes.list`\n- `quotes.counts`\n- `quotes.viewFields`\n- `quotes.retrieve`\n- `quotes.create`\n- `quotes.clone`\n- `quotes.update`\n- `quotes.delete`\n- `quotes.send`\n- `quotes.markSent`\n- `quotes.accept`\n- `quotes.decline`\n- `quotes.cancel`\n- `quotes.expire`\n- `quotes.convertToInvoice`\n- `quotes.billStage`\n- `quotes.convertToSalesReceipt`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "quotes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/quotes.list",
+      "kind": "sdk-method",
+      "title": "List quotes",
+      "summary": "List quotes with quotes.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "QuoteListParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "quotes.list(params?: QuoteListParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.list(params?: QuoteListParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `QuoteListParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/quotes.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/quotes.counts",
+      "kind": "sdk-method",
+      "title": "Counts quotes",
+      "summary": "Counts quotes with quotes.counts in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<ResourceViewCountsParams, \"definition\">",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "quotes.counts(params: Omit<ResourceViewCountsParams, \"definition\">): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.counts(params: Omit<ResourceViewCountsParams, \"definition\">): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Omit<ResourceViewCountsParams, \"definition\">` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/quotes.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/quotes.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with quotes.viewFields in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.viewFields",
+        "parameters": [],
+        "signature": "quotes.viewFields(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.viewFields(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/quotes.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/quotes.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a quote",
+      "summary": "Retrieve a quote with quotes.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "quotes.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/quotes.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/quotes.create",
+      "kind": "sdk-method",
+      "title": "Create a quote",
+      "summary": "Create a quote with quotes.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "DocumentCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "quotes.create(params: DocumentCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.create(params: DocumentCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `DocumentCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/quotes.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/quotes.clone",
+      "kind": "sdk-method",
+      "title": "Clone quotes",
+      "summary": "Clone quotes with quotes.clone in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.clone",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "quotes.clone(quoteId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.clone(quoteId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/quotes.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/quotes.update",
+      "kind": "sdk-method",
+      "title": "Update a quote",
+      "summary": "Update a quote with quotes.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "quotes",
+        "qualifiedName": "quotes.update",
+        "parameters": [
+          {
+            "name": "quoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "QuoteUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "quotes.update(quoteId: string, params: QuoteUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotes.update(quoteId: string, params: QuoteUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `quoteId` | `string` | Yes |  |\n| `params` | `QuoteUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/quotes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

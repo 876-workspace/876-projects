@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-bill-errors-customer",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/customer/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Customer not found.",
+      "fields": {
+        "code": "customer/not-found",
+        "namespace": "customer",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Customer not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`customer/not-found` · HTTP 404\n\nCustomer not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/couriers.ts",
+          "symbol": "customer/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

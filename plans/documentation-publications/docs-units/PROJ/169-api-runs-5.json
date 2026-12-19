@@ -1,0 +1,405 @@
+{
+  "batchId": "docs-proj-api-runs-5",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses",
+      "kind": "endpoint",
+      "title": "List harnesses",
+      "summary": "List harnesses through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses/:key",
+      "kind": "endpoint",
+      "title": "Retrieve a harness",
+      "summary": "Retrieve a harness through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses/:key",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/ai-catalog-entry-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses/:key\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `key` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/ai-catalog-entry-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/harnesses/:key"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models",
+      "kind": "endpoint",
+      "title": "List models",
+      "summary": "List models through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/runs/delivery/ai-catalog/models",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key",
+      "kind": "endpoint",
+      "title": "Retrieve a model",
+      "summary": "Retrieve a model through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/ai-catalog-entry-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `key` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/ai-catalog-entry-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key/prices",
+      "kind": "endpoint",
+      "title": "List prices",
+      "summary": "List prices through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key/prices",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/ai-catalog-entry-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key/prices\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `key` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/ai-catalog-entry-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/models/:key/prices"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations",
+      "kind": "endpoint",
+      "title": "List observations",
+      "summary": "List observations through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/runs/delivery/ai-catalog/observations",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/lookup",
+      "kind": "endpoint",
+      "title": "Run lookup",
+      "summary": "Run lookup through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/lookup",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/ai-catalog-entry-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/lookup\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/ai-catalog-entry-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/lookup"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/reconcile",
+      "kind": "endpoint",
+      "title": "Run reconcile",
+      "summary": "Run reconcile through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/reconcile",
+        "auth": "A 876 service credential, or a worker delegation token for a route its grant allows.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/ai-catalog-entry-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/reconcile\n```\n\nWho can call it: A 876 service credential, or a worker delegation token for a route its grant allows.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/ai-catalog-entry-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/ai-catalog/ai-catalog.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/runs/delivery/ai-catalog/observations/:id/reconcile"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

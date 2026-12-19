@@ -1,0 +1,139 @@
+{
+  "batchId": "docs-bill-api-billing-22",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /vendors/{vendorId}",
+      "kind": "endpoint",
+      "title": "Update a vendor",
+      "summary": "Updates a tenant vendor.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/vendors/{vendorId}",
+        "auth": "Requires a tenant OAuth token with the `vendors:write` permission.",
+        "params": [
+          {
+            "name": "vendorId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "email": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "email",
+                  "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "phone": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "website": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 255
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "currency": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 3,
+                  "maxLength": 3
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "status": {
+              "type": "string",
+              "enum": [
+                "ACTIVE",
+                "ARCHIVED"
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Vendor"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /vendors/{vendorId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `vendors:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `vendorId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No |  |\n| `email` | `string \\| null` | No |  |\n| `phone` | `string \\| null` | No |  |\n| `website` | `string \\| null` | No |  |\n| `currency` | `string \\| null` | No |  |\n| `status` | `\"ACTIVE\" \\| \"ARCHIVED\"` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_vendors_vendorId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

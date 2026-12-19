@@ -1,0 +1,267 @@
+{
+  "batchId": "docs-work-sdk-work-syncmappings",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/syncMappings",
+      "kind": "sdk-resource",
+      "title": "Sync mappings",
+      "summary": "The syncMappings resource of the 876 Work SDK, with 4 methods.",
+      "fields": {
+        "name": "syncMappings",
+        "package": "@876/work",
+        "methods": [
+          "syncMappings.list",
+          "syncMappings.create",
+          "syncMappings.update",
+          "syncMappings.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`syncMappings` is a resource of `@876/work`. Call its methods on the client as `client.syncMappings.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `syncMappings.list`\n- `syncMappings.create`\n- `syncMappings.update`\n- `syncMappings.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "syncMappings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncMappings.list",
+      "kind": "sdk-method",
+      "title": "List sync mappings",
+      "summary": "List sync mappings with syncMappings.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncMappings",
+        "qualifiedName": "syncMappings.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncMappings.list(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncMappings.list(organizationId: string, connectionId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connectionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-mappings.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncMappings.create",
+      "kind": "sdk-method",
+      "title": "Create a sync mapping",
+      "summary": "Create a sync mapping with syncMappings.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncMappings",
+        "qualifiedName": "syncMappings.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncMappings.create(organizationId: string, connectionId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncMappings.create(organizationId: string, connectionId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connectionId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-mappings.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncMappings.update",
+      "kind": "sdk-method",
+      "title": "Update a sync mapping",
+      "summary": "Update a sync mapping with syncMappings.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncMappings",
+        "qualifiedName": "syncMappings.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "mappingId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncMappings.update(organizationId: string, connectionId: string, mappingId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncMappings.update(organizationId: string, connectionId: string, mappingId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connectionId` | `string` | Yes |  |\n| `mappingId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-mappings.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/syncMappings.delete",
+      "kind": "sdk-method",
+      "title": "Delete a sync mapping",
+      "summary": "Delete a sync mapping with syncMappings.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "syncMappings",
+        "qualifiedName": "syncMappings.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "connectionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "mappingId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "syncMappings.delete(organizationId: string, connectionId: string, mappingId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsyncMappings.delete(organizationId: string, connectionId: string, mappingId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `connectionId` | `string` | Yes |  |\n| `mappingId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/sync-mappings.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

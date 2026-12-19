@@ -1,0 +1,862 @@
+{
+  "batchId": "docs-bill-api-catalog-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/plans/ensure",
+      "kind": "endpoint",
+      "title": "Ensure a mirrored plan",
+      "summary": "Ensure a mirrored plan through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/plans/ensure",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "productId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "entitlementReferenceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "code": {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{2,100}$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "intervalUnit": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH",
+                "YEAR"
+              ],
+              "description": "Recurring billing cadence unit.\n- `DAY`: Daily interval.\n- `WEEK`: Weekly interval.\n- `MONTH`: Monthly interval.\n- `YEAR`: Annual interval.",
+              "examples": [
+                "MONTH"
+              ],
+              "x-enum-descriptions": {
+                "DAY": "Bills every N calendar days.",
+                "WEEK": "Bills every N calendar weeks.",
+                "MONTH": "Bills every N calendar months.",
+                "YEAR": "Bills every N calendar years."
+              }
+            },
+            "intervalCount": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650
+            },
+            "trialDays": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3650
+            },
+            "active": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "productId",
+            "entitlementReferenceId",
+            "code",
+            "name",
+            "intervalUnit"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPlanResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/plans/ensure\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `productId` | `string` | Yes |  |\n| `entitlementReferenceId` | `string` | Yes |  |\n| `code` | `string` | Yes |  |\n| `name` | `string` | Yes |  |\n| `description` | `string \\| null` | No |  |\n| `intervalUnit` | `\"DAY\" \\| \"WEEK\" \\| \"MONTH\" \\| \"YEAR\"` | Yes | Recurring billing cadence unit. - `DAY`: Daily interval. - `WEEK`: Weekly interval. - `MONTH`: Monthly interval. - `YEAR`: Annual interval. |\n| `intervalCount` | `integer` | No |  |\n| `trialDays` | `integer` | No |  |\n| `active` | `boolean` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Plan ensured |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_plans_ensure"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/prices/ensure",
+      "kind": "endpoint",
+      "title": "Ensure a mirrored price",
+      "summary": "Ensure a mirrored price through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/prices/ensure",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "planId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "addonId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "entitlementReferenceId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "nickname": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 160
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{3}$"
+            },
+            "unitAmount": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "string",
+                  "pattern": "^(0|[1-9]\\d*)$"
+                }
+              ]
+            },
+            "intervalUnit": {
+              "type": "string",
+              "enum": [
+                "DAY",
+                "WEEK",
+                "MONTH",
+                "YEAR"
+              ],
+              "description": "Recurring billing cadence unit.\n- `DAY`: Daily interval.\n- `WEEK`: Weekly interval.\n- `MONTH`: Monthly interval.\n- `YEAR`: Annual interval.",
+              "examples": [
+                "MONTH"
+              ],
+              "x-enum-descriptions": {
+                "DAY": "Bills every N calendar days.",
+                "WEEK": "Bills every N calendar weeks.",
+                "MONTH": "Bills every N calendar months.",
+                "YEAR": "Bills every N calendar years."
+              }
+            },
+            "intervalCount": {
+              "default": 1,
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 3650
+            },
+            "active": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "entitlementReferenceId",
+            "currency",
+            "unitAmount",
+            "intervalUnit"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogPriceResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/prices/ensure\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `planId` | `string` | No |  |\n| `addonId` | `string` | No |  |\n| `entitlementReferenceId` | `string` | Yes |  |\n| `nickname` | `string \\| null` | No |  |\n| `currency` | `string` | Yes |  |\n| `unitAmount` | `integer \\| string` | Yes |  |\n| `intervalUnit` | `\"DAY\" \\| \"WEEK\" \\| \"MONTH\" \\| \"YEAR\"` | Yes | Recurring billing cadence unit. - `DAY`: Daily interval. - `WEEK`: Weekly interval. - `MONTH`: Monthly interval. - `YEAR`: Annual interval. |\n| `intervalCount` | `integer` | No |  |\n| `active` | `boolean` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Price ensured |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_prices_ensure"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/products/ensure",
+      "kind": "endpoint",
+      "title": "Ensure a mirrored product",
+      "summary": "Ensure a mirrored product through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/products/ensure",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "sourceAppId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "slug": {
+              "type": "string",
+              "pattern": "^[a-z0-9-]{2,80}$"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "active": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "sourceAppId",
+            "slug",
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogProductResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/products/ensure\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `sourceAppId` | `string` | Yes |  |\n| `slug` | `string` | Yes |  |\n| `name` | `string` | Yes |  |\n| `description` | `string \\| null` | No |  |\n| `active` | `boolean` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Product ensured |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_products_ensure"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/item-preferences",
+      "kind": "endpoint",
+      "title": "Retrieve organization item preferences",
+      "summary": "Returns organization-wide item catalog feature flags such as multi-option variant support.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/item-preferences",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ItemPreferences"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/item-preferences\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item preferences returned |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_item_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/item-preferences",
+      "kind": "endpoint",
+      "title": "Update organization item preferences",
+      "summary": "Enables or disables organization-wide item catalog capabilities such as multi-option product variants.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/item-preferences",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemPreferencesUpdate"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ItemPreferences"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/item-preferences\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `productVariants` | `boolean` | No | Enables or disables multi-option product variants across the organization item catalog. Omit to keep the current value. |\n| `sku` | `boolean` | No | Shows or hides the SKU field on items and in the item picker. Stored SKUs are kept either way. Omit to keep the current value. |\n| `images` | `boolean` | No | Shows or hides item and variant images, and stops item images printing on documents when false. Omit to keep the current value. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item preferences updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_item_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/item-units",
+      "kind": "endpoint",
+      "title": "List organization item units",
+      "summary": "Returns the organization-scoped units of measure suggested when creating or editing catalog items.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/item-units",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional active-status filter string; omit to include both active and inactive records.\n- `true`: Active records only.\n- `false`: Inactive records only."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemUnitList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/item-units\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `active` | query | `\"true\" \\| \"false\"` | No | Optional active-status filter string; omit to include both active and inactive records. - `true`: Active records only. - `false`: Inactive records only. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item unit list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_item_units"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/item-variants",
+      "kind": "endpoint",
+      "title": "Search organization Billing item variants",
+      "summary": "Searches item variants across the target organization by SKU, title substring, or active state.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/item-variants",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "active",
+            "in": "query",
+            "type": "\"true\" | \"false\"",
+            "required": false,
+            "default": null,
+            "description": "Optional active-status filter string; omit to include both active and inactive records.\n- `true`: Active records only.\n- `false`: Inactive records only."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search substring matching names, codes, or SKUs."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of matching catalog records returned in this response (1 to 100, default 100)."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemVariantList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/item-variants\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `active` | query | `\"true\" \\| \"false\"` | No | Optional active-status filter string; omit to include both active and inactive records. - `true`: Active records only. - `false`: Inactive records only. |\n| `q` | query | `string` | No | Optional case-insensitive search substring matching names, codes, or SKUs. |\n| `limit` | query | `integer` | No | Maximum number of matching catalog records returned in this response (1 to 100, default 100). Default 100. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Variant list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_item_variants"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/items",
+      "kind": "endpoint",
+      "title": "List organization Billing items",
+      "summary": "Returns a cursor-paginated list of shared catalog items belonging to the specified organization.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/items",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of catalog items returned in this page (1 to 100, default 100)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          },
+          {
+            "name": "categoryId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Restricts the list to items in this category or in one of its subcategories."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "type": "\"GOOD\" | \"SERVICE\"",
+            "required": false,
+            "default": null,
+            "description": "Restricts the list to one item type.\n- `GOOD`: Physical merchandise.\n- `SERVICE`: Non-physical service."
+          },
+          {
+            "name": "stock",
+            "in": "query",
+            "type": "\"in\" | \"low\" | \"out\"",
+            "required": false,
+            "default": null,
+            "description": "Restricts the list to tracked goods in one stock state.\n- `in`: Stock above zero.\n- `low`: At or under the low-stock threshold.\n- `out`: No stock."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/items\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of catalog items returned in this page (1 to 100, default 100). Default 100. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n| `categoryId` | query | `string` | No | Restricts the list to items in this category or in one of its subcategories. |\n| `type` | query | `\"GOOD\" \\| \"SERVICE\"` | No | Restricts the list to one item type. - `GOOD`: Physical merchandise. - `SERVICE`: Non-physical service. |\n| `stock` | query | `\"in\" \\| \"low\" \\| \"out\"` | No | Restricts the list to tracked goods in one stock state. - `in`: Stock above zero. - `low`: At or under the low-stock threshold. - `out`: No stock. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_items"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -22,7 +22,12 @@ import type { HostEnvironment } from './env.js'
 import { launchHarnessId } from './harness.js'
 import {
   buildDelegatedHarnessCommand,
+  headlessAccessFor,
 } from './harnesses/command.js'
+import {
+  profileAccess,
+  unverifiedAccessMessage,
+} from './daemon/delegation-access.js'
 
 export type NativeWorkerTarget = {
   route?: string
@@ -31,6 +36,9 @@ export type NativeWorkerTarget = {
   model?: string
   effort?: string
 }
+
+/** The command cannot be built without choosing an access the caller did not give. */
+export class NativeWorkerAccessError extends Error {}
 
 export type NativeWorkerCommandInput = {
   env: HostEnvironment
@@ -41,6 +49,8 @@ export type NativeWorkerCommandInput = {
   taskId: string
   /** What the caller asked for. */
   target?: NativeWorkerTarget
+  /** Access the caller chose with `--access`; without it the route's own profile decides. */
+  access?: 'standard' | 'trusted'
   /** The route the server chose for the child, when it chose one. */
   routed?: { harness?: string; model?: string }
   onWarning?: (warning: string) => void
@@ -78,6 +88,15 @@ export async function buildNativeWorkerCommand(
   }
   if (!launchHarnessId(route.harness) || route.runtime === 't3') return null
 
+  const access = profileAccess(route, input.access)
+  if (!access)
+    throw new NativeWorkerAccessError(
+      unverifiedAccessMessage(
+        'the local 876 daemon is not reachable',
+        route.instanceId ?? route.harness,
+        true
+      )
+    )
   const command = buildDelegatedHarnessCommand(
     {
       taskId: input.taskId,
@@ -88,7 +107,7 @@ export async function buildNativeWorkerCommand(
         route.rawModelIdentifier === route.model
           ? route.effort
           : undefined,
-      access: 'standard',
+      access: access === 'standard' ? 'standard' : headlessAccessFor(route.harness),
     },
     buildWorkerPreamble({
       brief: input.brief,
@@ -96,8 +115,10 @@ export async function buildNativeWorkerCommand(
       continuationNote: input.continuationNote,
     })
   )
-  input.onWarning?.('Worker preferences cannot be verified for the native fallback; using standard access.')
-  const installEnv = headlessInstallEnv({ ...route, access: 'standard' })
+  input.onWarning?.(
+    `Worker preferences cannot be verified for the native fallback; using ${access} access ${input.access ? 'as requested with --access' : 'from the route\'s own profile in ~/.876/accounts.json'}.`
+  )
+  const installEnv = headlessInstallEnv({ ...route, access })
   // The fallback prints a shell command. Only expose installation paths and
   // the root sandbox setting, since other route variables can hold secrets.
   const installKeys = new Set([

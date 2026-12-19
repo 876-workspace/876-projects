@@ -1,0 +1,168 @@
+{
+  "batchId": "docs-inv-sdk-invoice-taxrates",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/taxRates",
+      "kind": "sdk-resource",
+      "title": "Tax rates",
+      "summary": "The taxRates resource of the 876 Invoice SDK, with 3 methods.",
+      "fields": {
+        "name": "taxRates",
+        "package": "@876/invoice",
+        "methods": [
+          "taxRates.list",
+          "taxRates.create",
+          "taxRates.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`taxRates` is a resource of `@876/invoice`. Call its methods on the client as `client.taxRates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `taxRates.list`\n- `taxRates.create`\n- `taxRates.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "taxRates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxRates.list",
+      "kind": "sdk-method",
+      "title": "List tax rates",
+      "summary": "List tax rates with taxRates.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxRates",
+        "qualifiedName": "taxRates.list",
+        "parameters": [],
+        "signature": "taxRates.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxRates.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxRates.create",
+      "kind": "sdk-method",
+      "title": "Create a tax rate",
+      "summary": "Create a tax rate with taxRates.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxRates",
+        "qualifiedName": "taxRates.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "TaxRateCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taxRates.create(params: TaxRateCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxRates.create(params: TaxRateCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `TaxRateCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/taxRates.update",
+      "kind": "sdk-method",
+      "title": "Update a tax rate",
+      "summary": "Update a tax rate with taxRates.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "taxRates",
+        "qualifiedName": "taxRates.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "TaxRateUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "taxRates.update(id: string, params: TaxRateUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntaxRates.update(id: string, params: TaxRateUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `TaxRateUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/taxes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -154,7 +154,7 @@ export const EXCLUSIVE_HEAVY_CLASSES: ReadonlySet<HeavyClass> = new Set([
 // Checks (including tsc) and tests (including Vitest) share one verification lease.
 function leaseClass(jobClass: HeavyClass): HeavyClass
 function leaseClass(jobClass: HeavyClass | 'observed' | undefined): HeavyClass | 'observed' | undefined
-function leaseClass(jobClass: HeavyClass | 'observed' | undefined) {
+function leaseClass(jobClass: HeavyClass | 'observed' | undefined): HeavyClass | 'observed' | undefined {
   return jobClass === 'test' ? 'check' : jobClass
 }
 

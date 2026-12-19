@@ -1,0 +1,156 @@
+{
+  "batchId": "docs-proj-api-status-update-feed",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/status-update-feed",
+      "kind": "endpoint",
+      "title": "List status update feed",
+      "summary": "List status update feed through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/status-update-feed",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/forbidden",
+          "projects/invalid-request"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/status-update-feed\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/invalid-request`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/status-update-feed.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/status-update-feed"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/status-update-feed/:updateId",
+      "kind": "endpoint",
+      "title": "Retrieve a status update feed",
+      "summary": "Retrieve a status update feed through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/status-update-feed/:updateId",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "updateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/forbidden",
+          "projects/status-update-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/status-update-feed/:updateId\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `updateId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/forbidden`\n- `projects/status-update-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/status-update-feed.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/status-update-feed/:updateId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PUT /v1/organizations/:organizationId/status-update-feed/following",
+      "kind": "endpoint",
+      "title": "Replace following",
+      "summary": "Replace following through the Projects API.",
+      "fields": {
+        "method": "PUT",
+        "path": "/v1/organizations/:organizationId/status-update-feed/following",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/status-update-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /v1/organizations/:organizationId/status-update-feed/following\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/status-update-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/coordination/status-update-feed.routes.ts",
+          "symbol": "PUT /v1/organizations/:organizationId/status-update-feed/following"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

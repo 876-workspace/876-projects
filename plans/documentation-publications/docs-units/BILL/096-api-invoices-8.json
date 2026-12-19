@@ -1,0 +1,709 @@
+{
+  "batchId": "docs-bill-api-invoices-8",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /items/{itemId}/transactions/sales-receipt",
+      "kind": "endpoint",
+      "title": "List sales-receipts referencing an item",
+      "summary": "Returns up to 25 distinct documents in the authorized workspace, newest first.",
+      "fields": {
+        "method": "GET",
+        "path": "/items/{itemId}/transactions/sales-receipt",
+        "auth": "Requires a tenant OAuth token with the `sales-receipts:read` permission and the `sales-receipts` module enabled.",
+        "params": [
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the catalog item referenced by document lines."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Send the opaque token returned by the previous page, without changing it."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Opaque identifier used to open the matching document in its resource collection.",
+                          "examples": [
+                            "inv_01J9A4K2M8N5P7Q3R6S9"
+                          ]
+                        },
+                        "number": {
+                          "type": "string",
+                          "minLength": 1,
+                          "description": "Human-readable document reference displayed on the customer-facing record.",
+                          "examples": [
+                            "INV-00042"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "number"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Distinct matching documents on this page, newest first.",
+                    "examples": [
+                      [
+                        {
+                          "id": "inv_01J9A4K2M8N5P7Q3R6S9",
+                          "number": "INV-00042"
+                        }
+                      ]
+                    ]
+                  },
+                  "nextCursor": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Opaque token to send for the next page, or null when no further matching documents remain.",
+                    "examples": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "data",
+                  "nextCursor"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /items/{itemId}/transactions/sales-receipt\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-receipts:read` permission and the `sales-receipts` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `itemId` | path | `string` | Yes | Opaque identifier of the catalog item referenced by document lines. |\n| `cursor` | query | `string` | No | Send the opaque token returned by the previous page, without changing it. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Documents using the item |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_items_itemId_transactions_sales_receipt"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /quotes",
+      "kind": "endpoint",
+      "title": "List quotes",
+      "summary": "Returns a cursor-paginated list of customer quotes in the active Billing workspace, optionally filtered by status, billing project, or search text.",
+      "fields": {
+        "method": "GET",
+        "path": "/quotes",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view or `saved:<id>` for a saved view resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"DRAFT\" | \"PENDING_APPROVAL\" | \"SENT\" | \"ACCEPTED\" | \"DECLINED\" | \"EXPIRED\" | \"CANCELED\"",
+            "required": false,
+            "default": null,
+            "description": "Optional lifecycle filter restricting returned quotes to one status:\n- `DRAFT`: Editable quote not yet sent to the customer.\n- `PENDING_APPROVAL`: Submitted for internal workspace approval before sending.\n- `SENT`: Delivered to the customer and awaiting acceptance or decline.\n- `ACCEPTED`: Approved by the customer and eligible for invoice conversion.\n- `DECLINED`: Rejected by the customer.\n- `EXPIRED`: Passed its expiresAt timestamp without customer acceptance.\n- `CANCELED`: Withdrawn by workspace staff."
+          },
+          {
+            "name": "billingProjectId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional billing project identifier returning only quotes linked to that project."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/QuoteList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /quotes\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view or `saved:<id>` for a saved view resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n| `status` | query | `\"DRAFT\" \\| \"PENDING_APPROVAL\" \\| \"SENT\" \\| \"ACCEPTED\" \\| \"DECLINED\" \\| \"EXPIRED\" \\| \"CANCELED\"` | No | Optional lifecycle filter restricting returned quotes to one status: - `DRAFT`: Editable quote not yet sent to the customer. - `PENDING_APPROVAL`: Submitted for internal workspace approval before sending. - `SENT`: Delivered to the customer and awaiting acceptance or decline. - `ACCEPTED`: Approved by the customer and eligible for invoice conversion. - `DECLINED`: Rejected by the customer. - `EXPIRED`: Passed its expiresAt timestamp without customer acceptance. - `CANCELED`: Withdrawn by workspace staff. |\n| `billingProjectId` | query | `string` | No | Optional billing project identifier returning only quotes linked to that project. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_quotes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /quotes",
+      "kind": "endpoint",
+      "title": "Create a draft quote",
+      "summary": "Creates a new draft customer quote with line items, optional tax snapshots, optional exchange-rate override, and optional staged billing schedule.",
+      "fields": {
+        "method": "POST",
+        "path": "/quotes",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/QuoteCreateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /quotes\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Workspace-defined custom field values keyed by field slug; validated against active quote field definitions. |\n| `number` | `string \\| null` | No | Optional manual quote number used instead of the sequence when manual document numbering is enabled. |\n| `customerId` | `string` | Yes | Opaque identifier of the customer receiving this commercial quote. |\n| `billingProjectId` | `string \\| null` | No | Optional billing project identifier linking this quote to project reporting and budgeting. |\n| `priceListId` | `string \\| null` | No | Price list used for catalog line prices. Omit to use the customer or workspace default. Pass null to use no price list. |\n| `currency` | `string` | No | Three-letter ISO 4217 quote currency code; defaults to the customer or workspace currency when omitted. |\n| `issueAt` | `integer` | No | Quote issue timestamp in Unix epoch seconds; defaults to the current time when omitted. |\n| `exchangeRateOverride` | `string` | No | Optional manual conversion multiplier overriding the workspace rate table for foreign-currency quotes. |\n| `expiresAt` | `integer \\| null` | No | Quote expiration in Unix epoch seconds. Omit to use the configured validity period. Pass null for no expiry. |\n| `notes` | `string \\| null` | No | Customer-visible notes in the PDF and share link. Omit to use defaults, or send an empty string to leave notes blank. |\n| `terms` | `string \\| null` | No | Commercial terms printed on the quote. Omit to use defaults, or send an empty string to leave terms blank. |\n| `billingStages` | `object \\| object[]` | No | Optional staged billing milestones (up to 50) splitting quote acceptance into fixed-amount or percentage invoices. |\n| `lines` | `TaxedDocumentLineCreateInput[]` | Yes | One to 100 quoted line items whose quantities, unit prices, discounts, and taxes determine quote totals. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_quotes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /quotes/{quoteId}",
+      "kind": "endpoint",
+      "title": "Delete a draft quote",
+      "summary": "Deletes an unexpired draft quote that has not been sent or accepted.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/quotes/{quoteId}",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DeletedQuote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /quotes/{quoteId}\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_quotes_quoteId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /quotes/{quoteId}",
+      "kind": "endpoint",
+      "title": "Retrieve a quote",
+      "summary": "Returns full commercial quote details including lines, customer snapshot, conversion links, staged billing milestones with billed and remaining balances, and…",
+      "fields": {
+        "method": "GET",
+        "path": "/quotes/{quoteId}",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/QuoteDetail"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /quotes/{quoteId}\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_quotes_quoteId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /quotes/{quoteId}",
+      "kind": "endpoint",
+      "title": "Update a quote",
+      "summary": "Updates mutable header fields, expiry timestamp, notes, terms, billing stages, or custom fields on an unexpired `DRAFT` quote.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/quotes/{quoteId}",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/QuoteUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /quotes/{quoteId}\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Updated workspace custom field values keyed by field slug; merged with existing quote values. |\n| `number` | `string` | No | Updated draft quote number when manual document numbering is enabled. |\n| `billingProjectId` | `string \\| null` | No | Updated billing project identifier linked to the draft quote, or null to unlink. |\n| `issueAt` | `integer \\| null` | No | Updated issue timestamp in Unix epoch seconds for the draft quote, or null to clear. |\n| `exchangeRateOverride` | `string \\| null` | No | Updated manual exchange rate override for the draft quote, or null to revert to automatic rates. |\n| `expiresAt` | `integer \\| null` | No | Updated expiration timestamp in Unix epoch seconds for the draft quote, or null to remove expiry. |\n| `notes` | `string \\| null` | No | Updated customer-visible notes printed on the draft quote, or null to clear. |\n| `terms` | `string \\| null` | No | Updated commercial terms and conditions printed on the draft quote, or null to clear. |\n| `billingStages` | `object \\| object[]` | No | Optional staged billing milestones (up to 50) splitting quote acceptance into fixed-amount or percentage invoices. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_quotes_quoteId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /quotes/{quoteId}/accept",
+      "kind": "endpoint",
+      "title": "Accept a quote",
+      "summary": "Transitions a quote to `ACCEPTED` and, when workspace `acceptedQuoteConversion` is `draft-invoice-on-accept` and the quote has no billing stages…",
+      "fields": {
+        "method": "POST",
+        "path": "/quotes/{quoteId}/accept",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /quotes/{quoteId}/accept\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_quotes_quoteId_accept"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /quotes/{quoteId}/cancel",
+      "kind": "endpoint",
+      "title": "Cancel a quote",
+      "summary": "Transitions a non-terminal quote to `CANCELED`, withdrawing the commercial offer permanently.",
+      "fields": {
+        "method": "POST",
+        "path": "/quotes/{quoteId}/cancel",
+        "auth": "Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer quote within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Quote"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /quotes/{quoteId}/cancel\n```\n\nWho can call it: Requires an authenticated tenant session with `sales:read` (reads), `sales:write` (mutations), or `quotes:delete` (deletions) in the active Billing workspace."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the target customer quote within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_quotes_quoteId_cancel"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

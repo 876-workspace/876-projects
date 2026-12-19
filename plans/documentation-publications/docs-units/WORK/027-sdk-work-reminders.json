@@ -1,0 +1,307 @@
+{
+  "batchId": "docs-work-sdk-work-reminders",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/reminders",
+      "kind": "sdk-resource",
+      "title": "Reminders",
+      "summary": "The reminders resource of the 876 Work SDK, with 5 methods.",
+      "fields": {
+        "name": "reminders",
+        "package": "@876/work",
+        "methods": [
+          "reminders.list",
+          "reminders.retrieve",
+          "reminders.create",
+          "reminders.update",
+          "reminders.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`reminders` is a resource of `@876/work`. Call its methods on the client as `client.reminders.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `reminders.list`\n- `reminders.retrieve`\n- `reminders.create`\n- `reminders.update`\n- `reminders.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "reminders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/reminders.list",
+      "kind": "sdk-method",
+      "title": "List reminders",
+      "summary": "List reminders with reminders.list in the 876 Work SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "filter",
+            "type": "WorkReminderListFilter",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reminders.list(organizationId: string, filter?: WorkReminderListFilter): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.list(organizationId: string, filter?: WorkReminderListFilter): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `filter` | `WorkReminderListFilter` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/reminders.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/reminders.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a reminder",
+      "summary": "Retrieve a reminder with reminders.retrieve in the 876 Work SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.retrieve(organizationId: string, reminderId: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.retrieve(organizationId: string, reminderId: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `reminderId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/reminders.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/reminders.create",
+      "kind": "sdk-method",
+      "title": "Create a reminder",
+      "summary": "Create a reminder with reminders.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/reminders.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/reminders.update",
+      "kind": "sdk-method",
+      "title": "Update a reminder",
+      "summary": "Update a reminder with reminders.update in the 876 Work SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.update(organizationId: string, reminderId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.update(organizationId: string, reminderId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `reminderId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/reminders.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/reminders.delete",
+      "kind": "sdk-method",
+      "title": "Delete a reminder",
+      "summary": "Delete a reminder with reminders.delete in the 876 Work SDK.",
+      "fields": {
+        "resource": "reminders",
+        "qualifiedName": "reminders.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "reminderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "deletedBy",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reminders.delete(organizationId: string, reminderId: string, deletedBy: string): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreminders.delete(organizationId: string, reminderId: string, deletedBy: string): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `reminderId` | `string` | Yes |  |\n| `deletedBy` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/reminders.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

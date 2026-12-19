@@ -1,0 +1,424 @@
+{
+  "batchId": "docs-bill-sdk-addons-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/addons",
+      "kind": "sdk-resource",
+      "title": "Addons",
+      "summary": "The addons resource of the 876 Billing SDK, with 8 methods.",
+      "fields": {
+        "name": "addons",
+        "package": "@876/billing",
+        "methods": [
+          "addons.clone",
+          "addons.associate",
+          "addons.associateMany",
+          "addons.list",
+          "addons.create",
+          "addons.retrieve",
+          "addons.update",
+          "addons.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`addons` is a resource of `@876/billing`. Call its methods on the client as `client.addons.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `addons.clone`\n- `addons.associate`\n- `addons.associateMany`\n- `addons.list`\n- `addons.create`\n- `addons.retrieve`\n- `addons.update`\n- `addons.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "addons"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/addons.clone",
+      "kind": "sdk-method",
+      "title": "Clone addons",
+      "summary": "Clone addons with addons.clone in the 876 Billing SDK.",
+      "fields": {
+        "resource": "addons",
+        "qualifiedName": "addons.clone",
+        "parameters": [
+          {
+            "name": "addonId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CatalogCloneParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "addons.clone(addonId: string, params: CatalogCloneParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naddons.clone(addonId: string, params: CatalogCloneParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `addonId` | `string` | Yes |  |\n| `params` | `CatalogCloneParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/addons.associate",
+      "kind": "sdk-method",
+      "title": "Associate addons",
+      "summary": "Associate addons with addons.associate in the 876 Billing SDK.",
+      "fields": {
+        "resource": "addons",
+        "qualifiedName": "addons.associate",
+        "parameters": [
+          {
+            "name": "addonId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "AddonAssociationUpsertParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "addons.associate(addonId: string, params: AddonAssociationUpsertParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naddons.associate(addonId: string, params: AddonAssociationUpsertParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `addonId` | `string` | Yes |  |\n| `params` | `AddonAssociationUpsertParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "associate"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/addons.associateMany",
+      "kind": "sdk-method",
+      "title": "Associate many",
+      "summary": "Associate many with addons.associateMany in the 876 Billing SDK.",
+      "fields": {
+        "resource": "addons",
+        "qualifiedName": "addons.associateMany",
+        "parameters": [
+          {
+            "name": "addonId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "associations",
+            "type": "AddonAssociationUpsertParams[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "addons.associateMany(addonId: string, associations: AddonAssociationUpsertParams[], options?: RequestOptions | undefined): Promise<Result<AddonAssociationBatchResult>>",
+        "returns": {
+          "type": "Result<AddonAssociationBatchResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naddons.associateMany(addonId: string, associations: AddonAssociationUpsertParams[], options?: RequestOptions | undefined): Promise<Result<AddonAssociationBatchResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `addonId` | `string` | Yes |  |\n| `associations` | `AddonAssociationUpsertParams[]` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<AddonAssociationBatchResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "associateMany"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/addons.list",
+      "kind": "sdk-method",
+      "title": "List addons",
+      "summary": "List addons with addons.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "addons",
+        "qualifiedName": "addons.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "AddonListParams",
+            "required": false,
+            "default": "{} as TListParams"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "addons.list(params?: AddonListParams, options?: RequestOptions | undefined): Promise<Result<List<CatalogResource>>>",
+        "returns": {
+          "type": "Result<List<CatalogResource>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naddons.list(params?: AddonListParams, options?: RequestOptions | undefined): Promise<Result<List<CatalogResource>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `AddonListParams` | No | `{} as TListParams` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<CatalogResource>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/addons.create",
+      "kind": "sdk-method",
+      "title": "Create an addon",
+      "summary": "Create an addon with addons.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "addons",
+        "qualifiedName": "addons.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "AddonCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "addons.create(params: AddonCreateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naddons.create(params: AddonCreateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `AddonCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/addons.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an addon",
+      "summary": "Retrieve an addon with addons.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "addons",
+        "qualifiedName": "addons.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "addons.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogResource>>",
+        "returns": {
+          "type": "Result<CatalogResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naddons.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/addons.update",
+      "kind": "sdk-method",
+      "title": "Update an addon",
+      "summary": "Update an addon with addons.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "addons",
+        "qualifiedName": "addons.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "AddonUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "addons.update(id: string, params: AddonUpdateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\naddons.update(id: string, params: AddonUpdateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `AddonUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

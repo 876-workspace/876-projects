@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-accounting-1",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/accounting/already-posted",
+      "kind": "error",
+      "title": "Already posted",
+      "summary": "This journal entry is already posted.",
+      "fields": {
+        "code": "accounting/already-posted",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This journal entry is already posted.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/already-posted` · HTTP 409\n\nThis journal entry is already posted."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/already-posted"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/already-reversed",
+      "kind": "error",
+      "title": "Already reversed",
+      "summary": "This journal entry has already been reversed.",
+      "fields": {
+        "code": "accounting/already-reversed",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This journal entry has already been reversed.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/already-reversed` · HTTP 409\n\nThis journal entry has already been reversed."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/already-reversed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/default-account-missing",
+      "kind": "error",
+      "title": "Default account missing",
+      "summary": "No account is configured for this purpose.",
+      "fields": {
+        "code": "accounting/default-account-missing",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "No account is configured for this purpose.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/default-account-missing` · HTTP 422\n\nNo account is configured for this purpose."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/default-account-missing"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/entry-not-found",
+      "kind": "error",
+      "title": "Entry not found",
+      "summary": "The journal entry was not found.",
+      "fields": {
+        "code": "accounting/entry-not-found",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The journal entry was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/entry-not-found` · HTTP 404\n\nThe journal entry was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/entry-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/insufficient-lines",
+      "kind": "error",
+      "title": "Insufficient lines",
+      "summary": "A journal entry requires at least two lines.",
+      "fields": {
+        "code": "accounting/insufficient-lines",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "A journal entry requires at least two lines.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/insufficient-lines` · HTTP 422\n\nA journal entry requires at least two lines."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/insufficient-lines"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/invalid-amount",
+      "kind": "error",
+      "title": "Invalid amount",
+      "summary": "Every journal line amount must be greater than zero.",
+      "fields": {
+        "code": "accounting/invalid-amount",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Every journal line amount must be greater than zero.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/invalid-amount` · HTTP 422\n\nEvery journal line amount must be greater than zero."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/invalid-amount"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/invalid-currency",
+      "kind": "error",
+      "title": "Invalid currency",
+      "summary": "The entry currency is not enabled for this workspace.",
+      "fields": {
+        "code": "accounting/invalid-currency",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The entry currency is not enabled for this workspace.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/invalid-currency` · HTTP 422\n\nThe entry currency is not enabled for this workspace."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/invalid-currency"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/accounting/invalid-exchange-rate",
+      "kind": "error",
+      "title": "Invalid exchange rate",
+      "summary": "The exchange rate must be greater than zero.",
+      "fields": {
+        "code": "accounting/invalid-exchange-rate",
+        "namespace": "accounting",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The exchange rate must be greater than zero.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`accounting/invalid-exchange-rate` · HTTP 422\n\nThe exchange rate must be greater than zero."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "accounting/invalid-exchange-rate"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

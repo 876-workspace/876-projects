@@ -16,8 +16,9 @@ import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
 } from '@/design-system/data/data-table-skeleton'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { Page } from '@/design-system/layout/page'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { Page, PageTitle } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Projects' }
 
@@ -49,15 +50,25 @@ export default async function ProjectsPage({ searchParams }: Props) {
 
   return (
     <Page>
-      <Link href="/project-updates" className="mb-3 inline-flex text-small underline">Project updates</Link>
+      <Link
+        href="/project-updates"
+        className="text-small mb-3 inline-flex underline"
+      >
+        Project updates
+      </Link>
       <Suspense
         fallback={
           <>
-            <ResourceToolbar
-              title="Projects"
-              primaryLabel="New project"
-              primaryHref="/projects/new"
-            />
+            <PageHeader.Root>
+              <PageHeader.Title>
+                <PageTitle>Projects</PageTitle>
+              </PageHeader.Title>
+              <PageHeader.Actions
+                actions={[
+                  newAction('projects', '/projects/new', 'New project'),
+                ]}
+              />
+            </PageHeader.Root>
             <DataTableSkeleton columns={PROJECT_SKELETON_COLUMNS} />
           </>
         }

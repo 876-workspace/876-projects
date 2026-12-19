@@ -1,0 +1,301 @@
+{
+  "batchId": "docs-bill-sdk-itemcategories",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/itemCategories",
+      "kind": "sdk-resource",
+      "title": "Item categories",
+      "summary": "The itemCategories resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "itemCategories",
+        "package": "@876/billing",
+        "methods": [
+          "itemCategories.list",
+          "itemCategories.retrieve",
+          "itemCategories.create",
+          "itemCategories.update",
+          "itemCategories.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`itemCategories` is a resource of `@876/billing`. Call its methods on the client as `client.itemCategories.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `itemCategories.list`\n- `itemCategories.retrieve`\n- `itemCategories.create`\n- `itemCategories.update`\n- `itemCategories.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "itemCategories"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/itemCategories.list",
+      "kind": "sdk-method",
+      "title": "List item categories",
+      "summary": "List item categories with itemCategories.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "itemCategories",
+        "qualifiedName": "itemCategories.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingItemCategoryListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "itemCategories.list(params?: BillingItemCategoryListParams, options?: RequestOptions | undefined): Promise<Result<BillingItemCategoryList>>",
+        "returns": {
+          "type": "Result<BillingItemCategoryList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitemCategories.list(params?: BillingItemCategoryListParams, options?: RequestOptions | undefined): Promise<Result<BillingItemCategoryList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingItemCategoryListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemCategoryList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/item-categories.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/itemCategories.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an item category",
+      "summary": "Retrieve an item category with itemCategories.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "itemCategories",
+        "qualifiedName": "itemCategories.retrieve",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "itemCategories.retrieve(categoryId: string, options?: RequestOptions | undefined): Promise<Result<BillingItemCategory>>",
+        "returns": {
+          "type": "Result<BillingItemCategory>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitemCategories.retrieve(categoryId: string, options?: RequestOptions | undefined): Promise<Result<BillingItemCategory>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemCategory>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/item-categories.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/itemCategories.create",
+      "kind": "sdk-method",
+      "title": "Create an item category",
+      "summary": "Create an item category with itemCategories.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "itemCategories",
+        "qualifiedName": "itemCategories.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingItemCategoryCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "itemCategories.create(params: BillingItemCategoryCreateParams, options?: RequestOptions | undefined): Promise<Result<BillingItemCategory>>",
+        "returns": {
+          "type": "Result<BillingItemCategory>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitemCategories.create(params: BillingItemCategoryCreateParams, options?: RequestOptions | undefined): Promise<Result<BillingItemCategory>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingItemCategoryCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemCategory>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/item-categories.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/itemCategories.update",
+      "kind": "sdk-method",
+      "title": "Update an item category",
+      "summary": "Update an item category with itemCategories.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "itemCategories",
+        "qualifiedName": "itemCategories.update",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BillingItemCategoryUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "itemCategories.update(categoryId: string, params: BillingItemCategoryUpdateParams, options?: RequestOptions | undefined): Promise<Result<BillingItemCategory>>",
+        "returns": {
+          "type": "Result<BillingItemCategory>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitemCategories.update(categoryId: string, params: BillingItemCategoryUpdateParams, options?: RequestOptions | undefined): Promise<Result<BillingItemCategory>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |\n| `params` | `BillingItemCategoryUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingItemCategory>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/item-categories.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/itemCategories.delete",
+      "kind": "sdk-method",
+      "title": "Delete an item category",
+      "summary": "Delete an item category with itemCategories.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "itemCategories",
+        "qualifiedName": "itemCategories.delete",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "itemCategories.delete(categoryId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingItemCategory>>",
+        "returns": {
+          "type": "Result<DeletedBillingItemCategory>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitemCategories.delete(categoryId: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingItemCategory>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedBillingItemCategory>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/item-categories.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

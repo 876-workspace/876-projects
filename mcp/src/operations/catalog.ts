@@ -585,10 +585,46 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'docs_write',
   },
+  'docs_coverage.get': {
+    route: 'read',
+    effect: 'read',
+  },
+  'docs_error.get': {
+    route: 'read',
+    effect: 'read',
+  },
+  'docs_error.list': {
+    route: 'read',
+    effect: 'read',
+  },
   'docs_gap.list': {
     route: 'read',
     effect: 'read',
     legacy: 'docs_gaps',
+  },
+  'docs_page.search': {
+    route: 'read',
+    effect: 'read',
+  },
+  'docs_policy.get': {
+    route: 'read',
+    effect: 'read',
+  },
+  'docs_publication.get': {
+    route: 'read',
+    effect: 'read',
+  },
+  'docs_publication.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'docs_reference.get': {
+    route: 'read',
+    effect: 'read',
+  },
+  'docs_reference.list': {
+    route: 'read',
+    effect: 'read',
   },
   'document_register.create': {
     route: 'write',

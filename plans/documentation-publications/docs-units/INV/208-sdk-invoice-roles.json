@@ -1,0 +1,277 @@
+{
+  "batchId": "docs-inv-sdk-invoice-roles",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/roles",
+      "kind": "sdk-resource",
+      "title": "Roles",
+      "summary": "The roles resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "roles",
+        "package": "@876/invoice",
+        "methods": [
+          "roles.list",
+          "roles.retrieve",
+          "roles.create",
+          "roles.update",
+          "roles.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`roles` is a resource of `@876/invoice`. Call its methods on the client as `client.roles.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `roles.list`\n- `roles.retrieve`\n- `roles.create`\n- `roles.update`\n- `roles.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "roles"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/roles.list",
+      "kind": "sdk-method",
+      "title": "List roles",
+      "summary": "List roles with roles.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "roles",
+        "qualifiedName": "roles.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "roles.list(options?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nroles.list(options?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/roles.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/roles.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a role",
+      "summary": "Retrieve a role with roles.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "roles",
+        "qualifiedName": "roles.retrieve",
+        "parameters": [
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "roles.retrieve(roleId: string, options?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nroles.retrieve(roleId: string, options?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `roleId` | `string` | Yes |  |\n| `options` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/roles.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/roles.create",
+      "kind": "sdk-method",
+      "title": "Create a role",
+      "summary": "Create a role with roles.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "roles",
+        "qualifiedName": "roles.create",
+        "parameters": [
+          {
+            "name": "input",
+            "type": "RoleCreateInput",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "roles.create(input: RoleCreateInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nroles.create(input: RoleCreateInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `input` | `RoleCreateInput` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/roles.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/roles.update",
+      "kind": "sdk-method",
+      "title": "Update a role",
+      "summary": "Update a role with roles.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "roles",
+        "qualifiedName": "roles.update",
+        "parameters": [
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "RoleUpdateInput",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "roles.update(roleId: string, input: RoleUpdateInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nroles.update(roleId: string, input: RoleUpdateInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `roleId` | `string` | Yes |  |\n| `input` | `RoleUpdateInput` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/roles.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/roles.delete",
+      "kind": "sdk-method",
+      "title": "Delete a role",
+      "summary": "Delete a role with roles.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "roles",
+        "qualifiedName": "roles.delete",
+        "parameters": [
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "roles.delete(roleId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nroles.delete(roleId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `roleId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/roles.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

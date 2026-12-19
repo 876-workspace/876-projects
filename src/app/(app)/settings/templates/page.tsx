@@ -6,7 +6,8 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 export const metadata: Metadata = { title: 'Templates' }
@@ -17,10 +18,12 @@ export default async function TemplatesSettingsPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ResourceToolbar
-        title="Templates"
-        description="Reusable project blueprints."
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Templates</PageTitle>
+          <p className="sr-only">Reusable project blueprints.</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <TemplatesData orgId={orgId} />
       </Suspense>

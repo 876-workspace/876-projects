@@ -1,0 +1,36 @@
+{
+  "service": "storage",
+  "discovered": {
+    "endpoints": 24,
+    "nextjsRoutes": 0,
+    "sdkResources": 7,
+    "sdkMethods": 15,
+    "types": 1,
+    "errors": 23
+  },
+  "written": {
+    "introduction": 2,
+    "endpoint": 24,
+    "sdk-resource": 7,
+    "sdk-method": 15,
+    "error": 23
+  },
+  "gaps": {
+    "endpoint.dataScope": 24,
+    "endpoint.errors": 13,
+    "endpoint.example": 24,
+    "endpoint.permissions": 24,
+    "endpoint.requestBody": 6,
+    "endpoint.sideEffects": 24,
+    "error.causes": 15,
+    "error.resolution": 23,
+    "error.retryable": 23,
+    "sdk-method.endpoint": 2,
+    "sdk-method.errors": 15,
+    "sdk-method.examples": 15,
+    "sdk-method.since": 15,
+    "sdk-resource.description": 7,
+    "sdk-resource.object": 7
+  },
+  "files": 18
+}

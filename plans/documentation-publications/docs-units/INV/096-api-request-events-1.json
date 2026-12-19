@@ -1,0 +1,516 @@
+{
+  "batchId": "docs-inv-api-request-events-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/requests/:id/events",
+      "kind": "endpoint",
+      "title": "List events",
+      "summary": "List events through the Invoice app's request-events operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/requests/:id/events",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/requests/:id/events\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `request-events`, operation `list`, served by `crm`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `requestEvents.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "request-events.list"
+        },
+        {
+          "path": "apps/crm-api/src/modules/events/events.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/requests/:id/events",
+      "kind": "endpoint",
+      "title": "Create an event",
+      "summary": "Create an event through the Invoice app's request-events operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/requests/:id/events",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/requests/:id/events\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `request-events`, operation `events`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `requestEvents.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "request-events.events"
+        },
+        {
+          "path": "apps/crm-api/src/modules/events/events.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/requests/:id/events/:eventId",
+      "kind": "endpoint",
+      "title": "Delete an event",
+      "summary": "Delete an event through the Invoice app's request-events operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/requests/:id/events/:eventId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/requests/:id/events/:eventId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `request-events`, operation `delete`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `requestEvents.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "request-events.delete"
+        },
+        {
+          "path": "apps/crm-api/src/modules/events/events.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/requests/:id/events/:eventId",
+      "kind": "endpoint",
+      "title": "Retrieve an event",
+      "summary": "Retrieve an event through the Invoice app's request-events operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/requests/:id/events/:eventId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/requests/:id/events/:eventId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `request-events`, operation `retrieve`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `requestEvents.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "request-events.retrieve"
+        },
+        {
+          "path": "apps/crm-api/src/modules/events/events.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/requests/:id/events/:eventId",
+      "kind": "endpoint",
+      "title": "Update an event",
+      "summary": "Update an event through the Invoice app's request-events operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/requests/:id/events/:eventId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/requests/:id/events/:eventId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `request-events`, operation `update`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `requestEvents.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "request-events.update"
+        },
+        {
+          "path": "apps/crm-api/src/modules/events/events.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/requests/:id/events/:eventId/participants",
+      "kind": "endpoint",
+      "title": "List participants",
+      "summary": "List participants through the Invoice app's request-events operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/requests/:id/events/:eventId/participants",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/requests/:id/events/:eventId/participants\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `request-events`, operation `list`, served by `crm`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `requestEvents.participants.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "request-events.list"
+        },
+        {
+          "path": "apps/crm-api/src/modules/events/events.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/requests/:id/events/:eventId/participants",
+      "kind": "endpoint",
+      "title": "Create a participant",
+      "summary": "Create a participant through the Invoice app's request-events operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/requests/:id/events/:eventId/participants",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/requests/:id/events/:eventId/participants\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `request-events`, operation `participants`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `requestEvents.participants.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "request-events.participants"
+        },
+        {
+          "path": "apps/crm-api/src/modules/events/events.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/requests/:id/events/:eventId/participants/:participantId",
+      "kind": "endpoint",
+      "title": "Delete a participant",
+      "summary": "Delete a participant through the Invoice app's request-events operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/requests/:id/events/:eventId/participants/:participantId",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "participantId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "requireInternalOrServiceApp"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/requests/:id/events/:eventId/participants/:participantId\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `requireInternalOrServiceApp`.\n\nResource `request-events`, operation `delete`, served by `crm`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n| `participantId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `requestEvents.participants.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "request-events.delete"
+        },
+        {
+          "path": "apps/crm-api/src/modules/events/events.routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/crm-api/src/modules/requests/requests.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

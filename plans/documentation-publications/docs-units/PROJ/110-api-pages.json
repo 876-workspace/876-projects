@@ -1,0 +1,160 @@
+{
+  "batchId": "docs-proj-api-pages",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/docs/teamspaces/:teamspaceId/pages",
+      "kind": "endpoint",
+      "title": "List pages",
+      "summary": "List pages through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/docs/teamspaces/:teamspaceId/pages",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamspaceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/docs/teamspaces/:teamspaceId/pages\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamspaceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/docs/docs.teamspaces.routes.ts",
+          "symbol": "GET /:teamspaceId/pages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/docs/teamspaces/:teamspaceId/pages",
+      "kind": "endpoint",
+      "title": "Create a page",
+      "summary": "Create a page through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/docs/teamspaces/:teamspaceId/pages",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamspaceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/docs/teamspaces/:teamspaceId/pages\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamspaceId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/docs/docs.teamspaces.routes.ts",
+          "symbol": "POST /:teamspaceId/pages"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /v1/organizations/:organizationId/docs/teamspaces/:teamspaceId/pages/:pageId",
+      "kind": "endpoint",
+      "title": "Delete a page",
+      "summary": "Delete a page through the Projects API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/docs/teamspaces/:teamspaceId/pages/:pageId",
+        "auth": "A signed-in session, a 876 service credential, or a worker delegation token.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "teamspaceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "pageId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/docs/teamspaces/:teamspaceId/pages/:pageId\n```\n\nWho can call it: A signed-in session, a 876 service credential, or a worker delegation token.\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `teamspaceId` | path | `string` | Yes |  |\n| `pageId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/docs/docs.teamspaces.routes.ts",
+          "symbol": "DELETE /:teamspaceId/pages/:pageId"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

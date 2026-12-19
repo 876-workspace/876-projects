@@ -1,0 +1,343 @@
+{
+  "batchId": "docs-proj-sdk-handover",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/handover",
+      "kind": "sdk-resource",
+      "title": "Handover",
+      "summary": "The handover resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "handover",
+        "package": "@876/projects",
+        "methods": [
+          "handover.getChecklist",
+          "handover.initializeChecklist",
+          "handover.createItem",
+          "handover.updateItem",
+          "handover.deleteItem"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`handover` is a resource of `@876/projects`. Call its methods on the client as `client.handover.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `handover.getChecklist`\n- `handover.initializeChecklist`\n- `handover.createItem`\n- `handover.updateItem`\n- `handover.deleteItem`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/index.ts",
+          "symbol": "handover"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/handover.getChecklist",
+      "kind": "sdk-method",
+      "title": "Get checklist",
+      "summary": "Get checklist with handover.getChecklist in the 876 Projects SDK.",
+      "fields": {
+        "resource": "handover",
+        "qualifiedName": "handover.getChecklist",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "handover.getChecklist(organizationId: string, engagementId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.handover-checklist\"; engagementId: string; items: { object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }[]; handoverHash: string; handoverApproval: ApprovalDto | null; summary: { total: number; completed: number; pending: number; notApplicable: number; requiredIncomplete: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.handover-checklist\"; engagementId: string; items: { object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }[]; handoverHash: string; handoverApproval: ApprovalDto | null; summary: { total: number; completed: number; pending: number; notApplicable: number; requiredIncomplete: number; }; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nhandover.getChecklist(organizationId: string, engagementId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.handover-checklist\"; engagementId: string; items: { object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }[]; handoverHash: string; handoverApproval: ApprovalDto | null; summary: { total: number; completed: number; pending: number; notApplicable: number; requiredIncomplete: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.handover-checklist\"; engagementId: string; items: { object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }[]; handoverHash: string; handoverApproval: ApprovalDto | null; summary: { total: number; completed: number; pending: number; notApplicable: number; requiredIncomplete: number; }; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/handover.ts",
+          "symbol": "getChecklist"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/handover.initializeChecklist",
+      "kind": "sdk-method",
+      "title": "Initialize checklist",
+      "summary": "Initialize checklist with handover.initializeChecklist in the 876 Projects SDK.",
+      "fields": {
+        "resource": "handover",
+        "qualifiedName": "handover.initializeChecklist",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "Record<string, never> | undefined",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "handover.initializeChecklist(organizationId: string, engagementId: string, input?: Record<string, never> | undefined, options?: RequestOptions): Promise<Result<{ object: \"projects.handover-checklist\"; engagementId: string; items: { object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }[]; handoverHash: string; handoverApproval: ApprovalDto | null; summary: { total: number; completed: number; pending: number; notApplicable: number; requiredIncomplete: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.handover-checklist\"; engagementId: string; items: { object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }[]; handoverHash: string; handoverApproval: ApprovalDto | null; summary: { total: number; completed: number; pending: number; notApplicable: number; requiredIncomplete: number; }; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nhandover.initializeChecklist(organizationId: string, engagementId: string, input?: Record<string, never> | undefined, options?: RequestOptions): Promise<Result<{ object: \"projects.handover-checklist\"; engagementId: string; items: { object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }[]; handoverHash: string; handoverApproval: ApprovalDto | null; summary: { total: number; completed: number; pending: number; notApplicable: number; requiredIncomplete: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `input` | `Record<string, never> \\| undefined` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.handover-checklist\"; engagementId: string; items: { object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }[]; handoverHash: string; handoverApproval: ApprovalDto | null; summary: { total: number; completed: number; pending: number; notApplicable: number; requiredIncomplete: number; }; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/handover.ts",
+          "symbol": "initializeChecklist"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/handover.createItem",
+      "kind": "sdk-method",
+      "title": "Create item",
+      "summary": "Create item with handover.createItem in the 876 Projects SDK.",
+      "fields": {
+        "resource": "handover",
+        "qualifiedName": "handover.createItem",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "engagementId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status?: \"pending\" | \"completed\" | \"not_applicable\" | undefined; required?: boolean | undefined; vaultPointer?: string | null | undefined; documentationUrl?: string | null | undefined; projectsDocId?: string | null | undefined; storageFileId?: string | null | undefined; notes?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "handover.createItem(organizationId: string, engagementId: string, input: { category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status?: \"pending\" | \"completed\" | \"not_applicable\" | undefined; required?: boolean | undefined; vaultPointer?: string | null | undefined; documentationUrl?: string | null | undefined; projectsDocId?: string | null | undefined; storageFileId?: string | null | undefined; notes?: string | null | undefined; }, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nhandover.createItem(organizationId: string, engagementId: string, input: { category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status?: \"pending\" | \"completed\" | \"not_applicable\" | undefined; required?: boolean | undefined; vaultPointer?: string | null | undefined; documentationUrl?: string | null | undefined; projectsDocId?: string | null | undefined; storageFileId?: string | null | undefined; notes?: string | null | undefined; }, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `engagementId` | `string` | Yes |  |\n| `input` | `{ category: \"repo_transfer\" \\| \"domain\" \\| \"dns\" \\| \"hosting\" \\| \"analytics\" \\| \"backups\" \\| \"credentials\" \\| \"documentation\"; title: string; status?: \"pending\" \\| \"completed\" \\| \"not_applicable\" \\| undefined; required?: boolean \\| undefined; vaultPointer?: string \\| null \\| undefined; documentationUrl?: string \\| null \\| undefined; projectsDocId?: string \\| null \\| undefined; storageFileId?: string \\| null \\| undefined; notes?: string \\| null \\| undefined; }` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/handover.ts",
+          "symbol": "createItem"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/handover.updateItem",
+      "kind": "sdk-method",
+      "title": "Update item",
+      "summary": "Update item with handover.updateItem in the 876 Projects SDK.",
+      "fields": {
+        "resource": "handover",
+        "qualifiedName": "handover.updateItem",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ category?: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\" | undefined; title?: string | undefined; status?: \"pending\" | \"completed\" | \"not_applicable\" | undefined; required?: boolean | undefined; vaultPointer?: string | null | undefined; documentationUrl?: string | null | undefined; projectsDocId?: string | null | undefined; storageFileId?: string | null | undefined; notes?: string | null | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "handover.updateItem(organizationId: string, itemId: string, input: { category?: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\" | undefined; title?: string | undefined; status?: \"pending\" | \"completed\" | \"not_applicable\" | undefined; required?: boolean | undefined; vaultPointer?: string | null | undefined; documentationUrl?: string | null | undefined; projectsDocId?: string | null | undefined; storageFileId?: string | null | undefined; notes?: string | null | undefined; }, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nhandover.updateItem(organizationId: string, itemId: string, input: { category?: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\" | undefined; title?: string | undefined; status?: \"pending\" | \"completed\" | \"not_applicable\" | undefined; required?: boolean | undefined; vaultPointer?: string | null | undefined; documentationUrl?: string | null | undefined; projectsDocId?: string | null | undefined; storageFileId?: string | null | undefined; notes?: string | null | undefined; }, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `itemId` | `string` | Yes |  |\n| `input` | `{ category?: \"repo_transfer\" \\| \"domain\" \\| \"dns\" \\| \"hosting\" \\| \"analytics\" \\| \"backups\" \\| \"credentials\" \\| \"documentation\" \\| undefined; title?: string \\| undefined; status?: \"pending\" \\| \"completed\" \\| \"not_applicable\" \\| undefined; required?: boolean \\| undefined; vaultPointer?: string \\| null \\| undefined; documentationUrl?: string \\| null \\| undefined; projectsDocId?: string \\| null \\| undefined; storageFileId?: string \\| null \\| undefined; notes?: string \\| null \\| undefined; }` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.handover-checklist-item\"; id: string; tenantId: string; engagementId: string; category: \"repo_transfer\" | \"domain\" | \"dns\" | \"hosting\" | \"analytics\" | \"backups\" | \"credentials\" | \"documentation\"; title: string; status: \"pending\" | \"completed\" | \"not_applicable\"; required: boolean; vaultPointer: string | null; documentationUrl: string | null; projectsDocId: string | null; storageFileId: string | null; notes: string | null; completedByUserId: string | null; completedAt: number | null; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/handover.ts",
+          "symbol": "updateItem"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/handover.deleteItem",
+      "kind": "sdk-method",
+      "title": "Delete item",
+      "summary": "Delete item with handover.deleteItem in the 876 Projects SDK.",
+      "fields": {
+        "resource": "handover",
+        "qualifiedName": "handover.deleteItem",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "itemId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "handover.deleteItem(organizationId: string, itemId: string, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.handover-checklist-item\"; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.handover-checklist-item\"; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nhandover.deleteItem(organizationId: string, itemId: string, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.handover-checklist-item\"; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `itemId` | `string` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.handover-checklist-item\"; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/customers/handover.ts",
+          "symbol": "deleteItem"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

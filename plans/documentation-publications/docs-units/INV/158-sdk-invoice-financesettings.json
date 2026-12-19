@@ -1,0 +1,116 @@
+{
+  "batchId": "docs-inv-sdk-invoice-financesettings",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/financeSettings",
+      "kind": "sdk-resource",
+      "title": "Finance settings",
+      "summary": "The financeSettings resource of the 876 Invoice SDK, with 2 methods.",
+      "fields": {
+        "name": "financeSettings",
+        "package": "@876/invoice",
+        "methods": [
+          "financeSettings.retrieve",
+          "financeSettings.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`financeSettings` is a resource of `@876/invoice`. Call its methods on the client as `client.financeSettings.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `financeSettings.retrieve`\n- `financeSettings.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "financeSettings"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/financeSettings.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a finance setting",
+      "summary": "Retrieve a finance setting with financeSettings.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "financeSettings",
+        "qualifiedName": "financeSettings.retrieve",
+        "parameters": [],
+        "signature": "financeSettings.retrieve(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfinanceSettings.retrieve(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/finance-settings.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/financeSettings.update",
+      "kind": "sdk-method",
+      "title": "Update a finance setting",
+      "summary": "Update a finance setting with financeSettings.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "financeSettings",
+        "qualifiedName": "financeSettings.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "FinanceSettingsUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "financeSettings.update(params: FinanceSettingsUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nfinanceSettings.update(params: FinanceSettingsUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `FinanceSettingsUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/finance-settings.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

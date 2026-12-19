@@ -219,7 +219,7 @@ describe('repository-free Docs reader', () => {
     expect(screen.getByText('Start here')).toBeTruthy()
     expect(
       screen.getByRole('link', { name: /Guides/ }).getAttribute('href')
-    ).toBe('/projects/project/docs/sets/guides')
+    ).toBe('/projects/project/docs/guides')
   })
   it('says Docs are unavailable when the catalog cannot be read', async () => {
     mocks.catalog.mockResolvedValue({

@@ -1,0 +1,417 @@
+{
+  "batchId": "docs-proj-errors-projects-59",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/store-text-too-long",
+      "kind": "error",
+      "title": "Store text too long",
+      "summary": "{store} text for {locale} is {length} characters; the limit is {limit}.",
+      "fields": {
+        "code": "projects/store-text-too-long",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes"
+        ],
+        "status": 422,
+        "meaning": "{store} text for {locale} is {length} characters; the limit is {limit}.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/store-text-too-long` · HTTP 422\n\n{store} text for {locale} is {length} characters; the limit is {limit}."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId/notes`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/store-text-too-long"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/subject-not-supported",
+      "kind": "error",
+      "title": "Subject not supported",
+      "summary": "This subject type is not supported yet.",
+      "fields": {
+        "code": "projects/subject-not-supported",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This subject type is not supported yet.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/subject-not-supported` · HTTP 422\n\nThis subject type is not supported yet."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/subject-not-supported"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/subscription-conflict",
+      "kind": "error",
+      "title": "Subscription conflict",
+      "summary": "This subscription changed while it was being edited. Retry.",
+      "fields": {
+        "code": "projects/subscription-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId"
+        ],
+        "status": 409,
+        "meaning": "This subscription changed while it was being edited. Retry.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/subscription-conflict` · HTTP 409\n\nThis subscription changed while it was being edited. Retry."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/subscription-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/subscription-not-found",
+      "kind": "error",
+      "title": "Subscription not found",
+      "summary": "Subscription not found.",
+      "fields": {
+        "code": "projects/subscription-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId",
+          "PATCH /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId",
+          "GET /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId"
+        ],
+        "status": 404,
+        "meaning": "Subscription not found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/subscription-not-found` · HTTP 404\n\nSubscription not found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId`\n- `PATCH /v1/organizations/:organizationId/delivery/subscriptions/:subscriptionId`\n- `GET /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/subscriptions/:subscriptionId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/subscription-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/task-already-delegated",
+      "kind": "error",
+      "title": "Task already delegated",
+      "summary": "This task already has a live delegated execution.",
+      "fields": {
+        "code": "projects/task-already-delegated",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "This task already has a live delegated execution.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/task-already-delegated` · HTTP 409\n\nThis task already has a live delegated execution."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/external-executions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/task-already-delegated"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/task-list-not-found",
+      "kind": "error",
+      "title": "Task list not found",
+      "summary": "The task list could not be found.",
+      "fields": {
+        "code": "projects/task-list-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/cycles/:id/issues",
+          "DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/escaped-defects",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "POST /v1/organizations/:organizationId/issue-templates/:templateId/issues",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/task-lists/order",
+          "GET /v1/organizations/:organizationId/record-attachments",
+          "GET /v1/organizations/:organizationId/record-attachments/:fileId/content",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle",
+          "DELETE /v1/organizations/:organizationId/task-lists/:id",
+          "GET /v1/organizations/:organizationId/task-lists/:id",
+          "PATCH /v1/organizations/:organizationId/task-lists/:id",
+          "POST /v1/organizations/:organizationId/task-lists/:id/archive",
+          "POST /v1/organizations/:organizationId/task-lists/:id/issues",
+          "POST /v1/organizations/:organizationId/task-lists/:id/restore"
+        ],
+        "status": 404,
+        "meaning": "The task list could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/cycles/:id/issues.",
+          "Returned by DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/escaped-defects.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates/:templateId/issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/task-lists/order.",
+          "Returned by GET /v1/organizations/:organizationId/record-attachments.",
+          "Returned by GET /v1/organizations/:organizationId/record-attachments/:fileId/content.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by DELETE /v1/organizations/:organizationId/task-lists/:id.",
+          "Returned by GET /v1/organizations/:organizationId/task-lists/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/task-lists/:id.",
+          "Returned by POST /v1/organizations/:organizationId/task-lists/:id/archive.",
+          "Returned by POST /v1/organizations/:organizationId/task-lists/:id/issues.",
+          "Returned by POST /v1/organizations/:organizationId/task-lists/:id/restore."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/task-list-not-found` · HTTP 404\n\nThe task list could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "43 endpoints return it, among them:\n- `GET /internal/issues/close-stale`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/cycles/:id/issues`\n- `DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/escaped-defects`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `POST /v1/organizations/:organizationId/issue-templates/:templateId/issues`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/task-lists/order`\n- `GET /v1/organizations/:organizationId/record-attachments`\n- `GET /v1/organizations/:organizationId/record-attachments/:fileId/content`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle`\n- `DELETE /v1/organizations/:organizationId/task-lists/:id`\n- `GET /v1/organizations/:organizationId/task-lists/:id`\n- `PATCH /v1/organizations/:organizationId/task-lists/:id`\n- `POST /v1/organizations/:organizationId/task-lists/:id/archive`\n- `POST /v1/organizations/:organizationId/task-lists/:id/issues`\n- `POST /v1/organizations/:organizationId/task-lists/:id/restore`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/task-list-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/task-structural-wrapper",
+      "kind": "error",
+      "title": "Task structural wrapper",
+      "summary": "Task titles describe the action/result, not the plan position.",
+      "fields": {
+        "code": "projects/task-structural-wrapper",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/corrections",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/tasks",
+          "PATCH /v1/organizations/:organizationId/delivery/tasks/:taskId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/tasks",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/tasks",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/tasks/:taskId"
+        ],
+        "status": 422,
+        "meaning": "Task titles describe the action/result, not the plan position.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/corrections.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/tasks.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/tasks/:taskId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/tasks.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/tasks.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/tasks/:taskId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/task-structural-wrapper` · HTTP 422\n\nTask titles describe the action/result, not the plan position."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/corrections`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/tasks`\n- `PATCH /v1/organizations/:organizationId/delivery/tasks/:taskId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/tasks`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/tasks`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/tasks/:taskId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/task-structural-wrapper"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-entitlements-unavailable",
+      "kind": "error",
+      "title": "Team entitlements unavailable",
+      "summary": "Core Team entitlements are unavailable.",
+      "fields": {
+        "code": "projects/team-entitlements-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Core Team entitlements are unavailable.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-entitlements-unavailable` · HTTP 503\n\nCore Team entitlements are unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-entitlements-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

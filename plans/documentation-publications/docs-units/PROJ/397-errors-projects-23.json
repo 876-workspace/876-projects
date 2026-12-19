@@ -1,0 +1,299 @@
+{
+  "batchId": "docs-proj-errors-projects-23",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/docs-revision-not-found",
+      "kind": "error",
+      "title": "Docs revision not found",
+      "summary": "The Docs revision could not be found.",
+      "fields": {
+        "code": "projects/docs-revision-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/review",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/revisions/:revisionId/publish"
+        ],
+        "status": 404,
+        "meaning": "The Docs revision could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/review.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/revisions/:revisionId/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-revision-not-found` · HTTP 404\n\nThe Docs revision could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/review`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/revisions/:revisionId/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-revision-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-section-conflict",
+      "kind": "error",
+      "title": "Docs section conflict",
+      "summary": "A Docs section changed since the caller read it; re-read the section and retry with the current version.",
+      "fields": {
+        "code": "projects/docs-section-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect",
+          "POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote"
+        ],
+        "status": 409,
+        "meaning": "A Docs section changed since the caller read it; re-read the section and retry with the current version.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-section-conflict` · HTTP 409\n\nA Docs section changed since the caller read it; re-read the section and retry with the current version."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/reports/:reportId/promote`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/docs/errors/:code`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/patch`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/references/collect`\n- `POST /v1/organizations/:organizationId/runs/delivery/reports/:reportId/promote`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-section-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-teamspace-entitlements-unavailable",
+      "kind": "error",
+      "title": "Docs teamspace entitlements unavailable",
+      "summary": "Core Docs Teamspace entitlements are unavailable.",
+      "fields": {
+        "code": "projects/docs-teamspace-entitlements-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Core Docs Teamspace entitlements are unavailable.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-teamspace-entitlements-unavailable` · HTTP 503\n\nCore Docs Teamspace entitlements are unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-teamspace-entitlements-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-teamspace-guest-ineligible",
+      "kind": "error",
+      "title": "Docs teamspace guest ineligible",
+      "summary": "This Docs Teamspace does not allow guest navigation access.",
+      "fields": {
+        "code": "projects/docs-teamspace-guest-ineligible",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This Docs Teamspace does not allow guest navigation access.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-teamspace-guest-ineligible` · HTTP 422\n\nThis Docs Teamspace does not allow guest navigation access."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-teamspace-guest-ineligible"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-teamspace-not-found",
+      "kind": "error",
+      "title": "Docs teamspace not found",
+      "summary": "Docs Teamspace not found.",
+      "fields": {
+        "code": "projects/docs-teamspace-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Docs Teamspace not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-teamspace-not-found` · HTTP 404\n\nDocs Teamspace not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-teamspace-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-teamspace-private-not-entitled",
+      "kind": "error",
+      "title": "Docs teamspace private not entitled",
+      "summary": "Private Docs Teamspaces are not included in this organization entitlement.",
+      "fields": {
+        "code": "projects/docs-teamspace-private-not-entitled",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Private Docs Teamspaces are not included in this organization entitlement.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-teamspace-private-not-entitled` · HTTP 403\n\nPrivate Docs Teamspaces are not included in this organization entitlement."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-teamspace-private-not-entitled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/docs-unit-owner-not-found",
+      "kind": "error",
+      "title": "Docs unit owner not found",
+      "summary": "No Software Entity owns this page's source paths. Run the docs.init workflow for the repository, or create the owning entity with projects_write resource…",
+      "fields": {
+        "code": "projects/docs-unit-owner-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/units"
+        ],
+        "status": 422,
+        "meaning": "No Software Entity owns this page's source paths. Run the docs.init workflow for the repository, or create the owning entity with projects_write resource software_entity action update, then publish again.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/units."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/docs-unit-owner-not-found` · HTTP 422\n\nNo Software Entity owns this page's source paths. Run the docs.init workflow for the repository, or create the owning entity with projects_write resource software_entity action update, then publish again."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/units`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/docs-unit-owner-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/duplicate-evidence-relation-required",
+      "kind": "error",
+      "title": "Duplicate evidence relation required",
+      "summary": "Mark this Issue as a duplicate of the selected canonical Issue first.",
+      "fields": {
+        "code": "projects/duplicate-evidence-relation-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/duplicate-evidence"
+        ],
+        "status": 409,
+        "meaning": "Mark this Issue as a duplicate of the selected canonical Issue first.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/duplicate-evidence."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/duplicate-evidence-relation-required` · HTTP 409\n\nMark this Issue as a duplicate of the selected canonical Issue first."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/duplicate-evidence`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/duplicate-evidence-relation-required"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

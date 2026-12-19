@@ -1,0 +1,131 @@
+{
+  "batchId": "docs-proj-sdk-docs-5",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/docs.pageReads",
+      "kind": "sdk-method",
+      "title": "Page reads",
+      "summary": "Page reads with docs.pageReads in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.pageReads",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ days?: number | undefined; pageRef?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.pageReads(organizationId: string, projectId: string, query?: { days?: number | undefined; pageRef?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-page-reads\"; projectId: string; days: number; sinceDay: number; untilDay: number; totalReads: number; uniqueReaders: number; byPage: { pageId: string; key: string; unitKey: string | null; unitKind: string | null; title: string; totalReads: number; uniqueReaders: number; lastReadDay: number | null; }[]; byKind: { kind: string; pageCount: number; totalReads: number; uniqueReaders: number; lastReadDay: number | null; unread: boolean; }[]; unreadKinds: string[]; stoppedKinds: string[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-page-reads\"; projectId: string; days: number; sinceDay: number; untilDay: number; totalReads: number; uniqueReaders: number; byPage: { pageId: string; key: string; unitKey: string | null; unitKind: string | null; title: string; totalReads: number; uniqueReaders: number; lastReadDay: number | null; }[]; byKind: { kind: string; pageCount: number; totalReads: number; uniqueReaders: number; lastReadDay: number | null; unread: boolean; }[]; unreadKinds: string[]; stoppedKinds: string[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.pageReads(organizationId: string, projectId: string, query?: { days?: number | undefined; pageRef?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-page-reads\"; projectId: string; days: number; sinceDay: number; untilDay: number; totalReads: number; uniqueReaders: number; byPage: { pageId: string; key: string; unitKey: string | null; unitKind: string | null; title: string; totalReads: number; uniqueReaders: number; lastReadDay: number | null; }[]; byKind: { kind: string; pageCount: number; totalReads: number; uniqueReaders: number; lastReadDay: number | null; unread: boolean; }[]; unreadKinds: string[]; stoppedKinds: string[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `query` | `{ days?: number \\| undefined; pageRef?: string \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-page-reads\"; projectId: string; days: number; sinceDay: number; untilDay: number; totalReads: number; uniqueReaders: number; byPage: { pageId: string; key: string; unitKey: string | null; unitKind: string | null; title: string; totalReads: number; uniqueReaders: number; lastReadDay: number | null; }[]; byKind: { kind: string; pageCount: number; totalReads: number; uniqueReaders: number; lastReadDay: number | null; unread: boolean; }[]; unreadKinds: string[]; stoppedKinds: string[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "pageReads"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docs.stopGenerating",
+      "kind": "sdk-method",
+      "title": "Stop generating",
+      "summary": "Stop generating with docs.stopGenerating in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docs",
+        "qualifiedName": "docs.stopGenerating",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ kind: string; stop?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docs.stopGenerating(organizationId: string, projectId: string, input: { kind: string; stop?: boolean | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-stopped-kinds\"; projectId: string; kind: string; stopped: boolean; stoppedKinds: string[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.docs-stopped-kinds\"; projectId: string; kind: string; stopped: boolean; stoppedKinds: string[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocs.stopGenerating(organizationId: string, projectId: string, input: { kind: string; stop?: boolean | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.docs-stopped-kinds\"; projectId: string; kind: string; stopped: boolean; stoppedKinds: string[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `{ kind: string; stop?: boolean \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.docs-stopped-kinds\"; projectId: string; kind: string; stopped: boolean; stoppedKinds: string[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs.ts",
+          "symbol": "stopGenerating"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

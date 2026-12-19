@@ -1,0 +1,412 @@
+{
+  "batchId": "docs-bill-sdk-bankstatementlines-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/bankStatementLines",
+      "kind": "sdk-resource",
+      "title": "Bank statement lines",
+      "summary": "The bankStatementLines resource of the 876 Billing SDK, with 8 methods.",
+      "fields": {
+        "name": "bankStatementLines",
+        "package": "@876/billing",
+        "methods": [
+          "bankStatementLines.list",
+          "bankStatementLines.retrieve",
+          "bankStatementLines.matches",
+          "bankStatementLines.match",
+          "bankStatementLines.unmatch",
+          "bankStatementLines.categorize",
+          "bankStatementLines.exclude",
+          "bankStatementLines.restore"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`bankStatementLines` is a resource of `@876/billing`. Call its methods on the client as `client.bankStatementLines.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `bankStatementLines.list`\n- `bankStatementLines.retrieve`\n- `bankStatementLines.matches`\n- `bankStatementLines.match`\n- `bankStatementLines.unmatch`\n- `bankStatementLines.categorize`\n- `bankStatementLines.exclude`\n- `bankStatementLines.restore`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "bankStatementLines"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementLines.list",
+      "kind": "sdk-method",
+      "title": "List bank statement lines",
+      "summary": "List bank statement lines with bankStatementLines.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementLines",
+        "qualifiedName": "bankStatementLines.list",
+        "parameters": [
+          {
+            "name": "accountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementLines.list(accountId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementLineList>>",
+        "returns": {
+          "type": "Result<BankStatementLineList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementLines.list(accountId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementLineList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `accountId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementLineList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementLines.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a bank statement line",
+      "summary": "Retrieve a bank statement line with bankStatementLines.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementLines",
+        "qualifiedName": "bankStatementLines.retrieve",
+        "parameters": [
+          {
+            "name": "lineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementLines.retrieve(lineId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementLine>>",
+        "returns": {
+          "type": "Result<BankStatementLine>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementLines.retrieve(lineId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementLine>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `lineId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementLine>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementLines.matches",
+      "kind": "sdk-method",
+      "title": "Matches bank statement lines",
+      "summary": "Matches bank statement lines with bankStatementLines.matches in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementLines",
+        "qualifiedName": "bankStatementLines.matches",
+        "parameters": [
+          {
+            "name": "lineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementLines.matches(lineId: string, options?: RequestOptions | undefined): Promise<Result<BankMatchCandidateList>>",
+        "returns": {
+          "type": "Result<BankMatchCandidateList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementLines.matches(lineId: string, options?: RequestOptions | undefined): Promise<Result<BankMatchCandidateList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `lineId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankMatchCandidateList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "matches"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementLines.match",
+      "kind": "sdk-method",
+      "title": "Match bank statement lines",
+      "summary": "Match bank statement lines with bankStatementLines.match in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementLines",
+        "qualifiedName": "bankStatementLines.match",
+        "parameters": [
+          {
+            "name": "lineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BankStatementMatchParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementLines.match(lineId: string, params: BankStatementMatchParams, options?: RequestOptions | undefined): Promise<Result<BankStatementMatch>>",
+        "returns": {
+          "type": "Result<BankStatementMatch>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementLines.match(lineId: string, params: BankStatementMatchParams, options?: RequestOptions | undefined): Promise<Result<BankStatementMatch>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `lineId` | `string` | Yes |  |\n| `params` | `BankStatementMatchParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementMatch>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "match"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementLines.unmatch",
+      "kind": "sdk-method",
+      "title": "Unmatch bank statement lines",
+      "summary": "Unmatch bank statement lines with bankStatementLines.unmatch in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementLines",
+        "qualifiedName": "bankStatementLines.unmatch",
+        "parameters": [
+          {
+            "name": "lineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementLines.unmatch(lineId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementMatch>>",
+        "returns": {
+          "type": "Result<BankStatementMatch>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementLines.unmatch(lineId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementMatch>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `lineId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementMatch>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "unmatch"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementLines.categorize",
+      "kind": "sdk-method",
+      "title": "Categorize bank statement lines",
+      "summary": "Categorize bank statement lines with bankStatementLines.categorize in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementLines",
+        "qualifiedName": "bankStatementLines.categorize",
+        "parameters": [
+          {
+            "name": "lineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "BankStatementCategorizeParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementLines.categorize(lineId: string, params: BankStatementCategorizeParams, options?: RequestOptions | undefined): Promise<Result<BankStatementCategorizeResult>>",
+        "returns": {
+          "type": "Result<BankStatementCategorizeResult>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementLines.categorize(lineId: string, params: BankStatementCategorizeParams, options?: RequestOptions | undefined): Promise<Result<BankStatementCategorizeResult>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `lineId` | `string` | Yes |  |\n| `params` | `BankStatementCategorizeParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementCategorizeResult>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "categorize"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/bankStatementLines.exclude",
+      "kind": "sdk-method",
+      "title": "Exclude bank statement lines",
+      "summary": "Exclude bank statement lines with bankStatementLines.exclude in the 876 Billing SDK.",
+      "fields": {
+        "resource": "bankStatementLines",
+        "qualifiedName": "bankStatementLines.exclude",
+        "parameters": [
+          {
+            "name": "lineId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "bankStatementLines.exclude(lineId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementLine>>",
+        "returns": {
+          "type": "Result<BankStatementLine>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankStatementLines.exclude(lineId: string, options?: RequestOptions | undefined): Promise<Result<BankStatementLine>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `lineId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BankStatementLine>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/banking-engine.ts",
+          "symbol": "exclude"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

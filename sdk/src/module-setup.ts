@@ -142,10 +142,10 @@ export const PROJECTS_MODULE_SETUP = {
   },
   documentation: {
     steps: [
-      'Review documentation depth and approval settings.',
+      'Review the documentation settings: enforcement, depth and review.',
       'Create a project document.',
     ],
-    preferenceKeys: ['docs.depth', 'docs.approval'],
+    preferenceKeys: [],
     href: '/docs',
     permission: 'projects.view',
   },

@@ -7,7 +7,9 @@ import {
 import { toUiIntegrationClient } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { buttonVariants } from '@/design-system/primitives/button'
 
 import { ProjectsIntegrationClientList } from './_components/integration-client-list.js'
@@ -27,10 +29,14 @@ export default async function IntegrationsPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ResourceToolbar
-        title="Integrations"
-        description="Integration clients call the Projects API with scoped credentials. Secrets are shown once when a client is created and never again."
-        controls={
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Integrations</PageTitle>
+          <p className="sr-only">Integration clients call the Projects API with scoped credentials. Secrets are shown once when a client is created and never again.</p>
+        </PageHeader.Title>
+        <PageHeader.Actions actions={[newAction('settings.integrations', "/settings/integrations/new", "New client")]} />
+        <PageHeader.Controls>
+          {
           <Link
             href="/settings/integrations/github"
             className={buttonVariants({ variant: 'outline', size: 'sm' })}
@@ -38,9 +44,8 @@ export default async function IntegrationsPage() {
             GitHub App
           </Link>
         }
-        primaryLabel="New client"
-        primaryHref="/settings/integrations/new"
-      />
+        </PageHeader.Controls>
+      </PageHeader.Root>
       <div className="flex min-w-0 flex-col gap-6">
         {result.error ? (
           <Callout

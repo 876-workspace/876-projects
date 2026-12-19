@@ -1,0 +1,415 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797694256,
+  "project": "PROJ",
+  "planId": "wpg_01a28eecce1d7037824e2ed50a0979ca",
+  "runId": "imprun_01a28ee7f62073a6909d6f1ae025019d",
+  "issueId": "iss_01a27acac212733ab46f178e7d23665a",
+  "issue": "PROJ-902",
+  "goal": "projects-adaptive-layer",
+  "goalId": "ms_01a28eeb77847134a00a7678326b1faa",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a28eecce1d7037824e2ed50a0979ca",
+      "action": "created",
+      "base": {
+        "title": "Adaptive layer in 876 Projects",
+        "body": "## Summary\n\n876 Projects moves onto the adaptive component layer that Console built in CON-147 (merged in 876-workspace/876 #1762, deployed 2026-12-15). Projects keeps its own copy of the layer in `src/design-system/adaptive/` and imports nothing new from the 876 monorepo (D01). After this plan, Console and Projects have the same component structure: the same environment detection, overlays, action descriptors, page header, phone shell, resource lists and record pages. A later visual redesign can then be made once in Console and copied into Projects file for file.\n\nThis plan changes structure and behaviour, not the look. Projects keeps its current tokens and colours (D04). The redesign is separate work.\n\nOwner direction, 2026-12-19: keep copying rather than share a package; plan PROJ-902 in full. Planned from `origin/main` `39e441505` (raheemja/876-projects). Console source pinned at 876-workspace/876 `origin/main` `e846551a3` (D03).\n\n## What exists today (verified 2026-12-19)\n\n- **Console layer**: `apps/console/src/design-system/adaptive/` in 876-workspace/876, about 9,700 lines in `environment/`, `overlay/`, `actions/`, `page-header/`, `form/`, `shell/`, `resource-list/`, `record-detail/`, `states/` and `pwa/`. Its styles are `design-system/theme/adaptive.css` (1,366 lines) and `phone-screens.css`. Its development gallery is `apps/console/src/app/dev/adaptive/`, with Playwright specs in `tests/ui/console/adaptive/`. The Console plan (`plans/adaptive-console/plan.md` at commit `042d6cbb7`) describes its architecture and per-page playbook.\n- **What the Console layer imports from outside Console**: `@876/ui/icons`, `@876/core/utils`, `@876/ui/phone-list`, `@876/ui/views/record-collection-navigation`, `@876/ui/tab-bar`, `@876/ui/lib/list-view`, and three Console action files under `app/(app)/{users,orgs,apps}/_lib/` (used by tests and common actions). Projects has its own copy of part of `@876/ui` in `src/components/ui/` (including `icons.ts` and `lib/`) but not `phone-list`, `views` or `tab-bar`.\n- **Projects design system**: `src/design-system/` with `data`, `forms`, `insights`, `layout`, `navigation`, `overlays`, `primitives` and `theme`. It started as a copy of Console's and has drifted: `tokens.css` differs by 196 lines, `phone.css` by 363, and 51 files in `data/` differ or exist on one side only.\n- **Projects shell**: `src/components/shell/` (`shell.tsx`, `mobile-dock.tsx`, `bottom-sheet.tsx`, `account-sheet.tsx`, `global-add.tsx`, `phone-search.tsx`, `sidebar.tsx`) plus `src/design-system/layout/phone-title-bar.tsx`, `floating-actions.tsx` and `list-detail-shell.tsx`.\n- **Pages to move**: 233 `page.tsx` files under `src/app`. Outside the design system, 67 files use `ResourceToolbar`, 22 use `DataTable`, 26 use `DropdownMenu`, 14 use `AlertDialog`, 3 use `useIsMobile` and 1 uses `PhoneTitleBar`.\n- **PWA**: Projects already has a service worker registration (`src/components/ui/components/service-worker-registration.tsx`), an update hook (`src/components/ui/announcements/use-app-update.ts`) and an install guide (`src/app/(app)/install/`).\n- **Browser tests**: Projects has `tests/ui/projects/public.spec.ts` only. There is no `playwright.config.ts` at the repository root on `main`; the Phase 1 Brief has the worker confirm how `tests/ui` runs before adding phone projects.\n\n## Decisions\n\n| File | Decision | Status |\n| --- | --- | --- |\n| [D01](decisions/D01-projects-keeps-its-own-copy.md) | Projects keeps its own copy of the adaptive layer | Agreed (owner, 2026-12-19) |\n| [D02](decisions/D02-starts-after-console-not-invoice.md) | Projects adoption starts after Console, not after Invoice | Recommended default |\n| [D03](decisions/D03-pinned-source-and-sync-record.md) | The copy is pinned to a Console commit and every sync is recorded | Recommended default |\n| [D04](decisions/D04-structure-now-look-later.md) | Structure is ported now and the Projects look is kept | Recommended default |\n| [D05](decisions/D05-shared-ui-dependencies-are-vendored.md) | The layer's `@876/ui` and `@876/core` imports are vendored into Projects | Recommended default |\n| [D06](decisions/D06-console-decisions-apply.md) | Console's adaptive Decisions apply to Projects unchanged | Recommended default |\n| [D07](decisions/D07-old-components-are-deleted.md) | Old Projects shell and list components are deleted, not wrapped | Agreed (repository rule: no compatibility code before launch) |\n| [D08](decisions/D08-projects-top-bar-survey.md) | Every Projects route gets a top-bar configuration from a survey | Recommended default |\n\n## Phases\n\n| Phase | Name | Issue | Brief | Depends on |\n| --- | --- | --- | --- | --- |\n| Phase 1 | Adaptive foundations and gallery in Projects | PROJ-978 | [01-foundations-and-gallery.md](briefs/01-foundations-and-gallery.md) | none |\n| Phase 2 | Overlays, actions, page header and form helpers | PROJ-979 | [02-overlays-actions-and-page-header.md](briefs/02-overlays-actions-and-page-header.md) | 1 |\n| Phase 3 | Projects phone shell on the adaptive layer | PROJ-980 | [03-phone-shell.md](briefs/03-phone-shell.md) | 2 |\n| Phase 4 | Adaptive resource lists and core work lists | PROJ-981 | [04-resource-lists-and-work-lists.md](briefs/04-resource-lists-and-work-lists.md) | 3 |\n| Phase 5 | Adaptive record pages | PROJ-982 | [05-record-pages.md](briefs/05-record-pages.md) | 4 |\n| Phase 6 | Remaining pages, deletions and boundary lint | PROJ-983 | [06-remaining-pages-and-deletions.md](briefs/06-remaining-pages-and-deletions.md) | 5 |\n| Phase 7 | PWA prompts and field performance data | PROJ-984 | [07-pwa-and-performance.md](briefs/07-pwa-and-performance.md) | 3 |\n| Phase 8 | Projects adaptive layer guide | PROJ-985 | [08-documentation.md](briefs/08-documentation.md) | 6 and 7 merged to `main` |\n\n\n## Architecture\n\nThe layers match Console's (`plans/adaptive-console/plan.md`, Architecture):\n\n```text\nL6  Route pages          src/app/(app)/**            server components: data, permissions, actions[]\nL5  Page compositions    adaptive/page-header, adaptive/resource-list, adaptive/record-detail\nL4  Shell                adaptive/shell: PhoneTopBar, PhoneDock, MoreNavigation, DockHost\nL3  Adaptive patterns    adaptive/overlay, adaptive/actions, adaptive/form\nL2  Primitives           design-system/overlays, primitives, forms\nL1  Foundations          theme/tokens.css, adaptive/environment, theme/adaptive.css\n```\n\n- `src/design-system/**` never imports `src/app/**`, `src/features/**` or `src/lib/**` except the vendored `src/components/ui/**` (D05). Phase 6 adds the lint rule.\n- File names, export names and props match Console's exactly, so later syncs are a diff and not a rewrite (D03).\n\n## Per-page playbook (Phases 4 to 6)\n\nConsole's playbook applies (`plans/adaptive-console/plan.md`, Per-page playbook). For each route:\n\n1. Keep `page.tsx` and `layout.tsx` server components; list the client islands.\n2. Replace `ResourceToolbar` with `PageHeader`; build `PageAction[]` on the server; move handlers into `useActionCommands`.\n3. Set the page's top-bar configuration from the D08 survey.\n4. Replace ad hoc `Dialog`, `Sheet`, `BottomSheet`, `AlertDialog` and `DropdownMenu` page actions with `Overlay` and an intent.\n5. Replace `DataTable` lists with `ResourceList` and give the resource a phone row definition.\n6. Remove `useIsMobile`, paired `md:hidden` and `max-md:hidden` trees and arbitrary pixel values.\n7. Make `loading.tsx` match the final geometry; take empty, no-results, error and access states from `adaptive/states`.\n8. Forms use `FormActions` and `useUnsavedChanges`.\n9. Screenshot at 390×844 and 1440×900, light and dark.\n\n## Delivery method\n\n- Duet (cloud Claude) implements one phase per session from the Brief on the integration branch `feat/projects-adaptive-layer`. It does the work itself and never delegates. Phase branches are `feat/projects-adaptive-layer-<n>-<slug>`, stacked, one PR each. If Duet is unavailable: Codex Sol medium, then claude2 or claude3 Sonnet.\n- Phase 7 touches different files from Phases 4 to 6 and may run in parallel once Phase 3 merges.\n- The orchestrator reviews each phase diff in full, re-runs the Brief's checks, compares screenshots, merges into the integration branch, updates `runbook.md` and re-imports the plan.\n- One PR from `feat/projects-adaptive-layer` to `main` after Phases 1 to 7. Phase 8 (documentation) after that merge, by Gemini Hydrogen or a free model.\n- One Projects deploy at the end, by the Projects release owner.\n\n## Risks\n\n- **Size**: 67 `ResourceToolbar` and 22 `DataTable` call sites. Phases 4 and 6 list routes by group so a session can stop and report partial completion, and the next session resumes from the report.\n- **Drift between the copies**: Projects' design system has diverged from Console's (see What exists today). Phase 1 reconciles only what the layer needs; it does not merge the two design systems wholesale.\n- **Document scroll on phones** (Console D07) touches every page. Search for code that scrolls `[data-console-main]` or the Projects main element before switching.\n- **My Work plan**: Briefs 01 and 04 to 09 of `plans/my-work-and-inbox` name components that this plan replaces. Phase 6 updates them (D16 of that plan).\n- **Public repository**: Projects is AGPL-3.0. Copying Console code into it publishes that code. The owner agreed to copying (D01); the layer is brand-neutral.\n- **No signed-in browser tests**: the `/dev/adaptive` gallery with fixture data carries the browser tests; real pages are checked by hand on a phone at review.\n\n## Verification\n\nEach phase:\n\n- scoped Vitest files for the changed modules: `pnpm exec vitest run --config vitest.config.ts <files>`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm exec eslint <changed files>`\n- the gallery specs added in Phase 1, for the parts the phase touched\n- 390×844 and 1440×900 screenshots, light and dark, of every changed page\n\nBefore the PR to `main`: `pnpm typecheck` once, and `rg -n \"useIsMobile|ResourceToolbar|FloatingActions|PhoneTitleBar\" src` returns nothing outside tests that assert their absence.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a28eeb77847134a00a7678326b1faa",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a27acac212733ab46f178e7d23665a",
+      "action": "updated"
+    },
+    "briefs/01-foundations-and-gallery.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28eece288707b9c9cd571eed57c18",
+      "action": "created",
+      "base": {
+        "title": "Port the adaptive foundations and gallery into Projects",
+        "objective": "Projects has Console's environment detection, the adaptive styles, the vendored shared modules the layer needs, a development gallery and phone browser tests. No Projects page changes yet.",
+        "body": "## Objective\n\nProjects has Console's environment detection, the adaptive styles, the vendored shared modules the layer needs, a development gallery and phone browser tests. No Projects page changes yet.\n\n## Scope\n\n- Console `apps/console/src/design-system/adaptive/environment/` (all files and tests) → `src/design-system/adaptive/environment/`.\n- Console `design-system/adaptive/states/` → `src/design-system/adaptive/states/`.\n- Console `design-system/theme/adaptive.css` and `phone-screens.css` → `src/design-system/theme/`, imported where Projects imports `phone.css`.\n- Vendored modules (D05): `@876/ui/phone-list`, `@876/ui/views/record-collection-navigation` and its imports, `@876/ui/tab-bar`, `@876/ui/lib/list-view` → `src/components/ui/`. Add icons missing from `src/components/ui/icons.ts`.\n- The environment provider and `environment-script` mounted in the Projects root layout, seeded by `resolve-initial-environment` on the server (Console D03).\n- Console `app/dev/adaptive/` gallery → `src/app/dev/adaptive/`, development only, no login, fixture data. This phase shows the environment and states sections; later phases add theirs.\n- Playwright phone projects (Android Chrome 390×844, iOS WebKit 390×844, desktop Chromium 1440×900) and Console `tests/ui/console/adaptive/environment.spec.ts` and `support.ts` → `tests/ui/projects/adaptive/`. First find how `tests/ui/projects/public.spec.ts` runs today and add to that setup.\n- `src/design-system/adaptive/SOURCE.md` (D03) with the source commit, the vendored modules and every import rewrite.\n\n## Requirements\n\n1. Token reconciliation (D04): list every CSS variable `adaptive.css` and `phone-screens.css` read. For each one missing in Projects' `tokens.css`, add it with the value Projects' nearest existing token has, and record it in `SOURCE.md`. Change no existing token value.\n2. `useSizeClass()` and the data attributes work on the server render and the first client render without a flash (Console D03).\n3. `useIsMobile` stays in place in this phase; it is removed when its three callers move (Phase 6).\n4. `no-raw-colours.test.ts` and `theme-tokens.test.ts` pass with the new CSS.\n\n## Constraints\n\n- Branch from the previous phase branch (Phase 1 from `feat/projects-adaptive-layer`) as `feat/projects-adaptive-layer-<n>-<slug>`; open one PR into the previous phase branch. Do the work yourself; never delegate to Claude Code or another agent. Work straight through without stopping for updates.\n- Read `plan.md`, every file in `decisions/`, and the Console Decisions and matching Console Brief in `reference/console-plan/` first. This plan's Decisions win over the Console ones; say so in the report when they disagree.\n- The Console source is 876-workspace/876 at `e846551a3`. If you cannot read that repository, the file contents you need are described in `reference/console-plan/`; report any file you could not obtain instead of inventing it.\n- Copied files keep Console's names, exports and props. Every intended difference goes in `src/design-system/adaptive/SOURCE.md` (D03).\n- Keep the Projects look: no token value changes (D04).\n- pnpm only. No compatibility aliases, re-exports, deprecated routes or version fields. Delete what you replace (D07).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output in the report:\n\n- the Vitest files you added or changed: `pnpm exec vitest run --config vitest.config.ts <files>`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm exec eslint <changed files>`\n- the gallery browser specs for the parts this phase touched\n- 390×844 and 1440×900 screenshots, light and dark, of every changed page or gallery section, attached to the PR\n\n## Out of scope\n\nOverlays, actions, shell, lists and record pages (Phases 2 to 5). Any page under `src/app/(app)`.\n\n## Deliverables\n\n- The PR described in Constraints.\n- `plans/projects-adaptive-layer/reports/01-foundations-and-gallery.md`, with Summary, Changes, Changed files, Verification (table), Deviations, Known limitations and Follow-up actions. If the phase stops partway, write an interrupted report listing what remains by route.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "apps/console/src/design-system/adaptive/environment/",
+          "src/design-system/adaptive/environment/",
+          "design-system/adaptive/states/",
+          "src/design-system/adaptive/states/",
+          "design-system/theme/adaptive.css",
+          "src/design-system/theme/",
+          "@876/ui/phone-list",
+          "@876/ui/views/record-collection-navigation",
+          "@876/ui/tab-bar",
+          "@876/ui/lib/list-view",
+          "src/components/ui/",
+          "src/components/ui/icons.ts",
+          "app/dev/adaptive/",
+          "src/app/dev/adaptive/",
+          "tests/ui/console/adaptive/environment.spec.ts",
+          "tests/ui/projects/adaptive/",
+          "tests/ui/projects/public.spec.ts",
+          "src/design-system/adaptive/SOURCE.md"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-overlays-actions-and-page-header.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28eece8c471698eee3a0f3e2146ad",
+      "action": "created",
+      "base": {
+        "title": "Port overlays, actions, page header and form helpers into Projects",
+        "objective": "Projects has Console's intent-based overlays, action descriptors with the command registry, the page header and the form helpers, all shown in the gallery. Pages do not use them yet.",
+        "body": "## Objective\n\nProjects has Console's intent-based overlays, action descriptors with the command registry, the page header and the form helpers, all shown in the gallery. Pages do not use them yet.\n\n## Scope\n\n- Console `design-system/adaptive/overlay/` (including `presentations/`) → `src/design-system/adaptive/overlay/` (Console D04, D11).\n- Console `adaptive/actions/` → `src/design-system/adaptive/actions/` (Console D05). `common-actions.ts` and tests import Console's `users-actions`, `orgs-actions` and `apps-actions`: replace those with Projects equivalents in `src/design-system/adaptive/actions/projects-common-actions.ts` (create issue, create goal, open search) and record it in `SOURCE.md`.\n- Console `adaptive/page-header/` and `adaptive/form/` → the same paths in Projects.\n- Gallery sections and Console specs `overlays.spec.ts` and `actions.spec.ts` → `tests/ui/projects/adaptive/`.\n\n## Requirements\n\n1. Back closes the top overlay first in Chromium and WebKit (Console D11), proven in the overlays spec.\n2. Dialogs with inputs sit above the phone keyboard (`use-keyboard-inset`).\n3. `PageAction` descriptors are serializable; handlers are registered with `useActionCommands`.\n4. Existing Projects `design-system/overlays/*` primitives stay; the adaptive overlay builds on them as Console's does. Where Projects' primitive differs from Console's in a way the overlay needs, bring Projects' primitive in line and record it.\n\n## Constraints\n\n- Branch from the previous phase branch (Phase 1 from `feat/projects-adaptive-layer`) as `feat/projects-adaptive-layer-<n>-<slug>`; open one PR into the previous phase branch. Do the work yourself; never delegate to Claude Code or another agent. Work straight through without stopping for updates.\n- Read `plan.md`, every file in `decisions/`, and the Console Decisions and matching Console Brief in `reference/console-plan/` first. This plan's Decisions win over the Console ones; say so in the report when they disagree.\n- The Console source is 876-workspace/876 at `e846551a3`. If you cannot read that repository, the file contents you need are described in `reference/console-plan/`; report any file you could not obtain instead of inventing it.\n- Copied files keep Console's names, exports and props. Every intended difference goes in `src/design-system/adaptive/SOURCE.md` (D03).\n- Keep the Projects look: no token value changes (D04).\n- pnpm only. No compatibility aliases, re-exports, deprecated routes or version fields. Delete what you replace (D07).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output in the report:\n\n- the Vitest files you added or changed: `pnpm exec vitest run --config vitest.config.ts <files>`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm exec eslint <changed files>`\n- the gallery browser specs for the parts this phase touched\n- 390×844 and 1440×900 screenshots, light and dark, of every changed page or gallery section, attached to the PR\n\n## Out of scope\n\nMoving any page or the shell onto these components.\n\n## Deliverables\n\n- The PR described in Constraints.\n- `plans/projects-adaptive-layer/reports/02-overlays-actions-and-page-header.md`, with Summary, Changes, Changed files, Verification (table), Deviations, Known limitations and Follow-up actions. If the phase stops partway, write an interrupted report listing what remains by route.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "design-system/adaptive/overlay/",
+          "src/design-system/adaptive/overlay/",
+          "adaptive/actions/",
+          "src/design-system/adaptive/actions/",
+          "src/design-system/adaptive/actions/projects-common-actions.ts",
+          "adaptive/page-header/",
+          "adaptive/form/",
+          "tests/ui/projects/adaptive/"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-phone-shell.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28eeced8e73f896569c829ba7a243",
+      "action": "created",
+      "base": {
+        "title": "Move the Projects shell onto the adaptive phone shell",
+        "objective": "Projects on a phone has one top bar (back, title capsule, actions capsule, status slot), the adaptive dock and More navigation, and scrolls the document. Desktop keeps its sidebar. Every route has a top-bar configuration.",
+        "body": "## Objective\n\nProjects on a phone has one top bar (back, title capsule, actions capsule, status slot), the adaptive dock and More navigation, and scrolls the document. Desktop keeps its sidebar. Every route has a top-bar configuration.\n\n## Current code\n\n- `src/components/shell/shell.tsx`, `mobile-dock.tsx`, `bottom-sheet.tsx`, `account-sheet.tsx`, `global-add.tsx`, `phone-search.tsx`, `shell-chrome.tsx`, `nav-config`, `sidebar.tsx`.\n- `src/design-system/layout/app-shell.tsx`, `phone-title-bar.tsx`, `floating-actions.tsx`.\n- The usage ring floats apart from the create button (PROJ-869).\n\n## Scope\n\n1. Write `plans/projects-adaptive-layer/research/phone-top-bar-survey.md` first (D08): every route under `src/app/(app)` with its configuration, actions and status slot. Use Console's survey in `reference/console-plan/research/` as the format.\n2. Console `adaptive/shell/` → `src/design-system/adaptive/shell/`. Projects-specific configurations in `projects-top-bars.ts`.\n3. `shell.tsx` renders `PhoneTopBar`, `PhoneDock`, `MoreNavigation` and `DockHost` on phones. The dock's destinations come from Projects' existing nav config. The global add becomes the top bar's create action; phone search opens from the top bar; the account sheet opens from More.\n4. Phones scroll the document (Console D07). Search for code that scrolls the main element (`IntersectionObserver` roots, scroll restoration, `list-detail-shell`) and move it to the document first.\n5. The usage ring goes in the status slot (fixes PROJ-869).\n6. Delete `mobile-dock.tsx`, `bottom-sheet.tsx` and `phone-title-bar.tsx` once nothing imports them, with their tests (D07). Pages still using `FloatingActions` or `ResourceToolbar` keep working; they move in Phases 4 to 6.\n7. Gallery shell section and Console `shell.spec.ts` → `tests/ui/projects/adaptive/`.\n\n## Requirements\n\n- Existing shell tests (`mobile-dock.test.tsx`, `account-sheet.test.tsx`, `global-add.test.tsx`, `sidebar.test.tsx`, `settings-nav.test.tsx`) are rewritten for the new shell, not deleted without replacement.\n- 200% text and reduced motion hold.\n\n## Constraints\n\n- Branch from the previous phase branch (Phase 1 from `feat/projects-adaptive-layer`) as `feat/projects-adaptive-layer-<n>-<slug>`; open one PR into the previous phase branch. Do the work yourself; never delegate to Claude Code or another agent. Work straight through without stopping for updates.\n- Read `plan.md`, every file in `decisions/`, and the Console Decisions and matching Console Brief in `reference/console-plan/` first. This plan's Decisions win over the Console ones; say so in the report when they disagree.\n- The Console source is 876-workspace/876 at `e846551a3`. If you cannot read that repository, the file contents you need are described in `reference/console-plan/`; report any file you could not obtain instead of inventing it.\n- Copied files keep Console's names, exports and props. Every intended difference goes in `src/design-system/adaptive/SOURCE.md` (D03).\n- Keep the Projects look: no token value changes (D04).\n- pnpm only. No compatibility aliases, re-exports, deprecated routes or version fields. Delete what you replace (D07).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output in the report:\n\n- the Vitest files you added or changed: `pnpm exec vitest run --config vitest.config.ts <files>`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm exec eslint <changed files>`\n- the gallery browser specs for the parts this phase touched\n- 390×844 and 1440×900 screenshots, light and dark, of every changed page or gallery section, attached to the PR\n\n## Out of scope\n\nList and record page bodies.\n\n## Deliverables\n\n- The PR described in Constraints.\n- `plans/projects-adaptive-layer/reports/03-phone-shell.md`, with Summary, Changes, Changed files, Verification (table), Deviations, Known limitations and Follow-up actions. If the phase stops partway, write an interrupted report listing what remains by route.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-resource-lists-and-work-lists.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28eecf189724986189a5a78ccaebc",
+      "action": "created",
+      "base": {
+        "title": "Move the Projects work lists onto adaptive resource lists",
+        "objective": "Console's `ResourceList` exists in Projects and the core work lists use it, with `PageHeader` and phone rows that load on scroll (Console D12).",
+        "body": "## Objective\n\nConsole's `ResourceList` exists in Projects and the core work lists use it, with `PageHeader` and phone rows that load on scroll (Console D12).\n\n## Scope\n\n1. Console `adaptive/resource-list/` → `src/design-system/adaptive/resource-list/`. It replaces `src/design-system/data/use-phone-list-pages.ts` (D05); delete the old hook when its callers move.\n2. Move these routes, following the per-page playbook in `plan.md`, in this order: issues (`src/app/(app)/issues`, `src/features/projects/components` list files), projects, goals, initiatives, cycles, triage, my work, inbox, notifications, labels, teams, activity, calendar, task lists.\n3. Gallery list section and Console `lists.spec.ts` → `tests/ui/projects/adaptive/`.\n\n## Requirements\n\n- Saved views, filters, sorting, grouping and paging keep working; their existing tests pass unchanged or are updated with the reason in the report.\n- Each resource has a phone row definition: title on up to two lines, muted meta line, no repeated project key.\n- If the session cannot finish every route, stop after a complete route and write an interrupted report listing the rest.\n\n## Constraints\n\n- Branch from the previous phase branch (Phase 1 from `feat/projects-adaptive-layer`) as `feat/projects-adaptive-layer-<n>-<slug>`; open one PR into the previous phase branch. Do the work yourself; never delegate to Claude Code or another agent. Work straight through without stopping for updates.\n- Read `plan.md`, every file in `decisions/`, and the Console Decisions and matching Console Brief in `reference/console-plan/` first. This plan's Decisions win over the Console ones; say so in the report when they disagree.\n- The Console source is 876-workspace/876 at `e846551a3`. If you cannot read that repository, the file contents you need are described in `reference/console-plan/`; report any file you could not obtain instead of inventing it.\n- Copied files keep Console's names, exports and props. Every intended difference goes in `src/design-system/adaptive/SOURCE.md` (D03).\n- Keep the Projects look: no token value changes (D04).\n- pnpm only. No compatibility aliases, re-exports, deprecated routes or version fields. Delete what you replace (D07).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output in the report:\n\n- the Vitest files you added or changed: `pnpm exec vitest run --config vitest.config.ts <files>`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm exec eslint <changed files>`\n- the gallery browser specs for the parts this phase touched\n- 390×844 and 1440×900 screenshots, light and dark, of every changed page or gallery section, attached to the PR\n\n## Out of scope\n\nSettings, reports, dashboards, customers, delivery and runs lists (Phase 6). Record pages (Phase 5).\n\n## Deliverables\n\n- The PR described in Constraints.\n- `plans/projects-adaptive-layer/reports/04-resource-lists-and-work-lists.md`, with Summary, Changes, Changed files, Verification (table), Deviations, Known limitations and Follow-up actions. If the phase stops partway, write an interrupted report listing what remains by route.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/05-record-pages.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28eed0adb70ca83010da01dcd8ca9",
+      "action": "created",
+      "base": {
+        "title": "Move the Projects record pages onto adaptive record detail",
+        "objective": "Projects record pages use Console's `RecordDetail` (header, quick actions, tabs, content), with record position from `record-collection-navigation`, and forms use `FormActions` and `useUnsavedChanges`.",
+        "body": "## Objective\n\nProjects record pages use Console's `RecordDetail` (header, quick actions, tabs, content), with record position from `record-collection-navigation`, and forms use `FormActions` and `useUnsavedChanges`.\n\n## Scope\n\n1. Console `adaptive/record-detail/` → `src/design-system/adaptive/record-detail/`.\n2. Move these routes in order: `issues/[issueRef]`, `goals/[goalId]`, `projects/[projectId]` (overview), `initiatives/[initiativeId]`, `cycles/[cycleId]`, `projects/[projectId]/plans/[planId]`, `projects/[projectId]/decisions/[decisionId]`, `runs/[runId]`, `runs/executions/[executionId]`, `runs/briefs/[briefId]`, `teams/[teamId]`, `labels/[labelId]`, `task-lists/[taskListId]`, `project-updates/[updateId]`, `projects/[projectId]/releases/[releaseId]`, `projects/[projectId]/posts/[postId]`.\n3. Gallery record section and Console `records.spec.ts` → `tests/ui/projects/adaptive/`.\n\n## Requirements\n\n- The Issue page keeps its editor, comments, activity and relations; only the frame and actions change.\n- Edit forms save from a bar above the phone keyboard and confirm before discarding changes.\n- Stop after a complete route if the session runs out; interrupted report lists the rest.\n\n## Constraints\n\n- Branch from the previous phase branch (Phase 1 from `feat/projects-adaptive-layer`) as `feat/projects-adaptive-layer-<n>-<slug>`; open one PR into the previous phase branch. Do the work yourself; never delegate to Claude Code or another agent. Work straight through without stopping for updates.\n- Read `plan.md`, every file in `decisions/`, and the Console Decisions and matching Console Brief in `reference/console-plan/` first. This plan's Decisions win over the Console ones; say so in the report when they disagree.\n- The Console source is 876-workspace/876 at `e846551a3`. If you cannot read that repository, the file contents you need are described in `reference/console-plan/`; report any file you could not obtain instead of inventing it.\n- Copied files keep Console's names, exports and props. Every intended difference goes in `src/design-system/adaptive/SOURCE.md` (D03).\n- Keep the Projects look: no token value changes (D04).\n- pnpm only. No compatibility aliases, re-exports, deprecated routes or version fields. Delete what you replace (D07).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output in the report:\n\n- the Vitest files you added or changed: `pnpm exec vitest run --config vitest.config.ts <files>`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm exec eslint <changed files>`\n- the gallery browser specs for the parts this phase touched\n- 390×844 and 1440×900 screenshots, light and dark, of every changed page or gallery section, attached to the PR\n\n## Out of scope\n\nDocs pages, AI catalog pages, custom modules (`m/`, `x/`) and finance records (Phase 6).\n\n## Deliverables\n\n- The PR described in Constraints.\n- `plans/projects-adaptive-layer/reports/05-record-pages.md`, with Summary, Changes, Changed files, Verification (table), Deviations, Known limitations and Follow-up actions. If the phase stops partway, write an interrupted report listing what remains by route.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/06-remaining-pages-and-deletions.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28eed0e60745b8b4085802d7383bb",
+      "action": "created",
+      "base": {
+        "title": "Move the remaining Projects pages and delete the old components",
+        "objective": "Every Projects page is on the adaptive layer, the old components are gone and a lint rule keeps the design system's import boundary.",
+        "body": "## Objective\n\nEvery Projects page is on the adaptive layer, the old components are gone and a lint rule keeps the design system's import boundary.\n\n## Scope\n\n1. Remaining lists and records, by group: settings (16 files), reports and dashboards, customers, delivery, runs and the AI catalog, time, docs, custom modules (`m/`, `x/`), finance, intake and forms, fleet and agents, design.\n2. Remove the three `useIsMobile` callers and `useIsMobile` itself; remove `FloatingActions`, `ResourceToolbar`, `ListDetailShell` where replaced, and any shell leftovers (D07).\n3. ESLint rule: `src/design-system/**` imports nothing from `src/app/**`, `src/features/**` or `src/lib/**` other than `src/lib/utils` and `src/components/ui/**`.\n4. Update `plans/my-work-and-inbox` Briefs 01 and 04 to 09 to name the adaptive components they now build on, and Decision D16 there to the order in D02 of this plan. Do not change anything else in that plan.\n\n## Requirements\n\n- `rg -n \"useIsMobile|ResourceToolbar|FloatingActions|PhoneTitleBar\" src` returns nothing outside tests that assert their absence; paste the output.\n- Console `pages.spec.ts` equivalent for Projects in `tests/ui/projects/adaptive/` covers one page per group in the gallery or against fixture data.\n- Stop after a complete group if the session runs out; interrupted report lists the rest.\n\n## Constraints\n\n- Branch from the previous phase branch (Phase 1 from `feat/projects-adaptive-layer`) as `feat/projects-adaptive-layer-<n>-<slug>`; open one PR into the previous phase branch. Do the work yourself; never delegate to Claude Code or another agent. Work straight through without stopping for updates.\n- Read `plan.md`, every file in `decisions/`, and the Console Decisions and matching Console Brief in `reference/console-plan/` first. This plan's Decisions win over the Console ones; say so in the report when they disagree.\n- The Console source is 876-workspace/876 at `e846551a3`. If you cannot read that repository, the file contents you need are described in `reference/console-plan/`; report any file you could not obtain instead of inventing it.\n- Copied files keep Console's names, exports and props. Every intended difference goes in `src/design-system/adaptive/SOURCE.md` (D03).\n- Keep the Projects look: no token value changes (D04).\n- pnpm only. No compatibility aliases, re-exports, deprecated routes or version fields. Delete what you replace (D07).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output in the report:\n\n- the Vitest files you added or changed: `pnpm exec vitest run --config vitest.config.ts <files>`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm exec eslint <changed files>`\n- the gallery browser specs for the parts this phase touched\n- 390×844 and 1440×900 screenshots, light and dark, of every changed page or gallery section, attached to the PR\n\n## Out of scope\n\nPWA work (Phase 7). Visual token changes.\n\n## Deliverables\n\n- The PR described in Constraints.\n- `plans/projects-adaptive-layer/reports/06-remaining-pages-and-deletions.md`, with Summary, Changes, Changed files, Verification (table), Deviations, Known limitations and Follow-up actions. If the phase stops partway, write an interrupted report listing what remains by route.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/07-pwa-and-performance.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28eed13af77fdbe7aa153bbd030e6",
+      "action": "created",
+      "base": {
+        "title": "Port the PWA prompts and field performance data into Projects",
+        "objective": "Projects uses Console's install hint, update prompt, offline banner, chunk-reload recovery and Web Vitals reporting, replacing its own versions.",
+        "body": "## Objective\n\nProjects uses Console's install hint, update prompt, offline banner, chunk-reload recovery and Web Vitals reporting, replacing its own versions.\n\n## Current code\n\n- `src/components/ui/components/service-worker-registration.tsx`, `src/components/ui/announcements/use-app-update.ts`, `src/app/(app)/install/`, `public/pwa/`.\n\n## Scope\n\n1. Console `adaptive/pwa/` → `src/design-system/adaptive/pwa/`.\n2. Replace Projects' update prompt with `update-prompt.tsx`, keeping Projects' service worker and its registration. Remove `use-app-update.ts` if nothing else needs it.\n3. Install hint and install-prompt capture alongside the existing install guide page; the guide page stays.\n4. Web Vitals beacon: send to a Projects route that records into the existing telemetry or statistics layer if one fits; if none exists, log on the server and file an Issue for storage instead of adding a table. Say which in the report.\n5. Console `pwa.spec.ts` → `tests/ui/projects/adaptive/`.\n\n## Requirements\n\n- Works with Phase 3's shell; it may run in parallel with Phases 4 to 6 because it touches different files. If a file conflicts, rebase onto the latest phase branch.\n\n## Constraints\n\n- Branch from the previous phase branch (Phase 1 from `feat/projects-adaptive-layer`) as `feat/projects-adaptive-layer-<n>-<slug>`; open one PR into the previous phase branch. Do the work yourself; never delegate to Claude Code or another agent. Work straight through without stopping for updates.\n- Read `plan.md`, every file in `decisions/`, and the Console Decisions and matching Console Brief in `reference/console-plan/` first. This plan's Decisions win over the Console ones; say so in the report when they disagree.\n- The Console source is 876-workspace/876 at `e846551a3`. If you cannot read that repository, the file contents you need are described in `reference/console-plan/`; report any file you could not obtain instead of inventing it.\n- Copied files keep Console's names, exports and props. Every intended difference goes in `src/design-system/adaptive/SOURCE.md` (D03).\n- Keep the Projects look: no token value changes (D04).\n- pnpm only. No compatibility aliases, re-exports, deprecated routes or version fields. Delete what you replace (D07).\n- Conventional commits. No AI attribution trailers.\n\n## Verification\n\nRun and paste real output in the report:\n\n- the Vitest files you added or changed: `pnpm exec vitest run --config vitest.config.ts <files>`\n- `NODE_OPTIONS=--max-old-space-size=4096 npx tsc --noEmit -p tsconfig.json`\n- `pnpm exec eslint <changed files>`\n- the gallery browser specs for the parts this phase touched\n- 390×844 and 1440×900 screenshots, light and dark, of every changed page or gallery section, attached to the PR\n\n## Out of scope\n\nPush notifications (My Work plan Phase 9).\n\n## Deliverables\n\n- The PR described in Constraints.\n- `plans/projects-adaptive-layer/reports/07-pwa-and-performance.md`, with Summary, Changes, Changed files, Verification (table), Deviations, Known limitations and Follow-up actions. If the phase stops partway, write an interrupted report listing what remains by route.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/08-documentation.md": {
+      "kind": "brief",
+      "id": "impbrf_01a28eed178d769288d8a8b02f037f26",
+      "action": "created",
+      "base": {
+        "title": "Write the Projects adaptive layer guide",
+        "objective": "876 Projects documentation explains how Projects pages use the adaptive layer and how to sync it from Console.",
+        "body": "## Objective\n\n876 Projects documentation explains how Projects pages use the adaptive layer and how to sync it from Console.\n\n## Scope\n\n- Read the merged code in `src/design-system/adaptive/` and `SOURCE.md` first.\n- Update the existing Projects design-system page in 876 Projects docs, or add a section to it; do not create a docs folder in the repository. Publish with the `docs.write` workflow.\n- Cover: the layers, when to wrap something in an adaptive component, the per-page playbook, top-bar configurations, and the Console sync procedure from D03.\n\n## Constraints\n\n- Docs live only in 876 Projects. No files under the repository except the report.\n- Plain English, sentence-case headings, real file paths only.\n\n## Verification\n\n- `docs.check` for the changed paths, output pasted.\n\n## Deliverables\n\n- The published page.\n- `plans/projects-adaptive-layer/reports/08-documentation.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "src/design-system/adaptive/"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-projects-keeps-its-own-copy.md": {
+      "kind": "decision",
+      "id": "impdec_01a28eed22a071ec8470d395126db58a",
+      "action": "created",
+      "base": {
+        "title": "Projects keeps its own copy of the adaptive layer",
+        "body": "Console's adaptive layer lives in `apps/console/src/design-system/adaptive/` in the private 876 monorepo. 876 Projects is a separate public repository (raheemja/876-projects, AGPL-3.0) that does not depend on 876 monorepo packages. On 2026-12-19 the owner was offered three ways to keep the two apps looking the same: keep copying, publish one shared design-system package, or share only tokens and themes.\n\nProjects keeps its own copy of the layer in `src/design-system/adaptive/`, with the same file names, exports and props as Console's. No new package is published and Projects gains no dependency on the 876 monorepo.\n\nThe owner chose this (\"keep copying\", 2026-12-19). It keeps Projects standalone and publishable on its own, and needs no package release process.",
+        "consequences": "Each later Console change to the layer or to tokens must be copied into Projects. D03 makes that a recorded diff rather than a rewrite."
+      }
+    },
+    "decisions/D02-starts-after-console-not-invoice.md": {
+      "kind": "decision",
+      "id": "impdec_01a28eed237b73f4bb1e9933b93d1173",
+      "action": "created",
+      "base": {
+        "title": "Projects adoption starts after Console, not after Invoice",
+        "body": "PROJ-902 and Decision D16 of `plans/my-work-and-inbox` order the rollout as Console (CON-147), then Invoice (INV-548), then Projects. CON-147 is done. INV-548 is To do and has not started.\n\nPROJ-902 depends only on CON-147. The dependency on INV-548 is removed in 876 Projects.\n\nProjects copies the layer from Console, not from Invoice. Nothing Invoice would change is an input to this plan. Waiting would also hold back every My Work UI phase.",
+        "consequences": "If Invoice adoption changes the layer, those changes reach Projects through a later sync (D03). D16 of `plans/my-work-and-inbox` is updated to the new order: Console, then Projects, then the My Work UI phases; Invoice runs independently."
+      }
+    },
+    "decisions/D03-pinned-source-and-sync-record.md": {
+      "kind": "decision",
+      "id": "impdec_01a28eed242d72c1b81b10b5fab8c594",
+      "action": "created",
+      "base": {
+        "title": "The copy is pinned to a Console commit and every sync is recorded",
+        "body": "Two copies drift unless someone can see what changed in the source since the last copy. Projects' current design system already differs from Console's in tokens, phone styles and about 51 data files, with no record of where it forked.\n\n- Phase 1 copies from 876-workspace/876 commit `e846551a3` and writes `src/design-system/adaptive/SOURCE.md` with the source repository, path and commit, plus a table of every file that intentionally differs from Console and why.\n- Copied files keep Console's file names, exports and props. Projects-specific differences live in clearly named files (for example `projects-top-bars.ts`), not as edits scattered through copied files.\n- A later sync diffs Console's `adaptive/` and `theme/adaptive.css` between the recorded commit and the new one, applies that diff, and updates `SOURCE.md`. Each sync is its own Issue.\n\nThis keeps a redesign in Console copyable into Projects as a patch.",
+        "consequences": "Phase 1 also writes the first entries for files Projects must change (imports of vendored modules, D05)."
+      }
+    },
+    "decisions/D04-structure-now-look-later.md": {
+      "kind": "decision",
+      "id": "impdec_01a28eed24d97018a1c2a880d5a56a3c",
+      "action": "created",
+      "base": {
+        "title": "Structure is ported now and the Projects look is kept",
+        "body": "The owner wants a UI overhaul of Projects that looks the same as Console. Console's layer separates structure from look: components hold structure and behaviour, `theme/adaptive.css` holds recipes, and every visual value is a token (Console D09).\n\nThis plan ports structure and behaviour. `adaptive.css` is copied as-is, but where it reads a token that Projects names differently or lacks, Phase 1 adds the token to Projects' `tokens.css` with Projects' current value. Existing Projects token values are not changed. The visual redesign is separate work that edits tokens and recipes in Console and syncs them (D03).\n\nChanging structure and look in one pass makes every diff hard to review and every regression hard to place.",
+        "consequences": "After this plan, Projects screens have Console's layout and behaviour in Projects' colours. Screenshots in reports are compared for layout, not colour."
+      }
+    },
+    "decisions/D05-shared-ui-dependencies-are-vendored.md": {
+      "kind": "decision",
+      "id": "impdec_01a28eed2cfa703aaa54dcddeb7a64b5",
+      "action": "created",
+      "base": {
+        "title": "The layer's @876/ui and @876/core imports are vendored into Projects",
+        "body": "Console's layer imports `@876/ui/icons`, `@876/core/utils` (`cn`), `@876/ui/phone-list`, `@876/ui/views/record-collection-navigation`, `@876/ui/tab-bar` and `@876/ui/lib/list-view`. Projects already keeps a copy of part of `@876/ui` in `src/components/ui/` (including `icons.ts` and `lib/`), and has `cn` in `src/lib/utils.ts`. It has no `phone-list`, `views` or `tab-bar` copy.\n\n- Phase 1 copies the missing modules into `src/components/ui/phone-list/`, `src/components/ui/views/record-collection-navigation.tsx` (and what it imports), and `src/components/ui/tab-bar/`, and records them in `SOURCE.md`.\n- Copied layer files import them as `@/components/ui/...` and `cn` from `@/lib/utils`. These import rewrites are the only allowed edits inside copied files, and they are listed in `SOURCE.md`.\n- Where Projects already has its own version (for example `src/design-system/data/use-phone-list-pages.ts`), the vendored module replaces it and the old file is deleted in the phase that moves its callers.\n\nProjects imports no 876 monorepo packages (D01); vendoring is how it already gets `@876/ui` code.",
+        "consequences": "Icons must exist in Projects' `icons.ts` for every icon the layer uses; Phase 1 adds any that are missing."
+      }
+    },
+    "decisions/D06-console-decisions-apply.md": {
+      "kind": "decision",
+      "id": "impdec_01a28eed2dcd7067b89fdaa0272c201b",
+      "action": "created",
+      "base": {
+        "title": "Console's adaptive Decisions apply to Projects unchanged",
+        "body": "`plans/adaptive-console/decisions/` (876-workspace/876, commit `042d6cbb7`) holds D02 to D14: no mobile UI framework, size classes with a server hint instead of `useIsMobile`, intent-based overlays, actions as descriptors, compound components first, document scroll on phones, one phone top bar, structure separate from look, a lite performance tier, back closes overlays, phone lists that load on scroll, More as a bottom sheet, and signed-in page tests from a saved session.\n\nAll of them apply to Projects as written. Workers read them from the Console plan at that commit (`git show 042d6cbb7:plans/adaptive-console/decisions/<file>` in 876-workspace/876, or the copy Phase 1 places in `plans/projects-adaptive-layer/reference/console-decisions/`). Where Projects needs something else, it is a new Decision in this plan.\n\nSame components, same rules. Reopening them per app would undo the point of copying.",
+        "consequences": "Phase 1 copies the Console Decisions into `reference/console-decisions/` so Duet, which reads only this repository, can see them."
+      }
+    },
+    "decisions/D07-old-components-are-deleted.md": {
+      "kind": "decision",
+      "id": "impdec_01a28eed2eae76a5be570c803259588f",
+      "action": "created",
+      "base": {
+        "title": "Old Projects shell and list components are deleted, not wrapped",
+        "body": "The repository rule before launch: no backward compatibility, adapters, deprecated aliases or re-exports.\n\nWhen the last caller of an old component moves to the adaptive layer, the old component and its tests are deleted in the same phase. This covers `ResourceToolbar`, `FloatingActions`, `PhoneTitleBar`, `ListDetailShell` where replaced, `src/components/shell/mobile-dock.tsx`, `src/components/shell/bottom-sheet.tsx`, `use-phone-list-pages.ts` in `design-system/data/`, and `useIsMobile`. No component is rebuilt as a wrapper around an adaptive one.",
+        "consequences": "Phase 6 ends with a search that finds none of these names outside tests that assert their absence, and with the boundary lint rule."
+      }
+    },
+    "decisions/D08-projects-top-bar-survey.md": {
+      "kind": "decision",
+      "id": "impdec_01a28eed2fa371ec9d4967634306dcf1",
+      "action": "created",
+      "base": {
+        "title": "Every Projects route gets a top-bar configuration from a survey",
+        "body": "Console classified every route by the phone top-bar slots it needs (CON-158, `research/phone-top-bar-survey.md` in the Console plan) before moving pages. Projects has different routes: issues, goals, plans, runs, agents, fleet, my work, inbox, docs, reports and settings, with a global add button, phone search and a usage ring (PROJ-869).\n\nPhase 3 writes `plans/projects-adaptive-layer/research/phone-top-bar-survey.md`: every route under `src/app/(app)` with its top-bar configuration (root, drill-down, record, form, search), its actions and its status slot. Projects-specific configurations go in `src/design-system/adaptive/shell/projects-top-bars.ts` (D03). The usage ring sits in the status slot of the top bar, which fixes PROJ-869.",
+        "consequences": "Phases 4 to 6 take each page's configuration from the survey. PROJ-869 closes with Phase 3."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a28eed71c47014a8b4f9e17a27a51a",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook: Adaptive layer in 876 Projects\n\nPlanning branch `plan/projects-adaptive-layer` from `origin/main` `39e441505` (raheemja/876-projects). Implementation runs from the integration branch `feat/projects-adaptive-layer`, cut from this branch. Each phase is a stacked PR. One PR from `feat/projects-adaptive-layer` to `main` when Phases 1 to 7 are merged. Phase 8 (documentation) after that. One Projects deploy at the end, by the Projects release owner.\n\nConsole source: 876-workspace/876 `e846551a3` (D03).\n\n## Status\n\n| Phase | Issue | Brief | Worker | Starts after | Status |\n| --- | --- | --- | --- | --- | --- |\n| 1 Adaptive foundations and gallery | PROJ-978 | 01 | Duet | none | Not started |\n| 2 Overlays, actions, page header and form helpers | PROJ-979 | 02 | Duet | 1 | Not started |\n| 3 Phone shell | PROJ-980 | 03 | Duet | 2 | Not started |\n| 4 Resource lists and work lists | PROJ-981 | 04 | Duet | 3 | Not started |\n| 5 Record pages | PROJ-982 | 05 | Duet | 4 | Not started |\n| 6 Remaining pages and deletions | PROJ-983 | 06 | Duet | 5 | Not started |\n| 7 PWA prompts and performance data | PROJ-984 | 07 | Duet | 3 | Not started |\n| 8 Documentation | PROJ-985 | 08 | Gemini Hydrogen | 1 to 7 merged | Not started |\n\n## Duet prompt for each phase\n\n> Implement Phase N of `plans/projects-adaptive-layer` in raheemja/876-projects. Read `plan.md`, every file in `decisions/`, the files in `reference/console-plan/` the Brief names, and `briefs/NN-*.md`. Do the work yourself; never delegate to Claude Code. Work straight through. Branch from the previous phase branch, open one PR into it, write the report the Brief names, and attach the screenshots.\n\n## Review checklist (orchestrator)\n\n- full diff read, including every copied file against Console `e846551a3`\n- `SOURCE.md` lists every difference\n- the Brief's checks re-run\n- screenshots compared for layout (D04: colours do not change)\n- the phase Issue moved to In review when the PR opens and to Done when it merges\n"
+      }
+    },
+    "reference/console-plan/briefs/01-environment-and-gallery.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed3721753cac9b4c8cc8631748",
+      "action": "unchanged"
+    },
+    "reference/console-plan/briefs/02-overlays.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed37e77723a4193bc7d0add52a",
+      "action": "unchanged"
+    },
+    "reference/console-plan/briefs/03-actions-and-page-header.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed386b71bba6adb3c2bd299184",
+      "action": "unchanged"
+    },
+    "reference/console-plan/briefs/04-phone-shell.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed38c072098d2459d8b4661bb3",
+      "action": "unchanged"
+    },
+    "reference/console-plan/briefs/05-resource-lists.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed422572698530fdd6005872eb",
+      "action": "unchanged"
+    },
+    "reference/console-plan/briefs/06-record-pages.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed42737048983993027beee711",
+      "action": "unchanged"
+    },
+    "reference/console-plan/briefs/07-platform-pages.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed42b6728eb72ded6342e399a8",
+      "action": "unchanged"
+    },
+    "reference/console-plan/briefs/08-app-org-workspace-pages.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed42ea70efa6cc908fd1cc3d52",
+      "action": "unchanged"
+    },
+    "reference/console-plan/briefs/09-pwa-and-performance.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed4a3f713d81fcb0565c8cd689",
+      "action": "unchanged"
+    },
+    "reference/console-plan/briefs/10-documentation.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed4a6f73ad9cd0447bdaab3778",
+      "action": "unchanged"
+    },
+    "reference/console-plan/briefs/ui-review-fixes.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed4a9b7716963f1d3ad9c81b45",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D01-adaptive-layer-lives-in-console.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed4acb73f6acfaf0feb5743d3a",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D02-no-mobile-ui-framework.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed512076f8a1fb469531f38bce",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D03-size-classes-and-server-hint.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed51557173a70ffeefb26ea78a",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D04-intent-based-overlays.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed51847785b8c2406303acb0f6",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D05-actions-are-descriptors.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed51d4754894c30243eb232810",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D06-compound-components-first.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed598374eaac86b7a5c6e1417e",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D07-document-scroll-on-phones.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed59be72408912617371ef1f5c",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D08-one-phone-top-bar.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed59ee774eb87a00dbca4834dd",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D09-structure-separate-from-look.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed5a1d736b8ebebe7e39c59fe4",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D10-lite-performance-tier.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed628f710d9264b5a4e1f8941e",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D11-back-closes-overlays.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed62d270e8b2abdefa0e2260b7",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D12-phone-lists-load-on-scroll.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed6307752baf3b4ddf9e09528a",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D13-more-navigation-presentation.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed633a732f887351668b35cac3",
+      "action": "unchanged"
+    },
+    "reference/console-plan/decisions/D14-signed-in-page-tests.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed6a117112a63cb3fa97d86b41",
+      "action": "unchanged"
+    },
+    "reference/console-plan/plan.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed6a4d75509e32b4aa54d0c42d",
+      "action": "unchanged"
+    },
+    "reference/console-plan/reference/console-code-inventory.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed6a87718fa5adaa644ed46b3b",
+      "action": "unchanged"
+    },
+    "reference/console-plan/research/phone-top-bar-survey-brief.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed6ac87187b3b54a4187e510a9",
+      "action": "unchanged"
+    },
+    "reference/console-plan/research/phone-top-bar-survey.md": {
+      "kind": "other",
+      "id": "pdoc_01a28eed7161737d8b3380d86f0b3a8d",
+      "action": "unchanged"
+    }
+  }
+}

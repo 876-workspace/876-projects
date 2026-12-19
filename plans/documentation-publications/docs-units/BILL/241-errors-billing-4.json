@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-billing-4",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/document-template-type-mismatch",
+      "kind": "error",
+      "title": "Document template type mismatch",
+      "summary": "The selected template is for a different document type.",
+      "fields": {
+        "code": "billing/document-template-type-mismatch",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The selected template is for a different document type.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-template-type-mismatch` · HTTP 422\n\nThe selected template is for a different document type."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-template-type-mismatch"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-template-version-not-found",
+      "kind": "error",
+      "title": "Document template version not found",
+      "summary": "Document template version not found.",
+      "fields": {
+        "code": "billing/document-template-version-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Document template version not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-template-version-not-found` · HTTP 404\n\nDocument template version not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-template-version-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/documents-unavailable",
+      "kind": "error",
+      "title": "Documents unavailable",
+      "summary": "Document downloads are not available right now.",
+      "fields": {
+        "code": "billing/documents-unavailable",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Document downloads are not available right now.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/documents-unavailable` · HTTP 503\n\nDocument downloads are not available right now."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/documents-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-attachment-invalid",
+      "kind": "error",
+      "title": "Email attachment invalid",
+      "summary": "The PDF attachment is invalid. Generate the document again.",
+      "fields": {
+        "code": "billing/email-attachment-invalid",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The PDF attachment is invalid. Generate the document again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-attachment-invalid` · HTTP 422\n\nThe PDF attachment is invalid. Generate the document again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-attachment-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-attachment-too-large",
+      "kind": "error",
+      "title": "Email attachment too large",
+      "summary": "The PDF is too large for this email connection.",
+      "fields": {
+        "code": "billing/email-attachment-too-large",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The PDF is too large for this email connection.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-attachment-too-large` · HTTP 422\n\nThe PDF is too large for this email connection."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-attachment-too-large"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-body-empty",
+      "kind": "error",
+      "title": "Email body empty",
+      "summary": "Write a message before sending this email.",
+      "fields": {
+        "code": "billing/email-body-empty",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Write a message before sending this email.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-body-empty` · HTTP 422\n\nWrite a message before sending this email."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-body-empty"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-daily-limit-reached",
+      "kind": "error",
+      "title": "Email daily limit reached",
+      "summary": "You've reached today's sending limit. Scheduled sends continue tomorrow.",
+      "fields": {
+        "code": "billing/email-daily-limit-reached",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "You've reached today's sending limit. Scheduled sends continue tomorrow.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-daily-limit-reached` · HTTP 429\n\nYou've reached today's sending limit. Scheduled sends continue tomorrow."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-daily-limit-reached"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-delivery-failed",
+      "kind": "error",
+      "title": "Email delivery failed",
+      "summary": "The email could not be delivered to the email provider.",
+      "fields": {
+        "code": "billing/email-delivery-failed",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The email could not be delivered to the email provider.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-delivery-failed` · HTTP 502\n\nThe email could not be delivered to the email provider."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-delivery-failed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

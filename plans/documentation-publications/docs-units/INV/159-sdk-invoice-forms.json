@@ -1,0 +1,277 @@
+{
+  "batchId": "docs-inv-sdk-invoice-forms",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/forms",
+      "kind": "sdk-resource",
+      "title": "Forms",
+      "summary": "The forms resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "forms",
+        "package": "@876/invoice",
+        "methods": [
+          "forms.list",
+          "forms.retrieve",
+          "forms.create",
+          "forms.update",
+          "forms.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`forms` is a resource of `@876/invoice`. Call its methods on the client as `client.forms.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `forms.list`\n- `forms.retrieve`\n- `forms.create`\n- `forms.update`\n- `forms.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "forms"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/forms.list",
+      "kind": "sdk-method",
+      "title": "List forms",
+      "summary": "List forms with forms.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.list",
+        "parameters": [
+          {
+            "name": "query",
+            "type": "FormListQuery | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "forms.list(query?: FormListQuery | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.list(query?: FormListQuery | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `query` | `FormListQuery \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/forms.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/forms.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a form",
+      "summary": "Retrieve a form with forms.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.retrieve",
+        "parameters": [
+          {
+            "name": "formId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "forms.retrieve(formId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.retrieve(formId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `formId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/forms.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/forms.create",
+      "kind": "sdk-method",
+      "title": "Create a form",
+      "summary": "Create a form with forms.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "FormCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "forms.create(params: FormCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.create(params: FormCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `FormCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/forms.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/forms.update",
+      "kind": "sdk-method",
+      "title": "Update a form",
+      "summary": "Update a form with forms.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.update",
+        "parameters": [
+          {
+            "name": "formId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "FormUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "forms.update(formId: string, params: FormUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.update(formId: string, params: FormUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `formId` | `string` | Yes |  |\n| `params` | `FormUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/forms.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/forms.delete",
+      "kind": "sdk-method",
+      "title": "Delete a form",
+      "summary": "Delete a form with forms.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "forms",
+        "qualifiedName": "forms.delete",
+        "parameters": [
+          {
+            "name": "formId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "FormDeleteParams | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "forms.delete(formId: string, params?: FormDeleteParams | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nforms.delete(formId: string, params?: FormDeleteParams | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `formId` | `string` | Yes |  |\n| `params` | `FormDeleteParams \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/forms.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -58,6 +58,12 @@
       "import": "./dist/agent-tools/build-provenance.js",
       "default": "./dist/agent-tools/build-provenance.js"
     },
+    "./request-timeout": {
+      "projects-source": "./src/request-timeout.ts",
+      "types": "./dist/request-timeout.d.ts",
+      "import": "./dist/request-timeout.js",
+      "default": "./dist/request-timeout.js"
+    },
     "./agent-tools/tool-timeout": {
       "projects-source": "./src/agent-tools/tool-timeout.ts",
       "types": "./dist/agent-tools/tool-timeout.d.ts",

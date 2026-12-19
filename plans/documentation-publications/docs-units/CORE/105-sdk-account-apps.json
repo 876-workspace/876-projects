@@ -1,0 +1,237 @@
+{
+  "batchId": "docs-core-sdk-account-apps",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/apps",
+      "kind": "sdk-resource",
+      "title": "Apps",
+      "summary": "The apps resource of the 876 Core account SDK, with 4 methods.",
+      "fields": {
+        "name": "apps",
+        "package": "@876/account",
+        "methods": [
+          "apps.list",
+          "apps.create",
+          "apps.retrieve",
+          "apps.current"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`apps` is a resource of `@876/account`. Call its methods on the client as `client.apps.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `apps.list`\n- `apps.create`\n- `apps.retrieve`\n- `apps.current`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "apps"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/apps.list",
+      "kind": "sdk-method",
+      "title": "List apps",
+      "summary": "List apps with apps.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "apps",
+        "qualifiedName": "apps.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "apps.list(params?: any, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napps.list(params?: any, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `any` | No | `{}` |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/apps.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/apps.create",
+      "kind": "sdk-method",
+      "title": "Create an app",
+      "summary": "Create an app with apps.create in the 876 Core account SDK.",
+      "fields": {
+        "resource": "apps",
+        "qualifiedName": "apps.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "apps.create(params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napps.create(params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.input<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/apps.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/apps.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an app",
+      "summary": "Retrieve an app with apps.retrieve in the 876 Core account SDK.",
+      "fields": {
+        "resource": "apps",
+        "qualifiedName": "apps.retrieve",
+        "parameters": [
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "apps.retrieve(appId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napps.retrieve(appId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `appId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/apps.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/apps.current",
+      "kind": "sdk-method",
+      "title": "Current apps",
+      "summary": "Current apps with apps.current in the 876 Core account SDK.",
+      "fields": {
+        "resource": "apps",
+        "qualifiedName": "apps.current",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "apps.current(requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\napps.current(requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/apps.ts",
+          "symbol": "current"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

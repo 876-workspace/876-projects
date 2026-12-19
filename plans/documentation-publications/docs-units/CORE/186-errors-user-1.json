@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-core-errors-user-1",
+  "units": [
+    {
+      "unitKey": "error:apps/api/user/duplicate-email",
+      "kind": "error",
+      "title": "Duplicate email",
+      "summary": "A user with this email address already exists.",
+      "fields": {
+        "code": "user/duplicate-email",
+        "namespace": "user",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A user with this email address already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user/duplicate-email` · HTTP 409\n\nA user with this email address already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/users.ts",
+          "symbol": "user/duplicate-email"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/user/duplicate-stripe-customer-id",
+      "kind": "error",
+      "title": "Duplicate stripe customer ID",
+      "summary": "A user with this Stripe customer identifier already exists.",
+      "fields": {
+        "code": "user/duplicate-stripe-customer-id",
+        "namespace": "user",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A user with this Stripe customer identifier already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user/duplicate-stripe-customer-id` · HTTP 409\n\nA user with this Stripe customer identifier already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/users.ts",
+          "symbol": "user/duplicate-stripe-customer-id"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/user/duplicate-username",
+      "kind": "error",
+      "title": "Duplicate username",
+      "summary": "A user with this username already exists.",
+      "fields": {
+        "code": "user/duplicate-username",
+        "namespace": "user",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A user with this username already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user/duplicate-username` · HTTP 409\n\nA user with this username already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/users.ts",
+          "symbol": "user/duplicate-username"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/user/duplicate-workos-id",
+      "kind": "error",
+      "title": "Duplicate workos ID",
+      "summary": "A user with this WorkOS identifier already exists.",
+      "fields": {
+        "code": "user/duplicate-workos-id",
+        "namespace": "user",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A user with this WorkOS identifier already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user/duplicate-workos-id` · HTTP 409\n\nA user with this WorkOS identifier already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/users.ts",
+          "symbol": "user/duplicate-workos-id"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/user/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "An unexpected error occurred while processing the user.",
+      "fields": {
+        "code": "user/internal-error",
+        "namespace": "user",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unexpected error occurred while processing the user."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user/internal-error` · HTTP 500\n\nAn unexpected error occurred while processing the user."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/users.ts",
+          "symbol": "user/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/user/invalid-username",
+      "kind": "error",
+      "title": "Invalid username",
+      "summary": "Username is invalid.",
+      "fields": {
+        "code": "user/invalid-username",
+        "namespace": "user",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Username is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user/invalid-username` · HTTP 400\n\nUsername is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/users.ts",
+          "symbol": "user/invalid-username"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/user/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "No user exists with the provided identifier.",
+      "fields": {
+        "code": "user/not-found",
+        "namespace": "user",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "No user exists with the provided identifier.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user/not-found` · HTTP 404\n\nNo user exists with the provided identifier."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/users.ts",
+          "symbol": "user/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/user/provider-error",
+      "kind": "error",
+      "title": "Provider error",
+      "summary": "Could not create user in the identity provider.",
+      "fields": {
+        "code": "user/provider-error",
+        "namespace": "user",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "Could not create user in the identity provider.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`user/provider-error` · HTTP 502\n\nCould not create user in the identity provider."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/users.ts",
+          "symbol": "user/provider-error"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

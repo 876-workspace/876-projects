@@ -1,0 +1,139 @@
+{
+  "batchId": "docs-proj-sdk-delivery",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/delivery",
+      "kind": "sdk-resource",
+      "title": "Delivery",
+      "summary": "The delivery resource of the 876 Projects SDK, with 2 methods.",
+      "fields": {
+        "name": "delivery",
+        "package": "@876/projects",
+        "methods": [
+          "delivery.runtimeCapabilities",
+          "delivery.lifecycleHealth"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`delivery` is a resource of `@876/projects`. Call its methods on the client as `client.delivery.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `delivery.runtimeCapabilities`\n- `delivery.lifecycleHealth`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "delivery"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/delivery.runtimeCapabilities",
+      "kind": "sdk-method",
+      "title": "Runtime capabilities",
+      "summary": "Runtime capabilities with delivery.runtimeCapabilities in the 876 Projects SDK.",
+      "fields": {
+        "resource": "delivery",
+        "qualifiedName": "delivery.runtimeCapabilities",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "delivery.runtimeCapabilities(organizationId: string, options?: RequestOptions): Promise<Result<{ transcriptUpload: boolean; remoteContinue: boolean; cloudRunners: boolean; modelGuidance: boolean; traceRetentionDays: number | null; }>>",
+        "returns": {
+          "type": "Result<{ transcriptUpload: boolean; remoteContinue: boolean; cloudRunners: boolean; modelGuidance: boolean; traceRetentionDays: number | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndelivery.runtimeCapabilities(organizationId: string, options?: RequestOptions): Promise<Result<{ transcriptUpload: boolean; remoteContinue: boolean; cloudRunners: boolean; modelGuidance: boolean; traceRetentionDays: number | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ transcriptUpload: boolean; remoteContinue: boolean; cloudRunners: boolean; modelGuidance: boolean; traceRetentionDays: number | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery.ts",
+          "symbol": "runtimeCapabilities"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/delivery.lifecycleHealth",
+      "kind": "sdk-method",
+      "title": "Lifecycle health",
+      "summary": "Lifecycle health with delivery.lifecycleHealth in the 876 Projects SDK.",
+      "fields": {
+        "resource": "delivery",
+        "qualifiedName": "delivery.lifecycleHealth",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "delivery.lifecycleHealth(organizationId: string, options?: RequestOptions): Promise<Result<{ terminalRunWithRunningRoot: number; successfulRunWithOpenIssue: number; completedIssueWithActiveRun: number; successfulRunWithUnresolvedTasks: number; successfulRunWithUnresolvedVerification: number; terminalRunWithOpenSteps: number; nonterminalRunWithoutRuntime: number; nonterminalRunBeyondInterruptionTtl: number; readyToFinalize: number; finalizationSnapshotDecodeFailures: number; }>>",
+        "returns": {
+          "type": "Result<{ terminalRunWithRunningRoot: number; successfulRunWithOpenIssue: number; completedIssueWithActiveRun: number; successfulRunWithUnresolvedTasks: number; successfulRunWithUnresolvedVerification: number; terminalRunWithOpenSteps: number; nonterminalRunWithoutRuntime: number; nonterminalRunBeyondInterruptionTtl: number; readyToFinalize: number; finalizationSnapshotDecodeFailures: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndelivery.lifecycleHealth(organizationId: string, options?: RequestOptions): Promise<Result<{ terminalRunWithRunningRoot: number; successfulRunWithOpenIssue: number; completedIssueWithActiveRun: number; successfulRunWithUnresolvedTasks: number; successfulRunWithUnresolvedVerification: number; terminalRunWithOpenSteps: number; nonterminalRunWithoutRuntime: number; nonterminalRunBeyondInterruptionTtl: number; readyToFinalize: number; finalizationSnapshotDecodeFailures: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ terminalRunWithRunningRoot: number; successfulRunWithOpenIssue: number; completedIssueWithActiveRun: number; successfulRunWithUnresolvedTasks: number; successfulRunWithUnresolvedVerification: number; terminalRunWithOpenSteps: number; nonterminalRunWithoutRuntime: number; nonterminalRunBeyondInterruptionTtl: number; readyToFinalize: number; finalizationSnapshotDecodeFailures: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/delivery.ts",
+          "symbol": "lifecycleHealth"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

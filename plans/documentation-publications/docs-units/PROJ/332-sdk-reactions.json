@@ -1,0 +1,145 @@
+{
+  "batchId": "docs-proj-sdk-reactions",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/reactions",
+      "kind": "sdk-resource",
+      "title": "Reactions",
+      "summary": "The reactions resource of the 876 Projects SDK, with 2 methods.",
+      "fields": {
+        "name": "reactions",
+        "package": "@876/projects",
+        "methods": [
+          "reactions.toggle",
+          "reactions.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`reactions` is a resource of `@876/projects`. Call its methods on the client as `client.reactions.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `reactions.toggle`\n- `reactions.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "reactions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reactions.toggle",
+      "kind": "sdk-method",
+      "title": "Toggle reactions",
+      "summary": "Toggle reactions with reactions.toggle in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reactions",
+        "qualifiedName": "reactions.toggle",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "ToggleReactionInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "ActorRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "reactions.toggle(organizationId: string, input: ToggleReactionInput, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.reaction\"; subjectType: \"issue_comment\" | \"status_update\" | \"status_update_comment\" | \"discussion_post\"; subjectId: string; emoji: string; active: boolean; reactions: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.reaction\"; subjectType: \"issue_comment\" | \"status_update\" | \"status_update_comment\" | \"discussion_post\"; subjectId: string; emoji: string; active: boolean; reactions: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreactions.toggle(organizationId: string, input: ToggleReactionInput, options?: ActorRequestOptions): Promise<Result<{ object: \"projects.reaction\"; subjectType: \"issue_comment\" | \"status_update\" | \"status_update_comment\" | \"discussion_post\"; subjectId: string; emoji: string; active: boolean; reactions: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `ToggleReactionInput` | Yes |  |\n| `options` | `ActorRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.reaction\"; subjectType: \"issue_comment\" | \"status_update\" | \"status_update_comment\" | \"discussion_post\"; subjectId: string; emoji: string; active: boolean; reactions: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reactions.ts",
+          "symbol": "toggle"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/reactions.list",
+      "kind": "sdk-method",
+      "title": "List reactions",
+      "summary": "List reactions with reactions.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "reactions",
+        "qualifiedName": "reactions.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListReactionsQuery & ActorRequestOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "reactions.list(organizationId: string, query: ListReactionsQuery & ActorRequestOptions): Promise<Result<{ emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[]>>",
+        "returns": {
+          "type": "Result<{ emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreactions.list(organizationId: string, query: ListReactionsQuery & ActorRequestOptions): Promise<Result<{ emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListReactionsQuery & ActorRequestOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/reactions.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

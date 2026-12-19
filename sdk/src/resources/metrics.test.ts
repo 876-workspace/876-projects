@@ -24,7 +24,8 @@ describe('Metrics resource', () => {
   it('lists the metric definitions of an organization', async () => {
     const definitions = projectsMetricRegistry.list()
     const { client, fetch } = setup({ object: 'list', data: definitions })
-    const signal = new AbortController().signal
+    const controller = new AbortController()
+    const signal = controller.signal
 
     const result = await client.metrics.definitions('org/1', { signal })
 
@@ -33,7 +34,9 @@ describe('Metrics resource', () => {
     const url = new URL(String(fetch.mock.calls[0][0]))
     expect(url.pathname).toBe('/v1/organizations/org%2F1/metrics/definitions')
     expect(fetch.mock.calls[0][1]?.method).toBe('GET')
-    expect(fetch.mock.calls[0][1]?.signal).toBe(signal)
+    expect(fetch.mock.calls[0][1]?.signal).toBeInstanceOf(AbortSignal)
+    controller.abort()
+    expect(fetch.mock.calls[0][1]?.signal?.aborted).toBe(true)
   })
 
   it('posts a batch query and parses ok and unavailable results', async () => {

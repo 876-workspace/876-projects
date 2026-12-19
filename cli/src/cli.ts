@@ -115,7 +115,10 @@ import {
   syncOfflineExecutions,
 } from './daemon/offline-executions.js'
 import { daemonEntryOf } from './daemon/hook.js'
-import { buildNativeWorkerCommand } from './native-worker-command.js'
+import {
+  buildNativeWorkerCommand,
+  NativeWorkerAccessError,
+} from './native-worker-command.js'
 import {
   checkLocalInstallBeforeLaunch,
   PREFLIGHT_ERROR_CODES,
@@ -124,6 +127,7 @@ import {
 import { commandGuidance } from './guidance-archive.js'
 import { commandKnowledge } from './knowledge-sync.js'
 import { commandSoftware } from './software-sync.js'
+import { commandDocs } from './docs-commands.js'
 import { recordCommitCommand } from './commits.js'
 import {
   plansCollectionCommand,
@@ -507,7 +511,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|delegate|run|usage|resume|t3|guidance|knowledge|software|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|delegate|run|usage|resume|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -515,6 +519,7 @@ function usage(out: CliOutput): number {
     '       eight76 offline sync [<localExecutionId> --parent <executionId>]'
   )
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
+  out.log('       eight76 docs <list|search|reference|errors|coverage|check> [--project <key>] [--json]')
   out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
   out.log(
     '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
@@ -645,7 +650,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -664,6 +669,7 @@ type ParsedDelegateArgs = {
   account?: string
   model?: string
   effort?: string
+  access?: 'standard' | 'trusted'
   cwd: string
   worktree: boolean
   worktreeSetup?: { branch?: string; base?: string; planFolder?: string }
@@ -724,6 +730,7 @@ function parseDelegateArgs(
   let account: string | undefined
   let model: string | undefined
   let effort: string | undefined
+  let access: ParsedDelegateArgs['access']
   let cwd = process.cwd()
   let worktree = false
   const worktreeSetup: NonNullable<ParsedDelegateArgs['worktreeSetup']> = {}
@@ -852,6 +859,14 @@ function parseDelegateArgs(
         const value = takeValue(i)
         if (!value) return fail('--effort needs a value.')
         effort = value
+        i++
+        break
+      }
+      case '--access': {
+        const value = takeValue(i)
+        if (value !== 'standard' && value !== 'trusted')
+          return fail('--access takes standard or trusted.')
+        access = value
         i++
         break
       }
@@ -1004,6 +1019,7 @@ function parseDelegateArgs(
       account,
       model,
       effort,
+      ...(access ? { access } : {}),
       cwd,
       worktree,
       ...(Object.keys(worktreeSetup).length ? { worktreeSetup } : {}),
@@ -1165,6 +1181,7 @@ async function commandDelegateInner(
     account = preset?.account,
     model: requestedModel = preset?.model,
     effort = preset?.effort,
+    access,
     cwd,
     worktree,
     worktreeSetup,
@@ -1286,6 +1303,7 @@ async function commandDelegateInner(
       outage,
       parentExecutionId,
       cwd,
+      ...(access ? { access } : {}),
       request: buildRequest(target),
       json,
       install,
@@ -1938,9 +1956,15 @@ async function commandDelegateInner(
         parentExecutionId,
         taskId: created.taskId,
         target,
+        ...(access ? { access } : {}),
         routed: created,
         onWarning: (warning) => warnings.push(warning),
+      }).catch((error) => {
+        if (error instanceof NativeWorkerAccessError) return error
+        throw error
       })
+      if (command instanceof NativeWorkerAccessError)
+        return failDelegate(out, json, command.message, 1)
       if (!command) {
         return failDelegate(
           out,
@@ -2589,6 +2613,12 @@ export async function runCli(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  }
+  if (group === 'docs') {
+    return commandDocs(
+      [command, ...rest].filter((a): a is string => a !== undefined),
+      { env, out }
     )
   }
   if (group === 'commits') {

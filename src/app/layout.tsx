@@ -5,7 +5,11 @@ import type { ReactNode } from 'react'
 import { ServiceWorkerRegistration } from '@/components/ui/components/service-worker-registration'
 import { ThemeProvider } from '@/components/ui/components/theme'
 import { ThemeScript } from '@/components/ui/components/theme-script'
+import { EnvironmentScript } from '@/design-system/adaptive/environment/environment-script'
 import { Toaster } from '@/design-system/overlays/sonner'
+import { InstallPromptCapture } from '@/design-system/adaptive/pwa/install-prompt-capture'
+import { UpdatePrompt } from '@/design-system/adaptive/pwa/update-prompt'
+import { WebVitalsReporter } from '@/design-system/adaptive/pwa/web-vitals-reporter'
 import './globals.css'
 
 const PROJECTS_URL =
@@ -58,10 +62,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
     >
       <head>
         <ThemeScript />
+        <EnvironmentScript />
       </head>
       <body className="antialiased" suppressHydrationWarning>
         <ThemeProvider>{children}</ThemeProvider>
-        <ServiceWorkerRegistration />
+        {/* Ask before an update reloads, and keep typed input when the
+            connection drops: the offline banner in the shell says so. */}
+        <ServiceWorkerRegistration updateMode="prompt" onlineMode="notify" />
+        <UpdatePrompt />
+        <InstallPromptCapture />
+        <WebVitalsReporter />
         <Toaster />
       </body>
     </html>

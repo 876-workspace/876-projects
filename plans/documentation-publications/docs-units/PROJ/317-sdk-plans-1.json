@@ -1,0 +1,503 @@
+{
+  "batchId": "docs-proj-sdk-plans-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/plans",
+      "kind": "sdk-resource",
+      "title": "Plans",
+      "summary": "The plans resource of the 876 Projects SDK, with 15 methods.",
+      "fields": {
+        "name": "plans",
+        "package": "@876/projects",
+        "methods": [
+          "plans.describeExhibits",
+          "plans.supersede",
+          "plans.lineage",
+          "plans.createWork",
+          "plans.list",
+          "plans.retrieve",
+          "plans.create",
+          "plans.update",
+          "plans.linksUpdate",
+          "plans.history",
+          "plans.export",
+          "plans.summaries",
+          "plans.createFeedback",
+          "plans.listFeedback",
+          "plans.resolveFeedback"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`plans` is a resource of `@876/projects`. Call its methods on the client as `client.plans.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `plans.describeExhibits`\n- `plans.supersede`\n- `plans.lineage`\n- `plans.createWork`\n- `plans.list`\n- `plans.retrieve`\n- `plans.create`\n- `plans.update`\n- `plans.linksUpdate`\n- `plans.history`\n- `plans.export`\n- `plans.summaries`\n- `plans.createFeedback`\n- `plans.listFeedback`\n- `plans.resolveFeedback`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "plans"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/plans.describeExhibits",
+      "kind": "sdk-method",
+      "title": "Describe exhibits",
+      "summary": "Describe exhibits with plans.describeExhibits in the 876 Projects SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.describeExhibits",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ids",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "plans.describeExhibits(org: string, project: string, ids: string[], options?: RequestOptions): Promise<Result<{ exhibits: { id: string; version: number; carrier: \"block\" | \"exhibit\"; summary: string; whenToUse: string; whenNotToUse: string; jsonSchema: unknown; examples: unknown[]; }[]; missing: string[]; }>>",
+        "returns": {
+          "type": "Result<{ exhibits: { id: string; version: number; carrier: \"block\" | \"exhibit\"; summary: string; whenToUse: string; whenNotToUse: string; jsonSchema: unknown; examples: unknown[]; }[]; missing: string[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.describeExhibits(org: string, project: string, ids: string[], options?: RequestOptions): Promise<Result<{ exhibits: { id: string; version: number; carrier: \"block\" | \"exhibit\"; summary: string; whenToUse: string; whenNotToUse: string; jsonSchema: unknown; examples: unknown[]; }[]; missing: string[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |\n| `ids` | `string[]` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ exhibits: { id: string; version: number; carrier: \"block\" | \"exhibit\"; summary: string; whenToUse: string; whenNotToUse: string; jsonSchema: unknown; examples: unknown[]; }[]; missing: string[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/plans.ts",
+          "symbol": "describeExhibits"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/plans.supersede",
+      "kind": "sdk-method",
+      "title": "Supersede plans",
+      "summary": "Supersede plans with plans.supersede in the 876 Projects SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.supersede",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "successor",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason?: string | undefined; authorUserId?: string | undefined; authorExecutionId?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "plans.supersede(org: string, project: string, successor: string, input: { predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason?: string | undefined; authorUserId?: string | undefined; authorExecutionId?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.plan-lineage\"; id: string; tenantId: string; projectId: string; successorId: string; predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason: string | null; provenance: { principalUserId: string | null; actorKind: \"ai\" | \"system\" | \"human\"; submittedVia: { harness: string | null; harnessVersion: string | null; provider: string | null; model: string | null; }; draftedBy: { provider: string; model: string; } | null; attestation: \"unknown\" | \"verified\" | \"declared\"; executionId: string | null; runId: string | null; source: \"migration\" | \"automation\" | \"api\" | \"mcp\" | \"web\"; }; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.plan-lineage\"; id: string; tenantId: string; projectId: string; successorId: string; predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason: string | null; provenance: { principalUserId: string | null; actorKind: \"ai\" | \"system\" | \"human\"; submittedVia: { harness: string | null; harnessVersion: string | null; provider: string | null; model: string | null; }; draftedBy: { provider: string; model: string; } | null; attestation: \"unknown\" | \"verified\" | \"declared\"; executionId: string | null; runId: string | null; source: \"migration\" | \"automation\" | \"api\" | \"mcp\" | \"web\"; }; createdAt: number; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.supersede(org: string, project: string, successor: string, input: { predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason?: string | undefined; authorUserId?: string | undefined; authorExecutionId?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.plan-lineage\"; id: string; tenantId: string; projectId: string; successorId: string; predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason: string | null; provenance: { principalUserId: string | null; actorKind: \"ai\" | \"system\" | \"human\"; submittedVia: { harness: string | null; harnessVersion: string | null; provider: string | null; model: string | null; }; draftedBy: { provider: string; model: string; } | null; attestation: \"unknown\" | \"verified\" | \"declared\"; executionId: string | null; runId: string | null; source: \"migration\" | \"automation\" | \"api\" | \"mcp\" | \"web\"; }; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |\n| `successor` | `string` | Yes |  |\n| `input` | `{ predecessorIds: string[]; targetType: \"goal\" \\| \"project\" \\| \"issue\"; targetId: string; reason?: string \\| undefined; authorUserId?: string \\| undefined; authorExecutionId?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.plan-lineage\"; id: string; tenantId: string; projectId: string; successorId: string; predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason: string | null; provenance: { principalUserId: string | null; actorKind: \"ai\" | \"system\" | \"human\"; submittedVia: { harness: string | null; harnessVersion: string | null; provider: string | null; model: string | null; }; draftedBy: { provider: string; model: string; } | null; attestation: \"unknown\" | \"verified\" | \"declared\"; executionId: string | null; runId: string | null; source: \"migration\" | \"automation\" | \"api\" | \"mcp\" | \"web\"; }; createdAt: number; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/plans.ts",
+          "symbol": "supersede"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/plans.lineage",
+      "kind": "sdk-method",
+      "title": "Lineage plans",
+      "summary": "Lineage plans with plans.lineage in the 876 Projects SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.lineage",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "planId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "plans.lineage(org: string, project: string, planId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.plan-lineage\"; id: string; tenantId: string; projectId: string; successorId: string; predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason: string | null; provenance: { principalUserId: string | null; actorKind: \"ai\" | \"system\" | \"human\"; submittedVia: { harness: string | null; harnessVersion: string | null; provider: string | null; model: string | null; }; draftedBy: { provider: string; model: string; } | null; attestation: \"unknown\" | \"verified\" | \"declared\"; executionId: string | null; runId: string | null; source: \"migration\" | \"automation\" | \"api\" | \"mcp\" | \"web\"; }; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.plan-lineage\"; id: string; tenantId: string; projectId: string; successorId: string; predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason: string | null; provenance: { principalUserId: string | null; actorKind: \"ai\" | \"system\" | \"human\"; submittedVia: { harness: string | null; harnessVersion: string | null; provider: string | null; model: string | null; }; draftedBy: { provider: string; model: string; } | null; attestation: \"unknown\" | \"verified\" | \"declared\"; executionId: string | null; runId: string | null; source: \"migration\" | \"automation\" | \"api\" | \"mcp\" | \"web\"; }; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.lineage(org: string, project: string, planId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.plan-lineage\"; id: string; tenantId: string; projectId: string; successorId: string; predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason: string | null; provenance: { principalUserId: string | null; actorKind: \"ai\" | \"system\" | \"human\"; submittedVia: { harness: string | null; harnessVersion: string | null; provider: string | null; model: string | null; }; draftedBy: { provider: string; model: string; } | null; attestation: \"unknown\" | \"verified\" | \"declared\"; executionId: string | null; runId: string | null; source: \"migration\" | \"automation\" | \"api\" | \"mcp\" | \"web\"; }; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |\n| `planId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.plan-lineage\"; id: string; tenantId: string; projectId: string; successorId: string; predecessorIds: string[]; targetType: \"goal\" | \"project\" | \"issue\"; targetId: string; reason: string | null; provenance: { principalUserId: string | null; actorKind: \"ai\" | \"system\" | \"human\"; submittedVia: { harness: string | null; harnessVersion: string | null; provider: string | null; model: string | null; }; draftedBy: { provider: string; model: string; } | null; attestation: \"unknown\" | \"verified\" | \"declared\"; executionId: string | null; runId: string | null; source: \"migration\" | \"automation\" | \"api\" | \"mcp\" | \"web\"; }; createdAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/plans.ts",
+          "symbol": "lineage"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/plans.createWork",
+      "kind": "sdk-method",
+      "title": "Create work",
+      "summary": "Create work with plans.createWork in the 876 Projects SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.createWork",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "planId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ action: \"create-issues\"; items: { title: string; typeKey?: string | undefined; description?: string | null | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; }[]; goalId?: string | null | undefined; parentIssueId?: string | null | undefined; } | { action: \"create-goal\"; key: string; name: string; description?: string | null | undefined; startDate?: number | null | undefined; targetDate?: number | null | undefined; ownerUserId?: string | null | undefined; } | { action: \"plan\"; issueId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "authorUserId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "plans.createWork(org: string, project: string, planId: string, input: { action: \"create-issues\"; items: { title: string; typeKey?: string | undefined; description?: string | null | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; }[]; goalId?: string | null | undefined; parentIssueId?: string | null | undefined; } | { action: \"create-goal\"; key: string; name: string; description?: string | null | undefined; startDate?: number | null | undefined; targetDate?: number | null | undefined; ownerUserId?: string | null | undefined; } | { action: \"plan\"; issueId: string; }, authorUserId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.createWork(org: string, project: string, planId: string, input: { action: \"create-issues\"; items: { title: string; typeKey?: string | undefined; description?: string | null | undefined; priority?: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\" | undefined; }[]; goalId?: string | null | undefined; parentIssueId?: string | null | undefined; } | { action: \"create-goal\"; key: string; name: string; description?: string | null | undefined; startDate?: number | null | undefined; targetDate?: number | null | undefined; ownerUserId?: string | null | undefined; } | { action: \"plan\"; issueId: string; }, authorUserId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |\n| `planId` | `string` | Yes |  |\n| `input` | `{ action: \"create-issues\"; items: { title: string; typeKey?: string \\| undefined; description?: string \\| null \\| undefined; priority?: \"low\" \\| \"high\" \\| \"medium\" \\| \"urgent\" \\| \"none\" \\| undefined; }[]; goalId?: string \\| null \\| undefined; parentIssueId?: string \\| null \\| undefined; } \\| { action: \"create-goal\"; key: string; name: string; description?: string \\| null \\| undefined; startDate?: number \\| null \\| undefined; targetDate?: number \\| null \\| undefined; ownerUserId?: string \\| null \\| undefined; } \\| { action: \"plan\"; issueId: string; }` | Yes |  |\n| `authorUserId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/plans.ts",
+          "symbol": "createWork"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/plans.list",
+      "kind": "sdk-method",
+      "title": "List plans",
+      "summary": "List plans with plans.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.list",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "Partial<{ limit: number; goalId?: string | undefined; status?: \"draft\" | \"superseded\" | \"active\" | \"completed\" | undefined; kind?: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\" | undefined; q?: string | undefined; starting_after?: string | undefined; }> & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "plans.list(org: string, project: string, query?: Partial<{ limit: number; goalId?: string | undefined; status?: \"draft\" | \"superseded\" | \"active\" | \"completed\" | undefined; kind?: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\" | undefined; q?: string | undefined; starting_after?: string | undefined; }> & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; slug?: string | undefined; sourceFolder?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; slug?: string | undefined; sourceFolder?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.list(org: string, project: string, query?: Partial<{ limit: number; goalId?: string | undefined; status?: \"draft\" | \"superseded\" | \"active\" | \"completed\" | undefined; kind?: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\" | undefined; q?: string | undefined; starting_after?: string | undefined; }> & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; slug?: string | undefined; sourceFolder?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |\n| `query` | `Partial<{ limit: number; goalId?: string \\| undefined; status?: \"draft\" \\| \"superseded\" \\| \"active\" \\| \"completed\" \\| undefined; kind?: \"project\" \\| \"implementation\" \\| \"exploration\" \\| \"goal-plan\" \\| undefined; q?: string \\| undefined; starting_after?: string \\| undefined; }> & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; slug?: string | undefined; sourceFolder?: string | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/plans.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/plans.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a plan",
+      "summary": "Retrieve a plan with plans.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.retrieve",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "planId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "plans.retrieve(org: string, project: string, planId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.retrieve(org: string, project: string, planId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |\n| `planId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/plans.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/plans.create",
+      "kind": "sdk-method",
+      "title": "Create a plan",
+      "summary": "Create a plan with plans.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.create",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "T",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "plans.create(org: string, project: string, input: T, options?: RequestOptions): Promise<Result<T extends { dryRun: true; } ? { valid: boolean; issues: unknown[]; content?: unknown; } : { object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>>",
+        "returns": {
+          "type": "Result<T extends { dryRun: true; } ? { valid: boolean; issues: unknown[]; content?: unknown; } : { object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.create(org: string, project: string, input: T, options?: RequestOptions): Promise<Result<T extends { dryRun: true; } ? { valid: boolean; issues: unknown[]; content?: unknown; } : { object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |\n| `input` | `T` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<T extends { dryRun: true; } ? { valid: boolean; issues: unknown[]; content?: unknown; } : { object: \"projects.plan\"; id: string; projectId: string; title: string; kind: \"project\" | \"implementation\" | \"exploration\" | \"goal-plan\"; status: \"draft\" | \"superseded\" | \"active\" | \"completed\"; summary: string | null; format: \"markdown\" | \"richdoc\"; webUrl: string; updatedAt: number; currentRevision: number; page: { object: \"projects.plan-page\"; id: string; tenantId: string; projectId: string; slug: string; title: string; body: string; issueId: string | null; runId: string | null; kind: \"plan\" | \"issue-plan\" | null; planStatus: \"draft\" | \"superseded\" | \"active\" | \"completed\" | null; planSourceRef: string | null; planSummary: string | null; revisionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; currentRevisionId?: string | null | undefined; planStanding?: \"current\" | \"previous\" | null | undefined; linkRole?: string | null | undefined; }; associations: { targetType: \"goal\" | \"project\" | \"issue\" | \"run\" | \"software-entity\" | \"capture\"; targetId: string; relation: \"context\" | \"reference\" | \"design\" | \"research\" | \"implements\" | \"documents\" | \"plans\" | \"explains\" | \"originated-from\" | \"primary_plan\" | \"supporting\" | \"generated_reference\"; title?: string | null | undefined; }[]; pinnedRuns: { id: string; planRevisionId: string | null; }[]; slug?: string | undefined; sourceFolder?: string | null | undefined; missingSections?: string[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/plans.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

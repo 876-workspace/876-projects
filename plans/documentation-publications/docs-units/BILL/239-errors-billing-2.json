@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-billing-2",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/document-customer-not-found",
+      "kind": "error",
+      "title": "Document customer not found",
+      "summary": "Customer not found.",
+      "fields": {
+        "code": "billing/document-customer-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Customer not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-customer-not-found` · HTTP 404\n\nCustomer not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-customer-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-link-unavailable",
+      "kind": "error",
+      "title": "Document link unavailable",
+      "summary": "The customer view link could not be created. Try again shortly.",
+      "fields": {
+        "code": "billing/document-link-unavailable",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "The customer view link could not be created. Try again shortly.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-link-unavailable` · HTTP 503\n\nThe customer view link could not be created. Try again shortly."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-link-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-not-found",
+      "kind": "error",
+      "title": "Document not found",
+      "summary": "Document not found.",
+      "fields": {
+        "code": "billing/document-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Document not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-not-found` · HTTP 404\n\nDocument not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-not-sendable",
+      "kind": "error",
+      "title": "Document not sendable",
+      "summary": "This document cannot be sent in its current state.",
+      "fields": {
+        "code": "billing/document-not-sendable",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This document cannot be sent in its current state.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-not-sendable` · HTTP 409\n\nThis document cannot be sent in its current state."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-not-sendable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-number-in-use",
+      "kind": "error",
+      "title": "Document number in use",
+      "summary": "This document number is already in use.",
+      "fields": {
+        "code": "billing/document-number-in-use",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This document number is already in use.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-number-in-use` · HTTP 409\n\nThis document number is already in use."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-number-in-use"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-render-failed",
+      "kind": "error",
+      "title": "Document render failed",
+      "summary": "The document could not be rendered. Try again shortly.",
+      "fields": {
+        "code": "billing/document-render-failed",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The document could not be rendered. Try again shortly.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-render-failed` · HTTP 502\n\nThe document could not be rendered. Try again shortly."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-render-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-share-link-closed",
+      "kind": "error",
+      "title": "Document share link closed",
+      "summary": "This document can no longer be shared.",
+      "fields": {
+        "code": "billing/document-share-link-closed",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This document can no longer be shared.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-share-link-closed` · HTTP 409\n\nThis document can no longer be shared."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-share-link-closed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/document-share-link-expiry-invalid",
+      "kind": "error",
+      "title": "Document share link expiry invalid",
+      "summary": "Choose an expiry within 180 days.",
+      "fields": {
+        "code": "billing/document-share-link-expiry-invalid",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Choose an expiry within 180 days.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/document-share-link-expiry-invalid` · HTTP 422\n\nChoose an expiry within 180 days."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/document-share-link-expiry-invalid"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

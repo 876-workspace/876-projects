@@ -1,0 +1,183 @@
+{
+  "batchId": "docs-core-api-geo",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /geo/countries",
+      "kind": "endpoint",
+      "title": "List enabled countries",
+      "summary": "Returns all enabled countries sorted by name.",
+      "fields": {
+        "method": "GET",
+        "path": "/geo/countries",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.array(countrySchema)"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /geo/countries\n```\n\nWho can call it: No credential: the route is public."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.array(countrySchema)` |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/geo/geo.routes.ts",
+          "symbol": "geo-list_countries"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /geo/countries/:country_code/regions",
+      "kind": "endpoint",
+      "title": "List regions for a country",
+      "summary": "Returns enabled regions (parishes, states, etc.) for the given country code.",
+      "fields": {
+        "method": "GET",
+        "path": "/geo/countries/:country_code/regions",
+        "auth": "No credential: the route is public.",
+        "params": [
+          {
+            "name": "country_code",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.array(regionSchema)"
+          },
+          "404": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /geo/countries/:country_code/regions\n```\n\nWho can call it: No credential: the route is public."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `country_code` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.array(regionSchema)` |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/geo/geo.routes.ts",
+          "symbol": "geo-list_regions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /geo/currencies",
+      "kind": "endpoint",
+      "title": "List enabled currencies",
+      "summary": "Returns all enabled currencies sorted by code.",
+      "fields": {
+        "method": "GET",
+        "path": "/geo/currencies",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.array(currencySchema)"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /geo/currencies\n```\n\nWho can call it: No credential: the route is public."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.array(currencySchema)` |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/geo/geo.routes.ts",
+          "symbol": "geo-list_currencies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /geo/languages",
+      "kind": "endpoint",
+      "title": "List enabled languages",
+      "summary": "Returns all enabled languages sorted by code.",
+      "fields": {
+        "method": "GET",
+        "path": "/geo/languages",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.array(languageSchema)"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /geo/languages\n```\n\nWho can call it: No credential: the route is public."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.array(languageSchema)` |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/geo/geo.routes.ts",
+          "symbol": "geo-list_languages"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

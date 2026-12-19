@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -7,8 +8,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { toUiWebhookDelivery } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { Globe } from '@/components/ui/icons'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
+import { Globe, Pencil } from '@/components/ui/icons'
 import {
   Card,
   CardContent,
@@ -23,11 +24,13 @@ import { IconTile } from '@/design-system/primitives/icon-tile'
 import { ProjectsWebhookDeliveryTable } from './_components/webhook-delivery-table.js'
 import { WebhookDeliveryManager } from './_components/webhook-delivery-manager.js'
 import { Callout } from '@/design-system/data/callout'
-import { buttonVariants } from '@/design-system/primitives/button'
 
 export const metadata = { title: 'Webhook endpoint' }
 
 type Props = { params: Promise<{ endpointId: string }> }
+
+/** Built once at module scope: action icons travel through the phone registry. */
+const EDIT_ICON = createElement(Pencil, { 'aria-hidden': true })
 
 export default async function WebhookEndpointPage({ params }: Props) {
   await requireAppAccess({ module: 'projects', permission: 'projects.view' })
@@ -65,45 +68,49 @@ export default async function WebhookEndpointPage({ params }: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <PageBack href="/settings/webhooks" label="Webhooks" />
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
-          <IconTile tone="violet" variant="solid" size="xl">
-            <Globe aria-hidden="true" />
-          </IconTile>
-        }
-        eyebrow={
-          <Link href="/settings/webhooks" className="hover:text-fg">
-            Webhooks
-          </Link>
-        }
-        title={endpoint.data.url}
-        status={
-          endpoint.data.consecutiveFailures > 0 ? (
-            <Badge tone="negative">
-              {`${endpoint.data.consecutiveFailures} failures`}
-            </Badge>
-          ) : !endpoint.data.enabled ? (
-            <Badge tone="neutral">Disabled</Badge>
-          ) : undefined
-        }
-        facts={[
-          endpoint.data.enabled ? 'Enabled' : 'Disabled',
-          endpoint.data.eventTypes.length === 1
-            ? '1 event'
-            : `${endpoint.data.eventTypes.length} events`,
-          `${endpoint.data.consecutiveFailures} consecutive failures`,
-        ]}
-        actions={
-          <Link
-            href={`/settings/webhooks/${encodeURIComponent(endpoint.data.id)}/edit`}
-            className={buttonVariants({ variant: 'secondary', size: 'sm' })}
-          >
-            Edit
-          </Link>
-        }
-      />
+      <>
+        <RecordDetail.Header
+          media={
+            <IconTile tone="violet" variant="solid" size="xl">
+              <Globe aria-hidden="true" />
+            </IconTile>
+          }
+          title={endpoint.data.url}
+          meta={[
+            <Link
+              key="parent"
+              href="/settings/webhooks"
+              className="hover:text-fg"
+            >
+              Webhooks
+            </Link>,
+            endpoint.data.consecutiveFailures > 0 ? (
+              <Badge key="status" tone="negative">
+                {`${endpoint.data.consecutiveFailures} failures`}
+              </Badge>
+            ) : !endpoint.data.enabled ? (
+              <Badge key="status" tone="neutral">
+                Disabled
+              </Badge>
+            ) : undefined,
+            endpoint.data.enabled ? 'Enabled' : 'Disabled',
+            endpoint.data.eventTypes.length === 1
+              ? '1 event'
+              : `${endpoint.data.eventTypes.length} events`,
+            `${endpoint.data.consecutiveFailures} consecutive failures`,
+          ]}
+          actions={[
+            {
+              id: 'webhook.edit',
+              kind: 'link',
+              href: `/settings/webhooks/${encodeURIComponent(endpoint.data.id)}/edit`,
+              label: 'Edit',
+              icon: EDIT_ICON,
+              placement: 'primary',
+            },
+          ]}
+        />
+      </>
       <div className="flex min-w-0 flex-col gap-6">
         {deliveries.error ? (
           <Callout

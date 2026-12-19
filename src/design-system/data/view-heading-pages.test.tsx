@@ -10,7 +10,8 @@ import {
   type UrlFilterField,
 } from '@/components/patterns/list-filter-menu'
 import { buildActiveFilterChips } from '@/components/patterns/filter-chips'
-import { ResourceToolbar } from './resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { PageTitle } from '@/design-system/layout/page'
 import { ViewHeading } from './view-heading'
 
 const mocks = vi.hoisted(() => ({
@@ -54,7 +55,7 @@ beforeEach(() => {
 
 afterEach(cleanup)
 
-describe('ResourceToolbar with ViewHeading and consolidated ListFilterMenu', () => {
+describe('PageHeader with ViewHeading and consolidated ListFilterMenu', () => {
   const FIELDS: readonly UrlFilterField[] = [
     { kind: 'checkbox', paramKey: 'overdue', label: 'Overdue' },
   ]
@@ -68,8 +69,8 @@ describe('ResourceToolbar with ViewHeading and consolidated ListFilterMenu', () 
       FIELDS
     )
     render(
-      <ResourceToolbar
-        titleView={
+      <PageHeader.Root>
+        <PageHeader.Title>
           <ViewHeading
             titleDropdown
             label="Issues"
@@ -80,10 +81,12 @@ describe('ResourceToolbar with ViewHeading and consolidated ListFilterMenu', () 
               { value: 'all', label: 'All issues' },
             ]}
           />
-        }
-        controls={<UrlFilterMenu basePath="/issues" fields={FIELDS} />}
-        filters={<ActiveFilterChips chips={chips} clearHref={clearHref} />}
-      />
+        </PageHeader.Title>
+        <PageHeader.Controls>
+          <UrlFilterMenu basePath="/issues" fields={FIELDS} />
+          <ActiveFilterChips chips={chips} clearHref={clearHref} />
+        </PageHeader.Controls>
+      </PageHeader.Root>
     )
     expect(
       screen.getByRole('heading', { name: 'Completed issues' })
@@ -101,10 +104,14 @@ describe('ResourceToolbar with ViewHeading and consolidated ListFilterMenu', () 
     mocks.search = 'after=cur_1'
 
     render(
-      <ResourceToolbar
-        title="Issues"
-        controls={<UrlFilterMenu basePath="/issues" fields={FIELDS} />}
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Issues</PageTitle>
+        </PageHeader.Title>
+        <PageHeader.Controls>
+          <UrlFilterMenu basePath="/issues" fields={FIELDS} />
+        </PageHeader.Controls>
+      </PageHeader.Root>
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'Filter' }))

@@ -1,0 +1,446 @@
+{
+  "batchId": "docs-core-api-users-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/backfill-username",
+      "kind": "endpoint",
+      "title": "Backfill a missing username",
+      "summary": "Assigns an available username to the specified user only if they do not already have one.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/backfill-username",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ updated: z.boolean() })"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.backfill-usernames"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/backfill-username\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.backfill-usernames`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ updated: z.boolean() })` | Backfill result. |\n| 404 |  | User not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-backfill_username"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/ban",
+      "kind": "endpoint",
+      "title": "Ban user",
+      "summary": "Bans a user, blocking every authentication path (password, social, OTP, and token refresh) and revoking all of their active sessions immediately.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/ban",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "userBanBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/ban\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.write`.\n\nThe request body is validated by `userBanBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userSchema` | Banned. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-ban_user"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/:user_id/data-sharing-consents",
+      "kind": "endpoint",
+      "title": "List a user's data-sharing consents",
+      "summary": "Returns a user's data-sharing consents for operators.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/:user_id/data-sharing-consents",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(dataSharingConsentSchema)"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/:user_id/data-sharing-consents\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(dataSharingConsentSchema)` | Consents. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/identifications.routes.ts",
+          "symbol": "users-list_user_data_sharing_consents"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/:user_id/devices",
+      "kind": "endpoint",
+      "title": "List devices for a user",
+      "summary": "List devices for a user through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/:user_id/devices",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(deviceSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.devices.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/:user_id/devices\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.devices.read`.\n\nThe query is validated by `listDevicesQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(deviceSchema)` | Devices returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/devices/devices.routes.ts",
+          "symbol": "users-list_user_devices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/:user_id/features",
+      "kind": "endpoint",
+      "title": "List user feature grants",
+      "summary": "Returns all feature grants for a user.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/:user_id/features",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema( z.object({ id: z.string(), user_id: z.string(), feature_id: z.string(), slug: z.string(), status: z.st"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.user-overrides"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/:user_id/features\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.user-overrides`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema( z.object({ id: z.string(), user_id: z.string(), feature_id: z.string(), slug: z.string(), status: z.st` | Features. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-list_user_features"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /users/:user_id/features",
+      "kind": "endpoint",
+      "title": "Grant user feature",
+      "summary": "Grants a feature flag to a specific user.",
+      "fields": {
+        "method": "POST",
+        "path": "/users/:user_id/features",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "grantFeatureBodySchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "z.object({ id: z.string(), user_id: z.string(), feature_id: z.string(), slug: z.string(), status: z.string(), note: z.st"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.user-overrides"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /users/:user_id/features\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.user-overrides`.\n\nThe request body is validated by `grantFeatureBodySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `z.object({ id: z.string(), user_id: z.string(), feature_id: z.string(), slug: z.string(), status: z.string(), note: z.st` | Granted. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-grant_user_feature"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /users/:user_id/features/:feature_id",
+      "kind": "endpoint",
+      "title": "Disable user feature",
+      "summary": "Disables a feature flag for a specific user.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/users/:user_id/features/:feature_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "feature_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ id: z.string(), user_id: z.string(), feature_id: z.string(), slug: z.string(), status: z.string(), note: z.st"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.features.user-overrides"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /users/:user_id/features/:feature_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.features.user-overrides`.\n\nThe query is validated by `disableFeatureQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n| `feature_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ id: z.string(), user_id: z.string(), feature_id: z.string(), slug: z.string(), status: z.string(), note: z.st` | Disabled. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/users.routes.ts",
+          "symbol": "users-disable_user_feature"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/:user_id/identifications",
+      "kind": "endpoint",
+      "title": "List user identifications",
+      "summary": "Returns a user's identification records.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/:user_id/identifications",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(userIdentificationSchema)"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.users.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/:user_id/identifications\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.users.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(userIdentificationSchema)` | Identifications. |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/identifications.routes.ts",
+          "symbol": "users-list_user_identifications"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

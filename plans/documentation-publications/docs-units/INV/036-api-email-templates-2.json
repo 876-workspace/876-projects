@@ -1,0 +1,205 @@
+{
+  "batchId": "docs-inv-api-email-templates-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/email-templates/:templateId/test",
+      "kind": "endpoint",
+      "title": "Run test",
+      "summary": "Run test through the Invoice app's email-templates operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/email-templates/:templateId/test",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "templateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/email-templates/:templateId/test\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-templates`, operation `test`, served by `communications`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `templateId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `templates.test`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-templates.test"
+        },
+        {
+          "path": "apps/communications-api/src/modules/templates/templates.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/email-templates/ensure",
+      "kind": "endpoint",
+      "title": "Run ensure",
+      "summary": "Run ensure through the Invoice app's email-templates operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/email-templates/ensure",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/email-templates/ensure\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-templates`, operation `ensure`, served by `communications`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `templates.ensure`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-templates.ensure"
+        },
+        {
+          "path": "apps/communications-api/src/modules/templates/templates.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/email-templates/preview",
+      "kind": "endpoint",
+      "title": "Run preview",
+      "summary": "Run preview through the Invoice app's email-templates operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/email-templates/preview",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/email-templates/preview\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-templates`, operation `preview`, served by `communications`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `templates.previewDraft`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-templates.preview"
+        },
+        {
+          "path": "apps/communications-api/src/modules/templates/templates.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/email-templates/reset",
+      "kind": "endpoint",
+      "title": "Run reset",
+      "summary": "Run reset through the Invoice app's email-templates operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/email-templates/reset",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/email-templates/reset\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-templates`, operation `reset`, served by `communications`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `templates.reset`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-templates.reset"
+        },
+        {
+          "path": "apps/communications-api/src/modules/templates/templates.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/email-templates/resolve",
+      "kind": "endpoint",
+      "title": "List resolve",
+      "summary": "List resolve through the Invoice app's email-templates operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/email-templates/resolve",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/email-templates/resolve\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-templates`, operation `retrieve`, served by `communications`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `templates.resolve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-templates.retrieve"
+        },
+        {
+          "path": "apps/communications-api/src/modules/templates/templates.routes.ts"
+        },
+        {
+          "path": "apps/communications-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

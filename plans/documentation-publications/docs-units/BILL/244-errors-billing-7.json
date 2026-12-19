@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-billing-7",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/invalid-cursor",
+      "kind": "error",
+      "title": "Invalid cursor",
+      "summary": "The list cursor does not match a record.",
+      "fields": {
+        "code": "billing/invalid-cursor",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The list cursor does not match a record.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/invalid-cursor` · HTTP 400\n\nThe list cursor does not match a record."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/invalid-cursor"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/invalid-task-charge-type",
+      "kind": "error",
+      "title": "Invalid task charge type",
+      "summary": "Fixed tasks need an amount; other tasks cannot have one.",
+      "fields": {
+        "code": "billing/invalid-task-charge-type",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Fixed tasks need an amount; other tasks cannot have one.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/invalid-task-charge-type` · HTTP 422\n\nFixed tasks need an amount; other tasks cannot have one."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/invalid-task-charge-type"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/invoice-not-draft",
+      "kind": "error",
+      "title": "Invoice not draft",
+      "summary": "Time can only be added to a draft invoice.",
+      "fields": {
+        "code": "billing/invoice-not-draft",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Time can only be added to a draft invoice.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/invoice-not-draft` · HTTP 409\n\nTime can only be added to a draft invoice."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/invoice-not-draft"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/invoice-not-found",
+      "kind": "error",
+      "title": "Invoice not found",
+      "summary": "The invoice was not found.",
+      "fields": {
+        "code": "billing/invoice-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The invoice was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/invoice-not-found` · HTTP 404\n\nThe invoice was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/invoice-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/invoice-not-remindable",
+      "kind": "error",
+      "title": "Invoice not remindable",
+      "summary": "Reminders are only sent for finalized invoices that still have a balance due.",
+      "fields": {
+        "code": "billing/invoice-not-remindable",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Reminders are only sent for finalized invoices that still have a balance due.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/invoice-not-remindable` · HTTP 409\n\nReminders are only sent for finalized invoices that still have a balance due."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/invoice-not-remindable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/invoice-not-sendable",
+      "kind": "error",
+      "title": "Invoice not sendable",
+      "summary": "The invoice cannot be sent in its current state.",
+      "fields": {
+        "code": "billing/invoice-not-sendable",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The invoice cannot be sent in its current state.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/invoice-not-sendable` · HTTP 409\n\nThe invoice cannot be sent in its current state."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/invoice-not-sendable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-category-depth",
+      "kind": "error",
+      "title": "Item category depth",
+      "summary": "Categories can be nested two levels only.",
+      "fields": {
+        "code": "billing/item-category-depth",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Categories can be nested two levels only.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-category-depth` · HTTP 422\n\nCategories can be nested two levels only."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-category-depth"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/item-category-in-use",
+      "kind": "error",
+      "title": "Item category in use",
+      "summary": "This category has items or subcategories. Archive it instead of deleting it.",
+      "fields": {
+        "code": "billing/item-category-in-use",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This category has items or subcategories. Archive it instead of deleting it.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/item-category-in-use` · HTTP 409\n\nThis category has items or subcategories. Archive it instead of deleting it."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/item-category-in-use"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

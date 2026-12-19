@@ -1,0 +1,346 @@
+{
+  "batchId": "docs-proj-errors-projects-29",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/github-permission-required",
+      "kind": "error",
+      "title": "Github permission required",
+      "summary": "The GitHub installation needs Issues access for this operation.",
+      "fields": {
+        "code": "projects/github-permission-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish"
+        ],
+        "status": 403,
+        "meaning": "The GitHub installation needs Issues access for this operation.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/preview.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-permission-required` · HTTP 403\n\nThe GitHub installation needs Issues access for this operation."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/preview`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-permission-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-possible-duplicates",
+      "kind": "error",
+      "title": "Github possible duplicates",
+      "summary": "Review possible duplicate issues and link existing work or explicitly continue.",
+      "fields": {
+        "code": "projects/github-possible-duplicates",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish"
+        ],
+        "status": 409,
+        "meaning": "Review possible duplicate issues and link existing work or explicitly continue.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-possible-duplicates` · HTTP 409\n\nReview possible duplicate issues and link existing work or explicitly continue."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-possible-duplicates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-public-repo-acknowledgement-required",
+      "kind": "error",
+      "title": "Github public repo acknowledgement required",
+      "summary": "Two-way sync on a public repository requires explicit acknowledgement.",
+      "fields": {
+        "code": "projects/github-public-repo-acknowledgement-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "PUT /v1/organizations/:organizationId/projects/:projectId/github"
+        ],
+        "status": 422,
+        "meaning": "Two-way sync on a public repository requires explicit acknowledgement.",
+        "retryable": false,
+        "causes": [
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/github."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-public-repo-acknowledgement-required` · HTTP 422\n\nTwo-way sync on a public repository requires explicit acknowledgement."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PUT /v1/organizations/:organizationId/projects/:projectId/github`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-public-repo-acknowledgement-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-publication-conflict",
+      "kind": "error",
+      "title": "Github publication conflict",
+      "summary": "GitHub content changed. Review current content before an explicit overwrite.",
+      "fields": {
+        "code": "projects/github-publication-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish",
+          "PUT /v1/organizations/:organizationId/repositories/:repositoryId/github"
+        ],
+        "status": 409,
+        "meaning": "GitHub content changed. Review current content before an explicit overwrite.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish.",
+          "Returned by PUT /v1/organizations/:organizationId/repositories/:repositoryId/github."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-publication-conflict` · HTTP 409\n\nGitHub content changed. Review current content before an explicit overwrite."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`\n- `PUT /v1/organizations/:organizationId/repositories/:repositoryId/github`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-publication-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-publication-disabled",
+      "kind": "error",
+      "title": "Github publication disabled",
+      "summary": "GitHub publication is disabled for this project.",
+      "fields": {
+        "code": "projects/github-publication-disabled",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/link",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish"
+        ],
+        "status": 403,
+        "meaning": "GitHub publication is disabled for this project.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/link.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/preview.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-publication-disabled` · HTTP 403\n\nGitHub publication is disabled for this project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/link`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/preview`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-publication-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-publication-pending",
+      "kind": "error",
+      "title": "Github publication pending",
+      "summary": "A publication is active or its remote result is uncertain. Retry recovery; do not create another issue.",
+      "fields": {
+        "code": "projects/github-publication-pending",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish"
+        ],
+        "status": 409,
+        "meaning": "A publication is active or its remote result is uncertain. Retry recovery; do not create another issue.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-publication-pending` · HTTP 409\n\nA publication is active or its remote result is uncertain. Retry recovery; do not create another issue."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-publication-pending"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-pull-request-not-found",
+      "kind": "error",
+      "title": "Github pull request not found",
+      "summary": "The GitHub pull request is unavailable or does not exist.",
+      "fields": {
+        "code": "projects/github-pull-request-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number",
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge",
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "GET /v1/organizations/:organizationId/issues/:issueRef/code/pull-requests",
+          "GET /v1/organizations/:organizationId/projects/:projectId/code/pull-requests/:pullRequestId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 404,
+        "meaning": "The GitHub pull request is unavailable or does not exist.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number.",
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge.",
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by GET /v1/organizations/:organizationId/issues/:issueRef/code/pull-requests.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/code/pull-requests/:pullRequestId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-pull-request-not-found` · HTTP 404\n\nThe GitHub pull request is unavailable or does not exist."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number`\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge`\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `GET /v1/organizations/:organizationId/issues/:issueRef/code/pull-requests`\n- `GET /v1/organizations/:organizationId/projects/:projectId/code/pull-requests/:pullRequestId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-pull-request-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-rate-limited",
+      "kind": "error",
+      "title": "Github rate limited",
+      "summary": "GitHub rate limit reached. Retry after its limit resets.",
+      "fields": {
+        "code": "projects/github-rate-limited",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "GitHub rate limit reached. Retry after its limit resets.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-rate-limited` · HTTP 429\n\nGitHub rate limit reached. Retry after its limit resets."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-rate-limited"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

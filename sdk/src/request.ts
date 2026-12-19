@@ -1,4 +1,8 @@
 import {
+  withProjectsDeadline,
+  ProjectsApiTimeoutError,
+} from './request-timeout.js'
+import {
   NETWORK_OFFLINE_ERROR,
   sendClientRequest,
   type ClientRequestInit,
@@ -94,7 +98,23 @@ export async function request<T>(
   init: ClientRequestInit,
   dataSchema: z.ZodType<T>
 ): Promise<Result<T>> {
-  const credential = await credentialHeaders(runtime)
+  let credential: Awaited<ReturnType<typeof credentialHeaders>>
+  try {
+    credential = await withProjectsDeadline(
+      init.method,
+      init.path,
+      init.signal,
+      () => credentialHeaders(runtime)
+    )
+  } catch (error) {
+    return {
+      data: null,
+      error:
+        error instanceof ProjectsApiTimeoutError
+          ? { code: error.code, message: error.message }
+          : NETWORK_OFFLINE_ERROR,
+    }
+  }
   if (!credential || credential.error !== null)
     return {
       data: null,
@@ -118,7 +138,13 @@ export async function request<T>(
     }
   )
 
-  if (response.networkError) return { data: null, error: NETWORK_OFFLINE_ERROR }
+  if (response.networkError)
+    return {
+      data: null,
+      error: response.timeout
+        ? { code: response.timeout.code, message: response.timeout.message }
+        : NETWORK_OFFLINE_ERROR,
+    }
   const envelope = envelopeSchema.safeParse(response.payload)
   if (isProjectsOutageStatus(response.status, envelope.data?.error?.code))
     return {

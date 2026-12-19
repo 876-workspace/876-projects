@@ -1,0 +1,271 @@
+{
+  "batchId": "docs-inv-sdk-invoice-itemcategories",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/itemCategories",
+      "kind": "sdk-resource",
+      "title": "Item categories",
+      "summary": "The itemCategories resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "itemCategories",
+        "package": "@876/invoice",
+        "methods": [
+          "itemCategories.list",
+          "itemCategories.retrieve",
+          "itemCategories.create",
+          "itemCategories.update",
+          "itemCategories.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`itemCategories` is a resource of `@876/invoice`. Call its methods on the client as `client.itemCategories.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `itemCategories.list`\n- `itemCategories.retrieve`\n- `itemCategories.create`\n- `itemCategories.update`\n- `itemCategories.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "itemCategories"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/itemCategories.list",
+      "kind": "sdk-method",
+      "title": "List item categories",
+      "summary": "List item categories with itemCategories.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "itemCategories",
+        "qualifiedName": "itemCategories.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ active?: boolean | undefined; parentId?: string | undefined; q?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "itemCategories.list(params?: { active?: boolean | undefined; parentId?: string | undefined; q?: string | undefined; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitemCategories.list(params?: { active?: boolean | undefined; parentId?: string | undefined; q?: string | undefined; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ active?: boolean \\| undefined; parentId?: string \\| undefined; q?: string \\| undefined; }` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/item-categories.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/itemCategories.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an item category",
+      "summary": "Retrieve an item category with itemCategories.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "itemCategories",
+        "qualifiedName": "itemCategories.retrieve",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "itemCategories.retrieve(categoryId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitemCategories.retrieve(categoryId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/item-categories.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/itemCategories.create",
+      "kind": "sdk-method",
+      "title": "Create an item category",
+      "summary": "Create an item category with itemCategories.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "itemCategories",
+        "qualifiedName": "itemCategories.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ItemCategoryCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "itemCategories.create(params: ItemCategoryCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitemCategories.create(params: ItemCategoryCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ItemCategoryCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/item-categories.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/itemCategories.update",
+      "kind": "sdk-method",
+      "title": "Update an item category",
+      "summary": "Update an item category with itemCategories.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "itemCategories",
+        "qualifiedName": "itemCategories.update",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ItemCategoryUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "itemCategories.update(categoryId: string, params: ItemCategoryUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitemCategories.update(categoryId: string, params: ItemCategoryUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |\n| `params` | `ItemCategoryUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/item-categories.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/itemCategories.delete",
+      "kind": "sdk-method",
+      "title": "Delete an item category",
+      "summary": "Delete an item category with itemCategories.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "itemCategories",
+        "qualifiedName": "itemCategories.delete",
+        "parameters": [
+          {
+            "name": "categoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "itemCategories.delete(categoryId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nitemCategories.delete(categoryId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `categoryId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/item-categories.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+{
+  "batchId": "docs-bill-errors-customers",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/customers/statement-currency-not-used",
+      "kind": "error",
+      "title": "Statement currency not used",
+      "summary": "This customer has no activity in the requested currency.",
+      "fields": {
+        "code": "customers/statement-currency-not-used",
+        "namespace": "customers",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This customer has no activity in the requested currency.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`customers/statement-currency-not-used` · HTTP 422\n\nThis customer has no activity in the requested currency."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "customers/statement-currency-not-used"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

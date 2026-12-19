@@ -1,0 +1,389 @@
+{
+  "batchId": "docs-inv-sdk-invoice-customers-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.create",
+      "kind": "sdk-method",
+      "title": "Create a customer",
+      "summary": "Create a customer with customers.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CreateCustomerParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customers.create(params: CreateCustomerParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.create(params: CreateCustomerParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CreateCustomerParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.update",
+      "kind": "sdk-method",
+      "title": "Update a customer",
+      "summary": "Update a customer with customers.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.update",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "UpdateCustomerParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customers.update(customerId: string, params: UpdateCustomerParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.update(customerId: string, params: UpdateCustomerParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `UpdateCustomerParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.archive",
+      "kind": "sdk-method",
+      "title": "Archive a customer",
+      "summary": "Archive a customer with customers.archive in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.archive",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customers.archive(customerId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.archive(customerId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "archive"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.restore",
+      "kind": "sdk-method",
+      "title": "Restore a customer",
+      "summary": "Restore a customer with customers.restore in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.restore",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customers.restore(customerId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.restore(customerId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "restore"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.delete",
+      "kind": "sdk-method",
+      "title": "Delete a customer",
+      "summary": "Delete a customer with customers.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.delete",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customers.delete(customerId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.delete(customerId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.recordOpeningBalance",
+      "kind": "sdk-method",
+      "title": "Record opening balance",
+      "summary": "Record opening balance with customers.recordOpeningBalance in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.recordOpeningBalance",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CustomerOpeningBalanceParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customers.recordOpeningBalance(customerId: string, params: CustomerOpeningBalanceParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.recordOpeningBalance(customerId: string, params: CustomerOpeningBalanceParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `CustomerOpeningBalanceParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "recordOpeningBalance"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.account",
+      "kind": "sdk-method",
+      "title": "Account customers",
+      "summary": "Account customers with customers.account in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.account",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "init",
+            "type": "{ signal?: AbortSignal | undefined; } | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "customers.account(customerId: string, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.account(customerId: string, init?: { signal?: AbortSignal | undefined; } | undefined): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `init` | `{ signal?: AbortSignal \\| undefined; } \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "account"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.activity",
+      "kind": "sdk-method",
+      "title": "Activity customers",
+      "summary": "Activity customers with customers.activity in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.activity",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CustomerTimelineParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customers.activity(customerId: string, params?: CustomerTimelineParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.activity(customerId: string, params?: CustomerTimelineParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `CustomerTimelineParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "activity"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

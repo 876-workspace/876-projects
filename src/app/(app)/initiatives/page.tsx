@@ -5,8 +5,9 @@ import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
 } from '@/design-system/data/data-table-skeleton'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { Page } from '@/design-system/layout/page'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { InitiativesData } from '@/features/initiatives/initiatives-data'
 import { canAccess } from '@/lib/auth/access-context'
 import { requireAppAccess } from '@/lib/auth/require-projects-context'
@@ -38,12 +39,28 @@ export default async function InitiativesPage({ searchParams }: Props) {
       <Suspense
         fallback={
           <>
-            <ResourceToolbar
-              title="Initiatives"
-              description="Strategic outcomes that group Projects, with progress and health rolled up."
-              primaryLabel={canEdit ? 'New Initiative' : undefined}
-              primaryHref={canEdit ? '/initiatives/new' : undefined}
-            />
+            <PageHeader.Root>
+              <PageHeader.Title>
+                <PageTitle>Initiatives</PageTitle>
+                <p className="sr-only">
+                  Strategic outcomes that group Projects, with progress and
+                  health rolled up.
+                </p>
+              </PageHeader.Title>
+              <PageHeader.Actions
+                actions={[
+                  ...(canEdit
+                    ? [
+                        newAction(
+                          'initiatives',
+                          '/initiatives/new',
+                          'New Initiative'
+                        ),
+                      ]
+                    : []),
+                ]}
+              />
+            </PageHeader.Root>
             <DataTableSkeleton columns={INITIATIVE_SKELETON_COLUMNS} />
           </>
         }

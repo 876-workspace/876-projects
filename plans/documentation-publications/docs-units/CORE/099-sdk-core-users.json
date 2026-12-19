@@ -1,0 +1,127 @@
+{
+  "batchId": "docs-core-sdk-core-users",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/users",
+      "kind": "sdk-resource",
+      "title": "Users",
+      "summary": "The users resource of the 876 Core platform SDK, with 2 methods.",
+      "fields": {
+        "name": "users",
+        "package": "@876/core",
+        "methods": [
+          "users.retrieve",
+          "users.listFeatures"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`users` is a resource of `@876/core`. Call its methods on the client as `client.users.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `users.retrieve`\n- `users.listFeatures`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "users"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/users.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an user",
+      "summary": "Retrieve an user with users.retrieve in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "users",
+        "qualifiedName": "users.retrieve",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ id: string; workosId?: undefined; } | { workosId: string; id?: undefined; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "users.retrieve(params: { id: string; workosId?: undefined; } | { workosId: string; id?: undefined; }): Promise<LookupResult<PlatformUser>>",
+        "returns": {
+          "type": "LookupResult<PlatformUser>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nusers.retrieve(params: { id: string; workosId?: undefined; } | { workosId: string; id?: undefined; }): Promise<LookupResult<PlatformUser>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ id: string; workosId?: undefined; } \\| { workosId: string; id?: undefined; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformUser>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/users.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/users.listFeatures",
+      "kind": "sdk-method",
+      "title": "List features",
+      "summary": "List features with users.listFeatures in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "users",
+        "qualifiedName": "users.listFeatures",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "users.listFeatures(userId: string): Promise<LookupResult<PlatformList<PlatformUserFeature>>>",
+        "returns": {
+          "type": "LookupResult<PlatformList<PlatformUserFeature>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nusers.listFeatures(userId: string): Promise<LookupResult<PlatformList<PlatformUserFeature>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `userId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformList<PlatformUserFeature>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/resources/users.ts",
+          "symbol": "listFeatures"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

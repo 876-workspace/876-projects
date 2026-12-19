@@ -1,0 +1,62 @@
+{
+  "batchId": "docs-bill-sdk-workflowrules-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/workflowRules.listRuleExecutions",
+      "kind": "sdk-method",
+      "title": "List rule executions",
+      "summary": "List rule executions with workflowRules.listRuleExecutions in the 876 Billing SDK.",
+      "fields": {
+        "resource": "workflowRules",
+        "qualifiedName": "workflowRules.listRuleExecutions",
+        "parameters": [
+          {
+            "name": "ruleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Omit<WorkflowExecutionListParams, \"ruleId\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "workflowRules.listRuleExecutions(ruleId: string, params?: Omit<WorkflowExecutionListParams, \"ruleId\">, options?: RequestOptions | undefined): Promise<Result<WorkflowExecutionList>>",
+        "returns": {
+          "type": "Result<WorkflowExecutionList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nworkflowRules.listRuleExecutions(ruleId: string, params?: Omit<WorkflowExecutionListParams, \"ruleId\">, options?: RequestOptions | undefined): Promise<Result<WorkflowExecutionList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `ruleId` | `string` | Yes |  |\n| `params` | `Omit<WorkflowExecutionListParams, \"ruleId\">` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<WorkflowExecutionList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/workflow-rules.ts",
+          "symbol": "listRuleExecutions"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

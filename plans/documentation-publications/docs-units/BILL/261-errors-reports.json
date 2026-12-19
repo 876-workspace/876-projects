@@ -1,0 +1,98 @@
+{
+  "batchId": "docs-bill-errors-reports",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/reports/invalid-query",
+      "kind": "error",
+      "title": "Invalid query",
+      "summary": "The report query is invalid.",
+      "fields": {
+        "code": "reports/invalid-query",
+        "namespace": "reports",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The report query is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`reports/invalid-query` · HTTP 400\n\nThe report query is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "reports/invalid-query"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/reports/report-not-found",
+      "kind": "error",
+      "title": "Report not found",
+      "summary": "The requested report was not found.",
+      "fields": {
+        "code": "reports/report-not-found",
+        "namespace": "reports",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The requested report was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`reports/report-not-found` · HTTP 404\n\nThe requested report was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "reports/report-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/reports/report-unavailable",
+      "kind": "error",
+      "title": "Report unavailable",
+      "summary": "The requested report is not available for this workspace.",
+      "fields": {
+        "code": "reports/report-unavailable",
+        "namespace": "reports",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The requested report is not available for this workspace.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`reports/report-unavailable` · HTTP 409\n\nThe requested report is not available for this workspace."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "reports/report-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

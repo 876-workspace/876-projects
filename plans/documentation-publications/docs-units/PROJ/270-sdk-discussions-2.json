@@ -1,0 +1,281 @@
+{
+  "batchId": "docs-proj-sdk-discussions-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/discussions.listPosts",
+      "kind": "sdk-method",
+      "title": "List posts",
+      "summary": "List posts with discussions.listPosts in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.listPosts",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "discussionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListDiscussionsQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.listPosts(organizationId: string, projectId: string, discussionId: string, query?: ListDiscussionsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.listPosts(organizationId: string, projectId: string, discussionId: string, query?: ListDiscussionsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `discussionId` | `string` | Yes |  |\n| `query` | `ListDiscussionsQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "listPosts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/discussions.createPost",
+      "kind": "sdk-method",
+      "title": "Create post",
+      "summary": "Create post with discussions.createPost in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.createPost",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "discussionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateDiscussionPostInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.createPost(organizationId: string, projectId: string, discussionId: string, input: CreateDiscussionPostInput, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.createPost(organizationId: string, projectId: string, discussionId: string, input: CreateDiscussionPostInput, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `discussionId` | `string` | Yes |  |\n| `input` | `CreateDiscussionPostInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "createPost"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/discussions.updatePost",
+      "kind": "sdk-method",
+      "title": "Update post",
+      "summary": "Update post with discussions.updatePost in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.updatePost",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "discussionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "postId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateDiscussionPostInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.updatePost(organizationId: string, projectId: string, discussionId: string, postId: string, input: UpdateDiscussionPostInput, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.updatePost(organizationId: string, projectId: string, discussionId: string, postId: string, input: UpdateDiscussionPostInput, options?: RequestOptions): Promise<Result<{ object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `discussionId` | `string` | Yes |  |\n| `postId` | `string` | Yes |  |\n| `input` | `UpdateDiscussionPostInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.discussion-post\"; id: string; tenantId: string; discussionId: string; authorUserId: string | null; body: string; editCount: number; createdAt: number; updatedAt: number; actor?: { kind: \"agent\" | \"human\"; userId: string | null; ownerUserId?: string | null | undefined; executionId?: string | null | undefined; agentIdentityId?: string | null | undefined; label?: string | undefined; avatarUrl?: string | null | undefined; } | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "updatePost"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/discussions.deletePost",
+      "kind": "sdk-method",
+      "title": "Delete post",
+      "summary": "Delete post with discussions.deletePost in the 876 Projects SDK.",
+      "fields": {
+        "resource": "discussions",
+        "qualifiedName": "discussions.deletePost",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "discussionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "postId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "discussions.deletePost(organizationId: string, projectId: string, discussionId: string, postId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndiscussions.deletePost(organizationId: string, projectId: string, discussionId: string, postId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `discussionId` | `string` | Yes |  |\n| `postId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/discussions.ts",
+          "symbol": "deletePost"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

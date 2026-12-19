@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-core-errors-provider-3",
+  "units": [
+    {
+      "unitKey": "error:apps/api/provider/login-required",
+      "kind": "error",
+      "title": "Login required",
+      "summary": "A signed-in 876 account is required.",
+      "fields": {
+        "code": "provider/login-required",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "A signed-in 876 account is required.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/login-required` · HTTP 401\n\nA signed-in 876 account is required."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/login-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/misconfigured",
+      "kind": "error",
+      "title": "Misconfigured in provider",
+      "summary": "The provider is misconfigured.",
+      "fields": {
+        "code": "provider/misconfigured",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "The provider is misconfigured.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/misconfigured` · HTTP 503\n\nThe provider is misconfigured."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/misconfigured"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/posthog-error",
+      "kind": "error",
+      "title": "Posthog error",
+      "summary": "PostHog error.",
+      "fields": {
+        "code": "provider/posthog-error",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "PostHog error.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/posthog-error` · HTTP 502\n\nPostHog error."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/posthog-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/posthog-invalid",
+      "kind": "error",
+      "title": "Posthog invalid",
+      "summary": "PostHog returned an invalid response.",
+      "fields": {
+        "code": "provider/posthog-invalid",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "PostHog returned an invalid response.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/posthog-invalid` · HTTP 400\n\nPostHog returned an invalid response."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/posthog-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/token-expired",
+      "kind": "error",
+      "title": "Token expired",
+      "summary": "The access token has expired.",
+      "fields": {
+        "code": "provider/token-expired",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The access token has expired.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/token-expired` · HTTP 401\n\nThe access token has expired."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/token-expired"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/token-invalid",
+      "kind": "error",
+      "title": "Token invalid",
+      "summary": "The access token is invalid.",
+      "fields": {
+        "code": "provider/token-invalid",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The access token is invalid.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/token-invalid` · HTTP 401\n\nThe access token is invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/token-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/unavailable",
+      "kind": "error",
+      "title": "Unavailable in provider",
+      "summary": "The provider is temporarily unavailable. Please try again.",
+      "fields": {
+        "code": "provider/unavailable",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The provider is temporarily unavailable. Please try again.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/unavailable` · HTTP 502\n\nThe provider is temporarily unavailable. Please try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/provider/unsupported-grant-type",
+      "kind": "error",
+      "title": "Unsupported grant type",
+      "summary": "The OAuth grant type is not supported.",
+      "fields": {
+        "code": "provider/unsupported-grant-type",
+        "namespace": "provider",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The OAuth grant type is not supported.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`provider/unsupported-grant-type` · HTTP 400\n\nThe OAuth grant type is not supported."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/provider.ts",
+          "symbol": "provider/unsupported-grant-type"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

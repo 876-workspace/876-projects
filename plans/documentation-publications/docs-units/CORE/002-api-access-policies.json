@@ -1,0 +1,485 @@
+{
+  "batchId": "docs-core-api-access-policies",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/access-policies",
+      "kind": "endpoint",
+      "title": "List organization access policies",
+      "summary": "Lists access policies that keep group membership in sync with directory attributes.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/access-policies",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(accessPolicySchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-policies.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/access-policies\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.access-policies.read`.\n\nThe query is validated by `listAccessPoliciesQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(accessPolicySchema)` | Access policies returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-policies/access-policies.routes.ts",
+          "symbol": "access-policies-list_access_policies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:org_id/access-policies",
+      "kind": "endpoint",
+      "title": "Create organization access policy",
+      "summary": "Creates an access policy targeting one group.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:org_id/access-policies",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "accessPolicyCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "accessPolicySchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-policies.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:org_id/access-policies\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.access-policies.write`.\n\nThe request body is validated by `accessPolicyCreateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `accessPolicySchema` | Access policy created. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-policies/access-policies.routes.ts",
+          "symbol": "access-policies-create_access_policy"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /organizations/:org_id/access-policies/:policy_id",
+      "kind": "endpoint",
+      "title": "Delete organization access policy",
+      "summary": "Soft-deletes an access policy.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/organizations/:org_id/access-policies/:policy_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "policy_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "accessPolicySchema .pick({ object: true, id: true }) .extend({ deleted: z.literal(true) })"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-policies.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /organizations/:org_id/access-policies/:policy_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.access-policies.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `policy_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessPolicySchema .pick({ object: true, id: true }) .extend({ deleted: z.literal(true) })` | Access policy deleted. |\n| 404 |  | Access policy not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-policies/access-policies.routes.ts",
+          "symbol": "access-policies-delete_access_policy"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/access-policies/:policy_id",
+      "kind": "endpoint",
+      "title": "Retrieve organization access policy",
+      "summary": "Returns one access policy.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/access-policies/:policy_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "policy_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "accessPolicySchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-policies.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/access-policies/:policy_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.access-policies.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `policy_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessPolicySchema` | Access policy returned. |\n| 404 |  | Access policy not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-policies/access-policies.routes.ts",
+          "symbol": "access-policies-retrieve_access_policy"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /organizations/:org_id/access-policies/:policy_id",
+      "kind": "endpoint",
+      "title": "Update organization access policy",
+      "summary": "Updates an access policy.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/organizations/:org_id/access-policies/:policy_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "policy_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "accessPolicyUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "accessPolicySchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-policies.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /organizations/:org_id/access-policies/:policy_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.access-policies.write`.\n\nThe request body is validated by `accessPolicyUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `policy_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessPolicySchema` | Access policy updated. |\n| 404 |  | Access policy not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-policies/access-policies.routes.ts",
+          "symbol": "access-policies-update_access_policy"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/access-policies/:policy_id/explain",
+      "kind": "endpoint",
+      "title": "Explain access policy for a member",
+      "summary": "Returns the evaluator reasons for one membership against the policy rule.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/access-policies/:policy_id/explain",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "policy_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "accessPolicyExplanationSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-policies.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/access-policies/:policy_id/explain\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.access-policies.read`.\n\nThe query is validated by `accessPolicyExplainQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `policy_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessPolicyExplanationSchema` | Explanation returned. |\n| 404 |  | Access policy not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-policies/access-policies.routes.ts",
+          "symbol": "access-policies-explain_access_policy"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:org_id/access-policies/:policy_id/preview",
+      "kind": "endpoint",
+      "title": "Preview access policy reconciliation",
+      "summary": "Dry-runs reconciliation: returns the membership ids that would be added, removed, or left unchanged, with per-member evaluator reasons.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:org_id/access-policies/:policy_id/preview",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "policy_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "accessPolicyReconciliationSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-policies.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:org_id/access-policies/:policy_id/preview\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.access-policies.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `policy_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessPolicyReconciliationSchema` | Preview computed. Nothing was written. |\n| 404 |  | Access policy not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-policies/access-policies.routes.ts",
+          "symbol": "access-policies-preview_access_policy"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:org_id/access-policies/:policy_id/reconcile",
+      "kind": "endpoint",
+      "title": "Reconcile access policy",
+      "summary": "Applies exactly the preview result idempotently inside one transaction and audits every add/remove with the policy id.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:org_id/access-policies/:policy_id/reconcile",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "policy_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "accessPolicyReconciliationSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.access-policies.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:org_id/access-policies/:policy_id/reconcile\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.access-policies.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `policy_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `accessPolicyReconciliationSchema` | Reconciliation applied. |\n| 404 |  | Access policy not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/access-policies/access-policies.routes.ts",
+          "symbol": "access-policies-reconcile_access_policy"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

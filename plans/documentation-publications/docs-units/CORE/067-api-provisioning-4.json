@@ -1,0 +1,387 @@
+{
+  "batchId": "docs-core-api-provisioning-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /provisioning/runs",
+      "kind": "endpoint",
+      "title": "List provisioning runs",
+      "summary": "List provisioning runs through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/provisioning/runs",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(provisioningRunResponseSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /provisioning/runs\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.read`.\n\nThe query is validated by `listRunsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(provisioningRunResponseSchema)` | Runs returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-list_runs"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /provisioning/runs/:run_id",
+      "kind": "endpoint",
+      "title": "Retrieve a provisioning run",
+      "summary": "Retrieve a provisioning run through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/provisioning/runs/:run_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningRunResponseSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /provisioning/runs/:run_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `run_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningRunResponseSchema` | Run returned. |\n| 404 |  | Run not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-retrieve_run"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /provisioning/runs/:run_id/complete",
+      "kind": "endpoint",
+      "title": "Complete an application-owned provisioning run",
+      "summary": "Complete an application-owned provisioning run through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/provisioning/runs/:run_id/complete",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "provisioningApplicationCompleteRequestSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningRunResponseSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /provisioning/runs/:run_id/complete\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.write`.\n\nThe request body is validated by `provisioningApplicationCompleteRequestSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `run_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningRunResponseSchema` | Run completed. |\n| 404 |  | Run not found. |\n| 409 |  | Run not completable. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-complete_application_run"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /provisioning/runs/:run_id/retry",
+      "kind": "endpoint",
+      "title": "Retry a failed provisioning run",
+      "summary": "Retry a failed provisioning run through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/provisioning/runs/:run_id/retry",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "provisioningRunResponseSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /provisioning/runs/:run_id/retry\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `run_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningRunResponseSchema` | Run retried. |\n| 404 |  | Run not found. |\n| 409 |  | Run not retryable. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-retry_run"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /provisioning/runs/application/claim",
+      "kind": "endpoint",
+      "title": "Claim an application-owned provisioning run",
+      "summary": "Claim an application-owned provisioning run through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/provisioning/runs/application/claim",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "provisioningApplicationClaimRequestSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningRunResponseSchema"
+          },
+          "404": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /provisioning/runs/application/claim\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.write`.\n\nThe request body is validated by `provisioningApplicationClaimRequestSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningRunResponseSchema` | Run claimed. |\n| 404 |  | Target not found. |\n| 409 |  | No claimable run. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-claim_application_run"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /provisioning/runs/reconcile",
+      "kind": "endpoint",
+      "title": "Reconcile provisioning runs",
+      "summary": "Reconcile provisioning runs through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/provisioning/runs/reconcile",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "provisioningReconcileRequestSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "provisioningReconcileResponseSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /provisioning/runs/reconcile\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.write`.\n\nThe request body is validated by `provisioningReconcileRequestSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `provisioningReconcileResponseSchema` | Reconciliation result. |\n| 404 |  | Target not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-reconcile_runs"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /provisioning/setups",
+      "kind": "endpoint",
+      "title": "List provisioning setups",
+      "summary": "Returns every named day-zero configuration.",
+      "fields": {
+        "method": "GET",
+        "path": "/provisioning/setups",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(provisioningSetupResponseSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /provisioning/setups\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(provisioningSetupResponseSchema)` | Setups returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-list_setups"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /provisioning/setups",
+      "kind": "endpoint",
+      "title": "Create a provisioning setup",
+      "summary": "Creates a named setup with its own empty mutable finance draft so operators can build currencies, payment defaults, taxes, and other resources independently.",
+      "fields": {
+        "method": "POST",
+        "path": "/provisioning/setups",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "provisioningSetupCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "provisioningSetupResponseSchema"
+          },
+          "409": {},
+          "422": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.provisioning.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /provisioning/setups\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.provisioning.write`.\n\nThe request body is validated by `provisioningSetupCreateSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `provisioningSetupResponseSchema` | Setup created. |\n| 409 |  | Setup key already exists. |\n| 422 |  | No publishable source manifest. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/provisioning/provisioning.routes.ts",
+          "symbol": "provisioning-create_setup"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

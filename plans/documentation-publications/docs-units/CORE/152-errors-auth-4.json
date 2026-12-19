@@ -1,0 +1,248 @@
+{
+  "batchId": "docs-core-errors-auth-4",
+  "units": [
+    {
+      "unitKey": "error:apps/api/auth/invalid-password",
+      "kind": "error",
+      "title": "Invalid password",
+      "summary": "Password must be at least 8 characters long.",
+      "fields": {
+        "code": "auth/invalid-password",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Password must be at least 8 characters long.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-password` · HTTP 400\n\nPassword must be at least 8 characters long."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-password"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-phone-number",
+      "kind": "error",
+      "title": "Invalid phone number",
+      "summary": "Please enter a valid phone number.",
+      "fields": {
+        "code": "auth/invalid-phone-number",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter a valid phone number.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-phone-number` · HTTP 400\n\nPlease enter a valid phone number."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-phone-number"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-refresh-token",
+      "kind": "error",
+      "title": "Invalid refresh token",
+      "summary": "Unable to refresh your session. Please sign in again.",
+      "fields": {
+        "code": "auth/invalid-refresh-token",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "Unable to refresh your session. Please sign in again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-refresh-token` · HTTP 401\n\nUnable to refresh your session. Please sign in again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-refresh-token"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-response",
+      "kind": "error",
+      "title": "Invalid response",
+      "summary": "Unexpected auth response. Please try again.",
+      "fields": {
+        "code": "auth/invalid-response",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "Unexpected auth response. Please try again."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-response` · HTTP 500\n\nUnexpected auth response. Please try again."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-response"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-session",
+      "kind": "error",
+      "title": "Invalid session",
+      "summary": "The session is invalid. Please sign in again.",
+      "fields": {
+        "code": "auth/invalid-session",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The session is invalid. Please sign in again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-session` · HTTP 401\n\nThe session is invalid. Please sign in again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-session"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/invalid-token",
+      "kind": "error",
+      "title": "Invalid token",
+      "summary": "The Bearer [REDACTED] is invalid or expired.",
+      "fields": {
+        "code": "auth/invalid-token",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The Bearer [REDACTED] is invalid or expired.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/invalid-token` · HTTP 401\n\nThe Bearer [REDACTED] is invalid or expired."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/invalid-token"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/missing-code",
+      "kind": "error",
+      "title": "Missing code",
+      "summary": "Please enter the verification code.",
+      "fields": {
+        "code": "auth/missing-code",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Please enter the verification code.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/missing-code` · HTTP 400\n\nPlease enter the verification code."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/missing-code"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/missing-credentials",
+      "kind": "error",
+      "title": "Missing credentials",
+      "summary": "Username or email and password are required.",
+      "fields": {
+        "code": "auth/missing-credentials",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "Username or email and password are required.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/missing-credentials` · HTTP 400\n\nUsername or email and password are required."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/missing-credentials"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

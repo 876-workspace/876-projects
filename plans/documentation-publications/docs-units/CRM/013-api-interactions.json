@@ -1,0 +1,403 @@
+{
+  "batchId": "docs-crm-api-interactions",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/interactions",
+      "kind": "endpoint",
+      "title": "List interactions",
+      "summary": "List interactions through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/interactions",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/interactions\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/interactions/interactions.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/interactions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/interactions",
+      "kind": "endpoint",
+      "title": "Create an interaction",
+      "summary": "Create an interaction through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/interactions",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/interactions\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/interactions/interactions.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/interactions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/DELETE /v1/organizations/:organizationId/interactions/:id",
+      "kind": "endpoint",
+      "title": "Delete an interaction",
+      "summary": "Delete an interaction through the CRM API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/interactions/:id",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/interactions/:id\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/interactions/interactions.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/interactions/:id"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/interactions/:id",
+      "kind": "endpoint",
+      "title": "Retrieve an interaction",
+      "summary": "Retrieve an interaction through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/interactions/:id",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/interactions/:id\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/interactions/interactions.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/interactions/:id"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/PATCH /v1/organizations/:organizationId/interactions/:id",
+      "kind": "endpoint",
+      "title": "Update an interaction",
+      "summary": "Update an interaction through the CRM API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/interactions/:id",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/interactions/:id\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/interactions/interactions.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/interactions/:id"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/interactions/:id/follow-ups",
+      "kind": "endpoint",
+      "title": "List follow ups",
+      "summary": "List follow ups through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/interactions/:id/follow-ups",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/interactions/:id/follow-ups\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/interactions/interactions.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/interactions/:id/follow-ups"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/organizations/:organizationId/interactions/:id/follow-ups",
+      "kind": "endpoint",
+      "title": "Create a follow up",
+      "summary": "Create a follow up through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/interactions/:id/follow-ups",
+        "auth": "A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage",
+          "crm.service.use"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/interactions/:id/follow-ups\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`, or a `crm.service.use` token from an allowed first-party service app.\n\nPermissions: `crm.platform.manage`, `crm.service.use`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `id` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/interactions/interactions.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/interactions/:id/follow-ups"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/organizations/:organizationId/interactions/due-follow-ups",
+      "kind": "endpoint",
+      "title": "List due follow ups",
+      "summary": "List due follow ups through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/interactions/due-follow-ups",
+        "auth": "A scoped service token with `crm.platform.manage`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/interactions/due-follow-ups\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`.\n\nPermissions: `crm.platform.manage`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/interactions/interactions.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/interactions/due-follow-ups"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "batchId": "docs-bill-sdk-mileagerates",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/mileageRates",
+      "kind": "sdk-resource",
+      "title": "Mileage rates",
+      "summary": "The mileageRates resource of the 876 Billing SDK, with 4 methods.",
+      "fields": {
+        "name": "mileageRates",
+        "package": "@876/billing",
+        "methods": [
+          "mileageRates.list",
+          "mileageRates.create",
+          "mileageRates.update",
+          "mileageRates.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`mileageRates` is a resource of `@876/billing`. Call its methods on the client as `client.mileageRates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `mileageRates.list`\n- `mileageRates.create`\n- `mileageRates.update`\n- `mileageRates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "mileageRates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/mileageRates.list",
+      "kind": "sdk-method",
+      "title": "List mileage rates",
+      "summary": "List mileage rates with mileageRates.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "mileageRates",
+        "qualifiedName": "mileageRates.list",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mileageRates.list(options?: RequestOptions | undefined): Promise<Result<List<MileageRate>>>",
+        "returns": {
+          "type": "Result<List<MileageRate>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmileageRates.list(options?: RequestOptions | undefined): Promise<Result<List<MileageRate>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<MileageRate>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/mileageRates.create",
+      "kind": "sdk-method",
+      "title": "Create a mileage rate",
+      "summary": "Create a mileage rate with mileageRates.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "mileageRates",
+        "qualifiedName": "mileageRates.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "MileageRateCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mileageRates.create(params: MileageRateCreateParams, options?: RequestOptions | undefined): Promise<Result<MileageRate>>",
+        "returns": {
+          "type": "Result<MileageRate>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmileageRates.create(params: MileageRateCreateParams, options?: RequestOptions | undefined): Promise<Result<MileageRate>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `MileageRateCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<MileageRate>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/mileageRates.update",
+      "kind": "sdk-method",
+      "title": "Update a mileage rate",
+      "summary": "Update a mileage rate with mileageRates.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "mileageRates",
+        "qualifiedName": "mileageRates.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Partial<Pick<MileageRate, \"currency\" | \"rate\" | \"effectiveFrom\" | \"effectiveTo\" | \"isActive\">>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mileageRates.update(id: string, params: Partial<Pick<MileageRate, \"currency\" | \"rate\" | \"effectiveFrom\" | \"effectiveTo\" | \"isActive\">>, options?: RequestOptions | undefined): Promise<Result<MileageRate>>",
+        "returns": {
+          "type": "Result<MileageRate>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmileageRates.update(id: string, params: Partial<Pick<MileageRate, \"currency\" | \"rate\" | \"effectiveFrom\" | \"effectiveTo\" | \"isActive\">>, options?: RequestOptions | undefined): Promise<Result<MileageRate>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `Partial<Pick<MileageRate, \"currency\" \\| \"rate\" \\| \"effectiveFrom\" \\| \"effectiveTo\" \\| \"isActive\">>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<MileageRate>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/mileageRates.delete",
+      "kind": "sdk-method",
+      "title": "Delete a mileage rate",
+      "summary": "Delete a mileage rate with mileageRates.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "mileageRates",
+        "qualifiedName": "mileageRates.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "mileageRates.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedMileageResource>>",
+        "returns": {
+          "type": "Result<DeletedMileageResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmileageRates.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedMileageResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedMileageResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/mileage.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

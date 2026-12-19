@@ -19,7 +19,9 @@ const mocks = vi.hoisted(() => ({
     listDraftsForRun: vi.fn(),
     updateBindingFingerprint: vi.fn(),
     reconcileUnitPages: vi.fn(),
+    markPageSectionsStale: vi.fn(),
   },
+  entities: { outdatedDrafts: vi.fn(async () => new Set<string>()) },
   revisions: { publishRevision: vi.fn() },
   obligations: { listRunObligations: vi.fn() },
   context: { listPagesByEntityIds: vi.fn() },
@@ -33,6 +35,7 @@ vi.mock('../../tenants/index.js', () => mocks.tenants)
 vi.mock('../../projects/index.js', () => mocks.projects)
 vi.mock('../../software/index.js', () => mocks.software)
 vi.mock('../docs.merge.repository.js', () => mocks.merge)
+vi.mock('../docs.requirements.entities.js', () => mocks.entities)
 vi.mock('../docs.revisions.repository.js', () => mocks.revisions)
 vi.mock('../docs.context.repository.js', () => mocks.context)
 vi.mock('../docs.generators.js', () => mocks.generators)
@@ -152,7 +155,9 @@ describe('reconcilePostMerge', () => {
     vi.stubEnv('COMMIT_REF', 'merge')
     vi.stubEnv('VERCEL_GIT_COMMIT_SHA', '')
     const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
-      repositoryId: 'repo_1', changedPaths: [], defaultBranch: true,
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
     })
     expect(result.error).toBeNull()
     expect(mocks.generators.refreshGeneratedSections).toHaveBeenCalled()
@@ -281,6 +286,79 @@ describe('reconcilePostMerge', () => {
     expect(mocks.revisions.publishRevision).not.toHaveBeenCalled()
     expect(result.data?.promotedRevisions).toEqual([])
   })
+  it('promotes a Run draft written by a propose-only worker after merge', async () => {
+    // The shape a draft-only docs.write leaves behind (D09): state draft,
+    // runId set from the worker's execution, not awaiting approval.
+    mocks.merge.listDraftsForRun.mockResolvedValue([
+      {
+        id: 'drv_worker',
+        pageId: 'dpg_worker',
+        state: 'draft',
+        runId: 'run_1',
+        executionId: 'exec_impl',
+        awaitingApproval: false,
+        sections: [{ key: 'overview', sectionId: null, version: 1 }],
+        page: { id: 'dpg_worker', entityId: null, sections: [] },
+      },
+    ])
+    mocks.revisions.publishRevision.mockResolvedValue({
+      revision: { id: 'drv_worker' },
+      sections: [],
+    })
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.merge.listDraftsForRun).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      'run_1'
+    )
+    expect(mocks.revisions.publishRevision).toHaveBeenCalledWith(
+      'ten_1',
+      'prj_1',
+      'dpg_worker',
+      'drv_worker',
+      expect.objectContaining({ mergeRevision: 'merge' })
+    )
+    expect(result.data?.promotedRevisions).toEqual(['drv_worker'])
+  })
+  it('marks a draft outdated instead of promoting it when its contract changed before the merge', async () => {
+    mocks.merge.listDraftsForRun.mockResolvedValue([
+      {
+        id: 'drv_old',
+        pageId: 'dpg_method',
+        state: 'draft',
+        runId: 'run_1',
+        awaitingApproval: false,
+        createdAt: 100n,
+        sections: [],
+        page: {
+          id: 'dpg_method',
+          entityId: null,
+          unitKey: 'sdk-method:packages/sdk/issues.create',
+          sections: [],
+        },
+      },
+    ])
+    mocks.entities.outdatedDrafts.mockResolvedValueOnce(new Set(['drv_old']))
+    const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT, {
+      repositoryId: 'repo_1',
+      changedPaths: [],
+      defaultBranch: true,
+    })
+    expect(result.error).toBeNull()
+    expect(mocks.revisions.publishRevision).not.toHaveBeenCalled()
+    expect(mocks.merge.markPageSectionsStale).toHaveBeenCalledWith(
+      'ten_1',
+      'dpg_method'
+    )
+    expect(result.data?.outdatedDrafts).toEqual(['drv_old'])
+    expect(result.data?.promotedRevisions).toEqual([])
+  })
+
   it('rejects a caller-only merge assertion without provider observation', async () => {
     const result = await merge.reconcilePostMerge('org_1', 'demo', INPUT)
     expect(result.error?.code).toBe('projects/invalid-request')

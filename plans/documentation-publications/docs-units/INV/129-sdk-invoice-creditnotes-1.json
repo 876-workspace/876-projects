@@ -1,0 +1,356 @@
+{
+  "batchId": "docs-inv-sdk-invoice-creditnotes-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/creditNotes",
+      "kind": "sdk-resource",
+      "title": "Credit notes",
+      "summary": "The creditNotes resource of the 876 Invoice SDK, with 11 methods.",
+      "fields": {
+        "name": "creditNotes",
+        "package": "@876/invoice",
+        "methods": [
+          "creditNotes.list",
+          "creditNotes.counts",
+          "creditNotes.viewFields",
+          "creditNotes.exportCsv",
+          "creditNotes.retrieve",
+          "creditNotes.create",
+          "creditNotes.update",
+          "creditNotes.delete",
+          "creditNotes.apply",
+          "creditNotes.issue",
+          "creditNotes.void"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`creditNotes` is a resource of `@876/invoice`. Call its methods on the client as `client.creditNotes.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `creditNotes.list`\n- `creditNotes.counts`\n- `creditNotes.viewFields`\n- `creditNotes.exportCsv`\n- `creditNotes.retrieve`\n- `creditNotes.create`\n- `creditNotes.update`\n- `creditNotes.delete`\n- `creditNotes.apply`\n- `creditNotes.issue`\n- `creditNotes.void`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "creditNotes"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/creditNotes.list",
+      "kind": "sdk-method",
+      "title": "List credit notes",
+      "summary": "List credit notes with creditNotes.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.list",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "Omit<CreditNoteListParams, \"status\">",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "creditNotes.list(__0?: Omit<CreditNoteListParams, \"status\">): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.list(__0?: Omit<CreditNoteListParams, \"status\">): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `Omit<CreditNoteListParams, \"status\">` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/credit-notes.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/creditNotes.counts",
+      "kind": "sdk-method",
+      "title": "Counts credit notes",
+      "summary": "Counts credit notes with creditNotes.counts in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ResourceViewCountsParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "creditNotes.counts(params?: ResourceViewCountsParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.counts(params?: ResourceViewCountsParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ResourceViewCountsParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/credit-notes.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/creditNotes.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with creditNotes.viewFields in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.viewFields",
+        "parameters": [],
+        "signature": "creditNotes.viewFields(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.viewFields(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/credit-notes.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/creditNotes.exportCsv",
+      "kind": "sdk-method",
+      "title": "Export CSV",
+      "summary": "Export CSV with creditNotes.exportCsv in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.exportCsv",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "creditNotes.exportCsv(__0?: any): Promise<ClientApiResult<Response>>",
+        "returns": {
+          "type": "ClientApiResult<Response>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.exportCsv(__0?: any): Promise<ClientApiResult<Response>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `any` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<Response>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/credit-notes.ts",
+          "symbol": "exportCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/creditNotes.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a credit note",
+      "summary": "Retrieve a credit note with creditNotes.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.retrieve",
+        "parameters": [
+          {
+            "name": "creditNoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "creditNotes.retrieve(creditNoteId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.retrieve(creditNoteId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `creditNoteId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/credit-notes.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/creditNotes.create",
+      "kind": "sdk-method",
+      "title": "Create a credit note",
+      "summary": "Create a credit note with creditNotes.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CreditNoteCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "creditNotes.create(params: CreditNoteCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.create(params: CreditNoteCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CreditNoteCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/credit-notes.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/creditNotes.update",
+      "kind": "sdk-method",
+      "title": "Update a credit note",
+      "summary": "Update a credit note with creditNotes.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "creditNotes",
+        "qualifiedName": "creditNotes.update",
+        "parameters": [
+          {
+            "name": "creditNoteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CreditNoteUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "creditNotes.update(creditNoteId: string, params: CreditNoteUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncreditNotes.update(creditNoteId: string, params: CreditNoteUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `creditNoteId` | `string` | Yes |  |\n| `params` | `CreditNoteUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/credit-notes.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

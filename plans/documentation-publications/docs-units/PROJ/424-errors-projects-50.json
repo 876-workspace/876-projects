@@ -1,0 +1,313 @@
+{
+  "batchId": "docs-proj-errors-projects-50",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/public-sharing-teams-invalid",
+      "kind": "error",
+      "title": "Public sharing teams invalid",
+      "summary": "Choose active Teams in the current workspace.",
+      "fields": {
+        "code": "projects/public-sharing-teams-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "PUT /v1/tenants/:organizationId/public-sharing"
+        ],
+        "status": 422,
+        "meaning": "Choose active Teams in the current workspace.",
+        "retryable": false,
+        "causes": [
+          "Returned by PUT /v1/tenants/:organizationId/public-sharing."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/public-sharing-teams-invalid` · HTTP 422\n\nChoose active Teams in the current workspace."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PUT /v1/tenants/:organizationId/public-sharing`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/public-sharing-teams-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/rate-limited",
+      "kind": "error",
+      "title": "Rate limited",
+      "summary": "Too many requests. Please slow down and try again.",
+      "fields": {
+        "code": "projects/rate-limited",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "Too many requests. Please slow down and try again.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/rate-limited` · HTTP 429\n\nToo many requests. Please slow down and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/rate-limited"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/rate-not-found",
+      "kind": "error",
+      "title": "Rate not found",
+      "summary": "The rate could not be found.",
+      "fields": {
+        "code": "projects/rate-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/projects/:projectId/rates/:rateId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/rates/:rateId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/rates/:rateId"
+        ],
+        "status": 404,
+        "meaning": "The rate could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/projects/:projectId/rates/:rateId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/rates/:rateId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/rates/:rateId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/rate-not-found` · HTTP 404\n\nThe rate could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/projects/:projectId/rates/:rateId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/rates/:rateId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/rates/:rateId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/rate-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/reconcile-scope-required",
+      "kind": "error",
+      "title": "Reconcile scope required",
+      "summary": "Reconciliation needs a scope: runId or a non-empty executionIds list.",
+      "fields": {
+        "code": "projects/reconcile-scope-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Reconciliation needs a scope: runId or a non-empty executionIds list.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/reconcile-scope-required` · HTTP 422\n\nReconciliation needs a scope: runId or a non-empty executionIds list."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/reconcile-scope-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/reconciliation-pending",
+      "kind": "error",
+      "title": "Reconciliation pending",
+      "summary": "Reconciliation remains pending in the durable server queue; retry is scheduled.",
+      "fields": {
+        "code": "projects/reconciliation-pending",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/reconciliation/drain",
+          "POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile"
+        ],
+        "status": 503,
+        "meaning": "Reconciliation remains pending in the durable server queue; retry is scheduled.",
+        "retryable": true,
+        "causes": [
+          "Returned by GET /internal/reconciliation/drain.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/reconciliation-pending` · HTTP 503\n\nReconciliation remains pending in the durable server queue; retry is scheduled."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/reconciliation/drain`\n- `POST /v1/organizations/:organizationId/projects/:projectId/software-entities/reconcile`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/reconciliation-pending"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/record-attachment-not-found",
+      "kind": "error",
+      "title": "Record attachment not found",
+      "summary": "The record attachment could not be found.",
+      "fields": {
+        "code": "projects/record-attachment-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/record-attachments/:fileId/content"
+        ],
+        "status": 404,
+        "meaning": "The record attachment could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/record-attachments/:fileId/content."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/record-attachment-not-found` · HTTP 404\n\nThe record attachment could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/record-attachments/:fileId/content`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/record-attachment-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/record-attachment-not-ready",
+      "kind": "error",
+      "title": "Record attachment not ready",
+      "summary": "The attachment is still processing. Retry once it is ready.",
+      "fields": {
+        "code": "projects/record-attachment-not-ready",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/record-attachments/:fileId/content"
+        ],
+        "status": 409,
+        "meaning": "The attachment is still processing. Retry once it is ready.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/record-attachments/:fileId/content."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/record-attachment-not-ready` · HTTP 409\n\nThe attachment is still processing. Retry once it is ready."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/record-attachments/:fileId/content`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/record-attachment-not-ready"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/record-attachment-too-large",
+      "kind": "error",
+      "title": "Record attachment too large",
+      "summary": "The attachment exceeds the retrievable size limit.",
+      "fields": {
+        "code": "projects/record-attachment-too-large",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/record-attachments/:fileId/content"
+        ],
+        "status": 413,
+        "meaning": "The attachment exceeds the retrievable size limit.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/record-attachments/:fileId/content."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/record-attachment-too-large` · HTTP 413\n\nThe attachment exceeds the retrievable size limit."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/record-attachments/:fileId/content`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/record-attachment-too-large"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

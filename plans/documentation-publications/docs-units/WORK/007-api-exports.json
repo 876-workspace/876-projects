@@ -1,0 +1,49 @@
+{
+  "batchId": "docs-work-api-exports",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/exports",
+      "kind": "endpoint",
+      "title": "Create an export",
+      "summary": "Create an export through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/exports",
+        "auth": "A credential with the `work.calendars.read` scope for the organization; a signed-in member also needs `calendars.view` or `tasks.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.calendars.read",
+          "calendars.view",
+          "tasks.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/exports\n```\n\nWho can call it: A credential with the `work.calendars.read` scope for the organization; a signed-in member also needs `calendars.view` or `tasks.view`.\n\nPermissions: `work.calendars.read`, `calendars.view`, `tasks.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/exports/exports.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/exports"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

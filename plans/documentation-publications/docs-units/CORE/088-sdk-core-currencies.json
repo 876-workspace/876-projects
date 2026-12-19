@@ -1,0 +1,70 @@
+{
+  "batchId": "docs-core-sdk-core-currencies",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/core/currencies",
+      "kind": "sdk-resource",
+      "title": "Currencies",
+      "summary": "The currencies resource of the 876 Core platform SDK, with 1 method.",
+      "fields": {
+        "name": "currencies",
+        "package": "@876/core",
+        "methods": [
+          "currencies.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`currencies` is a resource of `@876/core`. Call its methods on the client as `client.currencies.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `currencies.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "currencies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/core/currencies.list",
+      "kind": "sdk-method",
+      "title": "List currencies",
+      "summary": "List currencies with currencies.list in the 876 Core platform SDK.",
+      "fields": {
+        "resource": "currencies",
+        "qualifiedName": "currencies.list",
+        "parameters": [],
+        "signature": "currencies.list(): Promise<LookupResult<PlatformCurrency[]>>",
+        "returns": {
+          "type": "LookupResult<PlatformCurrency[]>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncurrencies.list(): Promise<LookupResult<PlatformCurrency[]>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `LookupResult<PlatformCurrency[]>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/platform/index.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

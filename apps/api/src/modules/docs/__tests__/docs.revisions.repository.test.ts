@@ -14,7 +14,7 @@ const { prisma, tx } = vi.hoisted(() => {
       createMany: vi.fn(),
     },
     docsPage: { updateMany: vi.fn(), findUniqueOrThrow: vi.fn() },
-    docsPublication: { create: vi.fn() },
+    docsPageRelease: { create: vi.fn() },
     docsSearchDocument: { deleteMany: vi.fn(), create: vi.fn() },
     docsSection: { findMany: vi.fn(), update: vi.fn(), create: vi.fn() },
   }
@@ -204,7 +204,7 @@ describe('publishRevision concurrency guard', () => {
     ).rejects.toThrow(
       'Published Docs pointer changed while holding the page lock'
     )
-    expect(tx.docsPublication.create).not.toHaveBeenCalled()
+    expect(tx.docsPageRelease.create).not.toHaveBeenCalled()
     expect(tx.docsSection.update).not.toHaveBeenCalled()
   })
 

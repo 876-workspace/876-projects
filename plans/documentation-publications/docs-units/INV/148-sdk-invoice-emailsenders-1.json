@@ -1,0 +1,353 @@
+{
+  "batchId": "docs-inv-sdk-invoice-emailsenders-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/emailSenders",
+      "kind": "sdk-resource",
+      "title": "Email senders",
+      "summary": "The emailSenders resource of the 876 Invoice SDK, with 8 methods.",
+      "fields": {
+        "name": "emailSenders",
+        "package": "@876/invoice",
+        "methods": [
+          "emailSenders.list",
+          "emailSenders.retrieve",
+          "emailSenders.create",
+          "emailSenders.delete",
+          "emailSenders.update",
+          "emailSenders.verifyReplyTo",
+          "emailSenders.updateSupportEmail",
+          "emailSenders.resendSupportEmailVerification"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`emailSenders` is a resource of `@876/invoice`. Call its methods on the client as `client.emailSenders.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `emailSenders.list`\n- `emailSenders.retrieve`\n- `emailSenders.create`\n- `emailSenders.delete`\n- `emailSenders.update`\n- `emailSenders.verifyReplyTo`\n- `emailSenders.updateSupportEmail`\n- `emailSenders.resendSupportEmailVerification`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "emailSenders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailSenders.list",
+      "kind": "sdk-method",
+      "title": "List email senders",
+      "summary": "List email senders with emailSenders.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailSenders",
+        "qualifiedName": "emailSenders.list",
+        "parameters": [],
+        "signature": "emailSenders.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailSenders.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-senders.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailSenders.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an email sender",
+      "summary": "Retrieve an email sender with emailSenders.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailSenders",
+        "qualifiedName": "emailSenders.retrieve",
+        "parameters": [
+          {
+            "name": "senderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailSenders.retrieve(senderId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailSenders.retrieve(senderId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-senders.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailSenders.create",
+      "kind": "sdk-method",
+      "title": "Create an email sender",
+      "summary": "Create an email sender with emailSenders.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailSenders",
+        "qualifiedName": "emailSenders.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CreateEmailSenderInput",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailSenders.create(params: CreateEmailSenderInput): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailSenders.create(params: CreateEmailSenderInput): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CreateEmailSenderInput` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-senders.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailSenders.delete",
+      "kind": "sdk-method",
+      "title": "Delete an email sender",
+      "summary": "Delete an email sender with emailSenders.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailSenders",
+        "qualifiedName": "emailSenders.delete",
+        "parameters": [
+          {
+            "name": "senderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailSenders.delete(senderId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailSenders.delete(senderId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-senders.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailSenders.update",
+      "kind": "sdk-method",
+      "title": "Update an email sender",
+      "summary": "Update an email sender with emailSenders.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailSenders",
+        "qualifiedName": "emailSenders.update",
+        "parameters": [
+          {
+            "name": "senderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "UpdateEmailSenderParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailSenders.update(senderId: string, params: UpdateEmailSenderParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailSenders.update(senderId: string, params: UpdateEmailSenderParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes |  |\n| `params` | `UpdateEmailSenderParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-senders.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailSenders.verifyReplyTo",
+      "kind": "sdk-method",
+      "title": "Verify reply to",
+      "summary": "Verify reply to with emailSenders.verifyReplyTo in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailSenders",
+        "qualifiedName": "emailSenders.verifyReplyTo",
+        "parameters": [
+          {
+            "name": "senderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailSenders.verifyReplyTo(senderId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailSenders.verifyReplyTo(senderId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `senderId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-senders.ts",
+          "symbol": "verifyReplyTo"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/emailSenders.updateSupportEmail",
+      "kind": "sdk-method",
+      "title": "Update support email",
+      "summary": "Update support email with emailSenders.updateSupportEmail in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "emailSenders",
+        "qualifiedName": "emailSenders.updateSupportEmail",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ supportEmail: string; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "emailSenders.updateSupportEmail(params: { supportEmail: string; }): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nemailSenders.updateSupportEmail(params: { supportEmail: string; }): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ supportEmail: string; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/email-senders.ts",
+          "symbol": "updateSupportEmail"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

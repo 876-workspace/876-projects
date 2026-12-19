@@ -1,0 +1,413 @@
+{
+  "batchId": "docs-bill-sdk-clientapprovals-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/clientApprovals",
+      "kind": "sdk-resource",
+      "title": "Client approvals",
+      "summary": "The clientApprovals resource of the 876 Billing SDK, with 9 methods.",
+      "fields": {
+        "name": "clientApprovals",
+        "package": "@876/billing",
+        "methods": [
+          "clientApprovals.list",
+          "clientApprovals.create",
+          "clientApprovals.retrieve",
+          "clientApprovals.update",
+          "clientApprovals.delete",
+          "clientApprovals.submit",
+          "clientApprovals.approve",
+          "clientApprovals.reject",
+          "clientApprovals.recall"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`clientApprovals` is a resource of `@876/billing`. Call its methods on the client as `client.clientApprovals.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `clientApprovals.list`\n- `clientApprovals.create`\n- `clientApprovals.retrieve`\n- `clientApprovals.update`\n- `clientApprovals.delete`\n- `clientApprovals.submit`\n- `clientApprovals.approve`\n- `clientApprovals.reject`\n- `clientApprovals.recall`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "clientApprovals"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/clientApprovals.list",
+      "kind": "sdk-method",
+      "title": "List client approvals",
+      "summary": "List client approvals with clientApprovals.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ClientApprovalListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.list(params?: ClientApprovalListParams, options?: RequestOptions | undefined): Promise<Result<List<ClientApproval>>>",
+        "returns": {
+          "type": "Result<List<ClientApproval>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.list(params?: ClientApprovalListParams, options?: RequestOptions | undefined): Promise<Result<List<ClientApproval>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ClientApprovalListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<ClientApproval>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/client-approvals.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/clientApprovals.create",
+      "kind": "sdk-method",
+      "title": "Create a client approval",
+      "summary": "Create a client approval with clientApprovals.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ClientApprovalCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.create(params: ClientApprovalCreateParams, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>",
+        "returns": {
+          "type": "Result<ClientApproval>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.create(params: ClientApprovalCreateParams, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ClientApprovalCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientApproval>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/client-approvals.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/clientApprovals.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a client approval",
+      "summary": "Retrieve a client approval with clientApprovals.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>",
+        "returns": {
+          "type": "Result<ClientApproval>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientApproval>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/client-approvals.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/clientApprovals.update",
+      "kind": "sdk-method",
+      "title": "Update a client approval",
+      "summary": "Update a client approval with clientApprovals.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ClientApprovalUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.update(id: string, params: ClientApprovalUpdateParams, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>",
+        "returns": {
+          "type": "Result<ClientApproval>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.update(id: string, params: ClientApprovalUpdateParams, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `ClientApprovalUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientApproval>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/client-approvals.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/clientApprovals.delete",
+      "kind": "sdk-method",
+      "title": "Delete a client approval",
+      "summary": "Delete a client approval with clientApprovals.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedClientApproval>>",
+        "returns": {
+          "type": "Result<DeletedClientApproval>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedClientApproval>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedClientApproval>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/client-approvals.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/clientApprovals.submit",
+      "kind": "sdk-method",
+      "title": "Submit client approvals",
+      "summary": "Submit client approvals with clientApprovals.submit in the 876 Billing SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.submit",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.submit(id: string, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>",
+        "returns": {
+          "type": "Result<ClientApproval>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.submit(id: string, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientApproval>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/client-approvals.ts",
+          "symbol": "submit"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/clientApprovals.approve",
+      "kind": "sdk-method",
+      "title": "Approve client approvals",
+      "summary": "Approve client approvals with clientApprovals.approve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "clientApprovals",
+        "qualifiedName": "clientApprovals.approve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ClientApprovalDecideParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "clientApprovals.approve(id: string, params?: ClientApprovalDecideParams, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>",
+        "returns": {
+          "type": "Result<ClientApproval>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nclientApprovals.approve(id: string, params?: ClientApprovalDecideParams, options?: RequestOptions | undefined): Promise<Result<ClientApproval>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `ClientApprovalDecideParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ClientApproval>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/client-approvals.ts",
+          "symbol": "approve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

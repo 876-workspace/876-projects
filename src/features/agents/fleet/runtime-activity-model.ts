@@ -12,6 +12,7 @@ export const SOURCE_LABELS: Record<AgentSessionRuntime['source'], string> = {
   hook: 'Hooks',
   process: 'Process',
   t3: 'T3',
+  rex: 'Rex',
   none: 'None',
 }
 

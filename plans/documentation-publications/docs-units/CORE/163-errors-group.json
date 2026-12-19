@@ -1,0 +1,160 @@
+{
+  "batchId": "docs-core-errors-group",
+  "units": [
+    {
+      "unitKey": "error:apps/api/group/app-not-entitled",
+      "kind": "error",
+      "title": "App not entitled",
+      "summary": "This organization is not entitled to use the app.",
+      "fields": {
+        "code": "group/app-not-entitled",
+        "namespace": "group",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This organization is not entitled to use the app.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`group/app-not-entitled` · HTTP 403\n\nThis organization is not entitled to use the app."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/groups.ts",
+          "symbol": "group/app-not-entitled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/group/duplicate-name",
+      "kind": "error",
+      "title": "Duplicate name",
+      "summary": "A group with this name already exists in the organization.",
+      "fields": {
+        "code": "group/duplicate-name",
+        "namespace": "group",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A group with this name already exists in the organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`group/duplicate-name` · HTTP 409\n\nA group with this name already exists in the organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/groups.ts",
+          "symbol": "group/duplicate-name"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/group/member-not-in-organization",
+      "kind": "error",
+      "title": "Member not in organization",
+      "summary": "The member does not belong to this organization.",
+      "fields": {
+        "code": "group/member-not-in-organization",
+        "namespace": "group",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The member does not belong to this organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`group/member-not-in-organization` · HTTP 422\n\nThe member does not belong to this organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/groups.ts",
+          "symbol": "group/member-not-in-organization"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/group/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Group not found.",
+      "fields": {
+        "code": "group/not-found",
+        "namespace": "group",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Group not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`group/not-found` · HTTP 404\n\nGroup not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/groups.ts",
+          "symbol": "group/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/group/role-not-in-app",
+      "kind": "error",
+      "title": "Role not in app",
+      "summary": "The role does not belong to this app in this organization.",
+      "fields": {
+        "code": "group/role-not-in-app",
+        "namespace": "group",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The role does not belong to this app in this organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`group/role-not-in-app` · HTTP 422\n\nThe role does not belong to this app in this organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/groups.ts",
+          "symbol": "group/role-not-in-app"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

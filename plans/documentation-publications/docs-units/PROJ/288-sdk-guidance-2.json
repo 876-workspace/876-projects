@@ -1,0 +1,314 @@
+{
+  "batchId": "docs-proj-sdk-guidance-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/guidance.assignProjects",
+      "kind": "sdk-method",
+      "title": "Assign projects",
+      "summary": "Assign projects with guidance.assignProjects in the 876 Projects SDK.",
+      "fields": {
+        "resource": "guidance",
+        "qualifiedName": "guidance.assignProjects",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "guidanceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectIds",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "guidance.assignProjects(org: string, guidanceId: string, projectIds: string[], options?: RequestOptions): Promise<Result<{ drift: boolean; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; } | null; }>>",
+        "returns": {
+          "type": "Result<{ drift: boolean; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; } | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nguidance.assignProjects(org: string, guidanceId: string, projectIds: string[], options?: RequestOptions): Promise<Result<{ drift: boolean; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; } | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `guidanceId` | `string` | Yes |  |\n| `projectIds` | `string[]` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ drift: boolean; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; } | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/guidance.ts",
+          "symbol": "assignProjects"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/guidance.assignRepositories",
+      "kind": "sdk-method",
+      "title": "Assign repositories",
+      "summary": "Assign repositories with guidance.assignRepositories in the 876 Projects SDK.",
+      "fields": {
+        "resource": "guidance",
+        "qualifiedName": "guidance.assignRepositories",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "guidanceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "repositoryIds",
+            "type": "string[]",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "guidance.assignRepositories(org: string, guidanceId: string, repositoryIds: string[], options?: RequestOptions): Promise<Result<{ drift: boolean; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; } | null; }>>",
+        "returns": {
+          "type": "Result<{ drift: boolean; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; } | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nguidance.assignRepositories(org: string, guidanceId: string, repositoryIds: string[], options?: RequestOptions): Promise<Result<{ drift: boolean; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; } | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `guidanceId` | `string` | Yes |  |\n| `repositoryIds` | `string[]` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ drift: boolean; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; } | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/guidance.ts",
+          "symbol": "assignRepositories"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/guidance.forRepository",
+      "kind": "sdk-method",
+      "title": "For repository",
+      "summary": "For repository with guidance.forRepository in the 876 Projects SDK.",
+      "fields": {
+        "resource": "guidance",
+        "qualifiedName": "guidance.forRepository",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ repository: string; channel?: \"stable\" | \"canary\" | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "guidance.forRepository(org: string, input: { repository: string; channel?: \"stable\" | \"canary\" | undefined; }, options?: RequestOptions): Promise<Result<{ organizationId: string; repositoryId: string | null; channel: \"stable\" | \"canary\"; files: { guidanceId: string; slug: string; kind: \"skill\" | \"rule\"; scopeType: \"team\" | \"organization\"; scopeId: string | null; channel: \"stable\" | \"canary\"; revisionId: string; revision: number; targetPath: string; body: string; sha256: string; applicability: { workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; }[]; }>>",
+        "returns": {
+          "type": "Result<{ organizationId: string; repositoryId: string | null; channel: \"stable\" | \"canary\"; files: { guidanceId: string; slug: string; kind: \"skill\" | \"rule\"; scopeType: \"team\" | \"organization\"; scopeId: string | null; channel: \"stable\" | \"canary\"; revisionId: string; revision: number; targetPath: string; body: string; sha256: string; applicability: { workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nguidance.forRepository(org: string, input: { repository: string; channel?: \"stable\" | \"canary\" | undefined; }, options?: RequestOptions): Promise<Result<{ organizationId: string; repositoryId: string | null; channel: \"stable\" | \"canary\"; files: { guidanceId: string; slug: string; kind: \"skill\" | \"rule\"; scopeType: \"team\" | \"organization\"; scopeId: string | null; channel: \"stable\" | \"canary\"; revisionId: string; revision: number; targetPath: string; body: string; sha256: string; applicability: { workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `input` | `{ repository: string; channel?: \"stable\" \\| \"canary\" \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ organizationId: string; repositoryId: string | null; channel: \"stable\" | \"canary\"; files: { guidanceId: string; slug: string; kind: \"skill\" | \"rule\"; scopeType: \"team\" | \"organization\"; scopeId: string | null; channel: \"stable\" | \"canary\"; revisionId: string; revision: number; targetPath: string; body: string; sha256: string; applicability: { workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/guidance.ts",
+          "symbol": "forRepository"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/guidance.proposeUpstream",
+      "kind": "sdk-method",
+      "title": "Propose upstream",
+      "summary": "Propose upstream with guidance.proposeUpstream in the 876 Projects SDK.",
+      "fields": {
+        "resource": "guidance",
+        "qualifiedName": "guidance.proposeUpstream",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "guidanceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ body: string; repository?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "guidance.proposeUpstream(org: string, guidanceId: string, input: { body: string; repository?: string | undefined; }, options?: RequestOptions): Promise<Result<{ artifact: { [x: string]: unknown; slug: string; name: string; description: string; kind: \"skill\" | \"template\" | \"guide\" | \"reference\" | \"core\" | \"rule\" | \"harness-guide\" | \"model-guide\" | \"preference\" | \"troubleshooting\"; ownerType: \"system\" | \"organization\"; ownerId: string | null; scopeType: \"project\" | \"system\" | \"team\" | \"organization\"; scopeId: string | null; organizationId: string | null; locked: boolean; sourceMode: \"projects\" | \"repository\" | \"mirrored\"; sourceRepositoryId: string | null; sourcePath: string | null; sourceRevision: string | null; sourceChecksum: string | null; sourceSyncedAt: number | null; protected: boolean; id: string; scopeKey: string; status: \"draft\" | \"retired\" | \"published\"; managedBy: \"seed\" | \"console\"; stableRevisionId: string | null; canaryRevisionId: string | null; createdAt: number; updatedAt: number; }; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; }; }>>",
+        "returns": {
+          "type": "Result<{ artifact: { [x: string]: unknown; slug: string; name: string; description: string; kind: \"skill\" | \"template\" | \"guide\" | \"reference\" | \"core\" | \"rule\" | \"harness-guide\" | \"model-guide\" | \"preference\" | \"troubleshooting\"; ownerType: \"system\" | \"organization\"; ownerId: string | null; scopeType: \"project\" | \"system\" | \"team\" | \"organization\"; scopeId: string | null; organizationId: string | null; locked: boolean; sourceMode: \"projects\" | \"repository\" | \"mirrored\"; sourceRepositoryId: string | null; sourcePath: string | null; sourceRevision: string | null; sourceChecksum: string | null; sourceSyncedAt: number | null; protected: boolean; id: string; scopeKey: string; status: \"draft\" | \"retired\" | \"published\"; managedBy: \"seed\" | \"console\"; stableRevisionId: string | null; canaryRevisionId: string | null; createdAt: number; updatedAt: number; }; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; }; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nguidance.proposeUpstream(org: string, guidanceId: string, input: { body: string; repository?: string | undefined; }, options?: RequestOptions): Promise<Result<{ artifact: { [x: string]: unknown; slug: string; name: string; description: string; kind: \"skill\" | \"template\" | \"guide\" | \"reference\" | \"core\" | \"rule\" | \"harness-guide\" | \"model-guide\" | \"preference\" | \"troubleshooting\"; ownerType: \"system\" | \"organization\"; ownerId: string | null; scopeType: \"project\" | \"system\" | \"team\" | \"organization\"; scopeId: string | null; organizationId: string | null; locked: boolean; sourceMode: \"projects\" | \"repository\" | \"mirrored\"; sourceRepositoryId: string | null; sourcePath: string | null; sourceRevision: string | null; sourceChecksum: string | null; sourceSyncedAt: number | null; protected: boolean; id: string; scopeKey: string; status: \"draft\" | \"retired\" | \"published\"; managedBy: \"seed\" | \"console\"; stableRevisionId: string | null; canaryRevisionId: string | null; createdAt: number; updatedAt: number; }; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `guidanceId` | `string` | Yes |  |\n| `input` | `{ body: string; repository?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ artifact: { [x: string]: unknown; slug: string; name: string; description: string; kind: \"skill\" | \"template\" | \"guide\" | \"reference\" | \"core\" | \"rule\" | \"harness-guide\" | \"model-guide\" | \"preference\" | \"troubleshooting\"; ownerType: \"system\" | \"organization\"; ownerId: string | null; scopeType: \"project\" | \"system\" | \"team\" | \"organization\"; scopeId: string | null; organizationId: string | null; locked: boolean; sourceMode: \"projects\" | \"repository\" | \"mirrored\"; sourceRepositoryId: string | null; sourcePath: string | null; sourceRevision: string | null; sourceChecksum: string | null; sourceSyncedAt: number | null; protected: boolean; id: string; scopeKey: string; status: \"draft\" | \"retired\" | \"published\"; managedBy: \"seed\" | \"console\"; stableRevisionId: string | null; canaryRevisionId: string | null; createdAt: number; updatedAt: number; }; revision: { [x: string]: unknown; bodyMarkdown: string; enforcement: \"optional\" | \"mandatory\" | \"recommended\"; changeSummary: string; applicability: { [x: string]: unknown; workIntents: string[]; roles: string[]; executionPatterns: string[]; harnesses: string[]; modelDevelopers: string[]; modelFamilies: string[]; models: string[]; recoveryOnly: boolean; paths: string[]; tools: string[]; errorCodes: string[]; projects: string[]; repositories: string[]; }; card: { [x: string]: unknown; summary: string; rules: string[]; }; id: string; guidanceId: string; revision: number; checksum: string; source: \"seed\" | \"console\" | \"api\"; createdByUserId: string | null; createdAt: number; stats?: { lines: number; bytes: number; tokensEstimate: number; } | undefined; }; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/guidance.ts",
+          "symbol": "proposeUpstream"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/guidance.recordStandardsCheck",
+      "kind": "sdk-method",
+      "title": "Record standards check",
+      "summary": "Record standards check with guidance.recordStandardsCheck in the 876 Projects SDK.",
+      "fields": {
+        "resource": "guidance",
+        "qualifiedName": "guidance.recordStandardsCheck",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "repositoryId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ result: \"clean\" | \"findings\"; findings: { kind: \"unknown\" | \"missing\" | \"edited\" | \"behind\" | \"broken\"; path: string; slug?: string | null | undefined; revision?: number | null | undefined; latestRevision?: number | null | undefined; target?: string | null | undefined; message?: string | undefined; }[]; lock?: { organization: string; generatedAt: string; files: { path: string; slug: string; revision: number; sha256: string; channel?: \"stable\" | \"canary\" | undefined; }[]; } | null | undefined; summary?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "guidance.recordStandardsCheck(org: string, repositoryId: string, input: { result: \"clean\" | \"findings\"; findings: { kind: \"unknown\" | \"missing\" | \"edited\" | \"behind\" | \"broken\"; path: string; slug?: string | null | undefined; revision?: number | null | undefined; latestRevision?: number | null | undefined; target?: string | null | undefined; message?: string | undefined; }[]; lock?: { organization: string; generatedAt: string; files: { path: string; slug: string; revision: number; sha256: string; channel?: \"stable\" | \"canary\" | undefined; }[]; } | null | undefined; summary?: string | undefined; }, options?: RequestOptions): Promise<Result<{ id: string; repositoryId: string; result: \"clean\" | \"findings\"; status: \"failed\" | \"passed\"; findingCount: number; verifiedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ id: string; repositoryId: string; result: \"clean\" | \"findings\"; status: \"failed\" | \"passed\"; findingCount: number; verifiedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nguidance.recordStandardsCheck(org: string, repositoryId: string, input: { result: \"clean\" | \"findings\"; findings: { kind: \"unknown\" | \"missing\" | \"edited\" | \"behind\" | \"broken\"; path: string; slug?: string | null | undefined; revision?: number | null | undefined; latestRevision?: number | null | undefined; target?: string | null | undefined; message?: string | undefined; }[]; lock?: { organization: string; generatedAt: string; files: { path: string; slug: string; revision: number; sha256: string; channel?: \"stable\" | \"canary\" | undefined; }[]; } | null | undefined; summary?: string | undefined; }, options?: RequestOptions): Promise<Result<{ id: string; repositoryId: string; result: \"clean\" | \"findings\"; status: \"failed\" | \"passed\"; findingCount: number; verifiedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `repositoryId` | `string` | Yes |  |\n| `input` | `{ result: \"clean\" \\| \"findings\"; findings: { kind: \"unknown\" \\| \"missing\" \\| \"edited\" \\| \"behind\" \\| \"broken\"; path: string; slug?: string \\| null \\| undefined; revision?: number \\| null \\| undefined; latestRevision?: number \\| null \\| undefined; target?: string \\| null \\| undefined; message?: string \\| undefined; }[]; lock?: { organization: string; generatedAt: string; files: { path: string; slug: string; revision: number; sha256: string; channel?: \"stable\" \\| \"canary\" \\| undefined; }[]; } \\| null \\| undefined; summary?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; repositoryId: string; result: \"clean\" | \"findings\"; status: \"failed\" | \"passed\"; findingCount: number; verifiedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/guidance.ts",
+          "symbol": "recordStandardsCheck"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

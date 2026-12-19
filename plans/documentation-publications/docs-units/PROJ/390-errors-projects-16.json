@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-proj-errors-projects-16",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/customers-link-not-found",
+      "kind": "error",
+      "title": "Customers link not found",
+      "summary": "The customer project link could not be found.",
+      "fields": {
+        "code": "projects/customers-link-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The customer project link could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-link-not-found` · HTTP 404\n\nThe customer project link could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-link-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-mailer-unavailable",
+      "kind": "error",
+      "title": "Customers mailer unavailable",
+      "summary": "The sign-in link could not be sent.",
+      "fields": {
+        "code": "projects/customers-mailer-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "The sign-in link could not be sent.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-mailer-unavailable` · HTTP 503\n\nThe sign-in link could not be sent."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-mailer-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-not-found",
+      "kind": "error",
+      "title": "Customers not found",
+      "summary": "The requested Customers resource could not be found.",
+      "fields": {
+        "code": "projects/customers-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The requested Customers resource could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-not-found` · HTTP 404\n\nThe requested Customers resource could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-pending-requests",
+      "kind": "error",
+      "title": "Customers pending requests",
+      "summary": "An engagement cannot be closed while it has open requests with pending disposition.",
+      "fields": {
+        "code": "projects/customers-pending-requests",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "An engagement cannot be closed while it has open requests with pending disposition.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-pending-requests` · HTTP 422\n\nAn engagement cannot be closed while it has open requests with pending disposition."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-pending-requests"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-portal-forbidden",
+      "kind": "error",
+      "title": "Customers portal forbidden",
+      "summary": "This contact is not allowed to do that.",
+      "fields": {
+        "code": "projects/customers-portal-forbidden",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This contact is not allowed to do that.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-portal-forbidden` · HTTP 403\n\nThis contact is not allowed to do that."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-portal-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-portal-link-invalid",
+      "kind": "error",
+      "title": "Customers portal link invalid",
+      "summary": "This sign-in link is invalid, expired or already used.",
+      "fields": {
+        "code": "projects/customers-portal-link-invalid",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 410,
+        "meaning": "This sign-in link is invalid, expired or already used.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-portal-link-invalid` · HTTP 410\n\nThis sign-in link is invalid, expired or already used."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-portal-link-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-portal-link-rate-limited",
+      "kind": "error",
+      "title": "Customers portal link rate limited",
+      "summary": "Too many sign-in links were requested. Try again later.",
+      "fields": {
+        "code": "projects/customers-portal-link-rate-limited",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "Too many sign-in links were requested. Try again later.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-portal-link-rate-limited` · HTTP 429\n\nToo many sign-in links were requested. Try again later."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-portal-link-rate-limited"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-portal-session-required",
+      "kind": "error",
+      "title": "Customers portal session required",
+      "summary": "A valid portal session is required.",
+      "fields": {
+        "code": "projects/customers-portal-session-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "A valid portal session is required.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-portal-session-required` · HTTP 401\n\nA valid portal session is required."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-portal-session-required"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

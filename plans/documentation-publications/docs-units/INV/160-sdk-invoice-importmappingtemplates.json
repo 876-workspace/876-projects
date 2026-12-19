@@ -1,0 +1,225 @@
+{
+  "batchId": "docs-inv-sdk-invoice-importmappingtemplates",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/importMappingTemplates",
+      "kind": "sdk-resource",
+      "title": "Import mapping templates",
+      "summary": "The importMappingTemplates resource of the 876 Invoice SDK, with 4 methods.",
+      "fields": {
+        "name": "importMappingTemplates",
+        "package": "@876/invoice",
+        "methods": [
+          "importMappingTemplates.list",
+          "importMappingTemplates.create",
+          "importMappingTemplates.update",
+          "importMappingTemplates.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`importMappingTemplates` is a resource of `@876/invoice`. Call its methods on the client as `client.importMappingTemplates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `importMappingTemplates.list`\n- `importMappingTemplates.create`\n- `importMappingTemplates.update`\n- `importMappingTemplates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "importMappingTemplates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/importMappingTemplates.list",
+      "kind": "sdk-method",
+      "title": "List import mapping templates",
+      "summary": "List import mapping templates with importMappingTemplates.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "importMappingTemplates",
+        "qualifiedName": "importMappingTemplates.list",
+        "parameters": [
+          {
+            "name": "module",
+            "type": "DataTemplateModule",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "importMappingTemplates.list(module: DataTemplateModule): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportMappingTemplates.list(module: DataTemplateModule): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `module` | `DataTemplateModule` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/data-templates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/importMappingTemplates.create",
+      "kind": "sdk-method",
+      "title": "Create an import mapping template",
+      "summary": "Create an import mapping template with importMappingTemplates.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "importMappingTemplates",
+        "qualifiedName": "importMappingTemplates.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ImportMappingTemplateCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "importMappingTemplates.create(params: ImportMappingTemplateCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportMappingTemplates.create(params: ImportMappingTemplateCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ImportMappingTemplateCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/data-templates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/importMappingTemplates.update",
+      "kind": "sdk-method",
+      "title": "Update an import mapping template",
+      "summary": "Update an import mapping template with importMappingTemplates.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "importMappingTemplates",
+        "qualifiedName": "importMappingTemplates.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ImportMappingTemplateUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "importMappingTemplates.update(id: string, params: ImportMappingTemplateUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportMappingTemplates.update(id: string, params: ImportMappingTemplateUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `ImportMappingTemplateUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/data-templates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/importMappingTemplates.delete",
+      "kind": "sdk-method",
+      "title": "Delete an import mapping template",
+      "summary": "Delete an import mapping template with importMappingTemplates.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "importMappingTemplates",
+        "qualifiedName": "importMappingTemplates.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "importMappingTemplates.delete(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportMappingTemplates.delete(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/data-templates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

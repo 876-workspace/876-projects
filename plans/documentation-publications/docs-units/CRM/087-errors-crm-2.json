@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-crm-errors-crm-2",
+  "units": [
+    {
+      "unitKey": "error:apps/crm-api/crm/category-slug-taken",
+      "kind": "error",
+      "title": "Category slug taken",
+      "summary": "That category slug is already in use.",
+      "fields": {
+        "code": "crm/category-slug-taken",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "That category slug is already in use.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/category-slug-taken` · HTTP 409\n\nThat category slug is already in use."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/category-slug-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/consent-link-invalid",
+      "kind": "error",
+      "title": "Consent link invalid",
+      "summary": "This opt-out link is not valid or has expired.",
+      "fields": {
+        "code": "crm/consent-link-invalid",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This opt-out link is not valid or has expired.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/consent-link-invalid` · HTTP 422\n\nThis opt-out link is not valid or has expired."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/consent-link-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/consent-link-not-configured",
+      "kind": "error",
+      "title": "Consent link not configured",
+      "summary": "Opt-out links are not configured for this environment.",
+      "fields": {
+        "code": "crm/consent-link-not-configured",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Opt-out links are not configured for this environment.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/consent-link-not-configured` · HTTP 503\n\nOpt-out links are not configured for this environment."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/consent-link-not-configured"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/customer-not-found",
+      "kind": "error",
+      "title": "Customer not found",
+      "summary": "Customer not found.",
+      "fields": {
+        "code": "crm/customer-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Customer not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/customer-not-found` · HTTP 404\n\nCustomer not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/customer-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/description-note-immutable",
+      "kind": "error",
+      "title": "Description note immutable",
+      "summary": "A request’s opening note cannot be deleted.",
+      "fields": {
+        "code": "crm/description-note-immutable",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A request’s opening note cannot be deleted.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/description-note-immutable` · HTTP 409\n\nA request’s opening note cannot be deleted."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/description-note-immutable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/event-not-found",
+      "kind": "error",
+      "title": "Event not found",
+      "summary": "Request event not found.",
+      "fields": {
+        "code": "crm/event-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request event not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/event-not-found` · HTTP 404\n\nRequest event not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/event-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/event-participant-not-found",
+      "kind": "error",
+      "title": "Event participant not found",
+      "summary": "Request event participant not found.",
+      "fields": {
+        "code": "crm/event-participant-not-found",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Request event participant not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/event-participant-not-found` · HTTP 404\n\nRequest event participant not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/event-participant-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/crm-api/crm/form-destination-unsupported",
+      "kind": "error",
+      "title": "Form destination unsupported",
+      "summary": "Forms cannot send submissions to that destination.",
+      "fields": {
+        "code": "crm/form-destination-unsupported",
+        "namespace": "crm",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Forms cannot send submissions to that destination.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`crm/form-destination-unsupported` · HTTP 422\n\nForms cannot send submissions to that destination."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/crm.ts",
+          "symbol": "crm/form-destination-unsupported"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

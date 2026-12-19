@@ -1,0 +1,62 @@
+{
+  "batchId": "docs-bill-sdk-invoices-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/invoices.makeRecurring",
+      "kind": "sdk-method",
+      "title": "Make recurring",
+      "summary": "Make recurring with invoices.makeRecurring in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoices",
+        "qualifiedName": "invoices.makeRecurring",
+        "parameters": [
+          {
+            "name": "invoiceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "RecurringInvoiceFromInvoiceParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoices.makeRecurring(invoiceId: string, params: RecurringInvoiceFromInvoiceParams, options?: RequestOptions | undefined): Promise<Result<RecurringInvoice>>",
+        "returns": {
+          "type": "Result<RecurringInvoice>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoices.makeRecurring(invoiceId: string, params: RecurringInvoiceFromInvoiceParams, options?: RequestOptions | undefined): Promise<Result<RecurringInvoice>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `invoiceId` | `string` | Yes |  |\n| `params` | `RecurringInvoiceFromInvoiceParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<RecurringInvoice>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoices.ts",
+          "symbol": "makeRecurring"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

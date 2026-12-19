@@ -1,3 +1,4 @@
+import { createElement } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 
@@ -15,8 +16,8 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { RecordAutomationButtons } from '@/features/custom-modules/record-automation-buttons'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { Folder } from '@/components/ui/icons'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
+import { Folder, Pencil } from '@/components/ui/icons'
 import { ProjectsRecordSummary } from '@/features/projects/components/record-summary'
 import {
   Card,
@@ -28,11 +29,13 @@ import {
 import { Page, PageBack } from '@/design-system/layout/page'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 import { Callout } from '@/design-system/data/callout'
-import { buttonVariants } from '@/design-system/primitives/button'
 
 export const metadata = { title: 'Record' }
 
 type Props = { params: Promise<{ moduleKey: string; recordId: string }> }
+
+/** Built once at module scope: action icons travel through the phone registry. */
+const EDIT_ICON = createElement(Pencil, { 'aria-hidden': true })
 
 export default async function RecordDetailPage({ params }: Props) {
   const access = await requireAppAccess({
@@ -91,33 +94,45 @@ export default async function RecordDetailPage({ params }: Props) {
   return (
     <Page>
       <PageBack href={base} label={bundle.module.pluralName} />
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
-          <IconTile tone="teal" variant="solid" size="xl">
-            <Folder aria-hidden="true" />
-          </IconTile>
+      <>
+        <RecordDetail.Header
+          media={
+            <IconTile tone="teal" variant="solid" size="xl">
+              <Folder aria-hidden="true" />
+            </IconTile>
+          }
+          title={record.data.title}
+          meta={[
+            <Link key="module" href={base} className="hover:text-fg">
+              {bundle.module.pluralName}
+            </Link>,
+            bundle.module.singularName,
+          ]}
+          actions={[
+            {
+              id: 'module-record.edit',
+              kind: 'link',
+              href: `${base}/${encodeURIComponent(record.data.id)}/edit`,
+              label: 'Edit',
+              icon: EDIT_ICON,
+              placement: 'primary',
+            },
+          ]}
+        />
+      </>
+      <div
+        className={
+          bundle.module.detailLayout
+            ? 'flex max-w-6xl min-w-0 flex-col gap-8'
+            : 'flex max-w-3xl flex-col gap-8'
         }
-        eyebrow={
-          <Link href={base} className="hover:text-fg">
-            {bundle.module.pluralName}
-          </Link>
-        }
-        title={record.data.title}
-        facts={[bundle.module.singularName]}
-        actions={
-          <Link
-            href={`${base}/${encodeURIComponent(record.data.id)}/edit`}
-            className={buttonVariants({ size: 'sm' })}
-          >
-            Edit
-          </Link>
-        }
-      />
-      <div className={bundle.module.detailLayout ? "flex min-w-0 max-w-6xl flex-col gap-8" : "flex max-w-3xl flex-col gap-8"}>
-        {canAccess(access, 'projects.edit') && canAccessModule(access, 'automation') ? (
-          <RecordAutomationButtons moduleId={bundle.module.id} recordId={record.data.id} />
+      >
+        {canAccess(access, 'projects.edit') &&
+        canAccessModule(access, 'automation') ? (
+          <RecordAutomationButtons
+            moduleId={bundle.module.id}
+            recordId={record.data.id}
+          />
         ) : null}
         <ProjectsRecordSummary
           record={uiRecord}

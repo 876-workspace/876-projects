@@ -1,0 +1,225 @@
+{
+  "batchId": "docs-inv-sdk-invoice-exportfieldtemplates",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/exportFieldTemplates",
+      "kind": "sdk-resource",
+      "title": "Export field templates",
+      "summary": "The exportFieldTemplates resource of the 876 Invoice SDK, with 4 methods.",
+      "fields": {
+        "name": "exportFieldTemplates",
+        "package": "@876/invoice",
+        "methods": [
+          "exportFieldTemplates.list",
+          "exportFieldTemplates.create",
+          "exportFieldTemplates.update",
+          "exportFieldTemplates.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`exportFieldTemplates` is a resource of `@876/invoice`. Call its methods on the client as `client.exportFieldTemplates.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `exportFieldTemplates.list`\n- `exportFieldTemplates.create`\n- `exportFieldTemplates.update`\n- `exportFieldTemplates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "exportFieldTemplates"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/exportFieldTemplates.list",
+      "kind": "sdk-method",
+      "title": "List export field templates",
+      "summary": "List export field templates with exportFieldTemplates.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "exportFieldTemplates",
+        "qualifiedName": "exportFieldTemplates.list",
+        "parameters": [
+          {
+            "name": "module",
+            "type": "DataTemplateModule",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exportFieldTemplates.list(module: DataTemplateModule): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexportFieldTemplates.list(module: DataTemplateModule): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `module` | `DataTemplateModule` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/data-templates.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/exportFieldTemplates.create",
+      "kind": "sdk-method",
+      "title": "Create an export field template",
+      "summary": "Create an export field template with exportFieldTemplates.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "exportFieldTemplates",
+        "qualifiedName": "exportFieldTemplates.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ExportFieldTemplateCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exportFieldTemplates.create(params: ExportFieldTemplateCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexportFieldTemplates.create(params: ExportFieldTemplateCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ExportFieldTemplateCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/data-templates.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/exportFieldTemplates.update",
+      "kind": "sdk-method",
+      "title": "Update an export field template",
+      "summary": "Update an export field template with exportFieldTemplates.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "exportFieldTemplates",
+        "qualifiedName": "exportFieldTemplates.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "ExportFieldTemplateUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exportFieldTemplates.update(id: string, params: ExportFieldTemplateUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexportFieldTemplates.update(id: string, params: ExportFieldTemplateUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `ExportFieldTemplateUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/data-templates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/exportFieldTemplates.delete",
+      "kind": "sdk-method",
+      "title": "Delete an export field template",
+      "summary": "Delete an export field template with exportFieldTemplates.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "exportFieldTemplates",
+        "qualifiedName": "exportFieldTemplates.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exportFieldTemplates.delete(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexportFieldTemplates.delete(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/data-templates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

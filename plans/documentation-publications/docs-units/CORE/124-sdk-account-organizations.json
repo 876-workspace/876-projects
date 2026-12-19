@@ -1,0 +1,145 @@
+{
+  "batchId": "docs-core-sdk-account-organizations",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/organizations",
+      "kind": "sdk-resource",
+      "title": "Organizations",
+      "summary": "The organizations resource of the 876 Core account SDK, with 2 methods.",
+      "fields": {
+        "name": "organizations",
+        "package": "@876/account",
+        "methods": [
+          "organizations.retrieve",
+          "organizations.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`organizations` is a resource of `@876/account`. Call its methods on the client as `client.organizations.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `organizations.retrieve`\n- `organizations.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "organizations"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/organizations.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an organization",
+      "summary": "Retrieve an organization with organizations.retrieve in the 876 Core account SDK.",
+      "fields": {
+        "resource": "organizations",
+        "qualifiedName": "organizations.retrieve",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "organizations.retrieve(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizations.retrieve(orgId: string, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/organizations.update",
+      "kind": "sdk-method",
+      "title": "Update an organization",
+      "summary": "Update an organization with organizations.update in the 876 Core account SDK.",
+      "fields": {
+        "resource": "organizations",
+        "qualifiedName": "organizations.update",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "organizations.update(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizations.update(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `orgId` | `string` | Yes |  |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/orgs.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

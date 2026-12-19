@@ -1,0 +1,209 @@
+{
+  "batchId": "docs-inv-api-import-mapping-templates",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/import-mapping-templates",
+      "kind": "endpoint",
+      "title": "List import mapping templates",
+      "summary": "List import mapping templates through the Invoice app's import-mapping-templates operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/import-mapping-templates",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "module",
+            "in": "query",
+            "type": "",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "billing:access"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/import-mapping-templates\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `billing:access`.\n\nResource `import-mapping-templates`, operation `list`, served by `billing`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `module` | query |  | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `importMappingTemplates.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "import-mapping-templates.list"
+        },
+        {
+          "path": "apps/billing-api/src/modules/data-templates/data-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/modules/data-templates/data-templates.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/import-mapping-templates",
+      "kind": "endpoint",
+      "title": "Create an import mapping template",
+      "summary": "Create an import mapping template through the Invoice app's import-mapping-templates operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/import-mapping-templates",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "billing:access"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/import-mapping-templates\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `billing:access`.\n\nResource `import-mapping-templates`, operation `create`, served by `billing`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `importMappingTemplates.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "import-mapping-templates.create"
+        },
+        {
+          "path": "apps/billing-api/src/modules/data-templates/data-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/import-mapping-templates/:id",
+      "kind": "endpoint",
+      "title": "Delete an import mapping template",
+      "summary": "Delete an import mapping template through the Invoice app's import-mapping-templates operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/import-mapping-templates/:id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "billing:access"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/import-mapping-templates/:id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `billing:access`.\n\nResource `import-mapping-templates`, operation `delete`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `importMappingTemplates.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "import-mapping-templates.delete"
+        },
+        {
+          "path": "apps/billing-api/src/modules/data-templates/data-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/import-mapping-templates/:id",
+      "kind": "endpoint",
+      "title": "Update an import mapping template",
+      "summary": "Update an import mapping template through the Invoice app's import-mapping-templates operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/import-mapping-templates/:id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "billing:access"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/import-mapping-templates/:id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `billing:access`.\n\nResource `import-mapping-templates`, operation `update`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `importMappingTemplates.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "import-mapping-templates.update"
+        },
+        {
+          "path": "apps/billing-api/src/modules/data-templates/data-templates.routes.ts"
+        },
+        {
+          "path": "apps/billing-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

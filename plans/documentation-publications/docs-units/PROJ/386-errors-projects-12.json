@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-proj-errors-projects-12",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/customers-billing-not-configured",
+      "kind": "error",
+      "title": "Customers billing not configured",
+      "summary": "This deployment does not have a Billing customer directory configured.",
+      "fields": {
+        "code": "projects/customers-billing-not-configured",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "This deployment does not have a Billing customer directory configured.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-billing-not-configured` · HTTP 503\n\nThis deployment does not have a Billing customer directory configured."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-billing-not-configured"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-billing-project-conflict",
+      "kind": "error",
+      "title": "Customers billing project conflict",
+      "summary": "This Billing project is invalid for the customer or already linked to another engagement.",
+      "fields": {
+        "code": "projects/customers-billing-project-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This Billing project is invalid for the customer or already linked to another engagement.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-billing-project-conflict` · HTTP 409\n\nThis Billing project is invalid for the customer or already linked to another engagement."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-billing-project-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-billing-project-required",
+      "kind": "error",
+      "title": "Customers billing project required",
+      "summary": "A billable engagement must reference a Billing project before moving to this status.",
+      "fields": {
+        "code": "projects/customers-billing-project-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "A billable engagement must reference a Billing project before moving to this status.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-billing-project-required` · HTTP 422\n\nA billable engagement must reference a Billing project before moving to this status."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-billing-project-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-change-order-invalid-transition",
+      "kind": "error",
+      "title": "Customers change order invalid transition",
+      "summary": "This change order cannot move from its current status.",
+      "fields": {
+        "code": "projects/customers-change-order-invalid-transition",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "This change order cannot move from its current status.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-change-order-invalid-transition` · HTTP 422\n\nThis change order cannot move from its current status."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-change-order-invalid-transition"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-change-order-not-found",
+      "kind": "error",
+      "title": "Customers change order not found",
+      "summary": "The change order could not be found.",
+      "fields": {
+        "code": "projects/customers-change-order-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The change order could not be found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-change-order-not-found` · HTTP 404\n\nThe change order could not be found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-change-order-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-change-order-unapproved",
+      "kind": "error",
+      "title": "Customers change order unapproved",
+      "summary": "Issues linked to an unapproved change order cannot be delegated to agents.",
+      "fields": {
+        "code": "projects/customers-change-order-unapproved",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Issues linked to an unapproved change order cannot be delegated to agents.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-change-order-unapproved` · HTTP 422\n\nIssues linked to an unapproved change order cannot be delegated to agents."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-change-order-unapproved"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-conflict",
+      "kind": "error",
+      "title": "Customers conflict",
+      "summary": "The requested change conflicts with an existing Customers record.",
+      "fields": {
+        "code": "projects/customers-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The requested change conflicts with an existing Customers record.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-conflict` · HTTP 409\n\nThe requested change conflicts with an existing Customers record."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/customers-contact-access-conflict",
+      "kind": "error",
+      "title": "Customers contact access conflict",
+      "summary": "This contact already has live access to that scope.",
+      "fields": {
+        "code": "projects/customers-contact-access-conflict",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This contact already has live access to that scope.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/customers-contact-access-conflict` · HTTP 409\n\nThis contact already has live access to that scope."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/customers/kernel/errors.ts",
+          "symbol": "projects/customers-contact-access-conflict"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

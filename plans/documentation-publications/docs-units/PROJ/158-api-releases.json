@@ -1,0 +1,56 @@
+{
+  "batchId": "docs-proj-api-releases",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/organizations/:organizationId/releases/shipped",
+      "kind": "endpoint",
+      "title": "List shipped",
+      "summary": "List shipped through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/releases/shipped",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [
+          "projects/tenant-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/releases/shipped\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/tenant-not-found`"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `deployments.shipped`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/releases/releases.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/releases/shipped"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

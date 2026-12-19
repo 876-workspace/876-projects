@@ -1,0 +1,203 @@
+{
+  "batchId": "docs-inv-sdk-invoice-customers-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.mails",
+      "kind": "sdk-method",
+      "title": "Mails customers",
+      "summary": "Mails customers with customers.mails in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.mails",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CustomerTimelineParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customers.mails(customerId: string, params?: CustomerTimelineParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.mails(customerId: string, params?: CustomerTimelineParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `CustomerTimelineParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "mails"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.link",
+      "kind": "sdk-method",
+      "title": "Link customers",
+      "summary": "Link customers with customers.link in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.link",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "LinkCustomerBody",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customers.link(customerId: string, params: LinkCustomerBody): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.link(customerId: string, params: LinkCustomerBody): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `LinkCustomerBody` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "link"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.unlink",
+      "kind": "sdk-method",
+      "title": "Unlink customers",
+      "summary": "Unlink customers with customers.unlink in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.unlink",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customers.unlink(customerId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.unlink(customerId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "unlink"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customers.emailHistory",
+      "kind": "sdk-method",
+      "title": "Email history",
+      "summary": "Email history with customers.emailHistory in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customers",
+        "qualifiedName": "customers.emailHistory",
+        "parameters": [
+          {
+            "name": "customerId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CustomerEmailHistoryParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "customers.emailHistory(customerId: string, params?: CustomerEmailHistoryParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomers.emailHistory(customerId: string, params?: CustomerEmailHistoryParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `params` | `CustomerEmailHistoryParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/customers.ts",
+          "symbol": "emailHistory"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

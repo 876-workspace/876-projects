@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-billing-11",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/reconciliation-repair-disabled",
+      "kind": "error",
+      "title": "Reconciliation repair disabled",
+      "summary": "Billing reconciliation repair is disabled.",
+      "fields": {
+        "code": "billing/reconciliation-repair-disabled",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Billing reconciliation repair is disabled.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/reconciliation-repair-disabled` · HTTP 503\n\nBilling reconciliation repair is disabled."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/reconciliation-repair-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/reminder-rules-limit",
+      "kind": "error",
+      "title": "Reminder rules limit",
+      "summary": "You can add up to 5 reminders.",
+      "fields": {
+        "code": "billing/reminder-rules-limit",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "You can add up to 5 reminders.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/reminder-rules-limit` · HTTP 422\n\nYou can add up to 5 reminders."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/reminder-rules-limit"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/reminder-template-invalid",
+      "kind": "error",
+      "title": "Reminder template invalid",
+      "summary": "Choose a payment reminder template for each reminder.",
+      "fields": {
+        "code": "billing/reminder-template-invalid",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Choose a payment reminder template for each reminder.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/reminder-template-invalid` · HTTP 422\n\nChoose a payment reminder template for each reminder."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/reminder-template-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/sales-order-already-invoiced",
+      "kind": "error",
+      "title": "Sales order already invoiced",
+      "summary": "This Sales Order already has an active invoice.",
+      "fields": {
+        "code": "billing/sales-order-already-invoiced",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This Sales Order already has an active invoice.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/sales-order-already-invoiced` · HTTP 409\n\nThis Sales Order already has an active invoice."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/sales-order-already-invoiced"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/sales-order-invalid-state",
+      "kind": "error",
+      "title": "Sales order invalid state",
+      "summary": "This Sales Order cannot be changed from its current status.",
+      "fields": {
+        "code": "billing/sales-order-invalid-state",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This Sales Order cannot be changed from its current status.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/sales-order-invalid-state` · HTTP 409\n\nThis Sales Order cannot be changed from its current status."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/sales-order-invalid-state"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/sales-order-not-found",
+      "kind": "error",
+      "title": "Sales order not found",
+      "summary": "The Sales Order was not found.",
+      "fields": {
+        "code": "billing/sales-order-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The Sales Order was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/sales-order-not-found` · HTTP 404\n\nThe Sales Order was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/sales-order-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/scheduled-email-disabled",
+      "kind": "error",
+      "title": "Scheduled email disabled",
+      "summary": "Scheduled invoice email is disabled.",
+      "fields": {
+        "code": "billing/scheduled-email-disabled",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Scheduled invoice email is disabled.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/scheduled-email-disabled` · HTTP 503\n\nScheduled invoice email is disabled."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/scheduled-email-disabled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/stock-level-not-found",
+      "kind": "error",
+      "title": "Stock level not found",
+      "summary": "The stock level was not found.",
+      "fields": {
+        "code": "billing/stock-level-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The stock level was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/stock-level-not-found` · HTTP 404\n\nThe stock level was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/stock-level-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -5,7 +5,9 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 
 import { ProjectsCustomModuleList } from './_components/custom-module-list.js'
 
@@ -36,12 +38,13 @@ export default async function CustomModulesPage() {
 
   return (
     <div className="flex min-w-0 flex-col">
-      <ResourceToolbar
-        title="Custom modules"
-        description="Define your own record types — risks, decisions, vendors — with fields, statuses, and layouts."
-        primaryLabel="New module"
-        primaryHref="/settings/custom-modules/new"
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Custom modules</PageTitle>
+          <p className="sr-only">Define your own record types — risks, decisions, vendors — with fields, statuses, and layouts.</p>
+        </PageHeader.Title>
+        <PageHeader.Actions actions={[newAction('settings.custom-modules', "/settings/custom-modules/new", "New module")]} />
+      </PageHeader.Root>
       <div className="flex min-w-0 flex-col gap-4">
         {result.error ? (
           <Callout

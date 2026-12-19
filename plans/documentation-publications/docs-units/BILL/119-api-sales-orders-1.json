@@ -1,0 +1,901 @@
+{
+  "batchId": "docs-bill-api-sales-orders-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /quotes/{quoteId}/convert-to-sales-order",
+      "kind": "endpoint",
+      "title": "Convert an accepted quote to a Sales Order",
+      "summary": "Creates a draft Sales Order linked to an accepted quote, copying customer, currency, and line items with optional header overrides.",
+      "fields": {
+        "method": "POST",
+        "path": "/quotes/{quoteId}/convert-to-sales-order",
+        "auth": "Requires an authenticated tenant session with `sales-orders:write` permission and both the `quotes` and `sales-orders` modules enabled.",
+        "params": [
+          {
+            "name": "quoteId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the accepted customer quote being converted into a Sales Order."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/SalesOrderQuoteConversionBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesOrder"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesOrder"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /quotes/{quoteId}/convert-to-sales-order\n```\n\nWho can call it: Requires an authenticated tenant session with `sales-orders:write` permission and both the `quotes` and `sales-orders` modules enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `quoteId` | path | `string` | Yes | Opaque identifier of the accepted customer quote being converted into a Sales Order. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `salespersonId` | `string \\| null` | No | Optional salesperson identifier assigned to the converted Sales Order. |\n| `orderedAt` | `integer` | No | Order date in Unix epoch seconds; defaults to the current time when omitted. |\n| `referenceNumber` | `string \\| null` | No | Optional customer purchase order or external reference number copied onto the Sales Order. |\n| `taxBehavior` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\"` | No | Optional tax calculation mode overriding workspace defaults for the converted Sales Order. - `EXCLUSIVE`: Taxes are calculated on top of line subtotals. - `INCLUSIVE`: Line unit prices already include applicable taxes. |\n| `notes` | `string \\| null` | No | Optional customer-visible notes overriding the source quote notes on the Sales Order. |\n| `terms` | `string \\| null` | No | Optional commercial terms overriding the source quote terms on the Sales Order. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Idempotent Sales Order replay |\n| 201 | `object` | Sales Order created from quote |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_quotes_quoteId_convert_to_sales_order"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /sales-orders",
+      "kind": "endpoint",
+      "title": "List Sales Orders",
+      "summary": "List Sales Orders through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/sales-orders",
+        "auth": "Requires a tenant OAuth token with the `sales-orders:read` permission and the `sales-orders` module enabled.",
+        "params": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"draft\" | \"confirmed\" | \"completed\" | \"canceled\"",
+            "required": false,
+            "default": null,
+            "description": "Lifecycle status of the Sales Order.\n- `draft`: Editable before customer confirmation.\n- `confirmed`: Locked commitment ready for fulfillment and invoicing.\n- `completed`: Fulfilled and closed.\n- `canceled`: Canceled before completion."
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Sales order ID after which the next page begins."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Sales order ID before which the previous page ends."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/SalesOrderSummary"
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /sales-orders\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-orders:read` permission and the `sales-orders` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `status` | query | `\"draft\" \\| \"confirmed\" \\| \"completed\" \\| \"canceled\"` | No | Lifecycle status of the Sales Order. - `draft`: Editable before customer confirmation. - `confirmed`: Locked commitment ready for fulfillment and invoicing. - `completed`: Fulfilled and closed. - `canceled`: Canceled before completion. |\n| `customerId` | query | `string` | No |  |\n| `cursor` | query | `string` | No | Sales order ID after which the next page begins. |\n| `beforeCursor` | query | `string` | No | Sales order ID before which the previous page ends. |\n| `limit` | query | `integer` | No | Default 100. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sales Order list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_sales_orders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /sales-orders",
+      "kind": "endpoint",
+      "title": "Create a Sales Order",
+      "summary": "Create a Sales Order through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/sales-orders",
+        "auth": "Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders` module enabled.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "customerId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "salespersonId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "priceListId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{3}$"
+            },
+            "orderedAt": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "referenceNumber": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxBehavior": {
+              "type": "string",
+              "enum": [
+                "EXCLUSIVE",
+                "INCLUSIVE"
+              ],
+              "description": "Tax calculation mode governing whether unit prices exclude or already include tax:\n- `EXCLUSIVE`: Calculated tax is added on top of each line subtotal.\n- `INCLUSIVE`: Line unit prices already include calculated tax.",
+              "examples": [
+                "EXCLUSIVE"
+              ],
+              "x-enum-descriptions": {
+                "EXCLUSIVE": "Calculated tax is added on top of each line subtotal.",
+                "INCLUSIVE": "Line unit prices already include calculated tax."
+              }
+            },
+            "notes": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "terms": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "metadata": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JsonValue"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lines": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DocumentLineCreateInput"
+              }
+            }
+          },
+          "required": [
+            "customerId",
+            "lines"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesOrder"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesOrder"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sales-orders\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes |  |\n| `salespersonId` | `string \\| null` | No |  |\n| `priceListId` | `string \\| null` | No |  |\n| `currency` | `string` | No |  |\n| `orderedAt` | `integer` | No |  |\n| `referenceNumber` | `string \\| null` | No |  |\n| `taxBehavior` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\"` | No | Tax calculation mode governing whether unit prices exclude or already include tax: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `notes` | `string \\| null` | No |  |\n| `terms` | `string \\| null` | No |  |\n| `metadata` | `object \\| null` | No |  |\n| `lines` | `DocumentLineCreateInput[]` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Idempotent Sales Order replay |\n| 201 | `object` | Sales Order created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_sales_orders"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /sales-orders/{salesOrderId}",
+      "kind": "endpoint",
+      "title": "Retrieve a Sales Order",
+      "summary": "Retrieve a Sales Order through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/sales-orders/{salesOrderId}",
+        "auth": "Requires a tenant OAuth token with the `sales-orders:read` permission and the `sales-orders` module enabled.",
+        "params": [
+          {
+            "name": "salesOrderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target Sales Order."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesOrder"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /sales-orders/{salesOrderId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-orders:read` permission and the `sales-orders` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesOrderId` | path | `string` | Yes | Opaque identifier of the target Sales Order. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sales Order |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_sales_orders_salesOrderId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /sales-orders/{salesOrderId}",
+      "kind": "endpoint",
+      "title": "Update a draft Sales Order",
+      "summary": "Update a draft Sales Order through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/sales-orders/{salesOrderId}",
+        "auth": "Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders` module enabled.",
+        "params": [
+          {
+            "name": "salesOrderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target Sales Order."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "customerId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191
+            },
+            "salespersonId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "priceListId": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{3}$"
+            },
+            "orderedAt": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "referenceNumber": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 120
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "taxBehavior": {
+              "type": "string",
+              "enum": [
+                "EXCLUSIVE",
+                "INCLUSIVE"
+              ],
+              "description": "Tax calculation mode governing whether unit prices exclude or already include tax:\n- `EXCLUSIVE`: Calculated tax is added on top of each line subtotal.\n- `INCLUSIVE`: Line unit prices already include calculated tax.",
+              "examples": [
+                "EXCLUSIVE"
+              ],
+              "x-enum-descriptions": {
+                "EXCLUSIVE": "Calculated tax is added on top of each line subtotal.",
+                "INCLUSIVE": "Line unit prices already include calculated tax."
+              }
+            },
+            "notes": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "terms": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 2000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "metadata": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "$ref": "#/components/schemas/JsonValue"
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "lines": {
+              "minItems": 1,
+              "maxItems": 100,
+              "type": "array",
+              "items": {
+                "$ref": "#/components/schemas/DocumentLineCreateInput"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesOrder"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /sales-orders/{salesOrderId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesOrderId` | path | `string` | Yes | Opaque identifier of the target Sales Order. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customerId` | `string` | No |  |\n| `salespersonId` | `string \\| null` | No |  |\n| `priceListId` | `string \\| null` | No |  |\n| `currency` | `string` | No |  |\n| `orderedAt` | `integer` | No |  |\n| `referenceNumber` | `string \\| null` | No |  |\n| `taxBehavior` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\"` | No | Tax calculation mode governing whether unit prices exclude or already include tax: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `notes` | `string \\| null` | No |  |\n| `terms` | `string \\| null` | No |  |\n| `metadata` | `object \\| null` | No |  |\n| `lines` | `DocumentLineCreateInput[]` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sales Order updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_sales_orders_salesOrderId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /sales-orders/{salesOrderId}/cancel",
+      "kind": "endpoint",
+      "title": "Cancel a Sales Order",
+      "summary": "Cancel a Sales Order through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/sales-orders/{salesOrderId}/cancel",
+        "auth": "Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders` module enabled.",
+        "params": [
+          {
+            "name": "salesOrderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target Sales Order."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesOrder"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sales-orders/{salesOrderId}/cancel\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesOrderId` | path | `string` | Yes | Opaque identifier of the target Sales Order. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sales Order updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_sales_orders_salesOrderId_cancel"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /sales-orders/{salesOrderId}/complete",
+      "kind": "endpoint",
+      "title": "Complete a Sales Order",
+      "summary": "Complete a Sales Order through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/sales-orders/{salesOrderId}/complete",
+        "auth": "Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders` module enabled.",
+        "params": [
+          {
+            "name": "salesOrderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target Sales Order."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesOrder"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sales-orders/{salesOrderId}/complete\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesOrderId` | path | `string` | Yes | Opaque identifier of the target Sales Order. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sales Order updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_sales_orders_salesOrderId_complete"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /sales-orders/{salesOrderId}/confirm",
+      "kind": "endpoint",
+      "title": "Confirm a Sales Order",
+      "summary": "Confirm a Sales Order through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/sales-orders/{salesOrderId}/confirm",
+        "auth": "Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders` module enabled.",
+        "params": [
+          {
+            "name": "salesOrderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target Sales Order."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/SalesOrder"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sales-orders/{salesOrderId}/confirm\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales-orders:write` permission and the `sales-orders` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salesOrderId` | path | `string` | Yes | Opaque identifier of the target Sales Order. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Sales Order updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_sales_orders_salesOrderId_confirm"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

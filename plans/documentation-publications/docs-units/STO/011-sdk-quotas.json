@@ -1,0 +1,128 @@
+{
+  "batchId": "docs-sto-sdk-quotas",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/storage/quotas",
+      "kind": "sdk-resource",
+      "title": "Quotas",
+      "summary": "The quotas resource of the 876 Storage SDK, with 2 methods.",
+      "fields": {
+        "name": "quotas",
+        "package": "@876/storage",
+        "methods": [
+          "quotas.list",
+          "quotas.applyEntitlement"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`quotas` is a resource of `@876/storage`. Call its methods on the client as `client.quotas.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `quotas.list`\n- `quotas.applyEntitlement`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/client.ts",
+          "symbol": "quotas"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/quotas.list",
+      "kind": "sdk-method",
+      "title": "List quotas",
+      "summary": "List quotas with quotas.list in the 876 Storage SDK.",
+      "fields": {
+        "resource": "quotas",
+        "qualifiedName": "quotas.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "quotas.list(params?: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotas.list(params?: z.infer<any>): Promise<StorageResult<z.infer<any>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/quotas.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/quotas.applyEntitlement",
+      "kind": "sdk-method",
+      "title": "Apply entitlement",
+      "summary": "Apply entitlement with quotas.applyEntitlement in the 876 Storage SDK.",
+      "fields": {
+        "resource": "quotas",
+        "qualifiedName": "quotas.applyEntitlement",
+        "parameters": [
+          {
+            "name": "snapshot",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "quotas.applyEntitlement(snapshot: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./PUT /v1/admin/quotas/organizations/{organization_id}/entitlement",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nquotas.applyEntitlement(snapshot: z.infer<any>): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `uotas/organizations/{organization_id}/entitlement` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `snapshot` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/quotas.ts",
+          "symbol": "applyEntitlement"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

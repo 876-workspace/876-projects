@@ -45,6 +45,13 @@ describe('deriveVerification', () => {
       })
     ).toBe('pending')
   })
+  it('rex runtime facts cannot pass or fail it', () => {
+    const d = (verifications: ReturnType<typeof v>[]) =>
+      deriveVerification({ required: true, criteria: [], verifications })
+    expect(d([v('passed', 'rex')])).toBe('pending')
+    expect(d([v('failed', 'rex')])).toBe('pending')
+    expect(d([v('passed', 'manual'), v('failed', 'rex')])).toBe('passed')
+  })
   it('combines linked Issues, worst first', () => {
     expect(combineVerification(['passed', 'pending'])).toBe('pending')
     expect(combineVerification(['passed', 'failed'])).toBe('failed')

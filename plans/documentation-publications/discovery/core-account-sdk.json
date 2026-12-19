@@ -1,0 +1,6153 @@
+{
+  "object": "projects.docs-discovery",
+  "adapters": [
+    "typescript-sdk",
+    "express-routes",
+    "nextjs-routes",
+    "openapi",
+    "errors"
+  ],
+  "packages": [
+    {
+      "path": ".",
+      "name": "@876/account",
+      "sdk": true,
+      "reason": "exports client createCoreSessionClient with 32 resources"
+    }
+  ],
+  "containers": [
+    "."
+  ],
+  "entities": [
+    {
+      "key": "sdk:./@876/account",
+      "kind": "sdk",
+      "name": "@876/account",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/index.ts",
+        "name": "createCoreSessionClient",
+        "kind": "package",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b27d5d42d25f7631af4b484f95e2e5b2614d46eabc858880033255e57bb06192",
+      "fingerprintType": "sdk-signature",
+      "details": {
+        "package": "@876/account",
+        "version": "0.0.0",
+        "client": "createCoreSessionClient",
+        "entries": [
+          "src/index.ts",
+          "src/internal.ts",
+          "src/client.ts",
+          "src/oauth.ts",
+          "src/errors.ts",
+          "src/app-access.ts"
+        ],
+        "classification": "exports client createCoreSessionClient with 32 resources"
+      }
+    },
+    {
+      "key": "sdk-resource:./auth",
+      "kind": "sdk-resource",
+      "name": "auth",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "auth",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:29128f3471be920e211aaf68470a51040c2090714a476718bf376f65caae7c52",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "auth.redeemMfaEnrollmentLink",
+          "auth.login",
+          "auth.register",
+          "auth.registerBusiness",
+          "auth.socialLogin",
+          "auth.signInConfig",
+          "auth.social",
+          "auth.loginWithGoogle",
+          "auth.loginWithMicrosoft",
+          "auth.loginWithApple",
+          "auth.continueChallenge",
+          "auth.switchOrganization",
+          "auth.recover",
+          "auth.resetPassword",
+          "auth.logout",
+          "auth.getSession",
+          "auth.createSessionFromOAuth",
+          "auth.route",
+          "auth.sendMagicOtp",
+          "auth.verifyMagicOtp"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./auth.redeemMfaEnrollmentLink",
+      "kind": "sdk-method",
+      "name": "auth.redeemMfaEnrollmentLink",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "redeemMfaEnrollmentLink",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:25dc5a410cd53e1bbf88ccea761664e9a9da7007b541e8ac8eb2fba2baad9623",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.redeemMfaEnrollmentLink(token: string): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "token",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/auth/mfa/enrollment-link/redeem"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./auth.login",
+      "kind": "sdk-method",
+      "name": "auth.login",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "login",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:883808bcf31bcce9330c15cc8b9a1b9d2244cbb98d6b741e0f92b740c0013dfd",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.login(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.register",
+      "kind": "sdk-method",
+      "name": "auth.register",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "register",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:749b18c6a28aff9cbbc974dcefd1ea53142a0f92063b164f3df063d9b0e70218",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.register(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.registerBusiness",
+      "kind": "sdk-method",
+      "name": "auth.registerBusiness",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "registerBusiness",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:2a7d63151a9dc4a38f3df94bf1d29f4f5f4ee68e92a0d3f15b53988df5e3309e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.registerBusiness(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.socialLogin",
+      "kind": "sdk-method",
+      "name": "auth.socialLogin",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "socialLogin",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d2eb9c16783aabe755e83dddef600629e3b98693f43d561c7bd0db55ea6161f2",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.socialLogin(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.signInConfig",
+      "kind": "sdk-method",
+      "name": "auth.signInConfig",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "signInConfig",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a84bc844d35e98b7c03a139e6c298b7112cc5ab239d8067da638044d4ba35900",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.signInConfig(requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.social",
+      "kind": "sdk-method",
+      "name": "auth.social",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "social",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:2d47fee611fb547ad9542d371eb2f2262e1bb7928acf843ca3f4de3e18fa5ddc",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.social(provider: z.infer<any>, params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "provider",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Omit<z.infer<any>, \"provider\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.loginWithGoogle",
+      "kind": "sdk-method",
+      "name": "auth.loginWithGoogle",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "loginWithGoogle",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:cb786bea5b6e482fe0a3d5a572c8c372b64973bdc49fcbba25b5c654899f4834",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.loginWithGoogle(params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<z.infer<any>, \"provider\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.loginWithMicrosoft",
+      "kind": "sdk-method",
+      "name": "auth.loginWithMicrosoft",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "loginWithMicrosoft",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b958bd459f9e8566e0937559377ee5f811deb9250c4cbfcbac80a1369e88f963",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.loginWithMicrosoft(params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<z.infer<any>, \"provider\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.loginWithApple",
+      "kind": "sdk-method",
+      "name": "auth.loginWithApple",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "loginWithApple",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f5520f5127e8c3f443985bb2315e326f45409684e33c135f318115f2d043d77d",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.loginWithApple(params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<z.infer<any>, \"provider\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.continueChallenge",
+      "kind": "sdk-method",
+      "name": "auth.continueChallenge",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "continueChallenge",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f43ac4044b35736386e7494b90bfd1746af270a0371534e5a62138ba89e934e8",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.continueChallenge(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.switchOrganization",
+      "kind": "sdk-method",
+      "name": "auth.switchOrganization",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "switchOrganization",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:93ba4d382b9d8d1228308d11768c4c5188c0a813e9491c82c81f240ddc82f59b",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.switchOrganization(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.recover",
+      "kind": "sdk-method",
+      "name": "auth.recover",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "recover",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b8ee1c1d750a970dc7bf1ed0cfe80ea7a2697e9b79c5771f4d97a5d933972c52",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.recover(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.resetPassword",
+      "kind": "sdk-method",
+      "name": "auth.resetPassword",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "resetPassword",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:c77b35d16e8970e1cb8bff486a51f1941120d54711511040f64f412d2384ffeb",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.resetPassword(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.logout",
+      "kind": "sdk-method",
+      "name": "auth.logout",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "logout",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:6dd7feb1edbc9eea77c4dc3b326f1e271a7e93fdfe73c893afaa6791a7c82de5",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.logout(params?: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.getSession",
+      "kind": "sdk-method",
+      "name": "auth.getSession",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "getSession",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0e9da99ed8a3392c53ee57f0f27d063c2cf397682c0274364ee3368218784b24",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.getSession(requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.createSessionFromOAuth",
+      "kind": "sdk-method",
+      "name": "auth.createSessionFromOAuth",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "createSessionFromOAuth",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:2d3af3fd1911c44d9629d9067320846ddef91eb6efaf910c49f48d0ed898ea3c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.createSessionFromOAuth(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.route",
+      "kind": "sdk-method",
+      "name": "auth.route",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "route",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:febeb12ab4184a67d073b6c8db9320f7d7dff535d9b67b19b8007aab5a0afc6a",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.route(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.sendMagicOtp",
+      "kind": "sdk-method",
+      "name": "auth.sendMagicOtp",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "sendMagicOtp",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:5ed18937c414a6d8dc39518748c63d3bef9e0cc2434c03bc963022c45bfaf06f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.sendMagicOtp(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./auth.verifyMagicOtp",
+      "kind": "sdk-method",
+      "name": "auth.verifyMagicOtp",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/auth.ts",
+        "name": "verifyMagicOtp",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0debf45f4d37436bfe31092552b0d986cd71cfb764fbf7fbe322b970b6868a01",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./auth",
+      "details": {
+        "signature": "auth.verifyMagicOtp(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-resource:./oauth",
+      "kind": "sdk-resource",
+      "name": "oauth",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "oauth",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0399f9ba5f2dc138ad9a9cee0d9f00026ef8f250e8602670a1fd000dc8f735db",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "oauth.getAuthorizationUrl",
+          "oauth.exchangeCodeForToken",
+          "oauth.refreshToken",
+          "oauth.getUserInfo",
+          "oauth.revokeToken",
+          "oauth.introspectToken",
+          "oauth.discover"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./oauth.getAuthorizationUrl",
+      "kind": "sdk-method",
+      "name": "oauth.getAuthorizationUrl",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/oauth.ts",
+        "name": "getAuthorizationUrl",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a0b8bc75d747b5e3aff1ebfdb70e6bf15d17fa8cfe260736dec68c47a2045882",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./oauth",
+      "details": {
+        "signature": "oauth.getAuthorizationUrl(params: z.input<any>): OAuthResult<string>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "OAuthResult<string>"
+      }
+    },
+    {
+      "key": "sdk-method:./oauth.exchangeCodeForToken",
+      "kind": "sdk-method",
+      "name": "oauth.exchangeCodeForToken",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/oauth.ts",
+        "name": "exchangeCodeForToken",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:2453a516560e482ea9b845f554eea1eecc3794ca6c3531dafd13d2440b1fbf8b",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./oauth",
+      "details": {
+        "signature": "oauth.exchangeCodeForToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "OAuthResult<z.infer<any>>"
+      }
+    },
+    {
+      "key": "sdk-method:./oauth.refreshToken",
+      "kind": "sdk-method",
+      "name": "oauth.refreshToken",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/oauth.ts",
+        "name": "refreshToken",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:1fbad8da8a757a7d231b03a3105e386fe7d5d6094706fd46be3de02774459f4c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./oauth",
+      "details": {
+        "signature": "oauth.refreshToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "OAuthResult<z.infer<any>>"
+      }
+    },
+    {
+      "key": "sdk-method:./oauth.getUserInfo",
+      "kind": "sdk-method",
+      "name": "oauth.getUserInfo",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/oauth.ts",
+        "name": "getUserInfo",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d59c6ae19bb142f7ee6188ee45b7f6eeebffd756ac23800867a6b55273c19f21",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./oauth",
+      "details": {
+        "signature": "oauth.getUserInfo(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "OAuthResult<z.infer<any>>"
+      }
+    },
+    {
+      "key": "sdk-method:./oauth.revokeToken",
+      "kind": "sdk-method",
+      "name": "oauth.revokeToken",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/oauth.ts",
+        "name": "revokeToken",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:1d9273643ee497ba77e60d2a2fed3ac53592614471481ce918a6921192083753",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./oauth",
+      "details": {
+        "signature": "oauth.revokeToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "OAuthResult<z.infer<any>>"
+      }
+    },
+    {
+      "key": "sdk-method:./oauth.introspectToken",
+      "kind": "sdk-method",
+      "name": "oauth.introspectToken",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/oauth.ts",
+        "name": "introspectToken",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:84c4a77696fca315f60bc85c9ff4f704435672a0eea4531f86496472d126dd94",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./oauth",
+      "details": {
+        "signature": "oauth.introspectToken(params: z.infer<any>): Promise<OAuthResult<z.infer<any>>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "returns": "OAuthResult<z.infer<any>>"
+      }
+    },
+    {
+      "key": "sdk-method:./oauth.discover",
+      "kind": "sdk-method",
+      "name": "oauth.discover",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/oauth.ts",
+        "name": "discover",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:129303e67cd46afa92d538fc535bbbc916298a1475f00e542bbdc6b5a7fbcf06",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./oauth",
+      "details": {
+        "signature": "oauth.discover(): Promise<OAuthResult<z.infer<any>>>",
+        "parameters": [],
+        "returns": "OAuthResult<z.infer<any>>"
+      }
+    },
+    {
+      "key": "sdk-resource:./apps",
+      "kind": "sdk-resource",
+      "name": "apps",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "apps",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d8f867b4057660642bc009605aa02f437000d647c5ed0b44396eb6aa1bd25722",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "apps.list",
+          "apps.create",
+          "apps.retrieve",
+          "apps.current"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./apps.list",
+      "kind": "sdk-method",
+      "name": "apps.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/apps.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a0dfcec295cec2779f90cd537daff6a6e722a3a3ec81df60689e1b13dac6b315",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./apps",
+      "details": {
+        "signature": "apps.list(params?: any, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/apps{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./apps.create",
+      "kind": "sdk-method",
+      "name": "apps.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/apps.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:180f5b94d966d295339b51df8df9f09c0d12a6b7c427bf81d90895248b83d90f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./apps",
+      "details": {
+        "signature": "apps.create(params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/apps"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./apps.retrieve",
+      "kind": "sdk-method",
+      "name": "apps.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/apps.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a90a9255ae8911c9553c9a04339516e3d4bd9b937280baece2fa20c0ae213409",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./apps",
+      "details": {
+        "signature": "apps.retrieve(appId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/apps/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./apps.current",
+      "kind": "sdk-method",
+      "name": "apps.current",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/apps.ts",
+        "name": "current",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e03e381b013578467e8c24e53db16b6f3182f579a2e20d0a866198a6844d48fc",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./apps",
+      "details": {
+        "signature": "apps.current(requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/apps/current"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./oauthGrants",
+      "kind": "sdk-resource",
+      "name": "oauthGrants",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "oauthGrants",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:13a9d3ecfc18274cabd8e2d5a918d2464a50bd6bb73dee36f29a5b3816813399",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "oauthGrants.list",
+          "oauthGrants.revoke"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./oauthGrants.list",
+      "kind": "sdk-method",
+      "name": "oauthGrants.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/oauth-grants.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:1c71493b39e379d0b46780b92b1828c7374d96778b9527f79a2ac12b9f360f9a",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./oauthGrants",
+      "details": {
+        "signature": "oauthGrants.list(userId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/users/{}/oauth-grants"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./oauthGrants.revoke",
+      "kind": "sdk-method",
+      "name": "oauthGrants.revoke",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/oauth-grants.ts",
+        "name": "revoke",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a93d962278119ad08f0e5710fedd55ce0a6be74916c81ad218c49f87e5bdc555",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./oauthGrants",
+      "details": {
+        "signature": "oauthGrants.revoke(userId: string, grantId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "grantId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/users/{}/oauth-grants/{}/revoke"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./features",
+      "kind": "sdk-resource",
+      "name": "features",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "features",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a10de0d43b5c2c9356a3f14560d6e52bce81b85281b188dbf016004dc681bdac",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "features.evaluate"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./features.evaluate",
+      "kind": "sdk-method",
+      "name": "features.evaluate",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/features.ts",
+        "name": "evaluate",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d35e37242e04e13c0dc649dd1131174e1856667acb7a16fa15f565c30b0f865e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./features",
+      "details": {
+        "signature": "features.evaluate(params?: { organizationId?: string | undefined; appSlug?: string | undefined; }, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ organizationId?: string | undefined; appSlug?: string | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/features/evaluate/me{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./users",
+      "kind": "sdk-resource",
+      "name": "users",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "users",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:cee879c466256daa72e2c4cacfb4ce7a21865121f178af6b09fe3fce12b23510",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "users.retrieve"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./users.retrieve",
+      "kind": "sdk-method",
+      "name": "users.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/users.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:bb39dc2a7f848bfac4548af206ff89d7b4cce0ede1a01ae964ba5b53af5f289d",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./users",
+      "details": {
+        "signature": "users.retrieve(requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/users/me"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./dataSharingConsents",
+      "kind": "sdk-resource",
+      "name": "dataSharingConsents",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "dataSharingConsents",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:c7abae8c64b0b4b07fc4829d2c563bb679184224f8576d4252c3c382caba4dde",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "dataSharingConsents.list",
+          "dataSharingConsents.create",
+          "dataSharingConsents.revoke"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./dataSharingConsents.list",
+      "kind": "sdk-method",
+      "name": "dataSharingConsents.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/data-sharing-consents.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:37a1d352756d91e9a7ade40ceae16b174aeedc0991d9cd89a4e9fc8fe4843a43",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./dataSharingConsents",
+      "details": {
+        "signature": "dataSharingConsents.list(requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./dataSharingConsents.create",
+      "kind": "sdk-method",
+      "name": "dataSharingConsents.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/data-sharing-consents.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:bc6602d37a7c196f9ae662b587b3d73c78a66ff2e8118bdb49362099e1d811d7",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./dataSharingConsents",
+      "details": {
+        "signature": "dataSharingConsents.create(params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./dataSharingConsents.revoke",
+      "kind": "sdk-method",
+      "name": "dataSharingConsents.revoke",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/data-sharing-consents.ts",
+        "name": "revoke",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:55eede2f65964060215423e5bb4c120c8c06048328f54a40c1ba9404c48ed43a",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./dataSharingConsents",
+      "details": {
+        "signature": "dataSharingConsents.revoke(consentId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "consentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-resource:./sessions",
+      "kind": "sdk-resource",
+      "name": "sessions",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "sessions",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:8c631b36d242fbea0edbecedd2f10185e91fbf2a01add8794dfad9845b2d2a2f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "sessions.stepUp"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./sessions.stepUp",
+      "kind": "sdk-method",
+      "name": "sessions.stepUp",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/sessions.ts",
+        "name": "stepUp",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b757ba6cc3302006583c7274c5646a9542ac2f9eb884b1626d9b877c31b5058e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./sessions",
+      "details": {
+        "signature": "sessions.stepUp(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/sessions/current/step-up"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./memberships",
+      "kind": "sdk-resource",
+      "name": "memberships",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "memberships",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e2b83b5ac859fbc58eca5c89053189070be0dff8654f4078e0aba854efb5581e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "memberships.list"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./memberships.list",
+      "kind": "sdk-method",
+      "name": "memberships.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/users.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:5965c244080fc60ffbd98a6d36ff026528c917dcb7d1af4f5b90c56d1be1a7f6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./memberships",
+      "details": {
+        "signature": "memberships.list(params?: { status?: string | undefined; } | undefined, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ status?: string | undefined; } | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/users/me/memberships{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./organizations",
+      "kind": "sdk-resource",
+      "name": "organizations",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "organizations",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:2c375068c78c10baf8733c52817ba4b97464f8d301a7075635a61793a5ed5230",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "organizations.retrieve",
+          "organizations.update"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./organizations.retrieve",
+      "kind": "sdk-method",
+      "name": "organizations.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:456d3f2e782847d160f5c3312bf02f8ad61173aee110d35743d1c9f4ac213067",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./organizations",
+      "details": {
+        "signature": "organizations.retrieve(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/details"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./organizations.update",
+      "kind": "sdk-method",
+      "name": "organizations.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:33f04f86581d9554adf3e30082e5cdb7dec38b9f55b27dab8641fb46eb41c94c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./organizations",
+      "details": {
+        "signature": "organizations.update(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/profile"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./locations",
+      "kind": "sdk-resource",
+      "name": "locations",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "locations",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:316530755cec0126e9ca07d0cf5ecdc4ddb213627b14b6c863e593de97ce65e8",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "locations.create",
+          "locations.list",
+          "locations.retrieve",
+          "locations.update",
+          "locations.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./locations.create",
+      "kind": "sdk-method",
+      "name": "locations.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:5005f5888016abfce114a81e3ccaaf2cc31fea90564bf0bef6ad290b8f33f9eb",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./locations",
+      "details": {
+        "signature": "locations.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/locations"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./locations.list",
+      "kind": "sdk-method",
+      "name": "locations.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:6736adba94b2083fdd5233b4a3cf5f7609557b067d680554405364ca6935ae04",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./locations",
+      "details": {
+        "signature": "locations.list(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/locations"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./locations.retrieve",
+      "kind": "sdk-method",
+      "name": "locations.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d11b12f34ca0aca5c0e5526c0831276a63fcff4ae1d39bd5644119eaca1b0386",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./locations",
+      "details": {
+        "signature": "locations.retrieve(orgId: string, locationId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "locationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/locations/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./locations.update",
+      "kind": "sdk-method",
+      "name": "locations.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:3b52cd71b5fb9b5cb1d7f27820fca31d21ab7a04b50a0017ede5d82ba27adfbb",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./locations",
+      "details": {
+        "signature": "locations.update(orgId: string, locationId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "locationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/locations/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./locations.delete",
+      "kind": "sdk-method",
+      "name": "locations.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f8c75acde2f8547acb59252ab92a09f96f90eaa4f1ff27b222300ccc79241d9d",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./locations",
+      "details": {
+        "signature": "locations.delete(orgId: string, locationId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "locationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/locations/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./contacts",
+      "kind": "sdk-resource",
+      "name": "contacts",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "contacts",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:1e1c79d4c756e01ef5f6c41c40bc7fdff8cfa4ac047fa7fbd93ddeb6153336e1",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "contacts.create",
+          "contacts.list",
+          "contacts.retrieve",
+          "contacts.update",
+          "contacts.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./contacts.create",
+      "kind": "sdk-method",
+      "name": "contacts.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b09bae1b9eb084316afa939e6a3465b0ca3fb9115868d7d24d9eebe3ea02f81b",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./contacts",
+      "details": {
+        "signature": "contacts.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/contacts"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./contacts.list",
+      "kind": "sdk-method",
+      "name": "contacts.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:8729166f097b0405ee46bd26b275d3a0bb8245c2e4d1aa432559e81888a7427b",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./contacts",
+      "details": {
+        "signature": "contacts.list(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/contacts"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./contacts.retrieve",
+      "kind": "sdk-method",
+      "name": "contacts.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:3c8fc053d871a0d6521d48ad67bad3ce1a84167458ac64eb77d8d37fe4c9f975",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./contacts",
+      "details": {
+        "signature": "contacts.retrieve(orgId: string, contactId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "contactId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/contacts/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./contacts.update",
+      "kind": "sdk-method",
+      "name": "contacts.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:bd8d3151842bfc8100a560f670688ea494e04b7019fb688d61688345cccb92dd",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./contacts",
+      "details": {
+        "signature": "contacts.update(orgId: string, contactId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "contactId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/contacts/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./contacts.delete",
+      "kind": "sdk-method",
+      "name": "contacts.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:c3ba5c8438fb0bfa9ddef613e25da10c8ca90b7908d6d02ae2ad5431c3c511c9",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./contacts",
+      "details": {
+        "signature": "contacts.delete(orgId: string, contactId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "contactId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/contacts/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./departments",
+      "kind": "sdk-resource",
+      "name": "departments",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "departments",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:511b138624da432e4c985289b7f1b79778dcb95774055dc049ce00de96147b61",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "departments.create",
+          "departments.list",
+          "departments.retrieve",
+          "departments.update",
+          "departments.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./departments.create",
+      "kind": "sdk-method",
+      "name": "departments.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:3b1f8cad05a69c24726f016169a57555a072d144b8f64221e5a518df440a6835",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./departments",
+      "details": {
+        "signature": "departments.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/departments"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./departments.list",
+      "kind": "sdk-method",
+      "name": "departments.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:434613871fe8eb925f2c21fdde4eabc08697ba22cf9e66ea42e027049a2ff44f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./departments",
+      "details": {
+        "signature": "departments.list(orgId: string, query?: any, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "any",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/departments{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./departments.retrieve",
+      "kind": "sdk-method",
+      "name": "departments.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:19aaf4058f0121c7df908f8303a875506758ebf2aecd570134ef0918a0fc7abe",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./departments",
+      "details": {
+        "signature": "departments.retrieve(orgId: string, departmentId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "departmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/departments/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./departments.update",
+      "kind": "sdk-method",
+      "name": "departments.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:c10dcbf00114169ad1b6bcc94fe0a59e532894b17b9a26115e059a2f0891742e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./departments",
+      "details": {
+        "signature": "departments.update(orgId: string, departmentId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "departmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/departments/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./departments.delete",
+      "kind": "sdk-method",
+      "name": "departments.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:3800abe04c7dc2fc74d770b135978d705b8f44b42deb9db070cf4069f981c400",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./departments",
+      "details": {
+        "signature": "departments.delete(orgId: string, departmentId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "departmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/departments/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./positions",
+      "kind": "sdk-resource",
+      "name": "positions",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "positions",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:ce0ecc00345a5a7bf392e4d7b9f4ca10d026c2f0b3a54a2219ef62814cde6795",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "positions.create",
+          "positions.list",
+          "positions.retrieve",
+          "positions.update",
+          "positions.delete",
+          "positions.members"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./positions.create",
+      "kind": "sdk-method",
+      "name": "positions.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:6c4f235fe99d6bdd64f7ab6f6382128e9d567f90f787f95716ee6eaecf866afe",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./positions",
+      "details": {
+        "signature": "positions.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/positions"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./positions.list",
+      "kind": "sdk-method",
+      "name": "positions.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:9a8043e06d8272845b7731df20a13a43b4e49e94ec344d316fccb5a2105282e2",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./positions",
+      "details": {
+        "signature": "positions.list(orgId: string, query?: any, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "any",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/positions{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./positions.retrieve",
+      "kind": "sdk-method",
+      "name": "positions.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:64433c89b8a30ac9a7e37fc4607aeb67b2b36e3d8b2572ab751c3fd6cd77d09c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./positions",
+      "details": {
+        "signature": "positions.retrieve(orgId: string, positionId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "positionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/positions/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./positions.update",
+      "kind": "sdk-method",
+      "name": "positions.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:5aa79e665c8282b9ec8ef3c280a86398b02d4f5938c99b5e840f736682b7ca16",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./positions",
+      "details": {
+        "signature": "positions.update(orgId: string, positionId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "positionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/positions/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./positions.delete",
+      "kind": "sdk-method",
+      "name": "positions.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:5ce4edd33295754145e5ef2ffc72d61ee94124d26136bc6da98c9c177c00f9d0",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./positions",
+      "details": {
+        "signature": "positions.delete(orgId: string, positionId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "positionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/positions/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./positions.members",
+      "kind": "sdk-method",
+      "name": "positions.members",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "members",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:772a87dc5b8b00f7d70f28efcac259dcb2dad2a7e0c0c2a703471b923a7de9d7",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./positions",
+      "details": {
+        "signature": "positions.members(orgId: string, positionId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "positionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/positions/{}/members"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./employees",
+      "kind": "sdk-resource",
+      "name": "employees",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "employees",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:89c6dc9c1e8797fa226dc5e288bf2595df0e8030ecb25da601bb5bcadf6c3a47",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "employees.create",
+          "employees.list",
+          "employees.retrieve",
+          "employees.update",
+          "employees.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./employees.create",
+      "kind": "sdk-method",
+      "name": "employees.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e69ff698302b2bba413dcfdaf376b4b0b483a15cb50b7fbd16d32e31900fddad",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./employees",
+      "details": {
+        "signature": "employees.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/employees"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./employees.list",
+      "kind": "sdk-method",
+      "name": "employees.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:153fd6a247748a7c53f1a643a0e7d39b9f46bd824de749dea023d46d49e7ae5c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./employees",
+      "details": {
+        "signature": "employees.list(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/employees"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./employees.retrieve",
+      "kind": "sdk-method",
+      "name": "employees.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:3d440a05fca0d39ec61ec4768d4b812704ac92f0b0ec004620c526fb9eddd295",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./employees",
+      "details": {
+        "signature": "employees.retrieve(orgId: string, profileIdOrLookup: any, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "profileIdOrLookup",
+            "type": "any",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/employees/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./employees.update",
+      "kind": "sdk-method",
+      "name": "employees.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:074356f0ff5c973b56c072b2161db3831815513fa801f2cba23fcecbfc3b99a6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./employees",
+      "details": {
+        "signature": "employees.update(orgId: string, profileId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "profileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/employees/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./employees.delete",
+      "kind": "sdk-method",
+      "name": "employees.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7bab16a9965f49473b001fd638afbb24fc89236dc84f5358ba5d006e96c7a1f5",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./employees",
+      "details": {
+        "signature": "employees.delete(orgId: string, profileId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "profileId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/employees/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./employeeNumberPolicy",
+      "kind": "sdk-resource",
+      "name": "employeeNumberPolicy",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "employeeNumberPolicy",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:990423ecf4a51f1bd0d46f99b5d06f9f2b8085c53fe30d5c4f6d2216e39401cf",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "employeeNumberPolicy.retrieve",
+          "employeeNumberPolicy.update"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./employeeNumberPolicy.retrieve",
+      "kind": "sdk-method",
+      "name": "employeeNumberPolicy.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:8051b9d51ef000a9bf1839247d6817cd32cdd5961e16a72307177bc9478d94c5",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./employeeNumberPolicy",
+      "details": {
+        "signature": "employeeNumberPolicy.retrieve(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/employee-number-policy"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./employeeNumberPolicy.update",
+      "kind": "sdk-method",
+      "name": "employeeNumberPolicy.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:6e0daeb27052111c59237aae0b6da0bc96396bd2f47d49e2d156404219e6c484",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./employeeNumberPolicy",
+      "details": {
+        "signature": "employeeNumberPolicy.update(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/employee-number-policy"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./permissions",
+      "kind": "sdk-resource",
+      "name": "permissions",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "permissions",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:fa5063314ff7d10c93a03dd9d97e17b88a9102a98c8108c29bf77628dccbf875",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "permissions.retrieve"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./permissions.retrieve",
+      "kind": "sdk-method",
+      "name": "permissions.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:8e05bbdd11af17cdad9382472c570453eeea73152979738b2a3d8aac0de51625",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./permissions",
+      "details": {
+        "signature": "permissions.retrieve(requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/permissions/catalog"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./roles",
+      "kind": "sdk-resource",
+      "name": "roles",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "roles",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:05569e38b4e17bc57368c994f8cabfe8c751477b609de432949e397f36dcc583",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "roles.create",
+          "roles.list",
+          "roles.retrieve",
+          "roles.update",
+          "roles.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./roles.create",
+      "kind": "sdk-method",
+      "name": "roles.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:fa2129855b6a2382e4a1d888be5a10ae03bd0f7c8ef8165bea03d87bcb9fffef",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./roles",
+      "details": {
+        "signature": "roles.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/roles"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./roles.list",
+      "kind": "sdk-method",
+      "name": "roles.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:702a1904d4bec99f48edf130eb8391433c384e29594b5a2c581cab31b6036858",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./roles",
+      "details": {
+        "signature": "roles.list(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/roles"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./roles.retrieve",
+      "kind": "sdk-method",
+      "name": "roles.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:16deb0717d1ac8256e07d1043a803b2ad6478f0537878c92c7e3828e5eff7414",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./roles",
+      "details": {
+        "signature": "roles.retrieve(orgId: string, roleId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/roles/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./roles.update",
+      "kind": "sdk-method",
+      "name": "roles.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0b40645c865f1fff2e452e2d723c7199db633da6c95e3dd6871c1f566f07eaf6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./roles",
+      "details": {
+        "signature": "roles.update(orgId: string, roleId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/roles/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./roles.delete",
+      "kind": "sdk-method",
+      "name": "roles.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:34b82f60151e5623e34be4c940e5ceebc281dae44503a65fb10041e3228d0307",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./roles",
+      "details": {
+        "signature": "roles.delete(orgId: string, roleId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/roles/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./organizationMembers",
+      "kind": "sdk-resource",
+      "name": "organizationMembers",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "organizationMembers",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:863423afed9145f113ad89d4db9d48b39422bb19555005bf469bb5019e2b1fc6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "organizationMembers.list",
+          "organizationMembers.retrieveMe",
+          "organizationMembers.update",
+          "organizationMembers.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./organizationMembers.list",
+      "kind": "sdk-method",
+      "name": "organizationMembers.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:82dc4198ace36432e0cf81b414599cad491be381beacd8c092c8cad2bff15ddf",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./organizationMembers",
+      "details": {
+        "signature": "organizationMembers.list(orgId: string, params?: any, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "any",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/members{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./organizationMembers.retrieveMe",
+      "kind": "sdk-method",
+      "name": "organizationMembers.retrieveMe",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieveMe",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:9a9791846a066204a4fd55d445e7e35c1ae7a9e1372b8c6cbd93f0e09654cb3e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./organizationMembers",
+      "details": {
+        "signature": "organizationMembers.retrieveMe(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/members/me"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./organizationMembers.update",
+      "kind": "sdk-method",
+      "name": "organizationMembers.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:35148029442a7845d1d78ce027b52fc761305ce15d1c26b78f748a0a26910a93",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./organizationMembers",
+      "details": {
+        "signature": "organizationMembers.update(orgId: string, membershipId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "membershipId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/members/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./organizationMembers.delete",
+      "kind": "sdk-method",
+      "name": "organizationMembers.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7ba2842a5c0ebd8e6ca04b5dff226746b792c361004f50fcc066275044c7b002",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./organizationMembers",
+      "details": {
+        "signature": "organizationMembers.delete(orgId: string, membershipId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "membershipId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/members/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./appAssignments",
+      "kind": "sdk-resource",
+      "name": "appAssignments",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "appAssignments",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:1d779805d4d90d5d8856648e1a118dc18c275c1f7591de809be2312d14de5c74",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "appAssignments.create",
+          "appAssignments.list",
+          "appAssignments.revoke"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./appAssignments.create",
+      "kind": "sdk-method",
+      "name": "appAssignments.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:be089d65ac739d6df5c2cd5ec504cb1adfe5b52ccf190c51a8ce74d463ffda63",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./appAssignments",
+      "details": {
+        "signature": "appAssignments.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/app-assignments"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./appAssignments.list",
+      "kind": "sdk-method",
+      "name": "appAssignments.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a3a3947004f019564291543634862e38cef971b5266d3d4168da15b0472c481c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./appAssignments",
+      "details": {
+        "signature": "appAssignments.list(orgId: string, params?: { userId?: string | undefined; appId?: string | undefined; includeRevoked?: boolean | undefined; } | undefined, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ userId?: string | undefined; appId?: string | undefined; includeRevoked?: boolean | undefined; } | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/app-assignments{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./appAssignments.revoke",
+      "kind": "sdk-method",
+      "name": "appAssignments.revoke",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "revoke",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:c5f7e06407137be300ca8459dd5a4ebf6c2d48f86d517673a6cc88825108bf9f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./appAssignments",
+      "details": {
+        "signature": "appAssignments.revoke(orgId: string, assignmentId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/app-assignments/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./appMemberships",
+      "kind": "sdk-resource",
+      "name": "appMemberships",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "appMemberships",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:f2f4028aecc2a715b8a49e61548e594784501326fe73d7d8b33d83749a1f20af",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "appMemberships.list"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./appMemberships.list",
+      "kind": "sdk-method",
+      "name": "appMemberships.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/app-memberships.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d25685c28e56c3baa3a3a8928123bbe2691e1c9301f36f1fc87145d57b558e6c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./appMemberships",
+      "details": {
+        "signature": "appMemberships.list(params: { organizationId: string; }, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ organizationId: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/apps"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./orgAppRoles",
+      "kind": "sdk-resource",
+      "name": "orgAppRoles",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "orgAppRoles",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:1ea89033ebd8904f3e2957efd5692c703f1305f105c3323aaed050242d1f83f7",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "orgAppRoles.list",
+          "orgAppRoles.retrieve",
+          "orgAppRoles.create",
+          "orgAppRoles.update",
+          "orgAppRoles.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppRoles.list",
+      "kind": "sdk-method",
+      "name": "orgAppRoles.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0b2930bd7511d27f352720321c7023225ee4ca4867f316c41591cba31f33bdd6",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppRoles",
+      "details": {
+        "signature": "orgAppRoles.list(orgId: string, appId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/apps/{}/roles"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppRoles.retrieve",
+      "kind": "sdk-method",
+      "name": "orgAppRoles.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:8c955283f3f1caa219edf2a24644ef7461cdb6a18c37c3810455430422168c68",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppRoles",
+      "details": {
+        "signature": "orgAppRoles.retrieve(orgId: string, appId: string, roleId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/apps/{}/roles/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppRoles.create",
+      "kind": "sdk-method",
+      "name": "orgAppRoles.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:1e1a2319923a871be55875c708fccde0c14432489b4dbfb4dc3eb0973b800a68",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppRoles",
+      "details": {
+        "signature": "orgAppRoles.create(orgId: string, appId: string, params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/apps/{}/roles"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppRoles.update",
+      "kind": "sdk-method",
+      "name": "orgAppRoles.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b4db530589ff9ad498f0c55479c35cccf682c55a11b4473480820d473eacf8e1",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppRoles",
+      "details": {
+        "signature": "orgAppRoles.update(orgId: string, appId: string, roleId: string, params: z.input<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/apps/{}/roles/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppRoles.delete",
+      "kind": "sdk-method",
+      "name": "orgAppRoles.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:892a4c67895197d0fa021f6958a2c54f9192f28c52fc1d0856563e2643076ba1",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppRoles",
+      "details": {
+        "signature": "orgAppRoles.delete(orgId: string, appId: string, roleId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "roleId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/apps/{}/roles/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./orgAppPermissions",
+      "kind": "sdk-resource",
+      "name": "orgAppPermissions",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "orgAppPermissions",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:591328b8368b67e1823922147c649d5b7d78d211b57e9b66584985068707e947",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "orgAppPermissions.list"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppPermissions.list",
+      "kind": "sdk-method",
+      "name": "orgAppPermissions.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:169d237739a58ba539abd0524a0eb0bdfda44a87562740fa017bacab3a3fb5d1",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppPermissions",
+      "details": {
+        "signature": "orgAppPermissions.list(orgId: string, appId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/apps/{}/permissions"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./orgAppMemberships",
+      "kind": "sdk-resource",
+      "name": "orgAppMemberships",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "orgAppMemberships",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d3b42418d32ee378a82107fc1f23bd46e2005f040d5452476b02de16fd44e003",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "orgAppMemberships.list",
+          "orgAppMemberships.listForMember",
+          "orgAppMemberships.listForApp",
+          "orgAppMemberships.retrieve",
+          "orgAppMemberships.create",
+          "orgAppMemberships.update",
+          "orgAppMemberships.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppMemberships.list",
+      "kind": "sdk-method",
+      "name": "orgAppMemberships.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:925a9d8f06a26d6e3966e9aacf6b80c2eb82df1a12b6816337ca7e4801f6f299",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppMemberships",
+      "details": {
+        "signature": "orgAppMemberships.list(orgId: string, params?: { userId?: string | undefined; appId?: string | undefined; includeRevoked?: boolean | undefined; }, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ userId?: string | undefined; appId?: string | undefined; includeRevoked?: boolean | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/app-memberships{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppMemberships.listForMember",
+      "kind": "sdk-method",
+      "name": "orgAppMemberships.listForMember",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "listForMember",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:ebf8c9f957402f0e0841e73e35c25d8d32ace27edbc66979aa6363c98f30d42c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppMemberships",
+      "details": {
+        "signature": "orgAppMemberships.listForMember(orgId: string, membershipId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "membershipId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/members/{}/app-memberships"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppMemberships.listForApp",
+      "kind": "sdk-method",
+      "name": "orgAppMemberships.listForApp",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "listForApp",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:896e18d736a0de6f07af3dfec0108bef06352afdfe7e900ce4e7e206a85c37de",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppMemberships",
+      "details": {
+        "signature": "orgAppMemberships.listForApp(orgId: string, appId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/apps/{}/members"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppMemberships.retrieve",
+      "kind": "sdk-method",
+      "name": "orgAppMemberships.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0f56e70dd7146052b0690d057efbb546b9779bf0afd47fc776223196173ac338",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppMemberships",
+      "details": {
+        "signature": "orgAppMemberships.retrieve(orgId: string, assignmentId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/app-memberships/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppMemberships.create",
+      "kind": "sdk-method",
+      "name": "orgAppMemberships.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:fe347c0aca2b6c9e7ddb10b37a0c50bc2e94c2e2cfe46587cb0d51b00d8bbd2f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppMemberships",
+      "details": {
+        "signature": "orgAppMemberships.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/app-memberships"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppMemberships.update",
+      "kind": "sdk-method",
+      "name": "orgAppMemberships.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:8d9bc1338c82e32bbbfde79be45d1921598f13a789abd71cd43573884a9243f3",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppMemberships",
+      "details": {
+        "signature": "orgAppMemberships.update(orgId: string, assignmentId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/app-memberships/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./orgAppMemberships.delete",
+      "kind": "sdk-method",
+      "name": "orgAppMemberships.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:70fa8d112a52babf376e2f37461b880933f515a90e830cf9fa2871fdac6022da",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./orgAppMemberships",
+      "details": {
+        "signature": "orgAppMemberships.delete(orgId: string, assignmentId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "assignmentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/app-memberships/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./appAccess",
+      "kind": "sdk-resource",
+      "name": "appAccess",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "appAccess",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:29cd012459fc572ca1b61a224810d3bcab2645405478e75ba42f88cabf548897",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "appAccess.explain"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./appAccess.explain",
+      "kind": "sdk-method",
+      "name": "appAccess.explain",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/org-app-access.ts",
+        "name": "explain",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a9b636a474ca6d6e322ae1dc85c626e88e5461fa4b97c9bf3d7a99d356f22d6c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./appAccess",
+      "details": {
+        "signature": "appAccess.explain(orgId: string, membershipId: string, appId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "membershipId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "appId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/members/{}/apps/{}/access"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./groups",
+      "kind": "sdk-resource",
+      "name": "groups",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "groups",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:72162f2a8e08d6a39be8ea8896de2a8fdf004bdf82268a3d5cb104015d05ebf2",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "groups.list",
+          "groups.create",
+          "groups.retrieve",
+          "groups.update",
+          "groups.delete"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./groups.list",
+      "kind": "sdk-method",
+      "name": "groups.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/groups.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7748fda693859acf0fb9d620f275c4cbe7a7219c6fbebdc5cedbb6a52faf2710",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./groups",
+      "details": {
+        "signature": "groups.list(orgId: string, params?: { status?: \"active\" | \"archived\" | undefined; }, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ status?: \"active\" | \"archived\" | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/groups{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./groups.create",
+      "kind": "sdk-method",
+      "name": "groups.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/groups.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e45d637abb2eb86c436d183dbf6aae8a9e473b6cda39aca4ad5ab7bed24ec503",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./groups",
+      "details": {
+        "signature": "groups.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/groups"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./groups.retrieve",
+      "kind": "sdk-method",
+      "name": "groups.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/groups.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:23caa0259743eb12516442a3a190f6579a6ba6d68b0232e607c14bfd8ccfb594",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./groups",
+      "details": {
+        "signature": "groups.retrieve(orgId: string, groupId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "groupId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/groups/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./groups.update",
+      "kind": "sdk-method",
+      "name": "groups.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/groups.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7ec5045f31f78a7251b14a5ccc6b75c6f3d8f3503467c75eae052227c6f5b9de",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./groups",
+      "details": {
+        "signature": "groups.update(orgId: string, groupId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "groupId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/groups/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./groups.delete",
+      "kind": "sdk-method",
+      "name": "groups.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/groups.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0a324bfcf526c7cb6fc34ebfe5d41beddff5bee3addd3da185163f06d700995d",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./groups",
+      "details": {
+        "signature": "groups.delete(orgId: string, groupId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "groupId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/groups/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./accessPolicies",
+      "kind": "sdk-resource",
+      "name": "accessPolicies",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "accessPolicies",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:1438193aa1799e238ccfc764e230e41705f568779110d545419f042521cd02f4",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "accessPolicies.list",
+          "accessPolicies.create",
+          "accessPolicies.retrieve",
+          "accessPolicies.update",
+          "accessPolicies.delete",
+          "accessPolicies.preview",
+          "accessPolicies.reconcile",
+          "accessPolicies.explain"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./accessPolicies.list",
+      "kind": "sdk-method",
+      "name": "accessPolicies.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/access-policies.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d853995dbe35a6bc53efbc46461682e12b1f92de4c77a84140fd593d92191706",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./accessPolicies",
+      "details": {
+        "signature": "accessPolicies.list(orgId: string, params?: { status?: any; }, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "{ status?: any; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/access-policies{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./accessPolicies.create",
+      "kind": "sdk-method",
+      "name": "accessPolicies.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/access-policies.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:53a473a01f6c94af50bfcf2877595ea8cf664d6b700260c4780ddfd4c9203513",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./accessPolicies",
+      "details": {
+        "signature": "accessPolicies.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/access-policies"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./accessPolicies.retrieve",
+      "kind": "sdk-method",
+      "name": "accessPolicies.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/access-policies.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:391f808ee2b79bf417d2ecb2a2c715b688c11cf0ebbb8a7963846ef3542ccea4",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./accessPolicies",
+      "details": {
+        "signature": "accessPolicies.retrieve(orgId: string, policyId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "policyId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/access-policies/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./accessPolicies.update",
+      "kind": "sdk-method",
+      "name": "accessPolicies.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/access-policies.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:91fc26705c903142d239dde48d2c32b06c54596fe6781d454ae42260ec5e4774",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./accessPolicies",
+      "details": {
+        "signature": "accessPolicies.update(orgId: string, policyId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "policyId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "PATCH",
+          "path": "/organizations/{}/access-policies/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./accessPolicies.delete",
+      "kind": "sdk-method",
+      "name": "accessPolicies.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/access-policies.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:ecf77425a97d669d5ccc83348ce6e940ff98bd31cecb7070506111dfbf6f9820",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./accessPolicies",
+      "details": {
+        "signature": "accessPolicies.delete(orgId: string, policyId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "policyId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/access-policies/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./accessPolicies.preview",
+      "kind": "sdk-method",
+      "name": "accessPolicies.preview",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/access-policies.ts",
+        "name": "preview",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:0d9be376a818b0b134b91f83af0039833bd613a475c188c544817072f5f48575",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./accessPolicies",
+      "details": {
+        "signature": "accessPolicies.preview(orgId: string, policyId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "policyId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/access-policies/{}/preview"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./accessPolicies.reconcile",
+      "kind": "sdk-method",
+      "name": "accessPolicies.reconcile",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/access-policies.ts",
+        "name": "reconcile",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:e5c4f1ec8346223309c8f159f6dfcddae2c304abd10a28fd048cd9e7e068ed9b",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./accessPolicies",
+      "details": {
+        "signature": "accessPolicies.reconcile(orgId: string, policyId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "policyId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/access-policies/{}/reconcile"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./accessPolicies.explain",
+      "kind": "sdk-method",
+      "name": "accessPolicies.explain",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/access-policies.ts",
+        "name": "explain",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:204eb6017afbc1d75350d24f199db1b92837e350ca54156824ba01dc8e90ab35",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./accessPolicies",
+      "details": {
+        "signature": "accessPolicies.explain(orgId: string, policyId: string, membershipId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "policyId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "membershipId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/access-policies/{}/explain?{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./invites",
+      "kind": "sdk-resource",
+      "name": "invites",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "invites",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7285008942ae8afe787a2fde209eb0288ca155797f61c74786df2be74c9bf37a",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "invites.list",
+          "invites.create",
+          "invites.revoke",
+          "invites.link",
+          "invites.get",
+          "invites.accept"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./invites.list",
+      "kind": "sdk-method",
+      "name": "invites.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:52702ff4764b8bd890f89f87dabef7ace98888fbcd0aa1d1ce3ae83ceea85873",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./invites",
+      "details": {
+        "signature": "invites.list(orgId: string, params?: any, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "any",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/invites{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./invites.create",
+      "kind": "sdk-method",
+      "name": "invites.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:249cda1a67e819af42e9dd2395eef40070485894cabb2566a672d4402795d840",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./invites",
+      "details": {
+        "signature": "invites.create(orgId: string, params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/invites"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./invites.revoke",
+      "kind": "sdk-method",
+      "name": "invites.revoke",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "revoke",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:036310e0b4a2e2b79c8cd0c5e61c7b134241308d6220f51f1ecd1f54f3c021c3",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./invites",
+      "details": {
+        "signature": "invites.revoke(orgId: string, inviteId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "inviteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "DELETE",
+          "path": "/organizations/{}/invites/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./invites.link",
+      "kind": "sdk-method",
+      "name": "invites.link",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "link",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b0b387bc0840d2d52240d61e4b2c148dc18beb939b120f650c143c98cff9fb6e",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./invites",
+      "details": {
+        "signature": "invites.link(orgId: string, inviteId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "inviteId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/{}/invites/{}/link"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./invites.get",
+      "kind": "sdk-method",
+      "name": "invites.get",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "get",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:7bbd541de290ad0c2be674df8d63903109f892789247eba07de4b3ec68d78cbd",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./invites",
+      "details": {
+        "signature": "invites.get(token: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "token",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/invite/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./invites.accept",
+      "kind": "sdk-method",
+      "name": "invites.accept",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "accept",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:853cd8419959a52b1001227a0570b6ad0df65d256329ec4d0287bcc2a94519d8",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./invites",
+      "details": {
+        "signature": "invites.accept(token: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "token",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "POST",
+          "path": "/organizations/invite/{}/accept"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./subscriptions",
+      "kind": "sdk-resource",
+      "name": "subscriptions",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "subscriptions",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:761cea1d1df18556dc3b526d47fd2d883654620c54904ad2fc210f8adc1673f5",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "subscriptions.list",
+          "subscriptions.retrieve"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./subscriptions.list",
+      "kind": "sdk-method",
+      "name": "subscriptions.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:a8ae7d9b40b1cef7c4dae4b7e06616ee1b68cbb2537178b15131e2d240ed5d91",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./subscriptions",
+      "details": {
+        "signature": "subscriptions.list(orgId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "orgId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/subscriptions"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./subscriptions.retrieve",
+      "kind": "sdk-method",
+      "name": "subscriptions.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/orgs.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d1c67b3fd78a49e07bdd21a2b02c5a023aedd1a6600934ff7a31e9c561206677",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./subscriptions",
+      "details": {
+        "signature": "subscriptions.retrieve(params: { organizationId: string; appId: string; } | { organizationId: string; appSlug: string; }, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ organizationId: string; appId: string; } | { organizationId: string; appSlug: string; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/organizations/{}/subscriptions/by-slug/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./products",
+      "kind": "sdk-resource",
+      "name": "products",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "products",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:65f431c5f361a3a2e425a401b20e9b478940b2ad943710bc71f0a3dfe131c747",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "products.list",
+          "products.retrieve"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./products.list",
+      "kind": "sdk-method",
+      "name": "products.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/products.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:4593ca06ec79060415f647c561088e4acb3836616a9bbe25cd4fc7cf10139d7f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./products",
+      "details": {
+        "signature": "products.list(params?: any, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "any",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/products{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-method:./products.retrieve",
+      "kind": "sdk-method",
+      "name": "products.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/products.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:5c0f4777285c9a0b0c6c755b4eb33b3647c8642670227b4b9ea358d9962c9d62",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./products",
+      "details": {
+        "signature": "products.retrieve(productId: string, requestOptions?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "productId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>",
+        "request": {
+          "method": "GET",
+          "path": "/products/{}"
+        }
+      }
+    },
+    {
+      "key": "sdk-resource:./mobileNumbers",
+      "kind": "sdk-resource",
+      "name": "mobileNumbers",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "mobileNumbers",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:85d75267391c9e4ba661832e771f5c6e9cf2492972a56ce3df6ffc1f5b65c21a",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "mobileNumbers.create",
+          "mobileNumbers.retrieve",
+          "mobileNumbers.update",
+          "mobileNumbers.makePrimary",
+          "mobileNumbers.delete",
+          "mobileNumbers.list"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./mobileNumbers.create",
+      "kind": "sdk-method",
+      "name": "mobileNumbers.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/mobile-numbers.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:70b0881bdf30eeb33bc0f10f9dbf2fc27f0878ba84324b2e6b464f1d3a8e181c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./mobileNumbers",
+      "details": {
+        "signature": "mobileNumbers.create(params: z.input<any>, options?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./mobileNumbers.retrieve",
+      "kind": "sdk-method",
+      "name": "mobileNumbers.retrieve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/mobile-numbers.ts",
+        "name": "retrieve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:2dbe884361aee0d8fd3e9de4240b5e054e60473da6e0c939259f233d99f77d67",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./mobileNumbers",
+      "details": {
+        "signature": "mobileNumbers.retrieve(mobileNumberId: string, options?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./mobileNumbers.update",
+      "kind": "sdk-method",
+      "name": "mobileNumbers.update",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/mobile-numbers.ts",
+        "name": "update",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:043c793e55b5fe1380ede4e8710b5f911179749f83b0db5f3010a550e4e9f538",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./mobileNumbers",
+      "details": {
+        "signature": "mobileNumbers.update(mobileNumberId: string, params: z.input<any>, options?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./mobileNumbers.makePrimary",
+      "kind": "sdk-method",
+      "name": "mobileNumbers.makePrimary",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/mobile-numbers.ts",
+        "name": "makePrimary",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:969132be3e45aadaf080d74cb00f43b2cdbcc4444a05644d42430bc6aa0182c9",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./mobileNumbers",
+      "details": {
+        "signature": "mobileNumbers.makePrimary(mobileNumberId: string, options?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./mobileNumbers.delete",
+      "kind": "sdk-method",
+      "name": "mobileNumbers.delete",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/mobile-numbers.ts",
+        "name": "delete",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:273fc1710bc057014ea4aca90f23fd2172f8a4d73f009bb2610815574e89d13f",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./mobileNumbers",
+      "details": {
+        "signature": "mobileNumbers.delete(mobileNumberId: string, options?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./mobileNumbers.list",
+      "kind": "sdk-method",
+      "name": "mobileNumbers.list",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/mobile-numbers.ts",
+        "name": "list",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:b7474fe6834b4cd71575e5d4596bbd12ebf06a9f4232ed9daa39bf6fbf1da566",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./mobileNumbers",
+      "details": {
+        "signature": "mobileNumbers.list(options?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-resource:./mobileNumberVerifications",
+      "kind": "sdk-resource",
+      "name": "mobileNumberVerifications",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/client.ts",
+        "name": "mobileNumberVerifications",
+        "kind": "resource",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:727974e2d352b2b7523e33069d453ecd92a3084753da20ca671fd2f5920e3de0",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk:./@876/account",
+      "details": {
+        "methods": [
+          "mobileNumberVerifications.create",
+          "mobileNumberVerifications.approve"
+        ]
+      }
+    },
+    {
+      "key": "sdk-method:./mobileNumberVerifications.create",
+      "kind": "sdk-method",
+      "name": "mobileNumberVerifications.create",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/mobile-number-verifications.ts",
+        "name": "create",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:82c09d4b1476820a33c320b5ed2ebbddd568dc6b99285a46b78f05e0c4fb8103",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./mobileNumberVerifications",
+      "details": {
+        "signature": "mobileNumberVerifications.create(mobileNumberId: string, params: z.input<any>, options?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    },
+    {
+      "key": "sdk-method:./mobileNumberVerifications.approve",
+      "kind": "sdk-method",
+      "name": "mobileNumberVerifications.approve",
+      "adapter": "typescript-sdk",
+      "container": ".",
+      "symbol": {
+        "path": "src/resources/mobile-number-verifications.ts",
+        "name": "approve",
+        "kind": "method",
+        "language": "typescript"
+      },
+      "fingerprint": "fp1:d357068104818bb83394df48e15bdf6543cf5cc17447c453a428bd516b69255c",
+      "fingerprintType": "sdk-signature",
+      "parentKey": "sdk-resource:./mobileNumberVerifications",
+      "details": {
+        "signature": "mobileNumberVerifications.approve(mobileNumberId: string, verificationId: string, params: z.input<any>, options?: any): Promise<z.infer<any>>",
+        "parameters": [
+          {
+            "name": "mobileNumberId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "verificationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "z.input<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "returns": "z.infer<any>"
+      }
+    }
+  ],
+  "unmatched": {
+    "methods": [
+      "sdk-method:./auth.redeemMfaEnrollmentLink",
+      "sdk-method:./auth.login",
+      "sdk-method:./auth.register",
+      "sdk-method:./auth.registerBusiness",
+      "sdk-method:./auth.socialLogin",
+      "sdk-method:./auth.signInConfig",
+      "sdk-method:./auth.social",
+      "sdk-method:./auth.loginWithGoogle",
+      "sdk-method:./auth.loginWithMicrosoft",
+      "sdk-method:./auth.loginWithApple",
+      "sdk-method:./auth.continueChallenge",
+      "sdk-method:./auth.switchOrganization",
+      "sdk-method:./auth.recover",
+      "sdk-method:./auth.resetPassword",
+      "sdk-method:./auth.logout",
+      "sdk-method:./auth.getSession",
+      "sdk-method:./auth.createSessionFromOAuth",
+      "sdk-method:./auth.route",
+      "sdk-method:./auth.sendMagicOtp",
+      "sdk-method:./auth.verifyMagicOtp",
+      "sdk-method:./oauth.getAuthorizationUrl",
+      "sdk-method:./oauth.exchangeCodeForToken",
+      "sdk-method:./oauth.refreshToken",
+      "sdk-method:./oauth.getUserInfo",
+      "sdk-method:./oauth.revokeToken",
+      "sdk-method:./oauth.introspectToken",
+      "sdk-method:./oauth.discover",
+      "sdk-method:./apps.list",
+      "sdk-method:./apps.create",
+      "sdk-method:./apps.retrieve",
+      "sdk-method:./apps.current",
+      "sdk-method:./oauthGrants.list",
+      "sdk-method:./oauthGrants.revoke",
+      "sdk-method:./features.evaluate",
+      "sdk-method:./users.retrieve",
+      "sdk-method:./dataSharingConsents.list",
+      "sdk-method:./dataSharingConsents.create",
+      "sdk-method:./dataSharingConsents.revoke",
+      "sdk-method:./sessions.stepUp",
+      "sdk-method:./memberships.list",
+      "sdk-method:./organizations.retrieve",
+      "sdk-method:./organizations.update",
+      "sdk-method:./locations.create",
+      "sdk-method:./locations.list",
+      "sdk-method:./locations.retrieve",
+      "sdk-method:./locations.update",
+      "sdk-method:./locations.delete",
+      "sdk-method:./contacts.create",
+      "sdk-method:./contacts.list",
+      "sdk-method:./contacts.retrieve",
+      "sdk-method:./contacts.update",
+      "sdk-method:./contacts.delete",
+      "sdk-method:./departments.create",
+      "sdk-method:./departments.list",
+      "sdk-method:./departments.retrieve",
+      "sdk-method:./departments.update",
+      "sdk-method:./departments.delete",
+      "sdk-method:./positions.create",
+      "sdk-method:./positions.list",
+      "sdk-method:./positions.retrieve",
+      "sdk-method:./positions.update",
+      "sdk-method:./positions.delete",
+      "sdk-method:./positions.members",
+      "sdk-method:./employees.create",
+      "sdk-method:./employees.list",
+      "sdk-method:./employees.retrieve",
+      "sdk-method:./employees.update",
+      "sdk-method:./employees.delete",
+      "sdk-method:./employeeNumberPolicy.retrieve",
+      "sdk-method:./employeeNumberPolicy.update",
+      "sdk-method:./permissions.retrieve",
+      "sdk-method:./roles.create",
+      "sdk-method:./roles.list",
+      "sdk-method:./roles.retrieve",
+      "sdk-method:./roles.update",
+      "sdk-method:./roles.delete",
+      "sdk-method:./organizationMembers.list",
+      "sdk-method:./organizationMembers.retrieveMe",
+      "sdk-method:./organizationMembers.update",
+      "sdk-method:./organizationMembers.delete",
+      "sdk-method:./appAssignments.create",
+      "sdk-method:./appAssignments.list",
+      "sdk-method:./appAssignments.revoke",
+      "sdk-method:./appMemberships.list",
+      "sdk-method:./orgAppRoles.list",
+      "sdk-method:./orgAppRoles.retrieve",
+      "sdk-method:./orgAppRoles.create",
+      "sdk-method:./orgAppRoles.update",
+      "sdk-method:./orgAppRoles.delete",
+      "sdk-method:./orgAppPermissions.list",
+      "sdk-method:./orgAppMemberships.list",
+      "sdk-method:./orgAppMemberships.listForMember",
+      "sdk-method:./orgAppMemberships.listForApp",
+      "sdk-method:./orgAppMemberships.retrieve",
+      "sdk-method:./orgAppMemberships.create",
+      "sdk-method:./orgAppMemberships.update",
+      "sdk-method:./orgAppMemberships.delete",
+      "sdk-method:./appAccess.explain",
+      "sdk-method:./groups.list",
+      "sdk-method:./groups.create",
+      "sdk-method:./groups.retrieve",
+      "sdk-method:./groups.update",
+      "sdk-method:./groups.delete",
+      "sdk-method:./accessPolicies.list",
+      "sdk-method:./accessPolicies.create",
+      "sdk-method:./accessPolicies.retrieve",
+      "sdk-method:./accessPolicies.update",
+      "sdk-method:./accessPolicies.delete",
+      "sdk-method:./accessPolicies.preview",
+      "sdk-method:./accessPolicies.reconcile",
+      "sdk-method:./accessPolicies.explain",
+      "sdk-method:./invites.list",
+      "sdk-method:./invites.create",
+      "sdk-method:./invites.revoke",
+      "sdk-method:./invites.link",
+      "sdk-method:./invites.get",
+      "sdk-method:./invites.accept",
+      "sdk-method:./subscriptions.list",
+      "sdk-method:./subscriptions.retrieve",
+      "sdk-method:./products.list",
+      "sdk-method:./products.retrieve",
+      "sdk-method:./mobileNumbers.create",
+      "sdk-method:./mobileNumbers.retrieve",
+      "sdk-method:./mobileNumbers.update",
+      "sdk-method:./mobileNumbers.makePrimary",
+      "sdk-method:./mobileNumbers.delete",
+      "sdk-method:./mobileNumbers.list",
+      "sdk-method:./mobileNumberVerifications.create",
+      "sdk-method:./mobileNumberVerifications.approve"
+    ],
+    "endpoints": []
+  },
+  "counts": {
+    "sdk": 1,
+    "sdk-resource": 32,
+    "sdk-method": 129
+  },
+  "references": [],
+  "warnings": []
+}

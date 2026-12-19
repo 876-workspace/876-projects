@@ -29,7 +29,8 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@/design-system/data/empty'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import {
@@ -390,12 +391,16 @@ export function AgentsPage({
     <FleetFactsProvider fleet={fleet.data}>
       <div className="flex flex-col">
         {title ? (
-          <ResourceToolbar
-            title={title}
-            description={description}
-            controls={controls}
-            filters={chipRow}
-          />
+          <PageHeader.Root>
+            <PageHeader.Title>
+              <PageTitle>{title}</PageTitle>
+              <p className="sr-only">{description}</p>
+            </PageHeader.Title>
+            <PageHeader.Controls>
+              {controls}
+              {chipRow}
+            </PageHeader.Controls>
+          </PageHeader.Root>
         ) : showFilters ? (
           <div
             className="mb-4 flex flex-col gap-2.5"

@@ -1,0 +1,221 @@
+{
+  "batchId": "docs-proj-docs-module-features",
+  "units": [
+    {
+      "unitKey": "feature:apps/api/documentation-publications",
+      "kind": "feature",
+      "title": "Documentation publications",
+      "summary": "A project keeps its documentation as publications: typed books of pages such as the API, SDK and error references.",
+      "fields": {
+        "purpose": "Group a project's documentation pages into typed books, so readers find the API, SDK and error references and the guides apart.",
+        "actors": [
+          "People who read or maintain Docs",
+          "Agents that write documentation"
+        ],
+        "behaviour": [
+          "Each page belongs to exactly one publication, chosen by its page kind.",
+          "A publication has a kind, title, slug, optional subject entity, visibility and profile.",
+          "Writing a reference page creates its publication when it does not exist yet."
+        ],
+        "effects": [
+          "Pages appear under their publication on the project's Docs tab."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "In plain words",
+          "markdown": "A project's documentation is a set of publications. Each one is a typed book of pages: the API reference, the SDK reference, the error reference, guides and the other kinds."
+        },
+        {
+          "heading": "How it works",
+          "markdown": "- Every page belongs to exactly one publication, picked from its page kind: endpoint pages join the API reference, SDK method and type pages the SDK reference, error pages the error reference.\n- A publication records its kind, title, slug, an optional subject (the SDK package or API service it documents), visibility and profile.\n- When a documentation write adds a reference page and the publication is missing, the write creates it."
+        },
+        {
+          "heading": "Check it works",
+          "markdown": "List the publications with `GET /v1/organizations/:organizationId/projects/:projectId/docs/publications` or `eight76 docs list --project <key>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/docs/docs.publications.ts",
+          "symbol": "listPublications"
+        },
+        {
+          "path": "apps/api/prisma/schema/docs.prisma",
+          "symbol": "DocsPublication"
+        },
+        {
+          "path": "sdk/src/docs-templates.ts",
+          "symbol": "DOCS_SETS"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "feature:apps/api/documentation-policy",
+      "kind": "feature",
+      "title": "Documentation policy",
+      "summary": "Organizations set documentation enforcement and scope; projects override within the organization's floor.",
+      "fields": {
+        "purpose": "Decide how strictly a project's changes must come with documentation.",
+        "actors": [
+          "Organization admins",
+          "Project editors"
+        ],
+        "options": [
+          {
+            "name": "enforcement",
+            "values": [
+              "disabled",
+              "advisory",
+              "required",
+              "strict"
+            ],
+            "effect": "Whether missing documentation is ignored, reported, holds Issue completion, or also fails the pull request check."
+          }
+        ],
+        "businessRules": [
+          "A project setting cannot go below the organization floor."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "In plain words",
+          "markdown": "The documentation policy says how strictly changes must come with documentation. The organization sets defaults and a floor; each project can override them within that floor."
+        },
+        {
+          "heading": "Options",
+          "markdown": "Enforcement is `disabled`, `advisory`, `required` or `strict`. Under `required` a public contract changed without a documentation draft holds Issue completion; `strict` also fails the pull request docs status. The merged code stays merged either way."
+        },
+        {
+          "heading": "Rules",
+          "markdown": "A project override below the organization floor is refused. Someone who maintains Docs can record an exception that releases a Run's completion hold."
+        },
+        {
+          "heading": "Check it works",
+          "markdown": "Read the policy in force with `GET /v1/organizations/:organizationId/projects/:projectId/docs/policy/effective`; each field names whether it came from the organization or the project."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/docs/docs.policy.ts",
+          "symbol": "resolveDocsPolicy"
+        },
+        {
+          "path": "apps/api/src/modules/docs/docs.duties.ts",
+          "symbol": "docsCheckStatus"
+        },
+        {
+          "path": "sdk/src/types/docs-policy.ts",
+          "symbol": "docsEffectivePolicySchema"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "feature:mcp/source-discovery",
+      "kind": "feature",
+      "title": "Source discovery",
+      "summary": "Discovery reads a repository on the agent's machine and lists its public contracts: endpoints, SDK methods, types and error codes.",
+      "fields": {
+        "purpose": "Find every public contract in a repository, so documentation can be checked against what the code exposes.",
+        "actors": [
+          "Agents",
+          "Maintainers running pnpm docs:discover"
+        ],
+        "behaviour": [
+          "Adapters read Express routes, Next.js routes, TypeScript SDK exports, OpenAPI files and error registries.",
+          "Each contract gets one key, the same key its documentation page uses.",
+          "Discovery runs locally with no server, credentials or model calls."
+        ],
+        "limits": [
+          "Files over 512 KB and repositories over 4000 files are not read."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "In plain words",
+          "markdown": "Discovery reads a repository on the agent's machine and lists its public contracts: API endpoints, SDK resources and methods, types and error codes."
+        },
+        {
+          "heading": "How it works",
+          "markdown": "Adapters read Express routes, Next.js routes, TypeScript SDK exports, OpenAPI files (FastAPI services export one) and error registries. Each contract gets one key, the same key as its documentation page, and relations such as the endpoint an SDK method calls and the codes an endpoint raises."
+        },
+        {
+          "heading": "Limits",
+          "markdown": "Files over 512 KB and repositories over 4000 files are not read."
+        },
+        {
+          "heading": "Check it works",
+          "markdown": "Run it on a repository and read the counts it prints:\n\n```bash\npnpm docs:discover . --out discovery.json\n```"
+        }
+      ],
+      "sources": [
+        {
+          "path": "mcp/src/discovery/index.ts",
+          "symbol": "runDiscovery"
+        },
+        {
+          "path": "mcp/src/discovery/shared.ts",
+          "symbol": "MAX_DISCOVERY_FILE_BYTES"
+        },
+        {
+          "path": "mcp/src/scripts/docs-discover.ts",
+          "symbol": "main"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "feature:apps/api/documentation-check",
+      "kind": "feature",
+      "title": "Documentation check",
+      "summary": "The docs check names the documentation a change needs: each contract it touches, the action, the publication and the template.",
+      "fields": {
+        "purpose": "Tell the person or agent making a change exactly which documentation pages to write or update.",
+        "actors": [
+          "Agents implementing a change",
+          "People running eight76 docs check --changed"
+        ],
+        "behaviour": [
+          "Changed paths are matched to the contracts discovery found in them.",
+          "Each affected contract gets a required change: create, update or verify, with its publication and template.",
+          "Gaps outside the change are counted but never block it."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "In plain words",
+          "markdown": "The docs check takes the paths a change touches and names the documentation it needs: each contract affected, whether its page must be created, updated or verified, the publication it belongs to and the template to follow."
+        },
+        {
+          "heading": "How it works",
+          "markdown": "Changed paths are matched to the contracts discovery found in them. A changed SDK method also needs its endpoint, its types and any new error codes documented. Gaps elsewhere in the project are counted and listed but do not block the change."
+        },
+        {
+          "heading": "When it fails",
+          "markdown": "Under `required` or `strict` enforcement, completion of the Issue waits until each required change has a draft or someone who maintains Docs records an exception."
+        },
+        {
+          "heading": "Check it works",
+          "markdown": "From a branch with changes:\n\n```bash\neight76 docs check --changed\n```"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/docs/docs.requirements.entities.ts",
+          "symbol": "entityCheck"
+        },
+        {
+          "path": "apps/api/src/modules/docs/docs.units.ts",
+          "symbol": "checkUnits"
+        },
+        {
+          "path": "cli/src/docs-commands.ts",
+          "symbol": "commandDocs"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

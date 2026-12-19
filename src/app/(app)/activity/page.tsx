@@ -7,9 +7,9 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 
 export const metadata: Metadata = { title: 'Activity' }
 
@@ -24,7 +24,11 @@ export default async function GlobalActivityPage() {
   return (
     <Page>
       <PageBack href="/" label="Home" />
-      <ResourceToolbar title="Activity" />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Activity</PageTitle>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <GlobalActivityData
           orgId={orgId}

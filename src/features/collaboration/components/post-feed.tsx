@@ -5,7 +5,14 @@ import { personLabel } from '@/lib/people/display'
 import Link from 'next/link'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import {
+  createElement,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react'
 import type {
   Discussion,
   DiscussionList,
@@ -14,7 +21,13 @@ import type {
 } from '@876/projects'
 import { Markdown } from '@/components/ui/components/markdown'
 import { getPostDisplayTitle } from '@876/projects/post-display-title'
-import { useRegisterPrimaryAction } from '@/components/shell/primary-action'
+import { PlusIcon } from '@/components/ui/icons'
+import { useActionCommands } from '@/design-system/adaptive/actions/action-commands'
+import {
+  PhoneActionsAnchor,
+  usePublishPhoneActions,
+} from '@/design-system/adaptive/actions/phone-actions'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
 import { discussionsClient } from '@/lib/client/collaboration'
 import { request } from '@/lib/client/request'
 import { mapDiscussionPost } from '../mappers.js'
@@ -25,6 +38,7 @@ import { ReactionBar } from './reaction-bar.js'
 import { PostComposer } from './post-composer.js'
 import { Button } from '@/design-system/primitives/button'
 import { PageHeader, PageTitle } from '@/design-system/layout/page'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 
 type Scope = {
   orgId: string
@@ -38,6 +52,21 @@ const path = (id: string) =>
   `/api/projects/${encodeURIComponent(id)}/discussions`
 const href = (projectId: string, id: string) =>
   `/projects/${encodeURIComponent(projectId)}/posts/${encodeURIComponent(id)}`
+
+/** New post, the feed's phone top bar primary (it replaced the floating add). */
+const NEW_POST_ACTIONS: readonly PageAction[] = [
+  {
+    id: 'posts.new',
+    kind: 'command',
+    command: 'posts.new',
+    label: 'New post',
+    icon: createElement(PlusIcon, { 'aria-hidden': true }),
+    placement: 'primary',
+  },
+]
+
+/** A thread offers no create action in the phone top bar. */
+const NO_ACTIONS: readonly PageAction[] = []
 
 export function compactTime(timestamp: number, now = Date.now() / 1000) {
   const seconds = Math.max(0, now - timestamp)
@@ -67,7 +96,11 @@ function actor(item: Discussion | DiscussionPost, labels: Scope['labels']) {
   const agent = item.actor?.kind === 'agent'
   return {
     label: agent
-      ? recordDisplayName(item.actor?.label, 'AI agent', item.actor?.agentIdentityId)
+      ? recordDisplayName(
+          item.actor?.label,
+          'AI agent',
+          item.actor?.agentIdentityId
+        )
       : personLabel(labels, item.authorUserId, 'Unknown member'),
     owner: agent
       ? personLabel(labels, item.actor?.ownerUserId, 'Unknown member')
@@ -354,11 +387,9 @@ export function PostFeed({
       })),
     [scope.labels]
   )
-  const primary = useMemo(
-    () => ({ label: 'New post', onPress: () => setComposer('root') }),
-    []
-  )
-  useRegisterPrimaryAction(primary)
+  const actionsAnchor = useRef<HTMLSpanElement>(null)
+  useActionCommands({ 'posts.new': () => setComposer('root') })
+  usePublishPhoneActions(NEW_POST_ACTIONS, { anchor: actionsAnchor })
   const refresh = useCallback(
     async (targetId?: string) => {
       // Reload the visible page range so focus refresh preserves loaded items.
@@ -431,6 +462,7 @@ export function PostFeed({
   }, [highlight, page])
   return (
     <div className="mx-auto w-full max-w-3xl pb-28">
+      <PhoneActionsAnchor ref={actionsAnchor} />
       <PageHeader
         className="mb-4"
         actions={
@@ -510,7 +542,8 @@ export function PostThread({
       })),
     [scope.labels]
   )
-  useRegisterPrimaryAction(null)
+  const actionsAnchor = useRef<HTMLSpanElement>(null)
+  usePublishPhoneActions(NO_ACTIONS, { anchor: actionsAnchor })
   const refresh = useCallback(async () => {
     let after: string | undefined
     let rows: DiscussionPost[] = []
@@ -564,9 +597,15 @@ export function PostThread({
       className="mx-auto w-full max-w-3xl pb-32"
       aria-label={getPostDisplayTitle(root)}
     >
-      <PageHeader className="mb-4">
-        <PageTitle>{getPostDisplayTitle(root)}</PageTitle>
-      </PageHeader>
+      <PhoneActionsAnchor ref={actionsAnchor} />
+      <RecordDetail.Header
+        className="mb-4"
+        title={getPostDisplayTitle(root)}
+        back={{
+          href: `/projects/${encodeURIComponent(scope.projectId)}/posts`,
+          label: 'Posts',
+        }}
+      />
       <PostRow
         root={root}
         scope={scope}

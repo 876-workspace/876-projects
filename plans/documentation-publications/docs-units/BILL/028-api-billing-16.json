@@ -1,0 +1,779 @@
+{
+  "batchId": "docs-bill-api-billing-16",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /mileage-rates/{rateId}",
+      "kind": "endpoint",
+      "title": "Update a mileage rate",
+      "summary": "Updates the rate amount, currency, effective date bounds, or active flag of an existing mileage rate without altering historical trip snapshots.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/mileage-rates/{rateId}",
+        "auth": "Requires an authenticated tenant session with `settings:write` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "rateId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target mileage reimbursement rate."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/MileageRateUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/MileageRate"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /mileage-rates/{rateId}\n```\n\nWho can call it: Requires an authenticated tenant session with `settings:write` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `rateId` | path | `string` | Yes | Opaque identifier of the target mileage reimbursement rate. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `rate` | `string` | No | Updated per-unit reimbursement rate formatted as a non-negative decimal string. |\n| `currency` | `string` | No | Updated three-letter ISO 4217 currency code. |\n| `effectiveFrom` | `integer` | No | Updated effective start timestamp in Unix epoch seconds. |\n| `effectiveTo` | `integer \\| null` | No | Updated effective end timestamp in Unix epoch seconds, or null to make open-ended. |\n| `isActive` | `boolean` | No | Activation flag enabling or disabling this rate for future trips. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-update-mileage-rate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /mileage/{mileageEntryId}",
+      "kind": "endpoint",
+      "title": "Delete a mileage entry",
+      "summary": "Deletes a mileage entry whose backing expense is still an unposted draft, also removing the paired draft expense.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/mileage/{mileageEntryId}",
+        "auth": "Requires an authenticated tenant session with `expenses:write` or `expenses:delete` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "mileageEntryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target mileage entry."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/MileageEntryDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /mileage/{mileageEntryId}\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:write` or `expenses:delete` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `mileageEntryId` | path | `string` | Yes | Opaque identifier of the target mileage entry. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-delete-mileage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /mileage/{mileageEntryId}",
+      "kind": "endpoint",
+      "title": "Retrieve a mileage entry",
+      "summary": "Returns one recorded mileage trip with its rate snapshot, computed amount, and linked expense identifier.",
+      "fields": {
+        "method": "GET",
+        "path": "/mileage/{mileageEntryId}",
+        "auth": "Requires an authenticated tenant session with `expenses:read` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "mileageEntryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target mileage entry."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/MileageEntry"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /mileage/{mileageEntryId}\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `mileageEntryId` | path | `string` | Yes | Opaque identifier of the target mileage entry. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-retrieve-mileage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /mileage/{mileageEntryId}",
+      "kind": "endpoint",
+      "title": "Update a mileage entry",
+      "summary": "Partially updates a mileage entry whose backing expense is still editable, recalculating distance, reimbursement amount, and paired expense totals.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/mileage/{mileageEntryId}",
+        "auth": "Requires an authenticated tenant session with `expenses:write` or `expenses:delete` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "mileageEntryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target mileage entry."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/MileageEntryUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/MileageEntry"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /mileage/{mileageEntryId}\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:write` or `expenses:delete` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `mileageEntryId` | path | `string` | Yes | Opaque identifier of the target mileage entry. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `employeeId` | `string \\| null` | No | Optional employee identifier who drove the business trip. |\n| `vehicleId` | `string \\| null` | No | Optional registered vehicle identifier used to resolve vehicle-specific mileage rates. |\n| `tripDate` | `integer` | No | Business date of the trip in Unix epoch seconds; selects the active effective mileage rate. |\n| `calculationMethod` | `\"DISTANCE\" \\| \"ODOMETER\"` | No | Method determining how trip distance is calculated. - `DISTANCE`: Direct distance entered. - `ODOMETER`: Derived from start and end odometer readings. |\n| `distance` | `string` | No | Direct trip distance as a decimal string; required when calculationMethod is `DISTANCE`. |\n| `startOdometer` | `string` | No | Starting odometer reading as a decimal string; required when calculationMethod is `ODOMETER`. |\n| `endOdometer` | `string` | No | Ending odometer reading as a decimal string; required when calculationMethod is `ODOMETER`. |\n| `distanceUnit` | `\"KM\" \\| \"MILE\"` | No | Optional measurement scale for the trip distance (`KM` or `MILE`); defaults to the workspace `expenses.default-mileage-unit` preference. |\n| `currency` | `string` | No | Three-letter ISO 4217 currency code matching an active mileage rate. |\n| `customerId` | `string \\| null` | No | Optional customer identifier when the mileage expense is billable. |\n| `projectId` | `string \\| null` | No | Optional billing project identifier tracking this trip cost. |\n| `billable` | `boolean` | No | When true, marks the backing expense line eligible for customer invoicing. |\n| `purpose` | `string \\| null` | No | Optional business purpose memo for the trip. |\n| `startLocation` | `string \\| null` | No | Optional origin address or landmark. |\n| `endLocation` | `string \\| null` | No | Optional destination address or landmark. |\n| `paymentAccountId` | `string` | No | Optional funding chart account used on the automatically generated expense. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-update-mileage"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /modules",
+      "kind": "endpoint",
+      "title": "List effective Billing module states",
+      "summary": "List effective Billing module states through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/modules",
+        "auth": "Requires a tenant OAuth token with the `settings:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "module_state"
+                        },
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "isOverride": {
+                          "type": "boolean"
+                        },
+                        "updatedAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "key",
+                        "enabled",
+                        "isOverride",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /modules\n```\n\nWho can call it: Requires a tenant OAuth token with the `settings:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_modules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /modules/{moduleKey}",
+      "kind": "endpoint",
+      "title": "Update a Billing module state override",
+      "summary": "Update a Billing module state override through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/modules/{moduleKey}",
+        "auth": "Requires a tenant OAuth token with the `settings:write` permission.",
+        "params": [
+          {
+            "name": "moduleKey",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "enabled"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "module_state"
+                  },
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  },
+                  "enabled": {
+                    "type": "boolean"
+                  },
+                  "isOverride": {
+                    "type": "boolean"
+                  },
+                  "updatedAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "key",
+                  "enabled",
+                  "isOverride",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /modules/{moduleKey}\n```\n\nWho can call it: Requires a tenant OAuth token with the `settings:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `moduleKey` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `enabled` | `boolean` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Module state updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_modules_moduleKey"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /modules/{moduleKey}/preferences",
+      "kind": "endpoint",
+      "title": "Retrieve effective module preferences",
+      "summary": "Retrieve effective module preferences through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/modules/{moduleKey}/preferences",
+        "auth": "Requires a tenant OAuth token with the `settings:read` permission.",
+        "params": [
+          {
+            "name": "moduleKey",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "module-preferences"
+                  },
+                  "moduleKey": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  },
+                  "values": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "moduleKey",
+                  "values"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /modules/{moduleKey}/preferences\n```\n\nWho can call it: Requires a tenant OAuth token with the `settings:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `moduleKey` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Effective module preferences |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_modules_moduleKey_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /modules/{moduleKey}/preferences",
+      "kind": "endpoint",
+      "title": "Update module preferences",
+      "summary": "Update module preferences through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/modules/{moduleKey}/preferences",
+        "auth": "Requires a tenant OAuth token with the `settings:write` permission.",
+        "params": [
+          {
+            "name": "moduleKey",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "values": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string"
+              },
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "values"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "module-preferences"
+                  },
+                  "moduleKey": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                  },
+                  "values": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "boolean"
+                        },
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "moduleKey",
+                  "values"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /modules/{moduleKey}/preferences\n```\n\nWho can call it: Requires a tenant OAuth token with the `settings:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `moduleKey` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `values` | `object` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Effective module preferences |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_modules_moduleKey_preferences"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

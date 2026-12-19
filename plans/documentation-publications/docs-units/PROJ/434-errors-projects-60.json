@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-proj-errors-projects-60",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/team-final-owner",
+      "kind": "error",
+      "title": "Team final owner",
+      "summary": "An active Team must retain an active owner.",
+      "fields": {
+        "code": "projects/team-final-owner",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An active Team must retain an active owner.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-final-owner` · HTTP 409\n\nAn active Team must retain an active owner."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-final-owner"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-group-binding-exists",
+      "kind": "error",
+      "title": "Team group binding exists",
+      "summary": "This Core Group is already bound to the Team.",
+      "fields": {
+        "code": "projects/team-group-binding-exists",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This Core Group is already bound to the Team.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-group-binding-exists` · HTTP 409\n\nThis Core Group is already bound to the Team."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-group-binding-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-group-binding-not-found",
+      "kind": "error",
+      "title": "Team group binding not found",
+      "summary": "Team Group binding not found.",
+      "fields": {
+        "code": "projects/team-group-binding-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Team Group binding not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-group-binding-not-found` · HTTP 404\n\nTeam Group binding not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-group-binding-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-group-sync-not-entitled",
+      "kind": "error",
+      "title": "Team group sync not entitled",
+      "summary": "Core Group synchronization is not included in this entitlement.",
+      "fields": {
+        "code": "projects/team-group-sync-not-entitled",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Core Group synchronization is not included in this entitlement.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-group-sync-not-entitled` · HTTP 403\n\nCore Group synchronization is not included in this entitlement."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-group-sync-not-entitled"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-guest-access-exists",
+      "kind": "error",
+      "title": "Team guest access exists",
+      "summary": "Remove existing guest access before disallowing guests.",
+      "fields": {
+        "code": "projects/team-guest-access-exists",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Remove existing guest access before disallowing guests.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-guest-access-exists` · HTTP 409\n\nRemove existing guest access before disallowing guests."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-guest-access-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-hierarchy-cycle",
+      "kind": "error",
+      "title": "Team hierarchy cycle",
+      "summary": "A Team cannot be placed under itself or one of its descendants.",
+      "fields": {
+        "code": "projects/team-hierarchy-cycle",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A Team cannot be placed under itself or one of its descendants.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-hierarchy-cycle` · HTTP 409\n\nA Team cannot be placed under itself or one of its descendants."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-hierarchy-cycle"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-hierarchy-depth-exceeded",
+      "kind": "error",
+      "title": "Team hierarchy depth exceeded",
+      "summary": "This change would exceed the organization Team hierarchy depth.",
+      "fields": {
+        "code": "projects/team-hierarchy-depth-exceeded",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This change would exceed the organization Team hierarchy depth.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-hierarchy-depth-exceeded` · HTTP 409\n\nThis change would exceed the organization Team hierarchy depth."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-hierarchy-depth-exceeded"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/team-hierarchy-entitlements-unavailable",
+      "kind": "error",
+      "title": "Team hierarchy entitlements unavailable",
+      "summary": "Core hierarchy entitlements are unavailable.",
+      "fields": {
+        "code": "projects/team-hierarchy-entitlements-unavailable",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Core hierarchy entitlements are unavailable.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/team-hierarchy-entitlements-unavailable` · HTTP 503\n\nCore hierarchy entitlements are unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/team-hierarchy-entitlements-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

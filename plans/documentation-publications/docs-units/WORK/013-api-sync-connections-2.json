@@ -1,0 +1,437 @@
+{
+  "batchId": "docs-work-api-sync-connections-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/DELETE /v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links/:mappingId",
+      "kind": "endpoint",
+      "title": "Delete a calendar link",
+      "summary": "Delete a calendar link through the Work API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links/:mappingId",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "mappingId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links/:mappingId\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |\n| `mappingId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links/:mappingId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links/:mappingId/sync",
+      "kind": "endpoint",
+      "title": "Run sync",
+      "summary": "Run sync through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links/:mappingId/sync",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "mappingId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links/:mappingId/sync\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |\n| `mappingId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/sync-connections/:connectionId/calendar-links/:mappingId/sync"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/sync-connections/:connectionId/mappings",
+      "kind": "endpoint",
+      "title": "List mappings",
+      "summary": "List mappings through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/sync-connections/:connectionId/mappings",
+        "auth": "A credential with the `work.sync.read` scope for the organization; a signed-in member also needs `calendars.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.sync.read",
+          "calendars.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/sync-connections/:connectionId/mappings\n```\n\nWho can call it: A credential with the `work.sync.read` scope for the organization; a signed-in member also needs `calendars.view`.\n\nPermissions: `work.sync.read`, `calendars.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/sync-mappings/sync-mappings.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/sync-connections/:connectionId/mappings"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/sync-connections/:connectionId/mappings",
+      "kind": "endpoint",
+      "title": "Create a mapping",
+      "summary": "Create a mapping through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/sync-connections/:connectionId/mappings",
+        "auth": "A credential with the `work.sync.write` scope for the organization; a signed-in member also needs `calendars.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.sync.write",
+          "calendars.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/sync-connections/:connectionId/mappings\n```\n\nWho can call it: A credential with the `work.sync.write` scope for the organization; a signed-in member also needs `calendars.edit`.\n\nPermissions: `work.sync.write`, `calendars.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/sync-mappings/sync-mappings.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/sync-connections/:connectionId/mappings"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/DELETE /v1/organizations/:organizationId/sync-connections/:connectionId/mappings/:mappingId",
+      "kind": "endpoint",
+      "title": "Delete a mapping",
+      "summary": "Delete a mapping through the Work API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/sync-connections/:connectionId/mappings/:mappingId",
+        "auth": "A credential with the `work.sync.write` scope for the organization; a signed-in member also needs `calendars.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "mappingId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.sync.write",
+          "calendars.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/sync-connections/:connectionId/mappings/:mappingId\n```\n\nWho can call it: A credential with the `work.sync.write` scope for the organization; a signed-in member also needs `calendars.edit`.\n\nPermissions: `work.sync.write`, `calendars.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |\n| `mappingId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/sync-mappings/sync-mappings.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/sync-connections/:connectionId/mappings/:mappingId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/PATCH /v1/organizations/:organizationId/sync-connections/:connectionId/mappings/:mappingId",
+      "kind": "endpoint",
+      "title": "Update a mapping",
+      "summary": "Update a mapping through the Work API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/sync-connections/:connectionId/mappings/:mappingId",
+        "auth": "A credential with the `work.sync.write` scope for the organization; a signed-in member also needs `calendars.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "mappingId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.sync.write",
+          "calendars.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/sync-connections/:connectionId/mappings/:mappingId\n```\n\nWho can call it: A credential with the `work.sync.write` scope for the organization; a signed-in member also needs `calendars.edit`.\n\nPermissions: `work.sync.write`, `calendars.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |\n| `mappingId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/sync-mappings/sync-mappings.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/sync-connections/:connectionId/mappings/:mappingId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/sync-connections/:connectionId/remote-calendars",
+      "kind": "endpoint",
+      "title": "List remote calendars",
+      "summary": "List remote calendars through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/sync-connections/:connectionId/remote-calendars",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/sync-connections/:connectionId/remote-calendars\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/sync-connections/:connectionId/remote-calendars"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/sync-connections/:connectionId/sync",
+      "kind": "endpoint",
+      "title": "Run sync",
+      "summary": "Run sync through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/sync-connections/:connectionId/sync",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/sync-connections/:connectionId/sync\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `connectionId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/sync-connections/sync-connections.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/sync-connections/:connectionId/sync"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

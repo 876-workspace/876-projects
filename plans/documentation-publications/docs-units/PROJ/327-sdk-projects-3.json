@@ -1,0 +1,347 @@
+{
+  "batchId": "docs-proj-sdk-projects-3",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/projects.portfolio",
+      "kind": "sdk-method",
+      "title": "Portfolio projects",
+      "summary": "Portfolio projects with projects.portfolio in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.portfolio",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ filters?: { v?: 1 | undefined; status?: string[] | undefined; health?: string[] | undefined; leadUserId?: string[] | undefined; teamId?: string[] | undefined; memberUserId?: string[] | undefined; customerId?: string[] | undefined; targetDateFrom?: number | undefined; targetDateTo?: number | undefined; overdue?: boolean | undefined; maxUpdateAgeDays?: number | undefined; blocked?: boolean | undefined; activeRun?: boolean | undefined; failedRun?: boolean | undefined; verificationPending?: boolean | undefined; docsPending?: boolean | undefined; q?: string | undefined; } | undefined; cursor?: string | undefined; } & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.portfolio(organizationId: string, query?: { filters?: { v?: 1 | undefined; status?: string[] | undefined; health?: string[] | undefined; leadUserId?: string[] | undefined; teamId?: string[] | undefined; memberUserId?: string[] | undefined; customerId?: string[] | undefined; targetDateFrom?: number | undefined; targetDateTo?: number | undefined; overdue?: boolean | undefined; maxUpdateAgeDays?: number | undefined; blocked?: boolean | undefined; activeRun?: boolean | undefined; failedRun?: boolean | undefined; verificationPending?: boolean | undefined; docsPending?: boolean | undefined; q?: string | undefined; } | undefined; cursor?: string | undefined; } & RequestOptions): Promise<Result<{ object: \"projects.project-portfolio\"; items: { project: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }; teams: { teamI…",
+        "returns": {
+          "type": "Result<{ object: \"projects.project-portfolio\"; items: { project: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }; teams: { teamId: strin…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.portfolio(organizationId: string, query?: { filters?: { v?: 1 | undefined; status?: string[] | undefined; health?: string[] | undefined; leadUserId?: string[] | undefined; teamId?: string[] | undefined; memberUserId?: string[] | undefined; customerId?: string[] | undefined; targetDateFrom?: number | undefined; targetDateTo?: number | undefined; overdue?: boolean | undefined; maxUpdateAgeDays?: number | undefined; blocked?: boolean | undefined; activeRun?: boolean | undefined; failedRun?: boolean | undefined; verificationPending?: boolean | undefined; docsPending?: boolean | undefined; q?: string | undefined; } | undefined; cursor?: string | undefined; } & RequestOptions): Promise<Result<{ object: \"projects.project-portfolio\"; items: { project: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }; teams: { teamI…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `{ filters?: { v?: 1 \\| undefined; status?: string[] \\| undefined; health?: string[] \\| undefined; leadUserId?: string[] \\| undefined; teamId?: string[] \\| undefined; memberUserId?: string[] \\| undefined; customerId?: string[] \\| undefined; targetDateFrom?: number \\| undefined; targetDateTo?: number \\| undefined; overdue?: boolean \\| undefined; maxUpdateAgeDays?: number \\| undefined; blocked?: boolean \\| undefined; activeRun?: boolean \\| undefined; failedRun?: boolean \\| undefined; verificationPending?: boolean \\| undefined; docsPending?: boolean \\| undefined; q?: string \\| undefined; } \\| undefined; cursor?: string \\| undefined; } & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project-portfolio\"; items: { project: { object: \"projects.project\"; id: string; tenantId: string; name: string; key: string; slug: string; description: string | null; leadUserId: string | null; leadMembershipId: string | null; visibility: \"private\" | \"organization\"; status: \"planned\" | \"active\" | \"completed\" | \"canceled\" | \"paused\"; health: \"no-signal\" | \"on-track\" | \"at-risk\" | \"off-track\"; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; updateCadence: \"off\" | \"weekly\" | \"biweekly\" | \"monthly\"; updateStale: boolean; nextUpdateDue: number | null; startDate: number | null; targetDate: number | null; startDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; targetDatePrecision: \"year\" | \"half\" | \"quarter\" | \"month\" | \"day\"; revision: number; nextIssueNumber: number; customerId: string | null; defaultWorkItemTypeId: string | null; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; memberCount: number; customFields: { object: \"projects.project-custom-field-value\"; id: string; tenantId: string; projectId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; identity?: { projectType: \"documentation\" | \"website\" | \"application\" | \"infrastructure\" | \"library\" | \"service\" | \"other\"; icon: { kind: \"icon\"; key: string; } | { kind: \"initials\"; } | { kind: \"image\"; url: string; alt: string; fallback: { kind: \"icon\"; key: string; } | { kind: \"initials\"; }; }; source: \"type\" | \"language\" | \"manual\" | \"initials\" | \"framework\"; confidence: number; techs: string[]; detectorVersion: string | null; detectedAt: number | null; observedRevision: string | null; manualOverride: boolean; } | undefined; dependencyConflictMode?: \"off\" | \"advisory\" | \"strict\" | undefined; defaultDependencySatisfiedWhen?: \"accepted\" | \"completed\" | \"merged\" | \"deployed\" | undefined; }; teams: { teamId: strin…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "portfolio"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.activityUnion",
+      "kind": "sdk-method",
+      "title": "Activity union",
+      "summary": "Activity union with projects.activityUnion in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.activityUnion",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ limit?: number | undefined; cursor?: string | undefined; } & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.activityUnion(organizationId: string, projectId: string, query?: { limit?: number | undefined; cursor?: string | undefined; } & RequestOptions): Promise<Result<{ object: \"projects.project-activity-union\"; projectId: string; items: { id: string; entityType: \"project\" | \"plan\" | \"issue\" | \"run\"; entityId: string; entityLabel: string; href: string; eventType: string; actorKind: \"system\" | \"agent\" | \"human\"; actorId: string | null; fromValue: string | null; toValue: string | null; field: string | null; metadata: Record<string, unknown>; createdAt: number; }[]; nextCursor: string | null; hasMore: boolean; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.project-activity-union\"; projectId: string; items: { id: string; entityType: \"project\" | \"plan\" | \"issue\" | \"run\"; entityId: string; entityLabel: string; href: string; eventType: string; actorKind: \"system\" | \"agent\" | \"human\"; actorId: string | null; fromValue: string | null; toValue: string | null; field: string | null; metadata: Record<string, unknown>; createdAt: number; }[]; nextCursor: string | null; hasMore: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.activityUnion(organizationId: string, projectId: string, query?: { limit?: number | undefined; cursor?: string | undefined; } & RequestOptions): Promise<Result<{ object: \"projects.project-activity-union\"; projectId: string; items: { id: string; entityType: \"project\" | \"plan\" | \"issue\" | \"run\"; entityId: string; entityLabel: string; href: string; eventType: string; actorKind: \"system\" | \"agent\" | \"human\"; actorId: string | null; fromValue: string | null; toValue: string | null; field: string | null; metadata: Record<string, unknown>; createdAt: number; }[]; nextCursor: string | null; hasMore: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `query` | `{ limit?: number \\| undefined; cursor?: string \\| undefined; } & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project-activity-union\"; projectId: string; items: { id: string; entityType: \"project\" | \"plan\" | \"issue\" | \"run\"; entityId: string; entityLabel: string; href: string; eventType: string; actorKind: \"system\" | \"agent\" | \"human\"; actorId: string | null; fromValue: string | null; toValue: string | null; field: string | null; metadata: Record<string, unknown>; createdAt: number; }[]; nextCursor: string | null; hasMore: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "activityUnion"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.docsReadiness",
+      "kind": "sdk-method",
+      "title": "Docs readiness",
+      "summary": "Docs readiness with projects.docsReadiness in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.docsReadiness",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.docsReadiness(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.project-docs-readiness\"; projectId: string; approvalEnabled: boolean; counts: { current: number; 'needs-update': number; missing: number; 'awaiting-approval': number; pendingTotal: number; }; truncated: boolean; rows: { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; }; updatedAt: number; needsRewriting?: boolean | undefined; }[]; byReadiness: { current: { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; }; updatedAt: number; needsRewriting?: boolean | undefined; }[]; 'needs-update': { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: s…",
+        "returns": {
+          "type": "Result<{ object: \"projects.project-docs-readiness\"; projectId: string; approvalEnabled: boolean; counts: { current: number; 'needs-update': number; missing: number; 'awaiting-approval': number; pendingTotal: number; }; truncated: boolean; rows: { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; }; updatedAt: number; needsRewriting?: boolean | undefined; }[]; byReadiness: { current: { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; }; updatedAt: number; needsRewriting?: boolean | undefined; }[]; 'needs-update': { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; k…"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.docsReadiness(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.project-docs-readiness\"; projectId: string; approvalEnabled: boolean; counts: { current: number; 'needs-update': number; missing: number; 'awaiting-approval': number; pendingTotal: number; }; truncated: boolean; rows: { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; }; updatedAt: number; needsRewriting?: boolean | undefined; }[]; byReadiness: { current: { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; }; updatedAt: number; needsRewriting?: boolean | undefined; }[]; 'needs-update': { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: s…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project-docs-readiness\"; projectId: string; approvalEnabled: boolean; counts: { current: number; 'needs-update': number; missing: number; 'awaiting-approval': number; pendingTotal: number; }; truncated: boolean; rows: { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; }; updatedAt: number; needsRewriting?: boolean | undefined; }[]; byReadiness: { current: { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; }; updatedAt: number; needsRewriting?: boolean | undefined; }[]; 'needs-update': { id: string; kind: \"docs-unit\" | \"obligation\"; title: string; pageKey: string | null; unitKind: string | null; rawStatus: string; readiness: \"current\" | \"missing\" | \"needs-update\" | \"awaiting-approval\"; readinessLabel: string; provenance: { plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; k…`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "docsReadiness"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.docsPageProvenance",
+      "kind": "sdk-method",
+      "title": "Docs page provenance",
+      "summary": "Docs page provenance with projects.docsPageProvenance in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.docsPageProvenance",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "pageId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.docsPageProvenance(organizationId: string, projectId: string, pageId: string, options?: RequestOptions): Promise<Result<{ plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; object: \"projects.docs-page-provenance\"; projectId: string; }>>",
+        "returns": {
+          "type": "Result<{ plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; object: \"projects.docs-page-provenance\"; projectId: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.docsPageProvenance(organizationId: string, projectId: string, pageId: string, options?: RequestOptions): Promise<Result<{ plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; object: \"projects.docs-page-provenance\"; projectId: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `pageId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ plan: { id: string; title: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; } | null; report: { id: string; title: string; executionId: string; } | null; entity: { id: string; key: string; name: string; } | null; object: \"projects.docs-page-provenance\"; projectId: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "docsPageProvenance"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.runs",
+      "kind": "sdk-method",
+      "title": "Runs projects",
+      "summary": "Runs projects with projects.runs in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.runs",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ team?: string | undefined; issue?: string | undefined; agent?: string | undefined; } & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.runs(organizationId: string, projectId: string, query?: { team?: string | undefined; issue?: string | undefined; agent?: string | undefined; } & RequestOptions): Promise<Result<{ object: \"projects.project-runs\"; truncated: boolean; active: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: string; identifier: string; title: string; teamId: string | null; teamName: string | null; teamKey: string | null; }; latestExecution: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; } | null; executions: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; }[]; pullRequests: { id: string; number: number; title: string | null; url: string; state: string; draft: boolean; checksState: string; reviewState: string; }[]; verificationsCount: number; failedVerificationsCount: number; }[]; needsAttention: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: string; identifier: string; title: string; teamId: string | null; teamName: string | null; teamKey: string | null; }; latestExecution: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; } | null; executions: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; }[]; pullRequests: { id: string; number: number; title: string | null; url: string; state: string; draft: boolean; checksState: string; reviewState: string; }[]; verificationsCount: number; failedVerificationsCount: number; }[]; completed: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: st…",
+        "returns": {
+          "type": "Result<{ object: \"projects.project-runs\"; truncated: boolean; active: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: string; identifier: string; title: string; teamId: string | null; teamName: string | null; teamKey: string | null; }; latestExecution: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; } | null; executions: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; }[]; pullRequests: { id: string; number: number; title: string | null; url: string; state: string; draft: boolean; checksState: string; reviewState: string; }[]; verificationsCount: number; failedVerificationsCount: number; }[]; needsAttention: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: string; identifier: string; title: string; teamId: string | null; teamName: string | null; teamKey: string | null; }; latestExecution: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; } | null; executions: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; }[]; pullRequests: { id: string; number: number; title: string | null; url: string; state: string; draft: boolean; checksState: string; reviewState: string; }[]; verificationsCount: number; failedVerificationsCount: number; }[]; completed: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: string; id…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.runs(organizationId: string, projectId: string, query?: { team?: string | undefined; issue?: string | undefined; agent?: string | undefined; } & RequestOptions): Promise<Result<{ object: \"projects.project-runs\"; truncated: boolean; active: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: string; identifier: string; title: string; teamId: string | null; teamName: string | null; teamKey: string | null; }; latestExecution: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; } | null; executions: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; }[]; pullRequests: { id: string; number: number; title: string | null; url: string; state: string; draft: boolean; checksState: string; reviewState: string; }[]; verificationsCount: number; failedVerificationsCount: number; }[]; needsAttention: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: string; identifier: string; title: string; teamId: string | null; teamName: string | null; teamKey: string | null; }; latestExecution: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; } | null; executions: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; }[]; pullRequests: { id: string; number: number; title: string | null; url: string; state: string; draft: boolean; checksState: string; reviewState: string; }[]; verificationsCount: number; failedVerificationsCount: number; }[]; completed: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: st…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `query` | `{ team?: string \\| undefined; issue?: string \\| undefined; agent?: string \\| undefined; } & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project-runs\"; truncated: boolean; active: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: string; identifier: string; title: string; teamId: string | null; teamName: string | null; teamKey: string | null; }; latestExecution: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; } | null; executions: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; }[]; pullRequests: { id: string; number: number; title: string | null; url: string; state: string; draft: boolean; checksState: string; reviewState: string; }[]; verificationsCount: number; failedVerificationsCount: number; }[]; needsAttention: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: string; identifier: string; title: string; teamId: string | null; teamName: string | null; teamKey: string | null; }; latestExecution: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; } | null; executions: { id: string; agentKey: string | null; actorKind: string; harnessKey: string | null; status: string; startedAt: number | null; endedAt: number | null; exitReason: string | null; }[]; pullRequests: { id: string; number: number; title: string | null; url: string; state: string; draft: boolean; checksState: string; reviewState: string; }[]; verificationsCount: number; failedVerificationsCount: number; }[]; completed: { id: string; number: number; title: string; summary: string | null; status: string; createdAt: number; updatedAt: number; issue: { id: string; id…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "runs"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/projects.verification",
+      "kind": "sdk-method",
+      "title": "Verification projects",
+      "summary": "Verification projects with projects.verification in the 876 Projects SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.verification",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.verification(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.project-verification\"; counts: { verified: number; pending: number; failed: number; waived: number; }; truncated: boolean; rows: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"exact\" | \"none\" | \"approximate\"; updatedAt: number; }[]; byBucket: { verified: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"exact\" | \"none\" | \"approximate\"; updatedAt: number; }[]; pending: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"e…",
+        "returns": {
+          "type": "Result<{ object: \"projects.project-verification\"; counts: { verified: number; pending: number; failed: number; waived: number; }; truncated: boolean; rows: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"exact\" | \"none\" | \"approximate\"; updatedAt: number; }[]; byBucket: { verified: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"exact\" | \"none\" | \"approximate\"; updatedAt: number; }[]; pending: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"exact\" | …"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.verification(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.project-verification\"; counts: { verified: number; pending: number; failed: number; waived: number; }; truncated: boolean; rows: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"exact\" | \"none\" | \"approximate\"; updatedAt: number; }[]; byBucket: { verified: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"exact\" | \"none\" | \"approximate\"; updatedAt: number; }[]; pending: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"e…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.project-verification\"; counts: { verified: number; pending: number; failed: number; waived: number; }; truncated: boolean; rows: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"exact\" | \"none\" | \"approximate\"; updatedAt: number; }[]; byBucket: { verified: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"exact\" | \"none\" | \"approximate\"; updatedAt: number; }[]; pending: { id: string; kind: \"check\" | \"criterion\"; title: string; status: \"pending\" | \"skipped\" | \"failed\" | \"passed\" | \"waived\"; friendlyStatus: \"Verified\" | \"Pending\" | \"Failed\" | \"Waived\" | \"Not applicable\"; isGitHubEvidence: boolean; externalUrl: string | null; criterion: { id: string; description: string; } | null; issue: { id: string; identifier: string; title: string; } | null; run: { id: string; number: number; title: string; status: string; } | null; check: { id: string; name: string; command: string | null; durationMs: number | null; } | null; runTrace: \"exact\" | …`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/projects.ts",
+          "symbol": "verification"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "batchId": "docs-core-errors-tenant",
+  "units": [
+    {
+      "unitKey": "error:apps/api/tenant/conflict",
+      "kind": "error",
+      "title": "Conflict in tenant",
+      "summary": "The tenant conflicts with an existing workspace.",
+      "fields": {
+        "code": "tenant/conflict",
+        "namespace": "tenant",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The tenant conflicts with an existing workspace.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`tenant/conflict` · HTTP 409\n\nThe tenant conflicts with an existing workspace."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/tenants.ts",
+          "symbol": "tenant/conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/tenant/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "The requested tenant was not found.",
+      "fields": {
+        "code": "tenant/not-found",
+        "namespace": "tenant",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The requested tenant was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`tenant/not-found` · HTTP 404\n\nThe requested tenant was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/tenants.ts",
+          "symbol": "tenant/not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

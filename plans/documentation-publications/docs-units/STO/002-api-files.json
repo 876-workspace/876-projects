@@ -1,0 +1,444 @@
+{
+  "batchId": "docs-sto-api-files",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/files",
+      "kind": "endpoint",
+      "title": "List files for administration",
+      "summary": "Returns files filtered by owner, uploader, source app, purpose, category, or status.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/files",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "owner_type",
+            "in": "query",
+            "type": "\"organization\" | \"user\" | \"platform\" | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "owner_id",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "created_by",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "source_app_id",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "purpose",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "type": "\"library\" | \"attachment\" | \"system\" | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "file_status",
+            "in": "query",
+            "type": "\"pending\" | \"uploaded\" | \"ready\" | \"failed\" | \"deleted\" | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "quota_org_id",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "include_deleted",
+            "in": "query",
+            "type": "boolean",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "starting_after",
+            "in": "query",
+            "type": "string | null",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "x-list-of": {
+              "$ref": "#/components/schemas/FileResponse"
+            }
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/files\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `owner_type` | query | `\"organization\" \\| \"user\" \\| \"platform\" \\| null` | No |  |\n| `owner_id` | query | `string \\| null` | No |  |\n| `created_by` | query | `string \\| null` | No |  |\n| `source_app_id` | query | `string \\| null` | No |  |\n| `purpose` | query | `string \\| null` | No |  |\n| `category` | query | `\"library\" \\| \"attachment\" \\| \"system\" \\| null` | No |  |\n| `file_status` | query | `\"pending\" \\| \"uploaded\" \\| \"ready\" \\| \"failed\" \\| \"deleted\" \\| null` | No |  |\n| `quota_org_id` | query | `string \\| null` | No |  |\n| `include_deleted` | query | `boolean` | No |  |\n| `limit` | query | `integer` | No |  |\n| `starting_after` | query | `string \\| null` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "list_files"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/DELETE /v1/files/{file_id}",
+      "kind": "endpoint",
+      "title": "Delete a file",
+      "summary": "Soft-deletes file metadata.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/files/{file_id}",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "purge",
+            "in": "query",
+            "type": "boolean",
+            "required": false,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/FileDeleteResponse"
+          },
+          "404": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "409": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [
+          "storage/file-not-found",
+          "storage/file-retained"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/files/{file_id}\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `file_id` | path | `string` | Yes |  |\n| `purge` | query | `boolean` | No |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `FileDeleteResponse` | Successful response |\n| 404 | `ErrorEnvelope` | File not found. |\n| 409 | `ErrorEnvelope` | File is protected by retention. |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/file-not-found`\n- `storage/file-retained`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "delete_file"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/GET /v1/files/{file_id}",
+      "kind": "endpoint",
+      "title": "Retrieve a file",
+      "summary": "Returns active file metadata.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/files/{file_id}",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/FileResponse"
+          },
+          "404": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [
+          "storage/file-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/files/{file_id}\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `file_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `FileResponse` | Successful response |\n| 404 | `ErrorEnvelope` | File not found. |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/file-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "retrieve_file"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/POST /v1/files/{file_id}/read-url",
+      "kind": "endpoint",
+      "title": "Create a file read URL",
+      "summary": "Returns the stable URL for a public asset or mints a short-lived signed GET URL.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/files/{file_id}/read-url",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ReadUrlRequest"
+        },
+        "responses": {
+          "200": {
+            "$ref": "#/components/schemas/ReadUrlResponse"
+          },
+          "404": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "502": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": [
+          "storage/file-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/files/{file_id}/read-url\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `file_id` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `expires_in` | `integer` | No | Signed URL lifetime in seconds. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `ReadUrlResponse` | Successful response |\n| 404 | `ErrorEnvelope` | Ready file not found. |\n| 502 | `ErrorEnvelope` | Storage provider failure. |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/file-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "create_file_read_url"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/POST /v1/files/{file_id}/retain-agreement",
+      "kind": "endpoint",
+      "title": "Run retain agreement",
+      "summary": "Run retain agreement through the Storage API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/files/{file_id}/retain-agreement",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object"
+          }
+        },
+        "errors": [
+          "storage/file-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/files/{file_id}/retain-agreement\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `file_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/file-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "retain_agreement_file"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/storage-api/POST /v1/files/{file_id}/verify-agreement",
+      "kind": "endpoint",
+      "title": "Run verify agreement",
+      "summary": "Run verify agreement through the Storage API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/files/{file_id}/verify-agreement",
+        "auth": "The `x-876-service-token` header",
+        "params": [
+          {
+            "name": "file_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object"
+          }
+        },
+        "errors": [
+          "storage/file-not-found",
+          "storage/object-changed",
+          "storage/upload-verification-failed"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/files/{file_id}/verify-agreement\n```\n\nWho can call it: The `x-876-service-token` header"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `file_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `storage/file-not-found`\n- `storage/object-changed`\n- `storage/upload-verification-failed`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/storage-api/domains/files/router.py",
+          "symbol": "verify_agreement_file"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

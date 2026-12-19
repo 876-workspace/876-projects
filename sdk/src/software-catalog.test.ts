@@ -52,6 +52,27 @@ describe('collectSoftwareCatalog', () => {
     expect(JSON.stringify(first.payload)).not.toContain('/skip')
   })
 
+  it('takes a package that declares its 876 kind at its word', () => {
+    const declared = new Map(files)
+    declared.set(
+      'packages/client/package.json',
+      JSON.stringify({ name: '@acme/client', '876': { kind: 'sdk' } })
+    )
+    declared.set(
+      'packages/tools/package.json',
+      JSON.stringify({
+        name: '@acme/tools',
+        exports: { '.': './src/index.ts' },
+        '876': { kind: 'package' },
+      })
+    )
+    const roots =
+      collectSoftwareCatalog({ files: declared }).payload.roots ?? []
+    const kind = (path: string) => roots.find((root) => root.path === path)
+    expect(kind('packages/client')).toMatchObject({ rootKind: 'sdk' })
+    expect(kind('packages/tools')).toMatchObject({ rootKind: 'package' })
+  })
+
   it('records a dependency between workspace packages as a relation', () => {
     const { payload } = collectSoftwareCatalog({ files })
     const dependsOn = (payload.relations ?? []).filter(

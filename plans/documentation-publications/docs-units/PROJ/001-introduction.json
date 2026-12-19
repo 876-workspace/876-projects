@@ -1,0 +1,120 @@
+{
+  "batchId": "docs-proj-introduction",
+  "units": [
+    {
+      "unitKey": "concept:apps/api/how-the-projects-api-works",
+      "kind": "concept",
+      "title": "How the Projects API works",
+      "summary": "What every Projects API request shares: paths, credentials, the response envelope, lists, request IDs and client versions.",
+      "fields": {
+        "definition": "The Projects API is an HTTP JSON API. Routes start with /v1, and most name the organization and project in the path.",
+        "invariants": [
+          "Every response body is an envelope with data and error; exactly one of them is null.",
+          "Every response carries an x-request-id header."
+        ],
+        "relationships": [
+          "The @876/projects SDK, the eight76 CLI and the 876 MCP server call this API."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Definition",
+          "markdown": "The Projects API is an HTTP JSON API. Routes start with `/v1`, and most name the organization and the project in the path, as in `/v1/organizations/:organizationId/projects/:projectId/docs/pages`."
+        },
+        {
+          "heading": "Invariants",
+          "markdown": "### Authentication\n\nEach route accepts one or more of these credentials:\n- A 876 service credential in the `x-876-service-token` or `x-876-api-key` header.\n- A worker delegation token as `Authorization: Bearer pjdt_…`. It reaches only the routes and projects its grant allows.\n- A signed-in person's session, on routes that accept sessions.\nEach endpoint page names the credentials its route accepts.\n\n### Requests and responses\n\nA successful response returns the result in `data` with `error` set to null. A failure sets `data` to null and returns the error:\n\n```json\n{ \"data\": null, \"error\": { \"code\": \"projects/project-not-found\", \"message\": \"Project not found.\" } }\n```\n\nThe HTTP status comes from the error code's registered status. Some errors add a `param` naming the field at fault.\n\n### Pagination\n\nA list response returns a list object in `data`: `object` is `\"list\"`, with `data`, `has_more`, `total_count` and `url`. Routes that page accept `limit` and `startingAfter` where their endpoint page lists them.\n\n### Idempotency\n\nNo Projects API route reads an `Idempotency-Key` header. Writes that must not repeat take a caller-chosen key in their body, such as the `batchId` of a documentation write.\n\n### Request IDs\n\nSend `x-request-id` to name a request. When it is missing the API makes one in the form `req_<id>`. The response returns the ID in the same header, and it appears in the service logs.\n\n### Versioning\n\nThe version is the `/v1` path prefix. Agent clients send their name and version in client headers; a client older than the supported minimum receives `projects/client-outdated`, and responses report the minimum in `x-projects-min-client-version`."
+        },
+        {
+          "heading": "Relationships",
+          "markdown": "### SDKs\n\nThe `@876/projects` TypeScript SDK wraps the API: `createProjectsClient({ baseUrl, credential })` returns a client with one resource per area. The `eight76` CLI and the 876 MCP server use the same SDK."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/result.ts",
+          "symbol": "sendProjectsResult"
+        },
+        {
+          "path": "apps/api/src/http/middleware/request-context.ts",
+          "symbol": "requestContext"
+        },
+        {
+          "path": "apps/api/src/http/middleware/client-compatibility.ts",
+          "symbol": "clientCompatibility"
+        },
+        {
+          "path": "apps/api/src/http/internal-auth.ts",
+          "symbol": "requireInternalKey"
+        },
+        {
+          "path": "apps/api/src/http/session-auth.ts",
+          "symbol": "requireInternalKeyOrSession"
+        },
+        {
+          "path": "sdk/src/list-schema.ts",
+          "symbol": "createListSchema"
+        },
+        {
+          "path": "sdk/src/shared/core/service-auth/claims.ts",
+          "symbol": "SERVICE_TOKEN_HEADER"
+        },
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "createProjectsClient"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "how-to:sdk/set-up-the-projects-sdk",
+      "kind": "how-to",
+      "title": "Set up the Projects SDK",
+      "summary": "Create a Projects API client with @876/projects, pass a service credential, and read results from the data and error envelope.",
+      "fields": {
+        "goal": "Call the Projects API from server code with the @876/projects SDK.",
+        "prerequisites": [
+          "A 876 service credential for the Projects API. It must stay on the server."
+        ],
+        "steps": [
+          "Import createProjectsClient from @876/projects.",
+          "Create the client with baseUrl and credential.",
+          "Call a resource method and check error before reading data."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Before you begin",
+          "markdown": "You need a 876 service credential for the Projects API. Keep it in server code: the client sends it on every request."
+        },
+        {
+          "heading": "Steps",
+          "markdown": "1. Create the client:\n\n```ts\nimport { createProjectsClient } from '@876/projects'\n\nconst projects = createProjectsClient({\n  baseUrl: process.env.PROJECTS_API_URL!,\n  credential: <YOUR_SERVICE_CREDENTIAL>,\n})\n```\n\n2. Call a method. Every method returns `{ data, error }` and does not throw for API errors:\n\n```ts\nconst result = await projects.docs.publications.list(organizationId, 'PROJ')\nif (result.error) throw new Error(result.error.message)\nconsole.log(result.data.data)\n```\n\n### Configuration\n\nClient options: `baseUrl` (required), `credential`, `fetch` for a custom runtime, `requestId` sent as `x-request-id`, `agentSessionId`, `client` to name the calling app, and `signal` to cancel requests."
+        },
+        {
+          "heading": "When something goes wrong",
+          "markdown": "An API failure arrives in `error` with `code` and `message`; branch on `code`, which is listed in the error reference. The response schema is checked as it arrives, so a body that does not match the SDK's types also comes back as an error."
+        },
+        {
+          "heading": "See also",
+          "markdown": "### TypeScript support\n\nThe SDK is written in TypeScript and exports the request and response types, such as `DocsPublicationList` from `@876/projects/contracts`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "createProjectsClient"
+        },
+        {
+          "path": "sdk/src/types.ts",
+          "symbol": "ClientOptions"
+        },
+        {
+          "path": "sdk/src/request.ts",
+          "symbol": "request"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

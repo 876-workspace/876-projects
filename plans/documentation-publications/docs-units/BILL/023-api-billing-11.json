@@ -1,0 +1,882 @@
+{
+  "batchId": "docs-bill-api-billing-11",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /expense-categories/{categoryId}/deactivate",
+      "kind": "endpoint",
+      "title": "Deactivate an expense category",
+      "summary": "Archives an expense category from pickers for new expenses while keeping all historical expenses and ledger postings intact.",
+      "fields": {
+        "method": "POST",
+        "path": "/expense-categories/{categoryId}/deactivate",
+        "auth": "Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "categoryId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense category."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseCategory"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /expense-categories/{categoryId}/deactivate\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read` or `expenses:write` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `categoryId` | path | `string` | Yes | Opaque identifier of the target expense category. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_expense-categories_categoryId_deactivate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /expenses",
+      "kind": "endpoint",
+      "title": "List expenses",
+      "summary": "Returns a cursor-paginated list of workspace expenses with their lines and attachments, filtered by accounting status, billing status, vendor, customer, date…",
+      "fields": {
+        "method": "GET",
+        "path": "/expenses",
+        "auth": "Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "accountingStatus",
+            "in": "query",
+            "type": "\"DRAFT\" | \"PENDING_APPROVAL\" | \"POSTED\" | \"VOID\"",
+            "required": false,
+            "default": null,
+            "description": "Filter results to expenses in one accounting status.\n- `DRAFT`: Editable before posting.\n- `PENDING_APPROVAL`: Awaiting approval.\n- `POSTED`: Posted to the general ledger.\n- `VOID`: Reversed in the general ledger."
+          },
+          {
+            "name": "billingStatus",
+            "in": "query",
+            "type": "\"NOT_BILLABLE\" | \"UNBILLED\" | \"PARTIALLY_INVOICED\" | \"INVOICED\" | \"RECOVERED\"",
+            "required": false,
+            "default": null,
+            "description": "Filter results to expenses in one customer-billing status.\n- `NOT_BILLABLE`: No billable lines.\n- `UNBILLED`: Billable lines awaiting invoicing.\n- `PARTIALLY_INVOICED`: Some billable lines invoiced.\n- `INVOICED`: All billable lines invoiced.\n- `RECOVERED`: All billed lines collected."
+          },
+          {
+            "name": "vendorId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filter expenses paid to a single vendor identifier."
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filter expenses linked to a single customer identifier for rebilling."
+          },
+          {
+            "name": "projectId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filter expenses assigned to a single billing project identifier."
+          },
+          {
+            "name": "accountId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filter expenses containing at least one line posted to this expense chart account."
+          },
+          {
+            "name": "paymentAccountId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filter expenses funded from a specific payment chart account identifier."
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "type": "\"MANUAL\" | \"IMPORT\" | \"API\" | \"BANK_FEED\" | \"RECEIPT\" | \"RECURRING\" | \"MILEAGE\" | \"EXPENSE_CLAIM\" | \"CARD_FEED\" | \"INTEGRATION\"",
+            "required": false,
+            "default": null,
+            "description": "Filter expenses by origin channel.\n- `MANUAL`: Entered in UI.\n- `IMPORT`: Bulk imported.\n- `API`: Created via API.\n- `BANK_FEED`: From bank feed.\n- `RECEIPT`: From receipt capture.\n- `RECURRING`: From recurring schedule.\n- `MILEAGE`: From mileage entry.\n- `EXPENSE_CLAIM`: From employee claim.\n- `CARD_FEED`: From card feed.\n- `INTEGRATION`: From external integration."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filter expenses matching a three-letter ISO 4217 currency code."
+          },
+          {
+            "name": "billable",
+            "in": "query",
+            "type": "boolean | string",
+            "required": false,
+            "default": null,
+            "description": "Filter expenses to only billable (`true`) or non-billable (`false`) entries."
+          },
+          {
+            "name": "hasReceipt",
+            "in": "query",
+            "type": "boolean | string",
+            "required": false,
+            "default": null,
+            "description": "Filter expenses to only those with (`true`) or without (`false`) an attached receipt."
+          },
+          {
+            "name": "dateFrom",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Inclusive lower bound on expense business date in Unix epoch seconds."
+          },
+          {
+            "name": "dateTo",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Inclusive upper bound on expense business date in Unix epoch seconds."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "50",
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "400": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "503": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /expenses\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `accountingStatus` | query | `\"DRAFT\" \\| \"PENDING_APPROVAL\" \\| \"POSTED\" \\| \"VOID\"` | No | Filter results to expenses in one accounting status. - `DRAFT`: Editable before posting. - `PENDING_APPROVAL`: Awaiting approval. - `POSTED`: Posted to the general ledger. - `VOID`: Reversed in the general ledger. |\n| `billingStatus` | query | `\"NOT_BILLABLE\" \\| \"UNBILLED\" \\| \"PARTIALLY_INVOICED\" \\| \"INVOICED\" \\| \"RECOVERED\"` | No | Filter results to expenses in one customer-billing status. - `NOT_BILLABLE`: No billable lines. - `UNBILLED`: Billable lines awaiting invoicing. - `PARTIALLY_INVOICED`: Some billable lines invoiced. - `INVOICED`: All billable lines invoiced. - `RECOVERED`: All billed lines collected. |\n| `vendorId` | query | `string` | No | Filter expenses paid to a single vendor identifier. |\n| `customerId` | query | `string` | No | Filter expenses linked to a single customer identifier for rebilling. |\n| `projectId` | query | `string` | No | Filter expenses assigned to a single billing project identifier. |\n| `accountId` | query | `string` | No | Filter expenses containing at least one line posted to this expense chart account. |\n| `paymentAccountId` | query | `string` | No | Filter expenses funded from a specific payment chart account identifier. |\n| `source` | query | `\"MANUAL\" \\| \"IMPORT\" \\| \"API\" \\| \"BANK_FEED\" \\| \"RECEIPT\" \\| \"RECURRING\" \\| \"MILEAGE\" \\| \"EXPENSE_CLAIM\" \\| \"CARD_FEED\" \\| \"INTEGRATION\"` | No | Filter expenses by origin channel. - `MANUAL`: Entered in UI. - `IMPORT`: Bulk imported. - `API`: Created via API. - `BANK_FEED`: From bank feed. - `RECEIPT`: From receipt capture. - `RECURRING`: From recurring schedule. - `MILEAGE`: From mileage entry. - `EXPENSE_CLAIM`: From employee claim. - `CARD_FEED`: From card feed. - `INTEGRATION`: From external integration. |\n| `currency` | query | `string` | No | Filter expenses matching a three-letter ISO 4217 currency code. |\n| `billable` | query | `boolean \\| string` | No | Filter expenses to only billable (`true`) or non-billable (`false`) entries. |\n| `hasReceipt` | query | `boolean \\| string` | No | Filter expenses to only those with (`true`) or without (`false`) an attached receipt. |\n| `dateFrom` | query | `integer` | No | Inclusive lower bound on expense business date in Unix epoch seconds. |\n| `dateTo` | query | `integer` | No | Inclusive upper bound on expense business date in Unix epoch seconds. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view, or `saved:<id>` resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. Default 50. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 400 | `ErrorEnvelope` | Invalid view or filter |\n| 422 | `ErrorEnvelope` | Validation Error |\n| 503 | `ErrorEnvelope` | Saved view lookup unavailable |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_expenses"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /expenses",
+      "kind": "endpoint",
+      "title": "Create a draft expense",
+      "summary": "Creates a draft workspace expense with cost lines and optional receipt attachments; monetary subtotals, taxes, and base-currency totals are recomputed…",
+      "fields": {
+        "method": "POST",
+        "path": "/expenses",
+        "auth": "Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/ExpenseCreateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Expense"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /expenses\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Workspace-defined custom field values keyed by field slug for this expense. |\n| `expenseDate` | `integer` | Yes | Business date the expense was incurred, in Unix epoch seconds. |\n| `vendorId` | `string \\| null` | No | Optional vendor identifier paid for this expense, or null for non-vendor expenses. |\n| `employeeId` | `string \\| null` | No | Optional employee identifier who incurred or claimed this expense. |\n| `paymentChartAccountId` | `string \\| null` | No | Optional cash, bank, or credit card chart account funding the expense; defaults to workspace operating account. |\n| `currency` | `string` | Yes | Three-letter ISO 4217 currency code in which the expense was paid; normalized to uppercase. |\n| `exchangeRate` | `string` | No | Optional decimal exchange rate converting expense currency into workspace baseCurrency; defaults to `1`. |\n| `subtotalAmount` | `integer \\| string \\| null` | No | Optional header subtotal in integer minor units when creating a line-less draft; recomputed from lines when provided. |\n| `taxAmount` | `integer \\| string \\| null` | No | Optional header tax amount in integer minor units; recomputed from lines when provided. |\n| `totalAmount` | `integer \\| string \\| null` | No | Optional header gross total in integer minor units; recomputed server-side from lines. |\n| `baseCurrencyTotal` | `integer \\| string \\| null` | No | Optional total converted into workspace baseCurrency in integer minor units; computed from exchangeRate when omitted. |\n| `baseCurrency` | `string` | Yes | Three-letter ISO 4217 base accounting currency code of the workspace. |\n| `customerId` | `string \\| null` | No | Optional customer identifier associating billable expense costs with a customer account. |\n| `projectId` | `string \\| null` | No | Optional billing project identifier linking this expense to project cost tracking. |\n| `billable` | `boolean` | No | When true, marks the expense as customer-billable. |\n| `referenceNumber` | `string \\| null` | No | Optional vendor invoice number, receipt code, or cheque reference. |\n| `description` | `string \\| null` | No | Optional summary memo explaining the business purpose of the expense. |\n| `source` | `\"MANUAL\" \\| \"API\" \\| \"RECEIPT\" \\| \"EXPENSE_CLAIM\"` | No | Origin channel for an expense entered by a person. Defaults to `MANUAL`. |\n| `includeAttachmentOnInvoice` | `boolean` | No | When true, defaults uploaded receipt attachments to be included when rebilled on customer invoices. |\n| `metadata` | `unknown \\| null` | No | Optional arbitrary JSON metadata attached to the expense for caller workflows. |\n| `lines` | `ExpenseLineInput[]` | No | Optional list of expense cost lines allocating amounts across chart accounts, taxes, and billable customers. |\n| `attachments` | `ExpenseAttachmentInput[]` | No | Optional stored file references to attach immediately to the new draft expense. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_expenses"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /expenses/{expenseId}",
+      "kind": "endpoint",
+      "title": "Delete a draft expense",
+      "summary": "Soft-deletes an unposted draft expense that has not been posted to the ledger or attached to any invoice.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/expenses/{expenseId}",
+        "auth": "Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense within the active Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /expenses/{expenseId}\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes | Opaque identifier of the target expense within the active Billing workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_expenses_expenseId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /expenses/{expenseId}",
+      "kind": "endpoint",
+      "title": "Retrieve an expense",
+      "summary": "Returns a single workspace expense including all cost lines, tax breakdowns, attachment references, and posting audit metadata.",
+      "fields": {
+        "method": "GET",
+        "path": "/expenses/{expenseId}",
+        "auth": "Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense within the active Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Expense"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /expenses/{expenseId}\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes | Opaque identifier of the target expense within the active Billing workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_expenses_expenseId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /expenses/{expenseId}",
+      "kind": "endpoint",
+      "title": "Update a draft expense",
+      "summary": "Updates mutable header attributes on an unposted draft expense such as business date, vendor, funding account, currency, customer linkage, description, or…",
+      "fields": {
+        "method": "PATCH",
+        "path": "/expenses/{expenseId}",
+        "auth": "Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense within the active Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ExpenseUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/Expense"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /expenses/{expenseId}\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes | Opaque identifier of the target expense within the active Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Updated workspace custom field values merged onto the draft expense. |\n| `expenseDate` | `integer` | No | Updated business date of the draft expense in Unix epoch seconds. |\n| `vendorId` | `string \\| null` | No | Updated vendor identifier paid for this expense, or null to clear. |\n| `employeeId` | `string \\| null` | No | Updated employee identifier associated with this expense, or null to clear. |\n| `paymentChartAccountId` | `string \\| null` | No | Updated payment funding chart account identifier for the draft expense. |\n| `currency` | `string` | No | Updated three-letter ISO 4217 currency code of the draft expense. |\n| `exchangeRate` | `string` | No | Updated decimal exchange rate converting expense currency into baseCurrency. |\n| `baseCurrency` | `string` | No | Updated three-letter ISO 4217 base accounting currency code. |\n| `customerId` | `string \\| null` | No | Updated customer identifier for rebilling, or null to clear. |\n| `projectId` | `string \\| null` | No | Updated billing project identifier for cost tracking, or null to clear. |\n| `billable` | `boolean` | No | Updated flag controlling whether the draft expense is billable to the customer. |\n| `referenceNumber` | `string \\| null` | No | Updated vendor invoice or receipt reference number, or null to clear. |\n| `description` | `string \\| null` | No | Updated business memo describing the draft expense, or null to clear. |\n| `includeAttachmentOnInvoice` | `boolean` | No | Updated preference controlling whether receipt attachments accompany rebilled invoices. |\n| `metadata` | `unknown \\| null` | No | Updated arbitrary JSON metadata stored on the draft expense, or null to clear. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_expenses_expenseId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /expenses/{expenseId}/activity",
+      "kind": "endpoint",
+      "title": "List expense activity",
+      "summary": "Returns the current expense’s tenant-visible activity in reverse chronological order.",
+      "fields": {
+        "method": "GET",
+        "path": "/expenses/{expenseId}/activity",
+        "auth": "Requires a Billing tenant session with `expenses:read` and the expenses module enabled.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense within the active Billing workspace."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Opaque activity event ID after which the next page begins."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Discriminator for an activity list.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Opaque activity event ID.",
+                          "examples": [
+                            "evt_01J9A4K2M8N5P7Q3R6S9"
+                          ]
+                        },
+                        "event": {
+                          "type": "string",
+                          "description": "Canonical Billing activity event name.",
+                          "examples": [
+                            "billing.expense.updated"
+                          ]
+                        },
+                        "occurred_at": {
+                          "type": "number",
+                          "description": "Event timestamp in Unix seconds.",
+                          "examples": [
+                            1790000000
+                          ]
+                        },
+                        "actor": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "description": "Kind of actor that caused the event.",
+                              "examples": [
+                                "member"
+                              ]
+                            },
+                            "user_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Member ID, or null for non-member events.",
+                              "examples": [
+                                "user_01J9A4K2M8N5P7Q3R6S9"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "user_id"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Who caused the event, without personal details.",
+                          "examples": [
+                            {
+                              "type": "member",
+                              "user_id": "user_01J9A4K2M8N5P7Q3R6S9"
+                            }
+                          ]
+                        },
+                        "resource": {
+                          "type": "object",
+                          "properties": {
+                            "type": {
+                              "type": "string",
+                              "const": "expense",
+                              "description": "Kind of record the event belongs to.",
+                              "examples": [
+                                "expense"
+                              ]
+                            },
+                            "id": {
+                              "type": "string",
+                              "description": "Opaque ID of the expense.",
+                              "examples": [
+                                "exp_01J9A4K2M8N5P7Q3R6S9"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "type",
+                            "id"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Expense associated with this event.",
+                          "examples": [
+                            {
+                              "type": "expense",
+                              "id": "exp_01J9A4K2M8N5P7Q3R6S9"
+                            }
+                          ]
+                        },
+                        "changed_fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Names of changed fields without values.",
+                          "examples": [
+                            [
+                              "description"
+                            ]
+                          ]
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "event",
+                        "occurred_at",
+                        "actor",
+                        "resource",
+                        "changed_fields"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Newest activity events first.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "description": "True if more activity remains.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "total_count": {
+                    "type": "null",
+                    "description": "No total count is computed.",
+                    "examples": [
+                      null
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Canonical expense activity request URL.",
+                    "examples": [
+                      "/api/v1/expenses/exp_01J9A4K2M8N5P7Q3R6S9/activity"
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /expenses/{expenseId}/activity\n```\n\nWho can call it: Requires a Billing tenant session with `expenses:read` and the expenses module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes | Opaque identifier of the target expense within the active Billing workspace. |\n| `cursor` | query | `string` | No | Opaque activity event ID after which the next page begins. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Tenant-visible activity for the requested expense. |\n| 4XX | `ErrorEnvelope` | Client error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_expenses_expenseId_activity"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /expenses/{expenseId}/attachments",
+      "kind": "endpoint",
+      "title": "Attach a file to an expense",
+      "summary": "Links an uploaded 876 Storage receipt, invoice, contract, or supporting document to an expense.",
+      "fields": {
+        "method": "POST",
+        "path": "/expenses/{expenseId}/attachments",
+        "auth": "Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled.",
+        "params": [
+          {
+            "name": "expenseId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target expense within the active Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ExpenseAttachmentCreateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/ExpenseAttachment"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /expenses/{expenseId}/attachments\n```\n\nWho can call it: Requires an authenticated tenant session with `expenses:read`, `expenses:write`, `expenses:delete`, `expenses:approve`, or `expenses:void` permission and the `expenses` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `expenseId` | path | `string` | Yes | Opaque identifier of the target expense within the active Billing workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `fileId` | `string` | Yes | Opaque 876 Storage file identifier to link to this draft expense. |\n| `type` | `\"RECEIPT\" \\| \"INVOICE\" \\| \"CONTRACT\" \\| \"SUPPORTING_DOCUMENT\" \\| \"OTHER\"` | No | Optional attachment document classification; defaults to `RECEIPT`. - `RECEIPT`: Payment receipt. - `INVOICE`: Supplier invoice. - `CONTRACT`: Vendor contract. - `SUPPORTING_DOCUMENT`: Supporting documentation. - `OTHER`: Other file type. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_expenses_expenseId_attachments"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

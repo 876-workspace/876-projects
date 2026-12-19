@@ -108,13 +108,11 @@ describe('InitiativeHeader', () => {
     ).toBeInTheDocument()
   })
 
-  it('renders read-only without edit permission', () => {
+  it('renders read-only without edit permission, leaving the heading to the record header', () => {
     renderHeader(false)
     expect(screen.queryByRole('combobox')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()
-    expect(
-      screen.getByRole('heading', { name: 'Reliability' })
-    ).toBeInTheDocument()
+    expect(screen.queryByRole('heading')).toBeNull()
     expect(screen.getByText('Q2 2026')).toBeInTheDocument()
   })
 })

@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-core-sdk-account-memberships",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/account/memberships",
+      "kind": "sdk-resource",
+      "title": "Memberships",
+      "summary": "The memberships resource of the 876 Core account SDK, with 1 method.",
+      "fields": {
+        "name": "memberships",
+        "package": "@876/account",
+        "methods": [
+          "memberships.list"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`memberships` is a resource of `@876/account`. Call its methods on the client as `client.memberships.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `memberships.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/client.ts",
+          "symbol": "memberships"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/memberships.list",
+      "kind": "sdk-method",
+      "title": "List memberships",
+      "summary": "List memberships with memberships.list in the 876 Core account SDK.",
+      "fields": {
+        "resource": "memberships",
+        "qualifiedName": "memberships.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "{ status?: string | undefined; } | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "memberships.list(params?: { status?: string | undefined; } | undefined, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmemberships.list(params?: { status?: string | undefined; } | undefined, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `{ status?: string \\| undefined; } \\| undefined` | No |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/users.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

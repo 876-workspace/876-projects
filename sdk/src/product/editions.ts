@@ -157,7 +157,7 @@ export const EDITION_FEATURES: readonly EditionFeature[] = [
     gate: { kind: 'module', module: 'documentation' },
     owner: 'apps/api/src/modules/docs',
     summary:
-      'The docs.approval preference: written pages wait for a person with docs.maintain; off by default.',
+      'Documentation review (publishing.requireReview in the documentation policy): written pages wait for a person with docs.maintain; off by default.',
   },
   {
     key: 'docs-depth-and-gate',
@@ -165,7 +165,7 @@ export const EDITION_FEATURES: readonly EditionFeature[] = [
     gate: { kind: 'module', module: 'documentation' },
     owner: 'apps/api/src/modules/docs',
     summary:
-      'The docs.depth and docs.gate preferences: how much documentation a change owes and whether missing documentation blocks completion.',
+      'The documentation policy (enforcement, scope and depth): how much documentation a change owes and whether missing documentation blocks completion.',
   },
   {
     key: 'docs-generators',

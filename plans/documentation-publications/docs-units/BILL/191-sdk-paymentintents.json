@@ -1,0 +1,353 @@
+{
+  "batchId": "docs-bill-sdk-paymentintents",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/paymentIntents",
+      "kind": "sdk-resource",
+      "title": "Payment intents",
+      "summary": "The paymentIntents resource of the 876 Billing SDK, with 6 methods.",
+      "fields": {
+        "name": "paymentIntents",
+        "package": "@876/billing",
+        "methods": [
+          "paymentIntents.list",
+          "paymentIntents.create",
+          "paymentIntents.retrieve",
+          "paymentIntents.confirm",
+          "paymentIntents.capture",
+          "paymentIntents.cancel"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`paymentIntents` is a resource of `@876/billing`. Call its methods on the client as `client.paymentIntents.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `paymentIntents.list`\n- `paymentIntents.create`\n- `paymentIntents.retrieve`\n- `paymentIntents.confirm`\n- `paymentIntents.capture`\n- `paymentIntents.cancel`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "paymentIntents"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentIntents.list",
+      "kind": "sdk-method",
+      "title": "List payment intents",
+      "summary": "List payment intents with paymentIntents.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentIntents",
+        "qualifiedName": "paymentIntents.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentIntentListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentIntents.list(params?: PaymentIntentListParams, options?: RequestOptions | undefined): Promise<Result<PaymentIntentList>>",
+        "returns": {
+          "type": "Result<PaymentIntentList>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentIntents.list(params?: PaymentIntentListParams, options?: RequestOptions | undefined): Promise<Result<PaymentIntentList>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentIntentListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentIntentList>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-intents.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentIntents.create",
+      "kind": "sdk-method",
+      "title": "Create a payment intent",
+      "summary": "Create a payment intent with paymentIntents.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentIntents",
+        "qualifiedName": "paymentIntents.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PaymentIntentCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentIntents.create(params: PaymentIntentCreateParams, options?: RequestOptions | undefined): Promise<Result<PaymentIntent>>",
+        "returns": {
+          "type": "Result<PaymentIntent>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentIntents.create(params: PaymentIntentCreateParams, options?: RequestOptions | undefined): Promise<Result<PaymentIntent>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PaymentIntentCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentIntent>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-intents.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentIntents.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a payment intent",
+      "summary": "Retrieve a payment intent with paymentIntents.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentIntents",
+        "qualifiedName": "paymentIntents.retrieve",
+        "parameters": [
+          {
+            "name": "paymentIntentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "paymentIntents.retrieve(paymentIntentId: string, options?: RequestOptions | undefined): Promise<Result<PaymentIntent>>",
+        "returns": {
+          "type": "Result<PaymentIntent>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentIntents.retrieve(paymentIntentId: string, options?: RequestOptions | undefined): Promise<Result<PaymentIntent>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentIntentId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentIntent>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-intents.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentIntents.confirm",
+      "kind": "sdk-method",
+      "title": "Confirm payment intents",
+      "summary": "Confirm payment intents with paymentIntents.confirm in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentIntents",
+        "qualifiedName": "paymentIntents.confirm",
+        "parameters": [
+          {
+            "name": "paymentIntentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & PaymentIntentTransitionOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentIntents.confirm(paymentIntentId: string, options: RequestOptions & PaymentIntentTransitionOptions): Promise<Result<PaymentIntent>>",
+        "returns": {
+          "type": "Result<PaymentIntent>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentIntents.confirm(paymentIntentId: string, options: RequestOptions & PaymentIntentTransitionOptions): Promise<Result<PaymentIntent>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentIntentId` | `string` | Yes |  |\n| `options` | `RequestOptions & PaymentIntentTransitionOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentIntent>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-intents.ts",
+          "symbol": "confirm"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentIntents.capture",
+      "kind": "sdk-method",
+      "title": "Capture payment intents",
+      "summary": "Capture payment intents with paymentIntents.capture in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentIntents",
+        "qualifiedName": "paymentIntents.capture",
+        "parameters": [
+          {
+            "name": "paymentIntentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & PaymentIntentTransitionOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentIntents.capture(paymentIntentId: string, options: RequestOptions & PaymentIntentTransitionOptions): Promise<Result<PaymentIntent>>",
+        "returns": {
+          "type": "Result<PaymentIntent>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentIntents.capture(paymentIntentId: string, options: RequestOptions & PaymentIntentTransitionOptions): Promise<Result<PaymentIntent>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentIntentId` | `string` | Yes |  |\n| `options` | `RequestOptions & PaymentIntentTransitionOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentIntent>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-intents.ts",
+          "symbol": "capture"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/paymentIntents.cancel",
+      "kind": "sdk-method",
+      "title": "Cancel a payment intent",
+      "summary": "Cancel a payment intent with paymentIntents.cancel in the 876 Billing SDK.",
+      "fields": {
+        "resource": "paymentIntents",
+        "qualifiedName": "paymentIntents.cancel",
+        "parameters": [
+          {
+            "name": "paymentIntentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PaymentIntentCancelParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions & PaymentIntentTransitionOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "paymentIntents.cancel(paymentIntentId: string, params: PaymentIntentCancelParams, options: RequestOptions & PaymentIntentTransitionOptions): Promise<Result<PaymentIntent>>",
+        "returns": {
+          "type": "Result<PaymentIntent>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npaymentIntents.cancel(paymentIntentId: string, params: PaymentIntentCancelParams, options: RequestOptions & PaymentIntentTransitionOptions): Promise<Result<PaymentIntent>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `paymentIntentId` | `string` | Yes |  |\n| `params` | `PaymentIntentCancelParams` | Yes |  |\n| `options` | `RequestOptions & PaymentIntentTransitionOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<PaymentIntent>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/payment-intents.ts",
+          "symbol": "cancel"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

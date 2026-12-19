@@ -1,0 +1,349 @@
+{
+  "batchId": "docs-proj-sdk-issuedependencies",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/issueDependencies",
+      "kind": "sdk-resource",
+      "title": "Issue dependencies",
+      "summary": "The issueDependencies resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "issueDependencies",
+        "package": "@876/projects",
+        "methods": [
+          "issueDependencies.list",
+          "issueDependencies.create",
+          "issueDependencies.update",
+          "issueDependencies.delete",
+          "issueDependencies.suggestSchedule"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`issueDependencies` is a resource of `@876/projects`. Call its methods on the client as `client.issueDependencies.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `issueDependencies.list`\n- `issueDependencies.create`\n- `issueDependencies.update`\n- `issueDependencies.delete`\n- `issueDependencies.suggestSchedule`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "issueDependencies"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueDependencies.list",
+      "kind": "sdk-method",
+      "title": "List issue dependencies",
+      "summary": "List issue dependencies with issueDependencies.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueDependencies",
+        "qualifiedName": "issueDependencies.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueDependencies.list(organizationId: string, issueRef: string, options?: RequestOptions): Promise<Result<{ predecessors: { object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }[]; successors: { object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }[]; }>>",
+        "returns": {
+          "type": "Result<{ predecessors: { object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }[]; successors: { object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueDependencies.list(organizationId: string, issueRef: string, options?: RequestOptions): Promise<Result<{ predecessors: { object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }[]; successors: { object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ predecessors: { object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }[]; successors: { object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-dependencies.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueDependencies.create",
+      "kind": "sdk-method",
+      "title": "Create an issue dependency",
+      "summary": "Create an issue dependency with issueDependencies.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueDependencies",
+        "qualifiedName": "issueDependencies.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateIssueDependencyInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueDependencies.create(organizationId: string, issueRef: string, input: CreateIssueDependencyInput, options?: RequestOptions): Promise<Result<{ object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueDependencies.create(organizationId: string, issueRef: string, input: CreateIssueDependencyInput, options?: RequestOptions): Promise<Result<{ object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `CreateIssueDependencyInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-dependencies.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueDependencies.update",
+      "kind": "sdk-method",
+      "title": "Update an issue dependency",
+      "summary": "Update an issue dependency with issueDependencies.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueDependencies",
+        "qualifiedName": "issueDependencies.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateIssueDependencyInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueDependencies.update(organizationId: string, issueRef: string, id: string, input: UpdateIssueDependencyInput, options?: RequestOptions): Promise<Result<{ object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueDependencies.update(organizationId: string, issueRef: string, id: string, input: UpdateIssueDependencyInput, options?: RequestOptions): Promise<Result<{ object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `input` | `UpdateIssueDependencyInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"issue-dependency\"; id: string; tenantId: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; satisfiedWhen: \"accepted\" | \"completed\" | \"merged\" | \"deployed\"; createdBy: string | null; createdAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-dependencies.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueDependencies.delete",
+      "kind": "sdk-method",
+      "title": "Delete an issue dependency",
+      "summary": "Delete an issue dependency with issueDependencies.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueDependencies",
+        "qualifiedName": "issueDependencies.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueDependencies.delete(organizationId: string, issueRef: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueDependencies.delete(organizationId: string, issueRef: string, id: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-dependencies.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issueDependencies.suggestSchedule",
+      "kind": "sdk-method",
+      "title": "Suggest schedule",
+      "summary": "Suggest schedule with issueDependencies.suggestSchedule in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issueDependencies",
+        "qualifiedName": "issueDependencies.suggestSchedule",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issueDependencies.suggestSchedule(organizationId: string, issueRef: string, options?: RequestOptions): Promise<Result<{ earliestStart: number | null; earliestFinish: number | null; constrainedBy: { issueId: string; identifier: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; }[]; }>>",
+        "returns": {
+          "type": "Result<{ earliestStart: number | null; earliestFinish: number | null; constrainedBy: { issueId: string; identifier: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissueDependencies.suggestSchedule(organizationId: string, issueRef: string, options?: RequestOptions): Promise<Result<{ earliestStart: number | null; earliestFinish: number | null; constrainedBy: { issueId: string; identifier: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ earliestStart: number | null; earliestFinish: number | null; constrainedBy: { issueId: string; identifier: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issue-dependencies.ts",
+          "symbol": "suggestSchedule"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

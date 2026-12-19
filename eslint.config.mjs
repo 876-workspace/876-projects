@@ -5,6 +5,9 @@ import { generatedIgnores } from './eslint.ignores.mjs'
 import deliveryOutcome from './scripts/eslint-delivery-outcome.mjs'
 import { typesafetyRules } from './eslint.typesafety.mjs'
 
+const DESIGN_SYSTEM_BOUNDARY_MESSAGE =
+  'src/design-system imports only from src/design-system, src/components/ui and src/lib/utils. Pass data in from the page instead.'
+
 const VISUAL_MESSAGE =
   'Projects presentation is Projects-owned: use the local design system at src/design-system instead of shared 876 visual primitives.'
 
@@ -274,6 +277,54 @@ export default defineConfig([
             },
           ],
         },
+      ],
+    },
+  },
+  {
+    // The design system's import boundary (Projects adaptive layer plan,
+    // Phase 6): src/design-system imports nothing from src/app, src/features
+    // or src/lib other than src/lib/utils. src/components/ui is allowed.
+    files: ['src/design-system/**/*.{ts,tsx}'],
+    ignores: [
+      'src/design-system/**/*.test.{ts,tsx}',
+      // Older data components that still read view preferences, dashboards
+      // layout, outage copy and data-protection copy from src/lib. Listed in
+      // the Phase 6 report as follow-ups; do not add files here.
+      'src/design-system/data/dashboard.tsx',
+      'src/design-system/data/data-table.tsx',
+      'src/design-system/data/failure-notice.tsx',
+      'src/design-system/data/list-view-switcher.tsx',
+      'src/design-system/data/masked-value.tsx',
+      'src/design-system/data/table-density.ts',
+      'src/design-system/data/use-view-preference.ts',
+      'src/design-system/data/view-heading.tsx',
+    ],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        ...[
+          'ImportDeclaration',
+          'ExportNamedDeclaration',
+          'ExportAllDeclaration',
+          'ImportExpression',
+        ].flatMap((node) => [
+          {
+            selector: `${node}[source.value=/^@\\/(app|features)\\//]`,
+            message: DESIGN_SYSTEM_BOUNDARY_MESSAGE,
+          },
+          {
+            selector: `${node}[source.value=/^@\\/lib\\/(?!utils$)/]`,
+            message: DESIGN_SYSTEM_BOUNDARY_MESSAGE,
+          },
+          {
+            selector: `${node}[source.value=/^(\\.\\.\\/)+(app|features)\\//]`,
+            message: DESIGN_SYSTEM_BOUNDARY_MESSAGE,
+          },
+          {
+            selector: `${node}[source.value=/^(\\.\\.\\/)+lib\\/(?!utils(\\.js)?$)/]`,
+            message: DESIGN_SYSTEM_BOUNDARY_MESSAGE,
+          },
+        ]),
       ],
     },
   },

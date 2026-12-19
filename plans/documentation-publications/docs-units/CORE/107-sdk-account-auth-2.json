@@ -1,0 +1,413 @@
+{
+  "batchId": "docs-core-sdk-account-auth-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/account/auth.loginWithGoogle",
+      "kind": "sdk-method",
+      "title": "Login with google",
+      "summary": "Login with google with auth.loginWithGoogle in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.loginWithGoogle",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<z.infer<any>, \"provider\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.loginWithGoogle(params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.loginWithGoogle(params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Omit<z.infer<any>, \"provider\">` | No | `{}` |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "loginWithGoogle"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.loginWithMicrosoft",
+      "kind": "sdk-method",
+      "title": "Login with microsoft",
+      "summary": "Login with microsoft with auth.loginWithMicrosoft in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.loginWithMicrosoft",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<z.infer<any>, \"provider\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.loginWithMicrosoft(params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.loginWithMicrosoft(params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Omit<z.infer<any>, \"provider\">` | No | `{}` |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "loginWithMicrosoft"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.loginWithApple",
+      "kind": "sdk-method",
+      "title": "Login with apple",
+      "summary": "Login with apple with auth.loginWithApple in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.loginWithApple",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "Omit<z.infer<any>, \"provider\">",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.loginWithApple(params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.loginWithApple(params?: Omit<z.infer<any>, \"provider\">, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `Omit<z.infer<any>, \"provider\">` | No | `{}` |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "loginWithApple"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.continueChallenge",
+      "kind": "sdk-method",
+      "title": "Continue challenge",
+      "summary": "Continue challenge with auth.continueChallenge in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.continueChallenge",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.continueChallenge(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.continueChallenge(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "continueChallenge"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.switchOrganization",
+      "kind": "sdk-method",
+      "title": "Switch organization",
+      "summary": "Switch organization with auth.switchOrganization in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.switchOrganization",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.switchOrganization(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.switchOrganization(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "switchOrganization"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.recover",
+      "kind": "sdk-method",
+      "title": "Recover auth",
+      "summary": "Recover auth with auth.recover in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.recover",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.recover(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.recover(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "recover"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.resetPassword",
+      "kind": "sdk-method",
+      "title": "Reset password",
+      "summary": "Reset password with auth.resetPassword in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.resetPassword",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.resetPassword(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.resetPassword(params: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "resetPassword"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/account/auth.logout",
+      "kind": "sdk-method",
+      "title": "Logout auth",
+      "summary": "Logout auth with auth.logout in the 876 Core account SDK.",
+      "fields": {
+        "resource": "auth",
+        "qualifiedName": "auth.logout",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "requestOptions",
+            "type": "any",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "auth.logout(params?: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>",
+        "returns": {
+          "type": "z.infer<any>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nauth.logout(params?: z.infer<any>, requestOptions?: any): Promise<z.infer<any>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | No | `{}` |\n| `requestOptions` | `any` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `z.infer<any>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/account/src/resources/auth.ts",
+          "symbol": "logout"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

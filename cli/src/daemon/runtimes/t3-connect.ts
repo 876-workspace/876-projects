@@ -1,3 +1,4 @@
+import { projectsFetch } from '@876/projects/request-timeout'
 import { createHash, randomBytes } from 'node:crypto'
 
 import { normalizeT3Url, writeT3Token } from './t3-credentials.js'
@@ -11,7 +12,7 @@ async function postJson(
   url: string,
   body: unknown
 ): Promise<Record<string, unknown>> {
-  const response = await fetchImpl(url, {
+  const response = await projectsFetch(fetchImpl)(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body: JSON.stringify(body),

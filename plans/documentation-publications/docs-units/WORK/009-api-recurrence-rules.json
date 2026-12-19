@@ -1,0 +1,263 @@
+{
+  "batchId": "docs-work-api-recurrence-rules",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/recurrence-rules",
+      "kind": "endpoint",
+      "title": "List recurrence rules",
+      "summary": "List recurrence rules through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/recurrence-rules",
+        "auth": "A credential with the `work.tasks.read` scope for the organization; a signed-in member also needs `tasks.view` or `events.view` or `reminders.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.tasks.read",
+          "tasks.view",
+          "events.view",
+          "reminders.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/recurrence-rules\n```\n\nWho can call it: A credential with the `work.tasks.read` scope for the organization; a signed-in member also needs `tasks.view` or `events.view` or `reminders.view`.\n\nPermissions: `work.tasks.read`, `tasks.view`, `events.view`, `reminders.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/recurrence-rules"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/recurrence-rules",
+      "kind": "endpoint",
+      "title": "Create a recurrence rule",
+      "summary": "Create a recurrence rule through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/recurrence-rules",
+        "auth": "A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.edit` or `events.edit` or `reminders.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.tasks.write",
+          "tasks.edit",
+          "events.edit",
+          "reminders.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/recurrence-rules\n```\n\nWho can call it: A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.edit` or `events.edit` or `reminders.edit`.\n\nPermissions: `work.tasks.write`, `tasks.edit`, `events.edit`, `reminders.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/recurrence-rules"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/DELETE /v1/organizations/:organizationId/recurrence-rules/:ruleId",
+      "kind": "endpoint",
+      "title": "Delete a recurrence rule",
+      "summary": "Delete a recurrence rule through the Work API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/recurrence-rules/:ruleId",
+        "auth": "A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.edit` or `events.edit` or `reminders.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.tasks.write",
+          "tasks.edit",
+          "events.edit",
+          "reminders.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/recurrence-rules/:ruleId\n```\n\nWho can call it: A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.edit` or `events.edit` or `reminders.edit`.\n\nPermissions: `work.tasks.write`, `tasks.edit`, `events.edit`, `reminders.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `ruleId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/recurrence-rules/:ruleId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/recurrence-rules/:ruleId",
+      "kind": "endpoint",
+      "title": "Retrieve a recurrence rule",
+      "summary": "Retrieve a recurrence rule through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/recurrence-rules/:ruleId",
+        "auth": "A credential with the `work.tasks.read` scope for the organization; a signed-in member also needs `tasks.view` or `events.view` or `reminders.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.tasks.read",
+          "tasks.view",
+          "events.view",
+          "reminders.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/recurrence-rules/:ruleId\n```\n\nWho can call it: A credential with the `work.tasks.read` scope for the organization; a signed-in member also needs `tasks.view` or `events.view` or `reminders.view`.\n\nPermissions: `work.tasks.read`, `tasks.view`, `events.view`, `reminders.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `ruleId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/recurrence-rules/:ruleId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/PATCH /v1/organizations/:organizationId/recurrence-rules/:ruleId",
+      "kind": "endpoint",
+      "title": "Update a recurrence rule",
+      "summary": "Update a recurrence rule through the Work API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/recurrence-rules/:ruleId",
+        "auth": "A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.edit` or `events.edit` or `reminders.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "ruleId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.tasks.write",
+          "tasks.edit",
+          "events.edit",
+          "reminders.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/recurrence-rules/:ruleId\n```\n\nWho can call it: A credential with the `work.tasks.write` scope for the organization; a signed-in member also needs `tasks.edit` or `events.edit` or `reminders.edit`.\n\nPermissions: `work.tasks.write`, `tasks.edit`, `events.edit`, `reminders.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `ruleId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/recurrence-rules/:ruleId"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,407 @@
+{
+  "batchId": "docs-core-api-sessions",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /apps/:app_id/sessions/revoke-all",
+      "kind": "endpoint",
+      "title": "Sign everyone out of an app",
+      "summary": "Revokes every live session of the app, and the refresh tokens behind them, with reason `operator_revoked_app`.",
+      "fields": {
+        "method": "POST",
+        "path": "/apps/:app_id/sessions/revoke-all",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "app_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "x-schema": "appSessionsRevokedSchema"
+          },
+          "404": {},
+          "428": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.sessions.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /apps/:app_id/sessions/revoke-all\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.sessions.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `app_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `appSessionsRevokedSchema` | Sessions revoked. |\n| 404 |  | App not found. |\n| 428 |  | `data-access/step-up-required`, with `max_age_seconds`. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/sessions/sessions.routes.ts",
+          "symbol": "sessions-revoke_app_sessions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /sessions",
+      "kind": "endpoint",
+      "title": "List sessions",
+      "summary": "Lists platform sessions, most recently used first.",
+      "fields": {
+        "method": "GET",
+        "path": "/sessions",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(sessionSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.sessions.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /sessions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.sessions.read`.\n\nThe query is validated by `listSessionsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(sessionSchema)` | Sessions returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/sessions/sessions.routes.ts",
+          "symbol": "sessions-list_sessions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /sessions/:session_id",
+      "kind": "endpoint",
+      "title": "Revoke a session",
+      "summary": "Soft-revokes one session.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/sessions/:session_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "sessionDeletedSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.sessions.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /sessions/:session_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.sessions.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `session_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `sessionDeletedSchema` | Session revoked. |\n| 404 |  | Session not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/sessions/sessions.routes.ts",
+          "symbol": "sessions-revoke_session"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /sessions/:session_id",
+      "kind": "endpoint",
+      "title": "Retrieve a session",
+      "summary": "Retrieves one session without credential material.",
+      "fields": {
+        "method": "GET",
+        "path": "/sessions/:session_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "sessionDetailSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.sessions.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /sessions/:session_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.sessions.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `session_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `sessionDetailSchema` | Session returned. |\n| 404 |  | Session not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/sessions/sessions.routes.ts",
+          "symbol": "sessions-retrieve_session"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /sessions/current/step-up",
+      "kind": "endpoint",
+      "title": "Step up the current session",
+      "summary": "Confirms the signed-in user with their account PIN and marks the current session as freshly verified (`stepped_up_at`).",
+      "fields": {
+        "method": "POST",
+        "path": "/sessions/current/step-up",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "sessionStepUpBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('session_step_up'), stepped_up: z.boolean(), stepped_up_at: z.number().int().nullable(), lo"
+          },
+          "401": {},
+          "404": {}
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /sessions/current/step-up\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nThe request body is validated by `sessionStepUpBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('session_step_up'), stepped_up: z.boolean(), stepped_up_at: z.number().int().nullable(), lo` | Step-up result. |\n| 401 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/users/pins.routes.ts",
+          "symbol": "sessions-step_up_current_session"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /sessions/retention/cron",
+      "kind": "endpoint",
+      "title": "Run sign-in data retention",
+      "summary": "Removes network details from sign-in attempts and registrations older than 90 days, deletes sessions that ended or expired more than 180 days ago with their…",
+      "fields": {
+        "method": "GET",
+        "path": "/sessions/retention/cron",
+        "auth": "The scheduler secret as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "sessionsRetentionSchema"
+          },
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.sessions.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /sessions/retention/cron\n```\n\nWho can call it: The scheduler secret as a Bearer token.\n\nPermissions: `core.sessions.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `sessionsRetentionSchema` | Retention applied. |\n| 401 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/sessions/sessions.routes.ts",
+          "symbol": "sessions-run_retention"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /users/:user_id/sessions",
+      "kind": "endpoint",
+      "title": "Revoke user sessions",
+      "summary": "Soft-revokes every active session for a user.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/users/:user_id/sessions",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "userSessionsDeletedSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.sessions.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /users/:user_id/sessions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.sessions.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `userSessionsDeletedSchema` | Sessions revoked. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/sessions/sessions.routes.ts",
+          "symbol": "sessions-revoke_user_sessions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /users/:user_id/sessions",
+      "kind": "endpoint",
+      "title": "List sessions for a user",
+      "summary": "List sessions for a user through the Core API.",
+      "fields": {
+        "method": "GET",
+        "path": "/users/:user_id/sessions",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "user_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(sessionSchema)"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.sessions.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /users/:user_id/sessions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.sessions.read`.\n\nThe query is validated by `listUserSessionsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `user_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(sessionSchema)` | Sessions returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/sessions/sessions.routes.ts",
+          "symbol": "sessions-list_user_sessions"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

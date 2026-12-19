@@ -1,0 +1,432 @@
+{
+  "batchId": "docs-proj-sdk-issues-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/issues",
+      "kind": "sdk-resource",
+      "title": "Issues",
+      "summary": "The issues resource of the 876 Projects SDK, with 22 methods.",
+      "fields": {
+        "name": "issues",
+        "package": "@876/projects",
+        "methods": [
+          "issues.listDrafts",
+          "issues.retrieveDraft",
+          "issues.createDraft",
+          "issues.updateDraft",
+          "issues.discardDraft",
+          "issues.collectionQuery",
+          "issues.neighbours",
+          "issues.list",
+          "issues.create",
+          "issues.createSubIssues",
+          "issues.reorder",
+          "issues.previewDuplicateEvidence",
+          "issues.consolidateDuplicateEvidence",
+          "issues.consolidatedEvidence",
+          "issues.markDuplicate",
+          "issues.retrieve",
+          "issues.traces",
+          "issues.update",
+          "issues.bulkUpdate",
+          "issues.archive",
+          "issues.restore",
+          "issues.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`issues` is a resource of `@876/projects`. Call its methods on the client as `client.issues.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `issues.listDrafts`\n- `issues.retrieveDraft`\n- `issues.createDraft`\n- `issues.updateDraft`\n- `issues.discardDraft`\n- `issues.collectionQuery`\n- `issues.neighbours`\n- `issues.list`\n- `issues.create`\n- `issues.createSubIssues`\n- `issues.reorder`\n- `issues.previewDuplicateEvidence`\n- `issues.consolidateDuplicateEvidence`\n- `issues.consolidatedEvidence`\n- `issues.markDuplicate`\n- `issues.retrieve`\n- `issues.traces`\n- `issues.update`\n- `issues.bulkUpdate`\n- `issues.archive`\n- `issues.restore`\n- `issues.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "issues"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.listDrafts",
+      "kind": "sdk-method",
+      "title": "List drafts",
+      "summary": "List drafts with issues.listDrafts in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.listDrafts",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "after",
+            "type": "string | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "issues.listDrafts(organizationId: string, after?: string | undefined): Promise<Result<{ items: { id: string; updatedAt: number; revision: number; title: string; }[]; next: string | null; }>>",
+        "returns": {
+          "type": "Result<{ items: { id: string; updatedAt: number; revision: number; title: string; }[]; next: string | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.listDrafts(organizationId: string, after?: string | undefined): Promise<Result<{ items: { id: string; updatedAt: number; revision: number; title: string; }[]; next: string | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `after` | `string \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ items: { id: string; updatedAt: number; revision: number; title: string; }[]; next: string | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "listDrafts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.retrieveDraft",
+      "kind": "sdk-method",
+      "title": "Retrieve draft",
+      "summary": "Retrieve draft with issues.retrieveDraft in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.retrieveDraft",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "issues.retrieveDraft(organizationId: string, id: string): Promise<Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>>",
+        "returns": {
+          "type": "Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.retrieveDraft(organizationId: string, id: string): Promise<Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "retrieveDraft"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.createDraft",
+      "kind": "sdk-method",
+      "title": "Create draft",
+      "summary": "Create draft with issues.createDraft in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.createDraft",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "fields",
+            "type": "{ title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "issues.createDraft(organizationId: string, fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }): Promise<Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>>",
+        "returns": {
+          "type": "Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.createDraft(organizationId: string, fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }): Promise<Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `fields` | `{ title: string; description: string \\| null; projectId: string \\| null; teamId: string \\| null; templateId: string \\| null; status: string \\| null; priority: \"low\" \\| \"high\" \\| \"medium\" \\| \"urgent\" \\| \"none\"; assigneeUserId: string \\| null; dueDate: number \\| null; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "createDraft"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.updateDraft",
+      "kind": "sdk-method",
+      "title": "Update draft",
+      "summary": "Update draft with issues.updateDraft in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.updateDraft",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "revision",
+            "type": "number",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "fields",
+            "type": "{ title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "issues.updateDraft(organizationId: string, id: string, revision: number, fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }): Promise<Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>>",
+        "returns": {
+          "type": "Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.updateDraft(organizationId: string, id: string, revision: number, fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }): Promise<Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `revision` | `number` | Yes |  |\n| `fields` | `{ title: string; description: string \\| null; projectId: string \\| null; teamId: string \\| null; templateId: string \\| null; status: string \\| null; priority: \"low\" \\| \"high\" \\| \"medium\" \\| \"urgent\" \\| \"none\"; assigneeUserId: string \\| null; dueDate: number \\| null; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; revision: number; updatedAt: number; fields: { title: string; description: string | null; projectId: string | null; teamId: string | null; templateId: string | null; status: string | null; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; dueDate: number | null; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "updateDraft"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.discardDraft",
+      "kind": "sdk-method",
+      "title": "Discard draft",
+      "summary": "Discard draft with issues.discardDraft in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.discardDraft",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "revision",
+            "type": "number",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "issues.discardDraft(organizationId: string, id: string, revision: number): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.discardDraft(organizationId: string, id: string, revision: number): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `id` | `string` | Yes |  |\n| `revision` | `number` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "discardDraft"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.collectionQuery",
+      "kind": "sdk-method",
+      "title": "Collection query",
+      "summary": "Collection query with issues.collectionQuery in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.collectionQuery",
+        "parameters": [
+          {
+            "name": "query",
+            "type": "ListIssuesQuery",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "issues.collectionQuery(query: ListIssuesQuery): string",
+        "returns": {
+          "type": "string"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.collectionQuery(query: ListIssuesQuery): string\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `query` | `ListIssuesQuery` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `string`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "collectionQuery"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.neighbours",
+      "kind": "sdk-method",
+      "title": "Neighbours issues",
+      "summary": "Neighbours issues with issues.neighbours in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.neighbours",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "anchor",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "collection",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "issues.neighbours(organizationId: string, anchor: string, collection: string): Promise<Result<{ previous: { id: string; identifier: string; } | null; next: { id: string; identifier: string; } | null; }>>",
+        "returns": {
+          "type": "Result<{ previous: { id: string; identifier: string; } | null; next: { id: string; identifier: string; } | null; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.neighbours(organizationId: string, anchor: string, collection: string): Promise<Result<{ previous: { id: string; identifier: string; } | null; next: { id: string; identifier: string; } | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `anchor` | `string` | Yes |  |\n| `collection` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ previous: { id: string; identifier: string; } | null; next: { id: string; identifier: string; } | null; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "neighbours"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "batchId": "docs-inv-introduction",
+  "units": [
+    {
+      "unitKey": "concept:apps/invoice/how-the-invoice-api-works",
+      "kind": "concept",
+      "title": "How the Invoice API works",
+      "summary": "What every Invoice API request shares: credentials, the response envelope and the SDKs.",
+      "fields": {
+        "definition": "The Invoice app's API routes serve the Invoice frontend. Resource operations are proxied to the service that owns them, mostly Billing, for a signed-in session.",
+        "invariants": [
+          "Authentication",
+          "Operations"
+        ],
+        "relationships": [
+          "@876/invoice exposes the session client, createInvoiceSessionClient."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Definition",
+          "markdown": "The Invoice app's API routes serve the Invoice frontend. Resource operations are proxied to the service that owns them, mostly Billing, for a signed-in session."
+        },
+        {
+          "heading": "Invariants",
+          "markdown": "### Authentication\n\nEach operation needs a signed-in Invoice session, the operation's permission (such as `customers:read`) and its module turned on.\n\n### Operations\n\n`resource-operations.json` lists every resource operation with its method, path, owning service, permissions, pagination and SDK method."
+        },
+        {
+          "heading": "Relationships",
+          "markdown": "### SDKs\n\n`@876/invoice` exposes the session client, `createInvoiceSessionClient`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-proxy.ts",
+          "symbol": "proxy876BillingRequest"
+        },
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json"
+        },
+        {
+          "path": "packages/invoice/src/session/index.ts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

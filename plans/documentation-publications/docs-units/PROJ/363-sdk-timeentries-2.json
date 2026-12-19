@@ -1,0 +1,113 @@
+{
+  "batchId": "docs-proj-sdk-timeentries-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/timeEntries.currentTimer",
+      "kind": "sdk-method",
+      "title": "Current timer",
+      "summary": "Current timer with timeEntries.currentTimer in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.currentTimer",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "userId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "timeEntries.currentTimer(organizationId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; } | null>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; } | null>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.currentTimer(organizationId: string, userId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; } | null>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `userId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.time-entry\"; id: string; tenantId: string; projectId: string; issueId: string | null; goalId: string | null; taskListId: string | null; userId: string; startedAt: number; endedAt: number | null; durationMinutes: number | null; billable: boolean; note: string | null; approvalStatus: string; timesheetId: string | null; createdBy: string | null; createdAt: number; updatedAt: number; } | null>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/time-entries.ts",
+          "symbol": "currentTimer"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/timeEntries.summary",
+      "kind": "sdk-method",
+      "title": "Summary time entries",
+      "summary": "Summary time entries with timeEntries.summary in the 876 Projects SDK.",
+      "fields": {
+        "resource": "timeEntries",
+        "qualifiedName": "timeEntries.summary",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "GetTimeSummaryQuery & RequestOptions",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "timeEntries.summary(organizationId: string, query: GetTimeSummaryQuery & RequestOptions): Promise<Result<{ object: \"projects.time-summary\"; groupBy: string; from: number; to: number; groups: { key: string | null; totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.time-summary\"; groupBy: string; from: number; to: number; groups: { key: string | null; totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ntimeEntries.summary(organizationId: string, query: GetTimeSummaryQuery & RequestOptions): Promise<Result<{ object: \"projects.time-summary\"; groupBy: string; from: number; to: number; groups: { key: string | null; totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `GetTimeSummaryQuery & RequestOptions` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.time-summary\"; groupBy: string; from: number; to: number; groups: { key: string | null; totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }[]; totals: { totalMinutes: number; billableMinutes: number; nonBillableMinutes: number; entryCount: number; }; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/time-entries.ts",
+          "symbol": "summary"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

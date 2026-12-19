@@ -14,7 +14,8 @@ import {
   type UrlFilterField,
 } from '@/components/patterns/list-filter-menu'
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Button } from '@/design-system/primitives/button'
@@ -85,10 +86,13 @@ export async function ReportLibraryFilters({
 
   return (
     <>
-      <ResourceToolbar
-        title="Execution reports"
-        description="Submission history across all dates, newest first."
-        controls={
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Execution reports</PageTitle>
+          <p className="sr-only">Submission history across all dates, newest first.</p>
+        </PageHeader.Title>
+        <PageHeader.Controls>
+          {
           <ListFilterMenu
             label="Filter"
             activeCount={chips.length}
@@ -193,12 +197,13 @@ export async function ReportLibraryFilters({
             </form>
           </ListFilterMenu>
         }
-        filters={
+          {
           chips.length > 0 ? (
             <ActiveFilterChips chips={chips} clearHref={clearHref} />
           ) : undefined
         }
-      />
+        </PageHeader.Controls>
+      </PageHeader.Root>
       {projectOptions.error ? (
         <div className="mb-4">
           <Callout

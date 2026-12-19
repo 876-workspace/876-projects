@@ -1,0 +1,98 @@
+{
+  "batchId": "docs-core-errors-app",
+  "units": [
+    {
+      "unitKey": "error:apps/api/app/definition-delete-forbidden",
+      "kind": "error",
+      "title": "Definition delete forbidden",
+      "summary": "An app defined in code cannot be deleted.",
+      "fields": {
+        "code": "app/definition-delete-forbidden",
+        "namespace": "app",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "An app defined in code cannot be deleted.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app/definition-delete-forbidden` · HTTP 403\n\nAn app defined in code cannot be deleted."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/apps.ts",
+          "symbol": "app/definition-delete-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "App not found.",
+      "fields": {
+        "code": "app/not-found",
+        "namespace": "app",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "App not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app/not-found` · HTTP 404\n\nApp not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/apps.ts",
+          "symbol": "app/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/app/sign-up-price-invalid",
+      "kind": "error",
+      "title": "Sign up price invalid",
+      "summary": "That price cannot be this app’s sign-up price.",
+      "fields": {
+        "code": "app/sign-up-price-invalid",
+        "namespace": "app",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "That price cannot be this app’s sign-up price.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`app/sign-up-price-invalid` · HTTP 400\n\nThat price cannot be this app’s sign-up price."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/apps.ts",
+          "symbol": "app/sign-up-price-invalid"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

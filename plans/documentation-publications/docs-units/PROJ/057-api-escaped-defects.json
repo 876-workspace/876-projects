@@ -1,0 +1,69 @@
+{
+  "batchId": "docs-proj-api-escaped-defects",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /v1/organizations/:organizationId/escaped-defects",
+      "kind": "endpoint",
+      "title": "Create an escaped defect",
+      "summary": "Create an escaped defect through the Projects API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/escaped-defects",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [
+          "projects/cycle-not-found",
+          "projects/delivery-disabled",
+          "projects/execution-not-found",
+          "projects/forbidden",
+          "projects/goal-not-found",
+          "projects/invalid-request",
+          "projects/issue-auto-close-ineligible",
+          "projects/issue-dependency-date-conflict",
+          "projects/issue-dependency-order-blocked",
+          "projects/issue-dependency-order-unconfirmed",
+          "projects/issue-not-found",
+          "projects/issue-revision-conflict",
+          "projects/issue-update-conflict",
+          "projects/project-not-found",
+          "projects/release-not-found",
+          "projects/release-project-mismatch",
+          "projects/task-list-not-found",
+          "projects/team-not-in-project",
+          "projects/tenant-not-found",
+          "projects/work-item-type-not-found",
+          "projects/workflow-state-not-found"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/escaped-defects\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Errors",
+          "markdown": "- `projects/cycle-not-found`\n- `projects/delivery-disabled`\n- `projects/execution-not-found`\n- `projects/forbidden`\n- `projects/goal-not-found`\n- `projects/invalid-request`\n- `projects/issue-auto-close-ineligible`\n- `projects/issue-dependency-date-conflict`\n- `projects/issue-dependency-order-blocked`\n- `projects/issue-dependency-order-unconfirmed`\n- `projects/issue-not-found`\n- `projects/issue-revision-conflict`\n- `projects/issue-update-conflict`\n- `projects/project-not-found`\n- `projects/release-not-found`\n- `projects/release-project-mismatch`\n- `projects/task-list-not-found`\n- `projects/team-not-in-project`\n- `projects/tenant-not-found`\n- `projects/work-item-type-not-found`\n- `projects/workflow-state-not-found`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/reviews/reviews.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/escaped-defects"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

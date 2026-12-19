@@ -228,6 +228,13 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { permission: 'projects.view' },
       },
       {
+        label: 'Documentation',
+        icon: 'documents',
+        availability: 'available',
+        href: '/settings/documentation',
+        requires: { module: 'documentation', permission: 'settings.view' },
+      },
+      {
         label: 'Categories',
         icon: 'categories',
         availability: 'planned',

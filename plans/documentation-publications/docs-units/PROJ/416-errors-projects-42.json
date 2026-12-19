@@ -1,0 +1,367 @@
+{
+  "batchId": "docs-proj-errors-projects-42",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/knowledge-issue-required",
+      "kind": "error",
+      "title": "Knowledge issue required",
+      "summary": "A statement that differs from the code needs a linked Issue. Link one or create it first.",
+      "fields": {
+        "code": "projects/knowledge-issue-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/statements",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id"
+        ],
+        "status": 422,
+        "meaning": "A statement that differs from the code needs a linked Issue. Link one or create it first.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/statements.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/knowledge-issue-required` · HTTP 422\n\nA statement that differs from the code needs a linked Issue. Link one or create it first."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/statements`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/knowledge-issue-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/knowledge-person-required",
+      "kind": "error",
+      "title": "Knowledge person required",
+      "summary": "Only a signed-in person can mark something agreed, rejected, confirmed or reviewed.",
+      "fields": {
+        "code": "projects/knowledge-person-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/daily-review/questions/:statementId/defer",
+          "POST /v1/organizations/:organizationId/glossary-terms",
+          "PATCH /v1/organizations/:organizationId/glossary-terms/:id",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/page-reads/stop-generating",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/reads",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id",
+          "POST /v1/organizations/:organizationId/projects/:projectId/statements",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id"
+        ],
+        "status": 403,
+        "meaning": "Only a signed-in person can mark something agreed, rejected, confirmed or reviewed.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/daily-review/questions/:statementId/defer.",
+          "Returned by POST /v1/organizations/:organizationId/glossary-terms.",
+          "Returned by PATCH /v1/organizations/:organizationId/glossary-terms/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/page-reads/stop-generating.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/reads.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/statements.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/knowledge-person-required` · HTTP 403\n\nOnly a signed-in person can mark something agreed, rejected, confirmed or reviewed."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/daily-review/questions/:statementId/defer`\n- `POST /v1/organizations/:organizationId/glossary-terms`\n- `PATCH /v1/organizations/:organizationId/glossary-terms/:id`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/page-reads/stop-generating`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/pages/:pageRef/reads`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/examples/:id`\n- `POST /v1/organizations/:organizationId/projects/:projectId/statements`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/knowledge-person-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/knowledge-recommendation-required",
+      "kind": "error",
+      "title": "Knowledge recommendation required",
+      "summary": "A question needs a recommended answer so work can continue.",
+      "fields": {
+        "code": "projects/knowledge-recommendation-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/projects/:projectId/statements",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id"
+        ],
+        "status": 422,
+        "meaning": "A question needs a recommended answer so work can continue.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/statements.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/knowledge-recommendation-required` · HTTP 422\n\nA question needs a recommended answer so work can continue."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/projects/:projectId/statements`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/knowledge-recommendation-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/knowledge-source-not-found",
+      "kind": "error",
+      "title": "Knowledge source not found",
+      "summary": "The knowledge source could not be found.",
+      "fields": {
+        "code": "projects/knowledge-source-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "PUT /v1/organizations/:organizationId/knowledge-sources",
+          "GET /v1/organizations/:organizationId/knowledge-sources/:id",
+          "PATCH /v1/organizations/:organizationId/knowledge-sources/:id",
+          "POST /v1/organizations/:organizationId/knowledge-sources/sync"
+        ],
+        "status": 404,
+        "meaning": "The knowledge source could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by PUT /v1/organizations/:organizationId/knowledge-sources.",
+          "Returned by GET /v1/organizations/:organizationId/knowledge-sources/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/knowledge-sources/:id.",
+          "Returned by POST /v1/organizations/:organizationId/knowledge-sources/sync."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/knowledge-source-not-found` · HTTP 404\n\nThe knowledge source could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PUT /v1/organizations/:organizationId/knowledge-sources`\n- `GET /v1/organizations/:organizationId/knowledge-sources/:id`\n- `PATCH /v1/organizations/:organizationId/knowledge-sources/:id`\n- `POST /v1/organizations/:organizationId/knowledge-sources/sync`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/knowledge-source-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/label-archived",
+      "kind": "error",
+      "title": "Label archived",
+      "summary": "Restore this label before applying it to new work or updating it.",
+      "fields": {
+        "code": "projects/label-archived",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "PUT /v1/organizations/:organizationId/initiatives/:initiativeId/labels",
+          "POST /v1/organizations/:organizationId/labels",
+          "PATCH /v1/organizations/:organizationId/labels/:labelId",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/labels"
+        ],
+        "status": 409,
+        "meaning": "Restore this label before applying it to new work or updating it.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PUT /v1/organizations/:organizationId/initiatives/:initiativeId/labels.",
+          "Returned by POST /v1/organizations/:organizationId/labels.",
+          "Returned by PATCH /v1/organizations/:organizationId/labels/:labelId.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/labels."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/label-archived` · HTTP 409\n\nRestore this label before applying it to new work or updating it."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `PUT /v1/organizations/:organizationId/initiatives/:initiativeId/labels`\n- `POST /v1/organizations/:organizationId/labels`\n- `PATCH /v1/organizations/:organizationId/labels/:labelId`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/labels`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/label-archived"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/label-group-conflict",
+      "kind": "error",
+      "title": "Label group conflict",
+      "summary": "Existing items would carry two labels of one group. Retry with resolve=keep-latest to remove the older ones.",
+      "fields": {
+        "code": "projects/label-group-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/labels/:labelId"
+        ],
+        "status": 409,
+        "meaning": "Existing items would carry two labels of one group. Retry with resolve=keep-latest to remove the older ones.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/labels/:labelId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/label-group-conflict` · HTTP 409\n\nExisting items would carry two labels of one group. Retry with resolve=keep-latest to remove the older ones."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/labels/:labelId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/label-group-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/label-group-invalid",
+      "kind": "error",
+      "title": "Label group invalid",
+      "summary": "The label group rules do not allow that change.",
+      "fields": {
+        "code": "projects/label-group-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/labels",
+          "PATCH /v1/organizations/:organizationId/labels/:labelId",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/labels"
+        ],
+        "status": 422,
+        "meaning": "The label group rules do not allow that change.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/labels.",
+          "Returned by PATCH /v1/organizations/:organizationId/labels/:labelId.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/labels."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/label-group-invalid` · HTTP 422\n\nThe label group rules do not allow that change."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/labels`\n- `PATCH /v1/organizations/:organizationId/labels/:labelId`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/labels`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/label-group-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/label-name-taken",
+      "kind": "error",
+      "title": "Label name taken",
+      "summary": "Another label already uses that name.",
+      "fields": {
+        "code": "projects/label-name-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/labels",
+          "PATCH /v1/organizations/:organizationId/labels/:labelId"
+        ],
+        "status": 409,
+        "meaning": "Another label already uses that name.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/labels.",
+          "Returned by PATCH /v1/organizations/:organizationId/labels/:labelId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/label-name-taken` · HTTP 409\n\nAnother label already uses that name."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/labels`\n- `PATCH /v1/organizations/:organizationId/labels/:labelId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/label-name-taken"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

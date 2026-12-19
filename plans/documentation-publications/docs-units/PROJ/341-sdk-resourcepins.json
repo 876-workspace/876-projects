@@ -1,0 +1,291 @@
+{
+  "batchId": "docs-proj-sdk-resourcepins",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/resourcePins",
+      "kind": "sdk-resource",
+      "title": "Resource pins",
+      "summary": "The resourcePins resource of the 876 Projects SDK, with 4 methods.",
+      "fields": {
+        "name": "resourcePins",
+        "package": "@876/projects",
+        "methods": [
+          "resourcePins.list",
+          "resourcePins.create",
+          "resourcePins.update",
+          "resourcePins.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`resourcePins` is a resource of `@876/projects`. Call its methods on the client as `client.resourcePins.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `resourcePins.list`\n- `resourcePins.create`\n- `resourcePins.update`\n- `resourcePins.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "resourcePins"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/resourcePins.list",
+      "kind": "sdk-method",
+      "title": "List resource pins",
+      "summary": "List resource pins with resourcePins.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "resourcePins",
+        "qualifiedName": "resourcePins.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "resourcePins.list(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nresourcePins.list(organizationId: string, projectId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/resource-pins.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/resourcePins.create",
+      "kind": "sdk-method",
+      "title": "Create a resource pin",
+      "summary": "Create a resource pin with resourcePins.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "resourcePins",
+        "qualifiedName": "resourcePins.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateResourcePinInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "resourcePins.create(organizationId: string, projectId: string, input: CreateResourcePinInput, options?: RequestOptions): Promise<Result<{ object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nresourcePins.create(organizationId: string, projectId: string, input: CreateResourcePinInput, options?: RequestOptions): Promise<Result<{ object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `input` | `CreateResourcePinInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/resource-pins.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/resourcePins.update",
+      "kind": "sdk-method",
+      "title": "Update a resource pin",
+      "summary": "Update a resource pin with resourcePins.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "resourcePins",
+        "qualifiedName": "resourcePins.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "pinId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateResourcePinInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "resourcePins.update(organizationId: string, projectId: string, pinId: string, input: UpdateResourcePinInput, options?: RequestOptions): Promise<Result<{ object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nresourcePins.update(organizationId: string, projectId: string, pinId: string, input: UpdateResourcePinInput, options?: RequestOptions): Promise<Result<{ object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `pinId` | `string` | Yes |  |\n| `input` | `UpdateResourcePinInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.resource-pin\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; kind: \"internal\" | \"external-link\" | \"attachment\"; title: string; url: string | null; target: { type: \"goal\" | \"project\" | \"plan\" | \"issue\" | \"software-entity\"; id: string; } | null; position: number; readOnly: boolean; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/resource-pins.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/resourcePins.delete",
+      "kind": "sdk-method",
+      "title": "Delete a resource pin",
+      "summary": "Delete a resource pin with resourcePins.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "resourcePins",
+        "qualifiedName": "resourcePins.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "pinId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "resourcePins.delete(organizationId: string, projectId: string, pinId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nresourcePins.delete(organizationId: string, projectId: string, pinId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `pinId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/resource-pins.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

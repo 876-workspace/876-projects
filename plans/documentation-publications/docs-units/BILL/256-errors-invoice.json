@@ -1,0 +1,29 @@
+{
+  "batchId": "docs-bill-errors-invoice",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/invoice/module-disabled",
+      "kind": "error",
+      "title": "Module disabled",
+      "summary": "The invoice/module-disabled error of the Billing API.",
+      "fields": {
+        "code": "invoice/module-disabled",
+        "namespace": "invoice",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`invoice/module-disabled`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/module-state/module-state.middleware.ts",
+          "symbol": "invoice/module-disabled"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

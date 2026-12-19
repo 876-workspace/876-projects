@@ -6,7 +6,7 @@ import {
   UrlFilterMenu,
   UrlSearchControl,
 } from '@/components/patterns/list-filter-menu'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { ViewHeading, type ViewHeadingSection } from '@/design-system/data/view-heading'
 import type { ViewPreference } from '@/lib/personalization/views'
 
@@ -41,8 +41,9 @@ export function PlanFilterBar({
   goals?: readonly { id: string; name: string }[]
 }) {
   return (
-    <ResourceToolbar
-      titleView={
+    <PageHeader.Root>
+      <PageHeader.Title>
+        
         <ViewHeading
           titleDropdown
           label="Plans"
@@ -53,8 +54,10 @@ export function PlanFilterBar({
           views={PLAN_STATUS_VIEWS}
           initialPreference={preference}
         />
-      }
-      controls={
+      
+      </PageHeader.Title>
+      <PageHeader.Controls>
+        {
         <div className="flex flex-wrap items-center gap-2">
         {projectId && snapshot ? <PlanSavedViewActions projectId={projectId} base={base} snapshot={snapshot} view={selectedView} /> : null}
         <UrlFilterMenu
@@ -99,6 +102,7 @@ export function PlanFilterBar({
         </UrlFilterMenu>
         </div>
       }
-    />
+      </PageHeader.Controls>
+    </PageHeader.Root>
   )
 }

@@ -1,0 +1,87 @@
+{
+  "batchId": "docs-work-sdk-work-exports",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/work/exports",
+      "kind": "sdk-resource",
+      "title": "Exports",
+      "summary": "The exports resource of the 876 Work SDK, with 1 method.",
+      "fields": {
+        "name": "exports",
+        "package": "@876/work",
+        "methods": [
+          "exports.create"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`exports` is a resource of `@876/work`. Call its methods on the client as `client.exports.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `exports.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources.ts",
+          "symbol": "exports"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/work/exports.create",
+      "kind": "sdk-method",
+      "title": "Create an export",
+      "summary": "Create an export with exports.create in the 876 Work SDK.",
+      "fields": {
+        "resource": "exports",
+        "qualifiedName": "exports.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "exports.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>",
+        "returns": {
+          "type": "WorkResult<unknown>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nexports.create(organizationId: string, input: z.infer<any>): Promise<WorkResult<unknown>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `WorkResult<unknown>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/work/src/resources/exports.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

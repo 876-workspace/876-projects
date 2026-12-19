@@ -1,3 +1,4 @@
+import { projectsFetch, ProjectsApiTimeoutError } from './request-timeout.js'
 import {
   NETWORK_OFFLINE_ERROR,
   sendClientRequest,
@@ -111,7 +112,13 @@ export async function integrationRequest<T>(
     }
   )
 
-  if (response.networkError) return { data: null, error: NETWORK_OFFLINE_ERROR }
+  if (response.networkError)
+    return {
+      data: null,
+      error: response.timeout
+        ? { code: response.timeout.code, message: response.timeout.message }
+        : NETWORK_OFFLINE_ERROR,
+    }
   const envelope = envelopeSchema.safeParse(response.payload)
   if (isProjectsOutageStatus(response.status, envelope.data?.error?.code))
     return {
@@ -171,7 +178,7 @@ export async function integrationRequestText(
   let response: Response
   try {
     const url = `${runtime.baseUrl.replace(/\/$/, '')}${init.path}`
-    response = await (0, runtime.fetch)(url, {
+    response = await projectsFetch(runtime.fetch)(url, {
       method: init.method,
       headers: {
         ...clientIdentityHeaders(runtime.client),
@@ -181,8 +188,14 @@ export async function integrationRequestText(
       },
       signal: init.signal,
     })
-  } catch {
-    return { data: null, error: NETWORK_OFFLINE_ERROR }
+  } catch (error) {
+    return {
+      data: null,
+      error:
+        error instanceof ProjectsApiTimeoutError
+          ? { code: error.code, message: error.message }
+          : NETWORK_OFFLINE_ERROR,
+    }
   }
 
   if (!response.ok) {

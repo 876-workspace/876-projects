@@ -1,0 +1,325 @@
+{
+  "batchId": "docs-proj-sdk-docsteamspaces",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/docsTeamspaces",
+      "kind": "sdk-resource",
+      "title": "Docs teamspaces",
+      "summary": "The docsTeamspaces resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "docsTeamspaces",
+        "package": "@876/projects",
+        "methods": [
+          "docsTeamspaces.list",
+          "docsTeamspaces.create",
+          "docsTeamspaces.retrieve",
+          "docsTeamspaces.update",
+          "docsTeamspaces.archive"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`docsTeamspaces` is a resource of `@876/projects`. Call its methods on the client as `client.docsTeamspaces.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `docsTeamspaces.list`\n- `docsTeamspaces.create`\n- `docsTeamspaces.retrieve`\n- `docsTeamspaces.update`\n- `docsTeamspaces.archive`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "docsTeamspaces"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docsTeamspaces.list",
+      "kind": "sdk-method",
+      "title": "List docs teamspaces",
+      "summary": "List docs teamspaces with docsTeamspaces.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docsTeamspaces",
+        "qualifiedName": "docsTeamspaces.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docsTeamspaces.list(organizationId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: DocsTeamspace[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: DocsTeamspace[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocsTeamspaces.list(organizationId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: DocsTeamspace[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: DocsTeamspace[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs-teamspaces.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docsTeamspaces.create",
+      "kind": "sdk-method",
+      "title": "Create a docs teamspace",
+      "summary": "Create a docs teamspace with docsTeamspaces.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docsTeamspaces",
+        "qualifiedName": "docsTeamspaces.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ name: string; slug: string; description?: string | null | undefined; icon?: string | null | undefined; accessMode?: \"closed\" | \"open\" | \"private\" | undefined; allowGuests?: boolean | undefined; isDefault?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docsTeamspaces.create(organizationId: string, input: { name: string; slug: string; description?: string | null | undefined; icon?: string | null | undefined; accessMode?: \"closed\" | \"open\" | \"private\" | undefined; allowGuests?: boolean | undefined; isDefault?: boolean | undefined; }, options?: TeamRequestOptions): Promise<Result<DocsTeamspace>>",
+        "returns": {
+          "type": "Result<DocsTeamspace>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocsTeamspaces.create(organizationId: string, input: { name: string; slug: string; description?: string | null | undefined; icon?: string | null | undefined; accessMode?: \"closed\" | \"open\" | \"private\" | undefined; allowGuests?: boolean | undefined; isDefault?: boolean | undefined; }, options?: TeamRequestOptions): Promise<Result<DocsTeamspace>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `{ name: string; slug: string; description?: string \\| null \\| undefined; icon?: string \\| null \\| undefined; accessMode?: \"closed\" \\| \"open\" \\| \"private\" \\| undefined; allowGuests?: boolean \\| undefined; isDefault?: boolean \\| undefined; }` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocsTeamspace>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs-teamspaces.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docsTeamspaces.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a docs teamspace",
+      "summary": "Retrieve a docs teamspace with docsTeamspaces.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docsTeamspaces",
+        "qualifiedName": "docsTeamspaces.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamspaceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docsTeamspaces.retrieve(organizationId: string, teamspaceId: string, options?: TeamRequestOptions): Promise<Result<DocsTeamspace>>",
+        "returns": {
+          "type": "Result<DocsTeamspace>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocsTeamspaces.retrieve(organizationId: string, teamspaceId: string, options?: TeamRequestOptions): Promise<Result<DocsTeamspace>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamspaceId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocsTeamspace>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs-teamspaces.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docsTeamspaces.update",
+      "kind": "sdk-method",
+      "title": "Update a docs teamspace",
+      "summary": "Update a docs teamspace with docsTeamspaces.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docsTeamspaces",
+        "qualifiedName": "docsTeamspaces.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamspaceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ name?: string | undefined; description?: string | null | undefined; icon?: string | null | undefined; accessMode?: \"closed\" | \"open\" | \"private\" | undefined; allowGuests?: boolean | undefined; isDefault?: boolean | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docsTeamspaces.update(organizationId: string, teamspaceId: string, input: { name?: string | undefined; description?: string | null | undefined; icon?: string | null | undefined; accessMode?: \"closed\" | \"open\" | \"private\" | undefined; allowGuests?: boolean | undefined; isDefault?: boolean | undefined; }, options?: TeamRequestOptions): Promise<Result<DocsTeamspace>>",
+        "returns": {
+          "type": "Result<DocsTeamspace>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocsTeamspaces.update(organizationId: string, teamspaceId: string, input: { name?: string | undefined; description?: string | null | undefined; icon?: string | null | undefined; accessMode?: \"closed\" | \"open\" | \"private\" | undefined; allowGuests?: boolean | undefined; isDefault?: boolean | undefined; }, options?: TeamRequestOptions): Promise<Result<DocsTeamspace>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamspaceId` | `string` | Yes |  |\n| `input` | `{ name?: string \\| undefined; description?: string \\| null \\| undefined; icon?: string \\| null \\| undefined; accessMode?: \"closed\" \\| \"open\" \\| \"private\" \\| undefined; allowGuests?: boolean \\| undefined; isDefault?: boolean \\| undefined; }` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DocsTeamspace>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs-teamspaces.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/docsTeamspaces.archive",
+      "kind": "sdk-method",
+      "title": "Archive a docs teamspace",
+      "summary": "Archive a docs teamspace with docsTeamspaces.archive in the 876 Projects SDK.",
+      "fields": {
+        "resource": "docsTeamspaces",
+        "qualifiedName": "docsTeamspaces.archive",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamspaceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "docsTeamspaces.archive(organizationId: string, teamspaceId: string, options?: TeamRequestOptions): Promise<Result<{ id: string; status: \"archived\"; }>>",
+        "returns": {
+          "type": "Result<{ id: string; status: \"archived\"; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ndocsTeamspaces.archive(organizationId: string, teamspaceId: string, options?: TeamRequestOptions): Promise<Result<{ id: string; status: \"archived\"; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamspaceId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ id: string; status: \"archived\"; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/docs-teamspaces.ts",
+          "symbol": "archive"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

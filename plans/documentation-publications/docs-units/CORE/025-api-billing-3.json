@@ -1,0 +1,418 @@
+{
+  "batchId": "docs-core-api-billing-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/storage-entitlements/dispatch",
+      "kind": "endpoint",
+      "title": "Send queued storage entitlements",
+      "summary": "Queues any storage grant, override or policy that lapsed, then sends each waiting organization its resolved storage entitlement.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/storage-entitlements/dispatch",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "responses": {
+          "200": {
+            "x-schema": "storageEntitlementDispatchSchema"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/storage-entitlements/dispatch\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `storageEntitlementDispatchSchema` | Dispatched. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-dispatch_storage_entitlements"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /billing/subscriptions",
+      "kind": "endpoint",
+      "title": "List subscriptions",
+      "summary": "Returns subscriptions filtered by organization or app.",
+      "fields": {
+        "method": "GET",
+        "path": "/billing/subscriptions",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "listObjectSchema(subscriptionSchema)"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /billing/subscriptions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.read`.\n\nThe query is validated by `listSubscriptionsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `listObjectSchema(subscriptionSchema)` | Subscriptions returned. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-list_subscriptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/subscriptions",
+      "kind": "endpoint",
+      "title": "Create subscription",
+      "summary": "Creates a subscription for an organization from a plan price or a recurring 876 Storage add-on price.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/subscriptions",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "subscriptionCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "subscriptionSchema"
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/subscriptions\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`.\n\nThe request body is validated by `subscriptionCreateSchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `subscriptionSchema` | Subscription created. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-create_subscription"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /billing/subscriptions/:subscription_id",
+      "kind": "endpoint",
+      "title": "Delete subscription",
+      "summary": "Deletes a subscription.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/billing/subscriptions/:subscription_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "subscription_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('subscription'), id: z.string(), deleted: z.literal(true), })"
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /billing/subscriptions/:subscription_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `subscription_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('subscription'), id: z.string(), deleted: z.literal(true), })` | Subscription deleted. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-delete_subscription"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /billing/subscriptions/:subscription_id",
+      "kind": "endpoint",
+      "title": "Retrieve subscription",
+      "summary": "Returns a subscription by ID.",
+      "fields": {
+        "method": "GET",
+        "path": "/billing/subscriptions/:subscription_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "subscription_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "subscriptionSchema"
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /billing/subscriptions/:subscription_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `subscription_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `subscriptionSchema` | Subscription returned. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-get_subscription"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /billing/subscriptions/:subscription_id",
+      "kind": "endpoint",
+      "title": "Update subscription",
+      "summary": "Updates a subscription.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/billing/subscriptions/:subscription_id",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "subscription_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "subscriptionUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "subscriptionSchema"
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /billing/subscriptions/:subscription_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`.\n\nThe request body is validated by `subscriptionUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `subscription_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `subscriptionSchema` | Subscription updated. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-update_subscription"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/subscriptions/:subscription_id/financial-status",
+      "kind": "endpoint",
+      "title": "Apply an authenticated Billing financial status observation",
+      "summary": "Apply an authenticated Billing financial status observation through the Core API.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/subscriptions/:subscription_id/financial-status",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "subscription_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "z.object({ sourceAppId: z.string().min(1), observedAt: z.number().int().nonnegative(), status: z.enum([ 'active', 'trial"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ applied: z.boolean() })"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/subscriptions/:subscription_id/financial-status\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`.\n\nThe request body is validated by `z.object({ sourceAppId: z.string().min(1), observedAt: z.number().int().nonnegative(), status: z.enum([ 'active', 'trial`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `subscription_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ applied: z.boolean() })` | Observation applied or already superseded |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-apply_financial_status"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /billing/subscriptions/:subscription_id/items",
+      "kind": "endpoint",
+      "title": "Create subscription item",
+      "summary": "Adds a price line item to a subscription.",
+      "fields": {
+        "method": "POST",
+        "path": "/billing/subscriptions/:subscription_id/items",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [
+          {
+            "name": "subscription_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "subscriptionItemCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "subscriptionItemSchema"
+          },
+          "401": {},
+          "403": {},
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.billing.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /billing/subscriptions/:subscription_id/items\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.billing.write`.\n\nThe request body is validated by `subscriptionItemCreateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `subscription_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `subscriptionItemSchema` | Item created. |\n| 401 |  |  |\n| 403 |  |  |\n| 404 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/billing/billing.routes.ts",
+          "symbol": "billing-create_subscription_item"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

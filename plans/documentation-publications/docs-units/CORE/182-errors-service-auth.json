@@ -1,0 +1,129 @@
+{
+  "batchId": "docs-core-errors-service-auth",
+  "units": [
+    {
+      "unitKey": "error:apps/api/service-auth/credential-rejected",
+      "kind": "error",
+      "title": "Credential rejected",
+      "summary": "The service credential was rejected.",
+      "fields": {
+        "code": "service-auth/credential-rejected",
+        "namespace": "service-auth",
+        "thrownBy": [],
+        "status": 401,
+        "meaning": "The service credential was rejected.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`service-auth/credential-rejected` · HTTP 401\n\nThe service credential was rejected."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/service-auth.ts",
+          "symbol": "service-auth/credential-rejected"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/service-auth/invalid-response",
+      "kind": "error",
+      "title": "Invalid response",
+      "summary": "The service token response was invalid.",
+      "fields": {
+        "code": "service-auth/invalid-response",
+        "namespace": "service-auth",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The service token response was invalid.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`service-auth/invalid-response` · HTTP 502\n\nThe service token response was invalid."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/service-auth.ts",
+          "symbol": "service-auth/invalid-response"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/service-auth/not-configured",
+      "kind": "error",
+      "title": "Not configured",
+      "summary": "Service authentication is not configured.",
+      "fields": {
+        "code": "service-auth/not-configured",
+        "namespace": "service-auth",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Service authentication is not configured.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`service-auth/not-configured` · HTTP 503\n\nService authentication is not configured."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/service-auth.ts",
+          "symbol": "service-auth/not-configured"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/service-auth/unavailable",
+      "kind": "error",
+      "title": "Unavailable in service auth",
+      "summary": "Service authentication is temporarily unavailable.",
+      "fields": {
+        "code": "service-auth/unavailable",
+        "namespace": "service-auth",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Service authentication is temporarily unavailable.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`service-auth/unavailable` · HTTP 503\n\nService authentication is temporarily unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/service-auth.ts",
+          "symbol": "service-auth/unavailable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

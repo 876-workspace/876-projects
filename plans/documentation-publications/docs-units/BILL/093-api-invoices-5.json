@@ -1,0 +1,937 @@
+{
+  "batchId": "docs-bill-api-invoices-5",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/quotes/view-counts",
+      "kind": "endpoint",
+      "title": "Count quotes by view",
+      "summary": "Counts quotes for requested views or group values in the authorized workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/quotes/view-counts",
+        "auth": "Requires an organization integration credential with read access to the resource.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view or `saved:<id>` for a saved view resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "views",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated standard views to count, at most 20. Each count joins `filter` and `q` by AND."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field. Returns the count per group value for the current view, filter and search instead of per-view counts."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "view_counts",
+                        "description": "Identifies counts by view.",
+                        "examples": [
+                          "view_counts"
+                        ]
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "view": {
+                              "type": "string",
+                              "description": "Reference identifying the counted selection.",
+                              "examples": [
+                                "system:active"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Number of matching records.",
+                              "examples": [
+                                3
+                              ]
+                            }
+                          },
+                          "required": [
+                            "view",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Counts for each requested view.",
+                        "examples": [
+                          [
+                            {
+                              "view": "system:active",
+                              "count": 3
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "object": {
+                        "type": "string",
+                        "const": "group_counts",
+                        "description": "Identifies counts by group.",
+                        "examples": [
+                          "group_counts"
+                        ]
+                      },
+                      "group": {
+                        "type": "string",
+                        "description": "Field used to group records.",
+                        "examples": [
+                          "status"
+                        ]
+                      },
+                      "data": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "value": {
+                              "anyOf": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "boolean"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ],
+                              "description": "Group value, or null for an empty value.",
+                              "examples": [
+                                "DRAFT"
+                              ]
+                            },
+                            "count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "Number of matching records in this group.",
+                              "examples": [
+                                3
+                              ]
+                            }
+                          },
+                          "required": [
+                            "value",
+                            "count"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "description": "Counts for each group value.",
+                        "examples": [
+                          [
+                            {
+                              "value": "DRAFT",
+                              "count": 3
+                            }
+                          ]
+                        ]
+                      }
+                    },
+                    "required": [
+                      "object",
+                      "group",
+                      "data"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/quotes/view-counts\n```\n\nWho can call it: Requires an organization integration credential with read access to the resource."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view or `saved:<id>` for a saved view resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `views` | query | `string` | No | Comma-separated standard views to count, at most 20. Each count joins `filter` and `q` by AND. |\n| `group` | query | `string` | No | Groupable field. Returns the count per group value for the current view, filter and search instead of per-view counts. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_quotes_view_counts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/quotes/view-fields",
+      "kind": "endpoint",
+      "title": "List view fields for quotes",
+      "summary": "Lists the fields available for quotes views in the authorized workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/quotes/view-fields",
+        "auth": "Requires an organization integration credential with read access to the resource.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier selecting the target Billing workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "view_fields",
+                    "description": "Identifies a list of view fields.",
+                    "examples": [
+                      "view_fields"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "id": {
+                          "type": "string",
+                          "description": "Field identifier used in view conditions.",
+                          "examples": [
+                            "status"
+                          ]
+                        },
+                        "label": {
+                          "type": "string",
+                          "description": "Display name of the field.",
+                          "examples": [
+                            "Status"
+                          ]
+                        },
+                        "type": {
+                          "type": "string",
+                          "description": "Kind of value accepted in conditions.",
+                          "examples": [
+                            "enum"
+                          ]
+                        },
+                        "options": {
+                          "description": "Available values when the field offers a fixed selection.",
+                          "examples": [
+                            [
+                              {
+                                "value": "DRAFT",
+                                "label": "Draft"
+                              }
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "value": {
+                                "type": "string",
+                                "description": "Option value used in a condition.",
+                                "examples": [
+                                  "DRAFT"
+                                ]
+                              },
+                              "label": {
+                                "type": "string",
+                                "description": "Display name of the option.",
+                                "examples": [
+                                  "Draft"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "value",
+                              "label"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "filterable": {
+                          "type": "boolean",
+                          "description": "Whether the field accepts filters.",
+                          "examples": [
+                            true
+                          ]
+                        },
+                        "group": {
+                          "type": "string",
+                          "description": "Display group containing the field.",
+                          "examples": [
+                            "Details"
+                          ]
+                        },
+                        "groupable": {
+                          "description": "Whether records can be grouped by this field.",
+                          "examples": [
+                            true
+                          ],
+                          "type": "boolean"
+                        },
+                        "operators": {
+                          "description": "Operators accepted by this field.",
+                          "examples": [
+                            [
+                              "is-any-of"
+                            ]
+                          ],
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "required": [
+                        "id",
+                        "label",
+                        "type",
+                        "filterable",
+                        "group"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Fields available to the view editor.",
+                    "examples": [
+                      [
+                        {
+                          "id": "status",
+                          "label": "Status",
+                          "type": "enum",
+                          "filterable": true,
+                          "group": "Details"
+                        }
+                      ]
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/quotes/view-fields\n```\n\nWho can call it: Requires an organization integration credential with read access to the resource."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier selecting the target Billing workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_quotes_view_fields"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /invoice-preferences",
+      "kind": "endpoint",
+      "title": "Retrieve invoice preferences",
+      "summary": "Returns workspace-wide invoice defaults including tax behavior, default notes and terms, sent-invoice editing policy, and overdue late-fee rules.",
+      "fields": {
+        "method": "GET",
+        "path": "/invoice-preferences",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoicePreference"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /invoice-preferences\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_invoice_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /invoice-preferences",
+      "kind": "endpoint",
+      "title": "Update invoice preferences",
+      "summary": "Replaces the workspace invoice defaults, sent-invoice editing flag, and late-fee assessment configuration.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/invoice-preferences",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoicePreferenceUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoicePreferenceUpdated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /invoice-preferences\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `defaultTaxBehavior` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\"` | Yes | Tax calculation mode governing whether unit prices exclude or already include tax: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `defaultNotes` | `string \\| null` | No | Default customer-facing notes pre-filled on new invoices, or null to clear. |\n| `defaultTerms` | `string \\| null` | No | Default payment terms text pre-filled on new invoices, or null to clear. |\n| `allowEditingSentInvoices` | `boolean` | Yes | When true, permits editing header metadata (such as dueAt, notes, terms, orderNumber, referenceNumber, subject, and billingProjectId) on invoices in SENT status only; lines, issueAt, and exchangeRateOverride remain immutable. |\n| `lateFeesEnabled` | `boolean` | Yes | Enables or disables automatic and on-demand overdue late-fee assessment. |\n| `lateFeeCalculationType` | `\"PERCENTAGE\" \\| \"FIXED\"` | Yes | Method used to calculate overdue invoice late fees: - `PERCENTAGE`: Calculates the late fee as a percentage of the overdue balance. - `FIXED`: Assesses a flat minor-unit amount in the configured fee currency (defaulting to the workspace base currency) per overdue invoice. |\n| `lateFeePercent` | `number \\| null` | Yes | Percentage from 0 through 100 (must be strictly greater than 0 when lateFeesEnabled is true and lateFeeCalculationType is PERCENTAGE), or null otherwise. |\n| `lateFeeAmount` | `integer \\| string \\| null` | Yes | Flat fee in smallest units of the configured late-fee currency (defaulting to the workspace base currency); must be greater than zero when late fees are enabled with FIXED calculation, or null otherwise. |\n| `lateFeeGraceDays` | `integer` | Yes | Calendar days after dueAt before an overdue invoice qualifies for a late fee (0 through 3,650). |\n| `lateFeeGenerateAsDraft` | `boolean` | Yes | When true, newly generated late-fee invoices stay in DRAFT until reviewed and finalized. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_invoice_preferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoice-preferences/assess-late-fees",
+      "kind": "endpoint",
+      "title": "Assess late fees",
+      "summary": "Evaluates overdue invoices past the configured grace period as of an optional Unix timestamp and creates late-fee invoices using workspace invoice preferences.",
+      "fields": {
+        "method": "POST",
+        "path": "/invoice-preferences/assess-late-fees",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/LateFeeAssessBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/LateFeeRun"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoice-preferences/assess-late-fees\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `asOf` | `integer` | No | Optional Unix epoch timestamp in seconds evaluating invoice overdue age as of that moment; defaults to now. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Assessed |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_invoice_preferences_assess_late_fees"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /invoices",
+      "kind": "endpoint",
+      "title": "List invoices",
+      "summary": "Returns a cursor-paginated page of customer invoices in the authorized workspace, optionally filtered by search text, lifecycle status, customer, currency…",
+      "fields": {
+        "method": "GET",
+        "path": "/invoices",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission and the `invoices` module enabled.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "View to run: `system:<id>` for a standard view or `saved:<id>` for a saved view resolved by Billing. Omit to apply no view filter."
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`."
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id."
+          },
+          {
+            "name": "group",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Groupable field; it becomes the first sort key so each page arrives in group order."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"DRAFT\" | \"PENDING_APPROVAL\" | \"OPEN\" | \"SENT\" | \"PARTIALLY_PAID\" | \"OVERDUE\" | \"PAID\" | \"UNCOLLECTIBLE\" | \"VOID\"",
+            "required": false,
+            "default": null,
+            "description": "Optional lifecycle filter restricting returned invoices to one status:\n- `DRAFT`: Editable draft invoice not yet finalized.\n- `PENDING_APPROVAL`: Submitted for internal workspace approval before finalization.\n- `OPEN`: Finalized invoice awaiting payment without a send record.\n- `SENT`: Finalized invoice delivered to the customer with a balance due.\n- `PARTIALLY_PAID`: Partially settled by payments or credits with balance remaining.\n- `OVERDUE`: Past its dueAt date with an unpaid balance.\n- `PAID`: Fully settled with zero amountDue.\n- `UNCOLLECTIBLE`: Remaining receivable written off as bad debt.\n- `VOID`: Voided after finalization with postings reversed."
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional customer identifier returning only invoices belonging to that customer."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional three-letter ISO 4217 currency code returning only invoices billed in that currency."
+          },
+          {
+            "name": "recurringInvoiceId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional recurring invoice profile identifier returning only invoices generated by that profile."
+          },
+          {
+            "name": "billingProjectId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional billing project identifier returning only invoices linked to that project: tagged with it, or holding time or a fixed-amount charge of it that is still invoiced."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /invoices\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `view` | query | `string` | No | View to run: `system:<id>` for a standard view or `saved:<id>` for a saved view resolved by Billing. Omit to apply no view filter. |\n| `filter` | query | `string` | No | Base64url-encoded JSON condition tree appended to standard views or replacing a saved view filter. An empty group explicitly clears saved conditions. Unknown fields, disallowed operators, wrong value types and over-limit trees return 400 `views/invalid-filter`. |\n| `sort` | query | `string` | No | Comma-separated sort fields, each `field` ascending or `-field` descending, at most 3. Ties break on id. |\n| `group` | query | `string` | No | Groupable field; it becomes the first sort key so each page arrives in group order. |\n| `status` | query | `\"DRAFT\" \\| \"PENDING_APPROVAL\" \\| \"OPEN\" \\| \"SENT\" \\| \"PARTIALLY_PAID\" \\| \"OVERDUE\" \\| \"PAID\" \\| \"UNCOLLECTIBLE\" \\| \"VOID\"` | No | Optional lifecycle filter restricting returned invoices to one status: - `DRAFT`: Editable draft invoice not yet finalized. - `PENDING_APPROVAL`: Submitted for internal workspace approval before finalization. - `OPEN`: Finalized invoice awaiting payment without a send record. - `SENT`: Finalized invoice delivered to the customer with a balance due. - `PARTIALLY_PAID`: Partially settled by payments or credits with balance remaining. - `OVERDUE`: Past its dueAt date with an unpaid balance. - `PAID`: Fully settled with zero amountDue. - `UNCOLLECTIBLE`: Remaining receivable written off as bad debt. - `VOID`: Voided after finalization with postings reversed. |\n| `customerId` | query | `string` | No | Optional customer identifier returning only invoices belonging to that customer. |\n| `currency` | query | `string` | No | Optional three-letter ISO 4217 currency code returning only invoices billed in that currency. |\n| `recurringInvoiceId` | query | `string` | No | Optional recurring invoice profile identifier returning only invoices generated by that profile. |\n| `billingProjectId` | query | `string` | No | Optional billing project identifier returning only invoices linked to that project: tagged with it, or holding time or a fixed-amount charge of it that is still invoiced. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_invoices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices",
+      "kind": "endpoint",
+      "title": "Create an invoice",
+      "summary": "Creates a manual draft invoice with line items and tax calculations, or converts an accepted quote into a draft invoice when `quoteId` is supplied.",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoiceCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Optional map of workspace custom field keys to values validated against active invoice definitions. |\n| `number` | `string \\| null` | No | Optional manual invoice number used instead of the sequence when manual document numbering is enabled. |\n| `quoteId` | `string \\| null` | No | Optional accepted quote identifier to convert directly into a draft invoice; cannot be combined with manual customerId, lines, or currency. |\n| `customerId` | `string \\| null` | No | Opaque identifier of the active customer being billed; required for manual invoices and omitted when converting quoteId. |\n| `billingProjectId` | `string \\| null` | No | Optional billing project identifier linking this invoice to project work. |\n| `subscriptionId` | `string \\| null` | No | Optional subscription identifier associated with this invoice. |\n| `salespersonId` | `string \\| null` | No | Optional workspace salesperson identifier credited with this invoice. |\n| `priceListId` | `string \\| null` | No | Price list used for catalog line prices. Omit to use the customer or workspace default. Pass null to use no price list. |\n| `currency` | `string` | No | Optional three-letter ISO 4217 currency code; defaults to the customer or workspace currency. |\n| `issueAt` | `integer` | No | Optional Unix epoch timestamp in seconds for the invoice issue date; defaults to current time. |\n| `exchangeRateOverride` | `string` | No | Optional positive decimal exchange rate overriding automatic conversion for foreign-currency invoices. |\n| `dueAt` | `integer` | No | Optional Unix epoch timestamp in seconds when payment falls due; derived from payment terms when omitted. |\n| `orderNumber` | `string \\| null` | No | Optional customer purchase order reference up to 120 characters. |\n| `referenceNumber` | `string \\| null` | No | Optional external or internal reference code up to 120 characters. |\n| `subject` | `string \\| null` | No | Optional summary headline printed on the invoice up to 300 characters. |\n| `taxBehavior` | `\"EXCLUSIVE\" \\| \"INCLUSIVE\"` | No | Optional tax calculation mode overriding workspace invoice defaults: - `EXCLUSIVE`: Calculated tax is added on top of each line subtotal. - `INCLUSIVE`: Line unit prices already include calculated tax. |\n| `discountAmount` | `integer \\| string` | No | Optional document-level discount deducted after tax (does not reduce calculated tax) in smallest currency units (integer or digit string). |\n| `shippingAmount` | `integer \\| string` | No | Optional shipping charge added to the invoice in smallest currency units (integer or digit string). |\n| `adjustmentAmount` | `integer \\| string` | No | Optional signed rounding or manual adjustment in smallest currency units (integer or signed digit string). |\n| `notes` | `string \\| null` | No | Customer-facing notes up to 2,000 characters. Omit to use the applicable defaults, or send an empty string to leave notes blank. |\n| `terms` | `string \\| null` | No | Payment terms text up to 2,000 characters. Omit to use the applicable defaults, or send an empty string to leave terms blank. |\n| `lines` | `TaxedDocumentLineCreateInput[]` | No | Ordered list of 1 through 100 line items; required for manual invoices and omitted when converting quoteId. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_invoices"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /invoices/{invoiceId}",
+      "kind": "endpoint",
+      "title": "Delete an invoice",
+      "summary": "Permanently deletes a draft invoice and releases any attached billable expense lines back to unbilled status.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/invoices/{invoiceId}",
+        "auth": "Requires a tenant OAuth token with the `invoices:delete` permission and the `invoices` module enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice within the workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DeletedInvoice"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /invoices/{invoiceId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `invoices:delete` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice within the workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_invoices_invoiceId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -27,6 +27,7 @@ export function isProjectsOutageStatus(
 export function isProjectsApiUnavailable(error: { code: string }): boolean {
   return (
     error.code === 'projects/api-unavailable' ||
-    error.code === 'network/offline'
+    error.code === 'network/offline' ||
+    error.code === 'network/timeout'
   )
 }

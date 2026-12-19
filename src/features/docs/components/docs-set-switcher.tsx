@@ -17,13 +17,14 @@ export function DocsSetSwitcher({
   current,
   sets,
 }: {
-  current: { key: string; label: string }
+  /** `layerKey`: the doc set kind of the current publication. */
+  current: { key: string; label: string; layerKey?: string }
   sets: readonly DocsTab[]
 }) {
   const mode = useDocsLayerMode()
   const groups = groupSetsByLayer(sets, {
     mode,
-    activeSetKey: current.key,
+    activeSetKey: current.layerKey ?? current.key,
   })
   const visibleCount = groups.reduce((sum, group) => sum + group.items.length, 0)
 
@@ -37,7 +38,7 @@ export function DocsSetSwitcher({
   return (
     <details className="group relative min-w-0">
       <summary
-        aria-label={`Doc set: ${current.label}`}
+        aria-label={`Publication: ${current.label}`}
         className="text-fg hover:bg-fg/[0.05] focus-visible:outline-info flex cursor-pointer list-none items-center gap-1 rounded-md px-1.5 py-0.5 focus-visible:outline-2 [&::-webkit-details-marker]:hidden"
       >
         <span className="truncate">{current.label}</span>
@@ -57,7 +58,7 @@ export function DocsSetSwitcher({
         </svg>
       </summary>
       <ul
-        aria-label="Doc sets"
+        aria-label="Publications"
         className="border-line bg-raised absolute left-0 z-30 mt-1 flex min-w-52 flex-col rounded-lg border p-1.5 shadow-lg"
       >
         {groups.map((group, groupIndex) => (

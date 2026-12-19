@@ -1,0 +1,354 @@
+{
+  "batchId": "docs-core-api-auth-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/oauth/session",
+      "kind": "endpoint",
+      "title": "Establish a session from an OAuth id token",
+      "summary": "Converts an OIDC ID token issued by this server's `POST /oauth/token` endpoint into a first-party session cookie.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/oauth/session",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "oauthSessionBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "authSessionResponseSchema"
+          },
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/oauth/session\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `oauthSessionBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `authSessionResponseSchema` | Session established; sets the session cookie. |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-create_session_from_oauth"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/recover",
+      "kind": "endpoint",
+      "title": "Send password recovery email",
+      "summary": "Sends a password reset link to an email address.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/recover",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "recoverBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "recoverResponseSchema"
+          },
+          "400": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/recover\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `recoverBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `recoverResponseSchema` | Recovery email dispatched. |\n| 400 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-recover"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/refresh",
+      "kind": "endpoint",
+      "title": "Refresh access token",
+      "summary": "Exchanges a refresh token for a new access token.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/refresh",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "refreshBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "authRefreshResponseSchema"
+          },
+          "400": {},
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/refresh\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `refreshBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `authRefreshResponseSchema` | Token refreshed. |\n| 400 |  |  |\n| 401 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-refresh"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/register",
+      "kind": "endpoint",
+      "title": "Register consumer account",
+      "summary": "Creates a new individual account and immediately signs the user in.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/register",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "registerBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "signInResponseSchema"
+          },
+          "400": {},
+          "403": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/register\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `registerBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `signInResponseSchema` | Registered and signed in, or the next step. |\n| 400 |  |  |\n| 403 |  |  |\n| 409 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-register"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/register-business",
+      "kind": "endpoint",
+      "title": "Register business account",
+      "summary": "Creates a new organization and an organization creator account in a single request.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/register-business",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "registerBusinessBodySchema"
+        },
+        "responses": {
+          "200": {},
+          "400": {},
+          "403": {},
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/register-business\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `registerBusinessBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 |  | Business registration successful. Returns session or auth_challenge. |\n| 400 |  |  |\n| 403 |  |  |\n| 409 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-register_business"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/reset-password",
+      "kind": "endpoint",
+      "title": "Reset password",
+      "summary": "Resets an account password using the token from a recovery email.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/reset-password",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "resetPasswordBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "resetPasswordResponseSchema"
+          },
+          "400": {},
+          "401": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/reset-password\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `resetPasswordBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `resetPasswordResponseSchema` | Password reset successfully. |\n| 400 |  |  |\n| 401 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-reset_password"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/POST /auth/resolve",
+      "kind": "endpoint",
+      "title": "Route an identifier",
+      "summary": "Says where an identifier goes next on the calling app's sign-in page.",
+      "fields": {
+        "method": "POST",
+        "path": "/auth/resolve",
+        "auth": "A scoped secret key in the `X-876-API-Key` header.",
+        "params": [],
+        "requestBody": {
+          "x-schema": "emailResolveBodySchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "identifierRouteResponseSchema"
+          },
+          "400": {},
+          "403": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /auth/resolve\n```\n\nWho can call it: A scoped secret key in the `X-876-API-Key` header.\n\nPermissions: `core.auth.write`.\n\nThe request body is validated by `emailResolveBodySchema`."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `identifierRouteResponseSchema` | Where the identifier goes next; the same for every identifier. |\n| 400 |  |  |\n| 403 |  |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-route_identifier"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /auth/routing/memberships",
+      "kind": "endpoint",
+      "title": "List memberships for routing",
+      "summary": "Returns a user's organization memberships for server-side routing decisions.",
+      "fields": {
+        "method": "GET",
+        "path": "/auth/routing/memberships",
+        "auth": "A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "routingMembershipsResponseSchema"
+          },
+          "400": {},
+          "401": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.auth.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /auth/routing/memberships\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key` whose grant includes the route's scope.\n\nPermissions: `core.auth.read`.\n\nThe query is validated by `routingMembershipsQuerySchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `routingMembershipsResponseSchema` | Memberships with organizations returned. |\n| 400 |  |  |\n| 401 |  | Missing or invalid credentials. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/auth/auth.routes.ts",
+          "symbol": "auth-get_routing_memberships"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,619 @@
+{
+  "batchId": "docs-bill-api-payment-methods",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /organizations/{organizationId}/customers/{customerId}/payment-methods",
+      "kind": "endpoint",
+      "title": "List customer payment methods",
+      "summary": "Returns a cursor-paginated list of saved payment instruments belonging to a specific customer in the organization.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/{organizationId}/customers/{customerId}/payment-methods",
+        "auth": "Requires a tenant OAuth token with the `payment_methods:read` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment methods."
+          },
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the customer whose stored payment methods are being listed."
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional customer identifier restricting returned payment methods to one customer."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "type": "\"CARD\" | \"BANK_ACCOUNT\" | \"WALLET\" | \"MANUAL\"",
+            "required": false,
+            "default": null,
+            "description": "Optional instrument category filter:\n- `CARD`: Credit or debit payment card instrument.\n- `BANK_ACCOUNT`: Bank account authorized for debit or transfer.\n- `WALLET`: Digital wallet instrument such as Apple Pay or Google Pay.\n- `MANUAL`: Offline or manual settlement instructions saved for the customer."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"PENDING\" | \"ACTIVE\" | \"REQUIRES_ACTION\" | \"EXPIRED\" | \"DETACHED\" | \"FAILED\"",
+            "required": false,
+            "default": null,
+            "description": "Optional instrument lifecycle filter:\n- `PENDING`: Created and awaiting verification or micro-deposit confirmation.\n- `ACTIVE`: Verified and ready for payment intent charges.\n- `REQUIRES_ACTION`: Needs customer authentication before it can be charged.\n- `EXPIRED`: Instrument validity window has passed.\n- `DETACHED`: Removed from customer reuse; kept only for audit history.\n- `FAILED`: Verification or attachment with the payment provider failed."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of payment methods returned per page, from 1 through 100."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward pagination cursor returning payment methods after this identifier."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMethodList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/{organizationId}/customers/{customerId}/payment-methods\n```\n\nWho can call it: Requires a tenant OAuth token with the `payment_methods:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment methods. |\n| `customerId` | path | `string` | Yes | Opaque identifier of the customer whose stored payment methods are being listed. |\n| `customerId` | query | `string` | No | Optional customer identifier restricting returned payment methods to one customer. |\n| `type` | query | `\"CARD\" \\| \"BANK_ACCOUNT\" \\| \"WALLET\" \\| \"MANUAL\"` | No | Optional instrument category filter: - `CARD`: Credit or debit payment card instrument. - `BANK_ACCOUNT`: Bank account authorized for debit or transfer. - `WALLET`: Digital wallet instrument such as Apple Pay or Google Pay. - `MANUAL`: Offline or manual settlement instructions saved for the customer. |\n| `status` | query | `\"PENDING\" \\| \"ACTIVE\" \\| \"REQUIRES_ACTION\" \\| \"EXPIRED\" \\| \"DETACHED\" \\| \"FAILED\"` | No | Optional instrument lifecycle filter: - `PENDING`: Created and awaiting verification or micro-deposit confirmation. - `ACTIVE`: Verified and ready for payment intent charges. - `REQUIRES_ACTION`: Needs customer authentication before it can be charged. - `EXPIRED`: Instrument validity window has passed. - `DETACHED`: Removed from customer reuse; kept only for audit history. - `FAILED`: Verification or attachment with the payment provider failed. |\n| `limit` | query | `integer` | No | Maximum number of payment methods returned per page, from 1 through 100. |\n| `cursor` | query | `string` | No | Forward pagination cursor returning payment methods after this identifier. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_organizations_organizationId_customers_customerId_payment_methods"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /organizations/{organizationId}/payment-methods",
+      "kind": "endpoint",
+      "title": "List payment methods",
+      "summary": "Returns a cursor-paginated list of non-secret payment method records for the organization, optionally filtered by customer, type, or lifecycle status.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/{organizationId}/payment-methods",
+        "auth": "Requires a tenant OAuth token with the `payment_methods:read` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment methods."
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional customer identifier restricting returned payment methods to one customer."
+          },
+          {
+            "name": "type",
+            "in": "query",
+            "type": "\"CARD\" | \"BANK_ACCOUNT\" | \"WALLET\" | \"MANUAL\"",
+            "required": false,
+            "default": null,
+            "description": "Optional instrument category filter:\n- `CARD`: Credit or debit payment card instrument.\n- `BANK_ACCOUNT`: Bank account authorized for debit or transfer.\n- `WALLET`: Digital wallet instrument such as Apple Pay or Google Pay.\n- `MANUAL`: Offline or manual settlement instructions saved for the customer."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"PENDING\" | \"ACTIVE\" | \"REQUIRES_ACTION\" | \"EXPIRED\" | \"DETACHED\" | \"FAILED\"",
+            "required": false,
+            "default": null,
+            "description": "Optional instrument lifecycle filter:\n- `PENDING`: Created and awaiting verification or micro-deposit confirmation.\n- `ACTIVE`: Verified and ready for payment intent charges.\n- `REQUIRES_ACTION`: Needs customer authentication before it can be charged.\n- `EXPIRED`: Instrument validity window has passed.\n- `DETACHED`: Removed from customer reuse; kept only for audit history.\n- `FAILED`: Verification or attachment with the payment provider failed."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of payment methods returned per page, from 1 through 100."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward pagination cursor returning payment methods after this identifier."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMethodList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/{organizationId}/payment-methods\n```\n\nWho can call it: Requires a tenant OAuth token with the `payment_methods:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment methods. |\n| `customerId` | query | `string` | No | Optional customer identifier restricting returned payment methods to one customer. |\n| `type` | query | `\"CARD\" \\| \"BANK_ACCOUNT\" \\| \"WALLET\" \\| \"MANUAL\"` | No | Optional instrument category filter: - `CARD`: Credit or debit payment card instrument. - `BANK_ACCOUNT`: Bank account authorized for debit or transfer. - `WALLET`: Digital wallet instrument such as Apple Pay or Google Pay. - `MANUAL`: Offline or manual settlement instructions saved for the customer. |\n| `status` | query | `\"PENDING\" \\| \"ACTIVE\" \\| \"REQUIRES_ACTION\" \\| \"EXPIRED\" \\| \"DETACHED\" \\| \"FAILED\"` | No | Optional instrument lifecycle filter: - `PENDING`: Created and awaiting verification or micro-deposit confirmation. - `ACTIVE`: Verified and ready for payment intent charges. - `REQUIRES_ACTION`: Needs customer authentication before it can be charged. - `EXPIRED`: Instrument validity window has passed. - `DETACHED`: Removed from customer reuse; kept only for audit history. - `FAILED`: Verification or attachment with the payment provider failed. |\n| `limit` | query | `integer` | No | Maximum number of payment methods returned per page, from 1 through 100. |\n| `cursor` | query | `string` | No | Forward pagination cursor returning payment methods after this identifier. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_organizations_organizationId_payment_methods"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /organizations/{organizationId}/payment-methods",
+      "kind": "endpoint",
+      "title": "Create a payment method",
+      "summary": "Attaches a new card, bank account, digital wallet, or manual payment instrument to a customer in the organization while keeping secret credentials write-only.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/{organizationId}/payment-methods",
+        "auth": "Requires a tenant OAuth token with the `payment_methods:write` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment methods."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PaymentMethodCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/{organizationId}/payment-methods\n```\n\nWho can call it: Requires a tenant OAuth token with the `payment_methods:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment methods. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes | Opaque identifier of the customer who owns this stored payment instrument. |\n| `type` | `\"CARD\" \\| \"BANK_ACCOUNT\" \\| \"WALLET\" \\| \"MANUAL\"` | Yes | Category of payment instrument being attached: - `CARD`: Credit or debit payment card instrument. - `BANK_ACCOUNT`: Bank account authorized for debit or transfer. - `WALLET`: Digital wallet instrument such as Apple Pay or Google Pay. - `MANUAL`: Offline or manual settlement instructions saved for the customer. |\n| `allowRedisplay` | `\"ALWAYS\" \\| \"LIMITED\" \\| \"UNSPECIFIED\"` | No | Customer consent policy controlling checkout redisplay: - `ALWAYS`: May be pre-filled and displayed to the customer in future checkouts. - `LIMITED`: May be shown only in restricted returning-customer flows. - `UNSPECIFIED`: No explicit customer redisplay preference was recorded. |\n| `reusable` | `boolean` | No | When true, marks the instrument eligible for recurring or off-session reuse. |\n| `billingDetails` | `object` | No | Optional non-secret billing contact metadata such as cardholder name, email, and address. |\n| `card` | `PaymentMethodCardInput` | No | Masked card metadata required when type is CARD. |\n| `bankAccount` | `PaymentMethodBankAccountInput` | No | Masked bank account details required when type is BANK_ACCOUNT. |\n| `wallet` | `object` | No | Digital wallet details when type is WALLET. |\n| `manual` | `PaymentMethodManualInput` | No | Offline settlement details when type is MANUAL. |\n| `metadata` | `object` | No | Optional arbitrary key-value attributes for caller tracking. |\n| `credential` | `PaymentMethodProviderCredential \\| PaymentMethodVaultCredential \\| PaymentMethodNoneCredential` | No | Write-only credential storage descriptor linking a provider token, vault payload, or no secret. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_organizations_organizationId_payment_methods"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /organizations/{organizationId}/payment-methods/{paymentMethodId}",
+      "kind": "endpoint",
+      "title": "Detach payment method",
+      "summary": "Detaches a stored payment method so it can no longer be charged on future invoices or subscriptions while preserving audit history.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/organizations/{organizationId}/payment-methods/{paymentMethodId}",
+        "auth": "Requires a tenant OAuth token with the `payment_methods:write` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment methods."
+          },
+          {
+            "name": "paymentMethodId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the stored customer payment method."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/DeletedPaymentMethod"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /organizations/{organizationId}/payment-methods/{paymentMethodId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `payment_methods:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment methods. |\n| `paymentMethodId` | path | `string` | Yes | Opaque identifier of the stored customer payment method. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_organizations_organizationId_payment_methods_paymentMethodId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /organizations/{organizationId}/payment-methods/{paymentMethodId}",
+      "kind": "endpoint",
+      "title": "Retrieve a payment method",
+      "summary": "Returns the client-safe metadata for a single stored payment method in the organization without exposing secret credentials.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/{organizationId}/payment-methods/{paymentMethodId}",
+        "auth": "Requires a tenant OAuth token with the `payment_methods:read` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment methods."
+          },
+          {
+            "name": "paymentMethodId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the stored customer payment method."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/{organizationId}/payment-methods/{paymentMethodId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `payment_methods:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment methods. |\n| `paymentMethodId` | path | `string` | Yes | Opaque identifier of the stored customer payment method. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_organizations_organizationId_payment_methods_paymentMethodId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /organizations/{organizationId}/payment-methods/{paymentMethodId}",
+      "kind": "endpoint",
+      "title": "Update a payment method",
+      "summary": "Updates billing contact details, caller metadata, or checkout redisplay consent on an existing payment method.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/organizations/{organizationId}/payment-methods/{paymentMethodId}",
+        "auth": "Requires a tenant OAuth token with the `payment_methods:write` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment methods."
+          },
+          {
+            "name": "paymentMethodId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the stored customer payment method."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PaymentMethodUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /organizations/{organizationId}/payment-methods/{paymentMethodId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `payment_methods:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment methods. |\n| `paymentMethodId` | path | `string` | Yes | Opaque identifier of the stored customer payment method. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `billingDetails` | `object` | No | Replacement non-secret billing contact metadata for the stored instrument. |\n| `metadata` | `object` | No | Replacement key-value attributes stored on the payment method. |\n| `allowRedisplay` | `\"ALWAYS\" \\| \"LIMITED\" \\| \"UNSPECIFIED\"` | No | Updated checkout redisplay consent policy: - `ALWAYS`: May be pre-filled and displayed to the customer in future checkouts. - `LIMITED`: May be shown only in restricted returning-customer flows. - `UNSPECIFIED`: No explicit customer redisplay preference was recorded. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_organizations_organizationId_payment_methods_paymentMethodId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /organizations/{organizationId}/payment-methods/{paymentMethodId}/default",
+      "kind": "endpoint",
+      "title": "Set default payment method",
+      "summary": "Marks an active payment method as the customer’s default instrument for future automated charges and clears the default flag on any previously default method.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/{organizationId}/payment-methods/{paymentMethodId}/default",
+        "auth": "Requires a tenant OAuth token with the `payment_methods:write` permission.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the payment methods."
+          },
+          {
+            "name": "paymentMethodId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the stored customer payment method."
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentMethod"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/{organizationId}/payment-methods/{paymentMethodId}/default\n```\n\nWho can call it: Requires a tenant OAuth token with the `payment_methods:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the payment methods. |\n| `paymentMethodId` | path | `string` | Yes | Opaque identifier of the stored customer payment method. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | OK |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_organizations_organizationId_payment_methods_paymentMethodId_default"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

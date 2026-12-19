@@ -1,0 +1,661 @@
+{
+  "batchId": "docs-bill-api-catalog-4",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/items/{itemId}/identifiers/{identifierId}",
+      "kind": "endpoint",
+      "title": "Retrieve an item identifier",
+      "summary": "Returns the type and encoded value of a product identifier attached to the item.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/identifiers/{identifierId}",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "identifierId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target item identifier."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemIdentifierResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/items/{itemId}/identifiers/{identifierId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `identifierId` | path | `string` | Yes | Opaque identifier of the target item identifier. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Identifier returned |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_items_itemId_identifiers_identifierId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/items/{itemId}/identifiers/{identifierId}",
+      "kind": "endpoint",
+      "title": "Update an item identifier",
+      "summary": "Replaces the type and encoded value of the specified item identifier.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/identifiers/{identifierId}",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "identifierId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target item identifier."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemVariantIdentifierBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemIdentifierResource"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/items/{itemId}/identifiers/{identifierId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `identifierId` | path | `string` | Yes | Opaque identifier of the target item identifier. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `type` | `\"barcode\" \\| \"gtin\" \\| \"upc\" \\| \"ean\" \\| \"isbn\" \\| \"mpn\"` | Yes | Standardized product identifier format. - `barcode`: Generic retail barcode. - `gtin`: GS1 Global Trade Item Number. - `upc`: Universal Product Code. - `ean`: European Article Number. - `isbn`: International Standard Book Number. - `mpn`: Manufacturer Part Number. |\n| `value` | `string` | Yes | Encoded product identifier string conforming to the declared identifier type. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Identifier updated |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_items_itemId_identifiers_identifierId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/items/{itemId}/media",
+      "kind": "endpoint",
+      "title": "List organization Billing item media",
+      "summary": "Returns the ordered gallery of 876 Storage media assets attached to an organization catalog item.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/media",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemMediaList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/items/{itemId}/media\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item media list |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_items_itemId_media"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/items/{itemId}/media",
+      "kind": "endpoint",
+      "title": "Attach organization Billing item media",
+      "summary": "Attaches an uploaded 876 Storage file to an organization catalog item gallery.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/media",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemMediaAttach"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemMediaList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/items/{itemId}/media\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `fileId` | `string` | Yes | Canonical 876 Storage file identifier (`file_*`) to attach to the item or variant gallery. |\n| `position` | `integer` | No | Optional zero-based display position within the media gallery; appends to the end when omitted. |\n| `altText` | `string \\| null` | No | Optional accessible alternative text describing the image or media asset. |\n| `mediaType` | `\"image\" \\| \"video\" \\| \"external-video\" \\| \"model-3d\"` | No | Media asset format classification. - `image`: Still image. - `video`: Hosted video file. - `external-video`: External video embed. - `model-3d`: 3D model asset. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item media attached |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_items_itemId_media"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PUT /integrations/organizations/{organizationId}/items/{itemId}/media",
+      "kind": "endpoint",
+      "title": "Reorder organization Billing item media",
+      "summary": "Updates the display sequence of media assets attached to an organization catalog item.",
+      "fields": {
+        "method": "PUT",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/media",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ItemMediaReorder"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemMediaList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPUT /integrations/organizations/{organizationId}/items/{itemId}/media\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `fileIds` | `string[]` | Yes | Ordered list of attached storage file identifiers specifying the desired gallery display sequence. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item media reordered |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_put_integrations_organizations_organizationId_items_itemId_media"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/items/{itemId}/media/{fileId}",
+      "kind": "endpoint",
+      "title": "Detach organization Billing item media",
+      "summary": "Detaches an 876 Storage file reference from an organization catalog item gallery.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/media/{fileId}",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          },
+          {
+            "name": "fileId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Canonical 876 Storage file identifier (`file_*`) attached to the item gallery."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogItemMediaDeleted"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/items/{itemId}/media/{fileId}\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n| `fileId` | path | `string` | Yes | Canonical 876 Storage file identifier (`file_*`) attached to the item gallery. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item media detached |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_items_itemId_media_fileId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/items/{itemId}/stock-adjustments",
+      "kind": "endpoint",
+      "title": "Adjust organization Billing item stock",
+      "summary": "Adjusts versioned inventory for a single-SKU organization item by absolute count or signed delta.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/stock-adjustments",
+        "auth": "Requires an authenticated service credential with the `billing.items.write` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/IntegrationStockLevelAdjust"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogStockLevel"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/items/{itemId}/stock-adjustments\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.write` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `quantity` | `string` | No | Target absolute unit count; provide either `quantity` or `delta`, never both. |\n| `delta` | `string` | No | Signed relative inventory adjustment; requires `reason` and excludes `quantity`. |\n| `locationId` | `string` | No | Optional stock location identifier; defaults to the organization primary location. |\n| `expectedVersion` | `integer` | No | Optional optimistic concurrency version guard rejecting stale concurrent adjustments. |\n| `state` | `\"on-hand\" \\| \"unavailable\"` | No | Inventory bucket adjusted by this request; defaults to `on-hand`. - `on-hand`: Sellable stock. - `unavailable`: Non-sellable held stock. |\n| `reason` | `\"received\" \\| \"sale\" \\| \"return\" \\| \"damaged\" \\| \"correction\" \\| \"transfer\" \\| \"restock\" \\| \"loss\" \\| \"manual\"` | No | Auditable stock movement reason; required when supplying `delta`. - `received`: Supplier receipt. - `sale`: Customer sale. - `return`: Customer return. - `damaged`: Damaged write-off. - `correction`: Cycle count reconciliation. - `transfer`: Inter-location transfer. - `restock`: Internal replenishment. - `loss`: Shrinkage or loss. - `manual`: Ad-hoc adjustment. |\n| `note` | `string \\| null` | No | Optional human-readable audit note attached to the resulting stock movement record. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Item stock adjusted |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_items_itemId_stock_adjustments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/items/{itemId}/stock-levels",
+      "kind": "endpoint",
+      "title": "List item stock levels",
+      "summary": "Returns versioned inventory balances for a catalog item and its variants across all stock locations.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/items/{itemId}/stock-levels",
+        "auth": "Requires an authenticated service credential with the `billing.items.read` scope targeting the organization.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target organization whose catalog resources are accessed."
+          },
+          {
+            "name": "itemId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target catalog item."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CatalogStockLevelList"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/items/{itemId}/stock-levels\n```\n\nWho can call it: Requires an authenticated service credential with the `billing.items.read` scope targeting the organization."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque identifier of the target organization whose catalog resources are accessed. |\n| `itemId` | path | `string` | Yes | Opaque identifier of the target catalog item. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Stock levels |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_items_itemId_stock_levels"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "batchId": "docs-core-errors-account",
+  "units": [
+    {
+      "unitKey": "error:apps/api/account/duplicate",
+      "kind": "error",
+      "title": "Duplicate in account",
+      "summary": "This provider account is already linked to a user. Please sign in instead.",
+      "fields": {
+        "code": "account/duplicate",
+        "namespace": "account",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This provider account is already linked to a user. Please sign in instead.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`account/duplicate` · HTTP 409\n\nThis provider account is already linked to a user. Please sign in instead."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/accounts.ts",
+          "symbol": "account/duplicate"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/account/internal-error",
+      "kind": "error",
+      "title": "Internal error",
+      "summary": "An unexpected error occurred while managing your provider account. Please try again later.",
+      "fields": {
+        "code": "account/internal-error",
+        "namespace": "account",
+        "thrownBy": [],
+        "status": 500,
+        "meaning": "An unexpected error occurred while managing your provider account. Please try again later."
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`account/internal-error` · HTTP 500\n\nAn unexpected error occurred while managing your provider account. Please try again later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/accounts.ts",
+          "symbol": "account/internal-error"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/account/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "The linked provider account could not be found. Please reconnect your account.",
+      "fields": {
+        "code": "account/not-found",
+        "namespace": "account",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The linked provider account could not be found. Please reconnect your account.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`account/not-found` · HTTP 404\n\nThe linked provider account could not be found. Please reconnect your account."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/accounts.ts",
+          "symbol": "account/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/account/validation-failed",
+      "kind": "error",
+      "title": "Validation failed",
+      "summary": "The provider account data is invalid. Please try again.",
+      "fields": {
+        "code": "account/validation-failed",
+        "namespace": "account",
+        "thrownBy": [],
+        "status": 400,
+        "meaning": "The provider account data is invalid. Please try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`account/validation-failed` · HTTP 400\n\nThe provider account data is invalid. Please try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/accounts.ts",
+          "symbol": "account/validation-failed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

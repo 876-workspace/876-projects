@@ -325,6 +325,10 @@ it('checks hashes, classifies only when server profile is absent, and emits comp
     decisions: [],
     staleFromDecisions: [],
     releaseNotices: [],
+    affectedEntities: [],
+    requiredChanges: [],
+    unrelatedGaps: { count: 0, items: [] },
+    completionBlocked: false,
   }
   const check = vi
     .spyOn(client.docs, 'checkUnits')
@@ -1031,9 +1035,7 @@ it.each(documentationWorkerGrants)('%s', async (_title, capabilities) => {
     units: [makeUnit('apps/api/billing/inv.ts')],
   })
   expect(outsidePath.isError).toBe(true)
-  expect(outsidePath.content[0]!.text).toContain(
-    'outside the documentation Brief'
-  )
+  expect(outsidePath.content[0]!.text).toContain("outside the Brief's scope")
   expect(writeSpy).not.toHaveBeenCalled()
 
   // Forbidden path denied.
@@ -1056,7 +1058,7 @@ it.each(documentationWorkerGrants)('%s', async (_title, capabilities) => {
   expect(wrongProject.isError).toBe(true)
   expect(writeSpy).not.toHaveBeenCalled()
 
-  // Non-documentation worker is denied docs.write even for matching project/path.
+  // An implementation worker writes docs too (D09); its scopePaths still apply.
   const implRegistry = registry()
   registerDocsUnitTools(implRegistry.server, client, {
     ...config,
@@ -1069,10 +1071,78 @@ it.each(documentationWorkerGrants)('%s', async (_title, capabilities) => {
       expiresAt: Math.floor(Date.now() / 1000) + 3600,
     },
   })
-  const implDenied = await implRegistry.tools.get('docs.write')!.handler({
+  writeSpy.mockClear()
+  const implAllowed = await implRegistry.tools.get('docs.write')!.handler({
     project: 'prj_1',
     units: [makeUnit('apps/api/docs/guide.ts')],
   })
-  expect(implDenied.isError).toBe(true)
+  expect(implAllowed.isError).not.toBe(true)
+  expect(writeSpy).toHaveBeenCalledTimes(1)
+  writeSpy.mockClear()
+  const implOutside = await implRegistry.tools.get('docs.write')!.handler({
+    project: 'prj_1',
+    units: [makeUnit('apps/api/billing/inv.ts')],
+  })
+  expect(implOutside.isError).toBe(true)
   expect(writeSpy).not.toHaveBeenCalled()
+
+  // An implementation Brief without scopePaths accepts any repository path.
+  const unscopedRegistry = registry()
+  registerDocsUnitTools(unscopedRegistry.server, client, {
+    ...config,
+    principal: {
+      role: 'worker',
+      briefKind: 'implementation',
+      grant: { projectId: 'prj_1', runId: 'run_1', executionId: 'exec_impl' },
+      capabilities: null,
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    },
+  })
+  const unscoped = await unscopedRegistry.tools.get('docs.write')!.handler({
+    project: 'prj_1',
+    units: [makeUnit('apps/api/billing/inv.ts')],
+  })
+  expect(unscoped.isError).not.toBe(true)
+  expect(writeSpy).toHaveBeenCalledTimes(1)
+
+  // A worker whose launcher removed documentation.propose is refused.
+  const strippedRegistry = registry()
+  registerDocsUnitTools(strippedRegistry.server, client, {
+    ...config,
+    principal: {
+      role: 'worker',
+      briefKind: 'implementation',
+      grant: { projectId: 'prj_1', runId: 'run_1', executionId: 'exec_impl' },
+      capabilities: ['documentation.read'],
+      expiresAt: Math.floor(Date.now() / 1000) + 3600,
+    },
+  })
+  writeSpy.mockClear()
+  const stripped = await strippedRegistry.tools.get('docs.write')!.handler({
+    project: 'prj_1',
+    units: [makeUnit('apps/api/docs/guide.ts')],
+  })
+  expect(stripped.isError).toBe(true)
+  expect(writeSpy).not.toHaveBeenCalled()
+})
+
+it('says draft receipts stay Run drafts until merge', () => {
+  const text = formatDocsWrite({
+    depth: 'standard',
+    replayed: false,
+    errors: [],
+    approvalEnabled: false,
+    published: [
+      {
+        unitKey: 'endpoint:apps/api/users',
+        pageId: 'page_1',
+        revisionId: 'rev_1',
+        status: 'draft',
+        missingFields: [],
+        findings: [],
+      },
+    ],
+  })
+  expect(text).toContain('Saved 1 pages as Run drafts.')
+  expect(text).toContain('endpoint:apps/api/users draft')
 })

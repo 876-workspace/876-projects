@@ -1,0 +1,47 @@
+{
+  "batchId": "docs-core-api-system",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /health",
+      "kind": "endpoint",
+      "title": "Check API health",
+      "summary": "Returns a lightweight liveness response.",
+      "fields": {
+        "method": "GET",
+        "path": "/health",
+        "auth": "No credential: the route is public.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "healthSchema"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /health\n```\n\nWho can call it: No credential: the route is public."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `healthSchema` |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/health/health.routes.ts",
+          "symbol": "system-get_health"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

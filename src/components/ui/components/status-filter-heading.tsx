@@ -48,7 +48,7 @@ type Props = {
  * a dropdown of status options that navigate to `?<paramKey>=<value>`,
  * preserving other query params and resetting pagination cursors.
  *
- * Pass as `ResourceToolbar`'s `titleFilter` prop in place of a plain string
+ * Pass inside `PageHeader.Title` in place of a plain title
  * `title` on list pages filtered by a lifecycle status. See
  * `.claude/rules/app-layout.md` (§5 list status filter).
  *

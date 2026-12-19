@@ -1,0 +1,93 @@
+{
+  "batchId": "docs-proj-sdk-gantt",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/gantt",
+      "kind": "sdk-resource",
+      "title": "Gantt",
+      "summary": "The gantt resource of the 876 Projects SDK, with 1 method.",
+      "fields": {
+        "name": "gantt",
+        "package": "@876/projects",
+        "methods": [
+          "gantt.retrieve"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`gantt` is a resource of `@876/projects`. Call its methods on the client as `client.gantt.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `gantt.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "gantt"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/gantt.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a gantt",
+      "summary": "Retrieve a gantt with gantt.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "gantt",
+        "qualifiedName": "gantt.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "GetGanttQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "gantt.retrieve(organizationId: string, projectId: string, query?: GetGanttQuery & RequestOptions): Promise<Result<{ object: \"gantt\"; rows: { object: \"gantt-row\"; id: string; kind: \"goal\" | \"task-list\" | \"work-item\" | \"sub-item\"; parentRowId: string | null; issueId: string | null; name: string; plannedStart: number | null; plannedFinish: number | null; actualStart: number | null; actualFinish: number | null; percentComplete: number; isCritical: boolean; }[]; edges: { object: \"gantt-edge\"; id: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; }[]; criticalIssueIds: string[]; holidayDates: string[]; range: { start: number | null; end: number | null; }; slack: { issueId: string; earliestFinish: number; latestFinish: number; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"gantt\"; rows: { object: \"gantt-row\"; id: string; kind: \"goal\" | \"task-list\" | \"work-item\" | \"sub-item\"; parentRowId: string | null; issueId: string | null; name: string; plannedStart: number | null; plannedFinish: number | null; actualStart: number | null; actualFinish: number | null; percentComplete: number; isCritical: boolean; }[]; edges: { object: \"gantt-edge\"; id: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; }[]; criticalIssueIds: string[]; holidayDates: string[]; range: { start: number | null; end: number | null; }; slack: { issueId: string; earliestFinish: number; latestFinish: number; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ngantt.retrieve(organizationId: string, projectId: string, query?: GetGanttQuery & RequestOptions): Promise<Result<{ object: \"gantt\"; rows: { object: \"gantt-row\"; id: string; kind: \"goal\" | \"task-list\" | \"work-item\" | \"sub-item\"; parentRowId: string | null; issueId: string | null; name: string; plannedStart: number | null; plannedFinish: number | null; actualStart: number | null; actualFinish: number | null; percentComplete: number; isCritical: boolean; }[]; edges: { object: \"gantt-edge\"; id: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; }[]; criticalIssueIds: string[]; holidayDates: string[]; range: { start: number | null; end: number | null; }; slack: { issueId: string; earliestFinish: number; latestFinish: number; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `query` | `GetGanttQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"gantt\"; rows: { object: \"gantt-row\"; id: string; kind: \"goal\" | \"task-list\" | \"work-item\" | \"sub-item\"; parentRowId: string | null; issueId: string | null; name: string; plannedStart: number | null; plannedFinish: number | null; actualStart: number | null; actualFinish: number | null; percentComplete: number; isCritical: boolean; }[]; edges: { object: \"gantt-edge\"; id: string; predecessorIssueId: string; successorIssueId: string; type: \"finish-to-start\" | \"start-to-start\" | \"finish-to-finish\" | \"start-to-finish\"; lagMinutes: number; }[]; criticalIssueIds: string[]; holidayDates: string[]; range: { start: number | null; end: number | null; }; slack: { issueId: string; earliestFinish: number; latestFinish: number; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/gantt.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

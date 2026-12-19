@@ -1,0 +1,67 @@
+{
+  "batchId": "docs-core-errors-location",
+  "units": [
+    {
+      "unitKey": "error:apps/api/location/not-found",
+      "kind": "error",
+      "title": "Not found",
+      "summary": "Location not found.",
+      "fields": {
+        "code": "location/not-found",
+        "namespace": "location",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Location not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`location/not-found` · HTTP 404\n\nLocation not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/locations.ts",
+          "symbol": "location/not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/location/not-in-organization",
+      "kind": "error",
+      "title": "Not in organization",
+      "summary": "Location does not belong to this organization.",
+      "fields": {
+        "code": "location/not-in-organization",
+        "namespace": "location",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Location does not belong to this organization.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`location/not-in-organization` · HTTP 422\n\nLocation does not belong to this organization."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/locations.ts",
+          "symbol": "location/not-in-organization"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

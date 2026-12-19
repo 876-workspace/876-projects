@@ -137,14 +137,17 @@ export function effectiveAuthorityRole(config: Config): AgentAuthorityRole {
 }
 
 /**
- * The documentation write capability held by a worker on a documentation Brief.
+ * The documentation write capability a delegated worker uses for `docs.write`,
+ * whatever its Brief kind. Workers holding `documentation.propose` write Run
+ * drafts that post-merge reconcile promotes; a worker holding only
+ * `documentation.manage` keeps that capability. Null when the worker holds
+ * neither, or the caller is not a worker.
  */
-export function documentationBriefWriteCapability(
+export function workerDocsWriteCapability(
   config: Config
 ): AgentCapability | null {
   const principal = config.principal
-  if (principal?.role !== 'worker' || principal.briefKind !== 'documentation')
-    return null
+  if (principal?.role !== 'worker') return null
   if (
     principal.capabilities === null ||
     principal.capabilities.includes('documentation.propose')

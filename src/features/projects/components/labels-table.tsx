@@ -17,6 +17,10 @@ import {
   type DataTableColumnMeta,
 } from '@/design-system/data/data-table'
 import { Empty, EmptyHeader, EmptyTitle } from '@/design-system/data/empty'
+import type { PhoneRowDefinition } from '@/components/ui/phone-list'
+import { heldRows } from '@/design-system/adaptive/resource-list/held-rows'
+import { ResourceList } from '@/design-system/adaptive/resource-list/resource-list'
+import type { ResourceListCopy } from '@/design-system/adaptive/resource-list/types'
 
 import { groupLabels } from '../label-groups.js'
 import { LabelDefinitionActions } from './label-definition-actions'
@@ -26,6 +30,30 @@ type LabelRow = {
   label: Label
   indent: boolean
   childCount: number
+}
+
+/** A label on a phone: its colour and name, then its group role and description. */
+export const LABEL_PHONE_ROW: PhoneRowDefinition<LabelRow & { id: string }> = {
+  key: (row) => row.id,
+  href: (row) => `/labels/${encodeURIComponent(row.label.id)}`,
+  label: (row) => `View ${row.label.name}`,
+  leading: (row) => (
+    <span
+      className="size-2.5 shrink-0 rounded-full"
+      style={{ backgroundColor: row.label.color }}
+      aria-hidden="true"
+    />
+  ),
+  primary: (row) => row.label.name,
+  secondary: (row) => [
+    row.label.isGroup
+      ? `Group, ${row.childCount} ${row.childCount === 1 ? 'label' : 'labels'}`
+      : row.indent
+        ? 'In a group'
+        : null,
+    row.label.description,
+  ],
+  chevron: true,
 }
 
 /** Projects-owned label list: groups with their child labels. */
@@ -58,6 +86,24 @@ export function ProjectsLabelsTable({
       groupLabelRows: groups.map(({ group }) => group),
     }
   }, [labels])
+
+  const copy = useMemo<ResourceListCopy>(
+    () => ({
+      section: 'Labels',
+      noun: 'labels',
+      empty: {
+        title: showArchived ? 'No archived labels' : 'No labels yet',
+        ...(canEdit && !showArchived
+          ? { action: { label: 'Add label', href: '/labels/new' } }
+          : {}),
+      },
+    }),
+    [canEdit, showArchived]
+  )
+  const phoneRows = useMemo(
+    () => rows.map((row) => ({ ...row, id: row.label.id })),
+    [rows]
+  )
 
   const columns = useMemo<ColumnDef<LabelRow, unknown>[]>(() => {
     const cols: ColumnDef<LabelRow, unknown>[] = [
@@ -151,13 +197,18 @@ export function ProjectsLabelsTable({
         id: 'actions',
         enableSorting: false,
         header: 'Manage',
-        cell: ({ row }) => <LabelDefinitionActions key={row.original.label.updatedAt} label={row.original.label} />,
+        cell: ({ row }) => (
+          <LabelDefinitionActions
+            key={row.original.label.updatedAt}
+            label={row.original.label}
+          />
+        ),
       })
     }
     return cols
   }, [canEdit, manageDefinitions, showArchived, groupLabelRows])
 
-  return (
+  const desktop = (
     <Card aria-label="Labels">
       <CardHeader>
         <CardDescription>
@@ -174,7 +225,9 @@ export function ProjectsLabelsTable({
           emptyState={
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>{showArchived ? 'No archived labels' : 'No labels yet'}</EmptyTitle>
+                <EmptyTitle>
+                  {showArchived ? 'No archived labels' : 'No labels yet'}
+                </EmptyTitle>
               </EmptyHeader>
             </Empty>
           }
@@ -184,5 +237,18 @@ export function ProjectsLabelsTable({
         {`${labels.length} labels`}
       </CardFooter>
     </Card>
+  )
+
+  // The table on medium and expanded; phone rows on compact (Console D12).
+  // Every label is loaded on the server, so the phone list has one page.
+  return (
+    <ResourceList.Root resource="projects.labels" copy={copy}>
+      <ResourceList.Body
+        desktop={desktop}
+        phoneRow={LABEL_PHONE_ROW}
+        load={heldRows(phoneRows)}
+        resetKey={`${showArchived}|${phoneRows.map((row) => row.id).join(',')}`}
+      />
+    </ResourceList.Root>
   )
 }

@@ -1,0 +1,364 @@
+{
+  "batchId": "docs-proj-errors-projects-19",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/decision-number-unknown",
+      "kind": "error",
+      "title": "Decision number unknown",
+      "summary": "Plan {plan} has no Decision {number}.",
+      "fields": {
+        "code": "projects/decision-number-unknown",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/plans/:planId/decisions/by-number/:number",
+          "GET /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions/by-number/:number"
+        ],
+        "status": 404,
+        "meaning": "Plan {plan} has no Decision {number}.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/plans/:planId/decisions/by-number/:number.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions/by-number/:number."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/decision-number-unknown` · HTTP 404\n\nPlan {plan} has no Decision {number}."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/plans/:planId/decisions/by-number/:number`\n- `GET /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions/by-number/:number`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/decision-number-unknown"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/decision-plan-required",
+      "kind": "error",
+      "title": "Decision plan required",
+      "summary": "A Decision number such as {number} needs the plan it belongs to.",
+      "fields": {
+        "code": "projects/decision-plan-required",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "A Decision number such as {number} needs the plan it belongs to.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/decision-plan-required` · HTTP 422\n\nA Decision number such as {number} needs the plan it belongs to."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/decision-plan-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/decision-reference-invalid",
+      "kind": "error",
+      "title": "Decision reference invalid",
+      "summary": "The link target {targetType} {targetId} does not exist in this organization, or the relation is not allowed for it.",
+      "fields": {
+        "code": "projects/decision-reference-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId/references",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/references"
+        ],
+        "status": 422,
+        "meaning": "The link target {targetType} {targetId} does not exist in this organization, or the relation is not allowed for it.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId/references.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/references."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/decision-reference-invalid` · HTTP 422\n\nThe link target {targetType} {targetId} does not exist in this organization, or the relation is not allowed for it."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId/references`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/references`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/decision-reference-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/decision-supersede-invalid",
+      "kind": "error",
+      "title": "Decision supersede invalid",
+      "summary": "A Decision can only be superseded by a different, accepted or proposed Decision in the same project.",
+      "fields": {
+        "code": "projects/decision-supersede-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "A Decision can only be superseded by a different, accepted or proposed Decision in the same project.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/decision-supersede-invalid` · HTTP 422\n\nA Decision can only be superseded by a different, accepted or proposed Decision in the same project."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/decision-supersede-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/decision-transition-invalid",
+      "kind": "error",
+      "title": "Decision transition invalid",
+      "summary": "A {from} Decision cannot become {to}. Proposed Decisions are accepted or rejected; accepted Decisions are superseded by a newer Decision.",
+      "fields": {
+        "code": "projects/decision-transition-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId",
+          "POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/decisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "A {from} Decision cannot become {to}. Proposed Decisions are accepted or rejected; accepted Decisions are superseded by a newer Decision.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/decision-transition-invalid` · HTTP 409\n\nA {from} Decision cannot become {to}. Proposed Decisions are accepted or rejected; accepted Decisions are superseded by a newer Decision."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId`\n- `POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/decisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/decision-transition-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/default-custom-module-status-required",
+      "kind": "error",
+      "title": "Default custom module status required",
+      "summary": "Each custom module requires exactly one default open status.",
+      "fields": {
+        "code": "projects/default-custom-module-status-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId"
+        ],
+        "status": 400,
+        "meaning": "Each custom module requires exactly one default open status.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/default-custom-module-status-required` · HTTP 400\n\nEach custom module requires exactly one default open status."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/default-custom-module-status-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/default-work-item-type-required",
+      "kind": "error",
+      "title": "Default work item type required",
+      "summary": "A default work item type must remain configured.",
+      "fields": {
+        "code": "projects/default-work-item-type-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/work-item-types/:id",
+          "PATCH /v1/organizations/:organizationId/work-item-types/:id"
+        ],
+        "status": 409,
+        "meaning": "A default work item type must remain configured.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/work-item-types/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/work-item-types/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/default-work-item-type-required` · HTTP 409\n\nA default work item type must remain configured."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/work-item-types/:id`\n- `PATCH /v1/organizations/:organizationId/work-item-types/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/default-work-item-type-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/default-workflow-state-required",
+      "kind": "error",
+      "title": "Default workflow state required",
+      "summary": "A default workflow state must remain configured.",
+      "fields": {
+        "code": "projects/default-workflow-state-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/workflow-states/:id",
+          "PATCH /v1/organizations/:organizationId/workflow-states/:id"
+        ],
+        "status": 409,
+        "meaning": "A default workflow state must remain configured.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/workflow-states/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/workflow-states/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/default-workflow-state-required` · HTTP 409\n\nA default workflow state must remain configured."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/workflow-states/:id`\n- `PATCH /v1/organizations/:organizationId/workflow-states/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/default-workflow-state-required"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

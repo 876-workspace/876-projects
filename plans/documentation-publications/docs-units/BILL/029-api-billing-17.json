@@ -1,0 +1,940 @@
+{
+  "batchId": "docs-bill-api-billing-17",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /payment-providers",
+      "kind": "endpoint",
+      "title": "List supported payment providers",
+      "summary": "Returns the catalog of payment gateways enabled on the 876 Billing platform that workspaces can connect to collect online payments.",
+      "fields": {
+        "method": "GET",
+        "path": "/payment-providers",
+        "auth": "Requires a tenant OAuth token with the `payments:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Discriminator marking this payload as a paginated collection; never changes.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/PaymentProvider"
+                    },
+                    "description": "Ordered page of matching records returned for the active query and cursor.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "description": "True when additional records exist past the current page cursor.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Canonical API path from which this collection page was requested.",
+                    "examples": [
+                      "/api/v1/customers"
+                    ]
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Total matching record count across all pages, or null when uncounted for cursor pagination.",
+                    "examples": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /payment-providers\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_payment_providers"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /payment-providers/connections",
+      "kind": "endpoint",
+      "title": "List workspace payment provider connections",
+      "summary": "Returns all payment provider merchant connections configured in the authorized Billing workspace without exposing secret references.",
+      "fields": {
+        "method": "GET",
+        "path": "/payment-providers/connections",
+        "auth": "Requires a tenant OAuth token with the `payments:read` permission.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Discriminator marking this payload as a paginated collection; never changes.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/PaymentProviderConnection"
+                    },
+                    "description": "Ordered page of matching records returned for the active query and cursor.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "description": "True when additional records exist past the current page cursor.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Canonical API path from which this collection page was requested.",
+                    "examples": [
+                      "/api/v1/customers"
+                    ]
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Total matching record count across all pages, or null when uncounted for cursor pagination.",
+                    "examples": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /payment-providers/connections\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_payment_providers_connections"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /payment-providers/connections",
+      "kind": "endpoint",
+      "title": "Create a payment provider connection",
+      "summary": "Configures a new sandbox or live merchant connection to a catalog payment provider in the authorized workspace.",
+      "fields": {
+        "method": "POST",
+        "path": "/payment-providers/connections",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission.",
+        "params": [],
+        "requestBody": {
+          "$ref": "#/components/schemas/PaymentProviderConnectionCreateBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentProviderConnection"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /payment-providers/connections\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `providerId` | `string` | Yes | Opaque catalog identifier of the supported payment provider to connect. |\n| `name` | `string` | Yes | Workspace-chosen label identifying this merchant gateway connection. |\n| `environment` | `\"SANDBOX\" \\| \"LIVE\"` | No | Gateway mode for this connection; defaults to SANDBOX and cannot change after creation: - `SANDBOX`: Test gateway credentials that do not move live funds. - `LIVE`: Production gateway credentials processing real customer settlements. |\n| `merchantAccountId` | `string \\| null` | No | Optional external merchant account identifier assigned by the gateway, or null when unset. |\n| `credentialsReference` | `string \\| null` | No | Optional secret-manager reference pointing to API credentials for this connection, or null when unset. |\n| `webhookSecretReference` | `string \\| null` | No | Optional secret-manager reference pointing to the gateway webhook signing secret, or null when unset. |\n| `settings` | `object \\| null` | No | Optional provider-specific non-secret configuration object, or null when using defaults. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_payment_providers_connections"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /payment-providers/connections/{connectionId}",
+      "kind": "endpoint",
+      "title": "Update a payment provider connection",
+      "summary": "Updates the workspace label, operational status, merchant account identifier, secret references, or provider settings on an existing gateway connection.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/payment-providers/connections/{connectionId}",
+        "auth": "Requires a tenant OAuth token with the `payments:write` permission.",
+        "params": [
+          {
+            "name": "connectionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the workspace payment provider connection to modify."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/PaymentProviderConnectionUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/PaymentProviderConnection"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /payment-providers/connections/{connectionId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `payments:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `connectionId` | path | `string` | Yes | Opaque identifier of the workspace payment provider connection to modify. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Replacement workspace display label for this connection. |\n| `status` | `\"PENDING\" \\| \"ACTIVE\" \\| \"DISABLED\" \\| \"ERROR\"` | No | Updated operational state for the merchant gateway connection: - `PENDING`: Created and awaiting credential verification or webhook handshake. - `ACTIVE`: Verified and ready to process live or sandbox transactions. - `DISABLED`: Intentionally paused by a workspace administrator. - `ERROR`: Gateway authentication or webhook sync failed and needs attention. |\n| `merchantAccountId` | `string \\| null` | No | Updated external merchant account identifier, or null to clear. |\n| `credentialsReference` | `string \\| null` | No | Updated secret-manager reference for gateway credentials, or null to clear. |\n| `webhookSecretReference` | `string \\| null` | No | Updated secret-manager reference for webhook signature verification, or null to clear. |\n| `settings` | `object \\| null` | No | Updated non-secret provider configuration map, or null to clear. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_payment_providers_connections_connectionId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /payment-terms",
+      "kind": "endpoint",
+      "title": "List payment terms",
+      "summary": "List payment terms through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/payment-terms",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"active\" | \"inactive\" | \"all\"",
+            "required": false,
+            "default": "\"active\"",
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "payment_term"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "rule": {
+                          "type": "string",
+                          "enum": [
+                            "DUE_ON_RECEIPT",
+                            "NET_DAYS",
+                            "END_OF_MONTH",
+                            "END_OF_NEXT_MONTH"
+                          ]
+                        },
+                        "dueDays": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "isDefault": {
+                          "type": "boolean"
+                        },
+                        "isSystem": {
+                          "type": "boolean"
+                        },
+                        "isActive": {
+                          "type": "boolean"
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "name",
+                        "rule",
+                        "dueDays",
+                        "isDefault",
+                        "isSystem",
+                        "isActive",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /payment-terms\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `status` | query | `\"active\" \\| \"inactive\" \\| \"all\"` | No | Default \"active\". |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_payment_terms"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /payment-terms",
+      "kind": "endpoint",
+      "title": "Create a payment term",
+      "summary": "Create a payment term through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/payment-terms",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "rule": {
+              "type": "string",
+              "enum": [
+                "DUE_ON_RECEIPT",
+                "NET_DAYS",
+                "END_OF_MONTH",
+                "END_OF_NEXT_MONTH"
+              ]
+            },
+            "dueDays": {
+              "default": 0,
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "isDefault": {
+              "default": false,
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "name",
+            "rule"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "payment_term"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "rule": {
+                    "type": "string",
+                    "enum": [
+                      "DUE_ON_RECEIPT",
+                      "NET_DAYS",
+                      "END_OF_MONTH",
+                      "END_OF_NEXT_MONTH"
+                    ]
+                  },
+                  "dueDays": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  },
+                  "isSystem": {
+                    "type": "boolean"
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "name",
+                  "rule",
+                  "dueDays",
+                  "isDefault",
+                  "isSystem",
+                  "isActive",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /payment-terms\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes |  |\n| `rule` | `\"DUE_ON_RECEIPT\" \\| \"NET_DAYS\" \\| \"END_OF_MONTH\" \\| \"END_OF_NEXT_MONTH\"` | Yes |  |\n| `dueDays` | `integer` | No |  |\n| `isDefault` | `boolean` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_payment_terms"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /payment-terms/{paymentTermId}",
+      "kind": "endpoint",
+      "title": "Delete a payment term",
+      "summary": "Deletes a tenant-authored payment term that is not the default and is not referenced by any customer, invoice, recurring invoice, subscription, or amendment.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/payment-terms/{paymentTermId}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "paymentTermId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "payment_term"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /payment-terms/{paymentTermId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `paymentTermId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_payment_terms_paymentTermId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /payment-terms/{paymentTermId}",
+      "kind": "endpoint",
+      "title": "Update a payment term",
+      "summary": "Renames, re-rules, activates, or deactivates a payment term.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/payment-terms/{paymentTermId}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "paymentTermId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "rule": {
+              "type": "string",
+              "enum": [
+                "DUE_ON_RECEIPT",
+                "NET_DAYS",
+                "END_OF_MONTH",
+                "END_OF_NEXT_MONTH"
+              ]
+            },
+            "dueDays": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3650
+            },
+            "isActive": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "payment_term"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "rule": {
+                    "type": "string",
+                    "enum": [
+                      "DUE_ON_RECEIPT",
+                      "NET_DAYS",
+                      "END_OF_MONTH",
+                      "END_OF_NEXT_MONTH"
+                    ]
+                  },
+                  "dueDays": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  },
+                  "isSystem": {
+                    "type": "boolean"
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "name",
+                  "rule",
+                  "dueDays",
+                  "isDefault",
+                  "isSystem",
+                  "isActive",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /payment-terms/{paymentTermId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `paymentTermId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No |  |\n| `rule` | `\"DUE_ON_RECEIPT\" \\| \"NET_DAYS\" \\| \"END_OF_MONTH\" \\| \"END_OF_NEXT_MONTH\"` | No |  |\n| `dueDays` | `integer` | No |  |\n| `isActive` | `boolean` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_payment_terms_paymentTermId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -27,15 +27,12 @@ describe('DocsProjectBlock', () => {
       screen.getByRole('heading', { level: 2, name: 'PROJ' })
     ).toBeInTheDocument()
     const product = screen.getByRole('link', { name: 'Projects API' })
-    expect(product).toHaveAttribute('href', `${base}/products/projects-api`)
+    expect(product).toHaveAttribute('href', base)
     const reference = screen
       .getByRole('heading', { name: 'Reference' })
       .closest('div')!
     const card = within(reference).getByRole('link', { name: /API reference/ })
-    expect(card).toHaveAttribute(
-      'href',
-      `${base}/products/projects-api/api-reference`
-    )
+    expect(card).toHaveAttribute('href', `${base}/api-reference`)
     expect(card.textContent).toBe('API referenceProjects API')
     expect(screen.queryByText('The Projects product.')).toBeNull()
     expect(screen.queryByText(/\d+ pages?$/)).toBeNull()
@@ -48,10 +45,10 @@ describe('DocsProjectBlock', () => {
       .closest('li')!
     expect(
       within(card).getByRole('link', { name: 'Overview' })
-    ).toHaveAttribute('href', `${base}/products/projects-api`)
+    ).toHaveAttribute('href', base)
     expect(within(card).getByRole('link', { name: 'Guides' })).toHaveAttribute(
       'href',
-      `${base}/products/projects-api/guides`
+      `${base}/guides`
     )
   })
 
@@ -67,7 +64,7 @@ describe('DocsProjectBlock', () => {
       .closest('div')!
     expect(within(start).getByRole('link', { name: /Guides/ })).toHaveAttribute(
       'href',
-      `${base}/sets/guides`
+      `${base}/guides`
     )
     expect(screen.queryByRole('heading', { name: 'Reference' })).toBeNull()
   })
@@ -127,7 +124,7 @@ describe('DocsProjectBlock', () => {
     )
     expect(screen.getByRole('link', { name: 'API reference' })).toHaveAttribute(
       'href',
-      `${base}/sets/api-reference`
+      `${base}/api-reference`
     )
   })
 })
@@ -298,9 +295,12 @@ describe('DocsSetView', () => {
       container.querySelectorAll('[data-docs-reader-header]')
     ).toHaveLength(1)
     expect(
-      within(screen.getByRole('list', { name: 'Doc sets' })).getByRole('link', {
-        name: 'API reference',
-      })
+      within(screen.getByRole('list', { name: 'Publications' })).getByRole(
+        'link',
+        {
+          name: 'API reference',
+        }
+      )
     ).toHaveAttribute('aria-current', 'page')
     expect(screen.queryByRole('link', { name: 'Maintain' })).toBeNull()
     expect(
@@ -369,7 +369,7 @@ describe('DocsSetView', () => {
       />
     )
     // The Project's own set: a plain label in the header, two panes.
-    expect(screen.queryByRole('list', { name: 'Doc sets' })).toBeNull()
+    expect(screen.queryByRole('list', { name: 'Publications' })).toBeNull()
     expect(screen.getByRole('link', { name: 'Maintain' })).toHaveAttribute(
       'href',
       `${base}/maintain`

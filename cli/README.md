@@ -127,6 +127,7 @@ Delegate a task or Brief to a background worker managed by the 876 daemon. 876 c
 eight76 delegate --task <text>|--brief <id> \
   [--role implementer|researcher|reviewer|verifier|planner|documenter] \
   [--harness <harness>] [--model <model>] [--effort <effort>] [--account <account>] \
+  [--access standard|trusted] \
   [--cwd <path>] \
   [--scope <glob>…] [--forbid <glob>…] \
   [--after <id>…] \
@@ -140,6 +141,7 @@ eight76 delegate --task <text>|--brief <id> \
 - `--brief <id>`: Existing Brief ID to (re)attempt.
 - `--role`: Delegation role (defaults to `implementer`), determining routing order via `routesByRole`.
 - `--harness`, `--model`, `--effort`, `--account`: Direct route and local install override.
+- `--access`: Worker access when Projects or the daemon cannot be reached and worker preferences cannot be read. Without it the launch uses the `access` set on the install in `~/.876/accounts.json` and prints which one it used. When neither exists the launch fails; it never starts the worker with standard access on its own. Pass `--access standard` to choose standard access.
 - `--cwd`: Working directory (defaults to current directory).
 - `--scope`, `--forbid`: Allowed and forbidden file paths / globs.
 - `--after`: Child task IDs that must complete before this worker starts.

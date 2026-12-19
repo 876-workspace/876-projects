@@ -1,0 +1,355 @@
+{
+  "batchId": "docs-proj-sdk-comments",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/comments",
+      "kind": "sdk-resource",
+      "title": "Comments",
+      "summary": "The comments resource of the 876 Projects SDK, with 5 methods.",
+      "fields": {
+        "name": "comments",
+        "package": "@876/projects",
+        "methods": [
+          "comments.list",
+          "comments.retrieve",
+          "comments.create",
+          "comments.update",
+          "comments.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`comments` is a resource of `@876/projects`. Call its methods on the client as `client.comments.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `comments.list`\n- `comments.retrieve`\n- `comments.create`\n- `comments.update`\n- `comments.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "comments"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/comments.list",
+      "kind": "sdk-method",
+      "title": "List comments",
+      "summary": "List comments with comments.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "comments",
+        "qualifiedName": "comments.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListCommentsQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "comments.list(organizationId: string, issueRef: string, query?: ListCommentsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncomments.list(organizationId: string, issueRef: string, query?: ListCommentsQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `query` | `ListCommentsQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/comments.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/comments.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a comment",
+      "summary": "Retrieve a comment with comments.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "comments",
+        "qualifiedName": "comments.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "commentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "comments.retrieve(organizationId: string, issueRef: string, commentId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncomments.retrieve(organizationId: string, issueRef: string, commentId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `commentId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/comments.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/comments.create",
+      "kind": "sdk-method",
+      "title": "Create a comment",
+      "summary": "Create a comment with comments.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "comments",
+        "qualifiedName": "comments.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateCommentInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "comments.create(organizationId: string, issueRef: string, input: CreateCommentInput, options?: RequestOptions): Promise<Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncomments.create(organizationId: string, issueRef: string, input: CreateCommentInput, options?: RequestOptions): Promise<Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `CreateCommentInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/comments.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/comments.update",
+      "kind": "sdk-method",
+      "title": "Update a comment",
+      "summary": "Update a comment with comments.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "comments",
+        "qualifiedName": "comments.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "commentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateCommentInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "comments.update(organizationId: string, issueRef: string, commentId: string, input: UpdateCommentInput, options?: RequestOptions): Promise<Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncomments.update(organizationId: string, issueRef: string, commentId: string, input: UpdateCommentInput, options?: RequestOptions): Promise<Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `commentId` | `string` | Yes |  |\n| `input` | `UpdateCommentInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.comment\"; id: string; tenantId: string; issueId: string; authorUserId: string | null; body: string; createdAt: number; updatedAt: number; actorType?: string | null | undefined; actorId?: string | null | undefined; contentFormat?: string | undefined; content?: unknown; contentSchemaVersion?: number | null | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; importedFrom?: { provider: string; label: string; authorName: string | null; authorEmail: string | null; matchedUserId: string | null; originalCreatedAt: number | null; } | null | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/comments.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/comments.delete",
+      "kind": "sdk-method",
+      "title": "Delete a comment",
+      "summary": "Delete a comment with comments.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "comments",
+        "qualifiedName": "comments.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "commentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "comments.delete(organizationId: string, issueRef: string, commentId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncomments.delete(organizationId: string, issueRef: string, commentId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `commentId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/comments.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

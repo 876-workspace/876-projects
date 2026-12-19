@@ -1,0 +1,428 @@
+{
+  "batchId": "docs-proj-errors-projects-27",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/finding-not-found",
+      "kind": "error",
+      "title": "Finding not found",
+      "summary": "That finding does not exist or you cannot read it.",
+      "fields": {
+        "code": "projects/finding-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/corrections",
+          "GET /v1/organizations/:organizationId/review-findings/:id",
+          "PATCH /v1/organizations/:organizationId/review-findings/:id"
+        ],
+        "status": 404,
+        "meaning": "That finding does not exist or you cannot read it.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/corrections.",
+          "Returned by GET /v1/organizations/:organizationId/review-findings/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/review-findings/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/finding-not-found` · HTTP 404\n\nThat finding does not exist or you cannot read it."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/corrections`\n- `GET /v1/organizations/:organizationId/review-findings/:id`\n- `PATCH /v1/organizations/:organizationId/review-findings/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/finding-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/finding-verification-required",
+      "kind": "error",
+      "title": "Finding verification required",
+      "summary": "Marking a finding verified needs a Verification record or a note on what you ran.",
+      "fields": {
+        "code": "projects/finding-verification-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/review-findings/:id"
+        ],
+        "status": 422,
+        "meaning": "Marking a finding verified needs a Verification record or a note on what you ran.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/review-findings/:id."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/finding-verification-required` · HTTP 422\n\nMarking a finding verified needs a Verification record or a note on what you ran."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/review-findings/:id`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/finding-verification-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/forbidden",
+      "kind": "error",
+      "title": "Forbidden in projects",
+      "summary": "This credential does not have permission for that operation.",
+      "fields": {
+        "code": "projects/forbidden",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "PATCH /v1/integration/projects/:projectId",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/automation-rules",
+          "DELETE /v1/organizations/:organizationId/automation-rules/:id",
+          "GET /v1/organizations/:organizationId/automation-rules/:id",
+          "PATCH /v1/organizations/:organizationId/automation-rules/:id",
+          "GET /v1/organizations/:organizationId/automation-rules/:id/runs",
+          "POST /v1/organizations/:organizationId/automation-rules/:id/test",
+          "POST /v1/organizations/:organizationId/automation-rules/preview",
+          "GET /v1/organizations/:organizationId/calendar",
+          "POST /v1/organizations/:organizationId/captures/:captureId/plan",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "POST /v1/organizations/:organizationId/custom-modules",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId",
+          "PUT /v1/organizations/:organizationId/custom-modules/:moduleId/detail-layout",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/fields",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/records",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-status",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created",
+          "GET /v1/organizations/:organizationId/custom-modules/:moduleId/statuses",
+          "POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses",
+          "DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId",
+          "PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/reorder",
+          "GET /v1/organizations/:organizationId/custom-modules/by-key/:moduleKey",
+          "GET /v1/organizations/:organizationId/cycles",
+          "POST /v1/organizations/:organizationId/daily-review/notify",
+          "GET /v1/organizations/:organizationId/dashboard-widgets",
+          "POST /v1/organizations/:organizationId/dashboard-widgets",
+          "DELETE /v1/organizations/:organizationId/dashboard-widgets/:widgetId",
+          "PATCH /v1/organizations/:organizationId/dashboard-widgets/:widgetId"
+        ],
+        "status": 403,
+        "meaning": "This credential does not have permission for that operation.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by PATCH /v1/integration/projects/:projectId.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules.",
+          "Returned by DELETE /v1/organizations/:organizationId/automation-rules/:id.",
+          "Returned by GET /v1/organizations/:organizationId/automation-rules/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/automation-rules/:id.",
+          "Returned by GET /v1/organizations/:organizationId/automation-rules/:id/runs.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules/:id/test.",
+          "Returned by POST /v1/organizations/:organizationId/automation-rules/preview.",
+          "Returned by GET /v1/organizations/:organizationId/calendar.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/plan.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId.",
+          "Returned by PUT /v1/organizations/:organizationId/custom-modules/:moduleId/detail-layout.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/fields.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/records.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-status.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/:moduleId/statuses.",
+          "Returned by POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses.",
+          "Returned by DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId.",
+          "Returned by PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/reorder.",
+          "Returned by GET /v1/organizations/:organizationId/custom-modules/by-key/:moduleKey.",
+          "Returned by GET /v1/organizations/:organizationId/cycles.",
+          "Returned by POST /v1/organizations/:organizationId/daily-review/notify.",
+          "Returned by GET /v1/organizations/:organizationId/dashboard-widgets.",
+          "Returned by POST /v1/organizations/:organizationId/dashboard-widgets.",
+          "Returned by DELETE /v1/organizations/:organizationId/dashboard-widgets/:widgetId.",
+          "Returned by PATCH /v1/organizations/:organizationId/dashboard-widgets/:widgetId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/forbidden` · HTTP 403\n\nThis credential does not have permission for that operation."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "187 endpoints return it, among them:\n- `GET /internal/issues/close-stale`\n- `PATCH /v1/integration/projects/:projectId`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/automation-rules`\n- `DELETE /v1/organizations/:organizationId/automation-rules/:id`\n- `GET /v1/organizations/:organizationId/automation-rules/:id`\n- `PATCH /v1/organizations/:organizationId/automation-rules/:id`\n- `GET /v1/organizations/:organizationId/automation-rules/:id/runs`\n- `POST /v1/organizations/:organizationId/automation-rules/:id/test`\n- `POST /v1/organizations/:organizationId/automation-rules/preview`\n- `GET /v1/organizations/:organizationId/calendar`\n- `POST /v1/organizations/:organizationId/captures/:captureId/plan`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `POST /v1/organizations/:organizationId/custom-modules`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId`\n- `PUT /v1/organizations/:organizationId/custom-modules/:moduleId/detail-layout`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/fields`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/fields`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/fields/:fieldId`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/records`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-field`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/by-status`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/reports/created`\n- `GET /v1/organizations/:organizationId/custom-modules/:moduleId/statuses`\n- `POST /v1/organizations/:organizationId/custom-modules/:moduleId/statuses`\n- `DELETE /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/:statusId`\n- `PATCH /v1/organizations/:organizationId/custom-modules/:moduleId/statuses/reorder`\n- `GET /v1/organizations/:organizationId/custom-modules/by-key/:moduleKey`\n- `GET /v1/organizations/:organizationId/cycles`\n- `POST /v1/organizations/:organizationId/daily-review/notify`\n- `GET /v1/organizations/:organizationId/dashboard-widgets`\n- `POST /v1/organizations/:organizationId/dashboard-widgets`\n- `DELETE /v1/organizations/:organizationId/dashboard-widgets/:widgetId`\n- `PATCH /v1/organizations/:organizationId/dashboard-widgets/:widgetId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-branch-exists",
+      "kind": "error",
+      "title": "Github branch exists",
+      "summary": "A branch with that name already exists in the repository.",
+      "fields": {
+        "code": "projects/github-branch-exists",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "A branch with that name already exists in the repository.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-branch-exists` · HTTP 409\n\nA branch with that name already exists in the repository."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-branch-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-external-issue-already-linked",
+      "kind": "error",
+      "title": "Github external issue already linked",
+      "summary": "This GitHub issue is already mapped to another work item.",
+      "fields": {
+        "code": "projects/github-external-issue-already-linked",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/link",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish"
+        ],
+        "status": 409,
+        "meaning": "This GitHub issue is already mapped to another work item.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/link.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-external-issue-already-linked` · HTTP 409\n\nThis GitHub issue is already mapped to another work item."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/link`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-external-issue-already-linked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-formal-document-required",
+      "kind": "error",
+      "title": "Github formal document required",
+      "summary": "Provide reviewed formal issue content before publication.",
+      "fields": {
+        "code": "projects/github-formal-document-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish"
+        ],
+        "status": 422,
+        "meaning": "Provide reviewed formal issue content before publication.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/preview.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-formal-document-required` · HTTP 422\n\nProvide reviewed formal issue content before publication."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/preview`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-formal-document-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-installation-missing",
+      "kind": "error",
+      "title": "Github installation missing",
+      "summary": "A workspace administrator must register this GitHub App installation before connecting repositories.",
+      "fields": {
+        "code": "projects/github-installation-missing",
+        "namespace": "projects",
+        "thrownBy": [
+          "PUT /v1/organizations/:organizationId/repositories/:repositoryId/github"
+        ],
+        "status": 422,
+        "meaning": "A workspace administrator must register this GitHub App installation before connecting repositories.",
+        "retryable": false,
+        "causes": [
+          "Returned by PUT /v1/organizations/:organizationId/repositories/:repositoryId/github."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-installation-missing` · HTTP 422\n\nA workspace administrator must register this GitHub App installation before connecting repositories."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PUT /v1/organizations/:organizationId/repositories/:repositoryId/github`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-installation-missing"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/github-integration-removed",
+      "kind": "error",
+      "title": "Github integration removed",
+      "summary": "The GitHub installation or repository was removed or suspended. History is retained; reinstall the App to resume provider writes.",
+      "fields": {
+        "code": "projects/github-integration-removed",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/enabled",
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge",
+          "POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/code/branch",
+          "GET /v1/organizations/:organizationId/issues/:issueRef/code/pull-requests",
+          "GET /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/link",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/preview",
+          "POST /v1/organizations/:organizationId/issues/:issueRef/github/publish",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "The GitHub installation or repository was removed or suspended. History is retained; reinstall the App to resume provider writes.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/enabled.",
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge.",
+          "Returned by POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/code/branch.",
+          "Returned by GET /v1/organizations/:organizationId/issues/:issueRef/code/pull-requests.",
+          "Returned by GET /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/link.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/preview.",
+          "Returned by POST /v1/organizations/:organizationId/issues/:issueRef/github/publish.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/github-integration-removed` · HTTP 409\n\nThe GitHub installation or repository was removed or suspended. History is retained; reinstall the App to resume provider writes."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/enabled`\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/merge`\n- `POST /v1/organizations/:organizationId/code/repositories/:repositoryId/pull-requests/:number/reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/code/branch`\n- `GET /v1/organizations/:organizationId/issues/:issueRef/code/pull-requests`\n- `GET /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef/github/:id`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/:id/refresh`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/link`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/preview`\n- `POST /v1/organizations/:organizationId/issues/:issueRef/github/publish`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/github-integration-removed"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,395 @@
+{
+  "batchId": "docs-bill-sdk-projects-1",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/projects",
+      "kind": "sdk-resource",
+      "title": "Projects",
+      "summary": "The projects resource of the 876 Billing SDK, with 9 methods.",
+      "fields": {
+        "name": "projects",
+        "package": "@876/billing",
+        "methods": [
+          "projects.list",
+          "projects.create",
+          "projects.ensureGeneral",
+          "projects.retrieve",
+          "projects.update",
+          "projects.delete",
+          "projects.totals",
+          "projects.fixedItems",
+          "projects.profitability"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`projects` is a resource of `@876/billing`. Call its methods on the client as `client.projects.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `projects.list`\n- `projects.create`\n- `projects.ensureGeneral`\n- `projects.retrieve`\n- `projects.update`\n- `projects.delete`\n- `projects.totals`\n- `projects.fixedItems`\n- `projects.profitability`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "projects"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projects.list",
+      "kind": "sdk-method",
+      "title": "List projects",
+      "summary": "List projects with projects.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.list",
+        "parameters": [
+          {
+            "name": "__0",
+            "type": "ListParams & { status?: BillingProjectStatus | undefined; includeGeneral?: \"true\" | \"false\" | undefined; } & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "projects.list(__0?: ListParams & { status?: BillingProjectStatus | undefined; includeGeneral?: \"true\" | \"false\" | undefined; } & RequestOptions): Promise<Result<List<BillingProject>>>",
+        "returns": {
+          "type": "Result<List<BillingProject>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.list(__0?: ListParams & { status?: BillingProjectStatus | undefined; includeGeneral?: \"true\" | \"false\" | undefined; } & RequestOptions): Promise<Result<List<BillingProject>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `__0` | `ListParams & { status?: BillingProjectStatus \\| undefined; includeGeneral?: \"true\" \\| \"false\" \\| undefined; } & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<BillingProject>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projects.create",
+      "kind": "sdk-method",
+      "title": "Create a project",
+      "summary": "Create a project with projects.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingProjectCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projects.create(params: BillingProjectCreateParams, options?: RequestOptions | undefined): Promise<Result<BillingProject>>",
+        "returns": {
+          "type": "Result<BillingProject>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.create(params: BillingProjectCreateParams, options?: RequestOptions | undefined): Promise<Result<BillingProject>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingProjectCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingProject>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projects.ensureGeneral",
+      "kind": "sdk-method",
+      "title": "Ensure general",
+      "summary": "Ensure general with projects.ensureGeneral in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.ensureGeneral",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "BillingGeneralProjectParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projects.ensureGeneral(params: BillingGeneralProjectParams, options?: RequestOptions | undefined): Promise<Result<BillingProject>>",
+        "returns": {
+          "type": "Result<BillingProject>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.ensureGeneral(params: BillingGeneralProjectParams, options?: RequestOptions | undefined): Promise<Result<BillingProject>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `BillingGeneralProjectParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingProject>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "ensureGeneral"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projects.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a project",
+      "summary": "Retrieve a project with projects.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projects.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<BillingProject>>",
+        "returns": {
+          "type": "Result<BillingProject>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<BillingProject>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingProject>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projects.update",
+      "kind": "sdk-method",
+      "title": "Update a project",
+      "summary": "Update a project with projects.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "Partial<BillingProjectCreateParams>",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projects.update(id: string, params: Partial<BillingProjectCreateParams>, options?: RequestOptions | undefined): Promise<Result<BillingProject>>",
+        "returns": {
+          "type": "Result<BillingProject>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.update(id: string, params: Partial<BillingProjectCreateParams>, options?: RequestOptions | undefined): Promise<Result<BillingProject>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `Partial<BillingProjectCreateParams>` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<BillingProject>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projects.delete",
+      "kind": "sdk-method",
+      "title": "Delete a project",
+      "summary": "Delete a project with projects.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projects.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingProjectResource>>",
+        "returns": {
+          "type": "Result<DeletedBillingProjectResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.delete(id: string, options?: RequestOptions | undefined): Promise<Result<DeletedBillingProjectResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<DeletedBillingProjectResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/projects.totals",
+      "kind": "sdk-method",
+      "title": "Totals projects",
+      "summary": "Totals projects with projects.totals in the 876 Billing SDK.",
+      "fields": {
+        "resource": "projects",
+        "qualifiedName": "projects.totals",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "(RequestOptions & { projectIds?: readonly string[] | undefined; }) | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "projects.totals(options?: (RequestOptions & { projectIds?: readonly string[] | undefined; }) | undefined): Promise<Result<List<BillingProjectTotals>>>",
+        "returns": {
+          "type": "Result<List<BillingProjectTotals>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nprojects.totals(options?: (RequestOptions & { projectIds?: readonly string[] | undefined; }) | undefined): Promise<Result<List<BillingProjectTotals>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `(RequestOptions & { projectIds?: readonly string[] \\| undefined; }) \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<BillingProjectTotals>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/projects.ts",
+          "symbol": "totals"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

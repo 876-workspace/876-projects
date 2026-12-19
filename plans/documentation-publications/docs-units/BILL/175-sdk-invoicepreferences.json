@@ -1,0 +1,179 @@
+{
+  "batchId": "docs-bill-sdk-invoicepreferences",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/invoicePreferences",
+      "kind": "sdk-resource",
+      "title": "Invoice preferences",
+      "summary": "The invoicePreferences resource of the 876 Billing SDK, with 3 methods.",
+      "fields": {
+        "name": "invoicePreferences",
+        "package": "@876/billing",
+        "methods": [
+          "invoicePreferences.retrieve",
+          "invoicePreferences.update",
+          "invoicePreferences.assessLateFees"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`invoicePreferences` is a resource of `@876/billing`. Call its methods on the client as `client.invoicePreferences.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `invoicePreferences.retrieve`\n- `invoicePreferences.update`\n- `invoicePreferences.assessLateFees`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "invoicePreferences"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoicePreferences.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an invoice preference",
+      "summary": "Retrieve an invoice preference with invoicePreferences.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoicePreferences",
+        "qualifiedName": "invoicePreferences.retrieve",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoicePreferences.retrieve(options?: RequestOptions | undefined): Promise<Result<InvoicePreference>>",
+        "returns": {
+          "type": "Result<InvoicePreference>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoicePreferences.retrieve(options?: RequestOptions | undefined): Promise<Result<InvoicePreference>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoicePreference>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoice-preferences.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoicePreferences.update",
+      "kind": "sdk-method",
+      "title": "Update an invoice preference",
+      "summary": "Update an invoice preference with invoicePreferences.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoicePreferences",
+        "qualifiedName": "invoicePreferences.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "InvoicePreferenceUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoicePreferences.update(params: InvoicePreferenceUpdateParams, options?: RequestOptions | undefined): Promise<Result<InvoicePreferenceUpdated>>",
+        "returns": {
+          "type": "Result<InvoicePreferenceUpdated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoicePreferences.update(params: InvoicePreferenceUpdateParams, options?: RequestOptions | undefined): Promise<Result<InvoicePreferenceUpdated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `InvoicePreferenceUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoicePreferenceUpdated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoice-preferences.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/invoicePreferences.assessLateFees",
+      "kind": "sdk-method",
+      "title": "Assess late fees",
+      "summary": "Assess late fees with invoicePreferences.assessLateFees in the 876 Billing SDK.",
+      "fields": {
+        "resource": "invoicePreferences",
+        "qualifiedName": "invoicePreferences.assessLateFees",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "invoicePreferences.assessLateFees(options?: RequestOptions | undefined): Promise<Result<LateFeeRun>>",
+        "returns": {
+          "type": "Result<LateFeeRun>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ninvoicePreferences.assessLateFees(options?: RequestOptions | undefined): Promise<Result<LateFeeRun>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<LateFeeRun>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/invoice-preferences.ts",
+          "symbol": "assessLateFees"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

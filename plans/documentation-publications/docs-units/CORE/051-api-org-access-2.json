@@ -1,0 +1,294 @@
+{
+  "batchId": "docs-core-api-org-access-2",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/POST /organizations/:org_id/roles",
+      "kind": "endpoint",
+      "title": "Create organization role",
+      "summary": "Creates a custom role from catalog permissions.",
+      "fields": {
+        "method": "POST",
+        "path": "/organizations/:org_id/roles",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "organizationRoleCreateSchema"
+        },
+        "responses": {
+          "201": {
+            "x-schema": "organizationRoleSchema"
+          },
+          "409": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /organizations/:org_id/roles\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.write`.\n\nThe request body is validated by `organizationRoleCreateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `organizationRoleSchema` | Role created. |\n| 409 |  | Duplicate name. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-create_org_role"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/DELETE /organizations/:org_id/roles/:role_id",
+      "kind": "endpoint",
+      "title": "Delete organization role",
+      "summary": "Deletes a custom role.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/organizations/:org_id/roles/:role_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "role_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "z.object({ object: z.literal('organization_role'), id: z.string(), deleted: z.literal(true), })"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /organizations/:org_id/roles/:role_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.write`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `role_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `z.object({ object: z.literal('organization_role'), id: z.string(), deleted: z.literal(true), })` | Role deleted. |\n| 404 |  | Role not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-delete_org_role"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/:org_id/roles/:role_id",
+      "kind": "endpoint",
+      "title": "Get organization role",
+      "summary": "Returns one organization role.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/:org_id/roles/:role_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "role_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "organizationRoleSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/:org_id/roles/:role_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `role_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `organizationRoleSchema` | Role returned. |\n| 404 |  | Role not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-retrieve_org_role"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/PATCH /organizations/:org_id/roles/:role_id",
+      "kind": "endpoint",
+      "title": "Update organization role",
+      "summary": "Updates a custom role's display name, description, or permission set.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/organizations/:org_id/roles/:role_id",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [
+          {
+            "name": "org_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "role_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "x-schema": "organizationRoleUpdateSchema"
+        },
+        "responses": {
+          "200": {
+            "x-schema": "organizationRoleSchema"
+          },
+          "404": {}
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.write"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /organizations/:org_id/roles/:role_id\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.write`.\n\nThe request body is validated by `organizationRoleUpdateSchema`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `org_id` | path | `string` | Yes |  |\n| `role_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `organizationRoleSchema` | Role updated. |\n| 404 |  | Role not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-update_org_role"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/api/GET /organizations/permissions/catalog",
+      "kind": "endpoint",
+      "title": "Get org permission catalog",
+      "summary": "Returns the grouped catalog of org-level permission strings used to build and edit organization roles.",
+      "fields": {
+        "method": "GET",
+        "path": "/organizations/permissions/catalog",
+        "auth": "A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "x-schema": "permissionCatalogSchema"
+          }
+        },
+        "errors": [],
+        "permissions": [
+          "core.memberships.read"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /organizations/permissions/catalog\n```\n\nWho can call it: A scoped secret key in `X-876-API-Key`, or an OAuth access token for a user session as a Bearer token.\n\nPermissions: `core.memberships.read`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `permissionCatalogSchema` | Catalog returned. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/organizations/access.routes.ts",
+          "symbol": "org-access-get_permission_catalog"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

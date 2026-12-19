@@ -1,0 +1,64 @@
+{
+  "batchId": "docs-inv-api-email-preferences",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/email-preferences",
+      "kind": "endpoint",
+      "title": "List email preferences",
+      "summary": "List email preferences through the Invoice app's email-preferences operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/email-preferences",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/email-preferences\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-preferences`, operation `retrieve`, served by `communications`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-preferences.retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/email-preferences",
+      "kind": "endpoint",
+      "title": "Update email preferences",
+      "summary": "Update email preferences through the Invoice app's email-preferences operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/email-preferences",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/email-preferences\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `email-preferences`, operation `update`, served by `communications`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "email-preferences.update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

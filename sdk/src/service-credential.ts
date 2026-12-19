@@ -1,3 +1,4 @@
+import { projectsFetch } from './request-timeout.js'
 import { requireProjectsBaseUrl } from './base-url.js'
 import {
   isProjectsOutageStatus,
@@ -21,7 +22,8 @@ export function createProjectsServiceCredential(options: {
     secretKey: options.secretKey,
     apiUrl: baseUrl,
     validateSecretKey: (key) => key.trim().length > 0,
-    fetch: (input, init) => fetchImpl(input, { ...init, redirect: 'manual' }),
+    fetch: (input, init) =>
+      projectsFetch(fetchImpl)(input, { ...init, redirect: 'manual' }),
     tokenStore: options.tokenStore,
     unavailableError: (status) =>
       status === undefined || isProjectsOutageStatus(status)

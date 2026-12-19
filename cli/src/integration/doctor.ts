@@ -1,3 +1,4 @@
+import { projectsFetch } from '@876/projects/request-timeout'
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
@@ -470,7 +471,7 @@ export async function runDoctor(
 
   async function reachabilityCheck(name: string, baseUrl: string) {
     try {
-      const response = await fetchImpl(
+      const response = await projectsFetch(fetchImpl)(
         `${baseUrl.replace(/\/+$/, '')}/health`,
         {
           method: 'GET',

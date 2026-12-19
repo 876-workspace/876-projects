@@ -1,0 +1,301 @@
+{
+  "batchId": "docs-bill-sdk-vendors",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/vendors",
+      "kind": "sdk-resource",
+      "title": "Vendors",
+      "summary": "The vendors resource of the 876 Billing SDK, with 5 methods.",
+      "fields": {
+        "name": "vendors",
+        "package": "@876/billing",
+        "methods": [
+          "vendors.list",
+          "vendors.create",
+          "vendors.retrieve",
+          "vendors.update",
+          "vendors.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`vendors` is a resource of `@876/billing`. Call its methods on the client as `client.vendors.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `vendors.list`\n- `vendors.create`\n- `vendors.retrieve`\n- `vendors.update`\n- `vendors.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "vendors"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/vendors.list",
+      "kind": "sdk-method",
+      "title": "List vendors",
+      "summary": "List vendors with vendors.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "vendors",
+        "qualifiedName": "vendors.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "VendorListParams",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "vendors.list(params?: VendorListParams, options?: RequestOptions | undefined): Promise<Result<List<Vendor>>>",
+        "returns": {
+          "type": "Result<List<Vendor>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvendors.list(params?: VendorListParams, options?: RequestOptions | undefined): Promise<Result<List<Vendor>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `VendorListParams` | No | `{}` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<Vendor>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/vendors.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/vendors.create",
+      "kind": "sdk-method",
+      "title": "Create a vendor",
+      "summary": "Create a vendor with vendors.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "vendors",
+        "qualifiedName": "vendors.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "VendorCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "vendors.create(params: VendorCreateParams, options?: RequestOptions | undefined): Promise<Result<Vendor>>",
+        "returns": {
+          "type": "Result<Vendor>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvendors.create(params: VendorCreateParams, options?: RequestOptions | undefined): Promise<Result<Vendor>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `VendorCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Vendor>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/vendors.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/vendors.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a vendor",
+      "summary": "Retrieve a vendor with vendors.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "vendors",
+        "qualifiedName": "vendors.retrieve",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "vendors.retrieve(vendorId: string, options?: RequestOptions | undefined): Promise<Result<Vendor>>",
+        "returns": {
+          "type": "Result<Vendor>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvendors.retrieve(vendorId: string, options?: RequestOptions | undefined): Promise<Result<Vendor>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `vendorId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Vendor>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/vendors.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/vendors.update",
+      "kind": "sdk-method",
+      "title": "Update a vendor",
+      "summary": "Update a vendor with vendors.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "vendors",
+        "qualifiedName": "vendors.update",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "VendorUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "vendors.update(vendorId: string, params: VendorUpdateParams, options?: RequestOptions | undefined): Promise<Result<Vendor>>",
+        "returns": {
+          "type": "Result<Vendor>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvendors.update(vendorId: string, params: VendorUpdateParams, options?: RequestOptions | undefined): Promise<Result<Vendor>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `vendorId` | `string` | Yes |  |\n| `params` | `VendorUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<Vendor>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/vendors.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/vendors.delete",
+      "kind": "sdk-method",
+      "title": "Delete a vendor",
+      "summary": "Delete a vendor with vendors.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "vendors",
+        "qualifiedName": "vendors.delete",
+        "parameters": [
+          {
+            "name": "vendorId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "vendors.delete(vendorId: string, options?: RequestOptions | undefined): Promise<Result<VendorDeleted>>",
+        "returns": {
+          "type": "Result<VendorDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nvendors.delete(vendorId: string, options?: RequestOptions | undefined): Promise<Result<VendorDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `vendorId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<VendorDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/vendors.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

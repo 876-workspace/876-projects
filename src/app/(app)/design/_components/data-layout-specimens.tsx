@@ -27,8 +27,9 @@ import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { HatchBar } from '@/design-system/data/hatch-bar'
 import { ListRow, ListRowGroup } from '@/design-system/data/list-row'
 import { MaskedValue } from '@/design-system/data/masked-value'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
 import { SegmentedControl } from '@/design-system/data/segmented-control'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { PageTitle } from '@/design-system/layout/page'
 import { Stat } from '@/design-system/data/stat'
 import {
   Table,
@@ -53,40 +54,39 @@ export function DataLayoutSpecimens() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
         <span className="text-small text-fg-muted">
-          Resource toolbar and single Filter control
+          Page header and single Filter control
         </span>
         <div className="border-line bg-frame rounded-card border p-4">
-          <ResourceToolbar
-            variant="card"
-            title="Issues"
-            controls={
-              <ListFilterMenu
-                label="Filter"
-                activeCount={statusFilter !== 'all' ? 1 : 0}
-                onClear={
-                  statusFilter !== 'all'
-                    ? () => setStatusFilter('all')
-                    : undefined
-                }
-              >
-                <FilterField label="State">
-                  <NativeSelect
-                    aria-label="Specimen state"
-                    value={statusFilter}
-                    onChange={(event) => setStatusFilter(event.target.value)}
-                    className="w-full"
-                  >
-                    <option value="all">All</option>
-                    <option value="active">Active</option>
-                    <option value="done">Done</option>
-                  </NativeSelect>
-                </FilterField>
-              </ListFilterMenu>
-            }
-            primaryLabel="New issue"
-            onPrimaryAction={() => {}}
-            filters={
-              statusFilter !== 'all' ? (
+          <PageHeader.Root>
+            <PageHeader.Title>
+              <PageTitle>Issues</PageTitle>
+            </PageHeader.Title>
+            <PageHeader.Controls>
+              {
+                <ListFilterMenu
+                  label="Filter"
+                  activeCount={statusFilter !== 'all' ? 1 : 0}
+                  onClear={
+                    statusFilter !== 'all'
+                      ? () => setStatusFilter('all')
+                      : undefined
+                  }
+                >
+                  <FilterField label="State">
+                    <NativeSelect
+                      aria-label="Specimen state"
+                      value={statusFilter}
+                      onChange={(event) => setStatusFilter(event.target.value)}
+                      className="w-full"
+                    >
+                      <option value="all">All</option>
+                      <option value="active">Active</option>
+                      <option value="done">Done</option>
+                    </NativeSelect>
+                  </FilterField>
+                </ListFilterMenu>
+              }
+              {statusFilter !== 'all' ? (
                 <ActiveFilterChips
                   chips={[
                     {
@@ -98,9 +98,9 @@ export function DataLayoutSpecimens() {
                   ]}
                   onClearAll={() => setStatusFilter('all')}
                 />
-              ) : undefined
-            }
-          />
+              ) : null}
+            </PageHeader.Controls>
+          </PageHeader.Root>
           <Table>
             <TableHeader>
               <TableRow>

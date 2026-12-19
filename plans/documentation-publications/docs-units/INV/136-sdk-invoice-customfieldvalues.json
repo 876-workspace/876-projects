@@ -1,0 +1,185 @@
+{
+  "batchId": "docs-inv-sdk-invoice-customfieldvalues",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/customFieldValues",
+      "kind": "sdk-resource",
+      "title": "Custom field values",
+      "summary": "The customFieldValues resource of the 876 Invoice SDK, with 3 methods.",
+      "fields": {
+        "name": "customFieldValues",
+        "package": "@876/invoice",
+        "methods": [
+          "customFieldValues.list",
+          "customFieldValues.listRelated",
+          "customFieldValues.update"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`customFieldValues` is a resource of `@876/invoice`. Call its methods on the client as `client.customFieldValues.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `customFieldValues.list`\n- `customFieldValues.listRelated`\n- `customFieldValues.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "customFieldValues"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customFieldValues.list",
+      "kind": "sdk-method",
+      "title": "List custom field values",
+      "summary": "List custom field values with customFieldValues.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customFieldValues",
+        "qualifiedName": "customFieldValues.list",
+        "parameters": [
+          {
+            "name": "resource",
+            "type": "CustomFieldResource",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "recordId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customFieldValues.list(resource: CustomFieldResource, recordId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFieldValues.list(resource: CustomFieldResource, recordId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `resource` | `CustomFieldResource` | Yes |  |\n| `recordId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/custom-fields.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customFieldValues.listRelated",
+      "kind": "sdk-method",
+      "title": "List related",
+      "summary": "List related with customFieldValues.listRelated in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customFieldValues",
+        "qualifiedName": "customFieldValues.listRelated",
+        "parameters": [
+          {
+            "name": "targetResource",
+            "type": "CustomFieldLookupTarget",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "targetRecordId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customFieldValues.listRelated(targetResource: CustomFieldLookupTarget, targetRecordId: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFieldValues.listRelated(targetResource: CustomFieldLookupTarget, targetRecordId: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `targetResource` | `CustomFieldLookupTarget` | Yes |  |\n| `targetRecordId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/custom-fields.ts",
+          "symbol": "listRelated"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/customFieldValues.update",
+      "kind": "sdk-method",
+      "title": "Update a custom field value",
+      "summary": "Update a custom field value with customFieldValues.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "customFieldValues",
+        "qualifiedName": "customFieldValues.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "CustomFieldValuesUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "customFieldValues.update(params: CustomFieldValuesUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\ncustomFieldValues.update(params: CustomFieldValuesUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `CustomFieldValuesUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/custom-fields.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

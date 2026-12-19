@@ -55,6 +55,7 @@
     "./project-reads",
     "./providers",
     "./repository-identity",
+    "./request-timeout",
     "./richdoc",
     "./runtime/binding",
     "./runtime/capabilities",

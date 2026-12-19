@@ -4,7 +4,8 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 
 export const metadata = { title: 'Work item types' }
 
@@ -14,10 +15,12 @@ export default async function WorkItemTypesPage() {
   const result = await projects.workItemTypes.list(orgId)
   return (
     <div className="flex min-w-0 flex-col">
-      <ResourceToolbar
-        title="Work item types"
-        description="The kinds of work this workspace tracks."
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Work item types</PageTitle>
+          <p className="sr-only">The kinds of work this workspace tracks.</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <WorkStructureSettings
         kind="work-item-types"
         items={result.data?.data ?? []}

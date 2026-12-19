@@ -1,0 +1,1395 @@
+{
+  "batchId": "docs-bill-api-billing-18",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /payment-terms/{paymentTermId}/set-default",
+      "kind": "endpoint",
+      "title": "Set the default payment term",
+      "summary": "Makes an active payment term the workspace default, clearing the previous default atomically.",
+      "fields": {
+        "method": "POST",
+        "path": "/payment-terms/{paymentTermId}/set-default",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "paymentTermId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "payment_term"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "rule": {
+                    "type": "string",
+                    "enum": [
+                      "DUE_ON_RECEIPT",
+                      "NET_DAYS",
+                      "END_OF_MONTH",
+                      "END_OF_NEXT_MONTH"
+                    ]
+                  },
+                  "dueDays": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "isDefault": {
+                    "type": "boolean"
+                  },
+                  "isSystem": {
+                    "type": "boolean"
+                  },
+                  "isActive": {
+                    "type": "boolean"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "name",
+                  "rule",
+                  "dueDays",
+                  "isDefault",
+                  "isSystem",
+                  "isActive",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /payment-terms/{paymentTermId}/set-default\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `paymentTermId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_payment_terms_paymentTermId_set_default"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /salespeople",
+      "kind": "endpoint",
+      "title": "List salespeople",
+      "summary": "Lists salespeople newest first.",
+      "fields": {
+        "method": "GET",
+        "path": "/salespeople",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search term matched against primary numbers, names, or references in this collection."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"active\" | \"inactive\"",
+            "required": false,
+            "default": null,
+            "description": "Limits the list to assignable or archived records; omit for both."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "salesperson",
+                          "description": "Identifies this payload as a salesperson record.",
+                          "examples": [
+                            "salesperson"
+                          ]
+                        },
+                        "id": {
+                          "type": "string",
+                          "description": "Opaque identifier used to address this record in the workspace.",
+                          "examples": [
+                            "sp_01J9A4K2M8N5P7Q3R6S9"
+                          ]
+                        },
+                        "name": {
+                          "type": "string",
+                          "description": "Display label used when selecting someone for sales attribution.",
+                          "examples": [
+                            "Jordan Brown"
+                          ]
+                        },
+                        "email": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Contact address, or null if none has been recorded.",
+                          "examples": [
+                            "jordan@example.com"
+                          ]
+                        },
+                        "externalReference": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "Optional identifier from the caller’s own system, or null when unassigned.",
+                          "examples": [
+                            "REP-42"
+                          ]
+                        },
+                        "isActive": {
+                          "type": "boolean",
+                          "description": "True when eligible for new document assignments.",
+                          "examples": [
+                            true
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Unix timestamp in seconds when this record was first saved.",
+                          "examples": [
+                            1788825600
+                          ]
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Unix timestamp in seconds of the most recent record change.",
+                          "examples": [
+                            1788829200
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "name",
+                        "email",
+                        "externalReference",
+                        "isActive",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /salespeople\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search term matched against primary numbers, names, or references in this collection. |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n| `status` | query | `\"active\" \\| \"inactive\"` | No | Limits the list to assignable or archived records; omit for both. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_salespeople"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /salespeople",
+      "kind": "endpoint",
+      "title": "Create a salesperson",
+      "summary": "Create a salesperson through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/salespeople",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "email": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "email",
+                  "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "externalReference": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "salesperson",
+                    "description": "Identifies this payload as a salesperson record.",
+                    "examples": [
+                      "salesperson"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Opaque identifier used to address this record in the workspace.",
+                    "examples": [
+                      "sp_01J9A4K2M8N5P7Q3R6S9"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Display label used when selecting someone for sales attribution.",
+                    "examples": [
+                      "Jordan Brown"
+                    ]
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Contact address, or null if none has been recorded.",
+                    "examples": [
+                      "jordan@example.com"
+                    ]
+                  },
+                  "externalReference": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Optional identifier from the caller’s own system, or null when unassigned.",
+                    "examples": [
+                      "REP-42"
+                    ]
+                  },
+                  "isActive": {
+                    "type": "boolean",
+                    "description": "True when eligible for new document assignments.",
+                    "examples": [
+                      true
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Unix timestamp in seconds when this record was first saved.",
+                    "examples": [
+                      1788825600
+                    ]
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Unix timestamp in seconds of the most recent record change.",
+                    "examples": [
+                      1788829200
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "name",
+                  "email",
+                  "externalReference",
+                  "isActive",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /salespeople\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "Request body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes |  |\n| `email` | `string \\| null` | No |  |\n| `externalReference` | `string \\| null` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_salespeople"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /salespeople/{salespersonId}",
+      "kind": "endpoint",
+      "title": "Delete a salesperson",
+      "summary": "Deletes a salesperson no customer or document references.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/salespeople/{salespersonId}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "salespersonId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the requested record in the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "salesperson",
+                    "description": "Identifies the kind of record removed.",
+                    "examples": [
+                      "salesperson"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Opaque identifier of the removed record.",
+                    "examples": [
+                      "sp_01J9A4K2M8N5P7Q3R6S9"
+                    ]
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true,
+                    "description": "Always true when the unreferenced record was permanently removed.",
+                    "examples": [
+                      true
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /salespeople/{salespersonId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salespersonId` | path | `string` | Yes | Opaque identifier of the requested record in the authorized workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_salespeople_salespersonId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /salespeople/{salespersonId}",
+      "kind": "endpoint",
+      "title": "Retrieve a salesperson",
+      "summary": "Returns one salesperson regardless of active status, within the authorized Billing workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/salespeople/{salespersonId}",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission.",
+        "params": [
+          {
+            "name": "salespersonId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the requested record in the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "salesperson",
+                    "description": "Identifies this payload as a salesperson record.",
+                    "examples": [
+                      "salesperson"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Opaque identifier used to address this record in the workspace.",
+                    "examples": [
+                      "sp_01J9A4K2M8N5P7Q3R6S9"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Display label used when selecting someone for sales attribution.",
+                    "examples": [
+                      "Jordan Brown"
+                    ]
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Contact address, or null if none has been recorded.",
+                    "examples": [
+                      "jordan@example.com"
+                    ]
+                  },
+                  "externalReference": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Optional identifier from the caller’s own system, or null when unassigned.",
+                    "examples": [
+                      "REP-42"
+                    ]
+                  },
+                  "isActive": {
+                    "type": "boolean",
+                    "description": "True when eligible for new document assignments.",
+                    "examples": [
+                      true
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Unix timestamp in seconds when this record was first saved.",
+                    "examples": [
+                      1788825600
+                    ]
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Unix timestamp in seconds of the most recent record change.",
+                    "examples": [
+                      1788829200
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "name",
+                  "email",
+                  "externalReference",
+                  "isActive",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /salespeople/{salespersonId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salespersonId` | path | `string` | Yes | Opaque identifier of the requested record in the authorized workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_salespeople_salespersonId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /salespeople/{salespersonId}",
+      "kind": "endpoint",
+      "title": "Update a salesperson",
+      "summary": "Renames a salesperson, changes the email or external reference, or deactivates and reactivates it.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/salespeople/{salespersonId}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "salespersonId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the requested record in the authorized workspace."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "description": "Replacement display label. Omit to keep the current label.",
+              "examples": [
+                "Jordan Brown"
+              ],
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "email": {
+              "description": "Replacement contact address. Send null to clear it.",
+              "examples": [
+                "jordan@example.com"
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "email",
+                  "pattern": "^(?!\\.)(?!.*\\.\\.)([A-Za-z0-9_'+\\-\\.]*)[A-Za-z0-9_+-]@([A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "externalReference": {
+              "description": "Replacement identifier from the caller’s system. Send null to clear it.",
+              "examples": [
+                "REP-42"
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "isActive": {
+              "description": "Send false to archive the record or true to allow new assignments.",
+              "examples": [
+                false
+              ],
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "salesperson",
+                    "description": "Identifies this payload as a salesperson record.",
+                    "examples": [
+                      "salesperson"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Opaque identifier used to address this record in the workspace.",
+                    "examples": [
+                      "sp_01J9A4K2M8N5P7Q3R6S9"
+                    ]
+                  },
+                  "name": {
+                    "type": "string",
+                    "description": "Display label used when selecting someone for sales attribution.",
+                    "examples": [
+                      "Jordan Brown"
+                    ]
+                  },
+                  "email": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Contact address, or null if none has been recorded.",
+                    "examples": [
+                      "jordan@example.com"
+                    ]
+                  },
+                  "externalReference": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Optional identifier from the caller’s own system, or null when unassigned.",
+                    "examples": [
+                      "REP-42"
+                    ]
+                  },
+                  "isActive": {
+                    "type": "boolean",
+                    "description": "True when eligible for new document assignments.",
+                    "examples": [
+                      true
+                    ]
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Unix timestamp in seconds when this record was first saved.",
+                    "examples": [
+                      1788825600
+                    ]
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991,
+                    "description": "Unix timestamp in seconds of the most recent record change.",
+                    "examples": [
+                      1788829200
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "name",
+                  "email",
+                  "externalReference",
+                  "isActive",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /salespeople/{salespersonId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `salespersonId` | path | `string` | Yes | Opaque identifier of the requested record in the authorized workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No | Replacement display label. Omit to keep the current label. |\n| `email` | `string \\| null` | No | Replacement contact address. Send null to clear it. |\n| `externalReference` | `string \\| null` | No | Replacement identifier from the caller’s system. Send null to clear it. |\n| `isActive` | `boolean` | No | Send false to archive the record or true to allow new assignments. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_salespeople_salespersonId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /subscriptions",
+      "kind": "endpoint",
+      "title": "List subscriptions",
+      "summary": "Lists one page of commercial subscriptions in the authorized workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/subscriptions",
+        "auth": "Requires a tenant OAuth token with the `subscriptions:read` permission.",
+        "params": [
+          {
+            "name": "status",
+            "in": "query",
+            "type": "\"DRAFT\" | \"TRIALING\" | \"ACTIVE\" | \"PAUSED\" | \"CANCELED\" | \"ENDED\"",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customerId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "customViewId",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "50",
+            "description": "Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "subscription"
+                        },
+                        "id": {
+                          "type": "string",
+                          "minLength": 1
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /subscriptions\n```\n\nWho can call it: Requires a tenant OAuth token with the `subscriptions:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `status` | query | `\"DRAFT\" \\| \"TRIALING\" \\| \"ACTIVE\" \\| \"PAUSED\" \\| \"CANCELED\" \\| \"ENDED\"` | No |  |\n| `customerId` | query | `string` | No |  |\n| `customViewId` | query | `string` | No |  |\n| `limit` | query | `integer` | No | Maximum number of records returned in this page, from 1 through 100; omits cursor truncation when unset on unpaged lists. Default 50. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_subscriptions"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /subscriptions/{subscriptionId}",
+      "kind": "endpoint",
+      "title": "Retrieve a subscription",
+      "summary": "Returns one commercial subscription in the authorized workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/subscriptions/{subscriptionId}",
+        "auth": "Requires a workspace member with subscription read access.",
+        "params": [
+          {
+            "name": "subscriptionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of a commercial subscription in the workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "subscription",
+                    "description": "Type of record returned.",
+                    "examples": [
+                      "subscription"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Identifier of the commercial subscription.",
+                    "examples": [
+                      "sub_123"
+                    ]
+                  },
+                  "customerId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "description": "Identifier of the Billing customer attached to the subscription.",
+                    "examples": [
+                      "cus_123"
+                    ]
+                  },
+                  "externalReference": {
+                    "anyOf": [
+                      {
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Identifier the source application assigned to this agreement, or null when none was given.",
+                    "examples": [
+                      "contract_123"
+                    ]
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "DRAFT",
+                      "TRIALING",
+                      "ACTIVE",
+                      "PAUSED",
+                      "CANCELED",
+                      "ENDED"
+                    ],
+                    "description": "Current lifecycle stage of the subscription.",
+                    "examples": [
+                      "ACTIVE"
+                    ],
+                    "x-enum-descriptions": {
+                      "DRAFT": "Created but not yet started; nothing is billed.",
+                      "TRIALING": "In a trial period before paid billing begins.",
+                      "ACTIVE": "Running and billed on its schedule.",
+                      "PAUSED": "Temporarily stopped; billing resumes when it is resumed.",
+                      "CANCELED": "Canceled; no further periods are billed.",
+                      "ENDED": "Reached the end of its term."
+                    }
+                  },
+                  "collectionMethod": {
+                    "type": "string",
+                    "enum": [
+                      "SEND_INVOICE",
+                      "AUTO_CHARGE"
+                    ],
+                    "description": "Whether Billing sends an invoice or charges automatically.",
+                    "examples": [
+                      "SEND_INVOICE"
+                    ],
+                    "x-enum-descriptions": {
+                      "SEND_INVOICE": "Billing issues an invoice for the customer to pay.",
+                      "AUTO_CHARGE": "Billing charges the saved payment method automatically."
+                    }
+                  },
+                  "startAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Subscription start time in Unix seconds, if scheduled or started.",
+                    "examples": [
+                      1788825600
+                    ]
+                  },
+                  "currentPeriodEnd": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "End of the current billing period in Unix seconds, if established.",
+                    "examples": [
+                      1791417600
+                    ]
+                  },
+                  "nextBillingAt": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Next scheduled billing time in Unix seconds, if any.",
+                    "examples": [
+                      1791417600
+                    ]
+                  },
+                  "cancelAtPeriodEnd": {
+                    "type": "boolean",
+                    "description": "Whether cancellation is scheduled at the end of the current period.",
+                    "examples": [
+                      false
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "customerId",
+                  "externalReference",
+                  "status",
+                  "collectionMethod",
+                  "startAt",
+                  "currentPeriodEnd",
+                  "nextBillingAt",
+                  "cancelAtPeriodEnd"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "404": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /subscriptions/{subscriptionId}\n```\n\nWho can call it: Requires a workspace member with subscription read access."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `subscriptionId` | path | `string` | Yes | Opaque identifier of a commercial subscription in the workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Subscription details. |\n| 404 | `ErrorEnvelope` | Subscription not found. |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_subscriptions_subscriptionId"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

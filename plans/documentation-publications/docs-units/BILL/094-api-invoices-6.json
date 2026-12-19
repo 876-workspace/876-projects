@@ -1,0 +1,582 @@
+{
+  "batchId": "docs-bill-api-invoices-6",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /invoices/{invoiceId}",
+      "kind": "endpoint",
+      "title": "Retrieve an invoice",
+      "summary": "Returns the complete customer invoice detail including line items, per-line tax breakdowns, customer profile, custom fields, and applied payments or credit…",
+      "fields": {
+        "method": "GET",
+        "path": "/invoices/{invoiceId}",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission and the `invoices` module enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice within the workspace."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceDetail"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /invoices/{invoiceId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice within the workspace. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_invoices_invoiceId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /invoices/{invoiceId}",
+      "kind": "endpoint",
+      "title": "Update an invoice",
+      "summary": "Updates editable metadata, dates, custom fields, or line items on a draft invoice (or an unsettled sent invoice when workspace preferences allow sent edits).",
+      "fields": {
+        "method": "PATCH",
+        "path": "/invoices/{invoiceId}",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice within the workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoiceUpdateBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "409": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /invoices/{invoiceId}\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice within the workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customFields` | `object` | No | Optional replacement map of workspace custom field keys to values. |\n| `number` | `string` | No | Updated draft invoice number when manual document numbering is enabled. |\n| `billingProjectId` | `string \\| null` | No | Updated billing project identifier, or null to unlink from a project. |\n| `issueAt` | `integer \\| null` | No | Updated Unix epoch issue timestamp in seconds, or null to clear on a draft. |\n| `exchangeRateOverride` | `string \\| null` | No | Updated positive decimal exchange rate override, or null to revert to automatic lookup. |\n| `dueAt` | `integer \\| null` | No | Updated Unix epoch due timestamp in seconds, or null to clear. |\n| `notes` | `string \\| null` | No | Updated customer-facing notes, or null to clear. |\n| `terms` | `string \\| null` | No | Updated payment terms text, or null to clear. |\n| `orderNumber` | `string \\| null` | No | Updated customer purchase order reference, or null to clear. |\n| `referenceNumber` | `string \\| null` | No | Updated external reference code, or null to clear. |\n| `subject` | `string \\| null` | No | Updated invoice summary headline, or null to clear. |\n| `lines` | `InvoiceLineUpdateInput[]` | No | Optional complete list of 1 through 100 draft invoice lines. Omitting an existing line releases any recorded work it bills. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 409 | `ErrorEnvelope` | Client Error |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_patch_invoices_invoiceId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/{invoiceId}/apply-credits",
+      "kind": "endpoint",
+      "title": "Apply available customer credits to an open invoice",
+      "summary": "Applies all available open customer credits in the same currency to reduce the invoice balance due, transitioning the invoice to PARTIALLY_PAID or PAID.",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/{invoiceId}/apply-credits",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/{invoiceId}/apply-credits\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Customer credits applied |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_invoices_invoiceId_apply_credits"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/{invoiceId}/clone",
+      "kind": "endpoint",
+      "title": "Clone an invoice",
+      "summary": "Duplicates an existing invoice’s customer, currency, terms, notes, and line items into a new DRAFT invoice with a fresh sequential number.",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/{invoiceId}/clone",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice within the workspace."
+          }
+        ],
+        "requestBody": {
+          "default": {},
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/{invoiceId}/clone\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice within the workspace. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Invoice cloned |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_invoices_invoiceId_clone"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /invoices/{invoiceId}/expense-lines",
+      "kind": "endpoint",
+      "title": "Detach billable expense lines from a draft invoice",
+      "summary": "Removes expense-linked lines from a draft invoice and releases those expense lines back to unbilled status, returning the updated invoice and detached count.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/invoices/{invoiceId}/expense-lines",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices`, `expenses` modules enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice within the workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ExpenseBillingDetachBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceExpenseLinesDetached"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /invoices/{invoiceId}/expense-lines\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices`, `expenses` modules enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice within the workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `expenseLineIds` | `string[]` | Yes | List of 1 through 100 expense line identifiers to detach from the draft invoice and return to unbilled status. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_delete_invoices_invoiceId_expense_lines"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/{invoiceId}/expense-lines",
+      "kind": "endpoint",
+      "title": "Attach billable expense lines to a draft invoice",
+      "summary": "Atomically attaches 1 through 100 unbilled billable expense lines matching the invoice customer and currency onto a draft invoice and returns the updated…",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/{invoiceId}/expense-lines",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices`, `expenses` modules enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice within the workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/ExpenseBillingAttachBody"
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceExpenseLinesAttached"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/{invoiceId}/expense-lines\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices`, `expenses` modules enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice within the workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `lines` | `ExpenseBillingLineSelection[]` | Yes | Non-empty list of 1 through 100 unbilled expense lines to attach atomically to the draft invoice. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 422 | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_invoices_invoiceId_expense_lines"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/{invoiceId}/finalize",
+      "kind": "endpoint",
+      "title": "Finalize an invoice",
+      "summary": "Locks a draft invoice, freezes customer and address snapshots, posts accounts receivable ledger and journal entries, and optionally auto-applies available…",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/{invoiceId}/finalize",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice within the workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/InvoiceFinalizeBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceCreated"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/{invoiceId}/finalize\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices` module enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice within the workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `paymentTermId` | `string \\| null` | No | Optional payment term identifier applied when computing dueAt at finalization. |\n| `salespersonId` | `string \\| null` | No | Optional salesperson identifier locked onto the invoice at finalization. |\n| `autoApplyCredits` | `boolean` | No | When true, automatically applies available customer credits in the same currency immediately upon finalization. Defaults to the workspace auto-apply-credits preference when omitted. |\n| `creditOverride` | `object` | No | Issues despite a credit hold or a blocking credit limit. Needs a signed-in member with `invoices:approve`. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | invoice created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_invoices_invoiceId_finalize"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /invoices/{invoiceId}/make-recurring",
+      "kind": "endpoint",
+      "title": "Create a Recurring Invoice from an invoice",
+      "summary": "Creates a recurring invoice schedule profile from an existing invoice’s customer, currency, lines, notes, and discount using the supplied schedule cadence.",
+      "fields": {
+        "method": "POST",
+        "path": "/invoices/{invoiceId}/make-recurring",
+        "auth": "Requires a tenant OAuth token with the `sales:write` permission and the `invoices`, `recurring-invoices` modules enabled.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the target customer invoice within the workspace."
+          }
+        ],
+        "requestBody": {
+          "$ref": "#/components/schemas/RecurringInvoiceFromInvoiceBody"
+        },
+        "responses": {
+          "201": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/RecurringInvoice"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /invoices/{invoiceId}/make-recurring\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:write` permission and the `invoices`, `recurring-invoices` modules enabled."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the target customer invoice within the workspace. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `profileName` | `string` | Yes | Workspace display label identifying this recurring billing schedule (1 through 200 characters). |\n| `frequency` | `RecurringInvoiceFrequency` | Yes | Billing cadence specifying the interval unit and count between generated invoices. |\n| `startAt` | `integer` | Yes | Unix epoch timestamp in seconds for the first scheduled invoice generation date. |\n| `endAt` | `integer \\| null` | No | Optional Unix epoch timestamp in seconds after which no further invoices generate, or null for indefinite billing; must not precede startAt. |\n| `maxCycles` | `integer \\| null` | No | Optional maximum count of invoices to generate before automatically expiring, or null for unlimited cycles. |\n| `generationMode` | `\"draft\" \\| \"finalize\" \\| \"finalize-and-send\"` | Yes | Automation level applied whenever the schedule generates a cycle invoice: - `draft`: Creates each generated invoice in DRAFT status for manual review. - `finalize`: Automatically finalizes each generated invoice into OPEN status. - `finalize-and-send`: Finalizes each generated invoice and queues customer email delivery automatically. |\n| `autoApplyCredits` | `boolean` | No | When true, automatically applies available customer credits in the same currency whenever a cycle invoice finalizes. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 201 | `object` | Recurring Invoice created |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_invoices_invoiceId_make_recurring"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

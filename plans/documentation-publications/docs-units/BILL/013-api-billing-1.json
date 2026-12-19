@@ -1,0 +1,1567 @@
+{
+  "batchId": "docs-bill-api-billing-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /activity",
+      "kind": "endpoint",
+      "title": "List Billing activity",
+      "summary": "Lists immutable activity events in the active Billing workspace.",
+      "fields": {
+        "method": "GET",
+        "path": "/activity",
+        "auth": "Requires a tenant OAuth token with the `sales:read` permission (or an internal platform service credential).",
+        "params": [
+          {
+            "name": "resource_type",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Kind of the individual resource to read, paired with resource_id. Required for member reads."
+          },
+          {
+            "name": "resource_id",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Opaque ID of the resource to read within the authorized Billing workspace."
+          },
+          {
+            "name": "actor_user_id",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Filters on a Core user who acted. Available to platform operators and authorized service callers, not workspace members."
+          },
+          {
+            "name": "related_type",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Type of a record whose events to return, whether the event is about it, its child or a record it relates to. Requires related_id."
+          },
+          {
+            "name": "related_id",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Identifier of the record named by related_type."
+          },
+          {
+            "name": "role",
+            "in": "query",
+            "type": "\"subject\" | \"parent\" | \"customer\" | \"document\" | \"payment\" | \"subscription\" | \"plan\" | \"price\" | \"organization\" | \"member\" | \"application\" | \"related\"",
+            "required": false,
+            "default": null,
+            "description": "Only events in which the related record has this role, such as subject, parent or customer."
+          },
+          {
+            "name": "category",
+            "in": "query",
+            "type": "\"lifecycle\" | \"details\" | \"sales\" | \"invoicing\" | \"payments\" | \"credit\" | \"catalog\" | \"stock\" | \"communication\" | \"approvals\" | \"settings\" | \"membership\" | \"access\" | \"security\" | \"organization\" | \"applications\" | \"subscriptions\" | \"plans\" | \"entitlements\" | \"storage\" | \"provisioning\" | \"integrations\" | \"requests\" | \"data\"[]",
+            "required": false,
+            "default": null,
+            "description": "One or more event categories, repeated or comma-separated, such as invoicing,payments."
+          },
+          {
+            "name": "audience",
+            "in": "query",
+            "type": "\"tenant\" | \"operator\" | \"security\"[]",
+            "required": false,
+            "default": null,
+            "description": "Who may read the events. This endpoint returns tenant events only; operator and security return no events."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "25",
+            "description": "Maximum number of events per cursor page, from 1 through 100. Defaults to 25."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Activity event ID after which the next page begins."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/ActivityEvent"
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "number"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /activity\n```\n\nWho can call it: Requires a tenant OAuth token with the `sales:read` permission (or an internal platform service credential)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `resource_type` | query | `string` | No | Kind of the individual resource to read, paired with resource_id. Required for member reads. |\n| `resource_id` | query | `string` | No | Opaque ID of the resource to read within the authorized Billing workspace. |\n| `actor_user_id` | query | `string` | No | Filters on a Core user who acted. Available to platform operators and authorized service callers, not workspace members. |\n| `related_type` | query | `string` | No | Type of a record whose events to return, whether the event is about it, its child or a record it relates to. Requires related_id. |\n| `related_id` | query | `string` | No | Identifier of the record named by related_type. |\n| `role` | query | `\"subject\" \\| \"parent\" \\| \"customer\" \\| \"document\" \\| \"payment\" \\| \"subscription\" \\| \"plan\" \\| \"price\" \\| \"organization\" \\| \"member\" \\| \"application\" \\| \"related\"` | No | Only events in which the related record has this role, such as subject, parent or customer. |\n| `category` | query | `\"lifecycle\" \\| \"details\" \\| \"sales\" \\| \"invoicing\" \\| \"payments\" \\| \"credit\" \\| \"catalog\" \\| \"stock\" \\| \"communication\" \\| \"approvals\" \\| \"settings\" \\| \"membership\" \\| \"access\" \\| \"security\" \\| \"organization\" \\| \"applications\" \\| \"subscriptions\" \\| \"plans\" \\| \"entitlements\" \\| \"storage\" \\| \"provisioning\" \\| \"integrations\" \\| \"requests\" \\| \"data\"[]` | No | One or more event categories, repeated or comma-separated, such as invoicing,payments. |\n| `audience` | query | `\"tenant\" \\| \"operator\" \\| \"security\"[]` | No | Who may read the events. This endpoint returns tenant events only; operator and security return no events. |\n| `limit` | query | `integer` | No | Maximum number of events per cursor page, from 1 through 100. Defaults to 25. Default 25. |\n| `cursor` | query | `string` | No | Activity event ID after which the next page begins. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Activity list |\n| 4XX | `ErrorEnvelope` | Client error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_activity"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/finance-connections/ensure",
+      "kind": "endpoint",
+      "title": "Ensure a finance connection for an organization",
+      "summary": "Idempotently provisions a finance connection for an authorized organization.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/finance-connections/ensure",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "tenantId": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ACTIVE",
+                      "SUSPENDED",
+                      "REVOKED"
+                    ]
+                  },
+                  "lifecycleVersion": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "applied": {
+                    "type": "boolean"
+                  },
+                  "duplicate": {
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "id",
+                  "tenantId",
+                  "status",
+                  "lifecycleVersion",
+                  "applied",
+                  "duplicate"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/finance-connections/ensure\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_post_admin_finance_connections_ensure"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /admin/organizations/{organizationId}/modules",
+      "kind": "endpoint",
+      "title": "Inspect organization module toggles",
+      "summary": "Inspect organization module toggles through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/admin/organizations/{organizationId}/modules",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "module_state"
+                        },
+                        "key": {
+                          "type": "string",
+                          "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                        },
+                        "enabled": {
+                          "type": "boolean"
+                        },
+                        "isOverride": {
+                          "type": "boolean"
+                        },
+                        "updatedAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "key",
+                        "enabled",
+                        "isOverride",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /admin/organizations/{organizationId}/modules\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Module toggles |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_admin_organizations_organizationId_modules"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /admin/organizations/{organizationId}/modules/defaults",
+      "kind": "endpoint",
+      "title": "Apply missing organization module defaults",
+      "summary": "Apply missing organization module defaults through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/admin/organizations/{organizationId}/modules/defaults",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "runId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 160
+            },
+            "applyMissing": {
+              "type": "boolean"
+            },
+            "records": {
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "resourceType": {
+                    "type": "string",
+                    "enum": [
+                      "payment_term",
+                      "payment_mode",
+                      "invoice_preference",
+                      "tax_code",
+                      "tax_authority",
+                      "tax_rate",
+                      "expense_category",
+                      "document_preference",
+                      "item_unit",
+                      "item_category",
+                      "number_series",
+                      "reminder_rule",
+                      "email_template"
+                    ]
+                  },
+                  "key": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
+                  },
+                  "position": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "fields": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "anyOf": [
+                        {
+                          "type": "string"
+                        },
+                        {
+                          "type": "number"
+                        },
+                        {
+                          "type": "boolean"
+                        }
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "resourceType",
+                  "key",
+                  "position",
+                  "fields"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "modules": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+              },
+              "additionalProperties": {
+                "type": "boolean"
+              }
+            },
+            "preferences": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+              },
+              "additionalProperties": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "pattern": "^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$"
+                },
+                "additionalProperties": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "required": [
+            "runId",
+            "applyMissing"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "applied": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "skipped": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "unresolvedReferences": {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  "records": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string"
+                    },
+                    "additionalProperties": {
+                      "type": "object",
+                      "properties": {
+                        "applied": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "skipped": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "existing",
+                                  "removed"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "applied",
+                        "skipped"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "applied",
+                  "skipped"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /admin/organizations/{organizationId}/modules/defaults\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `runId` | `string` | Yes |  |\n| `applyMissing` | `boolean` | Yes |  |\n| `records` | `object[]` | No |  |\n| `modules` | `object` | No |  |\n| `preferences` | `object` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Applied and skipped module defaults and records |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_admin_organizations_organizationId_modules_defaults"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /admin/organizations/{organizationId}/provisioning-records",
+      "kind": "endpoint",
+      "title": "List the record keys provisioning has applied or seen removed",
+      "summary": "List the record keys provisioning has applied or seen removed through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/admin/organizations/{organizationId}/provisioning-records",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "provisioned_record"
+                        },
+                        "resourceType": {
+                          "type": "string",
+                          "description": "Provisioning resource type, such as `item_unit`."
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "Stable key the published record was given."
+                        },
+                        "state": {
+                          "type": "string",
+                          "enum": [
+                            "ACTIVE",
+                            "REMOVED"
+                          ],
+                          "description": "`REMOVED` keys are never created again."
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "resourceType",
+                        "key",
+                        "state"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "const": false
+                  },
+                  "url": {
+                    "type": "string"
+                  },
+                  "total_count": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /admin/organizations/{organizationId}/provisioning-records\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Provisioned record keys |\n| 4XX | `ErrorEnvelope` | Client Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_admin_organizations_organizationId_provisioning_records"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /admin/stats/apps",
+      "kind": "endpoint",
+      "title": "List connected app billing statistics",
+      "summary": "Returns aggregate Billing usage statistics grouped by connected source application.",
+      "fields": {
+        "method": "GET",
+        "path": "/admin/stats/apps",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "app_billing_stats"
+                        },
+                        "sourceAppId": {
+                          "type": "string"
+                        },
+                        "activeSubscriptions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "trialingSubscriptions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "canceledSubscriptions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "customerCount": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "monthlyRecurringRevenue": {
+                          "type": "string"
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "invoicedTotal": {
+                          "type": "string"
+                        },
+                        "paidTotal": {
+                          "type": "string"
+                        },
+                        "outstandingTotal": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "sourceAppId",
+                        "activeSubscriptions",
+                        "trialingSubscriptions",
+                        "canceledSubscriptions",
+                        "customerCount",
+                        "monthlyRecurringRevenue",
+                        "currency",
+                        "invoicedTotal",
+                        "paidTotal",
+                        "outstandingTotal"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "data"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /admin/stats/apps\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_admin_stats_apps"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /admin/stats/apps/{sourceAppId}",
+      "kind": "endpoint",
+      "title": "Retrieve billing statistics for one connected app",
+      "summary": "Returns detailed Billing usage statistics for a single connected source application.",
+      "fields": {
+        "method": "GET",
+        "path": "/admin/stats/apps/{sourceAppId}",
+        "auth": "Requires an internal platform operator credential (`x-internal-key`).",
+        "params": [
+          {
+            "name": "sourceAppId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "app_billing_stats"
+                  },
+                  "sourceAppId": {
+                    "type": "string"
+                  },
+                  "activeSubscriptions": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "trialingSubscriptions": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "canceledSubscriptions": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "customerCount": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "monthlyRecurringRevenue": {
+                    "type": "string"
+                  },
+                  "currency": {
+                    "type": "string"
+                  },
+                  "invoicedTotal": {
+                    "type": "string"
+                  },
+                  "paidTotal": {
+                    "type": "string"
+                  },
+                  "outstandingTotal": {
+                    "type": "string"
+                  },
+                  "plans": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "plan_billing_stats"
+                        },
+                        "planId": {
+                          "type": "string"
+                        },
+                        "code": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "entitlementReferenceId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "activeSubscriptions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "trialingSubscriptions": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "monthlyRecurringRevenue": {
+                          "type": "string"
+                        },
+                        "subscribers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "object": {
+                                "type": "string",
+                                "const": "plan_subscriber"
+                              },
+                              "subscriptionId": {
+                                "type": "string"
+                              },
+                              "externalReference": {
+                                "anyOf": [
+                                  {
+                                    "type": "string"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "customerId": {
+                                "type": "string"
+                              },
+                              "customerName": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "startAt": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "currentPeriodEnd": {
+                                "anyOf": [
+                                  {
+                                    "type": "integer",
+                                    "minimum": -9007199254740991,
+                                    "maximum": 9007199254740991
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "monthlyRecurringRevenue": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "amount": {
+                                        "type": "string",
+                                        "pattern": "^-?\\d+$"
+                                      },
+                                      "currency": {
+                                        "type": "string",
+                                        "pattern": "^[A-Z]{3}$"
+                                      }
+                                    },
+                                    "required": [
+                                      "amount",
+                                      "currency"
+                                    ],
+                                    "additionalProperties": false
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "object",
+                              "subscriptionId",
+                              "externalReference",
+                              "customerId",
+                              "customerName",
+                              "status",
+                              "startAt",
+                              "currentPeriodEnd",
+                              "monthlyRecurringRevenue"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "planId",
+                        "code",
+                        "name",
+                        "entitlementReferenceId",
+                        "activeSubscriptions",
+                        "trialingSubscriptions",
+                        "monthlyRecurringRevenue",
+                        "subscribers"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "object",
+                  "sourceAppId",
+                  "activeSubscriptions",
+                  "trialingSubscriptions",
+                  "canceledSubscriptions",
+                  "customerCount",
+                  "monthlyRecurringRevenue",
+                  "currency",
+                  "invoicedTotal",
+                  "paidTotal",
+                  "outstandingTotal",
+                  "plans"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /admin/stats/apps/{sourceAppId}\n```\n\nWho can call it: Requires an internal platform operator credential (`x-internal-key`)."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `sourceAppId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_admin_stats_apps_sourceAppId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /banking/accounts",
+      "kind": "endpoint",
+      "title": "List bank accounts",
+      "summary": "List bank accounts through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/banking/accounts",
+        "auth": "Requires a tenant OAuth token with the `banking:read` permission.",
+        "params": [
+          {
+            "name": "q",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Optional case-insensitive search matched against the account name, institution, account holder, or the last four digits of the account number."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": "100",
+            "description": "Maximum number of money accounts returned in this page (1 to 100, default 100)."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor."
+          },
+          {
+            "name": "beforeCursor",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list",
+                    "description": "Discriminator marking this payload as a paginated collection; never changes.",
+                    "examples": [
+                      "list"
+                    ]
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "bank_account"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "accountType": {
+                          "type": "string",
+                          "enum": [
+                            "CHECKING",
+                            "SAVINGS",
+                            "CREDIT_CARD",
+                            "CASH",
+                            "PAYPAL",
+                            "UNDEPOSITED_FUNDS",
+                            "PETTY_CASH"
+                          ]
+                        },
+                        "currency": {
+                          "type": "string"
+                        },
+                        "description": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "directoryBankId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "directoryBranchId": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "institutionName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "accountHolderName": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "accountNumberLast4": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "openingBalance": {
+                          "type": "string"
+                        },
+                        "openingBalanceAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "isActive": {
+                          "type": "boolean"
+                        },
+                        "isSystem": {
+                          "type": "boolean"
+                        },
+                        "balance": {
+                          "type": "string"
+                        },
+                        "booksBalance": {
+                          "type": "string"
+                        },
+                        "bankBalance": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "bankBalanceAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "lastStatementBalance": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "lastStatementAt": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "name",
+                        "accountType",
+                        "currency",
+                        "description",
+                        "directoryBankId",
+                        "directoryBranchId",
+                        "institutionName",
+                        "accountHolderName",
+                        "accountNumberLast4",
+                        "openingBalance",
+                        "openingBalanceAt",
+                        "isActive",
+                        "isSystem",
+                        "balance",
+                        "booksBalance",
+                        "bankBalance",
+                        "bankBalanceAt",
+                        "lastStatementBalance",
+                        "lastStatementAt",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "description": "Ordered page of matching records returned for the active query and cursor.",
+                    "examples": [
+                      []
+                    ]
+                  },
+                  "has_more": {
+                    "type": "boolean",
+                    "description": "True when additional records exist past the current page cursor.",
+                    "examples": [
+                      false
+                    ]
+                  },
+                  "url": {
+                    "type": "string",
+                    "description": "Canonical API path from which this collection page was requested.",
+                    "examples": [
+                      "/api/v1/customers"
+                    ]
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Total matching record count across all pages, or null when uncounted for cursor pagination.",
+                    "examples": [
+                      null
+                    ]
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "url",
+                  "total_count"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "4XX": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /banking/accounts\n```\n\nWho can call it: Requires a tenant OAuth token with the `banking:read` permission."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `q` | query | `string` | No | Optional case-insensitive search matched against the account name, institution, account holder, or the last four digits of the account number. |\n| `limit` | query | `integer` | No | Maximum number of money accounts returned in this page (1 to 100, default 100). Default 100. |\n| `cursor` | query | `string` | No | Forward keyset pagination cursor returning records after the specified identifier; cannot be combined with beforeCursor. |\n| `beforeCursor` | query | `string` | No | Backward keyset pagination cursor returning records before the specified identifier; cannot be combined with cursor. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Successful Response |\n| 4XX | `ErrorEnvelope` | Validation Error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing-billing_get_banking_accounts"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

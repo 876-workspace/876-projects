@@ -1,0 +1,374 @@
+{
+  "batchId": "docs-proj-errors-projects-47",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/portal-forbidden",
+      "kind": "error",
+      "title": "Portal forbidden",
+      "summary": "This shared project does not include that section.",
+      "fields": {
+        "code": "projects/portal-forbidden",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /portal/organizations/:organizationId/projects/:projectId/attachments",
+          "GET /portal/organizations/:organizationId/projects/:projectId/discussions",
+          "GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId",
+          "POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts",
+          "GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments",
+          "POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments",
+          "GET /portal/organizations/:organizationId/projects/:projectId/invoices",
+          "GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments",
+          "POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments",
+          "GET /portal/organizations/:organizationId/projects/:projectId/time-by-goal",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/attachments",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+          "POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments",
+          "GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal"
+        ],
+        "status": 403,
+        "meaning": "This shared project does not include that section.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/attachments.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/discussions.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/invoices.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by GET /portal/organizations/:organizationId/projects/:projectId/time-by-goal.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/attachments.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments.",
+          "Returned by GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/portal-forbidden` · HTTP 403\n\nThis shared project does not include that section."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /portal/organizations/:organizationId/projects/:projectId/attachments`\n- `GET /portal/organizations/:organizationId/projects/:projectId/discussions`\n- `GET /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId`\n- `POST /portal/organizations/:organizationId/projects/:projectId/discussions/:discussionId/posts`\n- `GET /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments`\n- `POST /portal/organizations/:organizationId/projects/:projectId/goals/:goalId/comments`\n- `GET /portal/organizations/:organizationId/projects/:projectId/invoices`\n- `GET /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments`\n- `POST /portal/organizations/:organizationId/projects/:projectId/issues/:issueRef/comments`\n- `GET /portal/organizations/:organizationId/projects/:projectId/time-by-goal`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/attachments`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/discussions/:discussionId/posts`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/goals/:goalId/comments`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/invoices`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments`\n- `POST /portal/organizations/:organizationId/x/client-portal/projects/:projectId/issues/:issueRef/comments`\n- `GET /portal/organizations/:organizationId/x/client-portal/projects/:projectId/time-by-goal`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/portal-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/preference-forbidden",
+      "kind": "error",
+      "title": "Preference forbidden",
+      "summary": "You cannot change this setting at this scope. Personal settings belong to their user; other scopes need the settings.edit permission.",
+      "fields": {
+        "code": "projects/preference-forbidden",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "GET /v1/organizations/:organizationId/preferences",
+          "DELETE /v1/organizations/:organizationId/preferences/:key",
+          "GET /v1/organizations/:organizationId/preferences/:key",
+          "PUT /v1/organizations/:organizationId/preferences/:key"
+        ],
+        "status": 403,
+        "meaning": "You cannot change this setting at this scope. Personal settings belong to their user; other scopes need the settings.edit permission.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by GET /v1/organizations/:organizationId/preferences.",
+          "Returned by DELETE /v1/organizations/:organizationId/preferences/:key.",
+          "Returned by GET /v1/organizations/:organizationId/preferences/:key.",
+          "Returned by PUT /v1/organizations/:organizationId/preferences/:key."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/preference-forbidden` · HTTP 403\n\nYou cannot change this setting at this scope. Personal settings belong to their user; other scopes need the settings.edit permission."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `GET /v1/organizations/:organizationId/preferences`\n- `DELETE /v1/organizations/:organizationId/preferences/:key`\n- `GET /v1/organizations/:organizationId/preferences/:key`\n- `PUT /v1/organizations/:organizationId/preferences/:key`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/preference-forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/preference-locked",
+      "kind": "error",
+      "title": "Preference locked",
+      "summary": "This setting is locked by the {lockedBy} and cannot be changed at a narrower scope.",
+      "fields": {
+        "code": "projects/preference-locked",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/preferences/:key",
+          "PUT /v1/organizations/:organizationId/preferences/:key"
+        ],
+        "status": 409,
+        "meaning": "This setting is locked by the {lockedBy} and cannot be changed at a narrower scope.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/preferences/:key.",
+          "Returned by PUT /v1/organizations/:organizationId/preferences/:key."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/preference-locked` · HTTP 409\n\nThis setting is locked by the {lockedBy} and cannot be changed at a narrower scope."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/preferences/:key`\n- `PUT /v1/organizations/:organizationId/preferences/:key`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/preference-locked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/preference-profile-unknown",
+      "kind": "error",
+      "title": "Preference profile unknown",
+      "summary": "Settings profile {profile} does not exist.",
+      "fields": {
+        "code": "projects/preference-profile-unknown",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Settings profile {profile} does not exist.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/preference-profile-unknown` · HTTP 404\n\nSettings profile {profile} does not exist."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/preference-profile-unknown"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/preference-revision-conflict",
+      "kind": "error",
+      "title": "Preference revision conflict",
+      "summary": "This setting changed since you read it (now revision {revision}). Read it again and reapply your change.",
+      "fields": {
+        "code": "projects/preference-revision-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/preferences/:key",
+          "PUT /v1/organizations/:organizationId/preferences/:key"
+        ],
+        "status": 409,
+        "meaning": "This setting changed since you read it (now revision {revision}). Read it again and reapply your change.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/preferences/:key.",
+          "Returned by PUT /v1/organizations/:organizationId/preferences/:key."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/preference-revision-conflict` · HTTP 409\n\nThis setting changed since you read it (now revision {revision}). Read it again and reapply your change."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/preferences/:key`\n- `PUT /v1/organizations/:organizationId/preferences/:key`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/preference-revision-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/preference-scope-invalid",
+      "kind": "error",
+      "title": "Preference scope invalid",
+      "summary": "This preference cannot be set at the requested scope.",
+      "fields": {
+        "code": "projects/preference-scope-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "PUT /v1/organizations/:organizationId/preferences/:key"
+        ],
+        "status": 422,
+        "meaning": "This preference cannot be set at the requested scope.",
+        "retryable": false,
+        "causes": [
+          "Returned by PUT /v1/organizations/:organizationId/preferences/:key."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/preference-scope-invalid` · HTTP 422\n\nThis preference cannot be set at the requested scope."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PUT /v1/organizations/:organizationId/preferences/:key`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/preference-scope-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/preference-unknown",
+      "kind": "error",
+      "title": "Preference unknown",
+      "summary": "Preference key is not defined.",
+      "fields": {
+        "code": "projects/preference-unknown",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/integration/work-items",
+          "GET /v1/organizations/:organizationId/preferences",
+          "DELETE /v1/organizations/:organizationId/preferences/:key",
+          "GET /v1/organizations/:organizationId/preferences/:key",
+          "PUT /v1/organizations/:organizationId/preferences/:key"
+        ],
+        "status": 404,
+        "meaning": "Preference key is not defined.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by GET /v1/organizations/:organizationId/preferences.",
+          "Returned by DELETE /v1/organizations/:organizationId/preferences/:key.",
+          "Returned by GET /v1/organizations/:organizationId/preferences/:key.",
+          "Returned by PUT /v1/organizations/:organizationId/preferences/:key."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/preference-unknown` · HTTP 404\n\nPreference key is not defined."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/integration/work-items`\n- `GET /v1/organizations/:organizationId/preferences`\n- `DELETE /v1/organizations/:organizationId/preferences/:key`\n- `GET /v1/organizations/:organizationId/preferences/:key`\n- `PUT /v1/organizations/:organizationId/preferences/:key`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/preference-unknown"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/preference-value-invalid",
+      "kind": "error",
+      "title": "Preference value invalid",
+      "summary": "Preference value does not match the definition schema.",
+      "fields": {
+        "code": "projects/preference-value-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "PUT /v1/organizations/:organizationId/preferences/:key"
+        ],
+        "status": 422,
+        "meaning": "Preference value does not match the definition schema.",
+        "retryable": false,
+        "causes": [
+          "Returned by PUT /v1/organizations/:organizationId/preferences/:key."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/preference-value-invalid` · HTTP 422\n\nPreference value does not match the definition schema."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PUT /v1/organizations/:organizationId/preferences/:key`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/preference-value-invalid"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

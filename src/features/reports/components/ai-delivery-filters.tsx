@@ -10,7 +10,8 @@ import {
   type ActiveFilterChip,
 } from '@/components/patterns/list-filter-menu'
 import { Callout } from '@/design-system/data/callout'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import { Button } from '@/design-system/primitives/button'
 
@@ -35,16 +36,20 @@ export async function AiDeliveryFilters({
   if (result.error)
     return (
       <>
-        <ResourceToolbar
-          title="AI runs"
-          description="Execution, orchestration, and result analytics for the selected period."
-          controls={
+        <PageHeader.Root>
+          <PageHeader.Title>
+            <PageTitle>AI runs</PageTitle>
+            <p className="sr-only">Execution, orchestration, and result analytics for the selected period.</p>
+          </PageHeader.Title>
+          <PageHeader.Controls>
+            {
             <>
               {periodNav}
               {overviewExport}
             </>
           }
-        />
+          </PageHeader.Controls>
+        </PageHeader.Root>
         <div className="mb-4">
           <Callout
             tone="negative"
@@ -75,10 +80,13 @@ export async function AiDeliveryFilters({
     : []
 
   return (
-    <ResourceToolbar
-      title="AI runs"
-      description="Execution, orchestration, and result analytics for the selected period."
-      controls={
+    <PageHeader.Root>
+      <PageHeader.Title>
+        <PageTitle>AI runs</PageTitle>
+        <p className="sr-only">Execution, orchestration, and result analytics for the selected period.</p>
+      </PageHeader.Title>
+      <PageHeader.Controls>
+        {
         <>
           <ListFilterMenu
             label="Filter"
@@ -121,11 +129,12 @@ export async function AiDeliveryFilters({
           {overviewExport}
         </>
       }
-      filters={
+        {
         chips.length > 0 ? (
           <ActiveFilterChips chips={chips} clearHref={clearHref} />
         ) : undefined
       }
-    />
+      </PageHeader.Controls>
+    </PageHeader.Root>
   )
 }

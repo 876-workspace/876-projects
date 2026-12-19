@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import {
   DocumentDuplicateIcon,
   MoreHorizontalIcon,
@@ -58,17 +58,17 @@ export async function TemplateDetailData({
   return (
     <div className="flex flex-col gap-5">
       <DropdownMenu>
-        <DetailHero
-          responsive
-          iconDesktop="hide"
-          icon={
-            <IconTile tone="teal" variant="solid" size="xl">
-              <DocumentDuplicateIcon aria-hidden="true" />
-            </IconTile>
-          }
-          title={template.name}
-          facts={[template.key]}
-          actions={
+        <>
+          <RecordDetail.Header
+            media={
+              <IconTile tone="teal" variant="solid" size="xl">
+                <DocumentDuplicateIcon aria-hidden="true" />
+              </IconTile>
+            }
+            title={template.name}
+            meta={[template.key]}
+          />
+          <div className="flex flex-wrap items-center gap-2">
             <>
               <Link
                 href={`${FROM_TEMPLATE_PATH}?templateId=${encodeURIComponent(template.id)}&start=${formatDateInput(startDate)}`}
@@ -84,8 +84,8 @@ export async function TemplateDetailData({
                 <MoreHorizontalIcon aria-hidden="true" className="size-4" />
               </DropdownMenuTrigger>
             </>
-          }
-        />
+          </div>
+        </>
         <DropdownMenuContent align="end">
           <DropdownMenuItem render={<Link href={`${basePath}/edit`} />}>
             Edit

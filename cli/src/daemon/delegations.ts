@@ -78,7 +78,12 @@ import {
   type RunPreflightOptions,
 } from './preflight.js'
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './root-sandbox.js'
-import { clampDelegatedRoute, readDelegationAccess } from './delegation-access.js'
+import {
+  clampDelegatedRoute,
+  profileAccess,
+  readDelegationAccess,
+  unverifiedAccessMessage,
+} from './delegation-access.js'
 import {
   accountRefusal,
   clearAccountRefusal,
@@ -645,18 +650,37 @@ export async function startDelegation(
   }
   warnings.push(...resolved.warnings)
   const accessPolicy = await readDelegationAccess(projects, organizationId, runCreator ?? api.userId ?? null)
-  if (!accessPolicy.verified)
-    warnings.push('Worker preferences could not be verified; using standard access.')
+  const unverified = accessPolicy.verified ? null : accessPolicy.reason
   const permitted = resolved.candidates.flatMap((candidate) => {
-    const route = clampDelegatedRoute(candidate.route, accessPolicy.mode)
+    const mode = accessPolicy.verified
+      ? accessPolicy.mode
+      : profileAccess(candidate.route)
+    const route = mode ? clampDelegatedRoute(candidate.route, mode) : null
     return route ? [{ ...candidate, route }] : []
   })
   if (!permitted.length)
-    return await failStartup({
-      ok: false, executionId, code: 'access-unsupported',
-      error: 'No matching route can enforce standard worker access. Select a local process route.',
-    }, 'permission-denied')
+    return await failStartup(
+      unverified
+        ? {
+            ok: false,
+            executionId,
+            code: 'access-unverified',
+            error: unverifiedAccessMessage(unverified, resolved.routeName, false),
+          }
+        : {
+            ok: false,
+            executionId,
+            code: 'access-unsupported',
+            error:
+              'No matching route can enforce standard worker access. Select a local process route.',
+          },
+      'permission-denied'
+    )
   let { name: routeName, route } = permitted.find((candidate) => candidate.name === resolved.routeName) ?? permitted[0]!
+  if (unverified)
+    warnings.push(
+      `Worker preferences could not be verified (${unverified}); using ${route.access} access from the route's own profile in ~/.876/accounts.json.`
+    )
   if (route.access === 'standard')
     warnings.push('Using standard worker access and the harness’s normal permission checks; extra route arguments are not passed.')
   const fleet = await projects.delivery.fleet

@@ -1,0 +1,54 @@
+{
+  "batchId": "docs-proj-api-workspace-links",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/api/GET /v1/tenants/:organizationId/workspace-links/:key",
+      "kind": "endpoint",
+      "title": "Retrieve a workspace link",
+      "summary": "Retrieve a workspace link through the Projects API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/tenants/:organizationId/workspace-links/:key",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "key",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/tenants/:organizationId/workspace-links/:key\n```\n\nResponses use the Projects envelope: `{ \"data\": …, \"error\": null }` on success and `{ \"data\": null, \"error\": { \"code\", \"message\" } }` on failure."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `key` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/modules/tenants/tenants.routes.ts",
+          "symbol": "GET /v1/tenants/:organizationId/workspace-links/:key"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

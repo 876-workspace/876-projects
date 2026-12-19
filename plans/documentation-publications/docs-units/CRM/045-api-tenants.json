@@ -1,0 +1,70 @@
+{
+  "batchId": "docs-crm-api-tenants",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/crm-api/GET /v1/tenants",
+      "kind": "endpoint",
+      "title": "List tenants",
+      "summary": "List tenants through the CRM API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/tenants",
+        "auth": "A scoped service token with `crm.platform.manage`.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/tenants\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`.\n\nPermissions: `crm.platform.manage`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/tenants/tenants.routes.ts",
+          "symbol": "GET /v1/tenants"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/crm-api/POST /v1/tenants",
+      "kind": "endpoint",
+      "title": "Create a tenant",
+      "summary": "Create a tenant through the CRM API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/tenants",
+        "auth": "A scoped service token with `crm.platform.manage`.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "crm.platform.manage"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/tenants\n```\n\nWho can call it: A scoped service token with `crm.platform.manage`.\n\nPermissions: `crm.platform.manage`.\n\nResponses use the envelope `{ \"data\": …, \"error\": null }`; a failure returns `{ \"data\": null, \"error\": { \"code\", \"message\" } }`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/crm-api/src/modules/tenants/tenants.routes.ts",
+          "symbol": "POST /v1/tenants"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

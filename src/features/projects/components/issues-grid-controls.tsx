@@ -44,7 +44,7 @@ const IssuesGridControlsContext =
 
 /**
  * Client-side Hide fields / Group / Sort state shared between a single
- * `ResourceToolbar` and `<IssuesData>` for Issues routes that do not expose
+ * `PageHeader` and `<IssuesData>` for Issues routes that do not expose
  * URL query parameters for display options (e.g. `/projects/[projectId]/issues`).
  */
 export function IssuesGridControlsProvider({

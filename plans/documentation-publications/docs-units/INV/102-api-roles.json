@@ -1,0 +1,255 @@
+{
+  "batchId": "docs-inv-api-roles",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/roles",
+      "kind": "endpoint",
+      "title": "List roles",
+      "summary": "List roles through the Invoice app's roles operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/roles",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "'session'"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/roles\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `'session'`.\n\nResource `roles`, operation `list`, served by `core`.\n\nPagination: unpaginated."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "The request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `adminAppAccess.orgAppRoles.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "roles.list"
+        },
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts"
+        },
+        {
+          "path": "apps/api/src/http/routes.ts"
+        },
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/roles",
+      "kind": "endpoint",
+      "title": "Create a role",
+      "summary": "Create a role through the Invoice app's roles operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/roles",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [],
+        "errors": [],
+        "permissions": [
+          "'session'"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/roles\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `'session'`.\n\nResource `roles`, operation `create`, served by `core`."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `adminAppAccess.orgAppRoles.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "roles.create"
+        },
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts"
+        },
+        {
+          "path": "apps/api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/roles/:role_id",
+      "kind": "endpoint",
+      "title": "Delete a role",
+      "summary": "Delete a role through the Invoice app's roles operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/roles/:role_id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "'session'"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/roles/:role_id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `'session'`.\n\nResource `roles`, operation `delete`, served by `core`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `role_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `adminAppAccess.orgAppRoles.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "roles.delete"
+        },
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts"
+        },
+        {
+          "path": "apps/api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/roles/:role_id",
+      "kind": "endpoint",
+      "title": "Retrieve a role",
+      "summary": "Retrieve a role through the Invoice app's roles operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/roles/:role_id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "'session'"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/roles/:role_id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `'session'`.\n\nResource `roles`, operation `retrieve`, served by `core`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `role_id` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `adminAppAccess.orgAppRoles.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "roles.retrieve"
+        },
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts"
+        },
+        {
+          "path": "apps/api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/roles/:role_id",
+      "kind": "endpoint",
+      "title": "Update a role",
+      "summary": "Update a role through the Invoice app's roles operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/roles/:role_id",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "role_id",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "'session'"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/roles/:role_id\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nPermissions: `'session'`.\n\nResource `roles`, operation `update`, served by `core`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `role_id` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `adminAppAccess.orgAppRoles.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "roles.update"
+        },
+        {
+          "path": "apps/api/src/modules/app-access/app-access.routes.ts"
+        },
+        {
+          "path": "apps/api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,56 @@
+{
+  "batchId": "docs-bill-sdk-salesorders-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/salesOrders.convertToInvoice",
+      "kind": "sdk-method",
+      "title": "Convert to invoice",
+      "summary": "Convert to invoice with salesOrders.convertToInvoice in the 876 Billing SDK.",
+      "fields": {
+        "resource": "salesOrders",
+        "qualifiedName": "salesOrders.convertToInvoice",
+        "parameters": [
+          {
+            "name": "salesOrderId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "salesOrders.convertToInvoice(salesOrderId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>",
+        "returns": {
+          "type": "Result<InvoiceCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nsalesOrders.convertToInvoice(salesOrderId: string, options?: RequestOptions | undefined): Promise<Result<InvoiceCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `salesOrderId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<InvoiceCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/sales-orders.ts",
+          "symbol": "convertToInvoice"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

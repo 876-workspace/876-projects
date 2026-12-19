@@ -1,0 +1,1434 @@
+{
+  "batchId": "docs-bill-api-billing-projects-3",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks",
+      "kind": "endpoint",
+      "title": "List project tasks (service)",
+      "summary": "List project tasks (service) through the Billing API.",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "list"
+                  },
+                  "data": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "object": {
+                          "type": "string",
+                          "const": "billing-project-task"
+                        },
+                        "id": {
+                          "type": "string"
+                        },
+                        "createdAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "updatedAt": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "object",
+                        "id",
+                        "createdAt",
+                        "updatedAt"
+                      ],
+                      "additionalProperties": {}
+                    }
+                  },
+                  "has_more": {
+                    "type": "boolean"
+                  },
+                  "total_count": {
+                    "anyOf": [
+                      {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "url": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "object",
+                  "data",
+                  "has_more",
+                  "total_count",
+                  "url"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | List |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_billing_projects_projectId_tasks"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks",
+      "kind": "endpoint",
+      "title": "Create project tasks (service)",
+      "summary": "Create project tasks (service) through the Billing API.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "estimatedMinutes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "chargeType": {
+              "default": "project",
+              "description": "How time on this task is charged: project follows the project billing method, hourly and daily bill time at a rate, fixed bills one agreed amount, and non-billable is never billed.",
+              "examples": [
+                "hourly"
+              ],
+              "x-enum-descriptions": {
+                "project": "Follow the project's billing method.",
+                "hourly": "Bill each hour worked at an hourly rate.",
+                "daily": "Bill each day worked at a day rate.",
+                "fixed": "Bill one agreed amount, not time.",
+                "non-billable": "Track the time but never bill it."
+              },
+              "type": "string",
+              "enum": [
+                "project",
+                "hourly",
+                "daily",
+                "fixed",
+                "non-billable"
+              ]
+            },
+            "fixedAmountMinor": {
+              "description": "The agreed amount in minor units. Required when the charge type is fixed and not allowed for any other charge type.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d+$"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "150000"
+              ]
+            },
+            "itemId": {
+              "description": "The catalog item whose selling price prices the time when no project rate applies, and which appears on invoice lines for this task.",
+              "examples": [
+                "item_01J9A4K2M8N5P7Q3R6S9"
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "name"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-project-task"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": {}
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | Yes |  |\n| `description` | `string \\| null` | No |  |\n| `estimatedMinutes` | `integer \\| null` | No |  |\n| `active` | `boolean` | No |  |\n| `chargeType` | `\"project\" \\| \"hourly\" \\| \"daily\" \\| \"fixed\" \\| \"non-billable\"` | No | How time on this task is charged: project follows the project billing method, hourly and daily bill time at a rate, fixed bills one agreed amount, and non-billable is never billed. |\n| `fixedAmountMinor` | `string \\| integer \\| null` | No | The agreed amount in minor units. Required when the charge type is fixed and not allowed for any other charge type. |\n| `itemId` | `string \\| null` | No | The catalog item whose selling price prices the time when no project rate applies, and which appears on invoice lines for this task. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Resource |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_billing_projects_projectId_tasks"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks/{childId}",
+      "kind": "endpoint",
+      "title": "Delete project tasks (service)",
+      "summary": "Delete project tasks (service) through the Billing API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks/{childId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "childId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "deleted": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "deleted"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks/{childId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `childId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Deleted |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_billing_projects_projectId_tasks_childId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/PATCH /integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks/{childId}",
+      "kind": "endpoint",
+      "title": "Update project tasks (service)",
+      "summary": "Update project tasks (service) through the Billing API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks/{childId}",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "projectId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "childId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "name": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "description": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 4000
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "estimatedMinutes": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "chargeType": {
+              "description": "How time on this task is charged: project follows the project billing method, hourly and daily bill time at a rate, fixed bills one agreed amount, and non-billable is never billed.",
+              "examples": [
+                "hourly"
+              ],
+              "x-enum-descriptions": {
+                "project": "Follow the project's billing method.",
+                "hourly": "Bill each hour worked at an hourly rate.",
+                "daily": "Bill each day worked at a day rate.",
+                "fixed": "Bill one agreed amount, not time.",
+                "non-billable": "Track the time but never bill it."
+              },
+              "type": "string",
+              "enum": [
+                "project",
+                "hourly",
+                "daily",
+                "fixed",
+                "non-billable"
+              ]
+            },
+            "fixedAmountMinor": {
+              "description": "The agreed amount in minor units. Required when the charge type is fixed and not allowed for any other charge type.",
+              "anyOf": [
+                {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^\\d+$"
+                    },
+                    {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  ]
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "examples": [
+                "150000"
+              ]
+            },
+            "itemId": {
+              "description": "The catalog item whose selling price prices the time when no project rate applies, and which appears on invoice lines for this task.",
+              "examples": [
+                "item_01J9A4K2M8N5P7Q3R6S9"
+              ],
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 191
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "billing-project-task"
+                  },
+                  "id": {
+                    "type": "string"
+                  },
+                  "createdAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "updatedAt": {
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id",
+                  "createdAt",
+                  "updatedAt"
+                ],
+                "additionalProperties": {}
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /integrations/organizations/{organizationId}/billing-projects/{projectId}/tasks/{childId}\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `projectId` | path | `string` | Yes |  |\n| `childId` | path | `string` | Yes |  |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `name` | `string` | No |  |\n| `description` | `string \\| null` | No |  |\n| `estimatedMinutes` | `integer \\| null` | No |  |\n| `active` | `boolean` | No |  |\n| `chargeType` | `\"project\" \\| \"hourly\" \\| \"daily\" \\| \"fixed\" \\| \"non-billable\"` | No | How time on this task is charged: project follows the project billing method, hourly and daily bill time at a rate, fixed bills one agreed amount, and non-billable is never billed. |\n| `fixedAmountMinor` | `string \\| integer \\| null` | No | The agreed amount in minor units. Required when the charge type is fixed and not allowed for any other charge type. |\n| `itemId` | `string \\| null` | No | The catalog item whose selling price prices the time when no project rate applies, and which appears on invoice lines for this task. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Resource |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_patch_integrations_organizations_organizationId_billing_projects_projectId_tasks_childId"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/billing-projects/general",
+      "kind": "endpoint",
+      "title": "Get or create a customer's general project (service)",
+      "summary": "Returns the customer's one General work project, creating it on first use.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/billing-projects/general",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the billing projects."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "customerId": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 191,
+              "description": "The customer whose general work project is returned, created on first use.",
+              "examples": [
+                "cust_01J9A4K2M8N5P7Q3R6S9"
+              ]
+            }
+          },
+          "required": [
+            "customerId"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/BillingGeneralProject"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/billing-projects/general\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the billing projects. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `customerId` | `string` | Yes | The customer whose general work project is returned, created on first use. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Project |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_billing_projects_general"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/GET /integrations/organizations/{organizationId}/customers/{customerId}/unbilled-work",
+      "kind": "endpoint",
+      "title": "List a customer's unbilled work (service)",
+      "summary": "Lists everything that can be invoiced for a customer in one currency: billable time across all their projects, fixed amounts left to invoice and billable…",
+      "fields": {
+        "method": "GET",
+        "path": "/integrations/organizations/{organizationId}/customers/{customerId}/unbilled-work",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the billing workspace."
+          },
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the customer whose work is invoiced."
+          },
+          {
+            "name": "currency",
+            "in": "query",
+            "type": "string",
+            "required": false,
+            "default": null,
+            "description": "Three-letter currency code to list work in. The customer default currency, then the workspace default, is used when omitted."
+          },
+          {
+            "name": "periodEnd",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Unix time in seconds. Time worked after this date is left out."
+          },
+          {
+            "name": "roundingIncrementMinutes",
+            "in": "query",
+            "type": "integer",
+            "required": false,
+            "default": null,
+            "description": "Minutes to round each time fact to when pricing it. 0 turns rounding off."
+          },
+          {
+            "name": "roundingMode",
+            "in": "query",
+            "type": "\"up\" | \"down\" | \"nearest\"",
+            "required": false,
+            "default": null,
+            "description": "How to round a time fact to the rounding increment."
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/CustomerUnbilledWork"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /integrations/organizations/{organizationId}/customers/{customerId}/unbilled-work\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.read` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the billing workspace. |\n| `customerId` | path | `string` | Yes | Opaque identifier of the customer whose work is invoiced. |\n| `currency` | query | `string` | No | Three-letter currency code to list work in. The customer default currency, then the workspace default, is used when omitted. |\n| `periodEnd` | query | `integer` | No | Unix time in seconds. Time worked after this date is left out. |\n| `roundingIncrementMinutes` | query | `integer` | No | Minutes to round each time fact to when pricing it. 0 turns rounding off. |\n| `roundingMode` | query | `\"up\" \\| \"down\" \\| \"nearest\"` | No | How to round a time fact to the rounding increment. |\n\nThe request has no body."
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Unbilled work |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_get_integrations_organizations_organizationId_customers_customerId_unbilled_work"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/POST /integrations/organizations/{organizationId}/customers/{customerId}/unbilled-work/invoice",
+      "kind": "endpoint",
+      "title": "Invoice a customer's unbilled work (service)",
+      "summary": "Creates one draft invoice from any selection of a customer's unbilled time, fixed amounts and billable expenses across their projects.",
+      "fields": {
+        "method": "POST",
+        "path": "/integrations/organizations/{organizationId}/customers/{customerId}/unbilled-work/invoice",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the billing workspace."
+          },
+          {
+            "name": "customerId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the customer whose work is invoiced."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "currency": {
+              "type": "string",
+              "pattern": "^[A-Za-z]{3}$",
+              "description": "Three-letter currency code of the invoice.",
+              "examples": [
+                "JMD"
+              ]
+            },
+            "issueAt": {
+              "description": "Unix time in seconds the invoice is issued. The current time is used when omitted.",
+              "examples": [
+                1788825600
+              ],
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            "grouping": {
+              "type": "string",
+              "enum": [
+                "project",
+                "task",
+                "staff",
+                "day",
+                "detailed"
+              ],
+              "description": "How time is grouped into invoice lines.",
+              "examples": [
+                "task"
+              ],
+              "x-enum-descriptions": {
+                "project": "One line for each project and rate.",
+                "task": "One line for each task and rate.",
+                "staff": "One line for each team member and rate.",
+                "day": "One line for each day worked and rate.",
+                "detailed": "One line for each time fact."
+              }
+            },
+            "timeBillingIds": {
+              "default": [],
+              "description": "Time facts to invoice.",
+              "examples": [
+                [
+                  "btb_01J9A4K2M8N5P7Q3R6S9"
+                ]
+              ],
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              }
+            },
+            "charges": {
+              "description": "Fixed amounts to invoice, each on one project.",
+              "maxItems": 50,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "projectId": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 191,
+                    "description": "Project the fixed amount belongs to.",
+                    "examples": [
+                      "bproj_01J9A4K2M8N5P7Q3R6S9"
+                    ]
+                  },
+                  "charge": {
+                    "type": "object",
+                    "properties": {
+                      "target": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "const": "all"
+                          },
+                          {
+                            "type": "object",
+                            "properties": {
+                              "taskId": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "minLength": 1,
+                                    "maxLength": 191
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The fixed task to invoice. Null selects the project fixed fee.",
+                                "examples": [
+                                  "bptask_01J9A4K2M8N5P7Q3R6S9"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "taskId"
+                            ],
+                            "additionalProperties": false
+                          }
+                        ],
+                        "description": "Which fixed item to invoice: the string all for every fixed item, or an object naming one task or the project fixed fee.",
+                        "examples": [
+                          "all"
+                        ]
+                      },
+                      "mode": {
+                        "type": "string",
+                        "enum": [
+                          "percent",
+                          "amount",
+                          "remaining"
+                        ],
+                        "description": "How the invoiced amount is set. The percent and amount modes need the matching field below; remaining needs neither.",
+                        "examples": [
+                          "percent"
+                        ],
+                        "x-enum-descriptions": {
+                          "percent": "A percent of the agreed amount.",
+                          "amount": "An exact amount.",
+                          "remaining": "The agreed amount less what has already been invoiced."
+                        }
+                      },
+                      "percentBasisPoints": {
+                        "description": "Percent of the agreed amount in basis points, so 3000 is 30%. Required when the mode is percent.",
+                        "examples": [
+                          3000
+                        ],
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 10000
+                      },
+                      "amountMinor": {
+                        "description": "Amount to invoice in minor units. Required when the mode is amount.",
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "pattern": "^\\d+$"
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 9007199254740991
+                          }
+                        ],
+                        "examples": [
+                          "2550000"
+                        ]
+                      },
+                      "kind": {
+                        "description": "Whether the amount is a deposit or a progress payment. Ignored when the mode is remaining.",
+                        "examples": [
+                          "deposit"
+                        ],
+                        "x-enum-descriptions": {
+                          "deposit": "An amount invoiced before the work starts.",
+                          "progress": "An amount invoiced as the work progresses."
+                        },
+                        "type": "string",
+                        "enum": [
+                          "deposit",
+                          "progress"
+                        ]
+                      },
+                      "label": {
+                        "description": "Text of the invoice line. A description is generated when omitted.",
+                        "examples": [
+                          "Deposit 30%"
+                        ],
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 200
+                      }
+                    },
+                    "required": [
+                      "target",
+                      "mode"
+                    ],
+                    "additionalProperties": false,
+                    "description": "The fixed amounts to invoice. The total invoiced for each fixed item never exceeds its agreed amount.",
+                    "examples": [
+                      {
+                        "target": "all",
+                        "mode": "percent",
+                        "percentBasisPoints": 3000,
+                        "kind": "deposit"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "projectId",
+                  "charge"
+                ],
+                "additionalProperties": false
+              },
+              "examples": [
+                []
+              ]
+            },
+            "expenseLineIds": {
+              "default": [],
+              "description": "Billable expense lines to invoice.",
+              "examples": [
+                [
+                  "expl_01J9A4K2M8N5P7Q3R6S9"
+                ]
+              ],
+              "maxItems": 200,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              }
+            },
+            "internalApprovalRequired": {
+              "type": "boolean",
+              "description": "Whether each selected time entry requires internal approval.",
+              "examples": [
+                true
+              ]
+            },
+            "approvedTimeEntryIds": {
+              "default": [],
+              "description": "Time entry identifiers the host has verified as approved. Accepted only from a trusted service credential.",
+              "examples": [
+                [
+                  "te_01J9A4K2M8N5P7Q3R6S9"
+                ]
+              ],
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              }
+            },
+            "workerNames": {
+              "default": {},
+              "description": "Worker display names keyed by worker ID.",
+              "examples": [
+                {
+                  "user_123": "Test Person"
+                }
+              ],
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
+            },
+            "entryNotes": {
+              "default": {},
+              "description": "Notes to show on detailed lines, keyed by time entry ID.",
+              "examples": [
+                {
+                  "te_123": "Design review"
+                }
+              ],
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              },
+              "additionalProperties": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "roundingIncrementMinutes": {
+              "description": "Minutes to round each time fact to when pricing it. 0 turns rounding off.",
+              "examples": [
+                15
+              ],
+              "anyOf": [
+                {
+                  "type": "number",
+                  "const": 0
+                },
+                {
+                  "type": "number",
+                  "const": 5
+                },
+                {
+                  "type": "number",
+                  "const": 6
+                },
+                {
+                  "type": "number",
+                  "const": 10
+                },
+                {
+                  "type": "number",
+                  "const": 15
+                },
+                {
+                  "type": "number",
+                  "const": 30
+                }
+              ]
+            },
+            "roundingMode": {
+              "description": "How to round a time fact to the rounding increment.",
+              "examples": [
+                "up"
+              ],
+              "x-enum-descriptions": {
+                "up": "Rounds to the next increment.",
+                "down": "Rounds to the previous increment.",
+                "nearest": "Rounds to the closer increment."
+              },
+              "type": "string",
+              "enum": [
+                "up",
+                "down",
+                "nearest"
+              ]
+            },
+            "idempotencyKey": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 255,
+              "description": "Caller-chosen key that makes retries return the same invoice instead of creating a second one.",
+              "examples": [
+                "customer-work-2026-12-05"
+              ]
+            }
+          },
+          "required": [
+            "currency",
+            "grouping",
+            "internalApprovalRequired",
+            "idempotencyKey"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "$ref": "#/components/schemas/InvoiceDetail"
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /integrations/organizations/{organizationId}/customers/{customerId}/unbilled-work/invoice\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the billing workspace. |\n| `customerId` | path | `string` | Yes | Opaque identifier of the customer whose work is invoiced. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `currency` | `string` | Yes | Three-letter currency code of the invoice. |\n| `issueAt` | `integer` | No | Unix time in seconds the invoice is issued. The current time is used when omitted. |\n| `grouping` | `\"project\" \\| \"task\" \\| \"staff\" \\| \"day\" \\| \"detailed\"` | Yes | How time is grouped into invoice lines. |\n| `timeBillingIds` | `string[]` | No | Time facts to invoice. |\n| `charges` | `object[]` | No | Fixed amounts to invoice, each on one project. |\n| `expenseLineIds` | `string[]` | No | Billable expense lines to invoice. |\n| `internalApprovalRequired` | `boolean` | Yes | Whether each selected time entry requires internal approval. |\n| `approvedTimeEntryIds` | `string[]` | No | Time entry identifiers the host has verified as approved. Accepted only from a trusted service credential. |\n| `workerNames` | `object` | No | Worker display names keyed by worker ID. |\n| `entryNotes` | `object` | No | Notes to show on detailed lines, keyed by time entry ID. |\n| `roundingIncrementMinutes` | `number \\| number \\| number \\| number \\| number \\| number` | No | Minutes to round each time fact to when pricing it. 0 turns rounding off. |\n| `roundingMode` | `\"up\" \\| \"down\" \\| \"nearest\"` | No | How to round a time fact to the rounding increment. |\n| `idempotencyKey` | `string` | Yes | Caller-chosen key that makes retries return the same invoice instead of creating a second one. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Invoice |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_post_integrations_organizations_organizationId_customers_customerId_unbilled_work_invoice"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "endpoint:apps/billing-api/DELETE /integrations/organizations/{organizationId}/invoices/{invoiceId}/time",
+      "kind": "endpoint",
+      "title": "Remove time from a draft invoice (service)",
+      "summary": "Removes time from a draft invoice and returns it to unbilled.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/integrations/organizations/{organizationId}/invoices/{invoiceId}/time",
+        "auth": "Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque 876 Core organization identifier scoping the billing workspace."
+          },
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": "Opaque identifier of the draft invoice."
+          }
+        ],
+        "requestBody": {
+          "type": "object",
+          "properties": {
+            "timeBillingIds": {
+              "minItems": 1,
+              "maxItems": 500,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 191
+              },
+              "description": "Time facts to remove from the invoice.",
+              "examples": [
+                [
+                  "btb_01J9A4K2M8N5P7Q3R6S9"
+                ]
+              ]
+            }
+          },
+          "required": [
+            "timeBillingIds"
+          ],
+          "additionalProperties": false
+        },
+        "responses": {
+          "200": {
+            "type": "object",
+            "properties": {
+              "data": {
+                "type": "object",
+                "properties": {
+                  "object": {
+                    "type": "string",
+                    "const": "invoice",
+                    "description": "Resource type, always invoice.",
+                    "examples": [
+                      "invoice"
+                    ]
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Opaque identifier of the invoice.",
+                    "examples": [
+                      "inv_01J9A4K2M8N5P7Q3R6S9"
+                    ]
+                  },
+                  "attached": {
+                    "description": "Number of time facts added. Present when time was added.",
+                    "examples": [
+                      1
+                    ],
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  },
+                  "detached": {
+                    "description": "Number of time facts removed. Present when time was removed.",
+                    "examples": [
+                      1
+                    ],
+                    "type": "integer",
+                    "minimum": -9007199254740991,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "object",
+                  "id"
+                ],
+                "additionalProperties": false
+              },
+              "error": {
+                "type": "null",
+                "description": "Always null when the request succeeds and the response payload is present in data.",
+                "examples": [
+                  null
+                ]
+              }
+            },
+            "required": [
+              "data",
+              "error"
+            ],
+            "additionalProperties": false
+          },
+          "422": {
+            "$ref": "#/components/schemas/ErrorEnvelope"
+          }
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /integrations/organizations/{organizationId}/invoices/{invoiceId}/time\n```\n\nWho can call it: Requires an organization integration credential (internal key, app API key, or tenant OAuth token) granted the `billing.projects.write` scope."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes | Opaque 876 Core organization identifier scoping the billing workspace. |\n| `invoiceId` | path | `string` | Yes | Opaque identifier of the draft invoice. |\n\nRequest body:\n\n| Field | Type | Required | Description |\n| --- | --- | --- | --- |\n| `timeBillingIds` | `string[]` | Yes | Time facts to remove from the invoice. |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "| Status | Body | Meaning |\n| --- | --- | --- |\n| 200 | `object` | Invoice |\n| 422 | `ErrorEnvelope` | Validation error |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/contracts/v1/openapi.json",
+          "symbol": "billing_delete_integrations_organizations_organizationId_invoices_invoiceId_time"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

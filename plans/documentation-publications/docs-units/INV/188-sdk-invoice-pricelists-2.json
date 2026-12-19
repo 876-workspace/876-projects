@@ -1,0 +1,231 @@
+{
+  "batchId": "docs-inv-sdk-invoice-pricelists-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a price list",
+      "summary": "Retrieve a price list with priceLists.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "priceLists.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.list",
+      "kind": "sdk-method",
+      "title": "List price lists",
+      "summary": "List price lists with priceLists.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "any",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "priceLists.list(params?: any): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.list(params?: any): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `any` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.counts",
+      "kind": "sdk-method",
+      "title": "Counts price lists",
+      "summary": "Counts price lists with priceLists.counts in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.counts",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "ResourceViewCountsParams",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "priceLists.counts(params?: ResourceViewCountsParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.counts(params?: ResourceViewCountsParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `ResourceViewCountsParams` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "counts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.viewFields",
+      "kind": "sdk-method",
+      "title": "View fields",
+      "summary": "View fields with priceLists.viewFields in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.viewFields",
+        "parameters": [],
+        "signature": "priceLists.viewFields(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.viewFields(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "viewFields"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/priceLists.resolve",
+      "kind": "sdk-method",
+      "title": "Resolve price lists",
+      "summary": "Resolve price lists with priceLists.resolve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "priceLists",
+        "qualifiedName": "priceLists.resolve",
+        "parameters": [
+          {
+            "name": "priceListId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "priceId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "quantity",
+            "type": "number",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "priceLists.resolve(priceListId: string, priceId: string, quantity: number): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\npriceLists.resolve(priceListId: string, priceId: string, quantity: number): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `priceListId` | `string` | Yes |  |\n| `priceId` | `string` | Yes |  |\n| `quantity` | `number` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/price-lists.ts",
+          "symbol": "resolve"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

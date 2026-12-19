@@ -1,0 +1,246 @@
+{
+  "batchId": "docs-bill-errors-billing-1",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/approval-pending",
+      "kind": "error",
+      "title": "Approval pending",
+      "summary": "The billing/approval-pending error of the Billing API.",
+      "fields": {
+        "code": "billing/approval-pending",
+        "namespace": "billing",
+        "thrownBy": []
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/approval-pending`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/billing-api/src/modules/documents/document-email.service.ts",
+          "symbol": "billing/approval-pending"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/client-approval-invalid-contact",
+      "kind": "error",
+      "title": "Client approval invalid contact",
+      "summary": "The deciding contact does not belong to this customer.",
+      "fields": {
+        "code": "billing/client-approval-invalid-contact",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The deciding contact does not belong to this customer.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/client-approval-invalid-contact` · HTTP 422\n\nThe deciding contact does not belong to this customer."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/client-approval-invalid-contact"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/client-approval-not-found",
+      "kind": "error",
+      "title": "Client approval not found",
+      "summary": "The client approval was not found.",
+      "fields": {
+        "code": "billing/client-approval-not-found",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "The client approval was not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/client-approval-not-found` · HTTP 404\n\nThe client approval was not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/client-approval-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/client-approval-reason-required",
+      "kind": "error",
+      "title": "Client approval reason required",
+      "summary": "A rejection reason is required to reject a client approval.",
+      "fields": {
+        "code": "billing/client-approval-reason-required",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "A rejection reason is required to reject a client approval.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/client-approval-reason-required` · HTTP 422\n\nA rejection reason is required to reject a client approval."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/client-approval-reason-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/client-approval-state-conflict",
+      "kind": "error",
+      "title": "Client approval state conflict",
+      "summary": "The client approval cannot transition from its current status.",
+      "fields": {
+        "code": "billing/client-approval-state-conflict",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The client approval cannot transition from its current status.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/client-approval-state-conflict` · HTTP 409\n\nThe client approval cannot transition from its current status."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/client-approval-state-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/client-approval-time-ineligible",
+      "kind": "error",
+      "title": "Client approval time ineligible",
+      "summary": "The time entry cannot be added to a client approval.",
+      "fields": {
+        "code": "billing/client-approval-time-ineligible",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The time entry cannot be added to a client approval.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/client-approval-time-ineligible` · HTTP 422\n\nThe time entry cannot be added to a client approval."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/client-approval-time-ineligible"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/client-approval-time-locked",
+      "kind": "error",
+      "title": "Client approval time locked",
+      "summary": "The time entry already belongs to an open client approval.",
+      "fields": {
+        "code": "billing/client-approval-time-locked",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The time entry already belongs to an open client approval.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/client-approval-time-locked` · HTTP 409\n\nThe time entry already belongs to an open client approval."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/client-approval-time-locked"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/customer-link-conflict",
+      "kind": "error",
+      "title": "Customer link conflict",
+      "summary": "This customer is already linked or cannot be linked to this identity.",
+      "fields": {
+        "code": "billing/customer-link-conflict",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "This customer is already linked or cannot be linked to this identity.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/customer-link-conflict` · HTTP 409\n\nThis customer is already linked or cannot be linked to this identity."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/customer-link-conflict"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

@@ -1,0 +1,212 @@
+{
+  "batchId": "docs-proj-sdk-releases-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/releases.updateNotes",
+      "kind": "sdk-method",
+      "title": "Update notes",
+      "summary": "Update notes with releases.updateNotes in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releases",
+        "qualifiedName": "releases.updateNotes",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "releaseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateReleaseNotesInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releases.updateNotes(organizationId: string, projectId: string, releaseId: string, input: UpdateReleaseNotesInput, options?: RequestOptions): Promise<Result<{ object: \"projects.release\"; id: string; tenantId: string; projectId: string; releaseUnitId: string; name: string; description: string | null; version: string; channel: \"stable\" | \"alpha\" | \"beta\"; status: \"draft\" | \"withdrawn\" | \"candidate\" | \"released\"; commitSha: string | null; tag: string | null; buildNumber: number | null; artifact: { kind: \"build\" | \"commit\" | \"tarball\"; location: string; sha256: string; builtAt: number; builder: { machine: string; actor: string; }; migrations?: string[] | undefined; } | null; billOfMaterials: { package: string; version: string; source: \"workspace\" | \"registry\"; commit?: string | null | undefined; }[] | null; standardsSnapshot: Record<string, unknown> | null; notes: Record<string, unknown> | null; approvedByUserId: string | null; approvedAt: number | null; publishedAt: number | null; startDate: number | null; releaseDate: number | null; releasedAt: number | null; revision: number; createdAt: number; updatedAt: number; warnings: { view: string; code: string; message: string; locale?: string | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.release\"; id: string; tenantId: string; projectId: string; releaseUnitId: string; name: string; description: string | null; version: string; channel: \"stable\" | \"alpha\" | \"beta\"; status: \"draft\" | \"withdrawn\" | \"candidate\" | \"released\"; commitSha: string | null; tag: string | null; buildNumber: number | null; artifact: { kind: \"build\" | \"commit\" | \"tarball\"; location: string; sha256: string; builtAt: number; builder: { machine: string; actor: string; }; migrations?: string[] | undefined; } | null; billOfMaterials: { package: string; version: string; source: \"workspace\" | \"registry\"; commit?: string | null | undefined; }[] | null; standardsSnapshot: Record<string, unknown> | null; notes: Record<string, unknown> | null; approvedByUserId: string | null; approvedAt: number | null; publishedAt: number | null; startDate: number | null; releaseDate: number | null; releasedAt: number | null; revision: number; createdAt: number; updatedAt: number; warnings: { view: string; code: string; message: string; locale?: string | undefined; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleases.updateNotes(organizationId: string, projectId: string, releaseId: string, input: UpdateReleaseNotesInput, options?: RequestOptions): Promise<Result<{ object: \"projects.release\"; id: string; tenantId: string; projectId: string; releaseUnitId: string; name: string; description: string | null; version: string; channel: \"stable\" | \"alpha\" | \"beta\"; status: \"draft\" | \"withdrawn\" | \"candidate\" | \"released\"; commitSha: string | null; tag: string | null; buildNumber: number | null; artifact: { kind: \"build\" | \"commit\" | \"tarball\"; location: string; sha256: string; builtAt: number; builder: { machine: string; actor: string; }; migrations?: string[] | undefined; } | null; billOfMaterials: { package: string; version: string; source: \"workspace\" | \"registry\"; commit?: string | null | undefined; }[] | null; standardsSnapshot: Record<string, unknown> | null; notes: Record<string, unknown> | null; approvedByUserId: string | null; approvedAt: number | null; publishedAt: number | null; startDate: number | null; releaseDate: number | null; releasedAt: number | null; revision: number; createdAt: number; updatedAt: number; warnings: { view: string; code: string; message: string; locale?: string | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `releaseId` | `string` | Yes |  |\n| `input` | `UpdateReleaseNotesInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.release\"; id: string; tenantId: string; projectId: string; releaseUnitId: string; name: string; description: string | null; version: string; channel: \"stable\" | \"alpha\" | \"beta\"; status: \"draft\" | \"withdrawn\" | \"candidate\" | \"released\"; commitSha: string | null; tag: string | null; buildNumber: number | null; artifact: { kind: \"build\" | \"commit\" | \"tarball\"; location: string; sha256: string; builtAt: number; builder: { machine: string; actor: string; }; migrations?: string[] | undefined; } | null; billOfMaterials: { package: string; version: string; source: \"workspace\" | \"registry\"; commit?: string | null | undefined; }[] | null; standardsSnapshot: Record<string, unknown> | null; notes: Record<string, unknown> | null; approvedByUserId: string | null; approvedAt: number | null; publishedAt: number | null; startDate: number | null; releaseDate: number | null; releasedAt: number | null; revision: number; createdAt: number; updatedAt: number; warnings: { view: string; code: string; message: string; locale?: string | undefined; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "updateNotes"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/releases.approveNotes",
+      "kind": "sdk-method",
+      "title": "Approve notes",
+      "summary": "Approve notes with releases.approveNotes in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releases",
+        "qualifiedName": "releases.approveNotes",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "releaseId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "view",
+            "type": "\"internal\" | \"changelog\" | \"public\" | \"upgrade\" | \"store\"",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ expectedRevision?: number | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releases.approveNotes(organizationId: string, projectId: string, releaseId: string, view: \"internal\" | \"changelog\" | \"public\" | \"upgrade\" | \"store\", input?: { expectedRevision?: number | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.release\"; id: string; tenantId: string; projectId: string; releaseUnitId: string; name: string; description: string | null; version: string; channel: \"stable\" | \"alpha\" | \"beta\"; status: \"draft\" | \"withdrawn\" | \"candidate\" | \"released\"; commitSha: string | null; tag: string | null; buildNumber: number | null; artifact: { kind: \"build\" | \"commit\" | \"tarball\"; location: string; sha256: string; builtAt: number; builder: { machine: string; actor: string; }; migrations?: string[] | undefined; } | null; billOfMaterials: { package: string; version: string; source: \"workspace\" | \"registry\"; commit?: string | null | undefined; }[] | null; standardsSnapshot: Record<string, unknown> | null; notes: Record<string, unknown> | null; approvedByUserId: string | null; approvedAt: number | null; publishedAt: number | null; startDate: number | null; releaseDate: number | null; releasedAt: number | null; revision: number; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.release\"; id: string; tenantId: string; projectId: string; releaseUnitId: string; name: string; description: string | null; version: string; channel: \"stable\" | \"alpha\" | \"beta\"; status: \"draft\" | \"withdrawn\" | \"candidate\" | \"released\"; commitSha: string | null; tag: string | null; buildNumber: number | null; artifact: { kind: \"build\" | \"commit\" | \"tarball\"; location: string; sha256: string; builtAt: number; builder: { machine: string; actor: string; }; migrations?: string[] | undefined; } | null; billOfMaterials: { package: string; version: string; source: \"workspace\" | \"registry\"; commit?: string | null | undefined; }[] | null; standardsSnapshot: Record<string, unknown> | null; notes: Record<string, unknown> | null; approvedByUserId: string | null; approvedAt: number | null; publishedAt: number | null; startDate: number | null; releaseDate: number | null; releasedAt: number | null; revision: number; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleases.approveNotes(organizationId: string, projectId: string, releaseId: string, view: \"internal\" | \"changelog\" | \"public\" | \"upgrade\" | \"store\", input?: { expectedRevision?: number | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"projects.release\"; id: string; tenantId: string; projectId: string; releaseUnitId: string; name: string; description: string | null; version: string; channel: \"stable\" | \"alpha\" | \"beta\"; status: \"draft\" | \"withdrawn\" | \"candidate\" | \"released\"; commitSha: string | null; tag: string | null; buildNumber: number | null; artifact: { kind: \"build\" | \"commit\" | \"tarball\"; location: string; sha256: string; builtAt: number; builder: { machine: string; actor: string; }; migrations?: string[] | undefined; } | null; billOfMaterials: { package: string; version: string; source: \"workspace\" | \"registry\"; commit?: string | null | undefined; }[] | null; standardsSnapshot: Record<string, unknown> | null; notes: Record<string, unknown> | null; approvedByUserId: string | null; approvedAt: number | null; publishedAt: number | null; startDate: number | null; releaseDate: number | null; releasedAt: number | null; revision: number; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `releaseId` | `string` | Yes |  |\n| `view` | `\"internal\" \\| \"changelog\" \\| \"public\" \\| \"upgrade\" \\| \"store\"` | Yes |  |\n| `input` | `{ expectedRevision?: number \\| undefined; }` | No | `{}` |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.release\"; id: string; tenantId: string; projectId: string; releaseUnitId: string; name: string; description: string | null; version: string; channel: \"stable\" | \"alpha\" | \"beta\"; status: \"draft\" | \"withdrawn\" | \"candidate\" | \"released\"; commitSha: string | null; tag: string | null; buildNumber: number | null; artifact: { kind: \"build\" | \"commit\" | \"tarball\"; location: string; sha256: string; builtAt: number; builder: { machine: string; actor: string; }; migrations?: string[] | undefined; } | null; billOfMaterials: { package: string; version: string; source: \"workspace\" | \"registry\"; commit?: string | null | undefined; }[] | null; standardsSnapshot: Record<string, unknown> | null; notes: Record<string, unknown> | null; approvedByUserId: string | null; approvedAt: number | null; publishedAt: number | null; startDate: number | null; releaseDate: number | null; releasedAt: number | null; revision: number; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "approveNotes"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/releases.whatsNew",
+      "kind": "sdk-method",
+      "title": "Whats new",
+      "summary": "Whats new with releases.whatsNew in the 876 Projects SDK.",
+      "fields": {
+        "resource": "releases",
+        "qualifiedName": "releases.whatsNew",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "unit",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "WhatsNewQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "releases.whatsNew(organizationId: string, projectId: string, unit: string, query?: WhatsNewQuery & RequestOptions): Promise<Result<{ unitId: string; unitKey: string; projectName: string; items: { id: string; version: string; date: number; headline: string; body: string; }[]; hasMore: boolean; }>>",
+        "returns": {
+          "type": "Result<{ unitId: string; unitKey: string; projectName: string; items: { id: string; version: string; date: number; headline: string; body: string; }[]; hasMore: boolean; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nreleases.whatsNew(organizationId: string, projectId: string, unit: string, query?: WhatsNewQuery & RequestOptions): Promise<Result<{ unitId: string; unitKey: string; projectName: string; items: { id: string; version: string; date: number; headline: string; body: string; }[]; hasMore: boolean; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `unit` | `string` | Yes |  |\n| `query` | `WhatsNewQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ unitId: string; unitKey: string; projectName: string; items: { id: string; version: string; date: number; headline: string; body: string; }[]; hasMore: boolean; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/releases.ts",
+          "symbol": "whatsNew"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

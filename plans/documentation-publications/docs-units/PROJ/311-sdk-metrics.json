@@ -1,0 +1,243 @@
+{
+  "batchId": "docs-proj-sdk-metrics",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/metrics",
+      "kind": "sdk-resource",
+      "title": "Metrics",
+      "summary": "The metrics resource of the 876 Projects SDK, with 4 methods.",
+      "fields": {
+        "name": "metrics",
+        "package": "@876/projects",
+        "methods": [
+          "metrics.definitions",
+          "metrics.query",
+          "metrics.platformDefinitions",
+          "metrics.platformQuery"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`metrics` is a resource of `@876/projects`. Call its methods on the client as `client.metrics.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `metrics.definitions`\n- `metrics.query`\n- `metrics.platformDefinitions`\n- `metrics.platformQuery`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "metrics"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/metrics.definitions",
+      "kind": "sdk-method",
+      "title": "Definitions metrics",
+      "summary": "Definitions metrics with metrics.definitions in the 876 Projects SDK.",
+      "fields": {
+        "resource": "metrics",
+        "qualifiedName": "metrics.definitions",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "metrics.definitions(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { key: string; name: string; description: string; owner: string; category: string; scopes: (\"goal\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"platform\")[]; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; dateField: string | null; currencyMode: \"none\" | \"grouped\"; dimensions: { key: string; label: string; }[]; granularities: (\"month\" | \"day\" | \"hour\" | \"week\")[]; defaultPeriod: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\" | null; comparison: boolean; direction: \"up-is-good\" | \"down-is-good\" | \"neutral\"; permission: string; inclusion: string; requires?: { modules: string[]; } | undefined; drilldown?: { report: string; } | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { key: string; name: string; description: string; owner: string; category: string; scopes: (\"goal\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"platform\")[]; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; dateField: string | null; currencyMode: \"none\" | \"grouped\"; dimensions: { key: string; label: string; }[]; granularities: (\"month\" | \"day\" | \"hour\" | \"week\")[]; defaultPeriod: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\" | null; comparison: boolean; direction: \"up-is-good\" | \"down-is-good\" | \"neutral\"; permission: string; inclusion: string; requires?: { modules: string[]; } | undefined; drilldown?: { report: string; } | undefined; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmetrics.definitions(organizationId: string, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { key: string; name: string; description: string; owner: string; category: string; scopes: (\"goal\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"platform\")[]; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; dateField: string | null; currencyMode: \"none\" | \"grouped\"; dimensions: { key: string; label: string; }[]; granularities: (\"month\" | \"day\" | \"hour\" | \"week\")[]; defaultPeriod: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\" | null; comparison: boolean; direction: \"up-is-good\" | \"down-is-good\" | \"neutral\"; permission: string; inclusion: string; requires?: { modules: string[]; } | undefined; drilldown?: { report: string; } | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { key: string; name: string; description: string; owner: string; category: string; scopes: (\"goal\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"platform\")[]; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; dateField: string | null; currencyMode: \"none\" | \"grouped\"; dimensions: { key: string; label: string; }[]; granularities: (\"month\" | \"day\" | \"hour\" | \"week\")[]; defaultPeriod: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\" | null; comparison: boolean; direction: \"up-is-good\" | \"down-is-good\" | \"neutral\"; permission: string; inclusion: string; requires?: { modules: string[]; } | undefined; drilldown?: { report: string; } | undefined; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/metrics.ts",
+          "symbol": "definitions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/metrics.query",
+      "kind": "sdk-method",
+      "title": "Query metrics",
+      "summary": "Query metrics with metrics.query in the 876 Projects SDK.",
+      "fields": {
+        "resource": "metrics",
+        "qualifiedName": "metrics.query",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "{ scope: { type: \"organization\"; } | { type: \"goal\" | \"project\" | \"user\" | \"team\"; id: string; }; metrics: { key: string; window?: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from?: number | undefined; to?: number | undefined; } | { kind: \"as-of\"; asOf?: number | undefined; } | undefined; compare?: \"previous-period\" | \"same-period-last-year\" | undefined; granularity?: \"month\" | \"day\" | \"hour\" | \"week\" | \"auto\" | undefined; breakdown?: string | undefined; limit?: number | undefined; filters?: Record<string, string> | undefined; }[]; timezone?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "metrics.query(organizationId: string, body: { scope: { type: \"organization\"; } | { type: \"goal\" | \"project\" | \"user\" | \"team\"; id: string; }; metrics: { key: string; window?: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from?: number | undefined; to?: number | undefined; } | { kind: \"as-of\"; asOf?: number | undefined; } | undefined; compare?: \"previous-period\" | \"same-period-last-year\" | undefined; granularity?: \"month\" | \"day\" | \"hour\" | \"week\" | \"auto\" | undefined; breakdown?: string | undefined; limit?: number | undefined; filters?: Record<string, string> | undefined; }[]; timezone?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: ({ object: \"metric-result\"; status: \"ok\"; key: string; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; window: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; }; comparisonWindow: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; } | null; granularity: \"month\" | \"day\" | \"hour\" | \"week\" | null; groups: { currency: string | null; value: string; previous: string | null; series: { start: number; end: number; value: string; previous: string | null; }[] | null; breakdown: { key: string; label: string; value: string; }[] | null; }[]; computedAt: number; dataAsOf: number; } | { object: \"metric-result\"; status: \"unavailable\"; key: string; error: { code: string; message: string; }; })[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: ({ object: \"metric-result\"; status: \"ok\"; key: string; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; window: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; }; comparisonWindow: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; } | null; granularity: \"month\" | \"day\" | \"hour\" | \"week\" | null; groups: { currency: string | null; value: string; previous: string | null; series: { start: number; end: number; value: string; previous: string | null; }[] | null; breakdown: { key: string; label: string; value: string; }[] | null; }[]; computedAt: number; dataAsOf: number; } | { object: \"metric-result\"; status: \"unavailable\"; key: string; error: { code: string; message: string; }; })[]; }>"
+        },
+        "delivery": "envelope",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmetrics.query(organizationId: string, body: { scope: { type: \"organization\"; } | { type: \"goal\" | \"project\" | \"user\" | \"team\"; id: string; }; metrics: { key: string; window?: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from?: number | undefined; to?: number | undefined; } | { kind: \"as-of\"; asOf?: number | undefined; } | undefined; compare?: \"previous-period\" | \"same-period-last-year\" | undefined; granularity?: \"month\" | \"day\" | \"hour\" | \"week\" | \"auto\" | undefined; breakdown?: string | undefined; limit?: number | undefined; filters?: Record<string, string> | undefined; }[]; timezone?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: ({ object: \"metric-result\"; status: \"ok\"; key: string; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; window: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; }; comparisonWindow: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; } | null; granularity: \"month\" | \"day\" | \"hour\" | \"week\" | null; groups: { currency: string | null; value: string; previous: string | null; series: { start: number; end: number; value: string; previous: string | null; }[] | null; breakdown: { key: string; label: string; value: string; }[] | null; }[]; computedAt: number; dataAsOf: number; } | { object: \"metric-result\"; status: \"unavailable\"; key: string; error: { code: string; message: string; }; })[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `body` | `{ scope: { type: \"organization\"; } \\| { type: \"goal\" \\| \"project\" \\| \"user\" \\| \"team\"; id: string; }; metrics: { key: string; window?: { kind: \"period\"; period: \"custom\" \\| \"today\" \\| \"yesterday\" \\| \"this-week\" \\| \"previous-week\" \\| \"this-month\" \\| \"previous-month\" \\| \"this-quarter\" \\| \"previous-quarter\" \\| \"this-year\" \\| \"previous-year\" \\| \"year-to-date\" \\| \"last-24-hours\" \\| \"last-7-days\" \\| \"last-30-days\" \\| \"last-90-days\" \\| \"last-12-months\"; from?: number \\| undefined; to?: number \\| undefined; } \\| { kind: \"as-of\"; asOf?: number \\| undefined; } \\| undefined; compare?: \"previous-period\" \\| \"same-period-last-year\" \\| undefined; granularity?: \"month\" \\| \"day\" \\| \"hour\" \\| \"week\" \\| \"auto\" \\| undefined; breakdown?: string \\| undefined; limit?: number \\| undefined; filters?: Record<string, string> \\| undefined; }[]; timezone?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: ({ object: \"metric-result\"; status: \"ok\"; key: string; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; window: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; }; comparisonWindow: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; } | null; granularity: \"month\" | \"day\" | \"hour\" | \"week\" | null; groups: { currency: string | null; value: string; previous: string | null; series: { start: number; end: number; value: string; previous: string | null; }[] | null; breakdown: { key: string; label: string; value: string; }[] | null; }[]; computedAt: number; dataAsOf: number; } | { object: \"metric-result\"; status: \"unavailable\"; key: string; error: { code: string; message: string; }; })[]; }>`. The result is a `{ data, error }` envelope: check `error` before reading `data`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/metrics.ts",
+          "symbol": "query"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/metrics.platformDefinitions",
+      "kind": "sdk-method",
+      "title": "Platform definitions",
+      "summary": "Platform definitions with metrics.platformDefinitions in the 876 Projects SDK.",
+      "fields": {
+        "resource": "metrics",
+        "qualifiedName": "metrics.platformDefinitions",
+        "parameters": [
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "metrics.platformDefinitions(options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { key: string; name: string; description: string; owner: string; category: string; scopes: (\"goal\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"platform\")[]; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; dateField: string | null; currencyMode: \"none\" | \"grouped\"; dimensions: { key: string; label: string; }[]; granularities: (\"month\" | \"day\" | \"hour\" | \"week\")[]; defaultPeriod: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\" | null; comparison: boolean; direction: \"up-is-good\" | \"down-is-good\" | \"neutral\"; permission: string; inclusion: string; requires?: { modules: string[]; } | undefined; drilldown?: { report: string; } | undefined; }[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { key: string; name: string; description: string; owner: string; category: string; scopes: (\"goal\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"platform\")[]; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; dateField: string | null; currencyMode: \"none\" | \"grouped\"; dimensions: { key: string; label: string; }[]; granularities: (\"month\" | \"day\" | \"hour\" | \"week\")[]; defaultPeriod: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\" | null; comparison: boolean; direction: \"up-is-good\" | \"down-is-good\" | \"neutral\"; permission: string; inclusion: string; requires?: { modules: string[]; } | undefined; drilldown?: { report: string; } | undefined; }[]; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmetrics.platformDefinitions(options?: RequestOptions): Promise<Result<{ object: \"list\"; data: { key: string; name: string; description: string; owner: string; category: string; scopes: (\"goal\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"platform\")[]; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; dateField: string | null; currencyMode: \"none\" | \"grouped\"; dimensions: { key: string; label: string; }[]; granularities: (\"month\" | \"day\" | \"hour\" | \"week\")[]; defaultPeriod: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\" | null; comparison: boolean; direction: \"up-is-good\" | \"down-is-good\" | \"neutral\"; permission: string; inclusion: string; requires?: { modules: string[]; } | undefined; drilldown?: { report: string; } | undefined; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { key: string; name: string; description: string; owner: string; category: string; scopes: (\"goal\" | \"project\" | \"user\" | \"team\" | \"organization\" | \"platform\")[]; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; dateField: string | null; currencyMode: \"none\" | \"grouped\"; dimensions: { key: string; label: string; }[]; granularities: (\"month\" | \"day\" | \"hour\" | \"week\")[]; defaultPeriod: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\" | null; comparison: boolean; direction: \"up-is-good\" | \"down-is-good\" | \"neutral\"; permission: string; inclusion: string; requires?: { modules: string[]; } | undefined; drilldown?: { report: string; } | undefined; }[]; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/metrics.ts",
+          "symbol": "platformDefinitions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/metrics.platformQuery",
+      "kind": "sdk-method",
+      "title": "Platform query",
+      "summary": "Platform query with metrics.platformQuery in the 876 Projects SDK.",
+      "fields": {
+        "resource": "metrics",
+        "qualifiedName": "metrics.platformQuery",
+        "parameters": [
+          {
+            "name": "body",
+            "type": "{ scope: { type: \"platform\"; }; metrics: { key: string; limit?: number | undefined; window?: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from?: number | undefined; to?: number | undefined; } | { kind: \"as-of\"; asOf?: number | undefined; } | undefined; compare?: \"previous-period\" | \"same-period-last-year\" | undefined; breakdown?: string | undefined; }[]; timezone?: string | undefined; }",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "metrics.platformQuery(body: { scope: { type: \"platform\"; }; metrics: { key: string; limit?: number | undefined; window?: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from?: number | undefined; to?: number | undefined; } | { kind: \"as-of\"; asOf?: number | undefined; } | undefined; compare?: \"previous-period\" | \"same-period-last-year\" | undefined; breakdown?: string | undefined; }[]; timezone?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: ({ object: \"metric-result\"; status: \"ok\"; key: string; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; window: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; }; comparisonWindow: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; } | null; granularity: \"month\" | \"day\" | \"hour\" | \"week\" | null; groups: { currency: string | null; value: string; previous: string | null; series: { start: number; end: number; value: string; previous: string | null; }[] | null; breakdown: { key: string; label: string; value: string; }[] | null; }[]; computedAt: number; dataAsOf: number; } | { object: \"metric-result\"; status: \"unavailable\"; key: string; error: { code: string; message: string; }; })[]; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: ({ object: \"metric-result\"; status: \"ok\"; key: string; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; window: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; }; comparisonWindow: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; } | null; granularity: \"month\" | \"day\" | \"hour\" | \"week\" | null; groups: { currency: string | null; value: string; previous: string | null; series: { start: number; end: number; value: string; previous: string | null; }[] | null; breakdown: { key: string; label: string; value: string; }[] | null; }[]; computedAt: number; dataAsOf: number; } | { object: \"metric-result\"; status: \"unavailable\"; key: string; error: { code: string; message: string; }; })[]; }>"
+        },
+        "delivery": "envelope",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nmetrics.platformQuery(body: { scope: { type: \"platform\"; }; metrics: { key: string; limit?: number | undefined; window?: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from?: number | undefined; to?: number | undefined; } | { kind: \"as-of\"; asOf?: number | undefined; } | undefined; compare?: \"previous-period\" | \"same-period-last-year\" | undefined; breakdown?: string | undefined; }[]; timezone?: string | undefined; }, options?: RequestOptions): Promise<Result<{ object: \"list\"; data: ({ object: \"metric-result\"; status: \"ok\"; key: string; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; window: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; }; comparisonWindow: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; } | null; granularity: \"month\" | \"day\" | \"hour\" | \"week\" | null; groups: { currency: string | null; value: string; previous: string | null; series: { start: number; end: number; value: string; previous: string | null; }[] | null; breakdown: { key: string; label: string; value: string; }[] | null; }[]; computedAt: number; dataAsOf: number; } | { object: \"metric-result\"; status: \"unavailable\"; key: string; error: { code: string; message: string; }; })[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `body` | `{ scope: { type: \"platform\"; }; metrics: { key: string; limit?: number \\| undefined; window?: { kind: \"period\"; period: \"custom\" \\| \"today\" \\| \"yesterday\" \\| \"this-week\" \\| \"previous-week\" \\| \"this-month\" \\| \"previous-month\" \\| \"this-quarter\" \\| \"previous-quarter\" \\| \"this-year\" \\| \"previous-year\" \\| \"year-to-date\" \\| \"last-24-hours\" \\| \"last-7-days\" \\| \"last-30-days\" \\| \"last-90-days\" \\| \"last-12-months\"; from?: number \\| undefined; to?: number \\| undefined; } \\| { kind: \"as-of\"; asOf?: number \\| undefined; } \\| undefined; compare?: \"previous-period\" \\| \"same-period-last-year\" \\| undefined; breakdown?: string \\| undefined; }[]; timezone?: string \\| undefined; }` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: ({ object: \"metric-result\"; status: \"ok\"; key: string; unit: \"count\" | \"money\" | \"percent\" | \"duration\"; temporal: \"snapshot\" | \"flow\" | \"cohort\"; window: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; }; comparisonWindow: { kind: \"period\"; period: \"custom\" | \"today\" | \"yesterday\" | \"this-week\" | \"previous-week\" | \"this-month\" | \"previous-month\" | \"this-quarter\" | \"previous-quarter\" | \"this-year\" | \"previous-year\" | \"year-to-date\" | \"last-24-hours\" | \"last-7-days\" | \"last-30-days\" | \"last-90-days\" | \"last-12-months\"; from: number; to: number; timezone: string; } | { kind: \"as-of\"; asOf: number; timezone: string; } | null; granularity: \"month\" | \"day\" | \"hour\" | \"week\" | null; groups: { currency: string | null; value: string; previous: string | null; series: { start: number; end: number; value: string; previous: string | null; }[] | null; breakdown: { key: string; label: string; value: string; }[] | null; }[]; computedAt: number; dataAsOf: number; } | { object: \"metric-result\"; status: \"unavailable\"; key: string; error: { code: string; message: string; }; })[]; }>`. The result is a `{ data, error }` envelope: check `error` before reading `data`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/metrics.ts",
+          "symbol": "platformQuery"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "batchId": "docs-sto-sdk-uploads",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/storage/uploads",
+      "kind": "sdk-resource",
+      "title": "Uploads",
+      "summary": "The uploads resource of the 876 Storage SDK, with 2 methods.",
+      "fields": {
+        "name": "uploads",
+        "package": "@876/storage",
+        "methods": [
+          "uploads.create",
+          "uploads.complete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`uploads` is a resource of `@876/storage`. Call its methods on the client as `client.uploads.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `uploads.create`\n- `uploads.complete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/client.ts",
+          "symbol": "uploads"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/uploads.create",
+      "kind": "sdk-method",
+      "title": "Create an upload",
+      "summary": "Create an upload with uploads.create in the 876 Storage SDK.",
+      "fields": {
+        "resource": "uploads",
+        "qualifiedName": "uploads.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "z.infer<any>",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "uploads.create(params: z.infer<any>): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./POST /v1/uploads",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nuploads.create(params: z.infer<any>): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `s` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `z.infer<any>` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/uploads.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/storage/uploads.complete",
+      "kind": "sdk-method",
+      "title": "Complete uploads",
+      "summary": "Complete uploads with uploads.complete in the 876 Storage SDK.",
+      "fields": {
+        "resource": "uploads",
+        "qualifiedName": "uploads.complete",
+        "parameters": [
+          {
+            "name": "sessionId",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "uploads.complete(sessionId: string): Promise<StorageResult<z.infer<any>>>",
+        "returns": {
+          "type": "StorageResult<z.infer<any>>"
+        },
+        "delivery": "object",
+        "endpoint": "endpoint:./POST /v1/uploads/{session_id}/complete",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nuploads.complete(sessionId: string): Promise<StorageResult<z.infer<any>>>\n```\n\nCalls the `s/{session_id}/complete` endpoint of the Storage API."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `sessionId` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `StorageResult<z.infer<any>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/storage/src/resources/uploads.ts",
+          "symbol": "complete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

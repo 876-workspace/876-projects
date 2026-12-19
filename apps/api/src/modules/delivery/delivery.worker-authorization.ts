@@ -39,7 +39,10 @@ import {
 } from './delivery.report-service.js'
 import { retrieveAccessRequest } from './delivery.access-service.js'
 import { retrieveDaemonCommand } from './delivery.commands-service.js'
-import type { DelegationTokenClaims } from '@876/projects/contracts'
+import {
+  normalizeRepositoryPath,
+  type DelegationTokenClaims,
+} from '@876/projects/contracts'
 
 type WorkerRequest = {
   organizationId: string
@@ -180,8 +183,7 @@ async function authorizeGrantedWorkerRequest(
   )
   const crossProject = beyondRole && Boolean(grant.launchedByUserId)
   const reachCache = new Map<string, Promise<boolean>>()
-  const reach: ProjectReach = (projectRef, access) => {
-    if (!crossProject) return Promise.resolve(false)
+  const launcherReach: ProjectReach = (projectRef, access) => {
     const key = `${access}:${projectRef}`
     let cached = reachCache.get(key)
     if (!cached) {
@@ -203,6 +205,15 @@ async function authorizeGrantedWorkerRequest(
     }
     return cached
   }
+  const reach: ProjectReach = (projectRef, access) =>
+    crossProject ? launcherReach(projectRef, access) : Promise.resolve(false)
+  // Phase 13: published references are read across projects. A worker with
+  // documentation.read reads another project's references only where its
+  // launching person can read that project; it never writes there.
+  const referenceReach: ProjectReach = (projectRef, access) =>
+    access === 'read' && grant.launchedByUserId
+      ? launcherReach(projectRef, access)
+      : reach(projectRef, access)
   const scope = resolveDelegatedScope(input.organizationId, grant, reach)
   const projectAccess =
     input.method === 'GET' || input.method === 'HEAD' ? 'read' : 'write'
@@ -1124,6 +1135,54 @@ async function authorizeGrantedWorkerRequest(
       ? scope.canReadIssue(input.params.issueRef)
       : scope.canWriteIssue(input.params.issueRef)
   }
+  if (route === 'PUT /projects/:projectId/docs/policy')
+    return (
+      allowed('documentation.manage') &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
+    )
+  // Documentation exceptions (D10) release a completion hold: manage only.
+  if (route === 'POST /projects/:projectId/docs/runs/:runId/exception')
+    return (
+      allowed('documentation.manage') &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
+    )
+  // Error annotations (D11): propose-only workers write drafts.
+  if (route === 'PUT /projects/:projectId/docs/errors/:code')
+    return (
+      (allowed('documentation.propose') || allowed('documentation.manage')) &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
+    )
+  // Discovered contracts (D05): a worker that may write docs posts what its
+  // adapters found in its project's repository.
+  if (route === 'POST /projects/:projectId/docs/contracts')
+    return (
+      (allowed('documentation.propose') || allowed('documentation.manage')) &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
+    )
   if (route === 'POST /projects/:projectId/docs/units') {
     if (
       !(await matchesGrantedProject(
@@ -1145,16 +1204,30 @@ async function authorizeGrantedWorkerRequest(
       input.body.executionId ??= grant.executionId
       return true
     }
-    if (
-      grant.briefKind !== 'documentation' ||
-      !(allowed('documentation.propose') || allowed('documentation.manage'))
-    )
+    // Any worker holding propose or manage writes docs for its project,
+    // whatever its Brief kind (D09). Propose-only writes stay Run drafts.
+    if (!(allowed('documentation.propose') || allowed('documentation.manage')))
       return false
     const units = input.body.units
     if (!Array.isArray(units) || units.length === 0) return false
-    const scopeSpec = {
-      scopePaths: grant.briefScopePaths ?? [],
-      forbiddenPaths: grant.briefForbiddenPaths ?? [],
+    const scopePaths = grant.briefScopePaths ?? []
+    const forbiddenPaths = grant.briefForbiddenPaths ?? []
+    const sourceAllowed = (sourcePath: string) => {
+      if (scopePaths.length > 0)
+        return isPathWithinBriefScope(sourcePath, {
+          scopePaths,
+          forbiddenPaths,
+        })
+      // A Brief without scopePaths accepts any repository-relative path.
+      try {
+        normalizeRepositoryPath(sourcePath)
+      } catch {
+        return false
+      }
+      return isPathWithinBriefScope(sourcePath, {
+        scopePaths: ['**'],
+        forbiddenPaths,
+      })
     }
     for (const unit of units) {
       if (typeof unit !== 'object' || unit === null) return false
@@ -1165,10 +1238,7 @@ async function authorizeGrantedWorkerRequest(
           typeof source === 'object' && source !== null
             ? (source as { path?: unknown }).path
             : undefined
-        if (
-          typeof sourcePath !== 'string' ||
-          !isPathWithinBriefScope(sourcePath, scopeSpec)
-        )
+        if (typeof sourcePath !== 'string' || !sourceAllowed(sourcePath))
           return false
       }
     }
@@ -1177,13 +1247,35 @@ async function authorizeGrantedWorkerRequest(
   }
   if (
     [
-      'POST /projects/:projectId/docs/check',
-      'GET /projects/:projectId/docs/gaps',
       'GET /projects/:projectId/docs/pages',
       'GET /projects/:projectId/docs/pages/by-key',
       'GET /projects/:projectId/docs/pages/:pageRef',
-      'GET /projects/:projectId/docs/catalog',
+      'GET /projects/:projectId/docs/publications',
+      'GET /projects/:projectId/docs/publications/:publicationRef',
       'GET /projects/:projectId/docs/search',
+      'GET /projects/:projectId/docs/coverage/contracts',
+      'GET /projects/:projectId/docs/entities/by-key',
+      'GET /projects/:projectId/docs/errors',
+      'GET /projects/:projectId/docs/errors/by-code',
+    ].includes(route)
+  )
+    return (
+      allowed('documentation.read') &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        referenceReach,
+        'read'
+      )
+    )
+  if (
+    [
+      'POST /projects/:projectId/docs/check',
+      'GET /projects/:projectId/docs/gaps',
+      'GET /projects/:projectId/docs/catalog',
+      'GET /projects/:projectId/docs/policy',
+      'GET /projects/:projectId/docs/policy/effective',
     ].includes(route)
   )
     return (

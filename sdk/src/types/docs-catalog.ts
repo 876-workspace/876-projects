@@ -37,13 +37,15 @@ export const docsCatalogSchema = z.object({
 })
 export type DocsCatalog = z.infer<typeof docsCatalogSchema>
 
+/** Resource page order (D04): the object, then Create, Retrieve, Update, Delete, List, Search. */
 export const DOCS_MENU_OPERATIONS = [
   'object',
   'create',
   'retrieve',
   'update',
-  'list',
   'delete',
+  'list',
+  'search',
 ] as const
 export const docsMenuOperationSchema = z.enum(DOCS_MENU_OPERATIONS)
 export type DocsMenuOperation = z.infer<typeof docsMenuOperationSchema>

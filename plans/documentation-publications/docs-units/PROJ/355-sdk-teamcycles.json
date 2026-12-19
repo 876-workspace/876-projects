@@ -1,0 +1,279 @@
+{
+  "batchId": "docs-proj-sdk-teamcycles",
+  "units": [
+    {
+      "unitKey": "sdk-resource:sdk/teamCycles",
+      "kind": "sdk-resource",
+      "title": "Team cycles",
+      "summary": "The teamCycles resource of the 876 Projects SDK, with 4 methods.",
+      "fields": {
+        "name": "teamCycles",
+        "package": "@876/projects",
+        "methods": [
+          "teamCycles.getSettings",
+          "teamCycles.putSettings",
+          "teamCycles.list",
+          "teamCycles.current"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`teamCycles` is a resource of `@876/projects`. Call its methods on the client as `client.teamCycles.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `teamCycles.getSettings`\n- `teamCycles.putSettings`\n- `teamCycles.list`\n- `teamCycles.current`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/client.ts",
+          "symbol": "teamCycles"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teamCycles.getSettings",
+      "kind": "sdk-method",
+      "title": "Get settings",
+      "summary": "Get settings with teamCycles.getSettings in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teamCycles",
+        "qualifiedName": "teamCycles.getSettings",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teamCycles.getSettings(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ enabled: boolean; durationWeeks: number; cooldownWeeks: number; startWeekday: number; timezone: string; upcomingCount: number; autoAddActiveIssues: boolean; rollover: boolean; tenantId?: string | undefined; teamId?: string | undefined; }>>",
+        "returns": {
+          "type": "Result<{ enabled: boolean; durationWeeks: number; cooldownWeeks: number; startWeekday: number; timezone: string; upcomingCount: number; autoAddActiveIssues: boolean; rollover: boolean; tenantId?: string | undefined; teamId?: string | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteamCycles.getSettings(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ enabled: boolean; durationWeeks: number; cooldownWeeks: number; startWeekday: number; timezone: string; upcomingCount: number; autoAddActiveIssues: boolean; rollover: boolean; tenantId?: string | undefined; teamId?: string | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ enabled: boolean; durationWeeks: number; cooldownWeeks: number; startWeekday: number; timezone: string; upcomingCount: number; autoAddActiveIssues: boolean; rollover: boolean; tenantId?: string | undefined; teamId?: string | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/team-cycles.ts",
+          "symbol": "getSettings"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teamCycles.putSettings",
+      "kind": "sdk-method",
+      "title": "Put settings",
+      "summary": "Put settings with teamCycles.putSettings in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teamCycles",
+        "qualifiedName": "teamCycles.putSettings",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "TeamCycleSettingsInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teamCycles.putSettings(organizationId: string, teamId: string, input: TeamCycleSettingsInput, options?: TeamRequestOptions): Promise<Result<{ enabled: boolean; durationWeeks: number; cooldownWeeks: number; startWeekday: number; timezone: string; upcomingCount: number; autoAddActiveIssues: boolean; rollover: boolean; tenantId?: string | undefined; teamId?: string | undefined; }>>",
+        "returns": {
+          "type": "Result<{ enabled: boolean; durationWeeks: number; cooldownWeeks: number; startWeekday: number; timezone: string; upcomingCount: number; autoAddActiveIssues: boolean; rollover: boolean; tenantId?: string | undefined; teamId?: string | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteamCycles.putSettings(organizationId: string, teamId: string, input: TeamCycleSettingsInput, options?: TeamRequestOptions): Promise<Result<{ enabled: boolean; durationWeeks: number; cooldownWeeks: number; startWeekday: number; timezone: string; upcomingCount: number; autoAddActiveIssues: boolean; rollover: boolean; tenantId?: string | undefined; teamId?: string | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `input` | `TeamCycleSettingsInput` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ enabled: boolean; durationWeeks: number; cooldownWeeks: number; startWeekday: number; timezone: string; upcomingCount: number; autoAddActiveIssues: boolean; rollover: boolean; tenantId?: string | undefined; teamId?: string | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/team-cycles.ts",
+          "symbol": "putSettings"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teamCycles.list",
+      "kind": "sdk-method",
+      "title": "List team cycles",
+      "summary": "List team cycles with teamCycles.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teamCycles",
+        "qualifiedName": "teamCycles.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "{ status?: \"active\" | \"completed\" | \"upcoming\" | undefined; }",
+            "required": false,
+            "default": "{}"
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teamCycles.list(organizationId: string, teamId: string, query?: { status?: \"active\" | \"completed\" | \"upcoming\" | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"cycle\"; id: string; tenantId: string; projectId: string | null; teamId: string | null; number: number; name: string; description: string | null; focus: string | null; startsAt: number; endsAt: number; completedAt: number | null; status: \"active\" | \"completed\" | \"upcoming\"; progress: { total: number; started: number; completed: number; estimatePoints: number; startedEstimatePoints: number; completedEstimatePoints: number; scopeAdded: number; scopeRemoved: number; }; throughput: { completedInWindow: number; windowStart: number; windowEnd: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"cycle\"; id: string; tenantId: string; projectId: string | null; teamId: string | null; number: number; name: string; description: string | null; focus: string | null; startsAt: number; endsAt: number; completedAt: number | null; status: \"active\" | \"completed\" | \"upcoming\"; progress: { total: number; started: number; completed: number; estimatePoints: number; startedEstimatePoints: number; completedEstimatePoints: number; scopeAdded: number; scopeRemoved: number; }; throughput: { completedInWindow: number; windowStart: number; windowEnd: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteamCycles.list(organizationId: string, teamId: string, query?: { status?: \"active\" | \"completed\" | \"upcoming\" | undefined; }, options?: TeamRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"cycle\"; id: string; tenantId: string; projectId: string | null; teamId: string | null; number: number; name: string; description: string | null; focus: string | null; startsAt: number; endsAt: number; completedAt: number | null; status: \"active\" | \"completed\" | \"upcoming\"; progress: { total: number; started: number; completed: number; estimatePoints: number; startedEstimatePoints: number; completedEstimatePoints: number; scopeAdded: number; scopeRemoved: number; }; throughput: { completedInWindow: number; windowStart: number; windowEnd: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `query` | `{ status?: \"active\" \\| \"completed\" \\| \"upcoming\" \\| undefined; }` | No | `{}` |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"cycle\"; id: string; tenantId: string; projectId: string | null; teamId: string | null; number: number; name: string; description: string | null; focus: string | null; startsAt: number; endsAt: number; completedAt: number | null; status: \"active\" | \"completed\" | \"upcoming\"; progress: { total: number; started: number; completed: number; estimatePoints: number; startedEstimatePoints: number; completedEstimatePoints: number; scopeAdded: number; scopeRemoved: number; }; throughput: { completedInWindow: number; windowStart: number; windowEnd: number; }; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/team-cycles.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/teamCycles.current",
+      "kind": "sdk-method",
+      "title": "Current team cycles",
+      "summary": "Current team cycles with teamCycles.current in the 876 Projects SDK.",
+      "fields": {
+        "resource": "teamCycles",
+        "qualifiedName": "teamCycles.current",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "teamId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "teamCycles.current(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"cycle\"; id: string; tenantId: string; projectId: string | null; teamId: string | null; number: number; name: string; description: string | null; focus: string | null; startsAt: number; endsAt: number; completedAt: number | null; status: \"active\" | \"completed\" | \"upcoming\"; progress: { total: number; started: number; completed: number; estimatePoints: number; startedEstimatePoints: number; completedEstimatePoints: number; scopeAdded: number; scopeRemoved: number; }; throughput: { completedInWindow: number; windowStart: number; windowEnd: number; }; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"cycle\"; id: string; tenantId: string; projectId: string | null; teamId: string | null; number: number; name: string; description: string | null; focus: string | null; startsAt: number; endsAt: number; completedAt: number | null; status: \"active\" | \"completed\" | \"upcoming\"; progress: { total: number; started: number; completed: number; estimatePoints: number; startedEstimatePoints: number; completedEstimatePoints: number; scopeAdded: number; scopeRemoved: number; }; throughput: { completedInWindow: number; windowStart: number; windowEnd: number; }; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nteamCycles.current(organizationId: string, teamId: string, options?: TeamRequestOptions): Promise<Result<{ object: \"cycle\"; id: string; tenantId: string; projectId: string | null; teamId: string | null; number: number; name: string; description: string | null; focus: string | null; startsAt: number; endsAt: number; completedAt: number | null; status: \"active\" | \"completed\" | \"upcoming\"; progress: { total: number; started: number; completed: number; estimatePoints: number; startedEstimatePoints: number; completedEstimatePoints: number; scopeAdded: number; scopeRemoved: number; }; throughput: { completedInWindow: number; windowStart: number; windowEnd: number; }; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `teamId` | `string` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"cycle\"; id: string; tenantId: string; projectId: string | null; teamId: string | null; number: number; name: string; description: string | null; focus: string | null; startsAt: number; endsAt: number; completedAt: number | null; status: \"active\" | \"completed\" | \"upcoming\"; progress: { total: number; started: number; completed: number; estimatePoints: number; startedEstimatePoints: number; completedEstimatePoints: number; scopeAdded: number; scopeRemoved: number; }; throughput: { completedInWindow: number; windowStart: number; windowEnd: number; }; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/team-cycles.ts",
+          "symbol": "current"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

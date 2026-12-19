@@ -1,0 +1,467 @@
+{
+  "batchId": "docs-proj-sdk-issues-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/issues.list",
+      "kind": "sdk-method",
+      "title": "List issues",
+      "summary": "List issues with issues.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListIssuesQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issues.list(organizationId: string, query?: ListIssuesQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; p…",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentCo…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.list(organizationId: string, query?: ListIssuesQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; p…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `query` | `ListIssuesQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentCo…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.create",
+      "kind": "sdk-method",
+      "title": "Create an issue",
+      "summary": "Create an issue with issues.create in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.create",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateIssueInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "TeamRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issues.create(organizationId: string, input: CreateIssueInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.create(organizationId: string, input: CreateIssueInput, options?: TeamRequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `input` | `CreateIssueInput` | Yes |  |\n| `options` | `TeamRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.createSubIssues",
+      "kind": "sdk-method",
+      "title": "Create sub issues",
+      "summary": "Create sub issues with issues.createSubIssues in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.createSubIssues",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateSubIssuesInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issues.createSubIssues(organizationId: string, issueRef: string, input: CreateSubIssuesInput, options?: RequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…",
+        "returns": {
+          "type": "Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.createSubIssues(organizationId: string, issueRef: string, input: CreateSubIssuesInput, options?: RequestOptions): Promise<Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number |…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `CreateSubIssuesInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number | null; b…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "createSubIssues"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.reorder",
+      "kind": "sdk-method",
+      "title": "Reorder issues",
+      "summary": "Reorder issues with issues.reorder in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.reorder",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "ReorderIssueInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issues.reorder(organizationId: string, issueRef: string, input: ReorderIssueInput, options?: RequestOptions): Promise<Result<{ issue: { object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete:…",
+        "returns": {
+          "type": "Result<{ issue: { object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number …"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.reorder(organizationId: string, issueRef: string, input: ReorderIssueInput, options?: RequestOptions): Promise<Result<{ issue: { object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete:…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `ReorderIssueInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ issue: { object: \"projects.issue\"; id: string; tenantId: string; projectId: string | null; projectKey: string; number: number; identifier: string; title: string; description: string | null; status: string; typeKey: string; type: { object: \"projects.work-item-type\"; id: string; tenantId: string; key: string; name: string; iconKey: string; color: string; hierarchyLevel: number; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; } | null; state: { object: \"projects.workflow-state\"; id: string; tenantId: string; key: string; name: string; category: string; color: string; description: string | null; isDefault: boolean; position: number; archivedAt: number | null; createdAt: number; updatedAt: number; team?: { id: string; name: string; } | null | undefined; } | null; goal: { object: \"projects.goal\"; id: string; tenantId: string; projectId: string; parentGoalId: string | null; key: string; name: string; description: string | null; status: string; startDate: number | null; targetDate: number | null; completedAt: number | null; position: number; createdAt: number; updatedAt: number; writingWarnings?: string[] | undefined; summary?: string | null | undefined; ownerUserId?: string | null | undefined; teamId?: string | null | undefined; } | null; taskListId: string | null; cycleId: string | null; customFields: { object: \"projects.custom-field-value\"; id: string; tenantId: string; issueId: string; fieldId: string; fieldKey: string; fieldType: string; value: string | number | boolean | string[] | null; updatedBy: string | null; createdAt: number; updatedAt: number; }[]; priority: \"low\" | \"high\" | \"medium\" | \"urgent\" | \"none\"; assigneeUserId: string | null; creatorUserId: string | null; parentIssueId: string | null; estimate: number | null; dueDate: number | null; plannedStartDate: number | null; plannedFinishDate: number | null; plannedDurationMinutes: number | null; percentComplete: number …`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "reorder"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.previewDuplicateEvidence",
+      "kind": "sdk-method",
+      "title": "Preview duplicate evidence",
+      "summary": "Preview duplicate evidence with issues.previewDuplicateEvidence in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.previewDuplicateEvidence",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "canonicalIssueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "issues.previewDuplicateEvidence(organizationId: string, issueRef: string, canonicalIssueRef: string): Promise<Result<{ duplicateId: string; canonicalId: string; canonicalIdentifier: string; marked: boolean; canConsolidate: boolean; items: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; name: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ duplicateId: string; canonicalId: string; canonicalIdentifier: string; marked: boolean; canConsolidate: boolean; items: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; name: string; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.previewDuplicateEvidence(organizationId: string, issueRef: string, canonicalIssueRef: string): Promise<Result<{ duplicateId: string; canonicalId: string; canonicalIdentifier: string; marked: boolean; canConsolidate: boolean; items: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; name: string; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `canonicalIssueRef` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ duplicateId: string; canonicalId: string; canonicalIdentifier: string; marked: boolean; canConsolidate: boolean; items: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; name: string; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "previewDuplicateEvidence"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.consolidateDuplicateEvidence",
+      "kind": "sdk-method",
+      "title": "Consolidate duplicate evidence",
+      "summary": "Consolidate duplicate evidence with issues.consolidateDuplicateEvidence in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.consolidateDuplicateEvidence",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "{ canonicalIssueRef: string; selection: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; }[]; }",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "issues.consolidateDuplicateEvidence(organizationId: string, issueRef: string, input: { canonicalIssueRef: string; selection: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; }[]; }): Promise<Result<{ added: number; alreadyPresent: number; skipped: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; reason: string; }[]; }>>",
+        "returns": {
+          "type": "Result<{ added: number; alreadyPresent: number; skipped: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; reason: string; }[]; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.consolidateDuplicateEvidence(organizationId: string, issueRef: string, input: { canonicalIssueRef: string; selection: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; }[]; }): Promise<Result<{ added: number; alreadyPresent: number; skipped: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; reason: string; }[]; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `{ canonicalIssueRef: string; selection: { kind: \"storage-file\" \\| \"attachment-link\" \\| \"customer-request\"; referenceId: string; }[]; }` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ added: number; alreadyPresent: number; skipped: { kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; reason: string; }[]; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "consolidateDuplicateEvidence"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.consolidatedEvidence",
+      "kind": "sdk-method",
+      "title": "Consolidated evidence",
+      "summary": "Consolidated evidence with issues.consolidatedEvidence in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.consolidatedEvidence",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "issues.consolidatedEvidence(organizationId: string, issueRef: string): Promise<Result<{ kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; name: string; sourceIssueId: string; sourceIdentifier: string; url: string | null; }[]>>",
+        "returns": {
+          "type": "Result<{ kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; name: string; sourceIssueId: string; sourceIdentifier: string; url: string | null; }[]>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.consolidatedEvidence(organizationId: string, issueRef: string): Promise<Result<{ kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; name: string; sourceIssueId: string; sourceIdentifier: string; url: string | null; }[]>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ kind: \"storage-file\" | \"attachment-link\" | \"customer-request\"; referenceId: string; name: string; sourceIssueId: string; sourceIdentifier: string; url: string | null; }[]>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "consolidatedEvidence"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/issues.markDuplicate",
+      "kind": "sdk-method",
+      "title": "Mark duplicate",
+      "summary": "Mark duplicate with issues.markDuplicate in the 876 Projects SDK.",
+      "fields": {
+        "resource": "issues",
+        "qualifiedName": "issues.markDuplicate",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "issueRef",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "MarkDuplicateInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "issues.markDuplicate(organizationId: string, issueRef: string, input: MarkDuplicateInput, options?: RequestOptions): Promise<Result<{ relation: { object: \"issue-relation\"; id: string; tenantId: string; sourceIssueId: string; targetIssueId: string; type: \"relates-to\" | \"duplicates\"; directed: boolean; createdBy: string | null; createdAt: number; }; duplicate: { id: string; identifier: string; status: string; revision: number; }; canonical: { id: string; identifier: string; }; statusChanged: boolean; canceledStateKey: string | null; }>>",
+        "returns": {
+          "type": "Result<{ relation: { object: \"issue-relation\"; id: string; tenantId: string; sourceIssueId: string; targetIssueId: string; type: \"relates-to\" | \"duplicates\"; directed: boolean; createdBy: string | null; createdAt: number; }; duplicate: { id: string; identifier: string; status: string; revision: number; }; canonical: { id: string; identifier: string; }; statusChanged: boolean; canceledStateKey: string | null; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nissues.markDuplicate(organizationId: string, issueRef: string, input: MarkDuplicateInput, options?: RequestOptions): Promise<Result<{ relation: { object: \"issue-relation\"; id: string; tenantId: string; sourceIssueId: string; targetIssueId: string; type: \"relates-to\" | \"duplicates\"; directed: boolean; createdBy: string | null; createdAt: number; }; duplicate: { id: string; identifier: string; status: string; revision: number; }; canonical: { id: string; identifier: string; }; statusChanged: boolean; canceledStateKey: string | null; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `issueRef` | `string` | Yes |  |\n| `input` | `MarkDuplicateInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ relation: { object: \"issue-relation\"; id: string; tenantId: string; sourceIssueId: string; targetIssueId: string; type: \"relates-to\" | \"duplicates\"; directed: boolean; createdBy: string | null; createdAt: number; }; duplicate: { id: string; identifier: string; status: string; revision: number; }; canonical: { id: string; identifier: string; }; statusChanged: boolean; canceledStateKey: string | null; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/issues.ts",
+          "symbol": "markDuplicate"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

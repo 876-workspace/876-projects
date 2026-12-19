@@ -1,0 +1,232 @@
+{
+  "batchId": "docs-inv-sdk-invoice-organizationprofile",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/organizationProfile",
+      "kind": "sdk-resource",
+      "title": "Organization profile",
+      "summary": "The organizationProfile resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "organizationProfile",
+        "package": "@876/invoice",
+        "methods": [
+          "organizationProfile.retrieve",
+          "organizationProfile.update",
+          "organizationProfile.stepUp",
+          "organizationProfile.industryPackPreview",
+          "organizationProfile.applyIndustryPack"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`organizationProfile` is a resource of `@876/invoice`. Call its methods on the client as `client.organizationProfile.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `organizationProfile.retrieve`\n- `organizationProfile.update`\n- `organizationProfile.stepUp`\n- `organizationProfile.industryPackPreview`\n- `organizationProfile.applyIndustryPack`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "organizationProfile"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/organizationProfile.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an organization profile",
+      "summary": "Retrieve an organization profile with organizationProfile.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "organizationProfile",
+        "qualifiedName": "organizationProfile.retrieve",
+        "parameters": [],
+        "signature": "organizationProfile.retrieve(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizationProfile.retrieve(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/organization-profile.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/organizationProfile.update",
+      "kind": "sdk-method",
+      "title": "Update an organization profile",
+      "summary": "Update an organization profile with organizationProfile.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "organizationProfile",
+        "qualifiedName": "organizationProfile.update",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "OrganizationProfileUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "organizationProfile.update(params: OrganizationProfileUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizationProfile.update(params: OrganizationProfileUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `OrganizationProfileUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/organization-profile.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/organizationProfile.stepUp",
+      "kind": "sdk-method",
+      "title": "Step up",
+      "summary": "Step up with organizationProfile.stepUp in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "organizationProfile",
+        "qualifiedName": "organizationProfile.stepUp",
+        "parameters": [
+          {
+            "name": "pin",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "organizationProfile.stepUp(pin: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizationProfile.stepUp(pin: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `pin` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/organization-profile.ts",
+          "symbol": "stepUp"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/organizationProfile.industryPackPreview",
+      "kind": "sdk-method",
+      "title": "Industry pack preview",
+      "summary": "Industry pack preview with organizationProfile.industryPackPreview in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "organizationProfile",
+        "qualifiedName": "organizationProfile.industryPackPreview",
+        "parameters": [],
+        "signature": "organizationProfile.industryPackPreview(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizationProfile.industryPackPreview(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/organization-profile.ts",
+          "symbol": "industryPackPreview"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/organizationProfile.applyIndustryPack",
+      "kind": "sdk-method",
+      "title": "Apply industry pack",
+      "summary": "Apply industry pack with organizationProfile.applyIndustryPack in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "organizationProfile",
+        "qualifiedName": "organizationProfile.applyIndustryPack",
+        "parameters": [],
+        "signature": "organizationProfile.applyIndustryPack(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\norganizationProfile.applyIndustryPack(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/organization-profile.ts",
+          "symbol": "applyIndustryPack"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

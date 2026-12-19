@@ -10,9 +10,15 @@ import type { HostEnvironment } from '../env.js'
 import {
   buildDelegatedHarnessCommand,
   forwardCodexMcpEnv,
+  headlessAccessFor,
+  headlessAccessWarning,
 } from '../harnesses/command.js'
-import { clampDelegatedRoute } from './delegation-access.js'
-import { ROOT_SANDBOX_ENV } from './root-sandbox.js'
+import {
+  clampDelegatedRoute,
+  profileAccess,
+  unverifiedAccessMessage,
+} from './delegation-access.js'
+import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './root-sandbox.js'
 import { findBinary } from '../harnesses/shared.js'
 import { launchHarnessId } from '../harness.js'
 import { ACCOUNT_CONFIG_VARIABLES, readAccountsConfig } from './accounts.js'
@@ -57,6 +63,8 @@ type Options = {
   id: string
   organizationId: string
   outage: string
+  /** Access the caller chose with `--access`; without it the route's own profile decides. */
+  access?: 'standard' | 'trusted'
   parentExecutionId: string | null
   cwd: string
   request: Omit<CreateDelegationInput, 'parentExecutionId'>
@@ -155,10 +163,23 @@ export async function launchOffline(
     const routeName = quota?.chosen.name ?? resolved.routeName
     const selected = quota?.chosen.route ?? resolved.route
     if (quota?.warning) warn(quota.warning)
-    const route = clampDelegatedRoute(
-      withRequestedEffort(routeName, selected, request.target?.effort), 'standard'
+    const withEffort = withRequestedEffort(
+      routeName,
+      selected,
+      request.target?.effort
     )
-    if (!route) throw new Error('Offline launch requires a local harness with standard access.')
+    // The outage never lowers access: use what the caller chose or what the
+    // route's own profile says, and stop when neither is set.
+    const access = profileAccess(withEffort, options.access)
+    if (!access)
+      throw new Error(
+        unverifiedAccessMessage(options.outage, routeName, true)
+      )
+    const route = clampDelegatedRoute({ ...withEffort, access }, access)
+    if (!route)
+      throw new Error(
+        'Offline launch requires a local process harness that can enforce the chosen access.'
+      )
     const launchProfile = HARNESS_LAUNCH_PROFILES[route.harness]
     if (!launchProfile || route.runtime === 't3')
       throw new Error(
@@ -208,10 +229,10 @@ export async function launchOffline(
     const child = buildChildEnv(
       nonInteractiveGitEnv(process.env),
       injection,
-      route.env
+      headlessInstallEnv(route)
     )
     if (child.error) throw new Error(child.error)
-    delete child.env[ROOT_SANDBOX_ENV]
+    if (route.access === 'standard') delete child.env[ROOT_SANDBOX_ENV]
     // A launched harness is a new session even if the caller is Claude Code.
     for (const key of [
       'CLAUDECODE',
@@ -250,7 +271,12 @@ export async function launchOffline(
       if (!result.ok)
         throw new Error(result.error ?? 'Workspace install failed.')
     }
-    warn('Worker preferences cannot be verified offline; using standard access.')
+    warn(
+      `Warning: Worker preferences cannot be verified offline; using ${access} access ${options.access ? 'as requested with --access' : `from ${routeName} in ~/.876/accounts.json`}.`
+    )
+    const accessWarning =
+      route.access === 'standard' ? undefined : headlessAccessWarning(route.harness)
+    if (accessWarning) warn(`Warning: ${accessWarning}`)
     let command = options.attach
       ? [binary]
       : buildDelegatedHarnessCommand(
@@ -258,7 +284,10 @@ export async function launchOffline(
             harness: route.harness,
             model: route.model,
             effort: route.effort,
-            access: 'standard',
+            access:
+              route.access === 'standard'
+                ? 'standard'
+                : headlessAccessFor(route.harness),
             taskId: id,
             briefId: request.briefId ?? '',
           },

@@ -1,3 +1,4 @@
+import { projectsFetch } from './request-timeout.js'
 import { createAuthResource } from './shared/account/resources/auth.js'
 import {
   buildSafeBridgePath,
@@ -29,7 +30,7 @@ export function createProjectsAuthResource(options: {
       return fetchApiBridge(safePath, {
         ...init,
         baseUrl: options.baseUrl,
-        fetch: options.fetch,
+        fetch: projectsFetch(options.fetch ?? globalThis.fetch),
       })
     },
   }
@@ -62,7 +63,7 @@ export async function fetchAuthMethods(options: {
   fetch?: typeof fetch
   signal?: AbortSignal
 }): Promise<AuthMethod[]> {
-  const response = await (options.fetch ?? globalThis.fetch)(
+  const response = await projectsFetch(options.fetch ?? globalThis.fetch)(
     new URL('/v1/auth/methods', options.baseUrl),
     { headers: { accept: 'application/json' }, signal: options.signal }
   )

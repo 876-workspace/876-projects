@@ -1,0 +1,495 @@
+{
+  "batchId": "docs-proj-errors-projects-18",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/cycle-not-found",
+      "kind": "error",
+      "title": "Cycle not found",
+      "summary": "The cycle could not be found.",
+      "fields": {
+        "code": "projects/cycle-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /internal/issues/close-stale",
+          "POST /v1/integration/work-items",
+          "PATCH /v1/integration/work-items/:issueRef",
+          "POST /v1/organizations/:organizationId/captures/:captureId/promote",
+          "DELETE /v1/organizations/:organizationId/cycles/:id",
+          "GET /v1/organizations/:organizationId/cycles/:id",
+          "PATCH /v1/organizations/:organizationId/cycles/:id",
+          "POST /v1/organizations/:organizationId/cycles/:id/issues",
+          "DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/escaped-defects",
+          "POST /v1/organizations/:organizationId/import-jobs/:id/commit",
+          "POST /v1/organizations/:organizationId/issue-intake/:formId/submit",
+          "POST /v1/organizations/:organizationId/issue-templates/:templateId/issues",
+          "PATCH /v1/organizations/:organizationId/issues/:issueRef",
+          "PATCH /v1/organizations/:organizationId/issues/bulk",
+          "PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId",
+          "POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work",
+          "POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle",
+          "POST /v1/organizations/:organizationId/task-lists/:id/issues",
+          "GET /v1/organizations/:organizationId/teams/:teamId/cycles/current",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept",
+          "POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 404,
+        "meaning": "The cycle could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /internal/issues/close-stale.",
+          "Returned by POST /v1/integration/work-items.",
+          "Returned by PATCH /v1/integration/work-items/:issueRef.",
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/promote.",
+          "Returned by DELETE /v1/organizations/:organizationId/cycles/:id.",
+          "Returned by GET /v1/organizations/:organizationId/cycles/:id.",
+          "Returned by PATCH /v1/organizations/:organizationId/cycles/:id.",
+          "Returned by POST /v1/organizations/:organizationId/cycles/:id/issues.",
+          "Returned by DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/escaped-defects.",
+          "Returned by POST /v1/organizations/:organizationId/import-jobs/:id/commit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-intake/:formId/submit.",
+          "Returned by POST /v1/organizations/:organizationId/issue-templates/:templateId/issues.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/:issueRef.",
+          "Returned by PATCH /v1/organizations/:organizationId/issues/bulk.",
+          "Returned by PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle.",
+          "Returned by POST /v1/organizations/:organizationId/task-lists/:id/issues.",
+          "Returned by GET /v1/organizations/:organizationId/teams/:teamId/cycles/current.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept.",
+          "Returned by POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/cycle-not-found` · HTTP 404\n\nThe cycle could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /internal/issues/close-stale`\n- `POST /v1/integration/work-items`\n- `PATCH /v1/integration/work-items/:issueRef`\n- `POST /v1/organizations/:organizationId/captures/:captureId/promote`\n- `DELETE /v1/organizations/:organizationId/cycles/:id`\n- `GET /v1/organizations/:organizationId/cycles/:id`\n- `PATCH /v1/organizations/:organizationId/cycles/:id`\n- `POST /v1/organizations/:organizationId/cycles/:id/issues`\n- `DELETE /v1/organizations/:organizationId/cycles/:id/issues/:issueId`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/escaped-defects`\n- `POST /v1/organizations/:organizationId/import-jobs/:id/commit`\n- `POST /v1/organizations/:organizationId/issue-intake/:formId/submit`\n- `POST /v1/organizations/:organizationId/issue-templates/:templateId/issues`\n- `PATCH /v1/organizations/:organizationId/issues/:issueRef`\n- `PATCH /v1/organizations/:organizationId/issues/bulk`\n- `PATCH /v1/organizations/:organizationId/milestone-promotions/:goalId`\n- `POST /v1/organizations/:organizationId/projects/:projectId/behaviour-changes/:id/surprise`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/work`\n- `POST /v1/organizations/:organizationId/projects/:projectId/release-units/:unitId/impact/goal`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/complete`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/operator-finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/retry-issue-lifecycle`\n- `POST /v1/organizations/:organizationId/task-lists/:id/issues`\n- `GET /v1/organizations/:organizationId/teams/:teamId/cycles/current`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/accept`\n- `POST /v1/organizations/:organizationId/teams/:teamId/triage/:issueRef/decline`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/cycle-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/cycle-number-taken",
+      "kind": "error",
+      "title": "Cycle number taken",
+      "summary": "Another cycle already uses that number.",
+      "fields": {
+        "code": "projects/cycle-number-taken",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/cycles"
+        ],
+        "status": 409,
+        "meaning": "Another cycle already uses that number.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/cycles."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/cycle-number-taken` · HTTP 409\n\nAnother cycle already uses that number."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/cycles`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/cycle-number-taken"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/daemon-command-conflict",
+      "kind": "error",
+      "title": "Daemon command conflict",
+      "summary": "The daemon command state does not allow that transition.",
+      "fields": {
+        "code": "projects/daemon-command-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/ack",
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/result",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/ack",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/result"
+        ],
+        "status": 409,
+        "meaning": "The daemon command state does not allow that transition.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/ack.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/result.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/ack.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/result."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/daemon-command-conflict` · HTTP 409\n\nThe daemon command state does not allow that transition."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/ack`\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/result`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/ack`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/result`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/daemon-command-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/daemon-command-not-found",
+      "kind": "error",
+      "title": "Daemon command not found",
+      "summary": "The daemon command could not be found.",
+      "fields": {
+        "code": "projects/daemon-command-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/daemon/commands/:commandId",
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/ack",
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/result",
+          "GET /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/ack",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/result"
+        ],
+        "status": 404,
+        "meaning": "The daemon command could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/daemon/commands/:commandId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/ack.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/result.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/ack.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/result."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/daemon-command-not-found` · HTTP 404\n\nThe daemon command could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/daemon/commands/:commandId`\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/ack`\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/result`\n- `GET /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/ack`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/result`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/daemon-command-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/daemon-command-terminal",
+      "kind": "error",
+      "title": "Daemon command terminal",
+      "summary": "The daemon command has already finished.",
+      "fields": {
+        "code": "projects/daemon-command-terminal",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/ack",
+          "POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/result",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/ack",
+          "POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/result"
+        ],
+        "status": 409,
+        "meaning": "The daemon command has already finished.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/ack.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/result.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/ack.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/result."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/daemon-command-terminal` · HTTP 409\n\nThe daemon command has already finished."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/ack`\n- `POST /v1/organizations/:organizationId/delivery/daemon/commands/:commandId/result`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/ack`\n- `POST /v1/organizations/:organizationId/runs/delivery/daemon/commands/:commandId/result`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/daemon-command-terminal"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/dashboard-widget-not-found",
+      "kind": "error",
+      "title": "Dashboard widget not found",
+      "summary": "The dashboard widget could not be found.",
+      "fields": {
+        "code": "projects/dashboard-widget-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "DELETE /v1/organizations/:organizationId/dashboard-widgets/:widgetId",
+          "PATCH /v1/organizations/:organizationId/dashboard-widgets/:widgetId"
+        ],
+        "status": 404,
+        "meaning": "The dashboard widget could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by DELETE /v1/organizations/:organizationId/dashboard-widgets/:widgetId.",
+          "Returned by PATCH /v1/organizations/:organizationId/dashboard-widgets/:widgetId."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/dashboard-widget-not-found` · HTTP 404\n\nThe dashboard widget could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `DELETE /v1/organizations/:organizationId/dashboard-widgets/:widgetId`\n- `PATCH /v1/organizations/:organizationId/dashboard-widgets/:widgetId`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/dashboard-widget-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/decision-approval-required",
+      "kind": "error",
+      "title": "Decision approval required",
+      "summary": "This project requires a person to approve decisions.",
+      "fields": {
+        "code": "projects/decision-approval-required",
+        "namespace": "projects",
+        "thrownBy": [
+          "PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId",
+          "POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/decisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 403,
+        "meaning": "This project requires a person to approve decisions.",
+        "retryable": false,
+        "causes": [
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/decision-approval-required` · HTTP 403\n\nThis project requires a person to approve decisions."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId`\n- `POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/decisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/decision-approval-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/decision-not-found",
+      "kind": "error",
+      "title": "Decision not found",
+      "summary": "The implementation decision could not be found.",
+      "fields": {
+        "code": "projects/decision-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/decisions/:decisionId",
+          "PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId",
+          "GET /v1/organizations/:organizationId/delivery/decisions/:decisionId/impact",
+          "GET /v1/organizations/:organizationId/delivery/decisions/:decisionId/references",
+          "PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId/references",
+          "GET /v1/organizations/:organizationId/delivery/decisions/:decisionId/revisions",
+          "GET /v1/organizations/:organizationId/delivery/projects/:projectId/decisions/by-number/:number",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose",
+          "GET /v1/organizations/:organizationId/projects/:projectId/docs/why",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book",
+          "POST /v1/organizations/:organizationId/projects/:projectId/statements",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id",
+          "GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId",
+          "GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/impact",
+          "GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/references",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/references",
+          "GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/revisions",
+          "GET /v1/organizations/:organizationId/runs/delivery/projects/:projectId/decisions/by-number/:number",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 404,
+        "meaning": "The implementation decision could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/decisions/:decisionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/decisions/:decisionId/impact.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/decisions/:decisionId/references.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId/references.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/decisions/:decisionId/revisions.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/projects/:projectId/decisions/by-number/:number.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/docs/why.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/statements.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/impact.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/references.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/references.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/revisions.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/projects/:projectId/decisions/by-number/:number.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/decision-not-found` · HTTP 404\n\nThe implementation decision could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/decisions/:decisionId`\n- `PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId`\n- `GET /v1/organizations/:organizationId/delivery/decisions/:decisionId/impact`\n- `GET /v1/organizations/:organizationId/delivery/decisions/:decisionId/references`\n- `PATCH /v1/organizations/:organizationId/delivery/decisions/:decisionId/references`\n- `GET /v1/organizations/:organizationId/delivery/decisions/:decisionId/revisions`\n- `GET /v1/organizations/:organizationId/delivery/projects/:projectId/decisions/by-number/:number`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose`\n- `GET /v1/organizations/:organizationId/projects/:projectId/docs/why`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/releases/:releaseId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/software-entities/:entityRef/book`\n- `POST /v1/organizations/:organizationId/projects/:projectId/statements`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/statements/:id`\n- `GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId`\n- `GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/impact`\n- `GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/references`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/references`\n- `GET /v1/organizations/:organizationId/runs/delivery/decisions/:decisionId/revisions`\n- `GET /v1/organizations/:organizationId/runs/delivery/projects/:projectId/decisions/by-number/:number`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/decision-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

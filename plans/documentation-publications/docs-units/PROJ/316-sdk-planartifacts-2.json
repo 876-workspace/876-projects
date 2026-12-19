@@ -1,0 +1,143 @@
+{
+  "batchId": "docs-proj-sdk-planartifacts-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/planArtifacts.destroy",
+      "kind": "sdk-method",
+      "title": "Destroy plan artifacts",
+      "summary": "Destroy plan artifacts with planArtifacts.destroy in the 876 Projects SDK.",
+      "fields": {
+        "resource": "planArtifacts",
+        "qualifiedName": "planArtifacts.destroy",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ref",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "planArtifacts.destroy(org: string, project: string, ref: string, options?: RequestOptions): Promise<Result<{ object: \"projects.plan-artifact\"; id: string; organizationId: string; projectId: string; title: string; description: string; status: \"active\" | \"deleted\" | \"revoked\"; currentVersion: number; versionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.plan-artifact\"; id: string; organizationId: string; projectId: string; title: string; description: string; status: \"active\" | \"deleted\" | \"revoked\"; currentVersion: number; versionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplanArtifacts.destroy(org: string, project: string, ref: string, options?: RequestOptions): Promise<Result<{ object: \"projects.plan-artifact\"; id: string; organizationId: string; projectId: string; title: string; description: string; status: \"active\" | \"deleted\" | \"revoked\"; currentVersion: number; versionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |\n| `ref` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.plan-artifact\"; id: string; organizationId: string; projectId: string; title: string; description: string; status: \"active\" | \"deleted\" | \"revoked\"; currentVersion: number; versionCount: number; authorUserId: string | null; authorExecutionId: string | null; createdAt: number; updatedAt: number; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/plan-artifacts.ts",
+          "symbol": "destroy"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/planArtifacts.readContent",
+      "kind": "sdk-method",
+      "title": "Read content",
+      "summary": "Read content with planArtifacts.readContent in the 876 Projects SDK.",
+      "fields": {
+        "resource": "planArtifacts",
+        "qualifiedName": "planArtifacts.readContent",
+        "parameters": [
+          {
+            "name": "org",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "project",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "ref",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "version",
+            "type": "number",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "actorUserId",
+            "type": "string | undefined",
+            "required": false,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "planArtifacts.readContent(org: string, project: string, ref: string, version: number, actorUserId?: string | undefined, options?: RequestOptions): Promise<Result<{ bytes: Uint8Array<ArrayBufferLike>; contentType: string; contentSecurityPolicy: string; }>>",
+        "returns": {
+          "type": "Result<{ bytes: Uint8Array<ArrayBufferLike>; contentType: string; contentSecurityPolicy: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplanArtifacts.readContent(org: string, project: string, ref: string, version: number, actorUserId?: string | undefined, options?: RequestOptions): Promise<Result<{ bytes: Uint8Array<ArrayBufferLike>; contentType: string; contentSecurityPolicy: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `org` | `string` | Yes |  |\n| `project` | `string` | Yes |  |\n| `ref` | `string` | Yes |  |\n| `version` | `number` | Yes |  |\n| `actorUserId` | `string \\| undefined` | No |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ bytes: Uint8Array<ArrayBufferLike>; contentType: string; contentSecurityPolicy: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/plan-artifacts.ts",
+          "symbol": "readContent"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

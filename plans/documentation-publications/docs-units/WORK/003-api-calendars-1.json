@@ -1,0 +1,420 @@
+{
+  "batchId": "docs-work-api-calendars-1",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/calendars",
+      "kind": "endpoint",
+      "title": "List calendars",
+      "summary": "List calendars through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/calendars",
+        "auth": "A credential with the `work.calendars.read` scope for the organization; a signed-in member also needs `calendars.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.calendars.read",
+          "calendars.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/calendars\n```\n\nWho can call it: A credential with the `work.calendars.read` scope for the organization; a signed-in member also needs `calendars.view`.\n\nPermissions: `work.calendars.read`, `calendars.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/calendars"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/calendars",
+      "kind": "endpoint",
+      "title": "Create a calendar",
+      "summary": "Create a calendar through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/calendars",
+        "auth": "A credential with the `work.calendars.write` scope for the organization; a signed-in member also needs `calendars.create`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.calendars.write",
+          "calendars.create"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/calendars\n```\n\nWho can call it: A credential with the `work.calendars.write` scope for the organization; a signed-in member also needs `calendars.create`.\n\nPermissions: `work.calendars.write`, `calendars.create`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/calendars"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/DELETE /v1/organizations/:organizationId/calendars/:calendarId",
+      "kind": "endpoint",
+      "title": "Delete a calendar",
+      "summary": "Delete a calendar through the Work API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/calendars/:calendarId",
+        "auth": "A credential with the `work.calendars.write` scope for the organization; a signed-in member also needs `calendars.delete`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.calendars.write",
+          "calendars.delete"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/calendars/:calendarId\n```\n\nWho can call it: A credential with the `work.calendars.write` scope for the organization; a signed-in member also needs `calendars.delete`.\n\nPermissions: `work.calendars.write`, `calendars.delete`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `calendarId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/calendars/:calendarId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/calendars/:calendarId",
+      "kind": "endpoint",
+      "title": "Retrieve a calendar",
+      "summary": "Retrieve a calendar through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/calendars/:calendarId",
+        "auth": "A credential with the `work.calendars.read` scope for the organization; a signed-in member also needs `calendars.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.calendars.read",
+          "calendars.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/calendars/:calendarId\n```\n\nWho can call it: A credential with the `work.calendars.read` scope for the organization; a signed-in member also needs `calendars.view`.\n\nPermissions: `work.calendars.read`, `calendars.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `calendarId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/calendars/:calendarId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/PATCH /v1/organizations/:organizationId/calendars/:calendarId",
+      "kind": "endpoint",
+      "title": "Update a calendar",
+      "summary": "Update a calendar through the Work API.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/v1/organizations/:organizationId/calendars/:calendarId",
+        "auth": "A credential with the `work.calendars.write` scope for the organization; a signed-in member also needs `calendars.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.calendars.write",
+          "calendars.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /v1/organizations/:organizationId/calendars/:calendarId\n```\n\nWho can call it: A credential with the `work.calendars.write` scope for the organization; a signed-in member also needs `calendars.edit`.\n\nPermissions: `work.calendars.write`, `calendars.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `calendarId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/calendars/calendars.routes.ts",
+          "symbol": "PATCH /v1/organizations/:organizationId/calendars/:calendarId"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/GET /v1/organizations/:organizationId/calendars/:calendarId/subscriptions",
+      "kind": "endpoint",
+      "title": "List subscriptions",
+      "summary": "List subscriptions through the Work API.",
+      "fields": {
+        "method": "GET",
+        "path": "/v1/organizations/:organizationId/calendars/:calendarId/subscriptions",
+        "auth": "A credential with the `work.calendars.read` scope for the organization; a signed-in member also needs `calendars.view`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.calendars.read",
+          "calendars.view"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /v1/organizations/:organizationId/calendars/:calendarId/subscriptions\n```\n\nWho can call it: A credential with the `work.calendars.read` scope for the organization; a signed-in member also needs `calendars.view`.\n\nPermissions: `work.calendars.read`, `calendars.view`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `calendarId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/calendar-subscriptions/calendar-subscriptions.routes.ts",
+          "symbol": "GET /v1/organizations/:organizationId/calendars/:calendarId/subscriptions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/POST /v1/organizations/:organizationId/calendars/:calendarId/subscriptions",
+      "kind": "endpoint",
+      "title": "Create a subscription",
+      "summary": "Create a subscription through the Work API.",
+      "fields": {
+        "method": "POST",
+        "path": "/v1/organizations/:organizationId/calendars/:calendarId/subscriptions",
+        "auth": "A credential with the `work.calendars.write` scope for the organization; a signed-in member also needs `calendars.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": [],
+        "permissions": [
+          "work.calendars.write",
+          "calendars.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /v1/organizations/:organizationId/calendars/:calendarId/subscriptions\n```\n\nWho can call it: A credential with the `work.calendars.write` scope for the organization; a signed-in member also needs `calendars.edit`.\n\nPermissions: `work.calendars.write`, `calendars.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `calendarId` | path | `string` | Yes |  |"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/calendar-subscriptions/calendar-subscriptions.routes.ts",
+          "symbol": "POST /v1/organizations/:organizationId/calendars/:calendarId/subscriptions"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/work-api/DELETE /v1/organizations/:organizationId/calendars/:calendarId/subscriptions/:subscriptionId",
+      "kind": "endpoint",
+      "title": "Delete a subscription",
+      "summary": "Delete a subscription through the Work API.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/v1/organizations/:organizationId/calendars/:calendarId/subscriptions/:subscriptionId",
+        "auth": "A credential with the `work.calendars.write` scope for the organization; a signed-in member also needs `calendars.edit`.",
+        "params": [
+          {
+            "name": "organizationId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "calendarId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "subscriptionId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": [],
+        "permissions": [
+          "work.calendars.write",
+          "calendars.edit"
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /v1/organizations/:organizationId/calendars/:calendarId/subscriptions/:subscriptionId\n```\n\nWho can call it: A credential with the `work.calendars.write` scope for the organization; a signed-in member also needs `calendars.edit`.\n\nPermissions: `work.calendars.write`, `calendars.edit`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `organizationId` | path | `string` | Yes |  |\n| `calendarId` | path | `string` | Yes |  |\n| `subscriptionId` | path | `string` | Yes |  |\n\nThe request has no body."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/work-api/src/modules/calendar-subscriptions/calendar-subscriptions.routes.ts",
+          "symbol": "DELETE /v1/organizations/:organizationId/calendars/:calendarId/subscriptions/:subscriptionId"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

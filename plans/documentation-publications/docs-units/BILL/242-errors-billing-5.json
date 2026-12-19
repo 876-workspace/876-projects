@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-bill-errors-billing-5",
+  "units": [
+    {
+      "unitKey": "error:apps/billing-api/billing/email-delivery-status-unknown",
+      "kind": "error",
+      "title": "Email delivery status unknown",
+      "summary": "The email may already have been sent; check the delivery before sending again.",
+      "fields": {
+        "code": "billing/email-delivery-status-unknown",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The email may already have been sent; check the delivery before sending again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-delivery-status-unknown` · HTTP 409\n\nThe email may already have been sent; check the delivery before sending again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-delivery-status-unknown"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-not-configured",
+      "kind": "error",
+      "title": "Email not configured",
+      "summary": "Transactional email is not configured for this Billing service.",
+      "fields": {
+        "code": "billing/email-not-configured",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Transactional email is not configured for this Billing service.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-not-configured` · HTTP 503\n\nTransactional email is not configured for this Billing service."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-not-configured"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-recipient-required",
+      "kind": "error",
+      "title": "Email recipient required",
+      "summary": "Add a customer email address before sending this document.",
+      "fields": {
+        "code": "billing/email-recipient-required",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Add a customer email address before sending this document.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-recipient-required` · HTTP 422\n\nAdd a customer email address before sending this document."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-recipient-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-recipients-suppressed",
+      "kind": "error",
+      "title": "Email recipients suppressed",
+      "summary": "Every recipient is on the do-not-send list.",
+      "fields": {
+        "code": "billing/email-recipients-suppressed",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Every recipient is on the do-not-send list.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-recipients-suppressed` · HTTP 422\n\nEvery recipient is on the do-not-send list."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-recipients-suppressed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-reply-to-required",
+      "kind": "error",
+      "title": "Email reply to required",
+      "summary": "Customers would have nowhere to reply. Add a business email for customers before sending.",
+      "fields": {
+        "code": "billing/email-reply-to-required",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "Customers would have nowhere to reply. Add a business email for customers before sending.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-reply-to-required` · HTTP 422\n\nCustomers would have nowhere to reply. Add a business email for customers before sending."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-reply-to-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-sender-name-not-allowed",
+      "kind": "error",
+      "title": "Email sender name not allowed",
+      "summary": "The sender name isn't allowed. Change the organization's public name or the sender's name.",
+      "fields": {
+        "code": "billing/email-sender-name-not-allowed",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 422,
+        "meaning": "The sender name isn't allowed. Change the organization's public name or the sender's name.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-sender-name-not-allowed` · HTTP 422\n\nThe sender name isn't allowed. Change the organization's public name or the sender's name."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-sender-name-not-allowed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-sender-required",
+      "kind": "error",
+      "title": "Email sender required",
+      "summary": "Configure an active default sender before sending email.",
+      "fields": {
+        "code": "billing/email-sender-required",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Configure an active default sender before sending email.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-sender-required` · HTTP 409\n\nConfigure an active default sender before sending email."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-sender-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/billing-api/billing/email-sending-paused",
+      "kind": "error",
+      "title": "Email sending paused",
+      "summary": "Email sending is paused for your organization. Contact 876 support.",
+      "fields": {
+        "code": "billing/email-sending-paused",
+        "namespace": "billing",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "Email sending is paused for your organization. Contact 876 support.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`billing/email-sending-paused` · HTTP 409\n\nEmail sending is paused for your organization. Contact 876 support."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/billing.ts",
+          "symbol": "billing/email-sending-paused"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

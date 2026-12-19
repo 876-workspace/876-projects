@@ -26,8 +26,9 @@ import {
 import { readRecordView } from '@/features/projects/components/record-view-query'
 import { Callout } from '@/design-system/data/callout'
 import { Card, CardContent, CardFooter } from '@/design-system/data/card'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 import { buttonVariants } from '@/design-system/primitives/button'
 
 export async function generateMetadata({
@@ -132,16 +133,20 @@ export default async function ProjectModuleRecordsPage({
         href={`/projects/${encodeURIComponent(decodedProjectId)}`}
         label="Project"
       />
-      <ResourceToolbar
-        title={bundle.module.pluralName}
-        search={
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>{bundle.module.pluralName}</PageTitle>
+        </PageHeader.Title>
+        <PageHeader.Actions actions={[newAction('projects.m', `${base}/new`, `New ${bundle.module.singularName}`)]} />
+        <PageHeader.Controls>
+          {
           <UrlSearchControl
             basePath={projectModuleBase}
             initialValue={config.q ?? ''}
             placeholder="Search records"
           />
         }
-        controls={
+          {
           <>
             <UrlFilterMenu
               basePath={projectModuleBase}
@@ -157,14 +162,13 @@ export default async function ProjectModuleRecordsPage({
             </Link>
           </>
         }
-        primaryLabel={`New ${bundle.module.singularName}`}
-        primaryHref={`${base}/new`}
-        filters={
+          {
           chips.length > 0 ? (
             <ActiveFilterChips chips={chips} clearHref={clearHref} />
           ) : undefined
         }
-      />
+        </PageHeader.Controls>
+      </PageHeader.Root>
 
       {records.error ? (
         <div className="mb-4">

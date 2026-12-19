@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-core-errors-auth-2",
+  "units": [
+    {
+      "unitKey": "error:apps/api/auth/domain-blacklisted",
+      "kind": "error",
+      "title": "Domain blacklisted",
+      "summary": "This email domain cannot be used to sign in or register.",
+      "fields": {
+        "code": "auth/domain-blacklisted",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This email domain cannot be used to sign in or register.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/domain-blacklisted` · HTTP 403\n\nThis email domain cannot be used to sign in or register."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/domain-blacklisted"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/email-already-exists",
+      "kind": "error",
+      "title": "Email already exists",
+      "summary": "An account with this email address already exists.",
+      "fields": {
+        "code": "auth/email-already-exists",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An account with this email address already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/email-already-exists` · HTTP 409\n\nAn account with this email address already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/email-already-exists"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/email-already-registered",
+      "kind": "error",
+      "title": "Email already registered",
+      "summary": "An account with this email address already exists.",
+      "fields": {
+        "code": "auth/email-already-registered",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "An account with this email address already exists.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/email-already-registered` · HTTP 409\n\nAn account with this email address already exists."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/email-already-registered"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/email-blacklisted",
+      "kind": "error",
+      "title": "Email blacklisted",
+      "summary": "This email address cannot be used to sign in or register.",
+      "fields": {
+        "code": "auth/email-blacklisted",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "This email address cannot be used to sign in or register.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/email-blacklisted` · HTTP 403\n\nThis email address cannot be used to sign in or register."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/email-blacklisted"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/email-not-verified",
+      "kind": "error",
+      "title": "Email not verified",
+      "summary": "Please verify your email address before signing in.",
+      "fields": {
+        "code": "auth/email-not-verified",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Please verify your email address before signing in.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/email-not-verified` · HTTP 403\n\nPlease verify your email address before signing in."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/email-not-verified"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/forbidden",
+      "kind": "error",
+      "title": "Forbidden in auth",
+      "summary": "You do not have permission to perform this action.",
+      "fields": {
+        "code": "auth/forbidden",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "You do not have permission to perform this action.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/forbidden` · HTTP 403\n\nYou do not have permission to perform this action."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/forbidden"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/human-check-failed",
+      "kind": "error",
+      "title": "Human check failed",
+      "summary": "Please complete the security check and try again.",
+      "fields": {
+        "code": "auth/human-check-failed",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 403,
+        "meaning": "Please complete the security check and try again.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/human-check-failed` · HTTP 403\n\nPlease complete the security check and try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/human-check-failed"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/auth/identity-unavailable",
+      "kind": "error",
+      "title": "Identity unavailable",
+      "summary": "Sign-in could not be verified right now. Please try again.",
+      "fields": {
+        "code": "auth/identity-unavailable",
+        "namespace": "auth",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "Sign-in could not be verified right now. Please try again.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`auth/identity-unavailable` · HTTP 503\n\nSign-in could not be verified right now. Please try again."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/auth.ts",
+          "symbol": "auth/identity-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

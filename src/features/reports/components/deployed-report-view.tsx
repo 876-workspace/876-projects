@@ -12,7 +12,8 @@ import { defineTile, resolveDashboard } from '@/lib/dashboards/layout'
 import type { ReportPeriod } from '@/types/reporting'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Dashboard } from '@/design-system/data/dashboard'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageTitle } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import {
   Table,
   TableBody,
@@ -526,18 +527,22 @@ export function DeployedReportView({
   return (
     <div className="flex flex-col">
       {title ? (
-        <ResourceToolbar
-          title={title}
-          description={description}
-          controls={
+        <PageHeader.Root>
+          <PageHeader.Title>
+            <PageTitle>{title}</PageTitle>
+            <p className="sr-only">{description}</p>
+          </PageHeader.Title>
+          <PageHeader.Controls>
+            {
             <>
               {viewSwitch}
               {shippedControls}
               {periodNav}
             </>
           }
-          filters={activeChipRow}
-        />
+            {activeChipRow}
+          </PageHeader.Controls>
+        </PageHeader.Root>
       ) : (
         <div className="mb-4 flex flex-col gap-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">

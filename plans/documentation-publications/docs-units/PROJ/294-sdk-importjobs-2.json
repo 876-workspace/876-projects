@@ -1,0 +1,341 @@
+{
+  "batchId": "docs-proj-sdk-importjobs-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/importJobs.retrieveLinearReport",
+      "kind": "sdk-method",
+      "title": "Retrieve linear report",
+      "summary": "Retrieve linear report with importJobs.retrieveLinearReport in the 876 Projects SDK.",
+      "fields": {
+        "resource": "importJobs",
+        "qualifiedName": "importJobs.retrieveLinearReport",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "jobId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "importJobs.retrieveLinearReport(organizationId: string, jobId: string, options?: IntegrationRequestOptions): Promise<Result<{ generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiativeProjects: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; milestones: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; comments: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" |…",
+        "returns": {
+          "type": "Result<{ generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiativeProjects: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; milestones: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; comments: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"confli…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportJobs.retrieveLinearReport(organizationId: string, jobId: string, options?: IntegrationRequestOptions): Promise<Result<{ generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiativeProjects: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; milestones: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; comments: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" |…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `jobId` | `string` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiativeProjects: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; milestones: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; comments: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"confli…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/import-jobs.ts",
+          "symbol": "retrieveLinearReport"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/importJobs.downloadLinearReportCsv",
+      "kind": "sdk-method",
+      "title": "Download linear report CSV",
+      "summary": "Download linear report CSV with importJobs.downloadLinearReportCsv in the 876 Projects SDK.",
+      "fields": {
+        "resource": "importJobs",
+        "qualifiedName": "importJobs.downloadLinearReportCsv",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "jobId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "importJobs.downloadLinearReportCsv(organizationId: string, jobId: string, options?: IntegrationRequestOptions): Promise<Result<string>>",
+        "returns": {
+          "type": "Result<string>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportJobs.downloadLinearReportCsv(organizationId: string, jobId: string, options?: IntegrationRequestOptions): Promise<Result<string>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `jobId` | `string` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<string>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/import-jobs.ts",
+          "symbol": "downloadLinearReportCsv"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/importJobs.list",
+      "kind": "sdk-method",
+      "title": "List import jobs",
+      "summary": "List import jobs with importJobs.list in the 876 Projects SDK.",
+      "fields": {
+        "resource": "importJobs",
+        "qualifiedName": "importJobs.list",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "importJobs.list(organizationId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"…",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportJobs.list(organizationId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/import-jobs.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/importJobs.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve an import job",
+      "summary": "Retrieve an import job with importJobs.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "importJobs",
+        "qualifiedName": "importJobs.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "jobId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "importJobs.retrieve(organizationId: string, jobId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | unde…",
+        "returns": {
+          "type": "Result<{ object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportJobs.retrieve(organizationId: string, jobId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | unde…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `jobId` | `string` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/import-jobs.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/importJobs.listRows",
+      "kind": "sdk-method",
+      "title": "List rows",
+      "summary": "List rows with importJobs.listRows in the 876 Projects SDK.",
+      "fields": {
+        "resource": "importJobs",
+        "qualifiedName": "importJobs.listRows",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "jobId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "importJobs.listRows(organizationId: string, jobId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.import-job-row\"; id: string; jobId: string; rowIndex: number; kind: string; status: string; externalRef: string | null; createdId: string | null; error: { code: string; message: string; } | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.import-job-row\"; id: string; jobId: string; rowIndex: number; kind: string; status: string; externalRef: string | null; createdId: string | null; error: { code: string; message: string; } | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "envelope",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportJobs.listRows(organizationId: string, jobId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.import-job-row\"; id: string; jobId: string; rowIndex: number; kind: string; status: string; externalRef: string | null; createdId: string | null; error: { code: string; message: string; } | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `jobId` | `string` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.import-job-row\"; id: string; jobId: string; rowIndex: number; kind: string; status: string; externalRef: string | null; createdId: string | null; error: { code: string; message: string; } | null; createdAt: number; updatedAt: number; }[]; has_more: boolean; total_count: number | null; url: string; }>`. The result is a `{ data, error }` envelope: check `error` before reading `data`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/import-jobs.ts",
+          "symbol": "listRows"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/importJobs.commit",
+      "kind": "sdk-method",
+      "title": "Commit import jobs",
+      "summary": "Commit import jobs with importJobs.commit in the 876 Projects SDK.",
+      "fields": {
+        "resource": "importJobs",
+        "qualifiedName": "importJobs.commit",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "jobId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "IntegrationRequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "importJobs.commit(organizationId: string, jobId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | unde…",
+        "returns": {
+          "type": "Result<{ object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }…"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nimportJobs.commit(organizationId: string, jobId: string, options?: IntegrationRequestOptions): Promise<Result<{ object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | unde…\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `jobId` | `string` | Yes |  |\n| `options` | `IntegrationRequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.import-job\"; id: string; tenantId: string; source: string; projectId: string | null; status: string; rowCount: number; successCount: number; failureCount: number; contentHash: string; unmappedFields: string[]; preview: { rowIndex: number; kind: string; title: string; valid: boolean; errors: string[]; warnings?: string[] | undefined; }[]; notes: string[]; createdAt: number; updatedAt: number; fetchStatus?: string | null | undefined; pausedUntil?: number | null | undefined; unmatched?: { teams: { value: string; count: number; }[]; states: { value: string; count: number; }[]; people: { value: string; count: number; }[]; } | null | undefined; people?: { linearId: string; name: string | null; email: string | null; userId: string | null; matchedBy: \"email\" | \"manual\" | null; }[] | undefined; report?: { generatedAt: number; entities: { issues: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; relations: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; projectTeams: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }[]; }; initiatives: { source: number; created: number; updated: number; skipped: number; failed: number; unsupported: number; conflicts: number; items: { sourceId: string; outcome: \"created\" | \"updated\" | \"skipped\" | \"failed\" | \"unsupported\" | \"conflict\"; reason?: string | undefined; }…`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/import-jobs.ts",
+          "symbol": "commit"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

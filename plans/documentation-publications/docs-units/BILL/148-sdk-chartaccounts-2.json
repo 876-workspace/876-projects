@@ -1,0 +1,56 @@
+{
+  "batchId": "docs-bill-sdk-chartaccounts-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:packages/billing/chartAccounts.delete",
+      "kind": "sdk-method",
+      "title": "Delete a chart account",
+      "summary": "Delete a chart account with chartAccounts.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "chartAccounts",
+        "qualifiedName": "chartAccounts.delete",
+        "parameters": [
+          {
+            "name": "chartAccountId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "chartAccounts.delete(chartAccountId: string, options?: RequestOptions | undefined): Promise<Result<ChartAccountDeleted>>",
+        "returns": {
+          "type": "Result<ChartAccountDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nchartAccounts.delete(chartAccountId: string, options?: RequestOptions | undefined): Promise<Result<ChartAccountDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `chartAccountId` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<ChartAccountDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/chart-accounts.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

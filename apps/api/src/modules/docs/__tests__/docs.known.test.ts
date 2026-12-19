@@ -47,6 +47,9 @@ vi.mock('../../../db/index.js', () => ({
     docsProjectConfig: {
       findFirst: mocks.docsProjectConfigFindFirst,
     },
+    docsPolicy: {
+      findMany: vi.fn().mockResolvedValue([]),
+    },
     workItemDevelopmentLink: {
       findMany: vi.fn().mockResolvedValue([]),
     },

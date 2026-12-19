@@ -7,7 +7,7 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { serviceRuleToUi } from '@/lib/automation-mappers'
 import { projects } from '@/lib/clients/projects'
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { SparklesIcon } from '@/components/ui/icons'
 import {
   Card,
@@ -66,32 +66,41 @@ export default async function EditAutomationRulePage({ params }: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <PageBack href="/settings/automation" label="Automation rules" />
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
-          <IconTile tone="amber" variant="solid" size="xl">
-            <SparklesIcon aria-hidden="true" />
-          </IconTile>
-        }
-        eyebrow={
-          <Link href="/settings/automation" className="hover:text-fg">
-            Automation rules
-          </Link>
-        }
-        title={rule.data.name}
-        status={
-          rule.data.enabled ? undefined : <Badge tone="neutral">Disabled</Badge>
-        }
-        description="Edit automation rule"
-      />
+      <>
+        <RecordDetail.Header
+          media={
+            <IconTile tone="amber" variant="solid" size="xl">
+              <SparklesIcon aria-hidden="true" />
+            </IconTile>
+          }
+          title={rule.data.name}
+          meta={[
+            <Link
+              key="parent"
+              href="/settings/automation"
+              className="hover:text-fg"
+            >
+              Automation rules
+            </Link>,
+            rule.data.enabled ? undefined : (
+              <Badge key="status" tone="neutral">
+                Disabled
+              </Badge>
+            ),
+          ]}
+        />
+        <div className="text-body text-fg-body">Edit automation rule</div>
+      </>
       <div className="flex min-w-0 flex-col gap-8">
         <AutomationRuleForm
           mode="edit"
           ruleId={rule.data.id}
           initial={serviceRuleToUi(rule.data)}
         />
-        <AutomationTestPanel ruleId={rule.data.id} trigger={rule.data.trigger} />
+        <AutomationTestPanel
+          ruleId={rule.data.id}
+          trigger={rule.data.trigger}
+        />
         {runs.error ? (
           <Callout
             tone="negative"

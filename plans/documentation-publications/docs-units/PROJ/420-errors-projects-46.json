@@ -1,0 +1,536 @@
+{
+  "batchId": "docs-proj-errors-projects-46",
+  "units": [
+    {
+      "unitKey": "error:apps/api/projects/plan-import-invalid",
+      "kind": "error",
+      "title": "Plan import invalid",
+      "summary": "The planning folder cannot be imported: {reason}",
+      "fields": {
+        "code": "projects/plan-import-invalid",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "The planning folder cannot be imported: {reason}",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/plan-import-invalid` · HTTP 422\n\nThe planning folder cannot be imported: {reason}"
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/plan-import-invalid"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/plan-not-found",
+      "kind": "error",
+      "title": "Plan not found",
+      "summary": "The Plan could not be found for this run.",
+      "fields": {
+        "code": "projects/plan-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan",
+          "GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan/history",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks",
+          "GET /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/plans/:planId/coordinator",
+          "GET /v1/organizations/:organizationId/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/context/compact",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/plan",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/plan/history",
+          "PATCH /v1/organizations/:organizationId/delivery/tasks/:taskId",
+          "GET /v1/organizations/:organizationId/delivery/work-context",
+          "POST /v1/organizations/:organizationId/initiatives/:projectId/resources",
+          "GET /v1/organizations/:organizationId/plans/:planId/documents",
+          "GET /v1/organizations/:organizationId/plans/:planId/documents/by-path",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/export",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/feedback",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/feedback",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/history",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/lineage",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/docs-draft",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/issues",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/supersede"
+        ],
+        "status": 404,
+        "meaning": "The Plan could not be found for this run.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan/history.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/plans/:planId/coordinator.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/context/compact.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/plan.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/plan/history.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/tasks/:taskId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/work-context.",
+          "Returned by POST /v1/organizations/:organizationId/initiatives/:projectId/resources.",
+          "Returned by GET /v1/organizations/:organizationId/plans/:planId/documents.",
+          "Returned by GET /v1/organizations/:organizationId/plans/:planId/documents/by-path.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/export.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/feedback.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/feedback.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/history.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/lineage.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/docs-draft.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/issues.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/supersede."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/plan-not-found` · HTTP 404\n\nThe Plan could not be found for this run."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "61 endpoints return it, among them:\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan`\n- `GET /v1/organizations/:organizationId/delivery/issues/:issueRef/plan/history`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/tasks`\n- `GET /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/plans/:planId/coordinator`\n- `GET /v1/organizations/:organizationId/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/context/compact`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/plan`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/plan/history`\n- `PATCH /v1/organizations/:organizationId/delivery/tasks/:taskId`\n- `GET /v1/organizations/:organizationId/delivery/work-context`\n- `POST /v1/organizations/:organizationId/initiatives/:projectId/resources`\n- `GET /v1/organizations/:organizationId/plans/:planId/documents`\n- `GET /v1/organizations/:organizationId/plans/:planId/documents/by-path`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/export`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/feedback`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/feedback`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/history`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/lineage`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/docs-draft`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/issues`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/supersede`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/plan-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/plan-phase-not-found",
+      "kind": "error",
+      "title": "Plan phase not found",
+      "summary": "The Plan phase could not be found.",
+      "fields": {
+        "code": "projects/plan-phase-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "GET /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+          "GET /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions",
+          "GET /v1/organizations/:organizationId/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "GET /v1/organizations/:organizationId/delivery/work-context",
+          "POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/docs-draft",
+          "PUT /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/issues",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve",
+          "GET /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs",
+          "GET /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions",
+          "GET /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/decisions",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "GET /v1/organizations/:organizationId/runs/delivery/work-context",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 404,
+        "meaning": "The Plan phase could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by GET /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/work-context.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/docs-draft.",
+          "Returned by PUT /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/issues.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/decisions.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/work-context.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/plan-phase-not-found` · HTTP 404\n\nThe Plan phase could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `GET /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs`\n- `GET /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/decisions`\n- `GET /v1/organizations/:organizationId/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/decisions`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `GET /v1/organizations/:organizationId/delivery/work-context`\n- `POST /v1/organizations/:organizationId/projects/:projectId/docs/undecided/:itemId/propose`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/docs-draft`\n- `PUT /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/issues`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve`\n- `GET /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs`\n- `GET /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/decisions`\n- `GET /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/plans/:planId/decisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/decisions`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `GET /v1/organizations/:organizationId/runs/delivery/work-context`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/plan-phase-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/plan-phase-number-conflict",
+      "kind": "error",
+      "title": "Plan phase number conflict",
+      "summary": "A phase with this number already exists in the Plan.",
+      "fields": {
+        "code": "projects/plan-phase-number-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 409,
+        "meaning": "A phase with this number already exists in the Plan.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/plan-phase-number-conflict` · HTTP 409\n\nA phase with this number already exists in the Plan."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/phases`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/plan-phase-number-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/plan-revision-conflict",
+      "kind": "error",
+      "title": "Plan revision conflict",
+      "summary": "The plan changed since it was read. Re-read the plan and retry with the current revision.",
+      "fields": {
+        "code": "projects/plan-revision-conflict",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports"
+        ],
+        "status": 409,
+        "meaning": "The plan changed since it was read. Re-read the plan and retry with the current revision.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/plan-revision-conflict` · HTTP 409\n\nThe plan changed since it was read. Re-read the plan and retry with the current revision."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/plan`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/plan-revision-conflict"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/plan-revision-not-found",
+      "kind": "error",
+      "title": "Plan revision not found",
+      "summary": "The plan revision could not be found.",
+      "fields": {
+        "code": "projects/plan-revision-not-found",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs",
+          "PATCH /v1/organizations/:organizationId/delivery/runs/:runId",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/context/compact",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/plan",
+          "GET /v1/organizations/:organizationId/delivery/runs/:runId/plan/history",
+          "GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/export",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/feedback",
+          "POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId",
+          "GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/context/compact",
+          "GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan",
+          "GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan/history"
+        ],
+        "status": 404,
+        "meaning": "The plan revision could not be found.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/runs/:runId.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/context/compact.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/plan.",
+          "Returned by GET /v1/organizations/:organizationId/delivery/runs/:runId/plan/history.",
+          "Returned by GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/export.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/feedback.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/context/compact.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan.",
+          "Returned by GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan/history."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/plan-revision-not-found` · HTTP 404\n\nThe plan revision could not be found."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/delivery/issues/:issueRef/runs`\n- `PATCH /v1/organizations/:organizationId/delivery/runs/:runId`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/context/compact`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/plan`\n- `GET /v1/organizations/:organizationId/delivery/runs/:runId/plan/history`\n- `GET /v1/organizations/:organizationId/projects/:projectId/plans/:planId/export`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans/:planId/feedback`\n- `POST /v1/organizations/:organizationId/runs/delivery/issues/:issueRef/runs`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/runs/:runId`\n- `GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/context/compact`\n- `GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan`\n- `GET /v1/organizations/:organizationId/runs/delivery/runs/:runId/plan/history`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/plan-revision-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/planning-incomplete",
+      "kind": "error",
+      "title": "Planning incomplete",
+      "summary": "The plan or brief is missing required sections.",
+      "fields": {
+        "code": "projects/planning-incomplete",
+        "namespace": "projects",
+        "thrownBy": [
+          "POST /v1/organizations/:organizationId/captures/:captureId/plan",
+          "PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs",
+          "POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/projects/:projectId/plans",
+          "PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId",
+          "PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId",
+          "POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports",
+          "POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs",
+          "POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize",
+          "POST /v1/organizations/:organizationId/workflows/run.finalize"
+        ],
+        "status": 422,
+        "meaning": "The plan or brief is missing required sections.",
+        "retryable": false,
+        "causes": [
+          "Returned by POST /v1/organizations/:organizationId/captures/:captureId/plan.",
+          "Returned by PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/projects/:projectId/plans.",
+          "Returned by PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId.",
+          "Returned by PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs.",
+          "Returned by POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize.",
+          "Returned by POST /v1/organizations/:organizationId/workflows/run.finalize."
+        ]
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/planning-incomplete` · HTTP 422\n\nThe plan or brief is missing required sections."
+        },
+        {
+          "heading": "Causes",
+          "markdown": "These endpoints return it:\n- `POST /v1/organizations/:organizationId/captures/:captureId/plan`\n- `PATCH /v1/organizations/:organizationId/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/briefs`\n- `POST /v1/organizations/:organizationId/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/projects/:projectId/plans`\n- `PATCH /v1/organizations/:organizationId/projects/:projectId/plans/:planId`\n- `PATCH /v1/organizations/:organizationId/runs/delivery/briefs/:briefId`\n- `POST /v1/organizations/:organizationId/runs/delivery/phases/:phaseId/briefs`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-imports`\n- `POST /v1/organizations/:organizationId/runs/delivery/projects/:projectId/plan-reconcile`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/briefs`\n- `POST /v1/organizations/:organizationId/runs/delivery/runs/:runId/finalize`\n- `POST /v1/organizations/:organizationId/workflows/run.finalize`"
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/planning-incomplete"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/api/projects/portal-access-not-found",
+      "kind": "error",
+      "title": "Portal access not found",
+      "summary": "This project is not shared with that contact.",
+      "fields": {
+        "code": "projects/portal-access-not-found",
+        "namespace": "projects",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "This project is not shared with that contact.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`projects/portal-access-not-found` · HTTP 404\n\nThis project is not shared with that contact."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/api/src/http/errors.ts",
+          "symbol": "projects/portal-access-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

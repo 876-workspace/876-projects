@@ -1,0 +1,464 @@
+{
+  "batchId": "docs-proj-sdk-statusupdates-2",
+  "units": [
+    {
+      "unitKey": "sdk-method:sdk/statusUpdates.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a status update",
+      "summary": "Retrieve a status update with statusUpdates.retrieve in the 876 Projects SDK.",
+      "fields": {
+        "resource": "statusUpdates",
+        "qualifiedName": "statusUpdates.retrieve",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "updateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "statusUpdates.retrieve(organizationId: string, projectId: string, updateId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nstatusUpdates.retrieve(organizationId: string, projectId: string, updateId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `updateId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/status-updates.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/statusUpdates.update",
+      "kind": "sdk-method",
+      "title": "Update a status update",
+      "summary": "Update a status update with statusUpdates.update in the 876 Projects SDK.",
+      "fields": {
+        "resource": "statusUpdates",
+        "qualifiedName": "statusUpdates.update",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "updateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "UpdateStatusUpdateInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "statusUpdates.update(organizationId: string, projectId: string, updateId: string, input: UpdateStatusUpdateInput, options?: RequestOptions): Promise<Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nstatusUpdates.update(organizationId: string, projectId: string, updateId: string, input: UpdateStatusUpdateInput, options?: RequestOptions): Promise<Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `updateId` | `string` | Yes |  |\n| `input` | `UpdateStatusUpdateInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/status-updates.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/statusUpdates.delete",
+      "kind": "sdk-method",
+      "title": "Delete a status update",
+      "summary": "Delete a status update with statusUpdates.delete in the 876 Projects SDK.",
+      "fields": {
+        "resource": "statusUpdates",
+        "qualifiedName": "statusUpdates.delete",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "updateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "statusUpdates.delete(organizationId: string, projectId: string, updateId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nstatusUpdates.delete(organizationId: string, projectId: string, updateId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `updateId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/status-updates.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/statusUpdates.publish",
+      "kind": "sdk-method",
+      "title": "Publish status updates",
+      "summary": "Publish status updates with statusUpdates.publish in the 876 Projects SDK.",
+      "fields": {
+        "resource": "statusUpdates",
+        "qualifiedName": "statusUpdates.publish",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "updateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "statusUpdates.publish(organizationId: string, projectId: string, updateId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>"
+        },
+        "delivery": "discriminated-result",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nstatusUpdates.publish(organizationId: string, projectId: string, updateId: string, options?: RequestOptions): Promise<Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `updateId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.status-update\"; id: string; tenantId: string; subjectType: \"project\" | \"initiative\"; subjectId: string; health: \"on-track\" | \"at-risk\" | \"off-track\"; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; source: \"automation\" | \"manual\" | \"agent-draft\"; actor: Record<string, unknown> | null; authorUserId: string | null; authorExecutionId: string | null; progress: { [x: string]: unknown; schemaVersion: number; } | null; publishedAt: number | null; publishedByUserId: string | null; revision: number; editedAt: number | null; createdAt: number; updatedAt: number; changeFacts?: { previousUpdateId: string | null; previousPublishedAt: number | null; asOf: number; baseline: boolean; incomplete: boolean; facts: { kind: \"owner\" | \"lead\" | \"target-date\" | \"project-added\" | \"project-removed\" | \"milestone\" | \"issue-scope\"; at: number; href: string; before: string | null; after: string | null; }[]; } | undefined; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>`. The result is a union told apart by its status field."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/status-updates.ts",
+          "symbol": "publish"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/statusUpdates.listComments",
+      "kind": "sdk-method",
+      "title": "List comments",
+      "summary": "List comments with statusUpdates.listComments in the 876 Projects SDK.",
+      "fields": {
+        "resource": "statusUpdates",
+        "qualifiedName": "statusUpdates.listComments",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "updateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "query",
+            "type": "ListStatusUpdatesQuery & RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "statusUpdates.listComments(organizationId: string, projectId: string, updateId: string, query?: ListStatusUpdatesQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.status-update-comment\"; id: string; tenantId: string; updateId: string; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; actor: Record<string, unknown> | null; authorUserId: string | null; createdAt: number; updatedAt: number; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>",
+        "returns": {
+          "type": "Result<{ object: \"list\"; data: { object: \"projects.status-update-comment\"; id: string; tenantId: string; updateId: string; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; actor: Record<string, unknown> | null; authorUserId: string | null; createdAt: number; updatedAt: number; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nstatusUpdates.listComments(organizationId: string, projectId: string, updateId: string, query?: ListStatusUpdatesQuery & RequestOptions): Promise<Result<{ object: \"list\"; data: { object: \"projects.status-update-comment\"; id: string; tenantId: string; updateId: string; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; actor: Record<string, unknown> | null; authorUserId: string | null; createdAt: number; updatedAt: number; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `updateId` | `string` | Yes |  |\n| `query` | `ListStatusUpdatesQuery & RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"list\"; data: { object: \"projects.status-update-comment\"; id: string; tenantId: string; updateId: string; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; actor: Record<string, unknown> | null; authorUserId: string | null; createdAt: number; updatedAt: number; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }[]; has_more: boolean; total_count: number | null; url: string; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/status-updates.ts",
+          "symbol": "listComments"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/statusUpdates.createComment",
+      "kind": "sdk-method",
+      "title": "Create comment",
+      "summary": "Create comment with statusUpdates.createComment in the 876 Projects SDK.",
+      "fields": {
+        "resource": "statusUpdates",
+        "qualifiedName": "statusUpdates.createComment",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "updateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "input",
+            "type": "CreateStatusUpdateCommentInput",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "statusUpdates.createComment(organizationId: string, projectId: string, updateId: string, input: CreateStatusUpdateCommentInput, options?: RequestOptions): Promise<Result<{ object: \"projects.status-update-comment\"; id: string; tenantId: string; updateId: string; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; actor: Record<string, unknown> | null; authorUserId: string | null; createdAt: number; updatedAt: number; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>",
+        "returns": {
+          "type": "Result<{ object: \"projects.status-update-comment\"; id: string; tenantId: string; updateId: string; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; actor: Record<string, unknown> | null; authorUserId: string | null; createdAt: number; updatedAt: number; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nstatusUpdates.createComment(organizationId: string, projectId: string, updateId: string, input: CreateStatusUpdateCommentInput, options?: RequestOptions): Promise<Result<{ object: \"projects.status-update-comment\"; id: string; tenantId: string; updateId: string; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; actor: Record<string, unknown> | null; authorUserId: string | null; createdAt: number; updatedAt: number; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `updateId` | `string` | Yes |  |\n| `input` | `CreateStatusUpdateCommentInput` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: \"projects.status-update-comment\"; id: string; tenantId: string; updateId: string; body: string; contentFormat: \"markdown\" | \"richdoc\"; content: unknown; actor: Record<string, unknown> | null; authorUserId: string | null; createdAt: number; updatedAt: number; reactions?: { emoji: string; count: number; reactedByMe: boolean; userIds: string[]; }[] | undefined; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/status-updates.ts",
+          "symbol": "createComment"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:sdk/statusUpdates.deleteComment",
+      "kind": "sdk-method",
+      "title": "Delete comment",
+      "summary": "Delete comment with statusUpdates.deleteComment in the 876 Projects SDK.",
+      "fields": {
+        "resource": "statusUpdates",
+        "qualifiedName": "statusUpdates.deleteComment",
+        "parameters": [
+          {
+            "name": "organizationId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "projectId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "updateId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "commentId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions",
+            "required": false,
+            "default": "{}"
+          }
+        ],
+        "signature": "statusUpdates.deleteComment(organizationId: string, projectId: string, updateId: string, commentId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>",
+        "returns": {
+          "type": "Result<{ object: string; id: string; deleted: true; }>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nstatusUpdates.deleteComment(organizationId: string, projectId: string, updateId: string, commentId: string, options?: RequestOptions): Promise<Result<{ object: string; id: string; deleted: true; }>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `organizationId` | `string` | Yes |  |\n| `projectId` | `string` | Yes |  |\n| `updateId` | `string` | Yes |  |\n| `commentId` | `string` | Yes |  |\n| `options` | `RequestOptions` | No | `{}` |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<{ object: string; id: string; deleted: true; }>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "sdk/src/resources/status-updates.ts",
+          "symbol": "deleteComment"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

@@ -1,0 +1,460 @@
+{
+  "batchId": "docs-inv-api-invoices-5",
+  "units": [
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/invoices/:invoiceId/work/events/:eventId/recurrence",
+      "kind": "endpoint",
+      "title": "Delete recurrence",
+      "summary": "Delete recurrence through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/recurrence",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/invoices/:invoiceId/work/events/:eventId/recurrence\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `recurrence`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `recurrenceRules.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.recurrence"
+        },
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices/:invoiceId/work/events/:eventId/recurrence",
+      "kind": "endpoint",
+      "title": "List recurrence",
+      "summary": "List recurrence through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/recurrence",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices/:invoiceId/work/events/:eventId/recurrence\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `recurrenceRules.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.retrieve"
+        },
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/invoices/:invoiceId/work/events/:eventId/recurrence",
+      "kind": "endpoint",
+      "title": "Update recurrence",
+      "summary": "Update recurrence through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/invoices/:invoiceId/work/events/:eventId/recurrence",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "eventId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/invoices/:invoiceId/work/events/:eventId/recurrence\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `recurrence`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `eventId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `recurrenceRules.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.recurrence"
+        },
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/POST /api/invoices/:invoiceId/work/reminders",
+      "kind": "endpoint",
+      "title": "Create a reminder",
+      "summary": "Create a reminder through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "POST",
+        "path": "/api/invoices/:invoiceId/work/reminders",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPOST /api/invoices/:invoiceId/work/reminders\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `reminders`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `reminders.create`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.reminders"
+        },
+        {
+          "path": "apps/work-api/src/modules/reminders/reminders.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/DELETE /api/invoices/:invoiceId/work/reminders/:reminderId/recurrence",
+      "kind": "endpoint",
+      "title": "Delete recurrence",
+      "summary": "Delete recurrence through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "DELETE",
+        "path": "/api/invoices/:invoiceId/work/reminders/:reminderId/recurrence",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nDELETE /api/invoices/:invoiceId/work/reminders/:reminderId/recurrence\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `recurrence`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `reminderId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `recurrenceRules.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.recurrence"
+        },
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices/:invoiceId/work/reminders/:reminderId/recurrence",
+      "kind": "endpoint",
+      "title": "List recurrence",
+      "summary": "List recurrence through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices/:invoiceId/work/reminders/:reminderId/recurrence",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices/:invoiceId/work/reminders/:reminderId/recurrence\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `reminderId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `recurrenceRules.retrieve`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.retrieve"
+        },
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/PATCH /api/invoices/:invoiceId/work/reminders/:reminderId/recurrence",
+      "kind": "endpoint",
+      "title": "Update recurrence",
+      "summary": "Update recurrence through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "PATCH",
+        "path": "/api/invoices/:invoiceId/work/reminders/:reminderId/recurrence",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          },
+          {
+            "name": "reminderId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nPATCH /api/invoices/:invoiceId/work/reminders/:reminderId/recurrence\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `recurrence`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n| `reminderId` | path | `string` | Yes |  |"
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `recurrenceRules.update`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.recurrence"
+        },
+        {
+          "path": "apps/work-api/src/modules/recurrence-rules/recurrence-rules.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "endpoint:apps/invoice/GET /api/invoices/:invoiceId/work/tasks",
+      "kind": "endpoint",
+      "title": "List tasks",
+      "summary": "List tasks through the Invoice app's invoices operations.",
+      "fields": {
+        "method": "GET",
+        "path": "/api/invoices/:invoiceId/work/tasks",
+        "auth": "A signed-in Invoice session with the operation's permissions.",
+        "params": [
+          {
+            "name": "invoiceId",
+            "in": "path",
+            "type": "string",
+            "required": true,
+            "default": null,
+            "description": ""
+          }
+        ],
+        "requestBody": {
+          "none": true
+        },
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Request",
+          "markdown": "```http\nGET /api/invoices/:invoiceId/work/tasks\n```\n\nWho can call it: A signed-in Invoice session with the operation's permissions.\n\nResource `invoices`, operation `retrieve`, served by `billing`."
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | In | Type | Required | Description |\n| --- | --- | --- | --- | --- |\n| `invoiceId` | path | `string` | Yes |  |\n\nThe request has no body."
+        },
+        {
+          "heading": "See also",
+          "markdown": "- SDK: `tasks.list`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "apps/invoice/src/lib/api/resource-operations.json",
+          "symbol": "invoices.retrieve"
+        },
+        {
+          "path": "apps/work-api/src/modules/tasks/tasks.routes.ts"
+        },
+        {
+          "path": "apps/work-api/src/http/routes.ts"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

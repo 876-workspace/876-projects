@@ -1,0 +1,253 @@
+{
+  "batchId": "docs-work-errors-work-4",
+  "units": [
+    {
+      "unitKey": "error:apps/work-api/work/sync-provider-authorization-required",
+      "kind": "error",
+      "title": "Sync provider authorization required",
+      "summary": "The calendar provider authorization must be renewed.",
+      "fields": {
+        "code": "work/sync-provider-authorization-required",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 409,
+        "meaning": "The calendar provider authorization must be renewed.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-provider-authorization-required` · HTTP 409\n\nThe calendar provider authorization must be renewed."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-provider-authorization-required"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/sync-provider-invalid-response",
+      "kind": "error",
+      "title": "Sync provider invalid response",
+      "summary": "The calendar provider returned an invalid response.",
+      "fields": {
+        "code": "work/sync-provider-invalid-response",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 502,
+        "meaning": "The calendar provider returned an invalid response.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-provider-invalid-response` · HTTP 502\n\nThe calendar provider returned an invalid response."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-provider-invalid-response"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/sync-provider-not-configured",
+      "kind": "error",
+      "title": "Sync provider not configured",
+      "summary": "The calendar provider is not configured.",
+      "fields": {
+        "code": "work/sync-provider-not-configured",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "The calendar provider is not configured.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-provider-not-configured` · HTTP 503\n\nThe calendar provider is not configured."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-provider-not-configured"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/sync-provider-rate-limited",
+      "kind": "error",
+      "title": "Sync provider rate limited",
+      "summary": "The calendar provider is temporarily rate limited.",
+      "fields": {
+        "code": "work/sync-provider-rate-limited",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 429,
+        "meaning": "The calendar provider is temporarily rate limited.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-provider-rate-limited` · HTTP 429\n\nThe calendar provider is temporarily rate limited."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-provider-rate-limited"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/sync-provider-unavailable",
+      "kind": "error",
+      "title": "Sync provider unavailable",
+      "summary": "The calendar provider is temporarily unavailable.",
+      "fields": {
+        "code": "work/sync-provider-unavailable",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 503,
+        "meaning": "The calendar provider is temporarily unavailable.",
+        "retryable": true
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/sync-provider-unavailable` · HTTP 503\n\nThe calendar provider is temporarily unavailable."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as retryable: the same request can succeed later."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/sync-provider-unavailable"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/task-link-not-found",
+      "kind": "error",
+      "title": "Task link not found",
+      "summary": "Task link not found.",
+      "fields": {
+        "code": "work/task-link-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Task link not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/task-link-not-found` · HTTP 404\n\nTask link not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/task-link-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/task-list-not-found",
+      "kind": "error",
+      "title": "Task list not found",
+      "summary": "Task list not found.",
+      "fields": {
+        "code": "work/task-list-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Task list not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/task-list-not-found` · HTTP 404\n\nTask list not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/task-list-not-found"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "error:apps/work-api/work/task-not-found",
+      "kind": "error",
+      "title": "Task not found",
+      "summary": "Task not found.",
+      "fields": {
+        "code": "work/task-not-found",
+        "namespace": "work",
+        "thrownBy": [],
+        "status": 404,
+        "meaning": "Task not found.",
+        "retryable": false
+      },
+      "sections": [
+        {
+          "heading": "Meaning",
+          "markdown": "`work/task-not-found` · HTTP 404\n\nTask not found."
+        },
+        {
+          "heading": "Retry behavior",
+          "markdown": "The error registry marks this code as not retryable: the same request fails the same way until something changes."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/core/src/lib/errors/work.ts",
+          "symbol": "work/task-not-found"
+        }
+      ],
+      "confidence": "observed"
+    }
+  ]
+}

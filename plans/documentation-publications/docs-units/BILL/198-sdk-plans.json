@@ -1,0 +1,359 @@
+{
+  "batchId": "docs-bill-sdk-plans",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/billing/plans",
+      "kind": "sdk-resource",
+      "title": "Plans",
+      "summary": "The plans resource of the 876 Billing SDK, with 6 methods.",
+      "fields": {
+        "name": "plans",
+        "package": "@876/billing",
+        "methods": [
+          "plans.clone",
+          "plans.list",
+          "plans.create",
+          "plans.retrieve",
+          "plans.update",
+          "plans.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`plans` is a resource of `@876/billing`. Call its methods on the client as `client.plans.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `plans.clone`\n- `plans.list`\n- `plans.create`\n- `plans.retrieve`\n- `plans.update`\n- `plans.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/client.ts",
+          "symbol": "plans"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/plans.clone",
+      "kind": "sdk-method",
+      "title": "Clone plans",
+      "summary": "Clone plans with plans.clone in the 876 Billing SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.clone",
+        "parameters": [
+          {
+            "name": "planId",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "CatalogCloneParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "plans.clone(planId: string, params: CatalogCloneParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.clone(planId: string, params: CatalogCloneParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `planId` | `string` | Yes |  |\n| `params` | `CatalogCloneParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "clone"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/plans.list",
+      "kind": "sdk-method",
+      "title": "List plans",
+      "summary": "List plans with plans.list in the 876 Billing SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.list",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PlanListParams",
+            "required": false,
+            "default": "{} as TListParams"
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "plans.list(params?: PlanListParams, options?: RequestOptions | undefined): Promise<Result<List<CatalogResource>>>",
+        "returns": {
+          "type": "Result<List<CatalogResource>>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.list(params?: PlanListParams, options?: RequestOptions | undefined): Promise<Result<List<CatalogResource>>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PlanListParams` | No | `{} as TListParams` |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<List<CatalogResource>>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/plans.create",
+      "kind": "sdk-method",
+      "title": "Create a plan",
+      "summary": "Create a plan with plans.create in the 876 Billing SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.create",
+        "parameters": [
+          {
+            "name": "params",
+            "type": "PlanCreateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "plans.create(params: PlanCreateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.create(params: PlanCreateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `params` | `PlanCreateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/plans.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a plan",
+      "summary": "Retrieve a plan with plans.retrieve in the 876 Billing SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "plans.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogResource>>",
+        "returns": {
+          "type": "Result<CatalogResource>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.retrieve(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogResource>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogResource>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/plans.update",
+      "kind": "sdk-method",
+      "title": "Update a plan",
+      "summary": "Update a plan with plans.update in the 876 Billing SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "params",
+            "type": "PlanUpdateParams",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "plans.update(id: string, params: PlanUpdateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>",
+        "returns": {
+          "type": "Result<CatalogCreated>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.update(id: string, params: PlanUpdateParams, options?: RequestOptions | undefined): Promise<Result<CatalogCreated>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `params` | `PlanUpdateParams` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogCreated>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/billing/plans.delete",
+      "kind": "sdk-method",
+      "title": "Delete a plan",
+      "summary": "Delete a plan with plans.delete in the 876 Billing SDK.",
+      "fields": {
+        "resource": "plans",
+        "qualifiedName": "plans.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "options",
+            "type": "RequestOptions | undefined",
+            "required": false,
+            "default": null
+          }
+        ],
+        "signature": "plans.delete(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogDeleted>>",
+        "returns": {
+          "type": "Result<CatalogDeleted>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nplans.delete(id: string, options?: RequestOptions | undefined): Promise<Result<CatalogDeleted>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `options` | `RequestOptions \\| undefined` | No |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `Result<CatalogDeleted>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/billing/src/resources/catalog.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

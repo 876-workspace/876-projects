@@ -1,0 +1,260 @@
+{
+  "batchId": "docs-inv-sdk-invoice-bankaccounts",
+  "units": [
+    {
+      "unitKey": "sdk-resource:packages/invoice/bankAccounts",
+      "kind": "sdk-resource",
+      "title": "Bank accounts",
+      "summary": "The bankAccounts resource of the 876 Invoice SDK, with 5 methods.",
+      "fields": {
+        "name": "bankAccounts",
+        "package": "@876/invoice",
+        "methods": [
+          "bankAccounts.list",
+          "bankAccounts.retrieve",
+          "bankAccounts.create",
+          "bankAccounts.update",
+          "bankAccounts.delete"
+        ],
+        "events": []
+      },
+      "sections": [
+        {
+          "heading": "Overview",
+          "markdown": "`bankAccounts` is a resource of `@876/invoice`. Call its methods on the client as `client.bankAccounts.<method>`."
+        },
+        {
+          "heading": "Methods",
+          "markdown": "- `bankAccounts.list`\n- `bankAccounts.retrieve`\n- `bankAccounts.create`\n- `bankAccounts.update`\n- `bankAccounts.delete`"
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/index.ts",
+          "symbol": "bankAccounts"
+        }
+      ],
+      "confidence": "observed"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/bankAccounts.list",
+      "kind": "sdk-method",
+      "title": "List bank accounts",
+      "summary": "List bank accounts with bankAccounts.list in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "bankAccounts",
+        "qualifiedName": "bankAccounts.list",
+        "parameters": [],
+        "signature": "bankAccounts.list(): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankAccounts.list(): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/bank-accounts.ts",
+          "symbol": "list"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/bankAccounts.retrieve",
+      "kind": "sdk-method",
+      "title": "Retrieve a bank account",
+      "summary": "Retrieve a bank account with bankAccounts.retrieve in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "bankAccounts",
+        "qualifiedName": "bankAccounts.retrieve",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "bankAccounts.retrieve(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankAccounts.retrieve(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/bank-accounts.ts",
+          "symbol": "retrieve"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/bankAccounts.create",
+      "kind": "sdk-method",
+      "title": "Create a bank account",
+      "summary": "Create a bank account with bankAccounts.create in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "bankAccounts",
+        "qualifiedName": "bankAccounts.create",
+        "parameters": [
+          {
+            "name": "body",
+            "type": "BankAccountCreateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "bankAccounts.create(body: BankAccountCreateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankAccounts.create(body: BankAccountCreateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `body` | `BankAccountCreateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/bank-accounts.ts",
+          "symbol": "create"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/bankAccounts.update",
+      "kind": "sdk-method",
+      "title": "Update a bank account",
+      "summary": "Update a bank account with bankAccounts.update in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "bankAccounts",
+        "qualifiedName": "bankAccounts.update",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          },
+          {
+            "name": "body",
+            "type": "BankAccountUpdateParams",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "bankAccounts.update(id: string, body: BankAccountUpdateParams): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankAccounts.update(id: string, body: BankAccountUpdateParams): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |\n| `body` | `BankAccountUpdateParams` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/bank-accounts.ts",
+          "symbol": "update"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "unitKey": "sdk-method:packages/invoice/bankAccounts.delete",
+      "kind": "sdk-method",
+      "title": "Delete a bank account",
+      "summary": "Delete a bank account with bankAccounts.delete in the 876 Invoice SDK.",
+      "fields": {
+        "resource": "bankAccounts",
+        "qualifiedName": "bankAccounts.delete",
+        "parameters": [
+          {
+            "name": "id",
+            "type": "string",
+            "required": true,
+            "default": null
+          }
+        ],
+        "signature": "bankAccounts.delete(id: string): Promise<ClientApiResult<T>>",
+        "returns": {
+          "type": "ClientApiResult<T>"
+        },
+        "delivery": "object",
+        "errors": []
+      },
+      "sections": [
+        {
+          "heading": "Usage",
+          "markdown": "```ts\nbankAccounts.delete(id: string): Promise<ClientApiResult<T>>\n```"
+        },
+        {
+          "heading": "Parameters",
+          "markdown": "| Name | Type | Required | Default |\n| --- | --- | --- | --- |\n| `id` | `string` | Yes |  |"
+        },
+        {
+          "heading": "Returns",
+          "markdown": "Returns `ClientApiResult<T>`."
+        }
+      ],
+      "sources": [
+        {
+          "path": "packages/invoice/src/session/resources/bank-accounts.ts",
+          "symbol": "delete"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

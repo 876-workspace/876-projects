@@ -18,8 +18,8 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
+import { Page, PageBack, PageTitle } from '@/design-system/layout/page'
 
 export const metadata = { title: 'Module report' }
 
@@ -61,7 +61,11 @@ export default async function ModuleReportPage({ params }: Props) {
   return (
     <Page>
       <PageBack href={base} label={bundle.module.pluralName} />
-      <ResourceToolbar title={`${bundle.module.pluralName} report`} />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>{`${bundle.module.pluralName} report`}</PageTitle>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <div className="flex min-w-0 flex-col gap-6">
         {byStatus.error ? (
           <Callout
