@@ -119,7 +119,7 @@ describe('createDaemonApi deliver', () => {
       key: 'ru:agex_1',
       executionId: 'agex_1',
       kind: 'runtime-update',
-      body: { runtimeStatus: 'completed' },
+      body: { runtimeStatus: 'exited', exitedAt: 1_800_000_000 },
       createdAt: 1000,
       attempts: 0,
       nextAttemptAt: 1000,
