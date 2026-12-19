@@ -38,6 +38,7 @@ import { ReactionBar } from './reaction-bar.js'
 import { PostComposer } from './post-composer.js'
 import { Button } from '@/design-system/primitives/button'
 import { PageHeader, PageTitle } from '@/design-system/layout/page'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 
 type Scope = {
   orgId: string
@@ -597,9 +598,14 @@ export function PostThread({
       aria-label={getPostDisplayTitle(root)}
     >
       <PhoneActionsAnchor ref={actionsAnchor} />
-      <PageHeader className="mb-4">
-        <PageTitle>{getPostDisplayTitle(root)}</PageTitle>
-      </PageHeader>
+      <RecordDetail.Header
+        className="mb-4"
+        title={getPostDisplayTitle(root)}
+        back={{
+          href: `/projects/${encodeURIComponent(scope.projectId)}/posts`,
+          label: 'Posts',
+        }}
+      />
       <PostRow
         root={root}
         scope={scope}

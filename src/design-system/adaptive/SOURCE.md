@@ -37,6 +37,7 @@ Projects keeps its own copy of Console's adaptive layer (plan `projects-adaptive
 | `adaptive/no-arbitrary-values.test.ts` | `adaptive/no-arbitrary-values.test.ts` | Phase 2 |
 | `src/test/phone-shell-harness.tsx` | `apps/console/src/test/phone-shell-harness.tsx` | Phase 2 |
 | `adaptive/resource-list/` | `adaptive/resource-list/` | Phase 4 |
+| `adaptive/record-detail/` | `adaptive/record-detail/` | Phase 5 |
 | `design-system/layout/app-shell.tsx` | `design-system/layout/app-shell.tsx` | Phase 3 (document scroll on compact, Console D07) |
 | `design-system/layout/page.tsx` | `design-system/layout/page.tsx` | Phase 3 (`PageBack` declares the top bar's back target; no fixed back button) |
 
@@ -71,7 +72,7 @@ These are the only edits allowed inside copied layer files (D05). Apply them aft
 | `@876/core/utils` | `@/lib/utils` |
 | `@876/ui/<path>` | `@/components/ui/<path>` |
 
-Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui/sidebar` → `@/components/ui/components/sidebar`), `app/dev/adaptive/_sections/shell-section.tsx`, `actions/action-commands.test.tsx`, `actions/common-actions.test.ts`, `actions/common-actions.ts`, `form/form-actions.tsx`, `overlay/overlay-parts.tsx`, `overlay/overlay.test.tsx`, `overlay/presentations/docked-presentation.tsx`, `page-header/page-header-actions.tsx`, `page-header/page-header.tsx`, `shell/more-navigation.tsx`, `shell/phone-dock.tsx`, `shell/phone-top-bar.test.tsx`, `shell/phone-top-bar.tsx`, `shell/status-ring.tsx`, `states/empty.tsx`, `states/list-states.tsx`.
+Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui/sidebar` → `@/components/ui/components/sidebar`), `app/dev/adaptive/_sections/shell-section.tsx`, `actions/action-commands.test.tsx`, `actions/common-actions.test.ts`, `actions/common-actions.ts`, `form/form-actions.tsx`, `overlay/overlay-parts.tsx`, `overlay/overlay.test.tsx`, `overlay/presentations/docked-presentation.tsx`, `page-header/page-header-actions.tsx`, `page-header/page-header.tsx`, `shell/more-navigation.tsx`, `shell/phone-dock.tsx`, `shell/phone-top-bar.test.tsx`, `shell/phone-top-bar.tsx`, `shell/status-ring.tsx`, `states/empty.tsx`, `states/list-states.tsx`, `record-detail/*`, `app/dev/adaptive/_sections/records-section.tsx`.
 
 ## Intentional differences
 
@@ -90,6 +91,7 @@ Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui
 | `adaptive/shell/projects-top-bars.ts` (and its test) | Projects only: `resolveProjectsTopBar` and `projectsParentRoute`, with Projects' route tables. | Console's `resolve-top-bar.ts` holds Console's routes and stays a clean copy; the Projects shell passes `resolveProjectsTopBar(pathname)` to `PhoneTopBar` as `defaults`. Its matching rules are the same as Console's. Source of the tables: `plans/projects-adaptive-layer/research/phone-top-bar-survey.md`. |
 | `adaptive/shell/phone-dock.tsx`, `adaptive/shell/more-navigation.tsx`, `adaptive/states/list-states.tsx` | Product name strings read "Projects" instead of "Console": the dock's "Projects navigation" label, More's "Every other place in Projects", and the access state's default contact "a Projects administrator". | User-visible copy. Re-apply after each sync, or make the name a prop in Console. |
 | `app/dev/adaptive/_sections/shell-section.tsx`, `tests/ui/projects/adaptive/shell.spec.ts` | Fixture titles, dock tabs and More groups are Projects destinations (Issues, Home, Webhook endpoints, an issue record and form). | Console's fixtures name Console pages. |
+| `app/dev/adaptive/_sections/records-section.tsx`, `tests/ui/projects/adaptive/records.spec.ts` | Issue and project fixtures (Edit, Archive and Delete; Comment and Assign as quick actions) instead of users and organizations (Ban, Purge, Sessions); icons are created once at module scope; the signed-in block of the spec is left out. | Console's fixtures are Console records. Projects has no signed-in Playwright helper yet. |
 | `app/layout.tsx`, `app/(app)/layout.tsx` | `EnvironmentScript` in the root `<head>`; `EnvironmentProvider` around the signed-in `Shell`, seeded by `resolveInitialEnvironment()`. | Same placement as Console's root and `(app)` layouts (Console D03). |
 
 ## Tokens added to `theme/tokens.css` (D04)

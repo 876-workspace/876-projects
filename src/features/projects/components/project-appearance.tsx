@@ -1,6 +1,5 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import type { Project } from '@876/projects/contracts'
@@ -13,17 +12,10 @@ import {
   type ProjectLogoUpload,
 } from '@876/projects/project-identity'
 import { ProjectMark } from '@/features/projects/project-mark'
-import { MoreHorizontalIcon } from '@/components/ui/icons'
 import { cn } from '../../../lib/utils.js'
 
 import { client } from '@/lib/client'
-import { buttonVariants } from '@/design-system/primitives/button'
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@/design-system/overlays/dropdown-menu'
+import { useActionCommands } from '@/design-system/adaptive/actions/action-commands'
 import {
   Dialog,
   DialogContent,
@@ -53,48 +45,20 @@ function typeLabel(type: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-/**
- * The project's "…" menu. Appearance lives here, in a dialog, rather than
- * as a standing panel above the page: it is an occasional setting, not
- * page content.
- */
-export function ProjectActionsMenu({ project }: { project: Project }) {
-  const encodedId = encodeURIComponent(project.id)
-  const [appearanceOpen, setAppearanceOpen] = useState(false)
+/** The command the project record's Appearance action runs. */
+export const PROJECT_APPEARANCE_COMMAND = 'project.appearance'
 
-  return (
-    <>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          aria-label="More project actions"
-          className={buttonVariants({ variant: 'outline', size: 'icon' })}
-        >
-          <MoreHorizontalIcon aria-hidden="true" />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onClick={() => setAppearanceOpen(true)}>
-            Appearance…
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            render={<Link href={`/projects/${encodedId}/save-as-template`} />}
-          >
-            Save as template
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            render={<Link href={`/projects/${encodedId}/clone`} />}
-          >
-            Clone
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
-      {appearanceOpen && (
-        <ProjectAppearanceDialog
-          project={project}
-          onOpenChange={setAppearanceOpen}
-        />
-      )}
-    </>
-  )
+/**
+ * The project's appearance dialog, opened by the record's Appearance action
+ * (`project.appearance`). Appearance is an occasional setting, so it lives in
+ * the record's overflow rather than as a standing panel above the page.
+ */
+export function ProjectAppearance({ project }: { project: Project }) {
+  const [open, setOpen] = useState(false)
+  useActionCommands({ [PROJECT_APPEARANCE_COMMAND]: () => setOpen(true) })
+  return open ? (
+    <ProjectAppearanceDialog project={project} onOpenChange={setOpen} />
+  ) : null
 }
 
 function ProjectAppearanceDialog({

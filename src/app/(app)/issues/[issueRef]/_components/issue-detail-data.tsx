@@ -37,6 +37,7 @@ import { getIssueVisibility } from '@/lib/visibility'
 import { IssueActivityTimeline } from './issue-activity.js'
 import { IssueFavoriteAction } from '@/features/projects/components/issue-favorites-data'
 import { IssueHeader } from './issue-header.js'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { IssueDeliveryProjectionData } from './issue-delivery-projection-data.js'
 import { IssueImplementationData } from './issue-implementation-data.js'
 import { IssueMetaRail } from './issue-meta-rail.js'
@@ -197,7 +198,7 @@ export async function IssueDetailData({
   })
 
   return (
-    <div className="w-full" data-issue-view>
+    <RecordDetail.Root className="w-full" data-issue-view>
       {issue.archivedAt != null ? (
         <Callout tone="negative" role="alert" label="This issue is archived">
           Its status and history are preserved. Restore it to return it to issue
@@ -215,24 +216,9 @@ export async function IssueDetailData({
           issue={issue}
           parentIssue={parentResult.data}
           issuesHref={source?.back ?? "/issues"}
-          editHref={editHref}
           canEdit={canEdit}
           revision={issue.revision}
-          mobileOverflow={
-            <DropdownMenuTrigger
-              aria-label="More issue actions"
-              title="More issue actions"
-              className="border-line bg-raised hover:bg-filled inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border sm:hidden"
-            >
-              <MoreHorizontalIcon aria-hidden="true" className="size-4" />
-            </DropdownMenuTrigger>
-          }
-          detailsTrigger={
-            <SheetTrigger className="focus-visible:outline-info text-fg-muted hover:text-fg min-h-8 cursor-pointer px-1 text-xs hover:underline focus-visible:outline-2">
-              Details ›
-            </SheetTrigger>
-          }
-          actions={
+          controls={
             <>
               {source && collection ? (
                 <Suspense fallback={null}>
@@ -279,48 +265,16 @@ export async function IssueDetailData({
                 issueUrl={`${appOrigin}/issues/${encodeURIComponent(issue.identifier)}`}
                 mode="split"
               />
-              {canToggleVisibility ? (
-                <DropdownMenuTrigger
-                  aria-label="More issue actions"
-                  title="More issue actions"
-                  className="border-line bg-raised hover:bg-filled hidden size-8 cursor-pointer items-center justify-center rounded-[9px] border sm:inline-flex"
-                >
-                  <MoreHorizontalIcon aria-hidden="true" className="size-4" />
-                </DropdownMenuTrigger>
-              ) : null}
-            </>
-          }
-          mobileActions={
-            <>
-              <Suspense fallback={null}>
-                <IssueFavoriteAction orgId={orgId} userId={userId} issueId={issue.id} archived={issue.archivedAt != null} />
-              </Suspense>
-              <Suspense fallback={null}>
-                <IssueRemindMeData
-                  orgId={orgId}
-                  userId={userId}
-                  issueId={issue.id}
-                />
-              </Suspense>
-              <IssueStatusSelect
-                issueRef={issue.identifier}
-                currentStatus={issue.status}
-                variant="compact"
-                revision={issue.revision}
-                statuses={(statesResult.data?.data ?? []).map((state) => ({
-                  key: state.key,
-                  label: state.name,
-                  category: state.category,
-                }))}
-                canEdit={canEdit}
-                className="min-w-0 flex-1"
-              />
-              <IssueAgentActions
-                issueRef={issue.identifier}
-                brief={agentBrief}
-                issueUrl={`${appOrigin}/issues/${encodeURIComponent(issue.identifier)}`}
-                mode="icon"
-              />
+              <DropdownMenuTrigger
+                aria-label="More issue actions"
+                title="More issue actions"
+                className={`border-line bg-raised hover:bg-filled inline-flex size-8 cursor-pointer items-center justify-center rounded-[9px] border ${canToggleVisibility ? '' : 'sm:hidden'}`}
+              >
+                <MoreHorizontalIcon aria-hidden="true" className="size-4" />
+              </DropdownMenuTrigger>
+              <SheetTrigger className="focus-visible:outline-info text-fg-muted hover:text-fg ml-auto min-h-8 cursor-pointer px-1 text-xs hover:underline focus-visible:outline-2 min-[901px]:hidden">
+                Details ›
+              </SheetTrigger>
             </>
           }
         />
@@ -626,7 +580,7 @@ export async function IssueDetailData({
           </Suspense>
         </IssueDetailsRail>
       </div>
-    </div>
+    </RecordDetail.Root>
   )
 }
 

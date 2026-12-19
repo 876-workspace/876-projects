@@ -1,6 +1,6 @@
 'use client'
 
-import { useMemo, useState, type FormEvent } from 'react'
+import { createElement, useMemo, useState, type FormEvent } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import type {
@@ -9,8 +9,9 @@ import type {
   Release,
   ReleaseUnit,
 } from '@876/projects/contracts'
-import { DetailHero } from '@/components/patterns/detail/detail-hero'
-import { TagIcon } from '@/components/ui/icons'
+import { Pencil, TagIcon } from '@/components/ui/icons'
+import type { PageAction } from '@/design-system/adaptive/actions/types'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import {
   Card,
   CardAction,
@@ -506,67 +507,31 @@ export function ReleaseDetailView({
 
   return (
     <div className="space-y-6">
-      <DetailHero
-        responsive
-        iconDesktop="hide"
-        icon={
+      <RecordDetail.Header
+        media={
           <IconTile tone="green" variant="solid" size="xl">
             <TagIcon aria-hidden="true" />
           </IconTile>
         }
-        eyebrow={
+        title={<span className="font-mono">{release.version}</span>}
+        name={release.version}
+        subtitle={resolvedUnitName}
+        back={{
+          href: `/projects/${encodeURIComponent(projectId)}/releases`,
+          label: 'Releases',
+        }}
+        status={{
+          label: RELEASE_STATUS_LABELS[release.status],
+          tone: releaseStatusTone(release.status),
+        }}
+        meta={[
           <Link
+            key="unit"
             href={`/projects/${encodeURIComponent(projectId)}/releases/units/${encodeURIComponent(release.releaseUnitId)}`}
             className="hover:text-fg hover:underline"
           >
             {resolvedUnitName}
-          </Link>
-        }
-        title={<span className="font-mono">{release.version}</span>}
-        status={
-          <>
-            <Badge tone={releaseStatusTone(release.status)}>
-              {RELEASE_STATUS_LABELS[release.status]}
-            </Badge>
-            {hotfixCount !== null ? (
-              <span className="text-amber-fg text-caption font-medium">
-                {`Hotfix: ${hotfixCount} commits not on main`}
-              </span>
-            ) : null}
-            {release.status === 'candidate' && readiness ? (
-              <button
-                type="button"
-                onClick={() => setReadinessOpen((v) => !v)}
-                aria-expanded={readinessOpen}
-                className={`text-caption cursor-pointer font-medium underline underline-offset-4 ${
-                  readinessTone(readiness) === 'negative'
-                    ? 'text-bad-fg'
-                    : readinessTone(readiness) === 'warning'
-                      ? 'text-amber-fg'
-                      : 'text-fg-body hover:text-fg'
-                }`}
-              >
-                {formatReadinessSummary(readiness)}
-              </button>
-            ) : null}
-          </>
-        }
-        actions={
-          canManageRelease && release.status !== 'released' ? (
-            <Button
-              nativeButton={false}
-              render={
-                <Link
-                  href={`/projects/${encodeURIComponent(projectId)}/releases/${encodeURIComponent(release.id)}/edit`}
-                />
-              }
-              variant="secondary"
-            >
-              Edit release
-            </Button>
-          ) : null
-        }
-        facts={[
+          </Link>,
           release.channel,
           release.tag ? `Tag ${release.tag}` : 'No tag yet',
           release.commitSha ? `Commit ${release.commitSha.slice(0, 12)}` : null,
@@ -574,7 +539,37 @@ export function ReleaseDetailView({
             ? `Released ${formatReleaseDate(release.releasedAt)}`
             : null,
         ]}
+        actions={releaseRecordActions({
+          projectId,
+          releaseId: release.id,
+          canEdit: canManageRelease && release.status !== 'released',
+        })}
       />
+      {hotfixCount !== null || (release.status === 'candidate' && readiness) ? (
+        <div className="flex flex-wrap items-center gap-3">
+          {hotfixCount !== null ? (
+            <span className="text-amber-fg text-caption font-medium">
+              {`Hotfix: ${hotfixCount} commits not on main`}
+            </span>
+          ) : null}
+          {release.status === 'candidate' && readiness ? (
+            <button
+              type="button"
+              onClick={() => setReadinessOpen((v) => !v)}
+              aria-expanded={readinessOpen}
+              className={`text-caption cursor-pointer font-medium underline underline-offset-4 ${
+                readinessTone(readiness) === 'negative'
+                  ? 'text-bad-fg'
+                  : readinessTone(readiness) === 'warning'
+                    ? 'text-amber-fg'
+                    : 'text-fg-body hover:text-fg'
+              }`}
+            >
+              {formatReadinessSummary(readiness)}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
 
       {readinessOpen && readiness ? (
         <Card>
@@ -1224,4 +1219,29 @@ export function ReleaseDetailView({
       </Dialog>
     </div>
   )
+}
+
+/** Built once at module scope: action icons travel through the phone registry. */
+const EDIT_ICON = createElement(Pencil, { 'aria-hidden': true })
+
+/**
+ * The release record's header actions (D05): Edit, for viewers who manage
+ * releases, until the release ships.
+ */
+export function releaseRecordActions(release: {
+  projectId: string
+  releaseId: string
+  canEdit: boolean
+}): PageAction[] {
+  if (!release.canEdit) return []
+  return [
+    {
+      id: 'release.edit',
+      kind: 'link',
+      href: `/projects/${encodeURIComponent(release.projectId)}/releases/${encodeURIComponent(release.releaseId)}/edit`,
+      label: 'Edit',
+      icon: EDIT_ICON,
+      placement: 'primary',
+    },
+  ]
 }

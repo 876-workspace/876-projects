@@ -9,11 +9,13 @@ import { ActionsSection } from './_sections/actions-section'
 import { EnvironmentSection } from './_sections/environment-section'
 import { ListsSection } from './_sections/lists-section'
 import { OverlaysSection } from './_sections/overlays-section'
+import { RecordFixturePage, RecordsSection } from './_sections/records-section'
 import { ShellFixturePage, ShellSection } from './_sections/shell-section'
 import { StatesSection } from './_sections/states-section'
 import {
   GALLERY_SECTIONS,
   resolveGallerySection,
+  resolveRecordFixture,
   resolveShellFixture,
 } from './sections'
 
@@ -38,6 +40,20 @@ export default async function AdaptiveGalleryPage({
   const section = resolveGallerySection(params.section)
   const fixture =
     section === 'shell' ? resolveShellFixture(params.fixture) : null
+
+  const record =
+    section === 'records' ? resolveRecordFixture(first(params.record)) : null
+
+  // A record fixture is a whole page too: phone shell, record and dock.
+  if (record)
+    return (
+      <EnvironmentProvider initial={environment}>
+        <RecordFixturePage
+          fixture={record}
+          menu={pick(params.menu, ['open'])}
+        />
+      </EnvironmentProvider>
+    )
 
   // A shell fixture is a whole phone page, without the gallery's chrome.
   if (fixture)
@@ -88,6 +104,8 @@ export default async function AdaptiveGalleryPage({
             <ShellSection />
           ) : section === 'lists' ? (
             <ListsSection resource={first(params.resource)} />
+          ) : section === 'records' ? (
+            <RecordsSection />
           ) : section === 'states' ? (
             <StatesSection />
           ) : (

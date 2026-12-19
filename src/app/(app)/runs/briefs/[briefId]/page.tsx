@@ -3,12 +3,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
-import {
-  Page,
-  PageBack,
-  PageHeader,
-  PageTitle,
-} from '@/design-system/layout/page'
+import { Page } from '@/design-system/layout/page'
+import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { BriefDetailView } from '@/features/delivery/components/brief-detail-view'
 import { loadBriefDetail } from '@/features/delivery/lib/load-brief-detail'
 import { runLabel } from '@/features/delivery/lib/run-label'
@@ -59,15 +55,15 @@ async function BriefDetailData({
 
   return (
     <>
-      <PageBack href={backHref} label={backLabel} />
-      <PageHeader>
-        <p className="text-fg-muted text-caption font-medium max-md:hidden">
-          <Link href={backHref} className="hover:text-fg">
+      <RecordDetail.Header
+        title={brief.title}
+        back={{ href: backHref, label: backLabel }}
+        meta={[
+          <Link key="parent" href={backHref} className="hover:text-fg">
             {backLabel}
-          </Link>
-        </p>
-        <PageTitle>{brief.title}</PageTitle>
-      </PageHeader>
+          </Link>,
+        ]}
+      />
       {problems.length > 0 ? (
         <div className="mb-4">
           <Callout
