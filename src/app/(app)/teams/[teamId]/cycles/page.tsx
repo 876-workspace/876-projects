@@ -8,9 +8,9 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { Skeleton } from '@/design-system/data/skeleton'
-import { Page } from '@/design-system/layout/page'
+import { Page, PageTitle } from '@/design-system/layout/page'
 import { TeamCyclesView } from '@/features/projects/components/team-cycles-view'
 
 export const metadata: Metadata = { title: 'Team cycles' }
@@ -55,10 +55,14 @@ export default async function TeamCyclesPage({
   if (!teamId) notFound()
   return (
     <Page>
-      <ResourceToolbar
-        title="Team cycles"
-        description="Current, upcoming and past cycles with progress."
-      />
+      <PageHeader.Root>
+        <PageHeader.Title>
+          <PageTitle>Team cycles</PageTitle>
+          <p className="sr-only">
+            Current, upcoming and past cycles with progress.
+          </p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <Suspense fallback={<Skeleton className="h-[24rem]" />}>
         <TeamCyclesData teamId={teamId} />
       </Suspense>

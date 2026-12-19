@@ -1,10 +1,26 @@
 import { createElement as createActionIcon } from 'react'
 import {
   Plus as ProjectsActionPlus,
+  RefreshCw as ProjectsActionRefresh,
   SearchIcon as ProjectsActionSearch,
 } from '@/components/ui/icons'
 
-import type { PageAction } from './types'
+import type { ActionIcon, PageAction } from './types'
+
+/**
+ * Icons are created once, at module scope. A descriptor built during a client
+ * component's render would otherwise carry an icon element with its owner,
+ * which the phone actions registry cannot compare as JSON in development.
+ */
+const PLUS_ICON: ActionIcon = createActionIcon(ProjectsActionPlus, {
+  'aria-hidden': true,
+})
+const REFRESH_ICON: ActionIcon = createActionIcon(ProjectsActionRefresh, {
+  'aria-hidden': true,
+})
+const SEARCH_ICON: ActionIcon = createActionIcon(ProjectsActionSearch, {
+  'aria-hidden': true,
+})
 
 /** The command the shell registers to open Projects search. */
 export const OPEN_SEARCH_COMMAND = 'projects.search'
@@ -23,7 +39,7 @@ export function createIssueAction(
     kind: 'link',
     href,
     label: 'New issue',
-    icon: createActionIcon(ProjectsActionPlus, { 'aria-hidden': true }),
+    icon: PLUS_ICON,
     placement: 'primary',
     ...rest,
   }
@@ -40,7 +56,7 @@ export function createGoalAction(
     kind: 'link',
     href,
     label: 'New goal',
-    icon: createActionIcon(ProjectsActionPlus, { 'aria-hidden': true }),
+    icon: PLUS_ICON,
     placement: 'primary',
     ...rest,
   }
@@ -56,7 +72,48 @@ export function openSearchAction(scope: string): PageAction {
     kind: 'command',
     command: OPEN_SEARCH_COMMAND,
     label: 'Search',
-    icon: createActionIcon(ProjectsActionSearch, { 'aria-hidden': true }),
+    icon: SEARCH_ICON,
     placement: 'secondary',
+  }
+}
+
+/**
+ * A list's create action, as the primary: an icon on phones, a button
+ * elsewhere. Like Console's `addAction`, with a shared icon so server and
+ * client components can both build it.
+ */
+export function newAction(
+  scope: string,
+  href: string,
+  label: string,
+  opts: { disabled?: boolean; disabledReason?: string } = {}
+): PageAction {
+  return {
+    id: `${scope}.add`,
+    kind: 'link',
+    href,
+    label,
+    icon: PLUS_ICON,
+    placement: 'primary',
+    ...opts,
+  }
+}
+
+/**
+ * Refresh, in the `⋯` menu. Like Console's `refreshAction`, with a shared
+ * icon; `command` defaults to the built-in `refresh` (`router.refresh()`).
+ */
+export function reloadAction(
+  scope: string,
+  command: string = 'refresh'
+): PageAction {
+  return {
+    id: `${scope}.refresh`,
+    kind: 'command',
+    command,
+    label: 'Refresh',
+    icon: REFRESH_ICON,
+    placement: 'overflow',
+    group: 'view',
   }
 }

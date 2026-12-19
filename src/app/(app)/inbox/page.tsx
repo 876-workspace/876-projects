@@ -9,7 +9,7 @@ import {
   DataTableSkeleton,
   type DataTableSkeletonColumn,
 } from '@/design-system/data/data-table-skeleton'
-import { ResourceToolbar } from '@/design-system/data/resource-toolbar'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { ViewHeading } from '@/design-system/data/view-heading'
 import { Page } from '@/design-system/layout/page'
 
@@ -47,8 +47,8 @@ export default async function InboxPage({ searchParams }: Props) {
     resolved.value === 'all' ? undefined : (resolved.value as InboxStatus)
   return (
     <Page>
-      <ResourceToolbar
-        titleView={
+      <PageHeader.Root>
+        <PageHeader.Title>
           <ViewHeading
             titleDropdown
             label="Inbox"
@@ -59,9 +59,10 @@ export default async function InboxPage({ searchParams }: Props) {
             value={resolved.value}
             views={INBOX_STATUS_VIEWS}
           />
-        }
-        description="Capture now, triage into plans when ready."
-      />
+
+          <p className="sr-only">Capture now, triage into plans when ready.</p>
+        </PageHeader.Title>
+      </PageHeader.Root>
       <Suspense
         fallback={<DataTableSkeleton columns={INBOX_SKELETON_COLUMNS} />}
       >

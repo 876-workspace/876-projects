@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 
 import { ActionsSection } from './_sections/actions-section'
 import { EnvironmentSection } from './_sections/environment-section'
+import { ListsSection } from './_sections/lists-section'
 import { OverlaysSection } from './_sections/overlays-section'
 import { ShellFixturePage, ShellSection } from './_sections/shell-section'
 import { StatesSection } from './_sections/states-section'
@@ -85,6 +86,8 @@ export default async function AdaptiveGalleryPage({
             <ActionsSection />
           ) : section === 'shell' ? (
             <ShellSection />
+          ) : section === 'lists' ? (
+            <ListsSection resource={first(params.resource)} />
           ) : section === 'states' ? (
             <StatesSection />
           ) : (
@@ -103,4 +106,8 @@ function pick<T extends string>(
   allowed: readonly T[]
 ): T | null {
   return allowed.find((item) => item === value) ?? null
+}
+
+function first(value: string | string[] | undefined): string | undefined {
+  return Array.isArray(value) ? value[0] : value
 }
