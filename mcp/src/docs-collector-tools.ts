@@ -6,7 +6,10 @@ import {
   errorAnnotationInputSchema,
   errorAnnotationResultSchema,
 } from '@876/projects/contracts'
-import { requireWriteCapability } from './authorization.js'
+import {
+  requireWriteCapability,
+  workerDocsWriteCapability,
+} from './authorization.js'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 import { collectDocsSnapshot } from './docs-collectors.js'
@@ -22,7 +25,7 @@ export function registerDocsCollectorTools(
     'docs.annotate_error',
     {
       description:
-        'Update one error explanation with explicit origin evidence and an optimistic version. Identical semantic retries succeed; a reference refresh failure reports the committed annotation separately.',
+        'Update one error explanation with explicit origin evidence and an optimistic version. Identical semantic retries succeed; a reference refresh failure reports the committed annotation separately. A worker that may only propose docs stores the explanation as a draft for someone who maintains Docs to publish.',
       inputSchema: z.strictObject({
         projectId: z
           .string()
@@ -46,9 +49,13 @@ export function registerDocsCollectorTools(
       },
     },
     withToolErrorBoundary(async (args) => {
-      const denied = requireWriteCapability(config, 'documentation.manage', {
-        projectId: args.projectId,
-      })
+      // A propose-only worker's annotation is stored as a draft (D11).
+      const denied =
+        workerDocsWriteCapability(config) === 'documentation.propose'
+          ? null
+          : requireWriteCapability(config, 'documentation.manage', {
+              projectId: args.projectId,
+            })
       if (denied) return denied
       const result = await client.docs.annotateError(
         config.organizationId,
@@ -59,7 +66,9 @@ export function registerDocsCollectorTools(
       return result.error
         ? toolError(result.error)
         : toolSuccess(
-            `Annotation ${result.data.status}; reference ${result.data.reference}.`,
+            result.data.status === 'drafted'
+              ? 'Annotation saved as a draft; someone who maintains Docs publishes it.'
+              : `Annotation ${result.data.status}; reference ${result.data.reference}.`,
             result.data
           )
     })

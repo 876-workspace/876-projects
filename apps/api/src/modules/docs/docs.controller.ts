@@ -198,7 +198,13 @@ export async function annotate(req: Request, res: Response) {
       params.organizationId,
       params.projectId,
       params.code,
-      errorAnnotationInputSchema.parse(req.body)
+      errorAnnotationInputSchema.parse(req.body),
+      {
+        draftOnly: docsWriteIsDraftOnly(res),
+        executionId:
+          (res.locals as { projectsDelegation?: { executionId?: string } })
+            .projectsDelegation?.executionId ?? null,
+      }
     )
   )
 }

@@ -21,6 +21,7 @@ function client(posted: unknown = { data: null, error: null }) {
               sourceRoots: [],
               excludedPaths: [],
               openapiFiles: [],
+              errorPrefixes: [],
               sdkOverrides: {},
             },
           },
@@ -70,9 +71,9 @@ describe('discoverAndPostContracts', () => {
     expect(project).toBe('prj_1')
     expect(body.commit).toBe('c0ffee')
     expect(body.containers).toBeUndefined()
-    expect(body.entities).toHaveLength(34)
+    expect(body.entities).toHaveLength(42)
     expect(line).toBe(
-      'contracts: 34 discovered; 34 new, 0 changed, 0 removed, 14 relations; 1 SDK methods unmatched.'
+      'contracts: 42 discovered; 34 new, 0 changed, 0 removed, 14 relations; 1 SDK methods unmatched.'
     )
   })
 

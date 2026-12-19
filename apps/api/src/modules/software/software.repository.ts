@@ -108,6 +108,25 @@ export function listAll(tenantId: string, projectId: string, limit: number) {
   })
 }
 
+/** The error entity a project owns for a code (D11), if discovery stored one. */
+export function findErrorEntityByCode(
+  tenantId: string,
+  projectId: string,
+  code: string
+) {
+  return prisma.softwareEntity.findFirst({
+    where: {
+      tenantId,
+      projectId,
+      kind: 'error',
+      archivedAt: null,
+      attributes: { path: ['details', 'code'], equals: code },
+    },
+    select: { id: true, key: true, lifecycle: true },
+    orderBy: { createdAt: 'asc' },
+  })
+}
+
 /** Live entities per kind, without a limit; removed contracts are not counted. */
 export async function countByKind(
   tenantId: string,

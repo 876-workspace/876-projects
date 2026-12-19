@@ -5,6 +5,7 @@ import {
   type DocsDiscoveryResult,
   type DocsDiscoverySettings,
 } from '@876/projects/contracts'
+import { ERRORS_ADAPTER, discoverErrors } from './errors.js'
 import {
   EXPRESS_ROUTES_ADAPTER,
   discoverExpressRoutes,
@@ -34,6 +35,7 @@ export const SOURCE_DISCOVERY_ADAPTERS = [
   EXPRESS_ROUTES_ADAPTER,
   NEXTJS_ROUTES_ADAPTER,
   OPENAPI_ADAPTER,
+  ERRORS_ADAPTER,
 ] as const satisfies readonly DocsDiscoveryAdapter[]
 export type SourceDiscoveryAdapter = (typeof SOURCE_DISCOVERY_ADAPTERS)[number]
 
@@ -174,17 +176,21 @@ export async function runDiscovery(input: {
       entities.push(...nextEntities(container, routes))
     }
   }
+  const configuredOpenApi = [
+    ...(input.policy?.openapiFiles ?? []),
+    ...(input.openapiFiles ?? []),
+  ]
+  const openapiFiles = [
+    ...new Set(
+      configuredOpenApi.length
+        ? configuredOpenApi
+        : (
+            await listSourceFiles(root, '.', (path) => OPENAPI_FILE.test(path))
+          ).filter((path) => !excluded.some((prefix) => within(path, prefix)))
+    ),
+  ]
   if (adapters.includes(OPENAPI_ADAPTER)) {
-    const configured = [
-      ...(input.policy?.openapiFiles ?? []),
-      ...(input.openapiFiles ?? []),
-    ]
-    const found = configured.length
-      ? configured
-      : (
-          await listSourceFiles(root, '.', (path) => OPENAPI_FILE.test(path))
-        ).filter((path) => !excluded.some((prefix) => within(path, prefix)))
-    for (const file of [...new Set(found)]) {
+    for (const file of openapiFiles) {
       const container = owningContainer(file, allContainers)
       if (input.changedPaths && !containers.includes(container)) continue
       try {
@@ -201,17 +207,47 @@ export async function runDiscovery(input: {
     if (!unique.has(entity.key)) unique.set(entity.key, entity)
     else warnings.push(`${entity.key}: found twice; the first one is kept`)
   const linked = linkImplementations([...unique.values()])
+  let contracts = linked.entities
+  let references: DocsDiscoveryResult['references'] = []
+  if (adapters.includes(ERRORS_ADAPTER)) {
+    // Registries are read across the repository so a touched endpoint can
+    // raise a code defined elsewhere; only touched containers' errors post.
+    const files: string[] = []
+    for (const container of allContainers)
+      files.push(
+        ...(await listSourceFiles(root, container)).filter(
+          (path) =>
+            owningContainer(path, allContainers) === container &&
+            !excluded.some((prefix) => within(path, prefix))
+        )
+      )
+    const found = await discoverErrors({
+      root,
+      files,
+      openapiFiles,
+      entities: contracts,
+      ownedPrefixes: input.policy?.errorPrefixes ?? [],
+      containerOf: (path) => owningContainer(path, allContainers),
+      warnings,
+    })
+    contracts = found.entities.filter(
+      (entity) =>
+        entity.kind !== 'error' || containers.includes(entity.container)
+    )
+    references = found.references
+  }
   const counts: Record<string, number> = {}
-  for (const entity of linked.entities)
+  for (const entity of contracts)
     counts[entity.kind] = (counts[entity.kind] ?? 0) + 1
   return docsDiscoveryResultSchema.parse({
     object: 'projects.docs-discovery',
     adapters,
     packages,
     containers,
-    entities: linked.entities,
+    entities: contracts,
     unmatched: linked.unmatched,
     counts,
+    references,
     warnings,
   })
 }

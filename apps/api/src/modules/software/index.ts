@@ -46,6 +46,7 @@ export {
   countEntitiesByKind,
   createRepositoryChangeWithPaths,
   findEntityById,
+  findErrorEntityByCode,
   findEntityByKey,
   findRunForReconcile,
   findTransactionRepositoryChange,

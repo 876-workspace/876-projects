@@ -1138,6 +1138,18 @@ async function authorizeGrantedWorkerRequest(
         projectAccess
       )
     )
+  // Error annotations (D11): propose-only workers write drafts.
+  if (route === 'PUT /projects/:projectId/docs/errors/:code')
+    return (
+      (allowed('documentation.propose') || allowed('documentation.manage')) &&
+      matchesGrantedProject(
+        input.organizationId,
+        grant,
+        input.params.projectId,
+        reach,
+        projectAccess
+      )
+    )
   // Discovered contracts (D05): a worker that may write docs posts what its
   // adapters found in its project's repository.
   if (route === 'POST /projects/:projectId/docs/contracts')

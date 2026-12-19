@@ -77,6 +77,14 @@ export function listEntities(
   return repository.listAll(tenantId, projectId, limit)
 }
 
+export function findErrorEntityByCode(
+  tenantId: string,
+  projectId: string,
+  code: string
+) {
+  return repository.findErrorEntityByCode(tenantId, projectId, code)
+}
+
 export function countEntitiesByKind(tenantId: string, projectId: string) {
   return repository.countByKind(tenantId, projectId)
 }

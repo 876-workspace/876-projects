@@ -182,11 +182,20 @@ export function collectErrorRegistry(text: string, owner: string | null) {
   })
 }
 
+/**
+ * Keys whose values are stack traces, database details or raw provider
+ * responses (D11). Outside a schema's `properties` their values never leave
+ * the machine; a schema that only names such a field is kept.
+ */
+const INTERNAL_DETAIL_KEY =
+  /^(?:stack|stackTrace|stack_trace|sql|sqlMessage|sqlState|dbError|databaseError|rawResponse|raw_response|providerResponse|provider_response)$/
+
 export function redactContract(
   value: unknown,
   context = '',
   sensitiveParent = false,
-  depth = 0
+  depth = 0,
+  inProperties = false
 ): unknown {
   if (depth > 64) throw new Error('Contract nesting exceeds collector bounds.')
   const sensitive =
@@ -204,13 +213,16 @@ export function redactContract(
           ['example', 'examples', 'default', 'value'].includes(key)
         )
           return [key, '[redacted]']
+        if (!inProperties && INTERNAL_DETAIL_KEY.test(key))
+          return [key, '[redacted]']
         return [
           key,
           redactContract(
             item,
             key === 'properties' ? '' : key,
             sensitive,
-            depth + 1
+            depth + 1,
+            key === 'properties'
           ),
         ]
       })
