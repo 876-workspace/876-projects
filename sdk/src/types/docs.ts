@@ -749,6 +749,8 @@ export const docsMergeResultSchema = z.strictObject({
   object: z.literal('projects.docs-merge'),
   runId: z.string(),
   promotedRevisions: z.array(z.string()),
+  /** Run drafts not promoted because their contract changed before the merge (D05). */
+  outdatedDrafts: z.array(z.string()).default([]),
   skippedDrafts: z.array(z.string()),
   refreshedSections: z.array(z.string()),
   pendingGeneratedSections: z.array(z.string()).default([]),

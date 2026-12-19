@@ -25,6 +25,20 @@ export type DocsRequirementTier = (typeof DOCS_REQUIREMENT_TIERS)[number]
 export const DOCS_GATES = ['off', 'contracts', 'all'] as const
 export type DocsGate = (typeof DOCS_GATES)[number]
 
+/**
+ * Unit kinds whose requirements come from discovered entities (D05): a
+ * changed path bound to one of these entities is mapped through discovery,
+ * and the path rules below apply only to what discovery does not cover,
+ * such as business rules, permissions and runbooks.
+ */
+export const DOCS_DISCOVERED_UNIT_KINDS: ReadonlySet<string> = new Set([
+  'endpoint',
+  'sdk-resource',
+  'sdk-method',
+  'type',
+  'error',
+])
+
 export interface DocsRule {
   id: string
   tier: DocsRequirementTier
