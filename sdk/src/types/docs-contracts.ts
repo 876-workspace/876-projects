@@ -90,6 +90,101 @@ export const docsDiscoveryResultSchema = z.strictObject({
     endpoints: z.array(z.string()),
   }),
   counts: z.record(z.string(), z.number().int().nonnegative()),
+  /** Error codes this repository uses but another project owns (D11). */
+  references: z
+    .array(
+      z.strictObject({
+        code: z.string(),
+        path: repositoryPath,
+        from: key.nullable(),
+      })
+    )
+    .default([]),
   warnings: z.array(z.string()),
 })
 export type DocsDiscoveryResult = z.infer<typeof docsDiscoveryResultSchema>
+
+/** How a caller should think about an error, from its status and code (D11). */
+export const ERROR_CATEGORIES = [
+  'authentication',
+  'authorization',
+  'validation',
+  'not-found',
+  'conflict',
+  'rate-limit',
+  'business-rule',
+  'payment',
+  'provider',
+  'network',
+  'timeout',
+  'service-unavailable',
+  'internal',
+  'unknown',
+] as const
+export type ErrorCategory = (typeof ERROR_CATEGORIES)[number]
+
+const CODE_HINTS: readonly [RegExp, ErrorCategory][] = [
+  [/rate[-_]?limit|too[-_]many/, 'rate-limit'],
+  [/payment|card[-_]|billing|insufficient[-_]funds/, 'payment'],
+  [/timeout|timed[-_]out/, 'timeout'],
+  [/network|connection[-_]/, 'network'],
+  [/provider|upstream|stripe|gateway/, 'provider'],
+  [/unavailable|maintenance/, 'service-unavailable'],
+  [
+    /unauthori[sz]ed|unauthenticated|token|session|credential|sign[-_]?in/,
+    'authentication',
+  ],
+  [/forbidden|permission|not[-_]allowed|denied|access/, 'authorization'],
+  [/not[-_]found|missing|unknown[-_]/, 'not-found'],
+  [/conflict|already|duplicate|exists|changed/, 'conflict'],
+  [/invalid|validation|required|malformed|too[-_]long|format/, 'validation'],
+]
+
+export function errorCategory(
+  status: number | null,
+  code: string
+): ErrorCategory {
+  const name = code.toLowerCase().slice(code.indexOf('/') + 1)
+  const hinted = CODE_HINTS.find(([pattern]) => pattern.test(name))?.[1]
+  switch (status) {
+    case 400:
+      return hinted && hinted !== 'not-found' ? hinted : 'validation'
+    case 401:
+      return 'authentication'
+    case 402:
+      return 'payment'
+    case 403:
+      return 'authorization'
+    case 404:
+      return 'not-found'
+    case 408:
+      return 'timeout'
+    case 409:
+      return 'conflict'
+    case 422:
+      return hinted === 'validation' ? 'validation' : 'business-rule'
+    case 429:
+      return 'rate-limit'
+    case 502:
+      return 'provider'
+    case 503:
+      return 'service-unavailable'
+    case 504:
+      return 'timeout'
+  }
+  if (hinted) return hinted
+  if (status !== null && status >= 500) return 'internal'
+  if (status !== null && status >= 400) return 'validation'
+  return 'unknown'
+}
+
+/** Whether repeating the request can succeed: explicit when the source says so. */
+export function errorRetryable(
+  status: number | null,
+  explicit: boolean | null
+): boolean | null {
+  if (explicit !== null) return explicit
+  if (status === null) return null
+  if ([408, 429, 502, 503, 504].includes(status)) return true
+  return status >= 400 && status < 500 ? false : null
+}

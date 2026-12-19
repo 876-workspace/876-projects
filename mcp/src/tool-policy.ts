@@ -306,10 +306,12 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     'documentation.manage',
     'authorize args.projectId against the project grant'
   ),
-  'docs.annotate_error': orchestratorWrite(
-    'documentation.manage',
-    'authorize args.projectId against the project grant'
-  ),
+  // Workers holding documentation.propose annotate as drafts (D11).
+  'docs.annotate_error': {
+    access: 'write',
+    capability: 'documentation.manage',
+    resource: 'authorize args.projectId against the project grant',
+  },
 
   'change_tour.get': read('run.read'),
 

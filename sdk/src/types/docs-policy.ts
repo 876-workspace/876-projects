@@ -41,6 +41,11 @@ export const docsDiscoverySettingsSchema = z.strictObject({
     .default({}),
   sourceRoots: z.array(repositoryPath).max(100).default([]),
   excludedPaths: z.array(repositoryPath).max(200).default([]),
+  /**
+   * Error code prefixes this project owns, such as `projects`. Empty: the
+   * prefixes of the error registries found in its repository (D11).
+   */
+  errorPrefixes: z.array(z.string().trim().min(1).max(100)).max(50).default([]),
   /** OpenAPI files to read, for services such as FastAPI that export a spec (D07). */
   openapiFiles: z.array(repositoryPath).max(50).default([]),
   /** Package path to SDK classification: `sdk` forces an SDK, `not-sdk` rules it out. */

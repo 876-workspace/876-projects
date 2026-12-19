@@ -108,6 +108,12 @@ model DocsErrorAnnotation {
   code               String
   annotation         Json
   provenance         Json?
+  // D11: a propose-only worker's annotation waits here, apart from the
+  // published one, until someone who maintains Docs publishes it.
+  draftAnnotation    Json?   @map("draft_annotation")
+  draftProvenance    Json?   @map("draft_provenance")
+  draftedAt          BigInt? @map("drafted_at")
+  draftExecutionId   String? @map("draft_execution_id")
   updatedAt          BigInt  @map("updated_at")
   tenant             Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   project            Project @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
