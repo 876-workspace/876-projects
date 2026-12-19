@@ -1,9 +1,9 @@
-# Rex blocks Projects did not launch never count as workers
+# Which Rex blocks Projects adopts
 
 ## Decision
 
-Only blocks the daemon launched (label equals a known executionId and the entry holds a `rexRef`) count toward worker slots and reserved memory. Other blocks (shells, dev servers, a person's own agents) are not workers. They are already covered by machine memory readings.
+The forwarder adopts a block when its label is a Projects execution id (a recipe launch) or when a harness hook registers a session whose environment holds `REX_BLOCK` (any session a person or orchestrator started inside Rex, orchestrators included). Other blocks (shells, dev servers) are not sessions and are reported only as machine load.
 
 ## Consequences
 
-Admission is unchanged. Phase 3 emits nothing for unknown blocks.
+People can start orchestrators straight in Rex and still appear in Live View with their block attached.

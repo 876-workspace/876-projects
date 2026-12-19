@@ -1,107 +1,119 @@
 # Rex as an execution runtime
 
-Goal: Rex as an execution runtime (`rex-execution-runtime`), project PROJ. Phase Issues PROJ-991 to PROJ-998. Related bug PROJ-999.
+Goal: Rex as an execution runtime (`rex-execution-runtime`), project PROJ. Phase Issues PROJ-991 to PROJ-998 and the two added on 2026-12-19 (see the phase table). Related bugs PROJ-999 and the usage and offline-launch bugs listed in the runbook.
 Base: `876-workspace/876-projects` `main` at `39e4415` (2026-12-18). Branch: `plan/rex-execution-runtime`.
-Written 2026-12-19. Rex 1.0.1 (API revision 31) installed on powerhouse the same day; see `research/rex-on-powerhouse.md`.
+First written 2026-12-19; rewritten the same day after the owner decided that Rex replaces the eight76 launcher. Rex 1.0.1 (API revision 31) is installed on powerhouse and hz-main.
 
 ## Summary
 
-Rex (Superlogical's terminal and process server) becomes a second external runtime in the eight76 daemon, beside T3. Rex starts the worker in its own terminal block and reports start and exit as events. The daemon keeps everything else: admission and queueing, quota and auth preflight, account installs, worktrees, delegation tokens, report handoff, exit classification, the journal and the outbox. Rex is optional and off by default. Installations without Rex, and sessions people start by hand (tracked by hooks), see no change.
+Rex (Superlogical's terminal, process and agent runtime) replaces the eight76 launcher. Rex starts every worker and orchestrator session, keeps it alive, shows its live terminal and reports how it ended. 876 Projects stays the agent layer above it: it knows the work (Issues, Briefs, Runs), the models, the accounts and their usage, and it gives orchestrators that information with every request so they never guess.
 
-Rex facts are runtime-only evidence. `sdk/src/runtime/trust.ts` already bars runtime telemetry from satisfying verification, acceptance, review, Task completion or Run completion. A Rex exit can end a process record. It never closes work.
+What is left of eight76 is a set of helper commands and one small forwarder:
+
+- **Helper commands** read from Projects and Rex and never gate: `eight76 models`, `eight76 usage`, `eight76 fleet`, `eight76 recipe` (the launch recipe for a Brief), and `eight76 delegate`, which becomes "get the recipe, then `rex run` it".
+- **The forwarder** runs on each machine, listens to `rex events` and sends start, exit, activity and machine facts to Projects. It never starts, holds or refuses anything.
+
+Organizations that use T3 Code get the same recipe executed through T3. Machines with neither Rex nor T3 still work: the orchestrator runs the recipe itself in a shell, and the harness hooks register the session as they do today.
+
+Rex facts are runtime-only evidence (`sdk/src/runtime/trust.ts`). A Rex exit can end a process record. It never closes work.
 
 ## Why
 
-The launcher fails where it detects a start and an exit. hz-main's daemon journal, 2026-12-01 to 2026-12-19:
+The launcher has been unreliable in the places it had the final say:
 
-- 2026-12-01: workers ended `startup_failed oom` (memory at startup).
-- 2026-12-03: six workers marked `startup_failed` by the server; their real exits arrived later and were dropped (PROJ-999).
-- 22 exit reports rejected because the server had already ended the execution (PROJ-999).
-- Earlier launch Issues: PROJ-104, PROJ-128, PROJ-283, PROJ-683 (foxy-boxy, canceled with the machine).
+- It refused or queued launches on stale readings: quota it believed was gone, memory pressure that was not there. Work sat queued for about an hour on free machines, and orchestrators were told to force launches the launcher still refused.
+- It reported false `startup_failed` and dropped real exits (hz-main journal, 2026-12-03; PROJ-999).
+- Usage readers fail silently: on 2026-12-19 at 18:10 UTC, six of eight accounts showed `collector failing, reader-failed` with readings 15 minutes old, so agy3 looked available at 1% while it was out.
+- When it cannot reach Projects it launches "offline" with standard access, so a headless worker stalls at its first edit (seen twice on 2026-12-19 for PROJ-992).
+- Orchestrators are not told usage, so they ask the owner which worker to use.
 
-Rex reports a block's start (creation result) and its child's exit code as an event. Verified on powerhouse: `rex run --wait --shell=none -- sh -c "exit 3"` returned 3.
+Rex does process start, supervision, exit reporting, live terminals, multi-host access (`rex -S <host>`), and an agent skill and hook (`rex skill`). Every block carries `REX_BLOCK` in its environment, so any session can be tied to its block.
+
+## Principles
+
+1. Checks advise; they never hold. Facts that cannot go stale (model exists, account logged in) fail fast. Estimates (quota, memory) are shown with their age and never block. The only hard stop is live memory below the crash floor, read at that moment, and `--force` overrides it (D12).
+2. Nothing queues unless the orchestrator asks (`--after`, which becomes `rex wait` then `rex run`).
+3. Worktrees are opt-in (D13).
+4. Orchestrators get usage, fleet and model context in every recipe and every `wait` result, so they choose workers from facts (Phase 9).
+5. Rex, or T3, owns the process. Projects owns the work (D01, D02).
 
 ## What this plan does not do
 
-The two earlier proposals (an orchestrator plan and a 30-phase modernization brief) asked for more. These stay out of this Goal and need their own plans after Phase 6 proves Rex:
-
 | Proposed elsewhere | Where it belongs |
 | --- | --- |
-| Replace or slim the daemon to a "connector" | Not planned. The daemon's coordination is what prevents OOMs and duplicate launches. |
-| ExecutionProvider interface and registry for native, Rex and T3 | After two real adapters exist (T3 and Rex). Not this Goal. |
-| Terminal capture, send, interrupt and a browser terminal | Separate plan with its own security review. |
-| Execution workspaces and templates | Separate plan. |
-| Port and service discovery | Already exists: `cli/src/daemon/ports.ts`. |
-| Projects-run verification checks as evidence | Goal Heavy commands coordinated by the daemon, plus Decision D10. |
-| Program status "blocked" to an Inbox item | Goal Agent questions and replies from Projects, and My Work and Inbox. |
-| Execution intelligence metrics | Goal Projects AI observability (PR #427) once Rex data exists. |
-| Automations triggered by runtime events | Existing automation contracts, separate plan. |
+| A shared ExecutionProvider interface for Rex and T3 | After both use recipes; not needed for this Goal |
+| Browser terminal, send and interrupt from Projects | Separate plan with a security review; the Rex app already gives terminals |
+| Execution workspaces and templates | Separate plan, built on Rex sessions |
+| Projects-run checks as verification evidence | Goal Heavy commands coordinated by the daemon (D10) |
+| Program status "blocked" to Inbox items | Goal Agent questions and replies from Projects |
+| Execution intelligence metrics | Goal Projects AI observability, after Rex data exists |
 
 ## Where it fits the roadmap
 
-The roadmap is switching features off rather than adding surfaces (Product modules and simplified navigation: a new organization sees a focused project management app; Fleet, usage dashboards and agent routing are off by default, PROJ-824 done). This plan follows that:
+The roadmap is switching features off (Product modules and simplified navigation; Fleet and agent routing off by default, PROJ-824). This plan removes code rather than adding surfaces:
 
-- Phases 1 to 6 add no screen, menu item or module. They are daemon, SDK and API changes, used only when a launch profile says `runtime: 'rex'`.
-- Phase 7 changes existing Live View and Fleet rows only. Both sit inside the Fleet module, so an organization with Fleet off sees nothing new.
-- Rex is not a `ProjectsProviders` entry (Goal Provider registry without hosted-specific code is unaffected). It is a per-machine runtime, like T3.
-- If a later decision removes Fleet or agent routing outright, Phases 1 to 6 still stand (they serve the CLI and the daemon); only Phase 7 would be dropped.
+- No new screen, menu item or module. Phase 7 changes existing Live View and Fleet rows inside the Fleet module.
+- Phase 10 deletes the launch queue, admission, spawn, pid scanning and tmux attach code.
+- Rex is not a `ProjectsProviders` entry; the Provider registry Goal is unaffected.
 
-Order against work already in motion:
+Order against other work:
 
 | Work | Relation | Order |
 | --- | --- | --- |
-| PROJ-999 daemon exit reports rejected after the server ends an execution | Same failure class; Rex exits would be dropped the same way | Before Phase 4 |
-| PROJ-976 delegate admits a launch whose account is not logged in | Launch correctness, independent | Any time; before Phase 6 |
-| PROJ-109, PROJ-112 executions shown ended or connected wrongly after daemon death | Phase 5 must read both and not duplicate them | Before or with Phase 5 |
-| PROJ-256 Fleet misses agents started outside eight76 | Phase 3 covers Rex blocks only | Independent |
-| PR #427 metadata-only AI telemetry | Sets the privacy line for runtime data | Read before Phase 3 |
-| Branch `wip/launch-holds-partial` | Launch admission that Rex launches pass through | Check before Phase 4 |
-| Adaptive layer in 876 Projects (PROJ-902; PRs #431, #433, #434, #437, #440, #441; paused for Claude usage) | Phase 7 builds on its components | Phase 7 after it merges |
-| Product module registry PROJ-822, navigation PROJ-823 | Phase 7 rows live in the Fleet module | Phase 7 after PROJ-822 |
-| Documentation publications stack (PROJ-408; PRs #428 to #443, running on Duet) | Phase 8 publishes into it | Phase 8 after it merges |
-
-Phases 1 and 2 touch nothing the open PRs touch and can start now.
+| PROJ-999 exit reports rejected after the server ends an execution | The server must accept late exit facts from the forwarder too | Before Phase 4 |
+| PROJ-989 model checks from the AI catalog (in review on `fix/catalog-sync-and-request-volume`) | Becomes part of the recipe | Before Phase 3 merges |
+| PROJ-976 launch admitted for a logged-out account | Becomes an instant fact check in the recipe | Folded into Phase 3 |
+| PROJ-109, PROJ-112 daemon-death display bugs | Replaced by the forwarder's reconcile | Read by Phase 5; closed by Phase 10 if obsolete |
+| Goal Fleet context for orchestrators | Same need as Phase 9 | Phase 9 delivers it for launches and waits |
+| Adaptive layer (PROJ-902) and module registry (PROJ-822) | Phase 7 UI | Phase 7 after both |
+| Documentation publications (PROJ-408 stack) | Phase 8 publishes into it | Phase 8 last |
 
 ## Phases
 
+Phase numbers are fixed once imported, so the documentation phase keeps number 8 and runs last.
+
 | Phase | Issue | Brief | Starts after |
 | --- | --- | --- | --- |
-| Phase 1: Rex behaviour trial on powerhouse | PROJ-991 | `01-rex-behaviour-trial.md` | now |
+| Phase 1: Rex behaviour trial on powerhouse | PROJ-991 | `01-rex-behaviour-trial.md` | running since 2026-12-19 |
 | Phase 2: Rex runtime source in the SDK and API | PROJ-992 | `02-rex-runtime-source.md` | now |
-| Phase 3: Read-only Rex observer in the daemon | PROJ-993 | `03-read-only-rex-observer.md` | Phases 1, 2 |
-| Phase 4: Workers launched in Rex terminal blocks | PROJ-994 | `04-workers-in-rex-blocks.md` | Phase 3, PROJ-999 |
-| Phase 5: Rex worker recovery | PROJ-995 | `05-rex-worker-recovery.md` | Phase 4 |
-| Phase 6: Rex on our fleet | PROJ-996 | `06-rex-on-our-fleet.md` | Phase 5 |
-| Phase 7: Process state and agent activity in Live View | PROJ-997 | `07-live-view-process-and-activity.md` | Phase 3, adaptive layer, PROJ-822 |
-| Phase 8: Rex runtime documentation | PROJ-998 | `08-rex-runtime-documentation.md` | Phase 6, docs publications |
+| Phase 3: Launch recipes from Projects | PROJ-993 | `03-read-only-rex-observer.md` | Phase 2 |
+| Phase 4: Rex launches and the event forwarder | PROJ-994 | `04-workers-in-rex-blocks.md` | Phases 1, 3; PROJ-999 |
+| Phase 5: Recovery after forwarder, Rex and host restarts | PROJ-995 | `05-rex-worker-recovery.md` | Phase 4 |
+| Phase 6: Our machines and orchestrators on Rex | PROJ-996 | `06-rex-on-our-fleet.md` | Phase 5 |
+| Phase 7: Process state and agent activity in Live View | PROJ-997 | `07-live-view-process-and-activity.md` | Phase 4; PROJ-902; PROJ-822 |
+| Phase 9: Usage and fleet context for orchestrators | PROJ-1002 | `09-orchestrator-usage-and-fleet-context.md` | Phase 3 |
+| Phase 10: Remove the launcher's process code | PROJ-1003 | `10-remove-launcher-process-code.md` | Phase 6 decision |
+| Phase 8: Rex runtime documentation | PROJ-998 | `08-rex-runtime-documentation.md` | Phase 10 |
 
-Phase 1 is a gate. If it shows Rex cannot report exits reliably, or leaks secrets, stop after Phase 3 and record why.
+Phases 2 and 9's server part can run beside Phase 1. Phase 1 is a gate for Phase 4: if Rex cannot report exits reliably or leaks secrets, stop and record why.
 
 ## Decisions
 
 | Id | Decision | State |
 | --- | --- | --- |
-| D01 | Rex is a runtime adapter inside the daemon, not its replacement | agreed |
+| D01 | Rex replaces the launcher; Projects gives recipes; eight76 keeps helpers and a forwarder | agreed (owner, 2026-12-19) |
 | D02 | Rex facts are runtime-only evidence | agreed |
-| D03 | Session authority for Rex workers | agreed, confirm in Phase 3 |
-| D04 | Worker output path under Rex | recommended default, confirm in Phase 1 |
+| D03 | Session authority for Rex sessions | agreed |
+| D04 | Worker output stays on the machine and is read from Rex | recommended default, confirm in Phase 1 |
 | D05 | Secrets reach a Rex block only through an env file | agreed |
-| D06 | Memory caps for Rex workers | recommended default, confirm in Phase 1 |
+| D06 | Memory caps travel inside the recipe command | recommended default, confirm in Phase 1 |
 | D07 | OPEN: who restarts a harness after a Rex or host restart | open, decided in Phase 5 |
 | D08 | Rex appears as a machine runtime, not a harness install | agreed |
-| D09 | Rex blocks Projects did not launch never count as workers | agreed |
+| D09 | Any block with a Projects label or a registered session is adopted; other blocks are not workers | agreed |
 | D10 | Projects-run checks are not part of this Goal | agreed |
 | D11 | Supported Rex versions are pinned | agreed |
+| D12 | Checks advise and never hold | agreed (owner, 2026-12-19) |
+| D13 | Worktrees are opt-in | agreed (owner, 2026-12-19) |
+| D14 | T3 users run the same recipe through T3; machines without either run it in a shell | agreed |
 
 ## Success measures
 
-Copied from the Goal:
-
-- On powerhouse and hz-main, Rex-launched workers show zero false running states and zero missed exits over two weeks of real delegated runs.
-- A daemon restart never ends a running Rex worker.
-- With Rex absent, the daemon behaves exactly as before.
-- Self-hosted installations without Rex see no change.
+- Over two weeks of our real work on Rex: zero launches refused or queued on a stale reading, zero false running states, zero missed exits.
+- Every recipe and `wait` result carries usage for each account with its age; orchestrators stop asking the owner which worker to use.
+- A forwarder or daemon restart never ends a running worker.
+- Self-hosted installations without Rex can still run work by running the recipe.
+- After Phase 10, the launch queue, admission, spawn and pid-scan code is gone.
 
 ## Verification
 
-Each phase runs the scoped tests for its files (`pnpm --filter @876/agent-runtime test <files>`, `pnpm --filter @876/projects test <files>` or the API equivalent) and `pnpm typecheck` once at the end of the delivery. Checks run on powerhouse, not hz-main.
+Scoped tests per phase (`pnpm --filter @876/agent-runtime test <files>`, `pnpm --filter @876/projects test <files>`, `pnpm --filter @876/projects-api test <files>`, `pnpm --filter @876/projects-mcp test <files>`); `pnpm typecheck` once at the end. Checks run on powerhouse.

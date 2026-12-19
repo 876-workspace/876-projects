@@ -1,28 +1,25 @@
-# Rex worker recovery after daemon, Rex and host restarts
+# Rex worker recovery after forwarder, Rex and host restarts
 
 Issue: PROJ-995
-Repository: 876-projects, branch `feat/rex-recovery` from the branch holding Phase 4. Do not commit.
-Decisions: D02, D03, D07. Read the Phase 1 report rows 8 to 11, and Issues PROJ-109 and PROJ-112 (both about workers and daemon death); do not redo what they deliver; say in the report which parts they already cover.
-Read `engine.ts` `reconcileOrphanedSessions` (1109; it skips `provider === 't3'` at about 1133), `ownedByOtherProcess` (1003), and `resume.ts`.
+Repository: 876-projects, branch `feat/rex-recovery` from the Phase 4 branch. Do not commit.
+Decisions: D02, D03, D07. Read the Phase 1 report rows 8 to 11, and PROJ-109 and PROJ-112; say which parts the forwarder makes obsolete.
 
 ## Objective
 
-Restarts never end a live Rex worker and never pretend a restarted worker kept running.
+Restarts never end a live session and never pretend a restarted worker kept running.
 
 ## Target shape
 
-1. Daemon restart: `reconcileOrphanedSessions` gains a Rex branch. For each journal entry with a `rexRef` and phase `running`: `inspect(ref)`. Alive: re-attach (resume heartbeats, re-subscribe to its exit). Gone: read the exit file, then `isProcessAlive(pid, startTime)`. A result found: record it. None: end as `lost` with detail `rex block gone, no exit recorded`.
-2. Rex server restart while the daemon runs: on reconnect, the same procedure for every running Rex entry. A disconnected Rex never ends workers by itself.
-3. Host restart: entries come back from the journal with no live block; recorded as interrupted (`cause: 'lost'`, detail names the reboot when `/proc/stat` btime is newer than the entry start).
-4. Restarted work is a new attempt on the same Execution (existing attempt model; read `sdk/src/types/agent-sessions.ts` and the attempt fields there). Never mark it as an uninterrupted process.
-5. Restart owner (D07): decide from the Phase 1 report. Recommended: `resume.ts` owns restarts; the wrapper registers no OSC 7577 resume command. Update D07 to agreed (remove `OPEN:` from its title) with the evidence, or propose the alternative in the report and stop before implementing restarts.
+1. Forwarder restart: `list()` and re-adopt every live block; sessions stay running in Projects throughout.
+2. Rex server restart: on reconnect, blocks still alive are re-adopted; blocks gone with no exit event are ended as `lost` with detail `rex block gone, no exit recorded`.
+3. Host restart: sessions whose blocks are gone and whose start is before boot time (`/proc/stat` btime) are ended as interrupted.
+4. A restarted worker is a new attempt on the same Execution, never a continuation.
+5. Restart owner (D07): from the Phase 1 report. Recommended: Projects decides and issues a new recipe with the harness's resume flags (`resume.ts`); no Rex resume command is registered. Update D07 to agreed with the evidence, or propose the alternative and stop before implementing restarts.
 
 ## Tests
 
-- Unit: each branch above with fixtures (alive, gone with exit file, gone with live pid, gone with nothing, reboot).
-- Unit: Rex disconnected for 10 minutes writes no exit.
-- Manual on powerhouse (report): kill the daemon mid-run and restart it; restart `rex.service` mid-run; show session state after each.
+Unit tests for each case; manual on powerhouse: restart the forwarder, then `rex.service`, mid-run; report session states.
 
 ## Report
 
-Files, tests with output, the manual results, and the final text of D07.
+Files, tests with output, manual results, final D07 text.

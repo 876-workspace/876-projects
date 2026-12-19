@@ -1,19 +1,23 @@
-# Rex as a runtime adapter inside the daemon
+# Rex replaces the eight76 launcher
 
 ## Context
 
-Two earlier proposals suggested replacing the daemon with Rex plus a thin connector. The daemon owns admission and queueing (`Engine.previewAdmission`, `admitQueued`), usage and quota preflight, account installs, worktrees, delegation tokens, report-file handoff, exit classification, the outbox and the journal. Rex covers spawning, supervision and observation. The failures we see (false `startup_failed`, dropped exits, memory kills) sit at the edge between spawning and the daemon, not in coordination.
+The first version of this plan kept the launcher and added Rex inside it. The owner rejected that on 2026-12-19: the launcher has been unreliable exactly where it had the final say (stale quota and memory readings that refused or queued work for about an hour, false `startup_failed`, dropped exits, offline launches without full access). Rex is a full agent execution runtime: start, supervision, exit reporting, live terminals, multi-host access, an agent skill and hook.
 
 ## Decision
 
-Rex is a second external runtime adapter in `cli/src/daemon/runtimes/`, beside T3. A launch route may declare `runtime: 'rex'`. Everything before the spawn and after the exit stays in the daemon. No shared `ExecutionProvider` interface is extracted in this Goal; it is extracted after two real adapters exist.
+- Rex starts and owns every worker and orchestrator process on our machines.
+- 876 Projects produces a launch recipe (command, env file, label, advice) and never launches, queues or refuses on estimates.
+- eight76 keeps read-only helper commands (`models`, `usage`, `fleet`, `recipe`, `wait`) and `delegate` as "recipe, then `rex run`".
+- A per-machine forwarder sends Rex events to Projects. The daemon's queue, admission, spawn, pid scanning and tmux attach are removed in Phase 10 once Phase 6 shows Rex holds up.
 
 ## Consequences
 
-- No queue, admission or finalization code is duplicated.
-- The process runtime stays the default everywhere until Phase 6 proves Rex.
+- No machine-wide memory gate beyond a live crash floor (D12); each worker carries its own memory cap (D06).
+- Quota is learned by trying: a worker on an empty account fails within seconds and the forwarder marks the account.
+- Organizations on T3 run the recipe through T3 (D14).
 
 ## Alternatives considered
 
-- Replace the daemon: rebuilds the parts that already work and loses memory admission.
-- Interface first: designs an abstraction from one adapter's needs.
+- Rex inside the daemon (first version): keeps the gating that failed.
+- Remove eight76 entirely: loses the helpers orchestrators need for usage and models.
