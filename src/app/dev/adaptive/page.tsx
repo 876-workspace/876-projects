@@ -1,0 +1,71 @@
+import Link from 'next/link'
+import { notFound } from 'next/navigation'
+
+import { EnvironmentProvider } from '@/design-system/adaptive/environment/environment-provider'
+import { resolveInitialEnvironment } from '@/design-system/adaptive/environment/resolve-initial-environment'
+import { cn } from '@/lib/utils'
+
+import { EnvironmentSection } from './_sections/environment-section'
+import { StatesSection } from './_sections/states-section'
+import { GALLERY_SECTIONS, resolveGallerySection } from './sections'
+
+export const metadata = { title: 'Adaptive gallery' }
+
+/**
+ * Development-only gallery of the adaptive layer. It sits outside the
+ * authenticated (app) group, needs no session, calls no service and uses
+ * fixture data only. Playwright's phone and desktop projects test the layer
+ * here, because the cloud sessions cannot sign in (Console D14).
+ */
+export default async function AdaptiveGalleryPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}) {
+  if (process.env.NODE_ENV !== 'development') notFound()
+  const [environment, params] = await Promise.all([
+    resolveInitialEnvironment(),
+    searchParams,
+  ])
+  const section = resolveGallerySection(params.section)
+
+  return (
+    <EnvironmentProvider initial={environment}>
+      <div
+        data-console-ds=""
+        data-slot="adaptive-gallery"
+        data-env-size={environment.size}
+        data-env-input={environment.input}
+        className="bg-frame text-fg min-h-svh"
+      >
+        <main className="mx-auto flex max-w-(--console-page-max) flex-col gap-(--console-page-gap) px-(--console-page-pad-left) pt-(--console-page-pad-top) pb-(--console-page-pad-bottom)">
+          <h1 className="text-title text-fg">Adaptive gallery</h1>
+          <nav aria-label="Gallery sections" className="ds-chip-row">
+            {GALLERY_SECTIONS.map((item) => (
+              <Link
+                key={item.id}
+                href={`/dev/adaptive?section=${item.id}`}
+                aria-current={item.id === section ? 'page' : undefined}
+                className={cn(
+                  'ds-chip',
+                  item.id === section && 'bg-raised text-fg'
+                )}
+              >
+                {item.label}
+              </Link>
+            ))}
+          </nav>
+          {section === 'environment' ? (
+            <EnvironmentSection />
+          ) : section === 'states' ? (
+            <StatesSection />
+          ) : (
+            <p className="text-fg-muted">
+              This section arrives in a later phase of the adaptive plan.
+            </p>
+          )}
+        </main>
+      </div>
+    </EnvironmentProvider>
+  )
+}

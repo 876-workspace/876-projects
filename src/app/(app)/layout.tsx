@@ -17,7 +17,11 @@ import {
   resolveCustomModuleNavEntries,
   visibleModules,
 } from '@/lib/custom-modules/module-access'
-import { canAccess, canAccessModule, resolveAccessContext } from '@/lib/auth/access-context'
+import {
+  canAccess,
+  canAccessModule,
+  resolveAccessContext,
+} from '@/lib/auth/access-context'
 import { resolveCreateActions } from '@/lib/auth/create-actions'
 import { getProjectsContextResult } from '@/lib/auth/context'
 import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
@@ -26,6 +30,8 @@ import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 import { isLocalIdentity } from '@/lib/configuration'
 import { REAUTH_PARAM, shouldReauthenticate } from '@/lib/auth/reauth'
 import { Callout } from '@/design-system/data/callout'
+import { EnvironmentProvider } from '@/design-system/adaptive/environment/environment-provider'
+import { resolveInitialEnvironment } from '@/design-system/adaptive/environment/resolve-initial-environment'
 
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const result = await getProjectsContextResult()
@@ -74,7 +80,10 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
   const currentOrg = orgs.find((org) => org.id === orgId) ??
     orgs[0] ?? { id: orgId, name: orgName, slug: orgSlug ?? orgId }
 
-  const { uiFeatures } = await getFeatures()
+  const [{ uiFeatures }, environment] = await Promise.all([
+    getFeatures(),
+    resolveInitialEnvironment(),
+  ])
 
   let customModuleNav: ReturnType<typeof resolveCustomModuleNavEntries>[] = []
   if (access.status === 'ok') {
@@ -108,7 +117,8 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       notificationCount = notifications.value.data.data.filter(
         (notification) => notification.readAt === null
       ).length
-    if (workspace.status === 'fulfilled') identity = workspace.value.data?.identity ?? null
+    if (workspace.status === 'fulfilled')
+      identity = workspace.value.data?.identity ?? null
   } catch {
     notificationCount = 0
   }
@@ -144,69 +154,83 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       : []
 
   return (
-    <Shell
-      user={{ name: displayName, email, avatar: user?.avatar ?? null }}
-      userRole={role}
-      currentOrg={identity ? { ...currentOrg, name: identity.name, workspaceIcon: identity.icon } : currentOrg}
-      orgs={orgs}
-      apps={
-        isLocalIdentity() ? [] : buildAppsDirectory({ current: 'projects' })
-      }
-      uiFeatures={{ ...uiFeatures, orgSwitcher: !isLocalIdentity() && uiFeatures.orgSwitcher }}
-      navigation={
-        access.status === 'ok'
-          ? [
-              ...resolveNavigation(
-                mergeShellNavigation(
-                  navConfig,
-                  hostedSlots.navigation,
-                  hostedSlots.pages
+    <EnvironmentProvider initial={environment}>
+      <Shell
+        user={{ name: displayName, email, avatar: user?.avatar ?? null }}
+        userRole={role}
+        currentOrg={
+          identity
+            ? {
+                ...currentOrg,
+                name: identity.name,
+                workspaceIcon: identity.icon,
+              }
+            : currentOrg
+        }
+        orgs={orgs}
+        apps={
+          isLocalIdentity() ? [] : buildAppsDirectory({ current: 'projects' })
+        }
+        uiFeatures={{
+          ...uiFeatures,
+          orgSwitcher: !isLocalIdentity() && uiFeatures.orgSwitcher,
+        }}
+        navigation={
+          access.status === 'ok'
+            ? [
+                ...resolveNavigation(
+                  mergeShellNavigation(
+                    navConfig,
+                    hostedSlots.navigation,
+                    hostedSlots.pages
+                  ),
+                  access.context
                 ),
-                access.context
-              ),
-              ...customModuleNav,
-            ]
-          : []
-      }
-      settingsEntries={settingsEntries}
-      notificationCount={notificationCount}
-      triageCount={triageCount}
-      triageTeams={triageTeams}
-      canTrackTime={
-        access.status === 'ok' &&
-        canAccessModule(access.context, 'time-tracking') &&
-        canAccess(access.context, 'projects.view') &&
-        canAccess(access.context, 'projects.edit')
-      }
-      orgId={orgId}
-      userId={userId}
-      canReadIssues={
-        access.status === 'ok' && canAccess(access.context, 'issues.view')
-      }
-      canCreateIssue={
-        access.status === 'ok' && canAccess(access.context, 'issues.create')
-      }
-      createActions={
-        access.status === 'ok' ? resolveCreateActions(access.context) : []
-      }
-    >
-      <PostDraftScope orgId={orgId} userId={userId} />
-      {access.status === 'ok' && canAccess(access.context, 'projects.view') ? (
-        <Suspense fallback={null}>
-          <InterfaceFontSizeMarker orgId={orgId} userId={userId} />
-        </Suspense>
-      ) : null}
-      {access.status === 'unavailable' ? (
-        <Callout
-          tone="negative"
-          role="alert"
-          label="Access could not be verified"
-        >
-          {'App access is temporarily unavailable. Try again shortly.'}
-        </Callout>
-      ) : (
-        children
-      )}
-    </Shell>
+                ...customModuleNav,
+              ]
+            : []
+        }
+        settingsEntries={settingsEntries}
+        notificationCount={notificationCount}
+        triageCount={triageCount}
+        triageTeams={triageTeams}
+        canTrackTime={
+          access.status === 'ok' &&
+          canAccessModule(access.context, 'time-tracking') &&
+          canAccess(access.context, 'projects.view') &&
+          canAccess(access.context, 'projects.edit')
+        }
+        orgId={orgId}
+        userId={userId}
+        canReadIssues={
+          access.status === 'ok' && canAccess(access.context, 'issues.view')
+        }
+        canCreateIssue={
+          access.status === 'ok' && canAccess(access.context, 'issues.create')
+        }
+        createActions={
+          access.status === 'ok' ? resolveCreateActions(access.context) : []
+        }
+      >
+        <PostDraftScope orgId={orgId} userId={userId} />
+        {access.status === 'ok' &&
+        canAccess(access.context, 'projects.view') ? (
+          <Suspense fallback={null}>
+            <InterfaceFontSizeMarker orgId={orgId} userId={userId} />
+          </Suspense>
+        ) : null}
+        {access.status === 'unavailable' ? (
+          <Callout
+            tone="negative"
+            role="alert"
+            label="Access could not be verified"
+          >
+            {'App access is temporarily unavailable. Try again shortly.'}
+          </Callout>
+        ) : (
+          children
+        )}
+      </Shell>
+    </EnvironmentProvider>
   )
 }
