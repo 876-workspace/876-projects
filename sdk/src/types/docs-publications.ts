@@ -35,9 +35,22 @@ export const docsPublicationSchema = z.object({
 })
 export type DocsPublication = z.infer<typeof docsPublicationSchema>
 
+/** A publication the policy requires that has no pages yet (D02, D08). */
+export const docsMissingPublicationSchema = z.object({
+  kind: docsPublicationKindSchema,
+  title: z.string(),
+  /** Why it is required, for example "The project has 12 API endpoints". */
+  reason: z.string(),
+})
+export type DocsMissingPublication = z.infer<
+  typeof docsMissingPublicationSchema
+>
+
 export const docsPublicationListSchema = z.object({
   object: z.literal('list'),
   data: z.array(docsPublicationSchema),
+  /** Required publications that do not exist or hold no pages yet. */
+  missing: z.array(docsMissingPublicationSchema).default([]),
 })
 export type DocsPublicationList = z.infer<typeof docsPublicationListSchema>
 
@@ -79,3 +92,38 @@ export const docsProvisionPublicationInputSchema = z.strictObject({
 export type DocsProvisionPublicationInput = z.infer<
   typeof docsProvisionPublicationInputSchema
 >
+
+/** The contract kind that makes each reference publication required (D02). */
+export const DOCS_REQUIRED_PUBLICATION_SOURCES = [
+  { kind: 'api-reference', entityKind: 'api-endpoint', noun: 'API endpoints' },
+  { kind: 'sdk-reference', entityKind: 'sdk-method', noun: 'SDK methods' },
+  { kind: 'error-reference', entityKind: 'error', noun: 'error codes' },
+] as const
+
+/**
+ * Publications a policy requires: a reference publication for each contract
+ * kind the project has, when enforcement is required or strict, and an
+ * overview when the scope is `all`.
+ */
+export function requiredPublicationKinds(
+  policy: { enforcement: string; scope: string },
+  entityCounts: Readonly<Record<string, number>>
+): { kind: DocsPublicationKind; reason: string }[] {
+  if (policy.enforcement !== 'required' && policy.enforcement !== 'strict')
+    return []
+  const out: { kind: DocsPublicationKind; reason: string }[] = []
+  for (const source of DOCS_REQUIRED_PUBLICATION_SOURCES) {
+    const count = entityCounts[source.entityKind] ?? 0
+    if (count > 0)
+      out.push({
+        kind: source.kind,
+        reason: `The project has ${count} ${source.noun}.`,
+      })
+  }
+  if (policy.scope === 'all')
+    out.unshift({
+      kind: 'overview',
+      reason: 'The documentation policy covers all documentation.',
+    })
+  return out
+}
