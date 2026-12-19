@@ -35,6 +35,12 @@ export const SOFTWARE_ENTITY_KINDS = [
   'ui-surface',
   'integration',
   'package',
+  'api-endpoint',
+  'sdk',
+  'sdk-resource',
+  'sdk-method',
+  'type',
+  'error',
 ] as const
 export type SoftwareEntityKind = (typeof SOFTWARE_ENTITY_KINDS)[number]
 export type SoftwareProfile = (typeof SOFTWARE_PROFILES)[number]
@@ -59,12 +65,65 @@ export const SOFTWARE_RELATION_TYPES = [
   'verifies',
   'documents',
   'replaces',
+  'raises',
+  'uses-type',
 ] as const
 export const SOFTWARE_RELATION_CONFIDENCES = ['confirmed', 'inferred'] as const
 export const softwareRelationConfidenceSchema = z.enum(
   SOFTWARE_RELATION_CONFIDENCES
 )
 export type SoftwareRelationType = (typeof SOFTWARE_RELATION_TYPES)[number]
+
+/** Entity kinds a contract adapter produces from source, one per public contract (D05). */
+export const CONTRACT_ENTITY_KINDS = [
+  'api-endpoint',
+  'sdk',
+  'sdk-resource',
+  'sdk-method',
+  'type',
+  'error',
+] as const satisfies readonly SoftwareEntityKind[]
+export type ContractEntityKind = (typeof CONTRACT_ENTITY_KINDS)[number]
+export function isContractEntityKind(kind: string): kind is ContractEntityKind {
+  return (CONTRACT_ENTITY_KINDS as readonly string[]).includes(kind)
+}
+
+/** The kinds each contract relation may join, as from kinds and to kinds. */
+export const CONTRACT_RELATION_KIND_PAIRS = {
+  implements: { from: ['sdk-method'], to: ['api-endpoint'] },
+  raises: { from: ['api-endpoint', 'sdk-method'], to: ['error'] },
+  'uses-type': { from: ['api-endpoint', 'sdk-method'], to: ['type'] },
+} as const satisfies Partial<
+  Record<
+    SoftwareRelationType,
+    {
+      from: readonly SoftwareEntityKind[]
+      to: readonly SoftwareEntityKind[]
+    }
+  >
+>
+
+/**
+ * Whether a relation may join entities of these kinds. `raises` and
+ * `uses-type` only exist between contract kinds; `implements` is checked
+ * only when its source is a contract entity, so older `implements`
+ * relations between other kinds stay valid. Other types are not checked.
+ */
+export function relationKindsAllowed(
+  type: string,
+  fromKind: string,
+  toKind: string
+): boolean {
+  if (type === 'implements' && !isContractEntityKind(fromKind)) return true
+  const pair = (
+    CONTRACT_RELATION_KIND_PAIRS as Record<
+      string,
+      { from: readonly string[]; to: readonly string[] }
+    >
+  )[type]
+  if (!pair) return true
+  return pair.from.includes(fromKind) && pair.to.includes(toKind)
+}
 
 export const SOFTWARE_BINDING_KINDS = [
   'path',

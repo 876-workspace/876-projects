@@ -546,6 +546,11 @@ export const PROJECTS_ERRORS = {
     message: 'The source binding is invalid for this project.',
     httpStatus: 422 as HttpStatusCode,
   },
+  'projects/software-relation-kinds-invalid': {
+    message:
+      'A {type} relation cannot join a {fromKind} to a {toKind}. It joins {allowed}.',
+    httpStatus: 422 as HttpStatusCode,
+  },
   'projects/software-reconciliation-conflict': {
     message:
       'This reconciliation source reference already records a different change set.',
