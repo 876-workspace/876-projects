@@ -1,18 +1,12 @@
-import { parseNativeRef } from '@876/projects/agent-lineage'
-import type { AgentSession, Brief } from '@876/projects'
+import { type AgentSession } from '@876/projects'
 
 import { describeApiError } from '../api-error.js'
 import type { HostEnvironment } from '../env.js'
-import { buildDelegatedHarnessCommand, forwardCodexMcpEnv } from '../harnesses/command.js'
-import { launchHarnessId } from '../harness.js'
 import { RexClient } from '../runtimes/rex-client.js'
 import { runInRex, type RexLaunch } from '../runtimes/rex-runner.js'
-import { buildChildEnv } from './child-env.js'
-import { readMachineId } from './machine.js'
-import { nonInteractiveGitEnv } from './git-env.js'
-import { headlessInstallEnv } from './root-sandbox.js'
-import { buildResumeMetadata, type ResumeMetadata } from './resume.js'
-import { buildWorkerPreamble, resolveDelegationApi, type DelegationApi } from './delegations.js'
+import { launchRexAttempt } from './attempt-launch.js'
+import { buildFreshLaunch, buildResumeLaunch, resumeForSession } from './resume-launch.js'
+import { resolveDelegationApi, type DelegationApi } from './delegations.js'
 
 export type RestartOutput = { log: (message: string) => void }
 
@@ -28,6 +22,11 @@ export const RESTART_USAGE =
   'Usage: eight76 restart --execution <id> [--reason <text>] [--json]'
 
 const READY_PROCESS_STATUSES = new Set(['starting', 'connected', 'running'])
+
+function attemptDeadline(session: AgentSession): string | undefined {
+  const deadline = session.runtime?.metadata?.deadlineAt
+  return typeof deadline === 'string' ? deadline : undefined
+}
 
 export function shouldRefuseRestart(session: AgentSession): string | null {
   if (session.executionStatus === 'running') {
@@ -47,118 +46,6 @@ export function shouldRefuseRestart(session: AgentSession): string | null {
     return `Execution ${session.id} finished successfully and cannot be restarted.`
   }
   return null
-}
-
-function recordedResume(session: AgentSession): ResumeMetadata | null {
-  const raw = session.runtime?.metadata?.resume
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
-  const candidate = raw as Partial<ResumeMetadata>
-  if (
-    typeof candidate.harness !== 'string' ||
-    typeof candidate.nativeSessionId !== 'string' ||
-    typeof candidate.cwd !== 'string' ||
-    !Array.isArray(candidate.command) ||
-    candidate.command.length === 0 ||
-    !candidate.command.every((part) => typeof part === 'string')
-  ) {
-    return null
-  }
-  return {
-    harness: candidate.harness,
-    nativeSessionId: candidate.nativeSessionId,
-    cwd: candidate.cwd,
-    command: candidate.command,
-  }
-}
-
-function freshResumeMetadata(
-  session: AgentSession,
-  cwd: string
-): ResumeMetadata | null {
-  if (!session.nativeRef) return null
-  const parsed = parseNativeRef(session.nativeRef)
-  if (!parsed) return null
-  return buildResumeMetadata(
-    { harness: parsed.harness, nativeSessionId: parsed.nativeSessionId },
-    cwd
-  )
-}
-
-/** Rex may have restored an earlier attempt's block as a fresh shell. Close it, never adopt it. */
-async function closeEarlierAttempts(
-  client: RexClient,
-  executionId: string,
-  attemptNumber: number
-) {
-  const blocks = await client.list().catch(() => [])
-  for (const block of blocks) {
-    const label = block.label ?? ''
-    const attempt =
-      label === executionId
-        ? 1
-        : label.startsWith(`${executionId}#`)
-          ? Number(label.slice(executionId.length + 1))
-          : null
-    if (attempt === null || !Number.isInteger(attempt) || attempt >= attemptNumber)
-      continue
-    await client.close(block.block_id).catch(() => {})
-  }
-}
-
-async function briefForRestart(
-  api: DelegationApi,
-  briefId: string
-): Promise<Brief | null> {
-  const result = await api.projects.delivery.briefs.retrieve(
-    api.organizationId,
-    briefId
-  )
-  if (result.error) throw new Error(describeApiError(result.error))
-  return result.data
-}
-
-async function issueToken(
-  api: DelegationApi,
-  executionId: string,
-  parentExecutionId: string | null | undefined
-) {
-  if (parentExecutionId) {
-    const result = await api.launch.issueDelegationToken(executionId, {
-      createdByExecutionId: parentExecutionId,
-    })
-    if (result.error || !result.data)
-      throw new Error(
-        result.error
-          ? `delegation token issuance failed: ${result.error}`
-          : 'delegation token issuance failed.'
-      )
-    return result.data.token
-  }
-  const result = await api.launch.issueDelegationToken(executionId, {})
-  if (result.error || !result.data)
-    throw new Error(
-      result.error
-        ? `delegation token issuance failed: ${result.error}`
-        : 'delegation token issuance failed.'
-    )
-  return result.data.token
-}
-
-function buildLaunchEnv(
-  base: Record<string, string | undefined>,
-  injection: Record<string, string>,
-  harness: string
-): Record<string, string> {
-  const result = buildChildEnv(
-    nonInteractiveGitEnv(base),
-    injection,
-    headlessInstallEnv({
-      harness: launchHarnessId(harness) ?? 'codex',
-      access: 'standard',
-    })
-  )
-  if (result.error) throw new Error(result.error)
-  return result.env
 }
 
 export async function commandRestart(
@@ -211,94 +98,35 @@ export async function commandRestart(
     const index = argv.findIndex((arg) => arg === '--reason')
     return index >= 0 ? argv[index + 1] : undefined
   })()
-  const resume =
-    recordedResume(session) ??
-    freshResumeMetadata(session, deps.cwd ?? process.cwd())
-  const parentExecutionId = session.parentId ?? undefined
+  const resume = resumeForSession(session, deps.cwd ?? process.cwd())
   const briefId = session.briefId ?? undefined
   const baseEnv = deps.env ?? process.env
+  const initialLabel = executionId
 
-  let attemptNumber = (session.runtime?.attemptNumber ?? 1) + 1
-  let label = `${executionId}#${attemptNumber}`
   let launch: RexLaunch
   if (resume) {
-    const token = await issueToken(api, executionId, parentExecutionId)
-    const injection: Record<string, string> = {
-      PROJECTS_EXECUTION_ID: executionId,
-      PROJECTS_DELEGATION_TOKEN: token,
-      PROJECTS_RUN_ID: session.runId,
-      ...(briefId ? { PROJECTS_BRIEF_ID: briefId } : {}),
-      ...(parentExecutionId
-        ? { PROJECTS_PARENT_SESSION: parentExecutionId }
-        : {}),
-      PROJECTS_ORGANIZATION_ID: api.organizationId,
-      ...(api.baseUrl ? { PROJECTS_API_URL: api.baseUrl } : {}),
-      ...(session.issueId ? { PROJECTS_ISSUE_ID: session.issueId } : {}),
-      INIT_CWD: resume.cwd,
-    }
-    launch = {
-      executionId,
-      label,
-      cwd: resume.cwd,
-      command: forwardCodexMcpEnv(resume.command, Object.keys(injection)),
-      env: buildLaunchEnv(baseEnv, injection, resume.harness),
+    launch = await buildResumeLaunch({
+      api,
+      session,
+      resume,
+      baseEnv,
       homeDir: env.homeDir,
-    }
+      label: initialLabel,
+    })
   } else {
     if (!briefId) {
       logError(`Execution ${executionId} has no recorded resume metadata or Brief.`)
       return 1
     }
-    const brief = await briefForRestart(api, briefId)
-    if (!brief) {
-      logError(`Brief ${briefId} for execution ${executionId} was not found.`)
-      return 1
-    }
-    const cwd = deps.cwd ?? process.cwd()
-    const token = await issueToken(api, executionId, parentExecutionId)
-    const injection: Record<string, string> = {
-      PROJECTS_EXECUTION_ID: executionId,
-      PROJECTS_DELEGATION_TOKEN: token,
-      PROJECTS_RUN_ID: session.runId,
-      PROJECTS_BRIEF_ID: brief.id,
-      ...(parentExecutionId
-        ? { PROJECTS_PARENT_SESSION: parentExecutionId }
-        : {}),
-      PROJECTS_ORGANIZATION_ID: api.organizationId,
-      ...(api.baseUrl ? { PROJECTS_API_URL: api.baseUrl } : {}),
-      ...(session.issueId ? { PROJECTS_ISSUE_ID: session.issueId } : {}),
-      INIT_CWD: cwd,
-    }
-    const harness =
-      launchHarnessId(session.identity.harness.value ?? '') ?? 'codex'
-    const prompt = buildWorkerPreamble({
-      brief,
-      cwd,
-      includeBriefBody: false,
-      harness,
-    })
-    const command = buildDelegatedHarnessCommand(
-      {
-        taskId: executionId,
-        briefId: brief.id,
-        harness,
-        model: session.identity.model.value ?? undefined,
-        effort: session.identity.reasoningEffort.value ?? undefined,
-        access: 'standard',
-        cwd,
-        timeoutMs: undefined,
-      },
-      prompt,
-      { args: [] }
-    )
-    launch = {
-      executionId,
-      label,
-      cwd,
-      command: forwardCodexMcpEnv(command, Object.keys(injection)),
-      env: buildLaunchEnv(baseEnv, injection, harness),
+    launch = await buildFreshLaunch({
+      api,
+      session,
+      briefId,
+      baseEnv,
       homeDir: env.homeDir,
-    }
+      cwd: deps.cwd ?? process.cwd(),
+      label: initialLabel,
+    })
   }
 
   try {
@@ -316,57 +144,30 @@ export async function commandRestart(
       )
       return 1
     }
-    attemptNumber = restarted.data.attemptNumber
-    label = `${executionId}#${attemptNumber}`
-    launch = { ...launch, label }
-    await closeEarlierAttempts(client, executionId, attemptNumber)
-    let started: { blockRef: string; pid: number | null }
-    try {
-      started = await (deps.runInRex ?? runInRex)(launch, client)
-    } catch (error) {
-      // No worker exists for this attempt. Say so, so the Execution can be restarted again.
-      await api.projects.delivery.delegation
-        .runtimeUpdate(api.organizationId, executionId, {
-          provider: 'rex',
-          authority: 'projects',
-          runtimeStatus: 'startup_failed',
-          terminationReason: `Attempt ${attemptNumber} did not start: ${error instanceof Error ? error.message : String(error)}`.slice(0, 1000),
-          metadata: { rexAttempt: attemptNumber },
-        })
-        .catch(() => null)
-      throw error
-    }
-    const machineId = await readMachineId(env.homeDir).catch(() => null)
-    const updated = await api.projects.delivery.delegation.runtimeUpdate(
-      api.organizationId,
-      executionId,
-      {
-        provider: 'rex',
-        authority: 'projects',
-        runtimeStatus: 'running',
-        threadRef: started.blockRef,
-        ...(started.pid ? { pid: started.pid } : {}),
-        ...(machineId ? { machineId } : {}),
-        metadata: { rexRef: started.blockRef, rexAttempt: attemptNumber },
-      }
-    )
-    if (updated.error || !updated.data) {
-      throw new Error(
-        updated.error
-          ? describeApiError(updated.error)
-          : 'runtime update failed'
-      )
-    }
+    const started = await launchRexAttempt({
+      api,
+      client,
+      runInRex: deps.runInRex ?? runInRex,
+      homeDir: env.homeDir,
+      sessionId: executionId,
+      attemptNumber: restarted.data.attemptNumber,
+      launch,
+      deadlineAt: attemptDeadline(session),
+    })
     const output = {
       ok: true,
       executionId,
-      attemptNumber,
-      label,
+      attemptNumber: started.attemptNumber,
+      label: started.label,
       blockRef: started.blockRef,
       pid: started.pid,
       resume: Boolean(resume),
     }
-    out.log(json ? JSON.stringify(output, null, 2) : `Restarted ${executionId} as attempt ${attemptNumber} (${label}).`)
+    out.log(
+      json
+        ? JSON.stringify(output, null, 2)
+        : `Restarted ${executionId} as attempt ${started.attemptNumber} (${started.label}).`
+    )
     return 0
   } catch (error) {
     logError(

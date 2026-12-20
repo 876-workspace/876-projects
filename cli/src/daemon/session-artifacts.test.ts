@@ -8,7 +8,7 @@ import type { AgentSession, RuntimeCapabilities } from '@876/projects'
 import type { HostEnvironment } from '../env.js'
 import type { DaemonApi, DaemonCommand } from './api.js'
 import { startCommandChannel } from './command-channel.js'
-import { commandResume } from './resume-command.js'
+import { commandResume, type ResumeDeps } from './resume-command.js'
 import {
   buildResumeMetadata,
   formatResumeCommand,
@@ -64,6 +64,12 @@ describe('resume metadata', () => {
       'abc',
     ])
     expect(resumeCommandFor('codex', 'abc')).toEqual(['codex', 'resume', 'abc'])
+    expect(resumeCommandFor('opencode', 'abc')).toEqual([
+      'opencode',
+      'run',
+      '--session',
+      'abc',
+    ])
     expect(resumeCommandFor('cursor', 'abc')).toEqual([
       'cursor-agent',
       '--resume',
@@ -242,6 +248,72 @@ describe('eight76 resume', () => {
     pathSeparator: ':',
   }
 
+  const rexSession = (harness: string, command: string[]) =>
+    ({
+      id: 'agex_rex',
+      parentId: 'agex_p',
+      runId: 'run_1',
+      briefId: 'brf_1',
+      runtime: {
+        provider: 'rex',
+        authority: 'projects',
+        accessMode: 'standard',
+        attemptNumber: 1,
+        metadata: {
+          deadlineAt: '2026-12-21T00:00:00.000Z',
+          resume: {
+            harness,
+            nativeSessionId: 's',
+            cwd: home,
+            command,
+          },
+        },
+      },
+    }) as unknown as AgentSession
+  const rexDeps = (launched: unknown[]) => {
+    const api = {
+      baseUrl: 'https://projects.example.test',
+      organizationId: 'org_1',
+      projects: {
+        agentSessions: {
+          retrieve: vi.fn(async () => ({ data: null, error: null })),
+        },
+        delivery: {
+          delegation: {
+            restart: vi.fn(async () => ({
+              data: {
+                restarted: true,
+                attemptNumber: 2,
+                previousRuntimeBindingId: 'agex_rex:1',
+              },
+              error: null,
+            })),
+            runtimeUpdate: vi.fn(async () => ({
+              data: { updated: true },
+              error: null,
+            })),
+          },
+        },
+      },
+      launch: {
+        issueDelegationToken: vi.fn(async () => ({
+          data: { id: 'tok_1', token: 'delegated-secret', expiresAt: 1 },
+          error: null,
+        })),
+      },
+    }
+    const deps: ResumeDeps = {
+      api: api as never,
+      env: { PATH: '/usr/bin', HOME: home },
+      rexClient: { list: vi.fn(async () => []) } as never,
+      runInRex: vi.fn(async (launch) => {
+        launched.push(launch)
+        return { blockRef: 'block:1234', pid: 4321 }
+      }) as never,
+    }
+    return { api, deps }
+  }
+
   it('--print gives a working command for a Claude Code session', async () => {
     const o = out()
     expect(
@@ -253,6 +325,140 @@ describe('eight76 resume', () => {
       `cd ${home} && PROJECTS_PARENT_SESSION=agex_p claude --resume s`
     )
     expect(o.lines).toHaveLength(2)
+  })
+  it.each([
+    ['claude-code', ['claude', '--resume', 's']],
+    ['codex', ['codex', 'resume', 's']],
+    ['opencode', ['opencode', 'run', '--session', 's']],
+  ] as const)('builds a %s resume in Rex as attempt 2', async (harness, command) => {
+    const launched: unknown[] = []
+    const { api, deps } = rexDeps(launched)
+    const o = out()
+    expect(
+      await commandResume(
+        host,
+        o,
+        ['agex_rex'],
+        async () => rexSession(harness, [...command]),
+        deps
+      )
+    ).toBe(0)
+    expect(launched).toEqual([
+      expect.objectContaining({
+        executionId: 'agex_rex',
+        label: 'agex_rex#2',
+        cwd: home,
+        command: expect.arrayContaining([...command]),
+        env: expect.objectContaining({
+          PROJECTS_EXECUTION_ID: 'agex_rex',
+          PROJECTS_DELEGATION_TOKEN: 'delegated-secret',
+        }),
+      }),
+    ])
+    expect(api.projects.delivery.delegation.restart).toHaveBeenCalledWith(
+      'org_1',
+      'agex_rex',
+      { reason: 'resume requested' }
+    )
+    expect(
+      api.projects.delivery.delegation.runtimeUpdate
+    ).toHaveBeenCalledWith(
+      'org_1',
+      'agex_rex',
+      expect.objectContaining({
+        provider: 'rex',
+        runtimeStatus: 'running',
+        metadata: {
+          rexRef: 'block:1234',
+          rexAttempt: 2,
+          deadlineAt: '2026-12-21T00:00:00.000Z',
+        },
+      })
+    )
+  })
+  it('keeps process resume on spawn instead of refusing a stopped process session', async () => {
+    const spawned: { command: string[]; cwd: string; env: Record<string, string> }[] = []
+    const fakeSpawn = vi.fn((command: string, args: string[], options: {
+      cwd: string
+      env: Record<string, string>
+    }) => {
+      spawned.push({ command: [command, ...args], cwd: options.cwd, env: options.env })
+      return {
+        on: (event: string, handler: (code: number) => void) => {
+          if (event === 'exit') handler(0)
+        },
+      }
+    }) as never
+    expect(
+      await commandResume(
+        host,
+        out(),
+        ['agex_1'],
+        async () => withResume(home),
+        { spawn: fakeSpawn, env: { PATH: '/usr/bin', HOME: home } }
+      )
+    ).toBe(0)
+    expect(spawned).toEqual([
+      {
+        command: ['claude', '--resume', 's'],
+        cwd: home,
+        env: {
+          PATH: '/usr/bin',
+          HOME: home,
+          PROJECTS_PARENT_SESSION: 'agex_p',
+        },
+      },
+    ])
+  })
+  it('uses the attempt allocated by Projects for the Rex label', async () => {
+    const launched: unknown[] = []
+    const { api, deps } = rexDeps(launched)
+    api.projects.delivery.delegation.restart.mockResolvedValueOnce({
+      data: {
+        restarted: true,
+        attemptNumber: 4,
+        previousRuntimeBindingId: 'agex_rex:3',
+      },
+      error: null,
+    })
+
+    expect(
+      await commandResume(
+        host,
+        out(),
+        ['agex_rex'],
+        async () => rexSession('claude-code', ['claude', '--resume', 's']),
+        deps
+      )
+    ).toBe(0)
+    expect(launched).toEqual([
+      expect.objectContaining({ label: 'agex_rex#4' }),
+    ])
+  })
+  it('returns a typed invalid-config failure when Rex is unavailable', async () => {
+    const launched: unknown[] = []
+    const { deps } = rexDeps(launched)
+    deps.runInRex = vi.fn(async () => {
+      throw new (await import('../runtimes/rex-runner.js')).RexLaunchError(
+        'rex-unavailable',
+        'Rex is unavailable'
+      )
+    }) as never
+    const o = out()
+    expect(
+      await commandResume(
+        host,
+        o,
+        ['agex_rex'],
+        async () => rexSession('claude-code', ['claude', '--resume', 's']),
+        deps
+      )
+    ).toBe(1)
+    expect(JSON.parse(o.lines[0]!)).toMatchObject({
+      ok: false,
+      reason: 'invalid-config',
+      error: 'Rex is unavailable',
+    })
   })
   it('explains a missing record and a missing directory', async () => {
     const o = out()
@@ -286,16 +492,19 @@ describe('command channel', () => {
     const ackCommand = vi.fn(async () => true)
     const launchResume = vi.fn(async () => true)
     let caps = off
+    let now = 0
     const channel = startCommandChannel({
       api: () => api({ capabilities: async () => caps, commands, ackCommand }),
       machineId: 'host',
       launchResume,
       log: () => {},
       intervalMs: 3_600_000,
+      now: () => now,
     })
     await channel.tick()
     expect(commands).not.toHaveBeenCalled()
     caps = { ...off, remoteContinue: true }
+    now = 60_000
     await channel.tick()
     expect(commands).toHaveBeenCalledWith('host', expect.any(AbortSignal))
     expect(launchResume).toHaveBeenCalledWith(command)
