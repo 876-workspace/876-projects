@@ -885,7 +885,7 @@ export async function startDelegation(
     candidates: eligibleCandidates,
     metadataRecorded: false,
   }
-  activeDelegationMap(engine).set(executionId, activeEntry)
+  activeDelegations(engine).set(executionId, activeEntry)
   if (childEnv.error) {
     await settleDelegation(engine, api, executionId, options.observerTokens)
     return await failStartup(
@@ -1100,7 +1100,7 @@ export async function startDelegation(
         retryDelaysMs: options.bindingRetryDelaysMs,
       })
       if (binding.bindingRecorded) {
-        activeDelegationMap(engine).delete(executionId)
+        activeDelegations(engine).delete(executionId)
         await stopRefresh()
       } else {
         // The worker is running. Keep the delegation active so its credentials
