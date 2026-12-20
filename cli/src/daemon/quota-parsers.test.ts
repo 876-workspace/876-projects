@@ -90,6 +90,25 @@ describe('parseHarnessEnd', () => {
     expect(parsed).toMatchObject({ class: 'quota', bucket: 'codex' })
   })
 
+  it('classifies a gateway 402 as a route error for that model, not quota', () => {
+    const message =
+      'ERROR: AI Gateway returned HTTP 402 Payment Required: Token Pass only covers requests served by the token-pass provider'
+    const parsed = parseHarnessEnd(input('codex', 'openai/gpt-5.5', message))
+    expect(parsed.class).toBe('model')
+    expect(parsed.bucket).toBeUndefined()
+    expect(parsed.resetsAt).toBeUndefined()
+    expect(parsed.evidence).toContain(
+      'Token Pass only covers requests served by the token-pass provider'
+    )
+    // The same words with a 429 or 403 elsewhere stay the spent window and allowance.
+    expect(
+      parseHarnessEnd(input('codex', 'x', 'ERROR: AI Gateway returned HTTP 429: Token Pass window used up.')).class
+    ).toBe('quota')
+    expect(
+      parseHarnessEnd(input('codex', 'x', 'ERROR: AI Gateway returned HTTP 403: Token Pass monthly allowance exhausted.')).class
+    ).toBe('quota')
+  })
+
   it('reads an agy exit 3 AGY_ERROR with a relative reset', () => {
     const parsed = parseHarnessEnd(
       input(

@@ -4,9 +4,11 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AgentRouteHealth } from '@876/projects/route-health'
+import { gatewayUsageCard } from '@876/projects/contracts'
 import type { UsageRead } from './usage-collector.js'
 import { bucketStatus, normalizeLedgerRow, UsageLedger } from './usage-ledger.js'
 import type { InstallRoute } from './launch-target.js'
+import { writeAccountsConfig } from './accounts.js'
 import { collectUsageSnapshot, formatUsageSnapshot, usageRefreshDelay, usageWakeDelay, wakeChangedSignIns, type UsageReaderState } from './usage-snapshot.js'
 import type { UsageReaderDeps } from './usage-preflight.js'
 
@@ -356,5 +358,172 @@ describe('usage snapshots', () => {
       record: true,
     })
     expect(second.detectedPlansChanged).toBe(false)
+  })
+
+  describe('Vercel AI Gateway accounts', () => {
+    const credits = (used: string, extra: Record<string, unknown> = {}) => JSON.stringify({
+      balance: '0', total_used: used,
+      token_pass: {
+        granted: '5', remaining: String(5 - Number(used)), resets_at: '1970-02-01T00:00:00.000Z',
+        window: { limit: '1', used, started_at: '1970-01-01T00:00:00.000Z', resets_at: '1970-01-01T05:00:00.000Z' },
+      },
+      ...extra,
+    })
+    const gatewayRoutes: Record<string, InstallRoute> = {
+      gw1: { harness: 'codex', account: 'gw1', model: 'deepseek', env: {} },
+      gw2: { harness: 'codex', account: 'gw2', model: 'deepseek', env: {} },
+    }
+    beforeEach(async () => {
+      vi.stubEnv('SYNTH_GATEWAY_KEY_ONE', 'synthetic-one')
+      vi.stubEnv('SYNTH_GATEWAY_KEY_TWO', 'synthetic-two')
+      await writeAccountsConfig(home, {
+        accounts: {
+          gw1: { accountKey: 'gw1', label: 'Gateway one', providerKey: 'vercel', kind: 'api' },
+          gw2: { accountKey: 'gw2', label: 'Gateway two', providerKey: 'vercel', kind: 'api' },
+        },
+        instances: {
+          gw1: { id: 'gw1', harness: 'codex', accountKey: 'gw1', apiKeyEnv: 'SYNTH_GATEWAY_KEY_ONE', usageSource: 'vercel-ai-gateway', confidence: 'high' },
+          gw2: { id: 'gw2', harness: 'codex', accountKey: 'gw2', apiKeyEnv: 'SYNTH_GATEWAY_KEY_TWO', usageSource: 'vercel-ai-gateway', confidence: 'high' },
+        },
+      })
+    })
+    const gatewayDeps = (fetchMock: typeof fetch): UsageReaderDeps => ({ ...deps, reader: undefined, fetch: fetchMock })
+    const bearerOf = (init?: RequestInit) => new Headers(init?.headers).get('authorization')
+
+    it('keeps two gateway instances with their own keys as two accounts', async () => {
+      const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) =>
+        new Response(
+          bearerOf(init) === 'Bearer synthetic-one' ? credits('0.5') : credits('2', { balance: '3' }),
+          { status: 200 }
+        )
+      )
+      const { snapshot, readings } = await collectUsageSnapshot(gatewayDeps(fetchMock as typeof fetch), {
+        routes: gatewayRoutes, now: () => 1000, record: true,
+      })
+      expect(fetchMock.mock.calls.map(([, init]) => bearerOf(init)).sort()).toEqual(['Bearer synthetic-one', 'Bearer synthetic-two'])
+      expect(snapshot.accounts).toHaveLength(2)
+      const [one, two] = snapshot.accounts
+      expect(one!.accountRef).not.toBe(two!.accountRef)
+      const totalOf = (account: typeof one) => account!.windows.find((window) => window.rawId === 'vercel-gateway:total')
+      const balanceOf = (account: typeof one) => account!.windows.find((window) => window.rawId === 'vercel-gateway:balance')
+      expect([totalOf(one)?.used, totalOf(two)?.used].sort()).toEqual([0.5, 2])
+      expect([balanceOf(one)?.limit, balanceOf(two)?.limit].sort()).toEqual([0, 3])
+      expect(new Set(readings.map((reading) => reading.accountRef))).toEqual(new Set([one!.accountRef, two!.accountRef]))
+      for (const account of snapshot.accounts)
+        expect(account.windows.map((window) => window.rawId).sort()).toEqual(
+          ['vercel-gateway:balance', 'vercel-gateway:pass', 'vercel-gateway:total', 'vercel-gateway:window'])
+      // Each account's rows are its own in the ledger.
+      const stored = await deps.ledger.cached()
+      expect(stored.filter((stored) => stored.accountRef === one!.accountRef)).toHaveLength(4)
+      expect(stored.filter((stored) => stored.accountRef === two!.accountRef)).toHaveLength(4)
+    })
+
+    it('marks an expired USD window as needing verification and reads again; it never assumes a refill', async () => {
+      const ok = vi.fn(async () => new Response(credits('0.5'), { status: 200 }))
+      const only = { gw1: gatewayRoutes.gw1! }
+      await collectUsageSnapshot(gatewayDeps(ok as typeof fetch), { routes: only, readerState: state, now: () => 1000, record: true })
+      expect(ok).toHaveBeenCalledOnce()
+      // Past the window's reset at 18 000 s, the provider is unreachable.
+      const down = vi.fn(async () => new Response('bad gateway', { status: 502 }))
+      const { snapshot } = await collectUsageSnapshot(gatewayDeps(down as typeof fetch), {
+        routes: only, readerState: state, now: () => 18_100, record: true,
+      })
+      expect(down).toHaveBeenCalled()
+      const window = snapshot.accounts[0]!.windows.find((entry) => entry.rawId === 'vercel-gateway:window')!
+      expect(window).toMatchObject({ state: 'needs-verification', quota: 'unknown', used: 0.5, usedPercent: 50 })
+      const pass = snapshot.accounts[0]!.windows.find((entry) => entry.rawId === 'vercel-gateway:pass')!
+      expect(pass.state).toBe('available')
+      expect(formatUsageSnapshot(snapshot)).toContain('vercel-gateway/five_hour: needs verification')
+    })
+
+    const cardOf = (account: { windows: unknown; account: string }, now: number) =>
+      gatewayUsageCard({ windows: account.windows, label: account.account, displayName: null } as Parameters<typeof gatewayUsageCard>[0], now)
+    const only = { gw1: gatewayRoutes.gw1! }
+
+    it('clears the window and pass rows when a good read stops reporting a pass', async () => {
+      await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(credits('0.5'), { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1000, record: true,
+      })
+      const noPass = vi.fn(async () => new Response(JSON.stringify({ balance: '2', total_used: '0.5', token_pass: null }), { status: 200 }))
+      const { snapshot, readings } = await collectUsageSnapshot(gatewayDeps(noPass as typeof fetch), {
+        routes: only, readerState: state, now: () => 1400, record: true,
+      })
+      expect(readings.filter((reading) => reading.cleared).map((reading) => reading.rawId).sort())
+        .toEqual(['vercel-gateway:pass', 'vercel-gateway:window'])
+      expect(snapshot.accounts[0]!.windows.map((window) => window.rawId).sort())
+        .toEqual(['vercel-gateway:balance', 'vercel-gateway:total'])
+      expect(cardOf(snapshot.accounts[0]!, 1400)).toMatchObject({ label: 'AI Gateway credits' })
+      // The clear survives in the ledger, so a replay of the old rows does not bring the pass back.
+      const stored = await deps.ledger.cached()
+      expect(stored.filter((row) => row.rawId === 'vercel-gateway:pass').every((row) => row.cleared)).toBe(true)
+    })
+
+    it('clears every row when a good read reports nothing at all', async () => {
+      await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(credits('0.5'), { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1000, record: true,
+      })
+      const empty = vi.fn(async () => new Response('{}', { status: 200 }))
+      const { snapshot, readings } = await collectUsageSnapshot(gatewayDeps(empty as typeof fetch), {
+        routes: only, readerState: state, now: () => 1400, record: true,
+      })
+      expect(readings).toHaveLength(4)
+      expect(readings.every((reading) => reading.cleared)).toBe(true)
+      expect(snapshot.accounts[0]?.windows ?? []).toEqual([])
+    })
+
+    it('keeps only the new window row when its span changes from 5 to 24 hours', async () => {
+      await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(credits('0.5'), { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1000, record: true,
+      })
+      const daily = JSON.stringify({
+        total_used: '0.5',
+        token_pass: {
+          granted: '5', remaining: '4.5', resets_at: '1970-02-01T00:00:00.000Z',
+          window: { limit: '1', used: '0.5', started_at: '1970-01-01T00:00:00.000Z', resets_at: '1970-01-02T00:00:00.000Z' },
+        },
+      })
+      const { snapshot } = await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(daily, { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1400, record: true,
+      })
+      const windows = snapshot.accounts[0]!.windows.filter((window) => window.rawId === 'vercel-gateway:window')
+      expect(windows.map((window) => window.windowMinutes)).toEqual([1440])
+      const card = cardOf(snapshot.accounts[0]!, 1400)!
+      expect(card.rows.filter((row) => row.kind === 'window')).toHaveLength(1)
+      expect(card.rows.find((row) => row.kind === 'window')!.title).toBe('24-hour usage')
+    })
+
+    it('clears nothing when a later read answers HTTP 500', async () => {
+      await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(credits('0.5'), { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1000, record: true,
+      })
+      const down = vi.fn(async () => new Response('server error', { status: 500 }))
+      const { snapshot, readings } = await collectUsageSnapshot(gatewayDeps(down as typeof fetch), {
+        routes: only, readerState: state, now: () => 1400, record: true,
+      })
+      expect(readings.some((reading) => reading.cleared)).toBe(false)
+      expect(snapshot.accounts[0]!.windows).toHaveLength(4)
+      for (const window of snapshot.accounts[0]!.windows) expect(window).toMatchObject({ status: 'unreadable', observedAt: 1000 })
+    })
+
+    it('keeps the last successful gateway rows with their age when a read fails', async () => {
+      const only = { gw1: gatewayRoutes.gw1! }
+      await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(credits('0.5'), { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1000, record: true,
+      })
+      const failing = vi.fn(async () => new Response('bad gateway', { status: 502 }))
+      const { snapshot } = await collectUsageSnapshot(gatewayDeps(failing as typeof fetch), {
+        routes: only, readerState: state, now: () => 1400, record: true,
+      })
+      expect(failing).toHaveBeenCalledOnce()
+      const account = snapshot.accounts[0]!
+      expect(account).toMatchObject({ lastError: { reason: 'reader-failed', at: 1400 }, lastSuccessAt: 1000, collectorHealth: 'failing' })
+      expect(account.windows).toHaveLength(4)
+      for (const window of account.windows)
+        expect(window).toMatchObject({ observedAt: 1000, ageSeconds: 400, status: 'unreadable', reason: 'reader-failed' })
+      expect(account.windows.find((window) => window.rawId === 'vercel-gateway:total')).toMatchObject({ used: 0.5 })
+      expect(await deps.ledger.cached()).toEqual(expect.arrayContaining([
+        expect.objectContaining({ rawId: 'vercel-gateway:total', used: 0.5, observedAt: 1000, unreadableReason: 'reader-failed' }),
+      ]))
+    })
   })
 })

@@ -13,6 +13,7 @@ import { AiBrandIcon, HarnessMark } from '@/ai/branding/react/ai-brand-icon'
 import { providerIdentity } from '@/features/fleet/fleet-view-model'
 import { InfoIcon, RefreshCw } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
+import { GatewayUsageCard } from './gateway-usage-card'
 import { UsageRingGraphic } from './usage-ring'
 import { UsedMeter } from './used-meter'
 
@@ -120,26 +121,30 @@ function AccountBlock({
           </span>
         ) : null}
       </header>
-      <ul className="flex flex-col">
-        {wide.map((limit) => (
-          <LimitRow
-            key={limit.key}
-            limit={limit}
-            now={now}
-            timeZone={timeZone}
-            indent={false}
-          />
-        ))}
-        {models.map((limit) => (
-          <LimitRow
-            key={limit.key}
-            limit={limit}
-            now={now}
-            timeZone={timeZone}
-            indent
-          />
-        ))}
-      </ul>
+      {account.gateway ? (
+        <GatewayUsageCard card={account.gateway} now={now} timeZone={timeZone} />
+      ) : (
+        <ul className="flex flex-col">
+          {wide.map((limit) => (
+            <LimitRow
+              key={limit.key}
+              limit={limit}
+              now={now}
+              timeZone={timeZone}
+              indent={false}
+            />
+          ))}
+          {models.map((limit) => (
+            <LimitRow
+              key={limit.key}
+              limit={limit}
+              now={now}
+              timeZone={timeZone}
+              indent
+            />
+          ))}
+        </ul>
+      )}
     </section>
   )
 }

@@ -21,6 +21,7 @@ import {
   readCodexRollout,
   readOpenRouterUsage,
   readVercelGatewayUsage,
+  readVercelGatewayUsageWithLabel,
 } from './usage-readers.js'
 import * as sessionArtifacts from './session-artifacts.js'
 
@@ -650,23 +651,36 @@ describe('usage-readers', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('readVercelGatewayUsage derives a five-hour window from the live credits response', async () => {
+  const LIVE_CREDITS =
+    '{"balance":"0","token_pass":{"granted":"5","remaining":"4.9451796392","resets_at":"2027-01-19T08:00:00.000Z","window":{"limit":"1","resets_at":"2026-12-20T00:02:50.423Z","started_at":"2026-12-19T19:02:50.423Z","used":"0.0548203608"}},"total_used":"0.0548203608"}'
+  const gatewayRead = (body: unknown, extra: Partial<Parameters<typeof readVercelGatewayUsage>[0]> = {}) =>
+    readVercelGatewayUsage({
+      machineId: 'm_1',
+      accountRef: 'vercel-ref-1',
+      apiKeyEnv: 'SYNTH_KEY',
+      env: { SYNTH_KEY: 'synthetic' },
+      observedAt: Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000),
+      fetch: vi.fn(async () =>
+        new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: 200 })
+      ) as typeof fetch,
+      ...extra,
+    })
+  const windowRow = (rows: Awaited<ReturnType<typeof gatewayRead>>) =>
+    rows.find((row) => row.rawId === 'vercel-gateway:window')
+
+  it('readVercelGatewayUsage reads the live credits response as four separate rows at full precision', async () => {
     const fakeSecret = 'synthetic-vercel-gateway-key'
     const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
       expect(String(url)).toBe('https://ai-gateway.example.test/v1/credits')
       expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${fakeSecret}`)
-      return new Response(
-        '{"balance":"0","token_pass":{"granted":"5","remaining":"4.9451796392","resets_at":"2027-01-19T08:00:00.000Z","window":{"limit":"1","resets_at":"2026-12-20T00:02:50.423Z","started_at":"2026-12-19T19:02:50.423Z","used":"0.0548203608"}},"total_used":"0.0548203608"}',
-        { status: 200 }
-      )
+      return new Response(LIVE_CREDITS, { status: 200 })
     })
 
-    const rows = await readVercelGatewayUsage({
+    const rows = await gatewayRead(LIVE_CREDITS, {
       machineId: 'm_vercel_1',
       accountRef: 'vercel-ref-1',
       apiKeyEnv: 'SYNTH_VERCEL_GATEWAY_KEY',
       env: { SYNTH_VERCEL_GATEWAY_KEY: fakeSecret },
-      observedAt: Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000),
       fetch: fetchMock as typeof fetch,
       baseUrl: 'https://ai-gateway.example.test/v1/',
     })
@@ -680,7 +694,7 @@ describe('usage-readers', () => {
         unit: 'usd',
         used: 0.0548203608,
         limit: 1,
-        usedPercent: 5.5,
+        usedPercent: 5.48203608,
         state: 'available',
         resetsAt: Math.floor(Date.parse('2026-12-20T00:02:50.423Z') / 1000),
         scope: 'account',
@@ -690,11 +704,10 @@ describe('usage-readers', () => {
         rawId: 'vercel-gateway:pass',
         bucket: 'vercel-gateway:pass',
         windowKind: 'monthly',
-        windowMinutes: 43200,
+        windowMinutes: null,
         unit: 'usd',
-        used: 0.05,
+        used: 0.0548203608,
         limit: 5,
-        usedPercent: 1,
         state: 'available',
         resetsAt: Math.floor(Date.parse('2027-01-19T08:00:00.000Z') / 1000),
       }),
@@ -702,188 +715,115 @@ describe('usage-readers', () => {
         rawId: 'vercel-gateway:balance',
         bucket: 'vercel-gateway:balance',
         windowKind: 'balance',
-        windowMinutes: null,
-        unit: 'usd',
+        used: null,
+        limit: 0,
+        usedPercent: null,
+        resetsAt: null,
+      }),
+      expect.objectContaining({
+        rawId: 'vercel-gateway:total',
+        bucket: 'vercel-gateway:total',
+        windowKind: 'total_used',
         used: 0.0548203608,
         limit: null,
         usedPercent: null,
-        state: 'available',
         resetsAt: null,
       }),
     ])
+    expect(rows[1]!.usedPercent).toBeCloseTo(1.096407216, 9)
     expect(JSON.stringify(rows)).not.toContain(fakeSecret)
   })
 
-  it('readVercelGatewayUsage derives a daily window from a 24-hour response span', async () => {
+  it('readVercelGatewayUsage names the window from started_at and resets_at alone', async () => {
     const observedAt = Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000)
-    const fetchMock = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          balance: '0',
-          total_used: '0.04',
-          token_pass: {
-            granted: '5',
-            remaining: '4.96',
-            resets_at: new Date((observedAt + 30 * 86400) * 1000).toISOString(),
-            window: {
-              limit: '1',
-              used: '0.04',
-              started_at: new Date((observedAt - 2 * 3600) * 1000).toISOString(),
-              resets_at: new Date((observedAt + 22 * 3600) * 1000).toISOString(),
-            },
-          },
-        }),
-        { status: 200 }
+    const span = (hours: number) => ({
+      token_pass: {
+        granted: '5',
+        remaining: '4.96',
+        window: {
+          limit: '1',
+          used: '0.04',
+          started_at: new Date((observedAt - 3600) * 1000).toISOString(),
+          resets_at: new Date((observedAt - 3600 + hours * 3600) * 1000).toISOString(),
+        },
+      },
+    })
+    expect(windowRow(await gatewayRead(span(5)))).toMatchObject({ windowKind: 'five_hour', windowMinutes: 300 })
+    expect(windowRow(await gatewayRead(span(24)))).toMatchObject({ windowKind: 'daily', windowMinutes: 1440 })
+    expect(windowRow(await gatewayRead(span(4)))).toMatchObject({ windowKind: 'window_240m', windowMinutes: 240 })
+  })
+
+  it('readVercelGatewayUsage never guesses a window length without both timestamps', async () => {
+    const observedAt = Math.floor(Date.parse('2026-12-19T21:00:00Z') / 1000)
+    const iso = (seconds: number) => new Date(seconds * 1000).toISOString()
+    for (const window of [
+      // Resets in three hours: once read as a five-hour window.
+      { limit: '1', used: '0.04', resets_at: iso(observedAt + 3 * 3600) },
+      // Resets in twelve hours: once read as a daily window.
+      { limit: '1', used: '0.04', resets_at: iso(observedAt + 12 * 3600) },
+      { limit: '1', used: '0.04', started_at: iso(observedAt - 3600) },
+      // A tier or plan name is no evidence either.
+      { limit: '1', used: '0.04', resets_at: iso(observedAt + 3 * 3600), tier: 'token_pass', duration: 300 },
+    ])
+      expect(
+        windowRow(
+          await gatewayRead({ token_pass: { granted: '5', remaining: '4.96', tier: 'token pass', plan: 'standard', window } }, { observedAt })
+        )
+      ).toMatchObject({ windowKind: 'unknown', windowMinutes: null })
+    // A span that runs backwards is unknown too.
+    expect(
+      windowRow(
+        await gatewayRead({
+          token_pass: { window: { limit: '1', used: '0', started_at: iso(observedAt), resets_at: iso(observedAt - 60) } },
+        })
       )
-    )
-    const rows = await readVercelGatewayUsage({
-      machineId: 'm_1',
-      accountRef: 'vercel-ref-1',
-      apiKeyEnv: 'SYNTH_KEY',
-      env: { SYNTH_KEY: 'synthetic' },
-      observedAt,
-      fetch: fetchMock as typeof fetch,
+    ).toMatchObject({ windowKind: 'unknown', windowMinutes: null })
+  })
+
+  it('readVercelGatewayUsage marks a spent window exhausted and a spent allowance exhausted', async () => {
+    const rows = await gatewayRead({
+      total_used: '5',
+      token_pass: {
+        granted: '5',
+        remaining: '0',
+        resets_at: '2027-01-19T08:00:00Z',
+        window: { limit: '1', used: '1', started_at: '2026-12-19T19:00:00Z', resets_at: '2026-12-20T00:00:00Z' },
+      },
     })
-    expect(rows.find((row) => row.rawId === 'vercel-gateway:window')).toMatchObject({
-      windowKind: 'daily',
-      windowMinutes: 1440,
-    })
+    expect(windowRow(rows)).toMatchObject({ used: 1, limit: 1, usedPercent: 100, state: 'exhausted' })
     expect(rows.find((row) => row.rawId === 'vercel-gateway:pass')).toMatchObject({
-      windowKind: 'monthly',
-      windowMinutes: 43200,
-    })
-  })
-
-  it('readVercelGatewayUsage names an unrecognized response span window_<minutes>m', async () => {
-    const observedAt = Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000)
-    const fetchMock = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          total_used: '0.04',
-          token_pass: {
-            granted: '5',
-            remaining: '4.96',
-            window: {
-              limit: '1',
-              used: '0.04',
-              started_at: new Date((observedAt - 3600) * 1000).toISOString(),
-              resets_at: new Date((observedAt + 3 * 3600) * 1000).toISOString(),
-            },
-          },
-        }),
-        { status: 200 }
-      )
-    )
-    const rows = await readVercelGatewayUsage({
-      machineId: 'm_1',
-      accountRef: 'vercel-ref-1',
-      apiKeyEnv: 'SYNTH_KEY',
-      env: { SYNTH_KEY: 'synthetic' },
-      observedAt,
-      fetch: fetchMock as typeof fetch,
-    })
-    expect(rows.find((row) => row.rawId === 'vercel-gateway:window')).toMatchObject({
-      windowKind: 'window_240m',
-      windowMinutes: 240,
-    })
-  })
-
-  it('readVercelGatewayUsage marks a spent daily window exhausted', async () => {
-    const fetchMock = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          total_used: '1',
-          token_pass: {
-            granted: '5',
-            remaining: '4',
-            window: {
-              limit: '1',
-              used: '1',
-              started_at: '2026-12-19T07:30:00Z',
-              resets_at: '2026-12-20T07:30:00Z',
-            },
-          },
-        }),
-        { status: 200 }
-      )
-    )
-    const rows = await readVercelGatewayUsage({
-      machineId: 'm_1',
-      accountRef: 'vercel-ref-1',
-      apiKeyEnv: 'SYNTH_KEY',
-      env: { SYNTH_KEY: 'synthetic' },
-      observedAt: Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000),
-      fetch: fetchMock as typeof fetch,
-    })
-    expect(rows.find((row) => row.rawId === 'vercel-gateway:window')).toMatchObject({
-      used: 1,
-      limit: 1,
-      usedPercent: 100,
+      used: 5,
+      limit: 5,
       state: 'exhausted',
     })
   })
 
-  it('readVercelGatewayUsage falls back to reset inference only when started_at is missing', async () => {
-    const observedAt = Math.floor(Date.parse('2026-12-19T21:00:00Z') / 1000)
-    const fetchMock = vi.fn(async () =>
-      new Response(
-        JSON.stringify({
-          total_used: '0.04',
-          token_pass: {
-            granted: '5',
-            remaining: '4.96',
-            resets_at: new Date((observedAt + 20 * 86400) * 1000).toISOString(),
-            window: {
-              limit: '1',
-              used: '0.04',
-              resets_at: new Date((observedAt + 3 * 3600) * 1000).toISOString(),
-            },
-          },
-        }),
-        { status: 200 }
-      )
-    )
-    const rows = await readVercelGatewayUsage({
-      machineId: 'm_1',
-      accountRef: 'vercel-ref-1',
-      apiKeyEnv: 'SYNTH_KEY',
-      env: { SYNTH_KEY: 'synthetic' },
-      observedAt,
-      fetch: fetchMock as typeof fetch,
+  it('readVercelGatewayUsage keeps every amount unrounded', async () => {
+    const rows = await gatewayRead({
+      balance: '1.23456789012',
+      total_used: '0.00004',
+      token_pass: {
+        granted: '5',
+        remaining: '4.99996',
+        window: { limit: '1', used: '0.00004', started_at: '2026-12-19T19:00:00Z', resets_at: '2026-12-20T00:00:00Z' },
+      },
     })
-    expect(rows.find((row) => row.rawId === 'vercel-gateway:window')).toMatchObject({
-      windowKind: 'five_hour',
-      windowMinutes: 300,
-    })
+    expect(windowRow(rows)).toMatchObject({ used: 0.00004, usedPercent: 0.004 })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:pass')).toMatchObject({ used: 0.00004, limit: 5 })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:balance')).toMatchObject({ limit: 1.23456789012 })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:total')).toMatchObject({ used: 0.00004 })
+  })
 
-    const farReset = await readVercelGatewayUsage({
-      machineId: 'm_1',
-      accountRef: 'vercel-ref-1',
-      apiKeyEnv: 'SYNTH_KEY',
-      env: { SYNTH_KEY: 'synthetic' },
-      observedAt,
-      fetch: vi.fn(async () =>
-        new Response(
-          JSON.stringify({
-            total_used: '0.04',
-            token_pass: {
-              granted: '5',
-              remaining: '4.96',
-              window: {
-                limit: '1',
-                used: '0.04',
-                resets_at: new Date((observedAt + 48 * 3600) * 1000).toISOString(),
-              },
-            },
-          }),
-          { status: 200 }
-        )
-      ) as typeof fetch,
-    })
-    expect(farReset.find((row) => row.rawId === 'vercel-gateway:window')).toMatchObject({
-      windowKind: 'unknown',
-      windowMinutes: null,
-    })
+  it('readVercelGatewayUsage reads only the balance rows when token_pass is absent or null', async () => {
+    for (const body of [
+      { balance: '12.5', total_used: '3.25' },
+      { balance: '12.5', total_used: '3.25', token_pass: null },
+    ]) {
+      const rows = await gatewayRead(body)
+      expect(rows.map((row) => row.rawId)).toEqual(['vercel-gateway:balance', 'vercel-gateway:total'])
+      expect(rows[0]).toMatchObject({ windowKind: 'balance', limit: 12.5, used: null, state: 'available' })
+      expect(rows[1]).toMatchObject({ windowKind: 'total_used', used: 3.25 })
+    }
   })
 
   it('readVercelGatewayUsage skips fetching without a key and returns [] on 401', async () => {
@@ -901,462 +841,33 @@ describe('usage-readers', () => {
     ).toEqual([])
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
-})
+  describe('readVercelGatewayUsageWithLabel ok', () => {
+    const input = { machineId: 'm_1', accountRef: 'vercel-ref-1', apiKeyEnv: 'SYNTH_KEY', observedAt: 1000 }
+    const answer = (response: () => Response | Promise<Response>, env: Record<string, string> = { SYNTH_KEY: 'synthetic' }) =>
+      readVercelGatewayUsageWithLabel({ ...input, env, fetch: vi.fn(async () => response()) as typeof fetch })
 
-describe('Engine finalize usage capture', () => {
-  function createEngine(options: {
-    api?: Partial<DaemonApi>
-    enqueue?: ReturnType<typeof vi.fn>
-    homeDir?: string
-  }) {
-    const journal = {
-      append: vi.fn().mockResolvedValue(undefined),
-    } as unknown as Journal
-    const enqueue = options.enqueue ?? vi.fn().mockResolvedValue(undefined)
-    const outbox = {
-      enqueue,
-      flush: vi.fn().mockResolvedValue(undefined),
-    } as unknown as Outbox
-
-    const engine = new Engine({
-      homeDir: options.homeDir ?? '/tmp/test_home',
-      paths: {
-        dir: '/tmp/test_home',
-        socket: '/tmp/test_home/d.sock',
-        lock: '/tmp/test_home/d.lock',
-        state: '/tmp/test_home/state.json',
-        journal: '/tmp/test_home/journal.jsonl',
-        outbox: '/tmp/test_home/outbox.jsonl',
-        log: '/tmp/test_home/daemon.log',
-        runs: '/tmp/test_home/runs',
-      },
-      machineId: 'host_test_1',
-      state: emptyState(),
-      journal,
-      outbox,
-      api: () => (options.api as DaemonApi) ?? null,
-      log: () => {},
-      timing: {
-        reportWaitMs: 0,
-        reportPollMs: 5,
-      },
+    it('is true for a parsed response, even one with no rows', async () => {
+      expect(await answer(() => new Response(LIVE_CREDITS, { status: 200 }))).toMatchObject({ ok: true })
+      expect(await answer(() => new Response('{}', { status: 200 }))).toMatchObject({ ok: true, rows: [], passLabel: 'AI Gateway credits' })
     })
 
-    return { engine, enqueue }
-  }
-
-  function mockEntry(overrides: Partial<Entry> = {}): Entry {
-    return {
-      id: 'entry_test_1',
-      managed: false,
-      phase: 'exited',
-      pid: 5678,
-      startTime: '200',
-      executionId: 'agex_test_1',
-      parentExecutionId: null,
-      briefId: null,
-      nativeRef: 'codex:sess_codex_123',
-      cwd: '/tmp/repo',
-      registeredAt: 1000,
-      spawnedAt: null,
-      baseline: null,
-      launch: {
-        command: ['codex', '--session-id', 'sess_codex_123'],
-        maxRuntimeMs: null,
-        after: [],
-        minMemoryMb: 50,
-        route: null,
-        usageAccount: 'codex-personal',
-        harness: null,
-        model: null,
-        account: null,
-        reportPath: null,
-      },
-      deadlineAt: null,
-      startupUnconfirmed: false,
-      sharedTree: false,
-      exit: {
-        code: 0,
-        signal: null,
-        known: true,
-        at: 2000,
-        cause: 'exit',
-        detail: null,
-      },
-      recoveryReportId: null,
-      reportReadyAt: null,
-      runtimeStatus: null,
-      endReason: null,
-      reportId: null,
-      seq: 1,
-      finalizedAt: null,
-      ...overrides,
-    }
-  }
-
-  it('4. finalize enqueues usage ops when tracking is on and none when it is off or the preference fetch fails', async () => {
-    const codexFixture = join(FIXTURES_DIR, 'codex-rollout.jsonl')
-    vi.spyOn(sessionArtifacts, 'findTranscript').mockResolvedValue(codexFixture)
-
-    const fakeSession = {
-      id: 'agex_test_1',
-      rootId: 'agex_test_1',
-      parentId: null,
-      depth: 0,
-      projectId: 'proj_test_1',
-      issueId: 'issue_1',
-      stage: 'implementing',
-      state: 'ended',
-      outcome: 'completed',
-      identity: {
-        harness: { value: 'codex', source: 'observed' },
-        harnessVersion: { value: null, source: null },
-        model: { value: 'o3-mini', source: 'observed' },
-        reasoningEffort: { value: null, source: null },
-        role: null,
-      },
-    } as unknown as AgentSession
-
-    const homeDir = await mkdtemp(join(tmpdir(), 'usage-engine-'))
-
-    // --- Scenario A: tracking is 'on' ---
-    {
-      const usageTrackingEnabled = vi.fn().mockResolvedValue(true)
-      const fakeApi: Partial<DaemonApi> = {
-        session: vi.fn().mockResolvedValue(fakeSession),
-        usageTrackingEnabled,
-      }
-      const { engine, enqueue } = createEngine({ api: fakeApi, homeDir })
-      const entry = mockEntry()
-
-      await (
-        engine as unknown as { finalize: (e: Entry) => Promise<void> }
-      ).finalize(entry)
-
-      const usageCalls = enqueue.mock.calls.filter(
-        (c) => c[2]?.kind === 'usage'
-      )
-      expect(usageCalls.length).toBeGreaterThan(0)
-      expect(usageCalls[0][1]).toBe('agex_test_1')
-      expect(usageCalls[0][0]).toMatch(/^usage:agex_test_1:[0-9a-f]{40}/)
-      expect(usageCalls[0][2].body.observations).toHaveLength(3)
-
-      const limitsCalls = enqueue.mock.calls.filter(
-        (c) => c[2]?.kind === 'limits'
-      )
-      expect(limitsCalls.length).toBe(1)
-      expect(limitsCalls[0][0]).toMatch(/^limits:host_test_1:\d+$/)
-      expect(limitsCalls[0][2].body.snapshots).toHaveLength(2)
-      expect(usageTrackingEnabled).toHaveBeenCalledWith('proj_test_1')
-      expect(limitsCalls[0][2].body.snapshots[0].accountRef).toBe('codex-personal')
-    }
-
-    // --- Scenario B: tracking is 'off' ---
-    {
-      const fakeApi: Partial<DaemonApi> = {
-        session: vi.fn().mockResolvedValue(fakeSession),
-        usageTrackingEnabled: vi.fn().mockResolvedValue(false),
-      }
-      const { engine, enqueue } = createEngine({ api: fakeApi })
-      const entry = mockEntry()
-
-      await (
-        engine as unknown as { finalize: (e: Entry) => Promise<void> }
-      ).finalize(entry)
-
-      const usageCalls = enqueue.mock.calls.filter(
-        (c) => c[2]?.kind === 'usage'
-      )
-      expect(usageCalls).toHaveLength(0)
-      const limitsCalls = enqueue.mock.calls.filter(
-        (c) => c[2]?.kind === 'limits'
-      )
-      expect(limitsCalls).toHaveLength(0)
-    }
-
-    // Account labels suffice; no auth file is needed for a limit reading.
-    {
-      const fakeApi: Partial<DaemonApi> = {
-        session: vi.fn().mockResolvedValue(fakeSession),
-        usageTrackingEnabled: vi.fn().mockResolvedValue(true),
-      }
-      const { engine, enqueue } = createEngine({ api: fakeApi })
-      await (
-        engine as unknown as { finalize: (e: Entry) => Promise<void> }
-      ).finalize(mockEntry())
-      expect(
-        enqueue.mock.calls.filter((c) => c[2]?.kind === 'usage').length
-      ).toBeGreaterThan(0)
-      expect(
-        enqueue.mock.calls.filter((c) => c[2]?.kind === 'limits')
-      ).toHaveLength(1)
-    }
-
-    // --- Scenario B3: the session has no project -> nothing is read or sent ---
-    {
-      const usageTrackingEnabled = vi.fn().mockResolvedValue(true)
-      const fakeApi: Partial<DaemonApi> = {
-        session: vi
-          .fn()
-          .mockResolvedValue({ ...fakeSession, projectId: undefined }),
-        usageTrackingEnabled,
-      }
-      const { engine, enqueue } = createEngine({ api: fakeApi, homeDir })
-      await (
-        engine as unknown as { finalize: (e: Entry) => Promise<void> }
-      ).finalize(mockEntry())
-      expect(usageTrackingEnabled).not.toHaveBeenCalled()
-      expect(
-        enqueue.mock.calls.filter(
-          (c) => c[2]?.kind === 'usage' || c[2]?.kind === 'limits'
-        )
-      ).toHaveLength(0)
-    }
-
-    // --- Scenario C: preference fetch fails / throws ---
-    {
-      const fakeApi: Partial<DaemonApi> = {
-        session: vi.fn().mockResolvedValue(fakeSession),
-        usageTrackingEnabled: vi
-          .fn()
-          .mockRejectedValue(new Error('Network offline')),
-      }
-      const { engine, enqueue } = createEngine({ api: fakeApi })
-      const entry = mockEntry()
-
-      await (
-        engine as unknown as { finalize: (e: Entry) => Promise<void> }
-      ).finalize(entry)
-
-      const usageCalls = enqueue.mock.calls.filter(
-        (c) => c[2]?.kind === 'usage'
-      )
-      expect(usageCalls).toHaveLength(0)
-    }
-  })
-})
-
-describe('Periodic usage capture', () => {
-  function periodicEngine(
-    api: Partial<DaemonApi>,
-    enqueue: ReturnType<typeof vi.fn>
-  ) {
-    return new Engine({
-      homeDir: '/tmp/test_home',
-      paths: {
-        dir: '/tmp/test_home',
-        socket: '/tmp/test_home/d.sock',
-        lock: '/tmp/test_home/d.lock',
-        state: '/tmp/test_home/state.json',
-        journal: '/tmp/test_home/journal.jsonl',
-        outbox: '/tmp/test_home/outbox.jsonl',
-        log: '/tmp/test_home/daemon.log',
-        runs: '/tmp/test_home/runs',
-      },
-      machineId: 'host_test_1',
-      state: emptyState(),
-      journal: { append: vi.fn() } as unknown as Journal,
-      outbox: { enqueue, flush: vi.fn() } as unknown as Outbox,
-      api: () => api as DaemonApi,
-      log: () => {},
+    it('is false for a missing key, a network error, a non-ok status and a body that is not JSON', async () => {
+      expect(await answer(() => new Response(LIVE_CREDITS), {})).toMatchObject({ ok: false, rows: [] })
+      expect(await answer(() => { throw new Error('offline') })).toMatchObject({ ok: false, rows: [] })
+      for (const status of [401, 429, 500])
+        expect(await answer(() => new Response(LIVE_CREDITS, { status }))).toMatchObject({ ok: false, rows: [] })
+      expect(await answer(() => new Response('<html>', { status: 200 }))).toMatchObject({ ok: false, rows: [] })
     })
-  }
-  const entry = {
-    id: 'entry_p',
-    executionId: 'agex_p',
-    nativeRef: 'codex:sess_codex_123',
-    launch: null,
-  } as unknown as Entry
-  const session = {
-    projectId: 'proj_p',
-    identity: { model: { value: 'o3-mini' } },
-  } as unknown as AgentSession
+  })
 
-  it('runs beside the heartbeat, one at a time, and posts only the readings it has not posted', async () => {
-    vi.spyOn(sessionArtifacts, 'findTranscript').mockResolvedValue(
-      join(FIXTURES_DIR, 'codex-rollout.jsonl')
-    )
-    let release: (value: AgentSession) => void = () => {}
-    const sessionCall = vi.fn(
-      () => new Promise<AgentSession>((resolve) => (release = resolve))
-    )
-    const enqueue = vi.fn().mockResolvedValue(undefined)
-    const engine = periodicEngine(
-      {
-        session: sessionCall,
-        usageTrackingEnabled: vi.fn().mockResolvedValue(true),
+  it('readVercelGatewayUsage leaves a window or pass with a limit and no used amount without a percent', async () => {
+    const rows = await gatewayRead({
+      token_pass: {
+        granted: '5',
+        window: { limit: '1', started_at: '2026-12-19T19:00:00Z', resets_at: '2026-12-20T00:00:00Z' },
       },
-      enqueue
-    )
-    const schedule = (
-      engine as unknown as {
-        scheduleUsageCapture: (e: Entry) => void
-      }
-    ).scheduleUsageCapture.bind(engine)
-
-    schedule(entry)
-    schedule(entry)
-    expect(sessionCall).toHaveBeenCalledTimes(1)
-    release(session)
-    await vi.waitFor(() => expect(enqueue).toHaveBeenCalled())
-    await new Promise((resolve) => setTimeout(resolve, 20))
-    const usageBodies = () =>
-      enqueue.mock.calls
-        .filter((c) => c[2]?.kind === 'usage')
-        .map((c) => c[2].body.observations)
-    expect(usageBodies()).toHaveLength(1)
-    expect(usageBodies()[0]).toHaveLength(3)
-
-    // A second capture finds nothing new and posts no usage again.
-    sessionCall.mockResolvedValue(session as never)
-    schedule(entry)
-    await new Promise((resolve) => setTimeout(resolve, 50))
-    expect(usageBodies()).toHaveLength(1)
-  })
-})
-
-describe('Heartbeat usage tick', () => {
-  it('5. The periodic tick enqueues on every 10th tick only', async () => {
-    const enqueue = vi.fn().mockResolvedValue(undefined)
-    const outbox = { enqueue } as unknown as Outbox
-
-    const liveEntry: Entry = {
-      id: 'entry_live_1',
-      managed: false,
-      phase: 'running',
-      pid: 1111,
-      startTime: '100',
-      executionId: 'agex_live_1',
-      parentExecutionId: null,
-      briefId: null,
-      nativeRef: 'codex:sess_1',
-      cwd: '/tmp/repo',
-      registeredAt: 1000,
-      spawnedAt: null,
-      baseline: null,
-      launch: null,
-      deadlineAt: null,
-      startupUnconfirmed: false,
-      sharedTree: false,
-      exit: null,
-      recoveryReportId: null,
-      reportReadyAt: null,
-      runtimeStatus: null,
-      endReason: null,
-      reportId: null,
-      seq: 1,
-      finalizedAt: null,
-    }
-
-    const usageHook = vi.fn().mockResolvedValue(undefined)
-
-    // Ticks 1 to 9: usageHook should NOT be called
-    for (let tick = 1; tick <= 9; tick++) {
-      await queueHeartbeats([liveEntry], outbox, usageHook, tick)
-      expect(usageHook).not.toHaveBeenCalled()
-    }
-
-    // Tick 10: usageHook should be called once
-    await queueHeartbeats([liveEntry], outbox, usageHook, 10)
-    expect(usageHook).toHaveBeenCalledTimes(1)
-    expect(usageHook).toHaveBeenCalledWith(liveEntry)
-
-    // Ticks 11 to 19: usageHook should not be called again
-    for (let tick = 11; tick <= 19; tick++) {
-      await queueHeartbeats([liveEntry], outbox, usageHook, tick)
-      expect(usageHook).toHaveBeenCalledTimes(1)
-    }
-
-    // Tick 20: usageHook called second time
-    await queueHeartbeats([liveEntry], outbox, usageHook, 20)
-    expect(usageHook).toHaveBeenCalledTimes(2)
-  })
-})
-
-describe('usageTrackingEnabled', () => {
-  const http = (data: unknown) =>
-    ({
-      session: vi.fn(),
-      reports: vi.fn(),
-      brief: vi.fn(),
-      get: vi.fn().mockResolvedValue({ data, error: null }),
-      post: vi.fn(),
-    }) as unknown as DaemonHttpApi & { get: ReturnType<typeof vi.fn> }
-
-  it('asks for the own value of the person and reads it', async () => {
-    const fake = http([{ key: 'usage.tracking', value: 'on' }])
-    expect(
-      await createDaemonApi(fake, 'usr_1').usageTrackingEnabled!('prj_1')
-    ).toBe(true)
-    expect(fake.get).toHaveBeenCalledWith(
-      '/preferences?projectId=prj_1&userId=usr_1&keys=usage.tracking',
-      expect.anything()
-    )
-    const off = http([{ key: 'usage.tracking', value: 'off' }])
-    expect(
-      await createDaemonApi(off, 'usr_1').usageTrackingEnabled!('prj_1')
-    ).toBe(false)
-  })
-
-  it('fails closed without a person', async () => {
-    const fake = http([{ key: 'usage.tracking', value: 'on' }])
-    expect(await createDaemonApi(fake).usageTrackingEnabled!('prj_1')).toBe(
-      false
-    )
-    expect(fake.get).not.toHaveBeenCalled()
-  })
-})
-
-describe('createDaemonApi deliver', () => {
-  it('6. deliver routes the new kinds (usage and limits)', async () => {
-    const postMock = vi
-      .fn()
-      .mockResolvedValue({ data: { inserted: 1 }, error: null })
-    const fakeHttp: DaemonHttpApi = {
-      session: vi.fn(),
-      reports: vi.fn(),
-      brief: vi.fn(),
-      get: vi.fn(),
-      post: postMock,
-      patch: vi.fn(),
-    }
-
-    const api = createDaemonApi(fakeHttp)
-
-    // usage
-    const usageOp: QueuedOp = {
-      key: 'usage:agex_test_1:abc123',
-      executionId: 'agex_test_1',
-      kind: 'usage',
-      body: { observations: [] },
-      createdAt: 1000,
-      attempts: 0,
-      nextAttemptAt: 1000,
-    }
-    const usageRes = await api.deliver(usageOp)
-    expect(usageRes).toEqual({ ok: true })
-    expect(postMock).toHaveBeenLastCalledWith(
-      '/delivery/executions/agex_test_1/usage',
-      usageOp.body,
-      expect.anything()
-    )
-
-    // limits
-    const limitsOp: QueuedOp = {
-      key: 'limits:host_1:1762689600',
-      executionId: 'agex_test_1',
-      kind: 'limits',
-      body: { snapshots: [] },
-      createdAt: 1000,
-      attempts: 0,
-      nextAttemptAt: 1000,
-    }
-    const limitsRes = await api.deliver(limitsOp)
-    expect(limitsRes).toEqual({ ok: true })
-    expect(postMock).toHaveBeenLastCalledWith(
-      '/delivery/limit-snapshots',
-      limitsOp.body,
-      expect.anything()
-    )
+    })
+    expect(windowRow(rows)).toMatchObject({ used: null, limit: 1, usedPercent: null })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:pass')).toMatchObject({ used: null, limit: 5, usedPercent: null })
   })
 })

@@ -371,7 +371,10 @@ export async function readHarnessUsage(
           fetch: fetchWithStatus,
         })
     if (deps.signal?.aborted) return failed('The read was cancelled')
-    if (!optional.length) {
+    // A parsed gateway response is the whole picture, so rows it no longer
+    // reports are cleared; it may even report none.
+    const gatewayComplete = gateway?.ok === true
+    if (!optional.length && !gatewayComplete) {
       if (authRequired) return { status: 'auth-required' }
       const rateLimit = limited as { retryAt: number | null } | null
       return rateLimit ? { status: 'rate-limited', ...rateLimit } : failed('The usage endpoint returned no readings')
@@ -384,10 +387,10 @@ export async function readHarnessUsage(
             source: 'vercel-gateway',
           }
         : undefined
-    // Independent endpoints and T3 observations can return partial results.
     return {
       status: 'read',
-      complete: false,
+      // Independent endpoints and T3 observations can return partial results.
+      ...(gatewayComplete ? {} : { complete: false as const }),
       rows: optional.map(({ observedOnMachineId: _machine, ...row }) => row),
       ...(detectedPlan ? { detectedPlan } : {}),
     }

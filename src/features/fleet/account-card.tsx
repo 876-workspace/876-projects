@@ -1,9 +1,11 @@
 import Link from 'next/link'
 import {
   formatAgo,
+  gatewayUsageCard,
   type FleetAccount,
   type FleetStatus,
 } from '@876/projects/contracts'
+import { GatewayUsageCard } from '@/features/usage/gateway-usage-card'
 import { UsedMeter } from '@/features/usage/used-meter'
 import { AccountKeepAliveSettings } from './account-keepalive-settings'
 import { FleetBadge } from './fleet-badge'
@@ -196,23 +198,27 @@ export function AccountCard({
   const histories = [...limits.account, ...limits.models].filter(
     (row) => row.history.length >= 2
   )
+  const gateway = gatewayUsageCard(account, now)
 
   return (
     <article
       aria-label={`Account ${account.label}`}
       className="flex min-w-0 flex-col gap-2"
     >
-      {limits.account.length === 0 && limits.models.length === 0 ? (
+      {gateway ? (
+        <GatewayUsageCard card={gateway} now={now} timeZone={timeZone} />
+      ) : null}
+      {!gateway && limits.account.length === 0 && limits.models.length === 0 ? (
         <p className="text-fg-muted text-caption">No reading yet</p>
       ) : null}
-      {limits.account.length > 0 ? (
+      {!gateway && limits.account.length > 0 ? (
         <ul className="divide-divider divide-y">
           {limits.account.map((row) => (
             <LimitItem key={row.key} row={row} />
           ))}
         </ul>
       ) : null}
-      {limits.models.length > 0 ? (
+      {!gateway && limits.models.length > 0 ? (
         <section aria-label="Model limits" className="space-y-1">
           <h4 className="text-fg-muted text-caption font-medium">
             Model limits

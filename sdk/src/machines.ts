@@ -17,6 +17,7 @@ import {
   fleetReadyNowSchema,
 } from './fleet-readiness.js'
 import {
+  formatLimitQuantity,
   limitProvenanceLabel,
   type UsageLimitReading,
   formatResetDuration,
@@ -822,7 +823,9 @@ export function quotaCheckIn(
               ? `refused: ${refusal.detail ?? 'authentication refusal'}`
               : row.resetsAt !== null && row.resetsAt <= now
                 ? 'needs verification'
-                : 'remaining unknown'
+                : row.unit === 'usd' && (row.used !== null || row.limit !== null)
+                  ? formatLimitQuantity(row)
+                  : 'remaining unknown'
           const scope = row.scopeModel ? ` (${row.scopeModel})` : ''
           const observed = `${new Date(row.observedAt * 1000).toISOString()} (${formatResetDuration(Math.max(0, now - row.observedAt))} ago, ${formatUsageWindowStatus(row, now)})`
           const reset = row.resetsAt === null

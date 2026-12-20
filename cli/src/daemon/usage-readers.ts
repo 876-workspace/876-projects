@@ -578,32 +578,40 @@ export type OpenRouterCreditsResponse = {
 const OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1'
 const VERCEL_GATEWAY_BASE_URL = 'https://ai-gateway.vercel.sh/v1'
 
-export type VercelGatewayPassLabel = 'Token Pass Plus' | 'Token Pass' | 'AI Gateway credit grant'
+/** "Token Pass" when the response carries a pass; "AI Gateway credits" when it does not. */
+export type VercelGatewayPassLabel = 'Token Pass' | 'AI Gateway credits'
 
 export type VercelGatewayUsageResult = {
   rows: LimitInput[]
-  passLabel: VercelGatewayPassLabel | null
+  passLabel: VercelGatewayPassLabel
+  /**
+   * True only when the HTTP response was ok and its body parsed. Then `rows`
+   * is everything the gateway reports, even when empty; otherwise nothing was
+   * learned and no earlier reading may be cleared.
+   */
+  ok: boolean
 }
 
-
+/**
+ * `GET /v1/credits`. Amounts are decimal strings in USD. `balance` is prepaid
+ * credit, `token_pass.remaining` the monthly allowance, `token_pass.window` the
+ * rolling window and `total_used` everything the key has spent. They are never
+ * combined.
+ */
 const vercelGatewayCreditsSchema = z.object({
-  balance: z.string().optional(),
-  total_used: z.string().optional(),
+  balance: z.string().nullish(),
+  total_used: z.string().nullish(),
   token_pass: z
     .looseObject({
-      granted: z.string().optional(),
-      remaining: z.string().optional(),
+      granted: z.string().nullish(),
+      remaining: z.string().nullish(),
       resets_at: z.string().nullish(),
-      tier: z.string().optional(),
-      plan: z.string().optional(),
       window: z
         .looseObject({
-          limit: z.string().optional(),
-          used: z.string().optional(),
+          limit: z.string().nullish(),
+          used: z.string().nullish(),
           resets_at: z.string().nullish(),
           started_at: z.string().nullish(),
-          duration: z.union([z.string(), z.number()]).optional(),
-          period: z.string().optional(),
         })
         .nullish(),
     })
@@ -611,9 +619,34 @@ const vercelGatewayCreditsSchema = z.object({
 })
 
 function finiteAmount(raw: string | undefined | null): number | null {
-  if (raw === undefined || raw === null) return null
+  if (raw === undefined || raw === null || raw.trim() === '') return null
   const value = Number(raw)
   return Number.isFinite(value) ? value : null
+}
+
+const DECIMAL_AMOUNT = /^-?\d+(?:\.\d+)?$/
+
+/**
+ * `a - b` for two decimal strings, exact: float subtraction of 5 and 4.99996
+ * would leave noise far below the response's own precision. Null when either
+ * is missing or not a plain decimal.
+ */
+function decimalDifference(
+  a: string | null | undefined,
+  b: string | null | undefined
+): number | null {
+  const left = a?.trim()
+  const right = b?.trim()
+  if (!left || !right || !DECIMAL_AMOUNT.test(left) || !DECIMAL_AMOUNT.test(right))
+    return null
+  const places = Math.max(left.split('.')[1]?.length ?? 0, right.split('.')[1]?.length ?? 0)
+  const scaled = (value: string) => {
+    const [whole = '0', fraction = ''] = value.replace('-', '').split('.')
+    const units = BigInt(whole + fraction.padEnd(places, '0'))
+    return value.startsWith('-') ? -units : units
+  }
+  const result = Number(scaled(left) - scaled(right)) / 10 ** places
+  return Number.isFinite(result) ? result : null
 }
 
 function resetTimeSeconds(raw: string | null | undefined): number | null {
@@ -623,63 +656,38 @@ function resetTimeSeconds(raw: string | null | undefined): number | null {
 }
 
 /**
- * The window kind for a response-declared span: round
- * `(resets_at - started_at) / 60000` in minutes, map 300 to `five_hour`, 1440
- * to `daily`, 10080 to `weekly`, and name any other span `window_<minutes>m`.
+ * The window's length, from the response's own `started_at` and `resets_at`
+ * and nothing else. A span the response does not give, or gives backwards, is
+ * `unknown`. 300, 1440 and 10080 minutes use the ledger's well-known names.
  */
-function vercelGatewayWindowKind(minutes: number): string {
-  if (minutes === 300) return 'five_hour'
-  if (minutes === 1440) return 'daily'
-  if (minutes === 10080) return 'weekly'
-  return `window_${minutes}m`
-}
-
-function gatewayWindow(
-  window: NonNullable<
-    NonNullable<NonNullable<ReturnType<typeof vercelGatewayCreditsSchema.parse>['token_pass']>['window']>
-  >,
-  tokenPass: NonNullable<ReturnType<typeof vercelGatewayCreditsSchema.parse>['token_pass']>,
-  observedAt: number
+function vercelGatewayWindow(
+  window: { started_at?: string | null; resets_at?: string | null }
 ): { windowKind: string; windowMinutes: number | null } {
   const startedAt = resetTimeSeconds(window.started_at)
   const resetsAt = resetTimeSeconds(window.resets_at)
-  if (startedAt !== null && resetsAt !== null) {
-    const windowMinutes = Math.round((resetsAt - startedAt) / 60)
-    return {
-      windowKind: vercelGatewayWindowKind(windowMinutes),
-      windowMinutes,
-    }
-  }
-  // Legacy shape: the response carries no span, so infer from the time left.
-  const secondsUntilReset =
-    resetsAt === null ? null : resetsAt - observedAt
-  if (secondsUntilReset !== null && secondsUntilReset <= 5 * 60 * 60)
-    return { windowKind: 'five_hour', windowMinutes: 300 }
-  if (secondsUntilReset !== null && secondsUntilReset <= 24 * 60 * 60)
-    return { windowKind: 'daily', windowMinutes: 1440 }
-  const declaredTier = `${tokenPass.tier ?? ''} ${tokenPass.plan ?? ''}`
-    .toLowerCase()
-    .replace(/[_-]+/g, ' ')
-  if (/\btoken pass\b/.test(declaredTier) && !/\bplus\b/.test(declaredTier))
-    return { windowKind: 'five_hour', windowMinutes: 300 }
-  return { windowKind: 'unknown', windowMinutes: null }
+  if (startedAt === null || resetsAt === null || resetsAt <= startedAt)
+    return { windowKind: 'unknown', windowMinutes: null }
+  const windowMinutes = Math.round((resetsAt - startedAt) / 60)
+  const windowKind =
+    windowMinutes === 300
+      ? 'five_hour'
+      : windowMinutes === 1440
+        ? 'daily'
+        : windowMinutes === 10080
+          ? 'weekly'
+          : `window_${windowMinutes}m`
+  return { windowKind, windowMinutes }
 }
 
-function gatewayPassWindow(
-  tokenPass: NonNullable<ReturnType<typeof vercelGatewayCreditsSchema.parse>['token_pass']>,
-  observedAt: number
-): { windowKind: string; windowMinutes: number | null } {
-  const resetsAt = resetTimeSeconds(tokenPass.resets_at)
-  const remaining = resetsAt === null ? null : resetsAt - observedAt
-  return remaining !== null && remaining > 0 && remaining <= 32 * 24 * 60 * 60
-    ? { windowKind: 'monthly', windowMinutes: 43200 }
-    : { windowKind: 'credits', windowMinutes: null }
+/** Used over limit as a percentage, unrounded; formatting rounds. */
+function gatewayPercent(used: number | null, limit: number | null): number | null {
+  if (used === null || limit === null || limit <= 0) return null
+  return Math.min(100, Math.max(0, (used / limit) * 100))
 }
-
 
 /**
  * Reads Vercel AI Gateway credits using the key in `env[input.apiKeyEnv]`.
- * Never persists or logs the API key; label detection follows the response.
+ * Never persists or logs the API key.
  */
 async function readVercelGatewayUsageResult(input: {
   machineId: string
@@ -694,8 +702,9 @@ async function readVercelGatewayUsageResult(input: {
   baseUrl?: string
   signal?: AbortSignal
 }): Promise<VercelGatewayUsageResult> {
+  const none: VercelGatewayUsageResult = { rows: [], passLabel: 'AI Gateway credits', ok: false }
   const apiKey = (input.env ?? process.env)[input.apiKeyEnv]?.trim()
-  if (!apiKey) return { rows: [], passLabel: null }
+  if (!apiKey) return none
   const fetcher = input.fetch ?? globalThis.fetch
   const baseUrl = (input.baseUrl ?? VERCEL_GATEWAY_BASE_URL).replace(/\/+$/, '')
   const observedAt = input.observedAt ?? Math.floor(Date.now() / 1000)
@@ -710,11 +719,11 @@ async function readVercelGatewayUsageResult(input: {
     },
     signal: input.signal,
   }).catch(() => null)
-  if (!response?.ok) return { rows: [], passLabel: null }
+  if (!response?.ok) return none
   const parsed = vercelGatewayCreditsSchema.safeParse(
     await response.json().catch(() => null)
   )
-  if (!parsed.success) return { rows: [], passLabel: null }
+  if (!parsed.success) return none
   const payload = parsed.data
   const limits: LimitInput[] = []
   const add = (row: {
@@ -740,7 +749,7 @@ async function readVercelGatewayUsageResult(input: {
       unit: 'usd',
       used: row.used,
       limit: row.limit,
-      usedPercent: percentFromAmounts(row.used, row.limit),
+      usedPercent: gatewayPercent(row.used, row.limit),
       state: row.state,
       provenance: 'reader',
       confidence,
@@ -752,39 +761,33 @@ async function readVercelGatewayUsageResult(input: {
   const tokenPass = payload.token_pass
   if (tokenPass) {
     const window = tokenPass.window
-    const dailyUsed = finiteAmount(window?.used)
-    const dailyLimit = finiteAmount(window?.limit)
-    if (dailyUsed !== null || dailyLimit !== null) {
-      const namedWindow = window
-        ? gatewayWindow(window, tokenPass, observedAt)
-        : null
+    const windowUsed = finiteAmount(window?.used)
+    const windowLimit = finiteAmount(window?.limit)
+    if (window && (windowUsed !== null || windowLimit !== null)) {
+      const named = vercelGatewayWindow(window)
       add({
         rawId: 'vercel-gateway:window',
         bucket,
-        windowKind: namedWindow?.windowKind ?? 'unknown',
-        windowMinutes: namedWindow?.windowMinutes ?? null,
-        used: dailyUsed,
-        limit: dailyLimit,
-        resetsAt: resetTimeSeconds(window?.resets_at),
+        windowKind: named.windowKind,
+        windowMinutes: named.windowMinutes,
+        used: windowUsed,
+        limit: windowLimit,
+        resetsAt: resetTimeSeconds(window.resets_at),
         state:
-          dailyUsed !== null && dailyLimit !== null && dailyUsed >= dailyLimit
+          windowUsed !== null && windowLimit !== null && windowUsed >= windowLimit
             ? 'exhausted'
             : 'available',
       })
     }
     const granted = finiteAmount(tokenPass.granted)
     const remaining = finiteAmount(tokenPass.remaining)
-    const used =
-      granted !== null && remaining !== null
-        ? Math.round((granted - remaining) * 100) / 100
-        : null
-    if (granted !== null || remaining !== null || used !== null) {
-      const passWindow = gatewayPassWindow(tokenPass, observedAt)
+    const used = decimalDifference(tokenPass.granted, tokenPass.remaining)
+    if (granted !== null || remaining !== null) {
       add({
         rawId: 'vercel-gateway:pass',
         bucket: `${bucket}:pass`,
-        windowKind: passWindow.windowKind,
-        windowMinutes: passWindow.windowMinutes,
+        windowKind: 'monthly',
+        windowMinutes: null,
         used,
         limit: granted,
         resetsAt: resetTimeSeconds(tokenPass.resets_at),
@@ -793,12 +796,26 @@ async function readVercelGatewayUsageResult(input: {
     }
   }
 
-  const totalUsed = finiteAmount(payload.total_used)
-  if (totalUsed !== null) {
+  // Prepaid credit: the amount left sits in `limit`; nothing says what was bought.
+  const balance = finiteAmount(payload.balance)
+  if (balance !== null) {
     add({
       rawId: 'vercel-gateway:balance',
       bucket: `${bucket}:balance`,
       windowKind: 'balance',
+      windowMinutes: null,
+      used: null,
+      limit: balance,
+      resetsAt: null,
+      state: 'available',
+    })
+  }
+  const totalUsed = finiteAmount(payload.total_used)
+  if (totalUsed !== null) {
+    add({
+      rawId: 'vercel-gateway:total',
+      bucket: `${bucket}:total`,
+      windowKind: 'total_used',
       windowMinutes: null,
       used: totalUsed,
       limit: null,
@@ -806,18 +823,7 @@ async function readVercelGatewayUsageResult(input: {
       state: 'available',
     })
   }
-  if (!tokenPass) return { rows: limits, passLabel: null }
-  const declared = `${tokenPass.tier ?? ''} ${tokenPass.plan ?? ''}`
-    .toLowerCase()
-    .replace(/[_-]+/g, ' ')
-  const hasFiveHourWindow = limits.some((row) => row.windowKind === 'five_hour')
-  const passLabel: VercelGatewayPassLabel =
-    /\b(?:plus|token pass plus)\b/.test(declared) && !hasFiveHourWindow
-      ? 'Token Pass Plus'
-      : /\btoken pass\b/.test(declared) || hasFiveHourWindow
-        ? 'Token Pass'
-        : 'AI Gateway credit grant'
-  return { rows: limits, passLabel }
+  return { rows: limits, passLabel: tokenPass ? 'Token Pass' : 'AI Gateway credits', ok: true }
 }
 
 export async function readVercelGatewayUsage(input: {
