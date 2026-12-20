@@ -203,10 +203,10 @@ async function ModuleList({ access }: { access: AccessContext }) {
 export default async function ModulesPage({
   searchParams,
 }: {
-  searchParams?: Promise<{ error?: string }>
-} = {}) {
+  searchParams: Promise<{ error?: string }>
+}) {
   const access = await requireAppPermission('settings.view')
-  const error = (await searchParams)?.error
+  const error = (await searchParams).error
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <PageHeader>

@@ -9,14 +9,14 @@ import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
 
-export async function GET(request?: Request) {
+export async function GET(request: Request) {
   const auth: ApiContext = await requireApiAccess({
     module: 'projects',
     permission: 'projects.view',
   })
   if (auth.response) return auth.response
 
-  const teamId = request ? new URL(request.url).searchParams.get('teamId') : null
+  const teamId = new URL(request.url).searchParams.get('teamId')
   const result = teamId
     ? await projects.projectTemplates.list(auth.orgId, { teamId })
     : await projects.projectTemplates.list(auth.orgId)

@@ -43,7 +43,7 @@ beforeEach(() => {
 
 describe('GET /api/project-templates', () => {
   it('requires the projects view permission', async () => {
-    await GET()
+    await GET(new Request('http://localhost/api/project-templates'))
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({
       module: 'projects',
@@ -52,7 +52,9 @@ describe('GET /api/project-templates', () => {
   })
 
   it('returns the template list in the data envelope', async () => {
-    const response = await GET()
+    const response = await GET(
+      new Request('http://localhost/api/project-templates')
+    )
 
     expect(await response.json()).toEqual({
       data: { object: 'list', data: [TEMPLATE] },
@@ -65,7 +67,9 @@ describe('GET /api/project-templates', () => {
       response: new Response(null, { status: 403 }),
     })
 
-    const response = await GET()
+    const response = await GET(
+      new Request('http://localhost/api/project-templates')
+    )
 
     expect(response.status).toBe(403)
     expect(mocks.list).not.toHaveBeenCalled()
@@ -80,7 +84,9 @@ describe('GET /api/project-templates', () => {
       },
     })
 
-    const response = await GET()
+    const response = await GET(
+      new Request('http://localhost/api/project-templates')
+    )
 
     expect(response.status).toBe(404)
     expect(await response.json()).toMatchObject({
