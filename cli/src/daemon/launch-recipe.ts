@@ -1,0 +1,462 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { totalmem } from 'node:os'
+import { join, resolve } from 'node:path'
+import { launchRecipeInputSchema, type LaunchRecipe } from '@876/projects'
+import { daemonPaths, type WorktreeSetup } from '@876/projects/agent-daemon'
+import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
+import {
+  loadCatalog,
+  launchableModels,
+  matchModel,
+  unknownModelMessage,
+} from '../model-catalog.js'
+import {
+  buildDelegatedHarnessCommand,
+  forwardCodexMcpEnv,
+  headlessAccessFor,
+} from '../harnesses/command.js'
+import { buildWorkerPreamble, type DelegationApi } from './delegations.js'
+import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
+import {
+  readDelegationAccess,
+  clampDelegatedRoute,
+} from './delegation-access.js'
+import { getHarnessAuthCheckCommand, runPreflight } from './preflight.js'
+import {
+  detectAccounts,
+  readAccountsConfig,
+  resolveRouteAccount,
+} from './accounts.js'
+import { launchHarnessId } from '../harness.js'
+import { buildChildEnv } from './child-env.js'
+import { headlessInstallEnv } from './root-sandbox.js'
+import { nonInteractiveGitEnv } from './git-env.js'
+import { machineConfig, machineId } from './machine.js'
+import {
+  availableMemoryMb,
+  DEFAULT_MIN_MEMORY_MB,
+  defaultWorkerMemoryMaxMb,
+} from './queue.js'
+import { scopedWorkerCommand } from './processes.js'
+import { createUsageDependencies } from './usage-preflight.js'
+import { spawnRunner } from './usage-collector.js'
+import { prepareIsolatedWorktree } from './worktree.js'
+
+export class LaunchRecipeError extends Error {
+  constructor(
+    public readonly code: string,
+    message: string
+  ) {
+    super(message)
+    this.name = 'LaunchRecipeError'
+  }
+}
+
+export async function resolveRecipeModel(
+  api: DelegationApi,
+  homeDir: string,
+  harness: string | undefined,
+  model: string
+) {
+  const { models } = await loadCatalog(homeDir, api, { refresh: true })
+  if (harness) {
+    const canonicalHarness = launchHarnessId(harness) ?? harness
+    const hit = matchModel(models, canonicalHarness, model)
+    if (!hit)
+      throw new LaunchRecipeError(
+        'invalid-model',
+        unknownModelMessage(models, canonicalHarness, model)
+      )
+    return hit
+  }
+  const harnesses = [...new Set(models.map((entry) => entry.harness))]
+  const matches = harnesses.flatMap((id) => {
+    const hit = matchModel(models, id, model)
+    return hit ? [hit] : []
+  })
+  if (!matches.length) {
+    const valid = [
+      ...new Set(
+        harnesses.flatMap((id) =>
+          launchableModels(models, id).map((entry) => entry.id)
+        )
+      ),
+    ]
+    throw new LaunchRecipeError(
+      'invalid-model',
+      `Unknown or retired model "${model}". Valid models: ${valid.join(', ')}.`
+    )
+  }
+  const accounts = await readAccountsConfig(homeDir)
+  return (
+    matches.find((hit) =>
+      Object.values(accounts.instances).some(
+        (instance) => launchHarnessId(instance.harness) === hit.harness
+      )
+    ) ?? matches[0]!
+  )
+}
+
+export async function buildLaunchRecipe(input: {
+  api: DelegationApi
+  executionId: string
+  host?: HostEnvironment
+  cwd?: string
+  force?: boolean
+  worktree?: boolean
+  worktreeSetup?: WorktreeSetup
+  maxRuntimeMs?: number
+  runtime?: LaunchRecipe['runtime']
+  grants?: string[]
+  capabilities?: string[]
+}): Promise<LaunchRecipe> {
+  const { api, executionId } = input
+  const { projects, organizationId } = api
+  const host = input.host ?? hostEnvironmentFromProcess()
+  let cwd = resolve(input.cwd ?? process.cwd())
+  const executionResult = await projects.delivery.executions.retrieve(
+    organizationId,
+    executionId
+  )
+  if (executionResult.error)
+    throw new Error(
+      `Projects could not read execution: ${executionResult.error.message}`
+    )
+  const execution = executionResult.data
+  if (!execution.briefId || !execution.parentExecutionId)
+    throw new Error('Recipe requires a delegated Brief and parent execution.')
+  const [briefResult, recorded, routing, run] = await Promise.all([
+    projects.delivery.briefs.retrieve(organizationId, execution.briefId),
+    projects.delivery.delegations.list(
+      organizationId,
+      execution.parentExecutionId,
+      { taskId: executionId }
+    ),
+    projects.agentConfiguration.routing(organizationId),
+    projects.delivery.runs.retrieve(organizationId, execution.runId),
+  ])
+  if (briefResult.error || recorded.error || routing.error || run.error)
+    throw new Error(
+      'Projects could not verify the Brief, routing or worker access. Retry when Projects is reachable.'
+    )
+  const access = await readDelegationAccess(
+    projects,
+    organizationId,
+    run.data.createdByUserId ?? api.userId ?? null
+  )
+  if (!access.verified)
+    throw new Error(`Projects could not verify worker access: ${access.reason}`)
+  const snapshot = recorded.data.data.find(
+    (item) => item.executionId === executionId
+  )
+  if (!snapshot) throw new Error('Projects did not return the delegation.')
+  const target: LaunchTarget = {
+    harness: execution.harnessKey ?? undefined,
+    model: execution.rawModelIdentifier ?? undefined,
+    effort: execution.rawReasoningEffort ?? undefined,
+    account: snapshot.requestedAccount ?? undefined,
+  }
+  if (target.model) {
+    const requested = await resolveRecipeModel(
+      api,
+      host.homeDir,
+      target.harness,
+      target.model
+    )
+    target.model = requested.id
+    if (!target.harness && !target.account) target.harness = requested.harness
+  }
+  const selected = await resolveLaunchWithSdk(host, projects, organizationId, {
+    target,
+    role: execution.role ?? undefined,
+    policy: routing.data.policy,
+  })
+  const route = clampDelegatedRoute(selected.route, access.mode)
+  if (!route || access.mode !== 'trusted' || route.access === 'standard')
+    throw new Error(
+      'Projects worker access policy does not permit full access on this route.'
+    )
+  if (headlessAccessFor(route.harness) !== 'trusted')
+    throw new LaunchRecipeError(
+      'access-unsupported',
+      `${route.harness} has no full-access launch flag in the catalog.`
+    )
+  const model = await resolveRecipeModel(
+    api,
+    host.homeDir,
+    route.harness,
+    route.model
+  )
+  const account = await resolveRouteAccount(host, route)
+  const eligible = await projects.delivery.executions.policyEligibility(
+    organizationId,
+    executionId,
+    {
+      candidates: [
+        {
+          key: selected.routeName,
+          harness: route.harness,
+          model: model.id,
+          accountRef: account.accountRef ?? null,
+        },
+      ],
+    }
+  )
+  if (eligible.error || !eligible.data.results[0]?.eligible)
+    throw new Error('Projects could not authorize this worker route.')
+  const memory = await availableMemoryMb()
+  if (memory < DEFAULT_MIN_MEMORY_MB && !input.force)
+    throw new Error(
+      `Live memory is below ${DEFAULT_MIN_MEMORY_MB} MB. Retry with --force to override.`
+    )
+  const machine = await machineConfig(host.homeDir)
+  const authCheck =
+    route.authCheck ?? getHarnessAuthCheckCommand(route.harness) ?? undefined
+  const login =
+    route.harness === 'claude'
+      ? 'claude auth login'
+      : route.harness === 'codex'
+        ? 'codex login'
+        : `${route.harness} login`
+  if (route.harness === 'agy' && route.runtime !== 't3' && !route.authCheck) {
+    const detected = await detectAccounts({
+      ...host,
+      homeDir: route.env?.HOME ?? host.homeDir,
+    })
+    if (!detected.some((item) => item.harness === 'agy'))
+      throw new LaunchRecipeError(
+        'auth-required',
+        `Run ${login} for ${selected.routeName}.`
+      )
+  }
+  const preflight = await runPreflight({
+    route: { ...route, model: model.id, authCheck },
+    routeName: selected.routeName,
+    cwd,
+    env: host,
+    headless: true,
+    skipWorkspaceInstallCheck: true,
+    skipMcp: true,
+    machineLabel: machine.label,
+    probes: {
+      runAuthCheck: async (command, env) => {
+        const result = await spawnRunner(host)(command, {
+          env,
+          timeoutMs: 10_000,
+        })
+        const signedOut = /"loggedIn"\s*:\s*false/.test(result.stdout)
+        return {
+          ok: !result.timedOut && result.exitCode === 0 && !signedOut,
+          detail: signedOut ? 'Not logged in.' : result.stderr || result.stdout,
+        }
+      },
+    },
+  })
+  if (!preflight.ok) {
+    const instruction =
+      preflight.code === 'auth-required' ||
+      preflight.code === 'auth-check-failed'
+        ? ` Run ${login} for ${selected.routeName}.`
+        : ''
+    throw new LaunchRecipeError(
+      preflight.code ?? 'invalid-request',
+      (preflight.message ?? 'Worker preflight failed.') + instruction
+    )
+  }
+  if (input.worktree || input.worktreeSetup) {
+    cwd = (
+      await prepareIsolatedWorktree({
+        repoCwd: cwd,
+        ...input.worktreeSetup,
+        executionId,
+        homeDir: host.homeDir,
+        daemonDir: daemonPaths(host.homeDir).dir,
+      })
+    ).cwd
+  }
+  const fleet = await projects.delivery.fleet.retrieve(organizationId)
+  if (fleet.error)
+    throw new Error(`Projects fleet unavailable: ${fleet.error.message}`)
+  // Phase 9 owns the shared fleet advice builder.
+  const localMachineId = await machineId(host.homeDir)
+  const ledger = createUsageDependencies({
+    host,
+    machineId: localMachineId,
+    projects,
+    organizationId,
+  }).ledger
+  const now = Date.now()
+  const labelFor = (ref: string) =>
+    fleet.data.accounts?.find((item) => item.accountRef === ref)?.label ?? ref
+  const selectedAccount = labelFor(account.accountRef)
+  const usage: LaunchRecipe['advice']['usage'] = (await ledger.read()).map(
+    (row) => {
+      const stale = now - row.observedAt * 1000 > 300_000
+      return {
+        account: labelFor(row.accountRef),
+        window: row.windowKind,
+        usedPercent: row.usedPercent,
+        state:
+          stale ||
+          row.unreadableReason ||
+          (row.resetsAt !== null && row.resetsAt * 1000 <= now)
+            ? 'unknown'
+            : row.state === 'exhausted'
+              ? 'exhausted'
+              : (row.usedPercent ?? 0) >= 80
+                ? 'low'
+                : 'available',
+        readAt: new Date(row.observedAt * 1000).toISOString(),
+        stale,
+      }
+    }
+  )
+  for (const label of new Set([
+    selectedAccount,
+    ...(fleet.data.accounts ?? []).map((item) => item.label),
+  ])) {
+    if (!usage.some((row) => row.account === label))
+      usage.push({
+        account: label,
+        window: 'unknown',
+        usedPercent: null,
+        state: 'unknown',
+        readAt: null,
+        stale: true,
+      })
+  }
+  const exhausted = usage.find(
+    (row) => row.account === selectedAccount && row.state === 'exhausted'
+  )
+  const alternative = usage.find(
+    (row) => row.account !== selectedAccount && row.state === 'available'
+  )
+  const suggestion = exhausted
+    ? `${exhausted.account} is exhausted${alternative ? `; ${alternative.account} has ${100 - (alternative.usedPercent ?? 0)}% remaining in its ${alternative.window} window` : ''}.`
+    : null
+  const issued = await api.launch.issueDelegationToken(executionId, {
+    ttlSeconds: input.maxRuntimeMs
+      ? Math.min(86400, Math.max(60, Math.ceil(input.maxRuntimeMs / 1000)))
+      : 7200,
+    createdByExecutionId: execution.parentExecutionId,
+    additionalCapabilities: input.grants,
+    capabilities: input.capabilities,
+  })
+  if (issued.error || !issued.data)
+    throw new Error('Projects could not issue the worker credential.')
+  let privateDir: string | undefined
+  try {
+    const child = buildChildEnv(
+      nonInteractiveGitEnv(process.env),
+      {
+        PROJECTS_EXECUTION_ID: executionId,
+        PROJECTS_DELEGATION_TOKEN: issued.data.token,
+        PROJECTS_RUN_ID: execution.runId,
+        PROJECTS_BRIEF_ID: execution.briefId,
+        PROJECTS_ORGANIZATION_ID: organizationId,
+        ...(api.baseUrl ? { PROJECTS_API_URL: api.baseUrl } : {}),
+        ...(execution.assignedIssueId
+          ? { PROJECTS_ISSUE_ID: execution.assignedIssueId }
+          : {}),
+        INIT_CWD: cwd,
+      },
+      headlessInstallEnv(route)
+    )
+    if (child.error) throw new Error(child.error)
+    const prompt = buildWorkerPreamble({
+      brief: briefResult.data,
+      cwd,
+      continuationNote: execution.continuationNote,
+      harness: route.harness,
+    })
+    const command = scopedWorkerCommand(
+      forwardCodexMcpEnv(
+        buildDelegatedHarnessCommand(
+          {
+            taskId: execution.taskId ?? executionId,
+            briefId: execution.briefId,
+            harness: route.harness,
+            model: model.rawModelIdentifier,
+            effort: route.effort,
+            access: 'trusted',
+            cwd,
+          },
+          prompt,
+          { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+        ),
+        Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
+      ),
+      executionId,
+      undefined,
+      {
+        memoryMaxMb:
+          machine.workerMemoryMaxMb ??
+          defaultWorkerMemoryMaxMb(totalmem() / 1024 / 1024),
+      }
+    )
+    const dir = join(daemonPaths(host.homeDir).dir, 'recipes')
+    await mkdir(dir, { recursive: true, mode: 0o700 })
+    privateDir = await mkdtemp(join(dir, 'recipe-'))
+    const envFile = join(privateDir, 'env.json')
+    await writeFile(envFile, JSON.stringify(child.env), {
+      mode: 0o600,
+      flag: 'wx',
+    })
+    const draft = launchRecipeInputSchema.parse({
+      executionId,
+      machine: machine.label,
+      runtime: route.runtime === 't3' ? 't3' : (input.runtime ?? 'rex'),
+      cwd,
+      command,
+      envFile,
+      route: {
+        harness: route.harness,
+        model: model.id,
+        effort: route.effort ?? null,
+        account: route.account ?? account.accountRef ?? route.harness,
+      },
+      checks: [
+        { name: 'model', ok: true, message: null },
+        { name: 'login', ok: true, message: null },
+        {
+          name: 'memory',
+          ok: memory >= DEFAULT_MIN_MEMORY_MB,
+          message:
+            memory < DEFAULT_MIN_MEMORY_MB ? 'Memory floor overridden.' : null,
+        },
+        { name: 'quota', ok: !exhausted, message: suggestion },
+      ],
+      advice: {
+        usage,
+        machine: {
+          availableMemoryMb: memory,
+          readAt: new Date(now).toISOString(),
+          runningWorkers:
+            fleet.data.machines
+              .find((item) => item.id === localMachineId)
+              ?.agents.filter((agent) => agent.state === 'running').length ?? 0,
+        },
+        suggestion,
+      },
+    })
+    const recipe = await projects.delivery.delegations.recipe(
+      organizationId,
+      execution.parentExecutionId,
+      draft
+    )
+    if (recipe.error)
+      throw new Error(
+        `Projects could not build recipe: ${recipe.error.message}`
+      )
+    return recipe.data
+  } catch (error) {
+    if (privateDir)
+      await rm(privateDir, { recursive: true, force: true }).catch(
+        () => undefined
+      )
+    await api.launch
+      .revokeDelegationToken(issued.data.id)
+      .catch(() => undefined)
+    throw error
+  }
+}

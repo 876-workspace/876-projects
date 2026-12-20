@@ -846,6 +846,21 @@ describe('delegated hook session authority', () => {
     ).toBe(false)
   })
 
+  it('allows recipe assembly only for the calling parent', async () => {
+    const input = {
+      organizationId: 'org',
+      token: 'pjdt_test',
+      method: 'POST',
+      route: '/delivery/executions/:executionId/launch-recipes',
+      params: { executionId: 'worker' },
+      body: { executionId: 'exec_recipe' },
+    }
+    verify.mockResolvedValueOnce({ data: { ...grant, scopeRole: 'orchestrator' }, error: null })
+    expect(await authorizeWorkerRequest(input)).toBe(true)
+    verify.mockResolvedValueOnce({ data: { ...grant, scopeRole: 'orchestrator' }, error: null })
+    expect(await authorizeWorkerRequest({ ...input, params: { executionId: 'another_parent' } })).toBe(false)
+  })
+
   it('authorizes POST /delivery/delegations and GET /delivery/executions/:executionId/delegations for the parent execution', async () => {
     verify.mockResolvedValueOnce({
       data: {

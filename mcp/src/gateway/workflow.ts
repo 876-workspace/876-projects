@@ -175,13 +175,7 @@ export async function handleWorkflow(
       action.join('.'),
       resource!
     )
-    const state = result.isError
-      ? 'failed'
-      : dryRun
-        ? 'previewed'
-        : name === 'delegate.start'
-          ? 'started'
-          : 'done'
+    const state = result.isError ? 'failed' : dryRun ? 'previewed' : 'done'
     output = withFirstLine(result, workflowFirstLine(name, state))
     if (dryRun && !result.isError)
       output = {

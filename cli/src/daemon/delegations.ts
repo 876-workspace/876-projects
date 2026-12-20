@@ -108,6 +108,11 @@ import {
 import { startT3Delegation } from './runtimes/t3.js'
 import { RexClient } from '../runtimes/rex-client.js'
 import { runInRex } from '../runtimes/rex-runner.js'
+import {
+  recordRexBinding,
+  RexUnavailableError,
+  startRexRecipe,
+} from './rex-recipe-launcher.js'
 import { scopedWorkerCommand } from './processes.js'
 import { formatEndNotice } from './notices.js'
 import { findCheckoutRoot, prepareIsolatedWorktree } from './worktree.js'
@@ -1146,7 +1151,7 @@ export async function startDelegation(
 
   if (route.runtime === 'rex') {
     const client = new RexClient()
-    let started: Awaited<ReturnType<typeof runInRex>>
+    let started: Awaited<ReturnType<typeof startRexRecipe>>
     try {
       // The Rex forwarder may already have closed a finished dependency block.
       const pending: string[] = []
@@ -1162,35 +1167,54 @@ export async function startDelegation(
       }
       const memoryMaxMb = options.workerMemoryMaxMb ?? (await machineConfig(options.homeDir)).workerMemoryMaxMb
       const workerCommand = forwardCodexMcpEnv(command, Object.keys(injection))
-      started = await runInRex({
-        executionId,
-        label: executionId,
-        cwd,
-        command: memoryMaxMb ? scopedWorkerCommand(workerCommand, executionId, undefined, { memoryMaxMb }) : workerCommand,
-        env: childEnv.env,
-        after: pending,
-      }, client)
+      const worker = memoryMaxMb ? scopedWorkerCommand(workerCommand, executionId, undefined, { memoryMaxMb }) : workerCommand
+      if (options.recordRexLaunch) {
+        started = await runInRex(
+          {
+            executionId,
+            label: executionId,
+            cwd,
+            command: worker,
+            env: childEnv.env,
+            after: pending,
+          },
+          client
+        )
+      } else {
+        started = await startRexRecipe({
+          homeDir: options.homeDir,
+          client,
+          executionId,
+          label: executionId,
+          cwd,
+          command: worker,
+          env: childEnv.env,
+          after: pending,
+        })
+      }
     } catch (error) {
       await settleDelegation(engine, api, executionId, options.observerTokens)
       return await failStartup({
         ok: false,
         executionId,
         route: routeName,
-        error: error instanceof Error ? error.message : String(error),
+        error: error instanceof RexUnavailableError
+          ? error.reason
+          : error instanceof Error
+            ? error.message
+            : String(error),
       }, 'crashed')
     }
     if (options.recordRexLaunch) {
       await options.recordRexLaunch(started.blockRef, executionId, started.pid)
     } else {
-      const machineId = await readMachineId(options.homeDir)
-      await projects.delivery.delegation.runtimeUpdate(organizationId, executionId, {
-        provider: 'rex',
-        authority: 'projects',
-        runtimeStatus: 'running',
-        threadRef: started.blockRef,
-        ...(started.pid ? { pid: started.pid } : {}),
-        ...(machineId ? { machineId } : {}),
-        metadata: { rexRef: started.blockRef },
+      await recordRexBinding({
+        projects,
+        organizationId,
+        homeDir: options.homeDir,
+        executionId,
+        blockRef: started.blockRef,
+        pid: started.pid,
       })
       activeDelegations(engine).delete(executionId)
       await stopRefresh()

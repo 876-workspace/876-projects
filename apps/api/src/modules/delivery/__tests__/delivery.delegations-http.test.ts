@@ -11,6 +11,7 @@ import { getError } from '../../../http/errors.js'
 
 const managed = vi.hoisted(() => ({
   createDelegation: vi.fn(),
+  buildLaunchRecipe: vi.fn(),
   listDelegations: vi.fn(),
 }))
 
@@ -107,6 +108,68 @@ describe('delegations HTTP routes', () => {
       null,
       null,
       null
+    )
+  })
+
+  it('records a pending recipe execution and dependencies through delegation creation', async () => {
+    managed.createDelegation.mockResolvedValueOnce({
+      data: {
+        taskId: 'exec_recipe',
+        executionId: 'exec_recipe',
+        briefId: 'brief_recipe',
+        runId: 'run_1',
+        status: 'queued',
+        workState: 'none',
+        hasPendingQuestion: false,
+        after: ['exec_dependency'],
+      },
+      error: null,
+    })
+
+    const res = await post('/delegations', {
+      parentExecutionId: 'exec_parent',
+      briefId: 'brief_recipe',
+      after: ['exec_dependency'],
+      target: { harness: 'codex', model: 'gpt-6.2-sol' },
+    })
+
+    expect(res.status).toBe(201)
+    expect(res.body.data).toMatchObject({
+      executionId: 'exec_recipe',
+      after: ['exec_dependency'],
+      workState: 'none',
+    })
+    expect(managed.createDelegation).toHaveBeenCalledTimes(1)
+    expect(managed.createDelegation).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({ after: ['exec_dependency'], briefId: 'brief_recipe' }),
+      null,
+      null,
+      null
+    )
+  })
+
+  it('POST /delivery/executions/:executionId/launch-recipes returns the assembled recipe', async () => {
+    const input = {
+      executionId: 'exec_recipe',
+      machine: 'fixture',
+      runtime: 'rex',
+      cwd: '/checkout',
+      command: ['codex', 'exec'],
+      envFile: '/private/env.json',
+      route: { harness: 'codex', model: 'gpt-6.2-sol', effort: null, account: 'codex' },
+      checks: [{ name: 'quota', ok: false, message: 'Exhausted' }],
+      advice: { usage: [], machine: { availableMemoryMb: 4000, readAt: '2026-12-19T00:00:00Z', runningWorkers: 0 }, suggestion: null },
+    }
+    const recipe = { ...input, label: input.executionId, after: ['exec_dependency'] }
+    managed.buildLaunchRecipe.mockResolvedValueOnce({ data: recipe, error: null })
+
+    const res = await post('/executions/exec_parent/launch-recipes', input)
+
+    expect(res.status).toBe(200)
+    expect(res.body.data).toEqual(recipe)
+    expect(managed.buildLaunchRecipe).toHaveBeenCalledWith(
+      'org_1', 'exec_parent', input, null
     )
   })
 

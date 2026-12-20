@@ -800,6 +800,11 @@ export function createDeliveryRouter(): Router {
     [requireInternalKey, requireModules('delivery'), guardDelegationBody],
     controller.createDelegation
   )
+  router.post(
+    '/delivery/executions/:executionId/launch-recipes',
+    [requireInternalKey, requireModules('delivery'), guardExecution],
+    controller.buildLaunchRecipe
+  )
   router.get(
     '/delivery/executions/:executionId/delegations',
     [requireInternalKey, requireModules('delivery'), guardExecution],

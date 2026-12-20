@@ -398,6 +398,8 @@ async function authorizeGrantedWorkerRequest(
       allowed('execution.delegate') &&
       input.body?.parentExecutionId === grant.executionId
     )
+  if (route === 'POST /delivery/executions/:executionId/launch-recipes')
+    return allowed('execution.delegate') && input.params.executionId === grant.executionId
   if (route === 'GET /delivery/executions/:executionId/delegations')
     return (
       (orchestrator ||

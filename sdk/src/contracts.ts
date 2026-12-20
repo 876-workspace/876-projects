@@ -2,6 +2,7 @@ export { issueTemplateDefinitionSchema, issueTemplateDefaultsSchema, ISSUE_TEMPL
 export * from './types/agent-sessions.js'
 export * from './types/issue-claims.js'
 export * from './delegations.js'
+export * from './delivery/launch-recipe.js'
 export * from './accounts.js'
 export * from './plan-catalog.js'
 export * from './execution-policy.js'
