@@ -197,6 +197,59 @@ export function IssuePriorityControl({
   )
 }
 
+export function IssueTypeControl({
+  issueRef,
+  revision,
+  canEdit,
+  typeKey,
+  types,
+}: ControlProps & {
+  typeKey: string
+  types: readonly { key: string; name: string }[]
+}) {
+  const { mutate, pending } = useIssuePropertyMutation(issueRef, revision)
+  const [selected, setSelected] = useState(typeKey)
+  const [serverTypeKey, setServerTypeKey] = useState(typeKey)
+
+  if (serverTypeKey !== typeKey) {
+    setServerTypeKey(typeKey)
+    setSelected(typeKey)
+  }
+
+  if (!canEdit)
+    return (
+      <span title={READ_ONLY_TITLE}>
+        {types.find((type) => type.key === typeKey)?.name ?? typeKey}
+      </span>
+    )
+
+  return (
+    <NativeSelect
+      aria-label="Type"
+      value={selected}
+      disabled={pending}
+      onChange={(event) => {
+        const next = event.target.value
+        setSelected(next)
+        void mutate(
+          { typeKey: next },
+          {
+            inverse: { typeKey: selected },
+            onRollback: () => setSelected(typeKey),
+          }
+        )
+      }}
+      className="w-32 max-w-full"
+    >
+      {types.map((type) => (
+        <option key={type.key} value={type.key}>
+          {type.name}
+        </option>
+      ))}
+    </NativeSelect>
+  )
+}
+
 export function IssueAssigneeControl({
   issueRef,
   revision,

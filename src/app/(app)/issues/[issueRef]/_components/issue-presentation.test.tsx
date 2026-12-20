@@ -222,6 +222,42 @@ describe('IssueMetaRail', () => {
     expect(markup).not.toContain('Introduced in')
   })
 
+  it('renders the type control when editable with options', () => {
+    const markup = renderToStaticMarkup(
+      <IssueMetaRail
+        issue={makeIssue()}
+        typeOptions={[
+          { key: 'task', name: 'Task' },
+          { key: 'bug', name: 'Bug' },
+        ]}
+        editable={{
+          canEdit: true,
+          issueRef: 'CONSOLE-2',
+          revision: 1,
+          currentUserId: 'usr_1',
+        }}
+      />
+    )
+
+    expect(markup).toContain('aria-label="Type"')
+    expect(markup).toContain('<option value="task" selected="">Task</option>')
+  })
+
+  it('renders the type as plain text when not editable', () => {
+    const markup = renderToStaticMarkup(
+      <IssueMetaRail
+        issue={makeIssue()}
+        typeOptions={[
+          { key: 'task', name: 'Task' },
+          { key: 'bug', name: 'Bug' },
+        ]}
+      />
+    )
+
+    expect(markup).toContain('Task')
+    expect(markup).not.toContain('aria-label="Type"')
+  })
+
   it('shows Introduced in release only for bug issues', () => {
     const markup = renderToStaticMarkup(
       <IssueMetaRail
