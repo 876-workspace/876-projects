@@ -10,7 +10,6 @@ import {
 } from '@876/projects'
 import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import {
-  daemonPaths,
   type DelegationStartResult,
   type LaunchTapParams,
 } from '@876/projects/agent-daemon'
@@ -122,6 +121,7 @@ import {
   loadLaunchBrief,
 } from './launch/worker-prompt.js'
 import { buildWorkerEnv, forwardInjectedEnv } from './launch/worker-env.js'
+import { prepareWorkspace } from './launch/workspace.js'
 import {
   recheckWorkspaceInstall,
   resolveLaunchRoute,
@@ -136,7 +136,6 @@ import {
 } from './rex-recipe-launcher.js'
 import { scopedWorkerCommand } from './processes.js'
 import { formatEndNotice } from './notices.js'
-import { findCheckoutRoot, prepareIsolatedWorktree } from './worktree.js'
 
 /** Marks the single automatic retry so it never falls back again. */
 const FALLBACK_NOTE_PREFIX = 'fallback after'
@@ -710,45 +709,31 @@ export async function startDelegation(
         endReasonFor(installCheck.code)
       )
   }
-  let createdWorktree = false
-  if (useIsolatedWorktree) {
-    try {
-      const prepared = await prepareIsolatedWorktree({
-        repoCwd: cwd,
-        ...options.worktreeSetup,
+  const workspace = await prepareWorkspace({
+    executionId,
+    cwd,
+    isolated: useIsolatedWorktree,
+    worktreeSetup: options.worktreeSetup,
+    otherCwds: [...activeDelegations(engine)]
+      .filter(([id]) => id !== executionId)
+      .map(([, worker]) => worker.cwd),
+    homeDir: options.homeDir,
+    env: options.env,
+  })
+  if (!workspace.ok)
+    return await failStartup(
+      {
+        ok: false,
         executionId,
-        homeDir: options.homeDir,
-        daemonDir: daemonPaths(options.homeDir, options.env).dir,
-        env: options.env,
-      })
-      cwd = prepared.cwd
-      createdWorktree = true
-    } catch (error) {
-      return await failStartup(
-        {
-          ok: false,
-          executionId,
-          route: routeName,
-          code: 'workspace-not-installed',
-          error: error instanceof Error ? error.message : String(error),
-        },
-        'crashed'
-      )
-    }
-  }
-  if (!createdWorktree) {
-    const otherFolders = [...new Set([...activeDelegations(engine)]
-      .filter(([id]) => id !== executionId).map(([, worker]) => worker.cwd))]
-    if (otherFolders.length > 0) {
-      const [here, ...others] = await Promise.all(
-        [cwd, ...otherFolders].map((folder) => findCheckoutRoot(folder, options.env))
-      )
-      if ((here !== null && others.includes(here)) ||
-          (here === null && otherFolders.some((folder) => resolve(folder) === resolve(cwd)))) {
-        warnings.push('Another daemon-managed execution is using this checkout. Use --worktree to avoid overlapping edits.')
-      }
-    }
-  }
+        route: routeName,
+        code: 'workspace-not-installed',
+        error: workspace.error,
+      },
+      'crashed'
+    )
+  cwd = workspace.cwd
+  const createdWorktree = workspace.createdWorktree
+  warnings.push(...workspace.warnings)
   if (preflight.warning) warnings.push(preflight.warning)
   if (goal === 'ask' && route.harness === 'codex') {
     warnings.push(
