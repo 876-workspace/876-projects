@@ -1,4 +1,5 @@
 'use client'
+import { useReportBoundaryError } from '@/lib/use-report-boundary-error'
 import { Page, PageTitle } from '@/design-system/layout/page'
 import { Button } from '@/design-system/primitives/button'
 
@@ -9,6 +10,7 @@ export default function SoftwareError({
   error: Error & { digest?: string }
   retry: () => void
 }) {
+  useReportBoundaryError(error)
   return (
     <Page>
       <div className="flex max-w-xl flex-col gap-3 py-12">

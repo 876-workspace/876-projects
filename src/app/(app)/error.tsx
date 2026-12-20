@@ -1,4 +1,5 @@
 'use client'
+import { useReportBoundaryError } from '@/lib/use-report-boundary-error'
 import { useReloadOnChunkError } from '@/design-system/adaptive/pwa/chunk-reload'
 import { Page, PageTitle } from '@/design-system/layout/page'
 import { Button } from '@/design-system/primitives/button'
@@ -13,6 +14,7 @@ export default function ErrorBoundary({
   error: Error & { digest?: string }
   retry: () => void
 }) {
+  useReportBoundaryError(error)
   // After a deploy, an open tab can ask for chunks that no longer exist.
   useReloadOnChunkError(error)
   return (

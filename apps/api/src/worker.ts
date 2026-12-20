@@ -1,7 +1,11 @@
 import { httpServerHandler } from 'cloudflare:node'
+import type { ExportedHandler } from '@cloudflare/workers-types'
+import * as Sentry from '@sentry/cloudflare'
+import { wrapRequestHandler } from '@sentry/cloudflare/request'
+import { reportSlowRequest, scrubApiEvent } from './worker-telemetry.js'
 
 type Handler = ReturnType<typeof httpServerHandler>
-type Env = { PROJECTS_DB?: { connectionString: string } }
+type Env = { PROJECTS_DB?: { connectionString: string }; SENTRY_DSN?: string }
 
 let handler: Handler | undefined
 
@@ -35,13 +39,63 @@ function useHyperdrive(env: Env) {
   process.env.PROJECTS_DATABASE_URL = url.toString()
 }
 
-export default {
+const worker = {
   async fetch(request, env, context) {
-    const loaded = await load(env as Env)
-    // Cloudflare compresses responses at the edge. Letting Express compress
-    // too would encode the body twice.
-    const headers = new Headers(request.headers)
-    headers.delete('accept-encoding')
-    return loaded.fetch!(new Request(request, { headers }), env, context)
+    const started = Date.now()
+    let status = 500
+    try {
+      const loaded = await load(env)
+      // Cloudflare compresses responses at the edge. Letting Express compress
+      // too would encode the body twice.
+      const headers = new Headers([...request.headers])
+      headers.delete('accept-encoding')
+      const response = await loaded.fetch!(
+        // The Worker Request constructor preserves incoming cf metadata when
+        // cloning. The DOM constructor type cannot express that overload.
+        new Request(request as unknown as Request, {
+          headers,
+        }) as unknown as typeof request,
+        env,
+        context
+      )
+      status = response.status
+      return response
+    } finally {
+      if (env.SENTRY_DSN)
+        reportSlowRequest(request, status, Date.now() - started)
+    }
   },
-} satisfies ExportedHandler
+} satisfies ExportedHandler<Env>
+
+const sentryOptions = (env: Env): Sentry.CloudflareOptions => ({
+  dsn: env.SENTRY_DSN,
+  sendDefaultPii: false,
+  integrations: [Sentry.httpServerIntegration({ maxRequestBodySize: 'none' })],
+  tracesSampleRate: 0.1,
+  beforeSend: scrubApiEvent,
+  beforeSendTransaction: scrubApiEvent,
+})
+
+const instrumented = Sentry.withSentry(sentryOptions, { ...worker })
+
+// The SDK assumes ambient Workers Response types. Adapt its signature here
+// so the rest of the Express package can keep using Node/DOM types.
+const wrapWorkerRequest = wrapRequestHandler as unknown as (
+  options: Parameters<typeof wrapRequestHandler>[0],
+  handle: () => ReturnType<typeof worker.fetch>
+) => ReturnType<typeof worker.fetch>
+
+export default {
+  fetch(request, env, context) {
+    if (!env.SENTRY_DSN) return worker.fetch(request, env, context)
+    // withSentry skips HEAD and OPTIONS by default. These requests still need
+    // error and slow-request reporting.
+    if (request.method === 'HEAD' || request.method === 'OPTIONS') {
+      return wrapWorkerRequest(
+        { options: sentryOptions(env), request, context },
+        () => worker.fetch(request, env, context)
+      )
+    }
+    return instrumented.fetch(request, env, context)
+  },
+} satisfies ExportedHandler<Env>

@@ -83,7 +83,7 @@ const nextConfig: NextConfig = {
     ]
   },
   transpilePackages: ['@876/projects'],
-  serverExternalPackages: ['@sentry/nextjs'],
+  serverExternalPackages: ['@sentry/nextjs', '@sentry/core'],
   // `pnpm dev:web` and `pnpm build` run webpack, which resolves the `.js`
   // import specifiers used in source (extensionAlias below).
   webpack(config) {
@@ -126,4 +126,11 @@ export default withSentryConfig(nextConfig, {
   widenClientFileUpload: true,
   tunnelRoute: '/monitoring',
   sourcemaps: { disable: true },
+  // Workers initialize Sentry at the fetch boundary and report through
+  // Next.js onRequestError. Avoid injecting the Node SDK into server routes.
+  webpack: {
+    autoInstrumentServerFunctions: false,
+    autoInstrumentMiddleware: false,
+    autoInstrumentAppDirectory: false,
+  },
 })
