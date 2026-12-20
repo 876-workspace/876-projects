@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   mapSession,
+  sessionRunSteps,
   sessionTree,
   titleCandidates,
   UNPLANNED_ACTOR_ID,
@@ -1163,5 +1164,43 @@ describe('sessionTree on the standing no-Issue Run (PROJ-245)', () => {
     const byId = new Map(roots.map((s) => [s.id, s]))
     expect(byId.get('second')!.children).toEqual([])
     expect(byId.get('third')!.children!.map((c) => c.id)).toEqual(['worker'])
+  })
+})
+
+describe('sessionRunSteps', () => {
+  const steps = [
+    { id: 'step-1', status: 'planned' },
+    { id: 'step-2', status: 'planned' },
+    { id: 'step-3', status: 'completed' },
+  ]
+  const base = {
+    parentExecutionId: 'root',
+    stepId: null,
+    finishedAt: null,
+    sessionOutcome: null,
+    run: { steps },
+  } as unknown as Parameters<typeof sessionRunSteps>[0]
+
+  it("gives a worker only its own Brief's step, running while it is live", () => {
+    expect(
+      sessionRunSteps({ ...base, brief: { stepId: 'step-2' } }, 'brief')
+    ).toEqual([{ id: 'step-2', status: 'running' }])
+  })
+
+  it('marks the step completed once the worker ended completed and never regresses a done step', () => {
+    expect(
+      sessionRunSteps(
+        { ...base, stepId: 'step-1', finishedAt: 10n, sessionOutcome: 'completed' },
+        'brief'
+      )
+    ).toEqual([{ id: 'step-1', status: 'completed' }])
+    expect(
+      sessionRunSteps({ ...base, stepId: 'step-3', sessionOutcome: 'failed', finishedAt: 10n }, 'brief')
+    ).toEqual([{ id: 'step-3', status: 'completed' }])
+  })
+
+  it('gives a worker without a Brief no steps and a root the whole plan', () => {
+    expect(sessionRunSteps({ ...base, stepId: 'step-1' }, null)).toEqual([])
+    expect(sessionRunSteps({ ...base, parentExecutionId: null }, null)).toBe(steps)
   })
 })

@@ -48,7 +48,7 @@ export const sessionInclude = {
   },
   assignedIssue: { include: { goal: { select: { name: true } } } },
   task: { select: { id: true, title: true } },
-  brief: { select: { id: true, key: true, title: true } },
+  brief: { select: { id: true, key: true, title: true, stepId: true } },
   runtimeBinding: {
     select: {
       provider: true,
@@ -593,6 +593,35 @@ export function titleCandidates(
     reserved: [row.harnessKey, row.modelKey, row.rawModelIdentifier],
   })
 }
+/**
+ * The Run steps a session carries: the whole plan on a root, and on a worker
+ * only its own Brief's step, with that step's status following the worker
+ * (running while it is live, completed once it ended completed).
+ */
+export function sessionRunSteps(
+  row: Pick<
+    SessionRow,
+    'parentExecutionId' | 'stepId' | 'finishedAt' | 'sessionOutcome' | 'run'
+  > & { brief?: { stepId?: string | null } | null },
+  briefId: string | null
+): SessionRow['run']['steps'] {
+  if (row.parentExecutionId === null) return row.run.steps
+  const stepId = row.stepId ?? row.brief?.stepId ?? null
+  if (briefId === null || stepId === null) return []
+  const live = row.finishedAt === null && row.sessionOutcome === null
+  return row.run.steps
+    .filter((step) => step.id === stepId)
+    .map((step) =>
+      step.status === 'completed' || step.status === 'canceled'
+        ? step
+        : row.sessionOutcome === 'completed'
+          ? { ...step, status: 'completed' }
+          : live && (step.status === 'planned' || step.status === 'ready')
+            ? { ...step, status: 'running' }
+            : step
+    )
+}
+
 export function mapSession(
   row: SessionRow,
   rootId: string,
@@ -603,12 +632,7 @@ export function mapSession(
   runtimeInputs: RuntimeInputs | null = null
 ): AgentSession {
   const briefId = row.briefId ?? row.brief?.id ?? null
-  const runSteps =
-    row.parentExecutionId === null
-      ? row.run.steps
-      : row.run.steps.filter(
-          (step) => briefId !== null && step.id === row.stepId
-        )
+  const runSteps = sessionRunSteps(row, briefId)
   const sources = (row.identitySources ?? {}) as Record<
     string,
     AgentIdentitySource
