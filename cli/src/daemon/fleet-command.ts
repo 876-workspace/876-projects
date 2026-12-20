@@ -9,6 +9,7 @@ import {
   type ExecutionBoardOrchestrator,
   type FleetAccountReadiness,
   type FleetStatus,
+  type AgentSession,
   type Machine,
 } from '@876/projects'
 import {
@@ -21,6 +22,10 @@ import {
 import { resolveDaemonApi, type DaemonApi } from './api.js'
 import { resolveDelegationApi } from './delegations.js'
 import { readFleetStatus } from './fleet-read.js'
+import {
+  explainLimitReached,
+  type LimitUsageSession,
+} from './limit-explanation.js'
 import { machineConfig, machineId } from './machine.js'
 
 const USAGE = [
@@ -40,6 +45,55 @@ export type FleetDependencies = {
   local?: () => Promise<{ id: string; label: string }>
   /** Every machine and account the caller may see, from the server; null when unreachable. */
   readFleet?: (homeDir: string) => Promise<FleetStatus | null>
+  /** Executions on one harness, newest first, to explain a reached limit. */
+  listSessions?: (homeDir: string, harness: string) => Promise<LimitUsageSession[]>
+}
+
+async function listHarnessSessions(
+  homeDir: string,
+  harness: string
+): Promise<LimitUsageSession[]> {
+  const api = await resolveDelegationApi(homeDir)
+  if (!api) return []
+  const result = await api.projects.agentSessions.list(api.organizationId, {
+    state: 'all',
+    harness,
+    limit: 200,
+  })
+  if (result.error) return []
+  const flat: LimitUsageSession[] = []
+  const visit = (sessions: readonly AgentSession[]) => {
+    for (const session of sessions) {
+      flat.push(session)
+      visit(session.children ?? [])
+    }
+  }
+  visit(result.data.sessions)
+  return flat
+}
+
+/** The explanation lines for every account whose readiness is limit reached. */
+async function limitExplanations(
+  homeDir: string,
+  fleet: FleetStatus,
+  listSessions: NonNullable<FleetDependencies['listSessions']>,
+  now: number
+): Promise<Map<string, string[]>> {
+  const explanations = new Map<string, string[]>()
+  const byHarness = new Map<string, Promise<LimitUsageSession[]>>()
+  for (const account of fleet.accounts) {
+    if (fleetAccountReadiness(account, fleet.suspendedRoutes, now).state !== 'limit-reached')
+      continue
+    const harness = account.windows[0]?.harnessKey
+    if (!harness) continue
+    if (!byHarness.has(harness))
+      byHarness.set(harness, listSessions(homeDir, harness).catch(() => []))
+    explanations.set(
+      account.accountRef,
+      explainLimitReached(account, fleet, await byHarness.get(harness)!, now)
+    )
+  }
+  return explanations
 }
 
 async function readServerFleet(homeDir: string): Promise<FleetStatus | null> {
@@ -70,14 +124,18 @@ const READY_ACCOUNT_LABELS: Record<FleetAccountReadiness['state'], string> = {
   'no-reading': 'no reading yet',
 }
 
-function fleetAccountLines(fleet: FleetStatus, now: number) {
+function fleetAccountLines(
+  fleet: FleetStatus,
+  now: number,
+  explanations: ReadonlyMap<string, string[]> = new Map()
+) {
   const machines = new Map(fleet.machines.map((machine) => [machine.id, machine]))
   const label = (id: string) => {
     const machine = machines.get(id)
     if (!machine) return 'unknown machine'
     return `${machine.label} (${!machine.online ? 'offline' : machine.draining ? 'draining' : 'online'})`
   }
-  return fleet.accounts.map((account) => {
+  return fleet.accounts.flatMap((account) => {
     const state = fleetAccountReadiness(account, fleet.suspendedRoutes, now)
     const plan = account.plan?.name || account.planLabel?.trim() || 'plan unknown'
     const placement = [...new Set(account.machines)].map(label)
@@ -87,16 +145,26 @@ function fleetAccountLines(fleet: FleetStatus, now: number) {
     const opens = state.opensAt === null
       ? ''
       : ` · next known availability ${new Date(state.opensAt * 1000).toISOString()}`
-    return `  ${account.displayName?.trim() || account.label} (${account.providerKey}) · ${plan} · ${READY_ACCOUNT_LABELS[state.state]}${opens} · machines: ${placement.join(', ') || 'none'} · ${lease}`
+    return [
+      `  ${account.displayName?.trim() || account.label} (${account.providerKey}) · ${plan} · ${READY_ACCOUNT_LABELS[state.state]}${opens} · machines: ${placement.join(', ') || 'none'} · ${lease}`,
+      ...(state.state === 'limit-reached'
+        ? (explanations.get(account.accountRef) ?? [])
+        : []),
+    ]
   })
 }
 
 /** Machine capacity, account readiness and collector placement, then separate quota readings. */
-export function formatServerFleet(fleet: FleetStatus, now = Math.floor(Date.now() / 1000)): string {
+export function formatServerFleet(
+  fleet: FleetStatus,
+  now = Math.floor(Date.now() / 1000),
+  /** Per limit-reached account, the lines that explain the reading. */
+  explanations: ReadonlyMap<string, string[]> = new Map()
+): string {
   const toolLines = fleet.machines
     .map(formatMachineToolsLine)
     .filter((line): line is string => line !== null)
-  const accounts = fleetAccountLines(fleet, now)
+  const accounts = fleetAccountLines(fleet, now, explanations)
   return [
     machinesSummary(fleet),
     ...toolLines,
@@ -341,7 +409,16 @@ export async function commandFleet(
                 null,
                 2
               )
-            : formatServerFleet(fleet)
+            : formatServerFleet(
+                fleet,
+                Math.floor(Date.now() / 1000),
+                await limitExplanations(
+                  homeDir,
+                  fleet,
+                  dependencies.listSessions ?? listHarnessSessions,
+                  Math.floor(Date.now() / 1000)
+                )
+              )
         )
         return 0
       }
