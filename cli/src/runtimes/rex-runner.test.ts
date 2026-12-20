@@ -267,7 +267,7 @@ describe('Rex runner', () => {
       const client = await fakeRex()
       await writeFile(join(dir, 'unsupported'), '')
       const error = await runInRex(launch(), client).catch((e) => e)
-      expect(error).toMatchObject({ kind: 'rex-incompatible', message: 'Unsupported Rex version or API revision' })
+      expect(error).toMatchObject({ kind: 'rex-incompatible', message: 'Rex 1.0.1 (API revision 1) is not supported; this CLI supports Rex 1.0.x with API revision 31.' })
       expect(error.hint).toBe(error.message)
     })
 

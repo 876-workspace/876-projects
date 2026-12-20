@@ -3,7 +3,7 @@ import { writeFile, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import type { RexClient } from './rex-client.js'
 import { ensureEnvFileDir, sweepEnvFiles } from './env-files.js'
-import { supportedRex } from './rex-config.js'
+import { supportedRex, unsupportedRexMessage } from './rex-config.js'
 
 export type RexLaunch = {
   executionId: string
@@ -76,10 +76,17 @@ export async function runInRex(launch: RexLaunch, client: RexClient) {
   await sweepEnvFiles(dir)
 
   try {
-    if (!supportedRex(await rex.version()) || !supportedRex(await rex.server()))
+    const version = await rex.version()
+    const server = await rex.server()
+    const unsupported = !supportedRex(version)
+      ? version
+      : !supportedRex(server)
+        ? server
+        : null
+    if (unsupported)
       throw new RexLaunchError(
         'rex-incompatible',
-        'Unsupported Rex version or API revision'
+        unsupportedRexMessage(unsupported)
       )
     await rex.ensureSession('eight76')
   } catch (error) {
