@@ -4,6 +4,7 @@ import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DELEGATION_ACCESS_ORG_KEY } from '@876/projects/preferences'
 
 import { startDelegation, type DelegationApi } from '../delegations.js'
 import type { Engine } from '../engine.js'
@@ -277,6 +278,15 @@ describe('startDelegation with a t3 install', () => {
     const { projects, binds, updates } = fakeProjects()
     const launch = vi.fn()
     const full = {
+      preferences: {
+        list: async (_organizationId: string, query: { keys?: string[] }) => ({
+          data: (query.keys ?? [DELEGATION_ACCESS_ORG_KEY]).map((key) => ({
+            key,
+            value: 'trusted',
+          })),
+          error: null,
+        }),
+      },
       delivery: {
         ...projects.delivery,
         fleet: {
