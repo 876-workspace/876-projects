@@ -125,6 +125,15 @@ Phases 2 and 9's server part can run beside Phase 1. Phase 1 is a gate for Phase
 | D13 | Worktrees are opt-in | agreed (owner, 2026-12-19) |
 | D14 | T3 users run the same recipe through T3; machines without either run it in a shell | agreed |
 | D15 | A Rex server restart is worker loss | agreed (Phase 1 evidence) |
+| D16 | The orchestrator decides the worker | agreed (owner, 2026-12-20) |
+| D17 | Estimates never refuse a launch (extends D12) | agreed (owner, 2026-12-20) |
+| D18 | Decision-support failures never block delegation | agreed (owner, 2026-12-20) |
+| D19 | Rex is the operational interface | agreed (owner, 2026-12-20) |
+| D20 | Projects keeps the work record | agreed (owner, 2026-12-20) |
+| D21 | Only significant activity is kept | agreed (owner, 2026-12-20) |
+| D22 | One answer per agent question | agreed (owner, 2026-12-20) |
+
+Follow-on Goals for decision support and activity history: `plans/rex-delegation-and-activity`. Phase 10 waits for its parity audit.
 
 ## Success measures
 
