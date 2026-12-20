@@ -22,7 +22,9 @@ import {
   type ProjectsErrorCode,
 } from '../../http/errors.js'
 import { withErrorField, type ServiceResult } from '../../http/result.js'
+import { keepAlive } from '../../http/shared-cache.js'
 import { generateId } from '../../platform/ids.js'
+import { getLogger } from '../../platform/logger.js'
 import {
   resolveEnabledTenant,
   createRunInTransaction,
@@ -1906,16 +1908,14 @@ export async function start(
   })
 }
 export async function retrieve(organizationId: string, id: string) {
-  let endedIds: string[] = []
   let ownerTenantId = ''
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
-    endedIds = await reconcileSessions(tx, tenantId, now())
     const row = await repository.retrieve(tx, tenantId, id)
     if (!row) return fail('agent-sessions/not-found', { param: 'sessionId' })
     return mapped(tx, tenantId, id, row.runId)
   })
-  await checkpointEnded(ownerTenantId, endedIds)
+  scheduleReconcile(ownerTenantId)
   return result
 }
 
@@ -2646,6 +2646,59 @@ async function reconcileSessions(
   return [...orphaned, ...reconciled]
 }
 
+/** Reconciliation runs at most once per tenant per interval, per isolate. */
+const RECONCILE_INTERVAL_MS = 30_000
+const lastReconcileAt = new Map<string, number>()
+
+/** Test hook: forgets the per-isolate reconcile throttle. */
+export function resetReconcileThrottle() {
+  lastReconcileAt.clear()
+}
+
+/**
+ * Ends orphaned and stale sessions for a tenant, in its own short transaction
+ * and never inside a read. Skips when this isolate ran it within the interval
+ * or another request holds the tenant's advisory lock. Failures are swallowed:
+ * the next read retries.
+ */
+const log = getLogger('agent-sessions')
+
+export async function reconcileTenantIfDue(tenantId: string) {
+  const at = Date.now()
+  const last = lastReconcileAt.get(tenantId)
+  if (last !== undefined && at - last < RECONCILE_INTERVAL_MS) return []
+  lastReconcileAt.set(tenantId, at)
+  try {
+    const endedIds = await repository.transaction(async (tx) => {
+      const [{ locked }] = await tx.$queryRaw<
+        { locked: boolean }[]
+      >`SELECT pg_try_advisory_xact_lock(hashtextextended(${`agent-session-reconcile:${tenantId}`}, 0)) AS locked`
+      if (!locked) return []
+      return reconcileSessions(tx, tenantId, now())
+    })
+    await checkpointEnded(tenantId, endedIds)
+    return endedIds
+  } catch (error) {
+    lastReconcileAt.delete(tenantId)
+    // Name and message only: a stack or the error object could carry query data.
+    log.error(
+      {
+        tenantId,
+        error_name: error instanceof Error ? error.name : typeof error,
+        error_message: error instanceof Error ? error.message : String(error),
+      },
+      'agent-session-reconcile-failed'
+    )
+    return []
+  }
+}
+
+/** Starts a due reconcile after a read without delaying its response. */
+function scheduleReconcile(tenantId: string) {
+  if (!tenantId) return
+  void keepAlive(reconcileTenantIfDue(tenantId))
+}
+
 /**
  * Lists the agent session tree. `readableProjectIds`, when set, limits it to
  * the caller's readable Projects before the limit is applied.
@@ -2655,11 +2708,9 @@ export async function list(
   query: ListAgentSessionsQuery = {},
   readableProjectIds?: ReadonlySet<string>
 ) {
-  let endedIds: string[] = []
   let ownerTenantId = ''
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
-    endedIds = await reconcileSessions(tx, tenantId, now())
     const tree = await treeWithReports(
       tx,
       tenantId,
@@ -2707,6 +2758,6 @@ export async function list(
     }
   })
   void pruneUsageHistoryIfDue(now())
-  await checkpointEnded(ownerTenantId, endedIds)
+  scheduleReconcile(ownerTenantId)
   return result
 }

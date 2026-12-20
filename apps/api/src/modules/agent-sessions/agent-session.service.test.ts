@@ -65,6 +65,10 @@ vi.mock('../run-tasks/index.js', async (importOriginal) => ({
   ).serializeTaskWorkers,
   createRunTaskInTransaction: mocks.task,
 }))
+const logged = vi.hoisted(() => ({ error: vi.fn() }))
+vi.mock('../../platform/logger.js', () => ({
+  getLogger: () => ({ error: logged.error, warn: vi.fn(), info: vi.fn() }),
+}))
 vi.mock('./agent-session.repository.js', () => ({
   transaction: mocks.transaction,
   retrieve: mocks.retrieve,
@@ -254,6 +258,8 @@ afterEach(() => vi.unstubAllEnvs())
 
 beforeEach(() => {
   vi.clearAllMocks()
+  service.resetReconcileThrottle()
+  tx.$queryRaw.mockResolvedValue([{ locked: true }])
   vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000)
   rows = []
   mocks.reconcile.mockResolvedValue([])
@@ -1604,26 +1610,85 @@ Without Projects access, return report for orchestrator to save, then:
         .map((session) => session.id)
         .sort()
     ).toEqual(['ended', 'lost'])
-    expect(mocks.reconcile).toHaveBeenCalledWith(
-      tx,
-      'tenant',
-      timestamp,
-      new Set()
-    )
     expect(
       (await service.list('org', { state: 'all' })).data?.sessions
     ).toHaveLength(2)
   })
-  it('writes end checkpoints for reconcile auto-ended ids after the transaction', async () => {
-    mocks.reconcile.mockResolvedValue(['stale-1', 'stale-2'])
+  it('reads never reconcile inside their read transaction', async () => {
+    rows.push(row('a'))
+    const log: string[] = []
+    mocks.transaction.mockImplementation(async (work) => {
+      log.push('open')
+      try {
+        return await work(tx)
+      } finally {
+        log.push('close')
+      }
+    })
+    mocks.reconcileOrphans.mockImplementation(async () => {
+      log.push('reconcile')
+      return []
+    })
     await service.list('org')
+    await vi.waitFor(() => expect(mocks.reconcile).toHaveBeenCalledOnce())
+    // The read's transaction closes before the reconcile opens its own.
+    expect(log).toEqual(['open', 'close', 'open', 'reconcile', 'close'])
+    mocks.reconcile.mockClear()
+    await service.retrieve('org', 'a')
+    expect(mocks.reconcile).not.toHaveBeenCalled()
+  })
+  it('reconciles a tenant once per 30 seconds', async () => {
+    tx.$queryRaw.mockResolvedValue([{ locked: true }])
+    await service.reconcileTenantIfDue('tenant')
+    await service.reconcileTenantIfDue('tenant')
+    expect(mocks.reconcile).toHaveBeenCalledOnce()
+    vi.spyOn(Date, 'now').mockReturnValue(Number(timestamp) * 1000 + 31_000)
+    await service.reconcileTenantIfDue('tenant')
+    expect(mocks.reconcile).toHaveBeenCalledTimes(2)
+  })
+  it('logs a failed reconcile once and clears the throttle', async () => {
+    logged.error.mockClear()
+    mocks.transaction.mockRejectedValueOnce(new Error('connection reset'))
+    expect(await service.reconcileTenantIfDue('tenant-fail')).toEqual([])
+    expect(logged.error).toHaveBeenCalledOnce()
+    expect(logged.error).toHaveBeenCalledWith(
+      {
+        tenantId: 'tenant-fail',
+        error_name: 'Error',
+        error_message: 'connection reset',
+      },
+      'agent-session-reconcile-failed'
+    )
+    // Throttle cleared: the next call retries instead of returning early.
+    tx.$queryRaw.mockResolvedValue([{ locked: true }])
+    await service.reconcileTenantIfDue('tenant-fail')
+    expect(mocks.reconcile).toHaveBeenCalledOnce()
+  })
+  it('skips reconcile while another request holds the advisory lock', async () => {
+    tx.$queryRaw.mockResolvedValue([{ locked: false }])
+    await service.reconcileTenantIfDue('tenant')
+    expect(mocks.reconcileOrphans).not.toHaveBeenCalled()
+    expect(mocks.reconcile).not.toHaveBeenCalled()
+    expect(mocks.checkpoint).not.toHaveBeenCalled()
+  })
+  it('ends orphaned sessions and writes their end checkpoints', async () => {
+    tx.$queryRaw.mockResolvedValue([{ locked: true }])
+    mocks.reconcileOrphans.mockResolvedValue(['orphan-1'])
+    mocks.reconcile.mockResolvedValue(['stale-1', 'stale-2'])
+    expect(await service.reconcileTenantIfDue('tenant')).toEqual([
+      'orphan-1',
+      'stale-1',
+      'stale-2',
+    ])
     expect(mocks.checkpoint).toHaveBeenCalledWith('tenant', [
+      'orphan-1',
       'stale-1',
       'stale-2',
     ])
   })
   it('writes no checkpoint when nothing was auto-ended', async () => {
-    await service.list('org')
+    tx.$queryRaw.mockResolvedValue([{ locked: true }])
+    await service.reconcileTenantIfDue('tenant')
     expect(mocks.checkpoint).not.toHaveBeenCalled()
   })
   it('repairs missing parents, duplicate roots and cycles inside their own Run', () => {
