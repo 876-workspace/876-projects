@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   mapSession,
+  replacements,
   sessionTree,
   titleCandidates,
   UNPLANNED_ACTOR_ID,
@@ -1163,5 +1164,47 @@ describe('sessionTree on the standing no-Issue Run (PROJ-245)', () => {
     const byId = new Map(roots.map((s) => [s.id, s]))
     expect(byId.get('second')!.children).toEqual([])
     expect(byId.get('third')!.children!.map((c) => c.id)).toEqual(['worker'])
+  })
+})
+
+describe('replacements', () => {
+  const r = (
+    id: string,
+    createdAt: bigint,
+    extra: Partial<Parameters<typeof replacements>[0][number]> = {}
+  ) => ({
+    id,
+    parentExecutionId: 'orchestrator',
+    taskId: null,
+    briefId: null,
+    nativeRef: null,
+    createdAt,
+    ...extra,
+  })
+
+  it('treats Executions of one harness conversation as one agent', () => {
+    expect(
+      replacements([
+        r('first', 1n, { nativeRef: 'claude-code:conv#agent-a' }),
+        r('second', 2n, { nativeRef: 'claude-code:conv#agent-a' }),
+        r('third', 3n, { nativeRef: 'claude-code:conv#agent-a' }),
+        r('other', 2n, { nativeRef: 'claude-code:conv#agent-b' }),
+      ])
+    ).toEqual(
+      new Map([
+        ['first', 'third'],
+        ['second', 'third'],
+      ])
+    )
+  })
+
+  it('records a relaunch of the same Brief under the same parent as replacing the earlier one', () => {
+    expect(
+      replacements([
+        r('failed', 1n, { briefId: 'brief' }),
+        r('relaunch', 2n, { briefId: 'brief' }),
+        r('elsewhere', 3n, { briefId: 'brief', parentExecutionId: 'another' }),
+      ])
+    ).toEqual(new Map([['failed', 'relaunch']]))
   })
 })

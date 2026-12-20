@@ -2700,6 +2700,20 @@ function scheduleReconcile(tenantId: string) {
 }
 
 /**
+ * The live list drops idle copies an agent left behind: a replaced Execution
+ * that never ended. Ended ones stay as history, linked by `replacedBy`.
+ */
+export function withoutReplacedCopies(sessions: AgentSession[]): AgentSession[] {
+  return sessions
+    .filter((session) => !session.replacedBy || session.state === 'ended')
+    .map((session) =>
+      session.children
+        ? { ...session, children: withoutReplacedCopies(session.children) }
+        : session
+    )
+}
+
+/**
  * Lists the agent session tree. `readableProjectIds`, when set, limits it to
  * the caller's readable Projects before the limit is applied.
  */
@@ -2726,17 +2740,20 @@ export async function list(
     const roots = readableProjectIds
       ? sessionsInScope(tree, readableProjectIds)
       : tree
+    // A replaced Execution (an earlier copy of the same agent) is never part
+    // of the running set, so each agent is listed once.
+    const running = (session: AgentSession): boolean =>
+      !session.replacedBy && isActiveAgentSession(session)
     const matches = (session: AgentSession): boolean =>
       (!query.projectId || session.projectId === query.projectId) &&
       (!query.harness || session.identity.harness.value === query.harness) &&
       (query.state === 'all' ||
         (query.state === 'ended'
           ? session.state === 'ended'
-          : isActiveAgentSession(session) ||
+          : running(session) ||
             (session.children ?? []).some((child) => matchesLiveTree(child))))
     const matchesLiveTree = (session: AgentSession): boolean =>
-      isActiveAgentSession(session) ||
-      (session.children ?? []).some(matchesLiveTree)
+      running(session) || (session.children ?? []).some(matchesLiveTree)
     const limit = Math.min(query.limit ?? 50, 200)
     const scopedRoots = roots.filter(
       (root) => !query.rootId || root.id === query.rootId
@@ -2753,8 +2770,12 @@ export async function list(
       collectChildren(scopedRoots)
       return { sessions: children.slice(0, limit) }
     }
+    const listed = scopedRoots.filter(matches).slice(0, limit)
     return {
-      sessions: scopedRoots.filter(matches).slice(0, limit),
+      sessions:
+        query.state === 'all' || query.state === 'ended'
+          ? listed
+          : withoutReplacedCopies(listed),
     }
   })
   void pruneUsageHistoryIfDue(now())

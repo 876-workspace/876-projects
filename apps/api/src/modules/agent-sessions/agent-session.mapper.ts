@@ -855,6 +855,48 @@ export function mapSession(
     report,
   }
 }
+/**
+ * Which Execution replaced which. The same harness conversation (one
+ * `nativeRef`) or a relaunch of the same task or Brief under the same parent
+ * is one agent: every earlier Execution is replaced by the newest one.
+ */
+export function replacements(
+  rows: readonly Pick<
+    SessionRow,
+    | 'id'
+    | 'parentExecutionId'
+    | 'taskId'
+    | 'briefId'
+    | 'nativeRef'
+    | 'createdAt'
+  >[]
+): Map<string, string> {
+  const groups = new Map<string, (typeof rows)[number][]>()
+  const add = (key: string, row: (typeof rows)[number]) =>
+    groups.set(key, [...(groups.get(key) ?? []), row])
+  for (const row of rows) {
+    if (row.nativeRef) add(`ref:${row.nativeRef}`, row)
+    const work = row.taskId ?? row.briefId
+    if (work && row.parentExecutionId)
+      add(`work:${row.parentExecutionId}:${work}`, row)
+  }
+  const replaced = new Map<string, string>()
+  for (const group of groups.values()) {
+    if (group.length < 2) continue
+    const ordered = [...group].sort((a, b) =>
+      a.createdAt === b.createdAt
+        ? a.id.localeCompare(b.id)
+        : a.createdAt < b.createdAt
+          ? -1
+          : 1
+    )
+    const newest = ordered.at(-1)!
+    for (const row of ordered.slice(0, -1))
+      if (!replaced.has(row.id)) replaced.set(row.id, newest.id)
+  }
+  return replaced
+}
+
 export function sessionTree(
   rows: SessionRow[],
   now = Date.now(),
@@ -987,6 +1029,8 @@ export function sessionTree(
       mapped.get(row.id)!.title = pick
     }
   }
+  for (const [id, replacedBy] of replacements(rows))
+    mapped.get(id)!.replacedBy = replacedBy
   const roots: AgentSession[] = []
   for (const session of mapped.values()) {
     const parent = session.parentId ? mapped.get(session.parentId) : null
