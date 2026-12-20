@@ -123,6 +123,7 @@ describe('delivery.managed-delegation-service', () => {
       command: ['codex', 'exec'], envFile: '/private/env.json',
       route: { harness: 'codex', model: 'gpt-6.2-sol', effort: null, account: 'codex' },
       checks: [{ name: 'quota', ok: false, message: 'Exhausted' }],
+      warnings: [],
       advice: { usage: [], machine: { availableMemoryMb: 4000, readAt: '2026-12-19T00:00:00Z', runningWorkers: 0 }, suggestion: null },
     })
     expect(result.error).toBeNull()
