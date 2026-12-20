@@ -1,12 +1,11 @@
 'use client'
 
-import { createElement, useState } from 'react'
+import { createElement } from 'react'
 import { useRouter } from 'next/navigation'
 import {
   ISSUE_DISPLAY_GROUP_LABELS,
   ISSUE_DISPLAY_PROPERTIES,
   ISSUE_DISPLAY_PROPERTIES_LABELS,
-  createIssueFilter,
   type IssueFilter,
   type IssuePriority,
   type SavedView,
@@ -60,6 +59,7 @@ import {
   buildProjectIssuesHref,
   buildProjectIssueViewSections,
 } from './work-filter'
+import { useSavedViewActions } from './use-saved-view-actions'
 
 export type ParticipatingTeam = {
   teamId: string
@@ -136,16 +136,6 @@ export function ProjectWorkTabs({
   const gridControls = useIssuesGridControls()
   const isGridView = viewContext?.view === 'grid' && gridControls !== null
 
-  const [isCreating, setIsCreating] = useState(false)
-  const [newViewName, setNewViewName] = useState('')
-  const [newViewVisibility, setNewViewVisibility] = useState<
-    'personal' | 'shared'
-  >('personal')
-  const [editingViewId, setEditingViewId] = useState<string | null>(null)
-  const [renamedTitle, setRenamedTitle] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
   const basePath = `/projects/${encodeURIComponent(projectId)}/issues`
 
   function buildHref(
@@ -163,131 +153,6 @@ export function ProjectWorkTabs({
       teamId: teamId || undefined,
       priority: priority || undefined,
     })
-  }
-
-  async function handleCreate(e: React.FormEvent) {
-    e.preventDefault()
-    if (!newViewName.trim()) return
-    if (currentFilters === null) {
-      setError(
-        'Adjust the filters before saving. A condition is invalid or the filter is too large.'
-      )
-      return
-    }
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await fetch('/api/saved-views', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          subjectType: 'issue',
-          scopeType: 'project',
-          scopeId: projectId,
-          name: newViewName.trim(),
-          visibility: newViewVisibility,
-          filters: currentFilters ?? createIssueFilter(),
-          display: { layout: 'list' },
-        }),
-      })
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}))
-        throw new Error(body.error ?? 'Failed to save view')
-      }
-      const data = await res.json()
-      setIsCreating(false)
-      setNewViewName('')
-      router.push(buildHref(data.data.id))
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleRename(viewId: string) {
-    if (!renamedTitle.trim()) return
-    setBusy(true)
-    try {
-      const res = await fetch(
-        `/api/saved-views/${encodeURIComponent(viewId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: renamedTitle.trim() }),
-        }
-      )
-      if (!res.ok) throw new Error('Failed to rename view')
-      setEditingViewId(null)
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleToggleVisibility(view: SavedView) {
-    setBusy(true)
-    try {
-      const nextVis = view.visibility === 'shared' ? 'personal' : 'shared'
-      const res = await fetch(
-        `/api/saved-views/${encodeURIComponent(view.id)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ visibility: nextVis }),
-        }
-      )
-      if (!res.ok) throw new Error('Failed to update visibility')
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleReorder(viewId: string, newPosition: number) {
-    setBusy(true)
-    try {
-      const res = await fetch(
-        `/api/saved-views/${encodeURIComponent(viewId)}`,
-        {
-          method: 'PATCH',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ position: newPosition }),
-        }
-      )
-      if (!res.ok) throw new Error('Failed to reorder view')
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  async function handleDelete(viewId: string) {
-    setBusy(true)
-    try {
-      const res = await fetch(
-        `/api/saved-views/${encodeURIComponent(viewId)}`,
-        {
-          method: 'DELETE',
-        }
-      )
-      if (!res.ok) throw new Error('Failed to delete view')
-      if (currentView === viewId) {
-        router.push(buildHref('all'))
-      }
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setBusy(false)
-    }
   }
 
   const sections = buildProjectIssueViewSections(projectId, savedViews, {
@@ -314,6 +179,46 @@ export function ProjectWorkTabs({
   const activeSavedIndex = savedViews.findIndex((v) => v.id === currentView)
   const activeSavedView =
     activeSavedIndex >= 0 ? savedViews[activeSavedIndex] : undefined
+  const {
+    busy,
+    error,
+    createError,
+    creating,
+    newViewName,
+    setNewViewName,
+    newViewVisibility,
+    setNewViewVisibility,
+    startCreate,
+    cancelCreate,
+    handleCreate,
+    editingViewId,
+    renamedTitle,
+    setRenamedTitle,
+    startRename,
+    cancelRename,
+    handleRename,
+    handleToggleVisibility,
+    handleReorder,
+    handleDelete,
+  } = useSavedViewActions({
+    payload: {
+      subjectType: 'issue',
+      scopeType: 'project',
+      scopeId: projectId,
+      filters: currentFilters,
+      display: { layout: 'list' },
+    },
+    activeViewId: currentView,
+    onCreated: (view) => router.push(buildHref(view.id)),
+    onDeleted: (viewId) => {
+      if (currentView === viewId) router.push(buildHref('all'))
+    },
+    validateCreate: () =>
+      currentFilters === null
+        ? 'Adjust the filters before saving. A condition is invalid or the filter is too large.'
+        : null,
+  })
+  const invalidFilters = currentFilters === null
 
   const viewActions: PageAction[] = []
   if (canEdit) viewActions.push(viewCommand('save', 'Save view', 'save'))
@@ -336,13 +241,11 @@ export function ProjectWorkTabs({
   }
   useActionCommands({
     'project-issues.view.save': () => {
-      setIsCreating(true)
-      setNewViewName('')
+      startCreate()
     },
     'project-issues.view.rename': () => {
       if (!activeSavedView) return
-      setRenamedTitle(activeSavedView.name)
-      setEditingViewId(activeSavedView.id)
+      startRename(activeSavedView)
     },
     'project-issues.view.move-left': () => {
       if (activeSavedView)
@@ -696,7 +599,7 @@ export function ProjectWorkTabs({
           <Button
             size="sm"
             variant="ghost"
-            onClick={() => setEditingViewId(null)}
+            onClick={cancelRename}
           >
             Cancel
           </Button>
@@ -704,9 +607,27 @@ export function ProjectWorkTabs({
         </div>
       ) : null}
 
-      {isCreating ? (
+      {invalidFilters && creating ? (
+        <p role="alert" className="text-bad-fg text-xs">
+          Adjust the filters before saving. A condition is invalid or the filter
+          is too large.
+        </p>
+      ) : null}
+
+      {creating ? (
         <form
-          onSubmit={handleCreate}
+          onSubmit={(event) => {
+            if (invalidFilters) {
+              event.preventDefault()
+              return
+            }
+            void handleCreate(event).then((ok) => {
+              if (ok) {
+                setNewViewName('')
+                setNewViewVisibility('personal')
+              }
+            })
+          }}
           className="border-line bg-card mb-4 flex flex-wrap items-end gap-3 rounded-xl border p-4"
         >
           <div className="flex flex-col gap-1">
@@ -741,7 +662,7 @@ export function ProjectWorkTabs({
             <Button
               type="submit"
               size="sm"
-              disabled={busy || !newViewName.trim()}
+            disabled={busy || invalidFilters || !newViewName.trim()}
             >
               Save
             </Button>
@@ -749,14 +670,14 @@ export function ProjectWorkTabs({
               type="button"
               variant="ghost"
               size="sm"
-              onClick={() => setIsCreating(false)}
+              onClick={cancelCreate}
             >
               Cancel
             </Button>
           </div>
-          {error ? (
+          {createError ? (
             <span role="alert" className="text-bad-fg text-xs">
-              {error}
+              {createError}
             </span>
           ) : null}
         </form>

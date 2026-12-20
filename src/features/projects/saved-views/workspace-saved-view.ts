@@ -1,10 +1,12 @@
 import {
+  createIssueDisplayState,
   createIssueFilter,
   encodeIssueFilterParam,
   ISSUE_DISPLAY_GROUPS,
   ISSUE_DISPLAY_PROPERTIES,
   ISSUE_ORDERS,
   issueFilterSchema,
+  legacyParamsToFilter,
   type IssueDisplayState,
   type IssueFilter,
   type SavedView,
@@ -51,5 +53,67 @@ export function savedWorkspaceDisplay(
     ...(group ? { group } : {}),
     ...(order ? { order } : {}),
     ...(properties?.length ? { properties: [...new Set(properties)] } : {}),
+  }
+}
+
+/**
+ * Captures the effective workspace list state. Unsupported flat controls
+ * return null instead of silently saving a broader view.
+ */
+export function workspaceIssueViewSnapshot({
+  filter,
+  malformed,
+  statusIds,
+  display,
+  query,
+}: {
+  filter?: IssueFilter
+  malformed?: boolean
+  statusIds?: string[]
+  display?: Partial<IssueDisplayState>
+  query?: {
+    q?: string
+    github?: 'linked' | 'not-linked' | 'open' | 'closed'
+    project?: string
+    assignee?: string
+    creator?: string
+    label?: string | string[]
+    priority?: string | string[]
+    includeArchived?: boolean
+  }
+}): { filters: IssueFilter; display: SavedView['display'] } | null {
+  if (
+    malformed ||
+    query?.q ||
+    query?.github ||
+    query?.includeArchived ||
+    statusIds?.length === 0
+  )
+    return null
+
+  const legacyFilter = legacyParamsToFilter({
+    project: query?.project,
+    assignee: query?.assignee,
+    creator: query?.creator,
+    label: query?.label,
+    priority: query?.priority,
+    status: statusIds?.join(','),
+  })
+  const combined = resolveWorkspaceSavedFilter(
+    filter ?? createIssueFilter(),
+    legacyFilter,
+    true
+  )
+  if (!combined.ok) return null
+
+  const normalizedDisplay = createIssueDisplayState(display)
+  return {
+    filters: combined.filter,
+    display: {
+      layout: 'list',
+      groupBy: normalizedDisplay.group,
+      orderBy: normalizedDisplay.order,
+      properties: normalizedDisplay.properties,
+    },
   }
 }
