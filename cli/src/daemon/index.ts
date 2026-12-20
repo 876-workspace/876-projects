@@ -844,6 +844,7 @@ export async function runDaemon(
         command.payload.executionId,
         command.payload.reason
       )) ||
+      (await rex.cancel(command.payload.executionId, command.payload.reason)) ||
       (await cancelT3Delegation(command.payload.executionId, {
         homeDir: options.homeDir,
         log: (message) => void log(message),
@@ -1080,6 +1081,7 @@ export async function runDaemon(
     cancel: async (params) => ({
       cancelled:
         (await running.cancel(params.executionId, params.reason)) ||
+        (await rex.cancel(params.executionId, params.reason)) ||
         (await cancelT3Delegation(params.executionId, {
           homeDir: options.homeDir,
           log: (message) => void log(message),

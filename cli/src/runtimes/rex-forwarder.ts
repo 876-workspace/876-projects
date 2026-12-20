@@ -27,6 +27,8 @@ const trackedSchema = z.object({
   pid: z.number().int().positive().nullable(),
   label: z.string(),
   terminal: z.boolean(),
+  cancelled: z.boolean().optional(),
+  cancelReason: z.string().optional(),
   startedAt: z.number().optional(),
 })
 const stateSchema = z.object({
@@ -83,9 +85,9 @@ export class RexForwarder {
     return this.factsValue
   }
 
-  private queue(work: () => Promise<void>) {
+  private queue<T>(work: () => Promise<T>) {
     const next = this.serial.then(work)
-    this.serial = next.catch(() => {})
+    this.serial = next.then(() => {}, () => {})
     return next
   }
 
@@ -134,6 +136,29 @@ export class RexForwarder {
       await this.save()
       if (this.facts?.healthy)
         await this.adopt(await this.options.client.inspect(blockRef))
+    })
+  }
+
+  cancel(executionId: string, reason?: string): Promise<boolean> {
+    return this.queue(async () => {
+      await this.load()
+      const match = [...this.tracked].find(
+        ([, entry]) =>
+          !entry.terminal && baseExecutionId(entry.executionId) === executionId
+      )
+      if (!match) return false
+
+      const [ref, entry] = match
+      entry.cancelled = true
+      entry.cancelReason = reason
+      try {
+        await this.options.client.close(ref)
+      } catch (error) {
+        this.options.log(`Rex block close failed: ${String(error)}`)
+      }
+
+      await this.terminal(ref, entry)
+      return true
     })
   }
 
@@ -217,36 +242,54 @@ export class RexForwarder {
     const now = this.options.now?.() ?? Date.now()
     const occurredAt = new Date(now).toISOString()
     const restartDetail = `${detail}; restart with eight76 restart --execution ${entry.executionId}`
-    if (exit) await learnRexQuotaFailure(entry.executionId, this.options.machineId, exit, Math.floor(now / 1000)).catch((error) => this.options.log(`Quota evidence: ${String(error)}`))
+    if (exit && !entry.cancelled)
+      await learnRexQuotaFailure(
+        entry.executionId,
+        this.options.machineId,
+        exit,
+        Math.floor(now / 1000)
+      ).catch((error) => this.options.log(`Quota evidence: ${String(error)}`))
     await this.send(ref, entry, 'terminal', {
       provider: 'rex',
-      runtimeStatus: exit ? 'exited' : 'lost',
-      ...(exit
-        ? {
-            exitedAt: Math.floor(now / 1000),
-            exitCode: exit.exit_code,
-            ...(exit.error ? { terminationReason: exit.error } : {}),
-            ...(exit.error?.startsWith('signal: ')
-              ? { signal: exit.error.slice(8) }
-              : {}),
-          }
-        : { terminationReason: restartDetail }),
+      runtimeStatus: exit || entry.cancelled ? 'exited' : 'lost',
+      ...(entry.cancelled
+        ? { exitedAt: Math.floor(now / 1000), terminationReason: 'cancelled' }
+        : exit
+          ? {
+              exitedAt: Math.floor(now / 1000),
+              exitCode: exit.exit_code,
+              ...(exit.error ? { terminationReason: exit.error } : {}),
+              ...(exit.error?.startsWith('signal: ')
+                ? { signal: exit.error.slice(8) }
+                : {}),
+            }
+          : { terminationReason: restartDetail }),
       metadata: {
         rexRef: ref,
         rexAttempt: entry.attempt,
-        ...(exit ? { rexExitedAt: occurredAt } : {}),
+        ...(exit || entry.cancelled ? { rexExitedAt: occurredAt } : {}),
+        ...(entry.cancelReason !== undefined
+          ? { cancelReason: entry.cancelReason }
+          : {}),
       },
     })
     entry.terminal = true
     await this.save()
-    if (executionLabel.test(entry.label)) {
-      void this.options.onTerminal?.(entry.executionId).catch((error) => {
-        this.options.log('Rex launch credential cleanup failed: ' + String(error))
-      })
+    if (entry.cancelled || executionLabel.test(entry.label)) {
+      const cleanup = this.options.onTerminal?.(entry.executionId).catch(
+        (error) => {
+          this.options.log('Rex launch credential cleanup failed: ' + String(error))
+        }
+      )
+      if (entry.cancelled) await cleanup
     }
-    // Recipe blocks are kept open until their exit is durably queued. A user
+    // On observed exits, recipe blocks stay open until the exit is durably queued. A user
     // terminal adopted through a hook remains under the user's control.
-    if (executionLabel.test(entry.label) && this.options.closeExited !== false) {
+    if (
+      !entry.cancelled &&
+      executionLabel.test(entry.label) &&
+      this.options.closeExited !== false
+    ) {
       await this.options.client.close(ref).catch(() => {})
     }
   }

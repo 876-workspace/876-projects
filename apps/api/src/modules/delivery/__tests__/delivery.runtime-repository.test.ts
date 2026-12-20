@@ -419,6 +419,41 @@ describe('updateProcessRuntime', () => {
     })
   })
 
+  it.each(['running', 'canceled'])('records Rex cancellation for a %s Execution', async (status) => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_rex',
+      status,
+      runtimeBinding: { provider: 'rex', runtimeStatus: 'running' },
+    })
+
+    const result = await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_rex',
+      provider: 'rex',
+      runtimeStatus: 'exited',
+      terminationReason: 'cancelled',
+      exitedAt: 200n,
+      metadata: { cancelReason: 'stop' },
+      updatedAt: 200n,
+    })
+
+    expect(result).toEqual({ kind: 'updated', runtimeStatus: 'exited' })
+    expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledWith({
+      where: { executionId: 'agex_rex' },
+      data: expect.objectContaining({ runtimeStatus: 'exited', terminationReason: 'cancelled' }),
+    })
+    if (status === 'running') {
+      expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+        where: { id: 'agex_rex' },
+        data: expect.objectContaining({ status: 'canceled', sessionOutcome: 'cancelled' }),
+      })
+      expect(mocks.tx.issueClaim.updateMany).toHaveBeenCalledOnce()
+    } else {
+      expect(mocks.tx.execution.update).not.toHaveBeenCalled()
+    }
+  })
+
   it('persists provider, authority, harness, threadRef, and runRef on creation and preserves projects authority', async () => {
     mocks.tx.execution.findFirst.mockResolvedValueOnce({
       id: 'agex_1',

@@ -29,14 +29,14 @@ describe('readRuntimeDelegationCapabilities', () => {
     expect(caps.restartAttempts).toBe(false)
   })
 
-  it('reports a supported Rex without cancel, maximum runtime or admission', () => {
+  it('reports a supported Rex with cancel and without maximum runtime or admission', () => {
     expect(readRuntimeDelegationCapabilities(rex)).toMatchObject({
       supported: true,
       launch: true,
       memoryCap: true,
       restartAttempts: true,
       bindingRetry: true,
-      cancel: false,
+      cancel: true,
       maxRuntime: false,
       queueAdmission: false,
       followUpMessages: false,
@@ -61,8 +61,8 @@ describe('readRuntimeDelegationCapabilities', () => {
 
   it('returns a fresh record each call', () => {
     const first = readRuntimeDelegationCapabilities(rex)
-    first.cancel = true
-    expect(readRuntimeDelegationCapabilities(rex).cancel).toBe(false)
+    first.cancel = false
+    expect(readRuntimeDelegationCapabilities(rex).cancel).toBe(true)
   })
 
   it('carries no version field', () => {

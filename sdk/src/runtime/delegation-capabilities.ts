@@ -86,13 +86,14 @@ const PROCESS: RuntimeDelegationCapabilities = {
 
 /**
  * Rex hosts the process and reports exit and liveness through the forwarder.
- * Cancel, maximum runtime and queue admission are not wired for Rex blocks:
+ * Maximum runtime and queue admission are not wired for Rex blocks:
  * the engine holds no entry for them.
  */
 const REX: RuntimeDelegationCapabilities = {
   ...NONE,
   supported: true,
   launch: true,
+  cancel: true,
   memoryCap: true,
   privateEnvFile: true,
   isolatedWorktree: true,

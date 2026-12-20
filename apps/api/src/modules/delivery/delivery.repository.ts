@@ -2890,6 +2890,11 @@ export async function updateProcessRuntime(params: {
         execution.status === 'canceled' ||
         execution.status === 'cancelled' ||
         execution.sessionOutcome === 'cancelled'
+      const rexCancellation =
+        params.provider === 'rex' &&
+        params.runtimeStatus === 'exited' &&
+        params.terminationReason === 'cancelled' &&
+        !params.heartbeat
       const correctable =
         currentStatus === 'lost' ||
         currentStatus === 'startup_failed' ||
@@ -2902,6 +2907,8 @@ export async function updateProcessRuntime(params: {
           : execution.status,
       }
       if (params.runtimeStatus === 'exited' && !params.heartbeat) {
+        if (rexCancellation && currentStatus === 'cancelled')
+          return { kind: 'unchanged' as const }
         if (currentStatus === 'exited')
           return (params.exitCode ?? null) === (binding?.exitCode ?? null)
             ? { kind: 'unchanged' as const }
@@ -2919,7 +2926,9 @@ export async function updateProcessRuntime(params: {
             ? { kind: 'unchanged' as const }
             : terminal
 
-        if (canceled || correctable) {
+        // A Rex cancellation acknowledges a stop, including when the server
+        // has already canceled the Execution. Other exits remain late facts.
+        if ((canceled && !rexCancellation) || correctable) {
           // Use the protected, per-Execution journal entry to dedupe cancelled
           // executions too, whose runtime status must not be changed to exited.
           const eventId = `devt_late_exit_${execution.id}`
@@ -3093,7 +3102,7 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
         }
       }
       if (
-        canceled ||
+        (canceled && !rexCancellation) ||
         correctable ||
         TERMINAL_PROCESS_STATUSES.has(currentStatus)
       ) {
@@ -3302,7 +3311,7 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
         })
       }
       const endedStatus = executionStatusForEndedRuntime(
-        nextStatus,
+        rexCancellation ? 'cancelled' : nextStatus,
         execution.status
       )
       if (endedStatus && nextStatus !== currentStatus) {
