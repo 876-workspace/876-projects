@@ -45,6 +45,7 @@ describe('ProjectWorkTabs', () => {
     cleanup()
     pushMock.mockReset()
     navMock.search = ''
+    vi.unstubAllGlobals()
   })
 
   it('renders status views, default system views, saved views, and team filter in the Filter menu', () => {
@@ -183,6 +184,15 @@ describe('ProjectWorkTabs', () => {
 
   it('switches to grid view and exposes Hide fields, Filter, Group, and Sort in the single toolbar', async () => {
     window.localStorage.clear()
+    const fetchMock = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: { defaultViewRef: 'system:grid', favoriteViewRefs: [] },
+      }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+
     render(
       <ListViewPreferenceProvider
         resource="project-issues.layout"
@@ -204,11 +214,23 @@ describe('ProjectWorkTabs', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
 
     await waitFor(() =>
-      expect(
-        screen.getByRole('button', { name: /^Hide fields/ })
-      ).toBeInTheDocument()
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/view-preferences/project-issues.layout',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({
+            operation: 'set-default',
+            viewRef: 'system:grid',
+          }),
+        })
+      )
     )
-    expect(screen.getByRole('button', { name: /^Filter/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /^Hide fields/ })
+    ).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /^Filter/ })
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Group issues' })
     ).toBeInTheDocument()
