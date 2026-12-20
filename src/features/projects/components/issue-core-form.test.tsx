@@ -145,6 +145,30 @@ describe('Issue foundation creation', () => {
     )
     expect(screen.queryByLabelText('Labels')).not.toBeInTheDocument()
   })
+  it('shows the Type select without a template', () => {
+    render(<IssueCoreForm {...props} workItemTypes={[{ key: 'bug', name: 'Bug' }]} />)
+
+    expect(screen.getByLabelText('Type')).toHaveValue('')
+    expect(screen.getByRole('option', { name: 'Use project default' })).toHaveValue('')
+    expect(screen.getByRole('option', { name: 'Bug' })).toHaveValue('bug')
+  })
+  it('submits the selected Type without a template', async () => {
+    render(<IssueCoreForm {...props} workItemTypes={[{ key: 'bug', name: 'Bug' }]} />)
+
+    fireEvent.change(screen.getByLabelText('Title'), {
+      target: { value: 'Fix the crash' },
+    })
+    fireEvent.change(screen.getByLabelText('Type'), {
+      target: { value: 'bug' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: 'Create issue' }))
+
+    await waitFor(() =>
+      expect(mocks.create).toHaveBeenCalledWith(
+        expect.objectContaining({ typeKey: 'bug' })
+      )
+    )
+  })
   it('preselects the current Project and submits priority, assignment and UTC due date', async () => {
     render(<IssueCoreForm {...props} initialProjectId="prj_1" />)
     expect(screen.getByLabelText('Project')).toHaveValue('prj_1')

@@ -224,7 +224,7 @@ describe('work-structure MCP handlers', () => {
   })
 
   it('lists goals with the requested project and status filters', async () => {
-    const listSpy = vi.spyOn(client.goals, 'list').mockResolvedValueOnce({
+    const listSpy = vi.spyOn(client.goals, 'listAll').mockResolvedValueOnce({
       data: {
         object: 'list',
         data: [mockGoal],
@@ -239,7 +239,8 @@ describe('work-structure MCP handlers', () => {
       projectId: 'prj_console',
       status: 'open',
     })
-    expect(listSpy).toHaveBeenCalledWith('org_test_123', 'prj_console', {
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', {
+      projectId: 'prj_console',
       status: 'open',
     })
     expect(textOf(result)).toContain('Version 1')
@@ -254,7 +255,7 @@ describe('work-structure MCP handlers', () => {
       data: null,
       error: { code: 'projects/tenant-not-found', message: 'Missing.' },
     })
-    vi.spyOn(client.goals, 'list').mockResolvedValueOnce({
+    vi.spyOn(client.goals, 'listAll').mockResolvedValueOnce({
       data: null,
       error: { code: 'projects/project-not-found', message: 'Missing.' },
     })

@@ -232,11 +232,8 @@ export function IssueCoreForm({
           })
         : await issuesClient.create({
             ...input,
-            ...(templateId ? {
-              templateId,
-              labelIds,
-              ...(typeKey ? { typeKey } : {}),
-            } : {}),
+            ...(typeKey ? { typeKey } : {}),
+            ...(templateId ? { templateId, labelIds } : {}),
             ...(teamId ? { teamId } : {}),
             ...(savedDraft
               ? { savedDraft: { id: savedDraft.id, revision: savedDraft.revision } }
@@ -325,14 +322,16 @@ export function IssueCoreForm({
           onChange={(e) => setTitle(e.target.value)}
         />
       </FormRow>
+      {!issue ? (
+        <FormRow label="Type" htmlFor="issue-type">
+          <NativeSelect id="issue-type" value={typeKey} onChange={(event) => setType(event.target.value)}>
+            <option value="">Use project default</option>
+            {workItemTypes.map((type) => <option key={type.key} value={type.key}>{type.name}</option>)}
+          </NativeSelect>
+        </FormRow>
+      ) : null}
       {!issue && template ? (
         <>
-          <FormRow label="Type" htmlFor="template-issue-type">
-            <NativeSelect id="template-issue-type" value={typeKey} onChange={(event) => setType(event.target.value)}>
-              <option value="">Use project default</option>
-              {workItemTypes.map((type) => <option key={type.key} value={type.key}>{type.name}</option>)}
-            </NativeSelect>
-          </FormRow>
           <FormRow label="Labels" htmlFor="template-issue-labels">
             <NativeSelect id="template-issue-labels" multiple value={labelIds}
               onChange={(event) => setLabelIds(Array.from(event.target.selectedOptions, (item) => item.value))}>

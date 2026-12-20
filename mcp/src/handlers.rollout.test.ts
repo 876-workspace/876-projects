@@ -230,7 +230,7 @@ describe('rollout read handlers', () => {
   })
 
   it('goal.list uses the project filter when provided', async () => {
-    const spy = vi.spyOn(client.goals, 'list').mockResolvedValue({
+    const spy = vi.spyOn(client.goals, 'listAll').mockResolvedValue({
       data: {
         object: 'list',
         data: [mockGoal],
@@ -244,7 +244,8 @@ describe('rollout read handlers', () => {
       projectId: 'prj_console',
       status: 'open',
     })
-    expect(spy).toHaveBeenCalledWith('org_test_123', 'prj_console', {
+    expect(spy).toHaveBeenCalledWith('org_test_123', {
+      projectId: 'prj_console',
       status: 'open',
     })
     expect(result.isError).toBeUndefined()
@@ -253,7 +254,7 @@ describe('rollout read handlers', () => {
 
   it('goal.list forwards its cursor and publishes the next cursor', async () => {
     const second = { ...mockGoal, id: 'ms_v2', key: 'v2', name: 'Version 2' }
-    const spy = vi.spyOn(client.goals, 'list').mockResolvedValue({
+    const spy = vi.spyOn(client.goals, 'listAll').mockResolvedValue({
       data: {
         object: 'list',
         data: [mockGoal, second],
@@ -269,7 +270,8 @@ describe('rollout read handlers', () => {
       after: 'ms_goal_previous',
       limit: 2,
     })
-    expect(spy).toHaveBeenCalledWith('org_test_123', 'prj_console', {
+    expect(spy).toHaveBeenCalledWith('org_test_123', {
+      projectId: 'prj_console',
       limit: 2,
       after: 'ms_goal_previous',
     })
@@ -290,10 +292,33 @@ describe('rollout read handlers', () => {
       projectId: 'prj_console',
       after: mockGoal.id,
     })
-    expect(spy).toHaveBeenLastCalledWith('org_test_123', 'prj_console', {
+    expect(spy).toHaveBeenLastCalledWith('org_test_123', {
+      projectId: 'prj_console',
       after: mockGoal.id,
     })
     expect(page.structuredContent).toMatchObject({ nextCursor: null })
+  })
+
+  it('goal.list sends limit and projectId together to listAll', async () => {
+    const spy = vi.spyOn(client.goals, 'listAll').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [mockGoal],
+        has_more: false,
+        total_count: 1,
+        url: '/m',
+      },
+      error: null,
+    })
+    const result = await handleGoalsList(client, config, {
+      projectId: 'prj_console',
+      limit: 1,
+    })
+    expect(spy).toHaveBeenCalledWith('org_test_123', {
+      projectId: 'prj_console',
+      limit: 1,
+    })
+    expect(result.isError).toBeUndefined()
   })
 
   it('goal.list falls back to organization listing without a project', async () => {
