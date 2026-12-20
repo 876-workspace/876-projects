@@ -172,8 +172,23 @@ export class RexClient {
     await this.call(['cp', source, `:${destination}`])
   }
 
+  /** Runs `script` on the Rex machine; `$1` is a path where a leading `~/` means that machine's home. */
+  private async shell(script: string, path: string) {
+    await this.call(['run', '-s', 'eight76', '--shell=none', '--focus=false', '--wait', '--', 'sh', '-c', script, '_', path])
+  }
+
+  async makeDir(path: string) {
+    await this.shell(
+      'case $1 in "~/"*) set -- "$HOME/${1#"~/"}";; esac; mkdir -p -m 700 "$1" && chmod 700 "$1"',
+      path
+    )
+  }
+
   async removeFile(path: string) {
-    await this.call(['run', '-s', 'eight76', '--shell=none', '--focus=false', '--wait', '--', 'rm', '-f', path])
+    await this.shell(
+      'case $1 in "~/"*) set -- "$HOME/${1#"~/"}";; esac; rm -f "$1"',
+      path
+    )
   }
 
   async list(): Promise<RexBlock[]> {

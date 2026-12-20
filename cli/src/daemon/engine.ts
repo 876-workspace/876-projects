@@ -1872,6 +1872,15 @@ export class Engine {
   }
 
   /** Called only after an owned startup attempt has exited. */
+  /** Queues a runtime update that is retried until Projects accepts it. */
+  async queueRuntimeUpdate(executionId: string, key: string, body: object) {
+    await this.options.outbox.enqueue(key, executionId, {
+      kind: 'runtime-update',
+      body,
+    })
+    void this.options.outbox.flush()
+  }
+
   async prepareRetry(executionId: string) {
     const entry = this.byExecution(executionId)
     if (!entry?.managed || entry.phase !== 'exited')

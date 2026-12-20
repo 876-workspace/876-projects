@@ -242,6 +242,7 @@ export async function commandRestart(
       cwd: resume.cwd,
       command: forwardCodexMcpEnv(resume.command, Object.keys(injection)),
       env: buildLaunchEnv(baseEnv, injection, resume.harness),
+      homeDir: env.homeDir,
     }
   } else {
     if (!briefId) {
@@ -296,6 +297,7 @@ export async function commandRestart(
       cwd,
       command: forwardCodexMcpEnv(command, Object.keys(injection)),
       env: buildLaunchEnv(baseEnv, injection, harness),
+      homeDir: env.homeDir,
     }
   }
 

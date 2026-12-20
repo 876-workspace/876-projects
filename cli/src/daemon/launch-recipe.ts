@@ -1,6 +1,7 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { rm, writeFile } from 'node:fs/promises'
 import { totalmem } from 'node:os'
 import { join, resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
 import { launchRecipeInputSchema, type LaunchRecipe } from '@876/projects'
 import { daemonPaths, type WorktreeSetup } from '@876/projects/agent-daemon'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
@@ -41,6 +42,7 @@ import { scopedWorkerCommand } from './processes.js'
 import { createUsageDependencies } from './usage-preflight.js'
 import { spawnRunner } from './usage-collector.js'
 import { prepareIsolatedWorktree } from './worktree.js'
+import { ensureEnvFileDir, sweepEnvFiles } from '../runtimes/env-files.js'
 
 export class LaunchRecipeError extends Error {
   constructor(
@@ -97,6 +99,9 @@ export async function resolveRecipeModel(
   )
 }
 
+/** A built recipe, with when the worker credential in its env file expires (Unix seconds). */
+export type PreparedLaunchRecipe = LaunchRecipe & { expiresAt: number }
+
 export async function buildLaunchRecipe(input: {
   api: DelegationApi
   executionId: string
@@ -109,10 +114,19 @@ export async function buildLaunchRecipe(input: {
   runtime?: LaunchRecipe['runtime']
   grants?: string[]
   capabilities?: string[]
-}): Promise<LaunchRecipe> {
+}): Promise<PreparedLaunchRecipe> {
   const { api, executionId } = input
   const { projects, organizationId } = api
   const host = input.host ?? hostEnvironmentFromProcess()
+  const ttlSeconds = input.maxRuntimeMs
+    ? Math.min(86400, Math.max(60, Math.ceil(input.maxRuntimeMs / 1000)))
+    : 7200
+  // Env files of abandoned recipes outlive their credential by nothing.
+  await sweepEnvFiles(
+    await ensureEnvFileDir(host.homeDir),
+    Date.now(),
+    ttlSeconds * 1000
+  )
   let cwd = resolve(input.cwd ?? process.cwd())
   const executionResult = await projects.delivery.executions.retrieve(
     organizationId,
@@ -335,16 +349,14 @@ export async function buildLaunchRecipe(input: {
     ? `${exhausted.account} is exhausted${alternative ? `; ${alternative.account} has ${100 - (alternative.usedPercent ?? 0)}% remaining in its ${alternative.window} window` : ''}.`
     : null
   const issued = await api.launch.issueDelegationToken(executionId, {
-    ttlSeconds: input.maxRuntimeMs
-      ? Math.min(86400, Math.max(60, Math.ceil(input.maxRuntimeMs / 1000)))
-      : 7200,
+    ttlSeconds,
     createdByExecutionId: execution.parentExecutionId,
     additionalCapabilities: input.grants,
     capabilities: input.capabilities,
   })
   if (issued.error || !issued.data)
     throw new Error('Projects could not issue the worker credential.')
-  let privateDir: string | undefined
+  let envFile: string | undefined
   try {
     const child = buildChildEnv(
       nonInteractiveGitEnv(process.env),
@@ -394,11 +406,12 @@ export async function buildLaunchRecipe(input: {
           defaultWorkerMemoryMaxMb(totalmem() / 1024 / 1024),
       }
     )
-    const dir = join(daemonPaths(host.homeDir).dir, 'recipes')
-    await mkdir(dir, { recursive: true, mode: 0o700 })
-    privateDir = await mkdtemp(join(dir, 'recipe-'))
-    const envFile = join(privateDir, 'env.json')
-    await writeFile(envFile, JSON.stringify(child.env), {
+    const recipeEnvFile = join(
+      await ensureEnvFileDir(host.homeDir),
+      `recipe-${randomUUID()}.env.json`
+    )
+    envFile = recipeEnvFile
+    await writeFile(recipeEnvFile, JSON.stringify(child.env), {
       mode: 0o600,
       flag: 'wx',
     })
@@ -408,7 +421,7 @@ export async function buildLaunchRecipe(input: {
       runtime: route.runtime === 't3' ? 't3' : (input.runtime ?? 'rex'),
       cwd,
       command,
-      envFile,
+      envFile: recipeEnvFile,
       route: {
         harness: route.harness,
         model: model.id,
@@ -448,12 +461,9 @@ export async function buildLaunchRecipe(input: {
       throw new Error(
         `Projects could not build recipe: ${recipe.error.message}`
       )
-    return recipe.data
+    return { ...recipe.data, expiresAt: issued.data.expiresAt }
   } catch (error) {
-    if (privateDir)
-      await rm(privateDir, { recursive: true, force: true }).catch(
-        () => undefined
-      )
+    if (envFile) await rm(envFile, { force: true }).catch(() => undefined)
     await api.launch
       .revokeDelegationToken(issued.data.id)
       .catch(() => undefined)

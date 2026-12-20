@@ -1,4 +1,4 @@
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -136,7 +136,7 @@ describe('build launch recipe', () => {
       },
       launch: {
         issueDelegationToken: vi.fn(async () =>
-          response({ id: 'token_fixture', token: 'fixture-secret' })
+          response({ id: 'token_fixture', token: 'fixture-secret', expiresAt: 1_800_000_000 })
         ),
       },
     } as unknown as DelegationApi
@@ -172,6 +172,26 @@ describe('build launch recipe', () => {
       ).toBe('fixture-secret')
     })
   }
+  it('writes the environment under .876/run/env (0700) and reports when the credential expires', async () => {
+    const recipe = await build(home, api)
+    const dir = join(home, '.876', 'run', 'env')
+    expect(recipe.envFile.startsWith(`${dir}/`)).toBe(true)
+    expect((await stat(dir)).mode & 0o777).toBe(0o700)
+    expect(recipe.expiresAt).toBe(1_800_000_000)
+  })
+  it('sweeps abandoned environment files older than the credential lifetime', async () => {
+    const dir = join(home, '.876', 'run', 'env')
+    await mkdir(dir, { recursive: true })
+    const old = join(dir, 'recipe-abandoned.env.json')
+    const fresh = join(dir, 'recipe-fresh.env.json')
+    await writeFile(old, '{}')
+    await writeFile(fresh, '{}')
+    const past = new Date(Date.now() - 3 * 3_600_000)
+    await utimes(old, past, past)
+    await build(home, api)
+    await expect(stat(old)).rejects.toMatchObject({ code: 'ENOENT' })
+    await expect(stat(fresh)).resolves.toBeDefined()
+  })
   it('refuses unknown models before issuing credentials', async () => {
     fixture.catalog = false
     await expect(build(home, api)).rejects.toThrow('Valid models')
