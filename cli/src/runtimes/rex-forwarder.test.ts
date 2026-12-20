@@ -107,6 +107,88 @@ async function connect(forwarder: RexForwarder) {
 }
 
 describe('Rex forwarder', () => {
+  it('keeps workers without a deadline running', async () => {
+    const s = await setup()
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123)
+    s.options.now = () => 1_900_000_000_000
+    await s.forwarder.reconcile(false)
+    expect(s.client.close).not.toHaveBeenCalled()
+    expect((await s.queued())[0].body).not.toHaveProperty('metadata.deadlineAt')
+  })
+
+  it('stops at the deadline, records the reason and releases credentials once', async () => {
+    const s = await setup()
+    const deadline = s.options.now() + 1000
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123, deadline)
+    expect((await s.queued())[0].body).toHaveProperty('metadata.deadlineAt', new Date(deadline).toISOString())
+    s.options.now = () => deadline - 1
+    await s.forwarder.reconcile(false)
+    expect(s.client.close).not.toHaveBeenCalled()
+    s.options.now = () => deadline
+    await s.forwarder.reconcile(false)
+    await s.forwarder.reconcile(false)
+    expect(s.client.close).toHaveBeenCalledExactlyOnceWith(ref)
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example')
+    expect((await s.queued())[1].body).toMatchObject({
+      runtimeStatus: 'exited', terminationReason: 'max-runtime',
+    })
+  })
+
+  it('records an exit observed before the deadline as a normal exit', async () => {
+    const s = await setup()
+    const deadline = s.options.now() + 1000
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123, deadline)
+    s.setProcess({ last_exit: { exit_code: 0 } })
+    s.options.now = () => deadline
+    await s.forwarder.reconcile(false)
+    expect((await s.queued())[1].body).toMatchObject({ runtimeStatus: 'exited', exitCode: 0 })
+    expect((await s.queued())[1].body).not.toHaveProperty('terminationReason')
+    expect(s.client.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('restores a deadline from disk after the daemon restarts', async () => {
+    const s = await setup()
+    const deadline = s.options.now() + 1000
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123, deadline)
+    const restored = new RexForwarder(s.options)
+    await restored.reconcile(false)
+    expect(s.client.close).not.toHaveBeenCalled()
+    s.options.now = () => deadline
+    await restored.reconcile(false)
+    expect(s.client.close).toHaveBeenCalledExactlyOnceWith(ref)
+    expect((await s.queued())[1].body).toHaveProperty('terminationReason', 'max-runtime')
+  })
+
+  it('inherits the first launch deadline after an earlier attempt disappears', async () => {
+    const s = await setup()
+    const deadline = s.options.now() + 1000
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123, deadline)
+    await s.forwarder.event({ type: 'exit', ref, exit: { exit_code: 1 } })
+    s.setBlocks([])
+    await s.forwarder.reconcile(false)
+    const restored = new RexForwarder(s.options)
+    s.options.now = () => deadline - 100
+    s.setBlocks([{ block_id: other, label: 'agex_example#2', creator_name: terminal }])
+    await restored.reconcile(false)
+    expect((await s.queued())[2].body).toHaveProperty('metadata.deadlineAt', new Date(deadline).toISOString())
+    expect(s.client.close).not.toHaveBeenCalledWith(other)
+    s.options.now = () => deadline
+    await restored.reconcile(false)
+    expect(s.client.close).toHaveBeenCalledWith(other)
+    expect((await s.queued())[3].body).toMatchObject({
+      terminationReason: 'max-runtime', metadata: { rexAttempt: 2 },
+    })
+  })
+
+  it('adds the launch deadline when a created event arrived first', async () => {
+    const s = await setup()
+    await s.forwarder.event({ type: 'created', ref })
+    const deadline = s.options.now() + 1000
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123, deadline)
+    expect(await s.queued()).toHaveLength(1)
+    expect((await s.queued())[0].body).toHaveProperty('metadata.deadlineAt', new Date(deadline).toISOString())
+  })
+
   it('cancels a running attempt by its base Execution ID and settles credentials', async () => {
     const s = await setup('agex_example#2')
     await s.forwarder.reconcile(false)
