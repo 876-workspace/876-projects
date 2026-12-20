@@ -9,6 +9,7 @@ import {
   machineFactsSchema,
   machineHeartbeatResponseSchema,
   machineHeartbeatSchema,
+  machineOpenSessionsResponseSchema,
   machineHeavyStatsSchema,
   machineSchema,
   machineSnapshotSchema,
@@ -30,70 +31,171 @@ const gb = 1024 ** 3
 
 it('dates each account quota reading, including low stale readings and exactly 10% remaining', () => {
   const account: FleetAccount = {
-    accountRef: 'account', label: 'Claude Work', providerKey: 'anthropic',
-    kind: 'subscription', status: 'active', machines: [], tightestWindow: null,
-    suspendedModels: [], nextAvailableAt: null, stale: false,
-    windows: [{
-      harnessKey: 'claude', accountRef: 'account', bucket: 'claude', windowKind: 'weekly',
-      windowMinutes: 10080, scope: 'account', rawId: null, scopeModel: null, unit: 'percent',
-      used: 93, limit: 100, usedPercent: 93, state: 'available',
-      provenance: 'reported', confidence: 'high', resetsAt: 10000, resetsIn: null,
-      observedAt: 1000, observedOnMachineId: null,
-    }],
+    accountRef: 'account',
+    label: 'Claude Work',
+    providerKey: 'anthropic',
+    kind: 'subscription',
+    status: 'active',
+    machines: [],
+    tightestWindow: null,
+    suspendedModels: [],
+    nextAvailableAt: null,
+    stale: false,
+    windows: [
+      {
+        harnessKey: 'claude',
+        accountRef: 'account',
+        bucket: 'claude',
+        windowKind: 'weekly',
+        windowMinutes: 10080,
+        scope: 'account',
+        rawId: null,
+        scopeModel: null,
+        unit: 'percent',
+        used: 93,
+        limit: 100,
+        usedPercent: 93,
+        state: 'available',
+        provenance: 'reported',
+        confidence: 'high',
+        resetsAt: 10000,
+        resetsIn: null,
+        observedAt: 1000,
+        observedOnMachineId: null,
+      },
+    ],
   }
   const [window] = account.windows
-  const checkIn = quotaCheckIn([
-    account,
-    { ...account, accountRef: 'other', label: 'Claude Personal', windows: [
-      { ...window!, accountRef: 'other', observedAt: 1001, used: 90, usedPercent: 90 },
-    ] },
-    { ...account, accountRef: 'empty', label: 'Claude Empty', windows: [] },
-  ], 1901)
-  expect(checkIn).toMatchObject({ latestObservedAt: 1001, ageSeconds: 900, stale: false, underTenPercent: ['account'] })
-  expect(checkIn.text).toContain('anthropic (Claude Work) (under 10%) · 7% left in claude/weekly · 1970-01-01T00:16:40.000Z (16m ago, stale)')
+  const checkIn = quotaCheckIn(
+    [
+      account,
+      {
+        ...account,
+        accountRef: 'other',
+        label: 'Claude Personal',
+        windows: [
+          {
+            ...window!,
+            accountRef: 'other',
+            observedAt: 1001,
+            used: 90,
+            usedPercent: 90,
+          },
+        ],
+      },
+      { ...account, accountRef: 'empty', label: 'Claude Empty', windows: [] },
+    ],
+    1901
+  )
+  expect(checkIn).toMatchObject({
+    latestObservedAt: 1001,
+    ageSeconds: 900,
+    stale: false,
+    underTenPercent: ['account'],
+  })
+  expect(checkIn.text).toContain(
+    'anthropic (Claude Work) (under 10%) · 7% left in claude/weekly · 1970-01-01T00:16:40.000Z (16m ago, stale)'
+  )
   expect(checkIn.text).toContain('anthropic (Claude Personal) · 10% left')
   expect(checkIn.text).toContain('anthropic (Claude Empty) · no reading')
 
-  expect(checkIn.text).toContain('source: reported telemetry · resets 1970-01-01T02:46:40.000Z')
-  expect(quotaCheckIn([{ ...account, windows: [{ ...window!, resetsAt: null }] }], 1901).text)
-    .toContain('reset unknown')
-  const future = quotaCheckIn([{
-    ...account,
-    windows: [{ ...window!, provenance: 'reader', resetsAt: 2500 }],
-  }], 1901)
-  expect(future.text).toContain('source: local reader · resets 1970-01-01T00:41:40.000Z')
-  const passed = quotaCheckIn([{
-    ...account,
-    windows: [{ ...window!, resetsAt: 1800 }],
-  }], 1901)
+  expect(checkIn.text).toContain(
+    'source: reported telemetry · resets 1970-01-01T02:46:40.000Z'
+  )
+  expect(
+    quotaCheckIn(
+      [{ ...account, windows: [{ ...window!, resetsAt: null }] }],
+      1901
+    ).text
+  ).toContain('reset unknown')
+  const future = quotaCheckIn(
+    [
+      {
+        ...account,
+        windows: [{ ...window!, provenance: 'reader', resetsAt: 2500 }],
+      },
+    ],
+    1901
+  )
+  expect(future.text).toContain(
+    'source: local reader · resets 1970-01-01T00:41:40.000Z'
+  )
+  const passed = quotaCheckIn(
+    [
+      {
+        ...account,
+        windows: [{ ...window!, resetsAt: 1800 }],
+      },
+    ],
+    1901
+  )
   expect(passed.text).not.toContain('7% left')
   expect(passed.text).toContain('last reset 1970-01-01T00:30:00.000Z')
 
-  const cleared = quotaCheckIn([{ ...account, windows: [{ ...window!, cleared: true }] }], 1901)
+  const cleared = quotaCheckIn(
+    [{ ...account, windows: [{ ...window!, cleared: true }] }],
+    1901
+  )
   expect(cleared.latestObservedAt).toBeNull()
   expect(cleared.underTenPercent).toEqual([])
-  const overlapping = quotaCheckIn([{
-    ...account,
-    windows: [
-      { ...window!, rawId: 'first', usedPercent: 93, provenance: 'reader' },
-      { ...window!, rawId: 'second', usedPercent: 20, provenance: 'reported' },
+  const overlapping = quotaCheckIn(
+    [
+      {
+        ...account,
+        windows: [
+          { ...window!, rawId: 'first', usedPercent: 93, provenance: 'reader' },
+          {
+            ...window!,
+            rawId: 'second',
+            usedPercent: 20,
+            provenance: 'reported',
+          },
+        ],
+      },
     ],
-  }], 1901)
-  expect(overlapping.accounts[0]?.windowLines[0]).toMatch(/7% left.*source: local reader/)
-  expect(overlapping.accounts[0]?.windowLines[1]).toMatch(/80% left.*source: reported telemetry/)
+    1901
+  )
+  expect(overlapping.accounts[0]?.windowLines[0]).toMatch(
+    /7% left.*source: local reader/
+  )
+  expect(overlapping.accounts[0]?.windowLines[1]).toMatch(
+    /80% left.*source: reported telemetry/
+  )
 
-  const multiBucket = quotaCheckIn([
-    {
-      ...account,
-      accountRef: 'agy2',
-      label: 'Agy 2',
-      providerKey: 'google',
-      windows: [
-        { ...window!, harnessKey: 'agy', accountRef: 'agy2', bucket: 'claude', state: 'exhausted', used: 100, usedPercent: 100, observedAt: 1850 },
-        { ...window!, harnessKey: 'agy', accountRef: 'agy2', bucket: 'gemini', windowKind: 'five_hour', state: 'available', used: 15, usedPercent: 15, observedAt: 1850 },
-      ],
-    },
-  ], 1901)
+  const multiBucket = quotaCheckIn(
+    [
+      {
+        ...account,
+        accountRef: 'agy2',
+        label: 'Agy 2',
+        providerKey: 'google',
+        windows: [
+          {
+            ...window!,
+            harnessKey: 'agy',
+            accountRef: 'agy2',
+            bucket: 'claude',
+            state: 'exhausted',
+            used: 100,
+            usedPercent: 100,
+            observedAt: 1850,
+          },
+          {
+            ...window!,
+            harnessKey: 'agy',
+            accountRef: 'agy2',
+            bucket: 'gemini',
+            windowKind: 'five_hour',
+            state: 'available',
+            used: 15,
+            usedPercent: 15,
+            observedAt: 1850,
+          },
+        ],
+      },
+    ],
+    1901
+  )
   expect(multiBucket.underTenPercent).toEqual(['agy2'])
   expect(multiBucket.text).toContain('0% left in claude/weekly')
   expect(multiBucket.text).toContain('85% left in gemini/five_hour')
@@ -101,8 +203,17 @@ it('dates each account quota reading, including low stale readings and exactly 1
 
 it('explains entries that share a label and provider', () => {
   const account: FleetAccount = {
-    accountRef: 'one', label: 'agy', providerKey: 'google', kind: 'subscription', status: 'active',
-    machines: [], tightestWindow: null, suspendedModels: [], nextAvailableAt: null, stale: true, windows: [],
+    accountRef: 'one',
+    label: 'agy',
+    providerKey: 'google',
+    kind: 'subscription',
+    status: 'active',
+    machines: [],
+    tightestWindow: null,
+    suspendedModels: [],
+    nextAvailableAt: null,
+    stale: true,
+    windows: [],
   }
   const checkIn = quotaCheckIn(
     [
@@ -123,10 +234,21 @@ it('explains entries that share a label and provider', () => {
 
 it('marks a disabled account as paused', () => {
   const account: FleetAccount = {
-    accountRef: 'one', label: 'agy', providerKey: 'google', kind: 'subscription', status: 'disabled',
-    machines: [], tightestWindow: null, suspendedModels: [], nextAvailableAt: null, stale: true, windows: [],
+    accountRef: 'one',
+    label: 'agy',
+    providerKey: 'google',
+    kind: 'subscription',
+    status: 'disabled',
+    machines: [],
+    tightestWindow: null,
+    suspendedModels: [],
+    nextAvailableAt: null,
+    stale: true,
+    windows: [],
   }
-  expect(quotaCheckIn([account], 1000).text).toContain('google (agy) (paused) · no reading')
+  expect(quotaCheckIn([account], 1000).text).toContain(
+    'google (agy) (paused) · no reading'
+  )
 })
 
 function buildSnapshot(
@@ -251,8 +373,14 @@ describe('machineSnapshotSchema heavy block', () => {
     ['unknown property on heavy', { extra: true }],
     ['negative memAvailableMb', { memAvailableMb: -1 }],
     ['memoryPressure above 100', { memoryPressure: 101 }],
-    ['invalid provenance', { entries: [buildEntry({ provenance: 'manual' as never })] }],
-    ['invalid waiter class', { waiters: [buildWaiter({ class: 'observed' as never })] }],
+    [
+      'invalid provenance',
+      { entries: [buildEntry({ provenance: 'manual' as never })] },
+    ],
+    [
+      'invalid waiter class',
+      { waiters: [buildWaiter({ class: 'observed' as never })] },
+    ],
     ['zero waiter position', { waiters: [buildWaiter({ position: 0 })] }],
     ['negative rssMb', { entries: [buildEntry({ rssMb: -10 })] }],
     ['empty pidStart', { entries: [buildEntry({ pidStart: '' })] }],
@@ -288,9 +416,11 @@ describe('machine heavy summaries and formatting lines', () => {
   })
 
   it('presents live worker slots alongside physical memory', () => {
-    const snapshot = machineSnapshotSchema.parse(buildSnapshot({
-      workerHeadroom: { workers: 2, maxWorkers: 4 },
-    }))
+    const snapshot = machineSnapshotSchema.parse(
+      buildSnapshot({
+        workerHeadroom: { workers: 2, maxWorkers: 4 },
+      })
+    )
     const machine = buildMachine({ snapshot })
     expect(machineSummary(machine)).toContain('workers 2/4')
     expect(machineSummary(machine)).toContain('3.0/8.0 GB free')
@@ -317,7 +447,9 @@ describe('machine heavy summaries and formatting lines', () => {
         },
       }),
     })
-    expect(machineSummary(idle)).toBe('worker-1 3.0/8.0 GB free, memory pressure low, CPU pressure low')
+    expect(machineSummary(idle)).toBe(
+      'worker-1 3.0/8.0 GB free, memory pressure low, CPU pressure low'
+    )
 
     const busy = buildMachine({
       snapshot: buildSnapshot({
@@ -577,21 +709,44 @@ describe('machine heavy stats', () => {
 describe('fleet ownership contracts', () => {
   it('accepts a visibility at enrollment and rejects an unknown one', () => {
     const facts = {
-      os: 'linux', arch: 'x64', kernel: '7', cpuModel: 'c', cpuCount: 2,
-      totalMemoryBytes: 1, diskTotalBytes: null, diskFreeBytes: null,
+      os: 'linux',
+      arch: 'x64',
+      kernel: '7',
+      cpuModel: 'c',
+      cpuCount: 2,
+      totalMemoryBytes: 1,
+      diskTotalBytes: null,
+      diskFreeBytes: null,
       osFingerprint: 'a'.repeat(64),
     }
     expect(
-      enrollMachineSchema.safeParse({ machineId: 'm', label: 'm', facts, visibility: 'organization' }).success
+      enrollMachineSchema.safeParse({
+        machineId: 'm',
+        label: 'm',
+        facts,
+        visibility: 'organization',
+      }).success
     ).toBe(true)
     expect(
-      enrollMachineSchema.safeParse({ machineId: 'm', label: 'm', facts, visibility: 'public' }).success
+      enrollMachineSchema.safeParse({
+        machineId: 'm',
+        label: 'm',
+        facts,
+        visibility: 'public',
+      }).success
     ).toBe(false)
   })
   it('bounds a collection lease request', () => {
-    expect(collectionLeaseRequestSchema.safeParse({ accountRefs: [] }).success).toBe(false)
-    expect(collectionLeaseRequestSchema.safeParse({ accountRefs: ['a'] }).success).toBe(true)
-    expect(collectionLeaseRequestSchema.safeParse({ accountRefs: ['a'], x: 1 }).success).toBe(false)
+    expect(
+      collectionLeaseRequestSchema.safeParse({ accountRefs: [] }).success
+    ).toBe(false)
+    expect(
+      collectionLeaseRequestSchema.safeParse({ accountRefs: ['a'] }).success
+    ).toBe(true)
+    expect(
+      collectionLeaseRequestSchema.safeParse({ accountRefs: ['a'], x: 1 })
+        .success
+    ).toBe(false)
   })
 })
 
@@ -657,7 +812,11 @@ describe('fleet account plan schema and CLI formatting', () => {
       status: 'active',
       machines: ['mach_1'],
       installs: [
-        { machineId: 'mach_1', harnessKey: 'claude', configLocation: '~/.claude' },
+        {
+          machineId: 'mach_1',
+          harnessKey: 'claude',
+          configLocation: '~/.claude',
+        },
       ],
       tightestWindow: null,
       suspendedModels: [],
@@ -674,28 +833,87 @@ describe('fleet account plan schema and CLI formatting', () => {
 
 it('shows "refused: <cause>" instead of "needs verification" for a refused account', () => {
   const account: FleetAccount = {
-    accountRef: 'acct', label: 'Claude Two', providerKey: 'anthropic',
-    kind: 'subscription', status: 'active', machines: [], tightestWindow: null,
-    suspendedModels: [], nextAvailableAt: null, stale: false,
-    windows: [{
-      harnessKey: 'claude', accountRef: 'acct', bucket: 'claude', windowKind: 'weekly',
-      windowMinutes: 10080, scope: 'account', rawId: null, scopeModel: null, unit: 'percent',
-      used: null, limit: null, usedPercent: null, state: 'exhausted',
-      provenance: 'reported', confidence: 'high', resetsAt: 500, resetsIn: null,
-      observedAt: 400, observedOnMachineId: null,
-    }],
+    accountRef: 'acct',
+    label: 'Claude Two',
+    providerKey: 'anthropic',
+    kind: 'subscription',
+    status: 'active',
+    machines: [],
+    tightestWindow: null,
+    suspendedModels: [],
+    nextAvailableAt: null,
+    stale: false,
+    windows: [
+      {
+        harnessKey: 'claude',
+        accountRef: 'acct',
+        bucket: 'claude',
+        windowKind: 'weekly',
+        windowMinutes: 10080,
+        scope: 'account',
+        rawId: null,
+        scopeModel: null,
+        unit: 'percent',
+        used: null,
+        limit: null,
+        usedPercent: null,
+        state: 'exhausted',
+        provenance: 'reported',
+        confidence: 'high',
+        resetsAt: 500,
+        resetsIn: null,
+        observedAt: 400,
+        observedOnMachineId: null,
+      },
+    ],
   }
   expect(quotaCheckIn([account], 1000).text).toContain('needs verification')
   const route = {
-    id: 'r', scopeKey: 'claude|acct|*|*', harnessKey: 'claude', accountRef: 'acct',
-    model: null, bucket: null, status: 'suspended' as const, reason: 'auth' as const,
-    resetAt: null, detail: 'Account subscription refused (billing)',
-    observedByExecutionId: null, observedAt: 900, createdAt: 900, updatedAt: 900,
+    id: 'r',
+    scopeKey: 'claude|acct|*|*',
+    harnessKey: 'claude',
+    accountRef: 'acct',
+    model: null,
+    bucket: null,
+    status: 'suspended' as const,
+    reason: 'auth' as const,
+    resetAt: null,
+    detail: 'Account subscription refused (billing)',
+    observedByExecutionId: null,
+    observedAt: 900,
+    createdAt: 900,
+    updatedAt: 900,
   }
   const text = quotaCheckIn([account], 1000, [route]).text
-  expect(text).toContain('refused: Account subscription refused (billing) in claude/weekly')
-  expect(text).not.toContain('needs verification')
-  expect(quotaCheckIn([{ ...account, windows: [] }], 1000, [route]).text).toContain(
-    '· refused: Account subscription refused (billing)'
+  expect(text).toContain(
+    'refused: Account subscription refused (billing) in claude/weekly'
   )
+  expect(text).not.toContain('needs verification')
+  expect(
+    quotaCheckIn([{ ...account, windows: [] }], 1000, [route]).text
+  ).toContain('· refused: Account subscription refused (billing)')
+})
+
+describe('machine open sessions', () => {
+  it('parses the orphan-check rows and rejects a non-integer pid', () => {
+    const row = {
+      id: 'exe_1',
+      parentId: null,
+      briefId: null,
+      nativeRef: null,
+      provider: 'local',
+      authority: 'observed',
+      status: 'running',
+      pid: 42,
+      pidStartTime: '77',
+      startedAt: null,
+      heartbeatAt: null,
+      updatedAt: null,
+    }
+    expect(machineOpenSessionsResponseSchema.parse([row])).toEqual([row])
+    expect(
+      machineOpenSessionsResponseSchema.safeParse([{ ...row, pid: 1.5 }])
+        .success
+    ).toBe(false)
+  })
 })

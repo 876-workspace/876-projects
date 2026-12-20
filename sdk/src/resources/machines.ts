@@ -9,6 +9,7 @@ import {
   machineCommandSchema,
   machineEnrollmentSchema,
   machineHeartbeatResponseSchema,
+  machineOpenSessionsResponseSchema,
   machineSchema,
   type CleanupReport,
   type CollectionLeaseRequest,
@@ -49,38 +50,108 @@ export function createFleetResource(
   runtime: Runtime,
   base: (organizationId: string) => string
 ) {
-  const release = (organizationId: string, repositoryId: string, action: string) =>
+  const release = (
+    organizationId: string,
+    repositoryId: string,
+    action: string
+  ) =>
     `${base(organizationId)}/release-queues/${encodeURIComponent(repositoryId)}/${action}`
   return {
     releaseQueues(organizationId: string, options: RequestOptions = {}) {
-      return request(runtime, {
-        method: 'GET', path: `${base(organizationId)}/release-queues`, signal: options.signal,
-      }, executionBoardReleaseQueuesSchema)
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/release-queues`,
+          signal: options.signal,
+        },
+        executionBoardReleaseQueuesSchema
+      )
     },
-    claimRelease(organizationId: string, repositoryId: string, body: ReleaseQueueClaim, options: RequestOptions = {}) {
-      return request(runtime, {
-        method: 'POST', path: release(organizationId, repositoryId, 'claim'), body, signal: options.signal,
-      }, operationLockSchema)
+    claimRelease(
+      organizationId: string,
+      repositoryId: string,
+      body: ReleaseQueueClaim,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: release(organizationId, repositoryId, 'claim'),
+          body,
+          signal: options.signal,
+        },
+        operationLockSchema
+      )
     },
-    renewRelease(organizationId: string, repositoryId: string, body: ReleaseQueueLease, options: RequestOptions = {}) {
-      return request(runtime, {
-        method: 'POST', path: release(organizationId, repositoryId, 'renew'), body, signal: options.signal,
-      }, operationLockSchema)
+    renewRelease(
+      organizationId: string,
+      repositoryId: string,
+      body: ReleaseQueueLease,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: release(organizationId, repositoryId, 'renew'),
+          body,
+          signal: options.signal,
+        },
+        operationLockSchema
+      )
     },
-    releaseClaim(organizationId: string, repositoryId: string, body: ReleaseQueueLease, options: RequestOptions = {}) {
-      return request(runtime, {
-        method: 'POST', path: release(organizationId, repositoryId, 'release'), body, signal: options.signal,
-      }, z.object({ released: z.literal(true) }))
+    releaseClaim(
+      organizationId: string,
+      repositoryId: string,
+      body: ReleaseQueueLease,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: release(organizationId, repositoryId, 'release'),
+          body,
+          signal: options.signal,
+        },
+        z.object({ released: z.literal(true) })
+      )
     },
-    enqueueReleaseMerges(organizationId: string, repositoryId: string, body: ReleaseQueueEnqueue, options: RequestOptions = {}) {
-      return request(runtime, {
-        method: 'POST', path: release(organizationId, repositoryId, 'enqueue'), body, signal: options.signal,
-      }, releaseQueueResultSchema)
+    enqueueReleaseMerges(
+      organizationId: string,
+      repositoryId: string,
+      body: ReleaseQueueEnqueue,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: release(organizationId, repositoryId, 'enqueue'),
+          body,
+          signal: options.signal,
+        },
+        releaseQueueResultSchema
+      )
     },
-    finishRelease(organizationId: string, repositoryId: string, body: ReleaseQueueFinish, options: RequestOptions = {}) {
-      return request(runtime, {
-        method: 'POST', path: release(organizationId, repositoryId, 'finish'), body, signal: options.signal,
-      }, releaseQueueResultSchema)
+    finishRelease(
+      organizationId: string,
+      repositoryId: string,
+      body: ReleaseQueueFinish,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'POST',
+          path: release(organizationId, repositoryId, 'finish'),
+          body,
+          signal: options.signal,
+        },
+        releaseQueueResultSchema
+      )
     },
     retrieve(
       organizationId: string,
@@ -313,6 +384,24 @@ export function createMachinesResource(
           headers: { 'x-876-machine-token': credential },
         },
         machineHeartbeatResponseSchema
+      )
+    },
+    /** Open sessions bound to one machine; authorized by the machine credential. */
+    openSessions(
+      organizationId: string,
+      machine: string,
+      credential: string,
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/machines/${encodeURIComponent(machine)}/open-sessions`,
+          signal: options.signal,
+          headers: { 'x-876-machine-token': credential },
+        },
+        machineOpenSessionsResponseSchema
       )
     },
     /** Asks a machine's daemon to run a cleanup pass or stop one process. */

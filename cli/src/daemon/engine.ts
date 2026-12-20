@@ -22,7 +22,10 @@ import type {
   LaunchParams,
   WatchRegisterParams,
 } from '@876/projects/agent-daemon'
-import { DEFAULT_STARTUP_NOTICE_MS, workerStartupNotice } from '@876/projects/agent-daemon'
+import {
+  DEFAULT_STARTUP_NOTICE_MS,
+  workerStartupNotice,
+} from '@876/projects/agent-daemon'
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { classifyEndFace, endFaceSummary } from './end-face.js'
 import {
@@ -53,6 +56,7 @@ import {
   memoryPressure,
 } from './queue.js'
 import type { BriefScope, DaemonApi } from './api.js'
+import { readMachineCredential } from './machine-monitor.js'
 import {
   captureBaseline,
   changesSince,
@@ -112,7 +116,11 @@ import {
   type ProcessTable,
   type RawProcess,
 } from './observer.js'
-import { buildRecoveryReport, earlyHarnessError, recoverySourceRef } from './recovery-report.js'
+import {
+  buildRecoveryReport,
+  earlyHarnessError,
+  recoverySourceRef,
+} from './recovery-report.js'
 import {
   readWorkerFileReport,
   workerFileReport,
@@ -234,7 +242,7 @@ export const DEFAULT_TIMING: EngineTiming = {
   retainMs: 24 * 3_600_000,
   dependencyUnreadableMs: 10 * 60_000,
   quotaPollMs: 15_000,
-  orphanReconcileMs: 60_000,
+  orphanReconcileMs: 10 * 60_000,
 }
 
 /**
@@ -580,7 +588,10 @@ export class Engine {
   private stopped = false
 
   private maxWorkers: number | undefined
-  private readonly warmWorkers = new Map<string, { mb: number; until: number }>()
+  private readonly warmWorkers = new Map<
+    string,
+    { mb: number; until: number }
+  >()
   /** Server reservations held by queued or just-started entries, by entry id. */
   private readonly serverLeases = new Map<string, string>()
   private renewingBoard = false
@@ -1098,8 +1109,9 @@ export class Engine {
     )
     every(timing.admissionMs, () => this.admitQueued())
     every(1000, () => this.options.outbox.flush())
-    await this.scan()
+    // The start run below is the first orphan check; keep scan from repeating it.
     this.lastOrphanReconcileAt = this.now()
+    await this.scan()
     await this.reconcileOrphanedSessions()
   }
 
@@ -1110,47 +1122,26 @@ export class Engine {
    */
   private async reconcileOrphanedSessions() {
     if (this.stopped) return
-    const roots = await this.options
+    const credential = await readMachineCredential(this.options.homeDir)
+    if (!credential || credential.machineId !== this.options.machineId) return
+    const sessions = await this.options
       .api()
-      ?.liveSessions?.()
+      ?.openSessionsOnMachine?.(this.options.machineId, credential.credential)
       .catch(() => null)
-    if (!roots?.length || this.stopped) return
-    const sessions: AgentSession[] = []
-    const seen = new Set<string>()
-    const visit = (nodes: readonly AgentSession[] | undefined) => {
-      for (const node of nodes ?? []) {
-        if (seen.has(node.id)) continue
-        seen.add(node.id)
-        sessions.push(node)
-        if (node.children?.length) visit(node.children)
-      }
-    }
-    visit(roots)
+    if (!sessions?.length || this.stopped) return
     const now = this.now()
     for (const session of sessions) {
       if (this.stopped) return
-      if (session.endedAt != null || session.state === 'ended') continue
-      const runtime = session.runtime
-      if (!runtime || runtime.machineId !== this.options.machineId) continue
-      if (runtime.provider === 't3' || runtime.provider === 'rex') continue
+      if (session.provider === 't3' || session.provider === 'rex') continue
       if (this.byExecution(session.id)) continue
-      const runtimeMeta = runtime as typeof runtime & {
-        pidStartTime?: string | null
-        updatedAt?: string | null
-      }
-      const pidStartTime =
-        typeof runtimeMeta.pidStartTime === 'string'
-          ? runtimeMeta.pidStartTime
-          : typeof runtime.metadata?.pidStartTime === 'string'
-            ? runtime.metadata.pidStartTime
-            : null
+      const pidStartTime = session.pidStartTime
       const pid =
-        typeof runtime.pid === 'number' &&
-        Number.isInteger(runtime.pid) &&
-        runtime.pid > 0
-          ? runtime.pid
+        typeof session.pid === 'number' &&
+        Number.isInteger(session.pid) &&
+        session.pid > 0
+          ? session.pid
           : null
-      const authority = session.processAuthority ?? runtime.authority ?? null
+      const authority = session.authority
       if (pid !== null) {
         if (await isProcessAlive(pid, pidStartTime)) {
           if (authority !== 'projects') {
@@ -1177,16 +1168,13 @@ export class Engine {
         }
       } else {
         if (
-          session.processStatus !== 'starting' &&
-          session.processStatus !== 'running' &&
-          session.processStatus !== 'connected'
+          session.status !== 'starting' &&
+          session.status !== 'running' &&
+          session.status !== 'connected'
         )
           continue
         const refTs = Date.parse(
-          session.processHeartbeatAt ??
-            session.lastActivityAt ??
-            runtimeMeta.updatedAt ??
-            session.startedAt
+          session.heartbeatAt ?? session.updatedAt ?? session.startedAt ?? ''
         )
         if (!Number.isFinite(refTs) || now - refTs < 60_000) continue
       }
@@ -2076,7 +2064,8 @@ export class Engine {
     }
     for (const id of this.spawning) {
       if (id !== exceptId)
-        reserved += this.state.entries[id]?.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB
+        reserved +=
+          this.state.entries[id]?.launch?.minMemoryMb ?? DEFAULT_MIN_MEMORY_MB
     }
     return reserved
   }
@@ -4237,10 +4226,14 @@ export class Engine {
             entry.launch?.tap &&
             !startupFailure &&
             classification.endReason !== 'no-work'
-              ? (exit.cause === 'exit' && exit.known && exit.code !== null && exit.code !== 0 &&
-                  exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
+              ? ((exit.cause === 'exit' &&
+                exit.known &&
+                exit.code !== null &&
+                exit.code !== 0 &&
+                exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000
                   ? earlyHarnessError(outputTail)
-                  : null) ?? 'Harness output stays on the machine; live capture sends metadata only.'
+                  : null) ??
+                'Harness output stays on the machine; live capture sends metadata only.')
               : outputTail,
           ...(startupFailure
             ? {
@@ -4501,22 +4494,34 @@ export class Engine {
       !evidence.startup
     const admission = this.queuedAdmission.get(entry.id)
     const reason = this.queuedReason.get(entry.id)
-    const timedPhase = entry.phase === 'queued' ? 'queued'
-      : entry.phase === 'running' &&
-        entry.runtimeStatus !== 'running' && entry.runtimeStatus !== 'connected' &&
-        !this.connected.has(entry.id) && !this.worked.has(entry.id) &&
-        !this.sawHarnessEvent.has(entry.id) && !entry.reportReadyAt
-        ? 'starting' : null
-    const notice = entry.managed && timedPhase ? workerStartupNotice({
-      phase: timedPhase,
-      since: timedPhase === 'queued' ? entry.registeredAt : entry.spawnedAt,
-      now: this.now(),
-      deadlineMs: this.timing.startupNoticeMs,
-      reasonCode: admission?.reasonCode ?? (reason ? localReasonCode(reason) : null),
-      detail: admission?.reason ?? reason,
-      queuePosition: admission?.queuePosition,
-      observerRefused: Boolean(entry.observerRefused),
-    }) : null
+    const timedPhase =
+      entry.phase === 'queued'
+        ? 'queued'
+        : entry.phase === 'running' &&
+            entry.runtimeStatus !== 'running' &&
+            entry.runtimeStatus !== 'connected' &&
+            !this.connected.has(entry.id) &&
+            !this.worked.has(entry.id) &&
+            !this.sawHarnessEvent.has(entry.id) &&
+            !entry.reportReadyAt
+          ? 'starting'
+          : null
+    const notice =
+      entry.managed && timedPhase
+        ? workerStartupNotice({
+            phase: timedPhase,
+            since:
+              timedPhase === 'queued' ? entry.registeredAt : entry.spawnedAt,
+            now: this.now(),
+            deadlineMs: this.timing.startupNoticeMs,
+            reasonCode:
+              admission?.reasonCode ??
+              (reason ? localReasonCode(reason) : null),
+            detail: admission?.reason ?? reason,
+            queuePosition: admission?.queuePosition,
+            observerRefused: Boolean(entry.observerRefused),
+          })
+        : null
     return {
       executionId: entry.executionId,
       parentExecutionId: entry.parentExecutionId,
@@ -4719,11 +4724,14 @@ export class Engine {
     const cursorKey = params.parentExecutionId
     const after =
       params.after ??
-      (cursorKey && !params.executionId && params.consume !== false ? this.consumed.get(cursorKey) : 0) ??
+      (cursorKey && !params.executionId && params.consume !== false
+        ? this.consumed.get(cursorKey)
+        : 0) ??
       0
     const matches = (entry: Entry) =>
       isTerminal(entry) &&
-      (params.sinceMs === undefined || (entry.exit?.at ?? 0) >= params.sinceMs) &&
+      (params.sinceMs === undefined ||
+        (entry.exit?.at ?? 0) >= params.sinceMs) &&
       (entry.seq !== null
         ? entry.seq > after
         : Boolean(params.executionId) && after === 0) &&

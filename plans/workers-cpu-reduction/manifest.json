@@ -1,0 +1,70 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797780181,
+  "project": "PROJ",
+  "planId": "wpg_01a294055e2d72569c075983af0e995e",
+  "runId": "imprun_01a2940564f47284b0270f09853020a7",
+  "issueId": "iss_01a2940347de72cdb40051735cad66f6",
+  "issue": "PROJ-1078",
+  "goal": "ms_01a294031f39711fae1f5228c56f1fa9",
+  "goalId": "ms_01a294031f39711fae1f5228c56f1fa9",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a294055e2d72569c075983af0e995e",
+      "action": "updated",
+      "base": {
+        "title": "Cloudflare Workers CPU reduction",
+        "body": "## Why\n\nThe account used ~38M CPU ms from 2026-12-18 to 2026-12-20 against 30M a month. With no agents working it still burns ~190 CPU-s per hour (~137M ms a month). Workers Observability for 2026-12-20 08:00–09:00 UTC (idle):\n\n| Cost | Calls/h | CPU-s/h | Share |\n| --- | --- | --- | --- |\n| Daemon orphan check: `GET /delivery/agent-sessions?state=live&limit=200` | 118 | 62.5 | 51% |\n| Core `GET /modules/entitlements` from the 876 provider's 60 s module grant cache | 65 | 26.1 | 21% |\n| Other daemon polling (commands, heartbeat, fleet, agent configuration) | ~1,100 | ~30 | ~25% |\n\nBoth daemons also ran CLI build `8b3cb440a` (2026-12-14), without the request-volume work from PR #459. Any CLI build after PR #468 fails its machine heartbeat (`Invalid facts.runtimes`) because the live Projects API was deployed two minutes before #468, so the machine shows offline. That is why powerhouse was rolled back to `8b3cb440a`. Both daemons stay on `8b3cb440a` until the single deploy of current main, then move to the current build.\n\n## Phases\n\n| Phase | Brief | Issue | Worker |\n| --- | --- | --- | --- |\n| Phase 1 | briefs/01-daemon-orphan-check.md | PROJ-1078 | claude3 Sonnet medium (Codex at limit) |\n| Phase 2 | briefs/02-module-grant-cache.md | PROJ-1079 | Codex DeepSeek flash |\n\nThe phases touch different repositories and run in parallel.\n\n## Success measure\n\nIdle hourly CPU at most half of ~190 CPU-s, measured with `workersInvocationsAdaptive` sum cpuTimeUs per hour after deploy.\n\n## Out of scope\n\n876-api startup (cold start) CPU; the next step if the target is missed.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a294031f39711fae1f5228c56f1fa9",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2940347de72cdb40051735cad66f6",
+      "action": "updated"
+    },
+    "briefs/01-daemon-orphan-check.md": {
+      "kind": "brief",
+      "id": "impbrf_01a294056b367174be04b755c968928a",
+      "action": "unchanged",
+      "base": {
+        "title": "Machine-scoped daemon orphan check",
+        "objective": null,
+        "body": "## Current code\n\n- `cli/src/daemon/engine.ts`: default timing `orphanReconcileMs: 60_000` (~line 237). `start()` runs `reconcileOrphanedSessions()` once (~line 1103); `scan()` runs it again whenever `now - lastOrphanReconcileAt >= orphanReconcileMs` (~line 3278).\n- `reconcileOrphanedSessions()` (~line 1111) calls `api().liveSessions()`, flattens the tree (roots + children), then for each session keeps those with no `endedAt`, `state !== 'ended'`, `runtime.machineId === this.options.machineId`, provider not `t3`/`rex`, not tracked locally (`byExecution`), and checks the pid/pidStartTime.\n- `cli/src/daemon/api.ts` `liveSessions()` (~line 580) → `GET /delivery/agent-sessions?state=live&limit=200`. It is also used by `commands.ts` `resolveParentSessionValue` → `lookupNativeRef` (leave that caller alone).\n- Server: `apps/api/src/modules/agent-sessions/agent-session.service.ts` `list()` loads up to `SESSION_LIST_LIMIT` (2,000) rows with `sessionInclude`, builds `treeWithReports`, filters in JS and calls `scheduleReconcile`. Measured 530–690 ms CPU per call.\n- Data: `ExecutionRuntimeBinding` (`apps/api/prisma/schema/delivery.prisma` ~line 666) has `machineId`, `pid`, `pidStartTime`, `runtimeStatus`, `runtimeUpdatedAt`, `metadata`, and `@@index([tenantId, machineId])`. Machine routes live in `apps/api/src/modules/delivery/delivery.routes.ts` (`/delivery/machines/:machineId/...`, controller `delivery.machine-controller.ts`).\n\n## Target\n\n1. **Server:** `GET /v1/organizations/:org/delivery/machines/:machineId/open-sessions`, authorized exactly like `POST /delivery/machines/:machineId/heartbeat` (same machine credential check; reuse its guard). One query: executions in the tenant that are session executions (`sessionExecution` filter), not finished (`finishedAt: null`, `sessionOutcome: null`, status not terminal/cancelled — reuse the conditions in `findOpenByNativeRef`), with a runtime binding whose `machineId` equals the param. `select` only: execution `id`, `status`, `startedAt`, and binding `provider`/`authority` (whatever field holds `t3`/`rex` today — check how `session.runtime.provider` is mapped in `agent-session.mapper.ts`), `pid`, `pidStartTime`, `runtimeUpdatedAt`, `metadata.pidStartTime` if the mapper reads it from metadata. `take: 500`. No tree, no reports, no `scheduleReconcile`, no usage pruning. Response `{ data: [{ id, provider, pid, pidStartTime, updatedAt }] }` (ISO or unix as the existing session runtime uses). Add a Zod schema in the SDK and a method on the SDK delivery/machines resource.\n2. **Daemon:** `DaemonApi.openSessionsOnMachine()` calling the new endpoint; `reconcileOrphanedSessions()` uses it instead of `liveSessions()` and drops the tree walk. Same skip and pid rules. `orphanReconcileMs` default `10 * 60_000`. Keep the run at daemon start.\n3. Remove anything that only existed for the old orphan path (e.g. tree flattening helpers used nowhere else). No compatibility paths.\n\n## Behaviour\n\n| Case | Result |\n| --- | --- |\n| Open session on this machine, pid gone, not tracked locally | reconciled as today |\n| Session on another machine | never returned by the server |\n| `t3` / `rex` provider | skipped as today |\n| Endpoint error / offline | reconcile skipped, retried next interval |\n| Idle daemon for 1 hour | ≤ 7 orphan-check requests (start + 6) |\n\n## Tests\n\n- API: route returns only open sessions for that machine, ignores other machines/tenants/finished sessions, rejects a caller the heartbeat route rejects. Follow the existing machine-controller tests.\n- CLI: engine test that reconcile uses `openSessionsOnMachine` and runs at start then every 10 min (fake timers); existing orphan reconcile tests updated to the new API.\n- SDK: schema/method test if the resource has tests.\n\n## Checks\n\n`npx tsc --noEmit -p apps/api`, `-p cli`, `-p sdk`; vitest for the touched test files only. Report exact results.\n\n## Rules\n\nRead `AGENTS.md`. Do not commit, push, deploy, run migrations or write to any database. No migration should be needed (index exists); if you believe one is, stop and report. No run logs or scratch files.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-module-grant-cache.md": {
+      "kind": "brief",
+      "id": "impbrf_01a294056eea726d9a593221e217efeb",
+      "action": "unchanged",
+      "base": {
+        "title": "Projects module grant cache lifetime",
+        "objective": null,
+        "body": "## Current code\n\n`packages/projects-provider-876/src/providers/core/projects-app-cache.ts`:\n\n- `PROJECTS_ENTITLEMENT_TTL_MS = 10 * 60_000` is used for the org's app id (`rememberProjectsAppId`).\n- `rememberProjectsModules` (line ~49) stores grants with a literal `60_000`.\n\n`packages/projects-provider-876/src/providers/entitlements/876.ts` `resolveHostedModules` reads `projectsModuleGrants`; its doc comment says \"a plan change reaches Projects within 60 s\". Each miss costs a Core `GET /modules/entitlements` at ~400 ms CPU (65 calls/h idle).\n\n## Target\n\n- `rememberProjectsModules` uses `PROJECTS_ENTITLEMENT_TTL_MS`.\n- Doc comment: within 10 minutes.\n- Failures (`null`) are still never cached.\n- Update tests that assert the 60 s lifetime; add one asserting a grant is still served at 9 minutes and refetched after 10.\n\n## Checks\n\n`pnpm --filter @876/projects-provider-876 exec tsc --noEmit` and vitest for the touched test files. Report exact results.\n\n## Rules\n\nRead `AGENTS.md`. Touch only this package. Do not commit, push or deploy. No run logs or scratch files.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a294055f60724baf945f3d7b662f06",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n| Phase | Status | Worker | Notes |\n| --- | --- | --- | --- |\n| hz-main daemon restart | rolled back | orchestrator | bb7c8de90 heartbeat rejected (facts.runtimes); back on 8b3cb440a until deploy |\n| Phase 1 | running | claude3 Sonnet medium agex_01a2940a814f | PROJ-1078; claude2 attempt never started |\n| Phase 2 | running | DeepSeek flash agex_01a294091eb7 | PROJ-1079, 876 worktree /root/wt/workers-cpu-876 |\n| Deploy | planned | orchestrator | Projects API from main, then 876 Workers with the provider |\n| Daemons on current build | planned | orchestrator | both machines, after the API deploy |\n| Measure | planned | orchestrator | idle CPU/h vs 190 s baseline |\n"
+      }
+    }
+  }
+}

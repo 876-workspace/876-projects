@@ -137,8 +137,15 @@ export const t3LinkedEnvironmentSchema = z
   })
   .strict()
 
-const harnessIntegrationStateSchema = z.enum(['configured', 'not-configured', 'unknown'])
-const harnessCheckResultSchema = z.enum(['version-detected', 'version-unavailable'])
+const harnessIntegrationStateSchema = z.enum([
+  'configured',
+  'not-configured',
+  'unknown',
+])
+const harnessCheckResultSchema = z.enum([
+  'version-detected',
+  'version-unavailable',
+])
 
 export const installedToolSchema = z
   .object({
@@ -164,12 +171,19 @@ export const machineFactsSchema = z
     diskTotalBytes: bytes.nullable(),
     diskFreeBytes: bytes.nullable(),
     osFingerprint: z.string().regex(/^[a-f0-9]{64}$/),
-    runtimes: z.array(z.object({
-      kind: z.literal('rex'),
-      version: z.string().min(1).max(100),
-      apiRevision: z.number().int().nonnegative(),
-      healthy: z.boolean(),
-    }).strict()).max(10).optional(),
+    runtimes: z
+      .array(
+        z
+          .object({
+            kind: z.literal('rex'),
+            version: z.string().min(1).max(100),
+            apiRevision: z.number().int().nonnegative(),
+            healthy: z.boolean(),
+          })
+          .strict()
+      )
+      .max(10)
+      .optional(),
     t3EnvironmentId: z.string().min(1).max(200).nullable().optional(),
     t3Version: z.string().min(1).max(100).nullable().optional(),
     t3LinkedEnvironments: z
@@ -198,10 +212,12 @@ export const machineSnapshotSchema = z
     diskFreeBytes: bytes.nullable(),
     processIds: z.array(z.string().max(200)).max(1000),
     queuedCount: z.number().int().nonnegative(),
-    workerHeadroom: z.strictObject({
-      workers: z.number().int().nonnegative(),
-      maxWorkers: z.number().int().nonnegative().nullable(),
-    }).optional(),
+    workerHeadroom: z
+      .strictObject({
+        workers: z.number().int().nonnegative(),
+        maxWorkers: z.number().int().nonnegative().nullable(),
+      })
+      .optional(),
     heavy: machineHeavySnapshotSchema.optional(),
   })
   .strict()
@@ -481,6 +497,26 @@ export const machineHeartbeatSchema = z
     checkouts: z.array(checkoutReportSchema).max(100).optional(),
   })
   .strict()
+/** One open session execution bound to a machine, as the daemon's orphan check needs it. */
+export const machineOpenSessionSchema = z.object({
+  id: z.string(),
+  parentId: z.string().nullable(),
+  briefId: z.string().nullable(),
+  nativeRef: z.string().nullable(),
+  provider: z.string(),
+  authority: z.string(),
+  /** The runtime binding's status (`starting`, `connected`, `running`, …). */
+  status: z.string(),
+  pid: z.number().int().nullable(),
+  pidStartTime: z.string().nullable(),
+  startedAt: z.string().nullable(),
+  heartbeatAt: z.string().nullable(),
+  updatedAt: z.string().nullable(),
+})
+export const machineOpenSessionsResponseSchema = z.array(
+  machineOpenSessionSchema
+)
+export type MachineOpenSession = z.infer<typeof machineOpenSessionSchema>
 export const acceptedT3ExecutionSchema = z.object({
   executionId: z.string(),
   organizationId: z.string(),
@@ -782,16 +818,20 @@ export function quotaCheckIn(
         if (remaining === null) return []
         const left = Math.max(0, Math.min(100, remaining))
         percentByReading.set(row, left)
-        return [{
-          bucket: row.bucket,
-          windowKind: row.windowKind,
-          scopeModel: row.scopeModel,
-          remainingPercent: left,
-          observedAt: row.observedAt,
-          ...(row.receivedAt === undefined ? {} : { receivedAt: row.receivedAt }),
-          ...usageWindowStatus(row, now),
-          ...usageReadingAge(row.observedAt, now),
-        }]
+        return [
+          {
+            bucket: row.bucket,
+            windowKind: row.windowKind,
+            scopeModel: row.scopeModel,
+            remainingPercent: left,
+            observedAt: row.observedAt,
+            ...(row.receivedAt === undefined
+              ? {}
+              : { receivedAt: row.receivedAt }),
+            ...usageWindowStatus(row, now),
+            ...usageReadingAge(row.observedAt, now),
+          },
+        ]
       })
       .sort(
         (a, b) =>
@@ -817,20 +857,23 @@ export function quotaCheckIn(
       windowLines: currentRows
         .map((row) => {
           const left = percentByReading.get(row)
-          const value = left !== undefined
-            ? `${Number(left.toFixed(1))}% left`
-            : refusal
-              ? `refused: ${refusal.detail ?? 'authentication refusal'}`
-              : row.resetsAt !== null && row.resetsAt <= now
-                ? 'needs verification'
-                : row.unit === 'usd' && (row.used !== null || row.limit !== null)
-                  ? formatLimitQuantity(row)
-                  : 'remaining unknown'
+          const value =
+            left !== undefined
+              ? `${Number(left.toFixed(1))}% left`
+              : refusal
+                ? `refused: ${refusal.detail ?? 'authentication refusal'}`
+                : row.resetsAt !== null && row.resetsAt <= now
+                  ? 'needs verification'
+                  : row.unit === 'usd' &&
+                      (row.used !== null || row.limit !== null)
+                    ? formatLimitQuantity(row)
+                    : 'remaining unknown'
           const scope = row.scopeModel ? ` (${row.scopeModel})` : ''
           const observed = `${new Date(row.observedAt * 1000).toISOString()} (${formatResetDuration(Math.max(0, now - row.observedAt))} ago, ${formatUsageWindowStatus(row, now)})`
-          const reset = row.resetsAt === null
-            ? 'reset unknown'
-            : `${row.resetsAt > now ? 'resets' : 'last reset'} ${new Date(row.resetsAt * 1000).toISOString()}`
+          const reset =
+            row.resetsAt === null
+              ? 'reset unknown'
+              : `${row.resetsAt > now ? 'resets' : 'last reset'} ${new Date(row.resetsAt * 1000).toISOString()}`
           return {
             order: left ?? Infinity,
             text: `${value} in ${row.bucket}/${row.windowKind}${scope} · ${observed} · source: ${limitProvenanceLabel(row.provenance)} · ${reset}`,

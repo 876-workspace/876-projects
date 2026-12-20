@@ -24,9 +24,11 @@ import {
   type CollectionLeaseRequest,
   type MachineEnrollment,
   type MachineHeartbeat,
+  type MachineOpenSession,
   type OperationLock,
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import { listOpenOnMachine } from '../agent-sessions/agent-session.repository.js'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import {
@@ -421,6 +423,60 @@ export async function enrollMachine(
   const accountRefSalt = await ensureTenantAccountRefSalt(tenant.data.id)
   return {
     data: { machineId: enrollment.machineId, credential, accountRefSalt },
+    error: null,
+  }
+}
+
+/** Open sessions bound to the calling machine; same credential check as the heartbeat. */
+export async function machineOpenSessions(
+  organizationId: string,
+  machineId: string,
+  token: string | null
+): Promise<ServiceResult<MachineOpenSession[]>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  const credential = token
+    ? await repository.findMachineCredential(
+        tenant.data.id,
+        machineId,
+        hash(token)
+      )
+    : null
+  if (!credential) return { data: null, error: getError('projects/forbidden') }
+  const rows = await listOpenOnMachine(tenant.data.id, machineId)
+  const iso = (value: bigint | null | undefined) =>
+    value == null ? null : new Date(Number(value) * 1000).toISOString()
+  return {
+    data: rows.flatMap((row) => {
+      const binding = row.runtimeBinding
+      if (!binding) return []
+      const metadata =
+        binding.metadata &&
+        typeof binding.metadata === 'object' &&
+        !Array.isArray(binding.metadata)
+          ? (binding.metadata as Record<string, unknown>)
+          : null
+      return [
+        {
+          id: row.id,
+          parentId: row.parentExecutionId,
+          briefId: row.briefId,
+          nativeRef: row.nativeRef,
+          provider: binding.provider,
+          authority: binding.authority,
+          status: binding.runtimeStatus,
+          pid: binding.pid,
+          pidStartTime:
+            binding.pidStartTime ??
+            (typeof metadata?.pidStartTime === 'string'
+              ? metadata.pidStartTime
+              : null),
+          startedAt: iso(row.startedAt),
+          heartbeatAt: iso(binding.heartbeatAt),
+          updatedAt: iso(binding.runtimeUpdatedAt),
+        },
+      ]
+    }),
     error: null,
   }
 }
