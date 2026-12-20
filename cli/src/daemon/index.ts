@@ -58,6 +58,7 @@ import { LocalPathIndex } from './path-index.js'
 import { collectCheckoutReports } from './uncommitted.js'
 import { ProcessObserver } from './observer.js'
 import {
+  activeDelegationsOf,
   handleDelegationExit,
   resolveDelegationApi,
   startDelegation,
@@ -74,6 +75,7 @@ import { runRemoteHeavyJob } from './remote-job.js'
 import { cachedSessions, CleanupService, sweepLeftovers } from './cleanup.js'
 import { readProcfs } from './observer.js'
 import { createSessionArtifacts } from './session-artifacts.js'
+import { createLaunchTap } from './launch-tap.js'
 import { ServerAdmission } from './admission-board.js'
 import { DEFAULT_TIMING, Engine, type EngineOptions } from './engine.js'
 import {
@@ -584,7 +586,14 @@ export async function runDaemon(
     return running.admissionContext()
   }
   rex = new RexForwarder({
-    client: new RexClient(), outbox, machineId: id,
+    client: new RexClient(),
+    outbox,
+    machineId: id,
+    api: () => api(),
+    homeDir: options.homeDir,
+    launchTap: createLaunchTap,
+    observerTokens,
+    delegations: activeDelegationsOf(() => running),
     stateFile: join(paths.dir, 'rex-forwarder.json'),
     registrations: async () => (await scanPidRegistry(options.homeDir)).flatMap((entry) =>
       entry.rexBlock && entry.executionId ? [[entry.rexBlock, entry.executionId] as const] : []),
@@ -609,7 +618,14 @@ export async function runDaemon(
     probes: options.probes,
     usage: options.usage,
     observerTokens,
-    recordRexLaunch: (blockRef: string, executionId: string, pid: number | null, deadlineAt?: number, launch?: Parameters<typeof rex.recordLaunch>[4]) => rex.recordLaunch(blockRef, executionId, pid, deadlineAt, launch),
+    recordRexLaunch: (
+      blockRef: string,
+      executionId: string,
+      pid: number | null,
+      deadlineAt?: number,
+      metadata?: import('../runtimes/rex-forwarder.js').RexLaunchMetadata
+    ) =>
+      rex.recordLaunch(blockRef, executionId, pid, deadlineAt, metadata),
     workerMemoryMaxMb,
     log: (message: string) => void log(message),
   })

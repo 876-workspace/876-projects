@@ -195,6 +195,19 @@ describe('TapRunner', () => {
     ])
   })
 
+  it('accepts live output lines without a transcript file', async () => {
+    const ctx = await setup()
+
+    await ctx.runner.feed(
+      JSON.stringify({ taps: [{ kind: 'turn.started' }] })
+    )
+    await ctx.runner.stop({ endClass: 'ok', at: Date.now() })
+
+    expect(ctx.batches.flat()).toContainEqual(
+      expect.objectContaining({ kind: 'turn.started' })
+    )
+  })
+
   it('produces identical sourceEventIds when re-reading the same bytes', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'tap-reread-'))
     dirs.push(dir)

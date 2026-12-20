@@ -1,5 +1,22 @@
 import { learnRexQuotaFailure } from '../daemon/usage-failure.js'
-import { readFile, rename, writeFile } from 'node:fs/promises'
+import type { DaemonApi } from '../daemon/api.js'
+import {
+  createLaunchTap,
+  type LaunchTap,
+  type LaunchTapRuntime,
+} from '../daemon/launch-tap.js'
+import {
+  submitWorkerFileOnly,
+  workerReport,
+} from '../daemon/report-fallback.js'
+import {
+  captureUsage,
+  type UsageCaptureState,
+} from '../daemon/usage-capture.js'
+import type { LaunchTapParams } from '@876/projects/agent-daemon'
+import type { ObserverTokens } from '../daemon/taps/observer-tokens.js'
+import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
+import { dirname } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import { sanitizeActivityText } from '@876/projects/agent-activity'
@@ -39,6 +56,22 @@ const trackedSchema = z.object({
   cancelReason: z.string().optional(),
   startedAt: z.number().optional(),
   deadlineAt: z.number().optional(),
+  cwd: z.string().optional(),
+  reportPath: z.string().nullable().optional(),
+  harness: z.string().optional(),
+  accountRef: z.string().nullable().optional(),
+  usageAccount: z.string().nullable().optional(),
+  nativeRef: z.string().nullable().optional(),
+  tap: z
+    .object({
+      harness: z.string(),
+      harnessVersion: z.string().nullable(),
+      organizationId: z.string(),
+      projectId: z.string().nullable(),
+      level: z.enum(['off', 'lifecycle', 'tool-metadata']),
+      nativeSessionId: z.string().optional(),
+    })
+    .optional(),
 })
 const stateSchema = z.object({
   instance: z.string().optional(),
@@ -47,7 +80,7 @@ const stateSchema = z.object({
   deadlines: z.record(z.string(), z.number()).default({}),
 })
 type Tracked = z.infer<typeof trackedSchema>
-export type RexLaunchMetadata = {
+export type RexAdmissionMetadata = {
   key: string
   runId: string
   parentExecutionId: string
@@ -55,9 +88,18 @@ export type RexLaunchMetadata = {
   memoryMb: number
   after: string[]
   join: boolean
-  accountRef?: string | null
+}
+type RexQuotaEvent = { at: number; resetsAt?: number }
+export type RexLaunchMetadata = Partial<RexAdmissionMetadata> & {
+  cwd?: string
+  reportPath?: string | null
   harness?: string | null
   model?: string | null
+  accountRef?: string | null
+  usageAccount?: string | null
+  nativeRef?: string | null
+  tap?: LaunchTapParams
+  tapRuntime?: LaunchTapRuntime
 }
 export type RexFacts = {
   kind: 'rex'
@@ -66,13 +108,34 @@ export type RexFacts = {
   healthy: boolean
 }
 
+function hasAdmission(
+  metadata: RexLaunchMetadata | undefined
+): metadata is RexLaunchMetadata & RexAdmissionMetadata {
+  return typeof metadata?.key === 'string'
+}
+
 type Options = {
   client: Pick<
     RexClient,
-    'version' | 'server' | 'list' | 'inspect' | 'process' | 'events' | 'close'
+    | 'version'
+    | 'server'
+    | 'list'
+    | 'inspect'
+    | 'process'
+    | 'events'
+    | 'terminalOutput'
+    | 'close'
   >
   outbox: Pick<Outbox, 'enqueue'>
+  api?:
+    | (() => Pick<DaemonApi, 'reports' | 'session' | 'usageTrackingEnabled'> | null)
+    | null
+    | Pick<DaemonApi, 'reports' | 'session' | 'usageTrackingEnabled'>
   machineId: string
+  homeDir?: string
+  launchTap?: typeof createLaunchTap
+  observerTokens?: ObserverTokens
+  delegations?: ReadonlyMap<string, { metadataRecorded: boolean }>
   stateFile?: string
   registrations?: () => Promise<ReadonlyArray<readonly [string, string]>>
   closeExited?: boolean
@@ -83,6 +146,8 @@ type Options = {
     maxAgeSeconds: number | null
   ) => Promise<StoppedLeftoverProcess[]>
   admission?: RuntimeAdmissionTracker
+  onModelTurnSucceeded?: (entry: Tracked, observedAt: number) => Promise<void>
+  onQuotaExhausted?: (entry: Tracked, event: RexQuotaEvent) => Promise<void>
   log: (message: string) => void
   now?: () => number
   bootTimeMs?: () => Promise<number | null>
@@ -111,6 +176,12 @@ export class RexForwarder {
   private controller = new AbortController()
   private task?: Promise<void>
   private initialized = false
+  private readonly taps = new Map<string, LaunchTap>()
+  private readonly tapTasks = new Map<string, Promise<void>>()
+  private readonly tapStreams = new Map<string, AbortController>()
+  private readonly launchTaps = new Map<string, LaunchTapRuntime>()
+  private readonly observersByRef = new Map<string, string>()
+  private readonly usageCaptures = new Map<string, UsageCaptureState>()
 
   constructor(private readonly options: Options) {}
   get facts() {
@@ -165,6 +236,7 @@ export class RexForwarder {
     const file = this.options.stateFile
     if (!file) return
     const tmp = file + '.tmp'
+    await mkdir(dirname(file), { recursive: true, mode: 0o700 })
     await writeFile(
       tmp,
       JSON.stringify({
@@ -230,28 +302,86 @@ export class RexForwarder {
     blockRef: string,
     executionId: string,
     pid: number | null,
-    deadlineAt?: number,
-    launch?: RexLaunchMetadata
+    deadlineAtOrMetadata?: number | RexLaunchMetadata,
+    maybeMetadata?: RexLaunchMetadata
   ) {
     return this.queue(async () => {
       await this.load()
       if (!executionLabel.test(executionId)) return
+      const deadlineAt =
+        typeof deadlineAtOrMetadata === 'number' ? deadlineAtOrMetadata : undefined
+      const metadata =
+        typeof deadlineAtOrMetadata === 'object'
+          ? deadlineAtOrMetadata
+          : maybeMetadata
+      const launch = metadata
       const id = baseExecutionId(executionId)
       if (deadlineAt !== undefined && !this.deadlines.has(id))
         this.deadlines.set(id, deadlineAt)
-      if (launch) this.launches.set(blockRef, launch)
+      if (hasAdmission(launch)) this.launches.set(blockRef, launch)
       const entry = this.tracked.get(blockRef)
       if (entry) {
-        if (launch && !this.admissions.has(blockRef))
+        if (hasAdmission(launch) && !this.admissions.has(blockRef))
           await this.claimAdmission(launch, blockRef, pid ?? entry.pid)
         // A created event can arrive before the launcher records its deadline.
+        let changed = false
         if (entry.deadlineAt === undefined && this.deadlines.has(id)) {
           entry.deadlineAt = this.deadlines.get(id)
-          await this.save()
-          if (!entry.terminal) await this.sendStarted(blockRef, entry, true)
+          changed = true
         }
-        if (entry.terminal) return
-        if (!entry.pid && pid) {
+        if (metadata) {
+          if (metadata.cwd && entry.cwd !== metadata.cwd) {
+            entry.cwd = metadata.cwd
+            changed = true
+          }
+          if (
+            metadata.reportPath !== undefined &&
+            entry.reportPath !== metadata.reportPath
+          ) {
+            entry.reportPath = metadata.reportPath ?? null
+            changed = true
+          }
+          if (metadata.harness && entry.harness !== metadata.harness) {
+            entry.harness = metadata.harness
+            changed = true
+          }
+          if (
+            metadata.accountRef !== undefined &&
+            entry.accountRef !== metadata.accountRef
+          ) {
+            entry.accountRef = metadata.accountRef ?? null
+            changed = true
+          }
+          if (
+            metadata.usageAccount !== undefined &&
+            entry.usageAccount !== metadata.usageAccount
+          ) {
+            entry.usageAccount = metadata.usageAccount ?? null
+            changed = true
+          }
+          if (metadata.nativeRef && entry.nativeRef !== metadata.nativeRef) {
+            entry.nativeRef = metadata.nativeRef
+            changed = true
+          }
+          if (
+            metadata.tap &&
+            JSON.stringify(entry.tap) !== JSON.stringify(metadata.tap)
+          ) {
+            entry.tap = metadata.tap
+            changed = true
+          }
+          if (metadata.tapRuntime)
+            this.launchTaps.set(blockRef, metadata.tapRuntime)
+        }
+        if (changed && !entry.terminal)
+          await this.sendStarted(blockRef, entry, true)
+        if (!entry.terminal && entry.tap && !this.taps.has(blockRef))
+          this.startLaunchTap(blockRef, entry)
+        if (changed) await this.save()
+        if (entry.terminal || !pid) return
+        if (entry.pid && entry.pid !== pid) {
+          await this.terminal(blockRef, entry, undefined, 'Rex restored a fresh shell')
+        } else if (!entry.pid) {
           entry.pid = pid
           await this.send(blockRef, entry, 'pid', { pid })
           await this.save()
@@ -263,7 +393,7 @@ export class RexForwarder {
         }
         return
       }
-      await this.recordStarted(blockRef, id, executionId, pid, launch)
+      await this.recordStarted(blockRef, id, executionId, pid, metadata)
     })
   }
 
@@ -272,7 +402,7 @@ export class RexForwarder {
     executionId: string,
     label: string,
     pid: number | null,
-    launch?: RexLaunchMetadata
+    metadata?: RexLaunchMetadata
   ) {
     const attempt = executionAttempt(label)
     const entry: Tracked = {
@@ -283,16 +413,31 @@ export class RexForwarder {
       terminal: false,
       startedAt: this.options.now?.() ?? Date.now(),
       deadlineAt: this.deadlines.get(baseExecutionId(executionId)),
+      ...(metadata?.cwd ? { cwd: metadata.cwd } : {}),
+      ...(metadata && 'reportPath' in metadata
+        ? { reportPath: metadata.reportPath ?? null }
+        : {}),
+      ...(metadata?.harness ? { harness: metadata.harness } : {}),
+      ...(metadata && 'accountRef' in metadata
+        ? { accountRef: metadata.accountRef ?? null }
+        : {}),
+      ...(metadata && 'usageAccount' in metadata
+        ? { usageAccount: metadata.usageAccount ?? null }
+        : {}),
+      ...(metadata?.nativeRef ? { nativeRef: metadata.nativeRef } : {}),
+      ...(metadata?.tap ? { tap: metadata.tap } : {}),
     }
+    if (metadata?.tapRuntime) this.launchTaps.set(ref, metadata.tapRuntime)
     this.tracked.set(ref, entry)
     await this.save()
-    if (launch) await this.claimAdmission(launch, ref, pid)
+    if (hasAdmission(metadata)) await this.claimAdmission(metadata, ref, pid)
     await this.sendStarted(ref, entry)
+    this.startLaunchTap(ref, entry)
     return entry
   }
 
   private async claimAdmission(
-    launch: RexLaunchMetadata,
+    launch: RexLaunchMetadata & RexAdmissionMetadata,
     blockRef: string,
     pid: number | null
   ) {
@@ -329,6 +474,23 @@ export class RexForwarder {
     const { label, pid, attempt, deadlineAt } = entry
     const launch = this.launches.get(ref)
     const model = launch?.model && launch.model !== 'default' ? launch.model : undefined
+    const metadata = {
+      ...(entry.tap
+        ? {
+            harness: {
+              key: entry.tap.harness,
+              ...(entry.tap.harnessVersion
+                ? { version: entry.tap.harnessVersion }
+                : {}),
+            },
+            ...(entry.accountRef
+              ? { accountRef: entry.accountRef }
+              : entry.usageAccount
+                ? { account: entry.usageAccount }
+                : {}),
+          }
+        : {}),
+    }
     await this.send(ref, entry, 'started', {
       provider: 'rex',
       ...(executionLabel.test(label) ? { authority: 'projects' } : {}),
@@ -342,6 +504,7 @@ export class RexForwarder {
         rexRef: ref,
         rexLabel: sanitizeActivityText(label) ?? '',
         rexAttempt: attempt,
+        ...metadata,
         ...(deadlineAt !== undefined
           ? { deadlineAt: new Date(deadlineAt).toISOString() }
           : {}),
@@ -365,6 +528,178 @@ export class RexForwarder {
     )
   }
 
+  private startLaunchTap(ref: string, entry: Tracked) {
+    if (!this.options.launchTap || !entry.tap || !entry.cwd) return
+    const tapRuntime = this.launchTaps.get(ref)
+    const wrappedRuntime: LaunchTapRuntime | undefined = tapRuntime
+      ? {
+          ...tapRuntime,
+          ...(tapRuntime.registerObserver
+            ? {
+                registerObserver: async (input) => {
+                  const registered = await tapRuntime.registerObserver!(input)
+                  if (registered && 'id' in registered) {
+                    this.observersByRef.set(ref, registered.id)
+                  }
+                  return registered
+                },
+              }
+            : {}),
+        }
+      : undefined
+    const tap = this.options.launchTap({
+      executionId: entry.executionId,
+      entryId: ref,
+      cwd: entry.cwd,
+      homeDir: this.options.homeDir ?? '',
+      file: '',
+      outbox: this.options.outbox,
+      now: () => this.options.now?.() ?? Date.now(),
+      tap: entry.tap,
+      ...(wrappedRuntime ? { tapRuntime: wrappedRuntime } : {}),
+      ...(this.options.observerTokens
+        ? { observerTokens: this.options.observerTokens }
+        : {}),
+      sink: {
+        markObserverRefused: async (reason) => {
+          this.options.log(
+            `Rex observer refused for ${entry.executionId}: ${reason ?? 'unknown'}`
+          )
+        },
+        markObserverRegistered: async (observerId) => {
+          this.observersByRef.set(ref, observerId)
+          tapRuntime?.setObserver?.(observerId)
+        },
+        onActivity: (atMs) => void atMs,
+        onModelTurnSucceeded: async (observedAt) => {
+          await this.options.onModelTurnSucceeded?.(entry, observedAt)
+        },
+        onQuotaExhausted: async (event) => {
+          await this.options.onQuotaExhausted?.(entry, event)
+        },
+      },
+    })
+    if (!tap) return
+    this.taps.set(ref, tap)
+    const stream = new AbortController()
+    this.tapStreams.set(ref, stream)
+    const task = (async () => {
+      try {
+        const decoder = new TextDecoder()
+        for await (const output of this.options.client.terminalOutput(
+          ref,
+          stream.signal
+        )) {
+          if (output.bytes.length > 0) {
+            await tap.feedText(decoder.decode(output.bytes, { stream: true }))
+          }
+          if (output.exitCode !== undefined) break
+        }
+        const tail = decoder.decode()
+        if (tail) await tap.feedText(tail)
+      } catch (error) {
+        if (!stream.signal.aborted)
+          this.options.log(`Rex output capture failed for ${ref}: ${String(error)}`)
+      }
+    })()
+    this.tapTasks.set(ref, task)
+  }
+
+  private async stopLaunchTap(ref: string, entry: Tracked, exit?: RexExit) {
+    const tap = this.taps.get(ref)
+    if (tap) {
+      this.taps.delete(ref)
+      this.tapStreams.get(ref)?.abort()
+      this.tapStreams.delete(ref)
+      const task = this.tapTasks.get(ref)
+      this.tapTasks.delete(ref)
+      await task?.catch(() => {})
+      await tap.flushText().catch(() => {})
+      const exitCode = exit?.exit_code ?? null
+      const endClass =
+        exitCode === 0
+          ? 'ok'
+          : exitCode === -1
+            ? 'killed'
+            : exitCode !== null
+              ? 'crash'
+              : 'killed'
+      await tap.close({ endClass, at: this.options.now?.() ?? Date.now() })
+    }
+    const tapRuntime = this.launchTaps.get(ref)
+    this.launchTaps.delete(ref)
+    const observerId = this.observersByRef.get(ref)
+    this.observersByRef.delete(ref)
+    if (!observerId) {
+      tapRuntime?.onObserverCleared?.()
+      return
+    }
+    const credentialId = this.options.observerTokens?.get(observerId)?.id ?? observerId
+    await tapRuntime?.revokeObserverCredential?.(credentialId).catch((error) =>
+      this.options.log(
+        `Rex observer credential revoke failed for ${entry.executionId}: ${String(error)}`
+      )
+    )
+    this.options.observerTokens?.forget(observerId)
+  }
+
+  private resolveApi() {
+    if (!this.options.api) return null
+    return typeof this.options.api === 'function'
+      ? this.options.api()
+      : this.options.api
+  }
+
+  private async submitReport(entry: Tracked) {
+    const api = this.resolveApi()
+    if (!entry.cwd || !entry.reportPath || !api) return
+    if (workerReport(await api.reports(entry.executionId))) return
+    await submitWorkerFileOnly({
+      outbox: this.options.outbox,
+      executionId: entry.executionId,
+      cwd: entry.cwd,
+      reportPath: entry.reportPath,
+      startedAt: entry.startedAt ?? null,
+    })
+  }
+
+  private async captureUsage(entry: Tracked) {
+    const api = this.resolveApi()
+    if (!api) return
+    let state = this.usageCaptures.get(entry.executionId)
+    if (!state) {
+      state = { running: null, transcriptPath: null, posted: 0 }
+      this.usageCaptures.set(entry.executionId, state)
+    }
+    if (state.running) return state.running
+    state.running = captureUsage({
+      deps: {
+        api,
+        outbox: this.options.outbox,
+        homeDir: this.options.homeDir ?? '',
+        machineId: this.options.machineId,
+        log: this.options.log,
+      },
+      entry: {
+        nativeRef: entry.nativeRef ?? null,
+        launch: entry.harness
+          ? {
+              command: [],
+              accountRef: entry.accountRef,
+              usageAccount: entry.usageAccount,
+            }
+          : null,
+      },
+      executionId: entry.executionId,
+      state,
+      label: entry.executionId,
+    }).finally(() => {
+      state.running = null
+    })
+    await state.running
+    this.usageCaptures.delete(entry.executionId)
+  }
+
   private async terminal(
     ref: string,
     entry: Tracked,
@@ -372,6 +707,8 @@ export class RexForwarder {
     detail = 'Rex server restarted'
   ) {
     if (entry.terminal) return
+    await this.stopLaunchTap(ref, entry, exit)
+    await this.submitReport(entry)
     const now = this.options.now?.() ?? Date.now()
     const occurredAt = new Date(now).toISOString()
     const restartDetail = `${detail}; restart with eight76 restart --execution ${entry.executionId}`
@@ -442,6 +779,7 @@ export class RexForwarder {
         .catch(() => undefined)
     this.admissions.delete(ref)
     this.launches.delete(ref)
+    await this.captureUsage(entry)
     if (stopReason || executionLabel.test(entry.label)) {
       const cleanup = this.options.onTerminal?.(entry.executionId).catch(
         (error) => {
@@ -485,6 +823,7 @@ export class RexForwarder {
     if (!id || block.creator_name !== 'com.superlogical.terminal') return
     let entry = this.tracked.get(ref)
     if (entry?.terminal) return
+    if (!entry && this.waitsForLaunchMetadata(id)) return
     const process = await this.options.client.process(ref)
     const pid = process.child?.pid ?? null
     if (!entry)
@@ -500,6 +839,11 @@ export class RexForwarder {
     } else if (pid && heartbeat) {
       await this.send(ref, entry, 'heartbeat', { heartbeat: true }, true)
     }
+  }
+
+  private waitsForLaunchMetadata(executionId: string): boolean {
+    const delegation = this.options.delegations?.get(executionId)
+    return Boolean(delegation && !delegation.metadataRecorded)
   }
 
   private async lostAll() {
@@ -610,6 +954,12 @@ export class RexForwarder {
             },
             true
           )
+        }
+        break
+      case 'output':
+        if (entry) {
+          const tap = this.taps.get(event.ref)
+          if (tap) await tap.feedText(event.output)
         }
         break
     }

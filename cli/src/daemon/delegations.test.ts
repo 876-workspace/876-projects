@@ -1601,7 +1601,17 @@ if (process.env.TEST_QUOTA === '1') {
         expect(recordRexLaunch).toHaveBeenCalledWith(
           'block:123', 'exec_initial', 123,
           maxRuntimeMs === undefined ? undefined : 1_800_000_000_000 + maxRuntimeMs,
-          {
+          expect.objectContaining({
+            cwd: expect.any(String),
+            reportPath: null,
+            harness: 'codex',
+            accountRef: 'codex_rex',
+            usageAccount: 'codex_rex',
+            nativeRef: null,
+            tap: expect.objectContaining({
+              harness: 'codex',
+              level: 'tool-metadata',
+            }),
             key: 'exec_initial',
             runId: 'run_test',
             parentExecutionId: 'exec_parent',
@@ -1609,10 +1619,12 @@ if (process.env.TEST_QUOTA === '1') {
             memoryMb: 1500,
             after: [],
             join: false,
-            accountRef: 'codex_rex',
-            harness: 'codex',
             model: 'gpt-5.1',
-          }
+            tapRuntime: expect.objectContaining({
+              registerObserver: expect.any(Function),
+              revokeObserverCredential: expect.any(Function),
+            }),
+          })
         )
       } finally {
         await settleRexDelegation(engine, 'exec_initial')

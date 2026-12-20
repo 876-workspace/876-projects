@@ -1,8 +1,10 @@
 import { mkdtemp, readFile, writeFile, rm } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import net from 'node:net'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RexClient, RexServerRestarted, parseRexEvent, type RexEvent } from './rex-client.js'
 
 const fixtures = fileURLToPath(new URL('./__fixtures__/rex/', import.meta.url))
@@ -115,5 +117,193 @@ describe('Rex CLI client', () => {
         exit: { exit_code: -1, error: 'signal: killed' },
       })
     )
+  })
+
+  it('streams terminal output from the Rex control and data websockets', async () => {
+    const sockets: net.Socket[] = []
+    let hello: Buffer | undefined
+    const server = net.createServer((socket) => {
+      sockets.push(socket)
+      let pending = Buffer.alloc(0)
+      let upgraded = false
+      let control = false
+      let dataBuffer = Buffer.alloc(0)
+      let dataAuthenticated = false
+      let sentData = false
+      const send = (opcode: number, payload: Buffer) => {
+        const length = payload.length
+        const header =
+          length < 126
+            ? Buffer.from([0x80 | opcode, length])
+            : Buffer.from([0x80 | opcode, 126, length >> 8, length & 0xff])
+        socket.write(Buffer.concat([header, payload]))
+      }
+      const sendJson = (value: unknown) =>
+        send(1, Buffer.from(JSON.stringify(value)))
+      const readFrames = (input: Buffer) => {
+        const output: Array<{ opcode: number; payload: Buffer }> = []
+        let buffer = input
+        while (buffer.length >= 2) {
+          const masked = (buffer[1]! & 0x80) !== 0
+          let length = buffer[1]! & 0x7f
+          let offset = 2
+          if (length === 126) {
+            if (buffer.length < 4) break
+            length = buffer.readUInt16BE(2)
+            offset = 4
+          }
+          if (masked) {
+            if (buffer.length < offset + 4) break
+            const mask = buffer.subarray(offset, offset + 4)
+            const payload = Buffer.from(
+              new Uint8Array(buffer.subarray(offset + 4, offset + 4 + length))
+            )
+            for (let index = 0; index < payload.length; index++)
+              payload[index] = payload[index]! ^ mask[index % 4]!
+            output.push({ opcode: buffer[0]! & 0x0f, payload })
+            buffer = buffer.subarray(offset + 4 + length)
+            continue
+          }
+          if (buffer.length < offset + length) break
+          const payload = Buffer.from(
+            new Uint8Array(buffer.subarray(offset, offset + length))
+          )
+          output.push({ opcode: buffer[0]! & 0x0f, payload })
+          buffer = buffer.subarray(offset + length)
+        }
+        const remaining = Buffer.from(buffer)
+        return { output, remaining }
+      }
+      socket.on('data', (chunk: Buffer | string) => {
+        const bytes = typeof chunk === 'string' ? Buffer.from(chunk) : chunk
+        pending = Buffer.concat([pending, bytes])
+        if (!upgraded) {
+          const end = pending.indexOf('\r\n\r\n')
+          if (end < 0) return
+          const headers = pending.subarray(0, end).toString('utf8')
+          const key = /^Sec-WebSocket-Key:\s*(.+)$/im.exec(headers)![1]!.trim()
+          const accept = createHash('sha1')
+            .update(`${key}258EAFA5-E914-47DA-95CA-C5AB0DC85B11`)
+            .digest('base64')
+          const protocol =
+            /^Sec-WebSocket-Protocol:\s*(.+)$/im.exec(headers)![1]!.trim()
+          socket.write(
+            [
+              'HTTP/1.1 101 Switching Protocols',
+              'Upgrade: websocket',
+              'Connection: Upgrade',
+              `Sec-WebSocket-Accept: ${accept}`,
+              `Sec-WebSocket-Protocol: ${protocol}`,
+              '',
+              '',
+            ].join('\r\n')
+          )
+          upgraded = true
+          control = headers.startsWith('GET /api/control')
+          pending = pending.subarray(end + 4)
+          if (control) sendJson({ type: 'welcome', protocol: 'rex.control.v1' })
+          else {
+            const welcome = Buffer.alloc(32)
+            welcome[0] = 0x81
+            welcome.writeBigUInt64LE(42n, 21)
+            send(2, welcome)
+          }
+        }
+        if (!pending.length) return
+        const parsed = readFrames(pending)
+        pending = parsed.remaining
+        if (parsed.output.length === 0) return
+        for (const message of parsed.output) {
+          if (message.opcode !== 1 && message.opcode !== 2) continue
+          if (control) {
+            const request = (() => {
+              try {
+                return JSON.parse(message.payload.toString('utf8')) as {
+                  type?: string
+                  id?: string
+                  method?: string
+                }
+              } catch {
+                return null
+              }
+            })()
+            if (request?.type !== 'request' || !request.id || !request.method)
+              continue
+            if (request.method === 'session.attach') {
+              sendJson({
+                type: 'response',
+                id: request.id,
+                payload: { session_id: 'session:abcd' },
+              })
+            } else if (request.method === 'data.connect') {
+              sendJson({
+                type: 'response',
+                id: request.id,
+                payload: { ticket: Buffer.alloc(16, 7).toString('base64url') },
+              })
+            }
+            continue
+          }
+          if (!control && message.opcode === 2) {
+            dataBuffer = Buffer.concat([dataBuffer, message.payload])
+            if (dataBuffer[0] === 0x01 && dataBuffer.length >= 17) {
+              hello = Buffer.from(dataBuffer.subarray(0, 17))
+              dataAuthenticated = true
+              dataBuffer = dataBuffer.subarray(17)
+            }
+            if (dataAuthenticated && !sentData) {
+              sentData = true
+              send(2, Buffer.from('GHOSTSNP'))
+              send(
+                2,
+                Buffer.from(
+                  `hello\n\x1b_rex1;42;{"type":"child_exited","exit_code":0}\x1b\\`
+                )
+              )
+            }
+            continue
+          }
+        }
+      })
+    })
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+    const port = (server.address() as net.AddressInfo).port
+    const client = new RexClient()
+    vi.spyOn(client, 'server').mockResolvedValue({
+      rex_version: '1.0.1',
+      api_revision: 31,
+      instance_id: 'instance',
+      endpoint: `tcp://127.0.0.1:${port}`,
+    })
+    const jsonSpy = vi.spyOn(
+      client as unknown as { json: (args: string[]) => Promise<unknown> },
+      'json'
+    )
+    jsonSpy.mockImplementation(async (args: string[]) => {
+      if (args[0] === 'list')
+        return { sessions: [{ session_id: 'session:abcd' }] }
+      return {
+        blocks: [{ block_id: 'block:1111-2222', creator_name: 'test' }],
+      }
+    })
+    const output: string[] = []
+    let exitCode: number | undefined
+    const stream = client.terminalOutput(
+      'block:1111-2222',
+      new AbortController().signal
+    )
+    for (let index = 0; index < 4; index++) {
+      const event = await stream.next()
+      if (event.done) break
+      output.push(event.value.bytes.toString('utf8'))
+      exitCode = event.value.exitCode ?? exitCode
+      if (event.value.exitCode !== undefined) break
+    }
+    expect(output.join('')).toBe('hello\n')
+    expect(exitCode).toBe(0)
+    expect(hello?.[0]).toBe(0x01)
+    expect(hello?.subarray(1)).toEqual(Buffer.alloc(16, 7))
+    for (const socket of sockets) socket.destroy()
+    await new Promise<void>((resolve) => server.close(() => resolve()))
   })
 })
