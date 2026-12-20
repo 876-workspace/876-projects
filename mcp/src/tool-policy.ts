@@ -162,6 +162,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
     resource: 'Session id',
   },
   'session.list': read('execution.self.read'),
+  'session.live': read('execution.self.read'),
   'docs.check': {
     access: 'write',
     capability: 'documentation.read',

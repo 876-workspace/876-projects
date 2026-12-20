@@ -66,6 +66,7 @@ export const sessionInclude = {
       heartbeatAt: true,
       runtimeUpdatedAt: true,
       attemptNumber: true,
+      account: true,
       previousRuntimeBindingId: true,
       restartReason: true,
       metadata: true,
@@ -807,6 +808,7 @@ export function mapSession(
           pid: row.runtimeBinding.pid ?? null,
           pidStartTime: row.runtimeBinding.pidStartTime ?? null,
           attemptNumber: row.runtimeBinding.attemptNumber ?? 1,
+          account: row.runtimeBinding.account ?? null,
           previousRuntimeBindingId:
             row.runtimeBinding.previousRuntimeBindingId ?? null,
           restartReason: row.runtimeBinding.restartReason ?? null,

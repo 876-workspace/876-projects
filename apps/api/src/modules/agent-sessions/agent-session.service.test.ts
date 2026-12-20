@@ -3649,3 +3649,19 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
     }
   })
 })
+
+describe('live', () => {
+  it('projects the running tree to orchestrators and workers in the list shape', async () => {
+    rows.push(
+      row('orchestrator'),
+      row('worker', { parentExecutionId: 'orchestrator', delegationDepth: 1 }),
+      row('ended', { finishedAt: timestamp, sessionOutcome: 'completed' })
+    )
+    const result = await service.live('org', { userId: null })
+    expect(result.error).toBeNull()
+    expect(result.data?.object).toBe('list')
+    expect(result.data?.data.map((agent) => agent.executionId)).toEqual(['orchestrator'])
+    expect(result.data?.data[0]?.workers.map((agent) => agent.executionId)).toEqual(['worker'])
+    expect(result.data?.data[0]).not.toHaveProperty('runSteps')
+  })
+})
