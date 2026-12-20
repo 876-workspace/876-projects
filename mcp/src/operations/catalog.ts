@@ -674,6 +674,11 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'execution_create',
   },
+  'execution.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'executionId',
+  },
   'execution.record_external': {
     route: 'write',
     effect: 'write',

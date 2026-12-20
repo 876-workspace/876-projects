@@ -516,6 +516,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   },
   // Execution creation is orchestrator-only.
   'execution.create': orchestratorWrite('execution.create'),
+  'execution.get': read('run.read'),
   'execution.record_external': orchestratorWrite('execution.create'),
   'execution.review': orchestratorWrite(
     'delivery.review',
