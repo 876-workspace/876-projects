@@ -239,6 +239,8 @@ export type CreateDaemonApiOptions = {
   tokens?: ObserverTokens
   /** Unix epoch seconds clock; defaults to current wall time in seconds. */
   nowSeconds?: () => number
+  /** Called when a heartbeat had to drop keys the server does not accept yet. */
+  onHeartbeatDowngrade?: (dropped: string[], refusal: string) => void
 }
 
 function oneLine(text: string): string {
@@ -365,6 +367,37 @@ async function deliverRuntimeEvents(
 }
 
 /** `userId` is the person this daemon runs for; their personal setting applies. */
+/**
+ * The heartbeat without the keys a server's "Unrecognized key" refusal names
+ * (for example `Invalid facts.runtimes: Unrecognized key: "runtimes"`), or
+ * null when the refusal is anything else or names nothing this body holds.
+ */
+export function withoutUnrecognizedKeys<T>(
+  body: T,
+  message: string
+): { body: T; dropped: string[] } | null {
+  const match = /Invalid ([\w.]+): Unrecognized keys?: ((?:"[^"]+"(?:, )?)+)/.exec(message)
+  if (!match) return null
+  const path = match[1]!.split('.')
+  const keys = [...match[2]!.matchAll(/"([^"]+)"/g)].map((item) => item[1]!)
+  const copy = structuredClone(body) as Record<string, unknown>
+  const dropped: string[] = []
+  for (const key of keys) {
+    const parentPath = path.at(-1) === key ? path.slice(0, -1) : path
+    let container: unknown = copy
+    for (const segment of parentPath)
+      container =
+        container && typeof container === 'object'
+          ? (container as Record<string, unknown>)[segment]
+          : undefined
+    if (container && typeof container === 'object' && key in container) {
+      delete (container as Record<string, unknown>)[key]
+      dropped.push([...parentPath, key].join('.'))
+    }
+  }
+  return dropped.length ? { body: copy as T, dropped } : null
+}
+
 export function createDaemonApi(
   http: DaemonHttpApi,
   userId: string | null = null,
@@ -386,18 +419,30 @@ export function createDaemonApi(
       return result.data
     },
     async machineHeartbeat(machineId, credential, body) {
-      const result = await http.post<{
-        draining: boolean
-        repositories: { id: string; url: string | null }[]
-        commands?: MachineCommand[]
-        acceptedT3Executions?: AcceptedT3Execution[]
-        claimsVersion?: string
-      }>(
-        `/delivery/machines/${encodeURIComponent(machineId)}/heartbeat`,
-        body,
-        AbortSignal.timeout(WRITE_TIMEOUT_MS),
-        { 'x-876-machine-token': credential }
-      )
+      const send = (payload: typeof body) =>
+        http.post<{
+          draining: boolean
+          repositories: { id: string; url: string | null }[]
+          commands?: MachineCommand[]
+          acceptedT3Executions?: AcceptedT3Execution[]
+          claimsVersion?: string
+        }>(
+          `/delivery/machines/${encodeURIComponent(machineId)}/heartbeat`,
+          payload,
+          AbortSignal.timeout(WRITE_TIMEOUT_MS),
+          { 'x-876-machine-token': credential }
+        )
+      let result = await send(body)
+      // A server released before this daemon rejects facts it does not know
+      // yet. Dropping only those keys keeps the command channel (and every
+      // launch on this machine) working until the server catches up.
+      const stripped = result.error
+        ? withoutUnrecognizedKeys(body, result.error.message)
+        : null
+      if (stripped) {
+        options.onHeartbeatDowngrade?.(stripped.dropped, result.error!.message)
+        result = await send(stripped.body)
+      }
       if (result.error)
         throw new Error(`Machine heartbeat: ${result.error.message}`)
       return result.data
