@@ -17,6 +17,7 @@ const RESUME_COMMANDS: Record<string, (id: string) => string[]> = {
   claude: (id) => ['claude', '--resume', id],
   codex: (id) => ['codex', 'resume', id],
   'codex-cli': (id) => ['codex', 'resume', id],
+  opencode: (id) => ['opencode', 'run', '--session', id],
   cursor: (id) => ['cursor-agent', '--resume', id],
 }
 

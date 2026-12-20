@@ -201,6 +201,30 @@ describe('eight76 restart', () => {
     expect(out.lines.join('\n')).toContain('attempt 2 (agex_lost#2)')
   })
 
+  it('uses the attempt allocated by Projects for the Rex label', async () => {
+    const { api } = apiFor(session(), {
+      data: {
+        restarted: true,
+        attemptNumber: 4,
+        previousRuntimeBindingId: 'agex_lost:3',
+      },
+      error: null,
+    })
+    const launched: unknown[] = []
+
+    expect(
+      await commandRestart(
+        host,
+        output(),
+        ['--execution', 'agex_lost'],
+        depsFor(api, launched)
+      )
+    ).toBe(0)
+    expect(launched).toEqual([
+      expect.objectContaining({ label: 'agex_lost#4' }),
+    ])
+  })
+
   it('starts a fresh Brief run when the lost claude Execution has no recorded resume', async () => {
     const current = session({
       executionStatus: 'failed',
