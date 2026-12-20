@@ -636,6 +636,24 @@ describe('Rex forwarder', () => {
     expect(s.client.close).not.toHaveBeenCalled()
   })
 
+  it('adopts an orchestrator started by hand in a plain Rex shell block', async () => {
+    const s = await setup('shell')
+    s.setBlocks([{ block_id: ref, label: 'shell', creator_name: 'com.superlogical.rex' }])
+    // A shell may export REX_BLOCK without the block: prefix.
+    await s.forwarder.register(ref.slice('block:'.length), 'agex_orchestrator')
+    await s.forwarder.reconcile()
+    expect(await s.queued()).toContainEqual(
+      expect.objectContaining({ executionId: 'agex_orchestrator' })
+    )
+  })
+
+  it('still ignores unregistered blocks that Rex terminals did not create', async () => {
+    const s = await setup('agex_stray')
+    s.setBlocks([{ block_id: ref, label: 'agex_stray', creator_name: 'com.superlogical.rex' }])
+    await s.forwarder.reconcile()
+    expect(s.client.process).not.toHaveBeenCalled()
+  })
+
   it('re-adopts the same live child after a daemon restart without events', async () => {
     const s = await setup()
     await connect(s.forwarder)
@@ -1004,3 +1022,13 @@ function deferred<T>() {
   })
   return { promise, resolve }
 }
+
+describe('rexBlockRef', () => {
+  it('reads a block ref with or without its prefix and rejects anything else', async () => {
+    const { rexBlockRef } = await import('./rex-forwarder.js')
+    expect(rexBlockRef('block:ab12-cd34')).toBe('block:ab12-cd34')
+    expect(rexBlockRef('AB12-CD34')).toBe('block:ab12-cd34')
+    expect(rexBlockRef('not a block')).toBeNull()
+    expect(rexBlockRef('---')).toBeNull()
+  })
+})
