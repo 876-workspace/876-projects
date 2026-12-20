@@ -68,8 +68,9 @@ import { buildChildEnv } from './child-env.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import type { ExitClassification } from './classify.js'
 import { startDelegationRefresh } from './credential-refresh.js'
+import { parseNativeRef } from '@876/projects/agent-lineage'
 import type { Engine, LaunchTapRuntime } from './engine.js'
-import { createObserverRetryState } from './taps/observer-retry.js'
+import { createLaunchTapRegistration } from './launch-tap.js'
 import type { ObserverTokens } from './taps/observer-tokens.js'
 import {
   runPreflight,
@@ -115,6 +116,7 @@ import {
 import { scopedWorkerCommand } from './processes.js'
 import { formatEndNotice } from './notices.js'
 import { findCheckoutRoot, prepareIsolatedWorktree } from './worktree.js'
+import type { RexLaunchMetadata } from '../runtimes/rex-forwarder.js'
 
 const DEFAULT_TTL_SECONDS = 7200
 
@@ -279,7 +281,7 @@ export function buildWorkerPreamble({
   ].join('\n')
 }
 
-type ActiveDelegation = {
+export type ActiveDelegation = {
   routeName: string
   route: InstallRoute
   cwd: string
@@ -292,12 +294,65 @@ type ActiveDelegation = {
   options: StartDelegationOptions
   candidates: UsageCandidate[]
   routeRecording?: Promise<AgentRouteHealth>
+  metadataRecorded: boolean
 }
 
 /** Delegations launched by each daemon engine, keyed by Execution id. */
 const activeByEngine = new WeakMap<Engine, Map<string, ActiveDelegation>>()
 
-function activeDelegations(engine: Engine): Map<string, ActiveDelegation> {
+export function activeDelegations(
+  engine: Engine
+): ReadonlyMap<string, ActiveDelegation> {
+  return activeDelegationMap(engine)
+}
+
+/** Used by a forwarder created before the daemon's Engine exists. */
+export function activeDelegationsOf(
+  engine: () => Engine | undefined
+): ReadonlyMap<string, ActiveDelegation> {
+  return {
+    get: (executionId) => {
+      const current = engine()
+      return current ? activeDelegationMap(current).get(executionId) : undefined
+    },
+    has: (executionId) => {
+      const current = engine()
+      return current ? activeDelegationMap(current).has(executionId) : false
+    },
+    entries: () => {
+      const current = engine()
+      return current
+        ? activeDelegationMap(current).entries()
+        : [][Symbol.iterator]()
+    },
+    keys: () => {
+      const current = engine()
+      return current ? activeDelegationMap(current).keys() : [][Symbol.iterator]()
+    },
+    values: () => {
+      const current = engine()
+      return current
+        ? activeDelegationMap(current).values()
+        : [][Symbol.iterator]()
+    },
+    forEach: (callback, thisArg) => {
+      const current = engine()
+      if (current) activeDelegationMap(current).forEach(callback, thisArg)
+    },
+    get size() {
+      const current = engine()
+      return current ? activeDelegationMap(current).size : 0
+    },
+    [Symbol.iterator]: () => {
+      const current = engine()
+      return current
+        ? activeDelegationMap(current)[Symbol.iterator]()
+        : [][Symbol.iterator]()
+    },
+  }
+}
+
+function activeDelegationMap(engine: Engine): Map<string, ActiveDelegation> {
   let map = activeByEngine.get(engine)
   if (!map) {
     map = new Map()
@@ -336,7 +391,8 @@ export type DelegationContext = {
     blockRef: string,
     executionId: string,
     pid: number | null,
-    deadlineAt?: number
+    deadlineAt: number | undefined,
+    metadata?: RexLaunchMetadata
   ) => Promise<void>
   workerMemoryMaxMb?: number
 }
@@ -1145,8 +1201,9 @@ export async function startDelegation(
     usage,
     options,
     candidates: eligibleCandidates,
+    metadataRecorded: false,
   }
-  activeDelegations(engine).set(executionId, activeEntry)
+  activeDelegationMap(engine).set(executionId, activeEntry)
   if (childEnv.error) {
     await settleDelegation(engine, api, executionId, options.observerTokens)
     return await failStartup(
@@ -1178,6 +1235,64 @@ export async function startDelegation(
       )
     }
     command[0] = binary
+  }
+
+  const launchTap: LaunchTapParams | undefined =
+    launchProfile.tap.mode === 'stream'
+      ? {
+          harness: route.harness,
+          harnessVersion: preflight.harnessVersion ?? null,
+          organizationId,
+          projectId,
+          level: liveCapture,
+          ...(nativeSessionId ? { nativeSessionId } : {}),
+        }
+      : undefined
+  const tapRegistration = launchTap
+    ? createLaunchTapRegistration({
+        launch,
+        observerTokens: options.observerTokens,
+        now: () => (options.now ? options.now() * 1000 : Date.now()),
+        ...(options.log ? { log: options.log } : {}),
+        executionId,
+        onObserverCleared: () => {
+          activeEntry.observerId = null
+          activeEntry.observerCredentialId = null
+        },
+      })
+    : undefined
+  const tapRuntime: LaunchTapRuntime | undefined = tapRegistration
+    ? {
+        registerObserver: (input) =>
+          tapRegistration.registerObserver(input),
+        revokeObserverCredential: (id) =>
+          tapRegistration.revokeObserverCredential(id),
+        observerTokens: options.observerTokens,
+        onObserverCleared: tapRegistration.onObserverCleared,
+      }
+    : undefined
+  const resolvedAccount = await resolveRouteAccount(
+    hostEnvironment(options),
+    route,
+    { env: options.env }
+  )
+  const resolvedReportPath = options.reportPath
+    ? resolve(cwd, options.reportPath)
+    : null
+  const nativeHarness =
+    route.harness === 'claude' ? 'claude-code' : route.harness
+  const nativeRef = nativeSessionId
+    ? `${nativeHarness}:${nativeSessionId}`
+    : null
+  const rexMetadata: RexLaunchMetadata = {
+    cwd,
+    reportPath: resolvedReportPath,
+    harness: route.harness,
+    accountRef: resolvedAccount.accountRef,
+    usageAccount: resolvedAccount.label,
+    nativeRef: nativeRef && parseNativeRef(nativeRef) ? nativeRef : null,
+    ...(launchTap ? { tap: launchTap } : {}),
+    ...(tapRuntime ? { tapRuntime } : {}),
   }
 
   if (route.runtime === 'rex') {
@@ -1238,12 +1353,30 @@ export async function startDelegation(
       const deadlineAt = maxRuntimeMs
         ? (options.now ? options.now() * 1000 : Date.now()) + maxRuntimeMs
         : undefined
-      await options.recordRexLaunch(
-        started.blockRef,
-        executionId,
-        started.pid,
-        deadlineAt
-      )
+      try {
+        await options.recordRexLaunch(
+          started.blockRef,
+          executionId,
+          started.pid,
+          deadlineAt,
+          rexMetadata
+        )
+        const observerId = tapRegistration?.getObserverId()
+        if (observerId) activeEntry.observerId = observerId
+        activeEntry.metadataRecorded = true
+      } catch (error) {
+        activeEntry.metadataRecorded = true
+        await settleDelegation(engine, api, executionId, options.observerTokens)
+        return await failStartup(
+          {
+            ok: false,
+            executionId,
+            route: routeName,
+            error: error instanceof Error ? error.message : String(error),
+          },
+          'crashed'
+        )
+      }
     } else {
       const binding = await recordRexBinding({
         projects,
@@ -1255,7 +1388,7 @@ export async function startDelegation(
         retryDelaysMs: options.bindingRetryDelaysMs,
       })
       if (binding.bindingRecorded) {
-        activeDelegations(engine).delete(executionId)
+        activeDelegationMap(engine).delete(executionId)
         await stopRefresh()
       } else {
         // The worker is running. Keep the delegation active so its credentials
@@ -1292,80 +1425,6 @@ export async function startDelegation(
     }
   }
 
-  const launchTap: LaunchTapParams | undefined =
-    launchProfile.tap.mode === 'stream'
-      ? {
-          harness: route.harness,
-          harnessVersion: preflight.harnessVersion ?? null,
-          organizationId,
-          projectId,
-          level: liveCapture,
-          ...(nativeSessionId ? { nativeSessionId } : {}),
-        }
-      : undefined
-  const nowMs = () => (options.now ? options.now() * 1000 : Date.now())
-  const observerRetry = createObserverRetryState(nowMs)
-  let observerAttemptInFlight: Promise<
-    { id: string } | { refused: string } | null
-  > | null = null
-  const tapRuntime: LaunchTapRuntime | undefined = launchTap
-    ? {
-        registerObserver: async (input) => {
-          if (activeEntry.observerId) return { id: activeEntry.observerId }
-          if (!observerRetry.canAttempt()) return null
-          if (observerAttemptInFlight) return observerAttemptInFlight
-          observerAttemptInFlight = (async () => {
-            try {
-              const registered = await launch.registerObserver(input)
-              if (registered.error || !registered.data) {
-                const reason = registered.error ?? 'unknown error'
-                const { shouldLog } = observerRetry.recordFailure(reason)
-                if (shouldLog) {
-                  options.log?.(
-                    `warning: observer registration failed for ${executionId}: ${reason}`
-                  )
-                }
-                return { refused: reason }
-              }
-              if (observerRetry.recordSuccess().recovered)
-                options.log?.(
-                  `observer registration recovered for ${executionId}`
-                )
-              activeEntry.observerId = registered.data.id
-              return { id: registered.data.id }
-            } catch (error) {
-              const reason =
-                error instanceof Error ? error.message : String(error)
-              const { shouldLog } = observerRetry.recordFailure(reason)
-              if (shouldLog) {
-                options.log?.(
-                  `warning: observer registration failed for ${executionId}: ${reason}`
-                )
-              }
-              return { refused: reason }
-            } finally {
-              observerAttemptInFlight = null
-            }
-          })()
-          return observerAttemptInFlight
-        },
-        revokeObserverCredential: async (id) => {
-          await launch.revokeObserverCredential(id)
-        },
-        observerTokens: options.observerTokens,
-        onObserverCleared: () => {
-          activeEntry.observerId = null
-          activeEntry.observerCredentialId = null
-        },
-      }
-    : undefined
-
-  const resolvedAccount = await resolveRouteAccount(
-    hostEnvironment(options),
-    route,
-    { env: options.env }
-  )
-
   const launchRuntime: LaunchTapRuntime = {
     ...(tapRuntime ?? {}),
     installEnv: headlessInstallEnv(route),
@@ -1398,9 +1457,7 @@ export async function startDelegation(
             { ...process.env, ...(options.env ?? {}), ...(route.env ?? {}) },
             options.homeDir
           ) ?? undefined,
-        ...(options.reportPath
-          ? { reportPath: resolve(cwd, options.reportPath) }
-          : {}),
+        ...(resolvedReportPath ? { reportPath: resolvedReportPath } : {}),
         goalRequested:
           goalObjective({ brief, harness: route.harness, goal }) !== null,
         ...(launchTap ? { tap: launchTap } : {}),
@@ -1445,7 +1502,7 @@ async function settleDelegation(
   executionId: string,
   observerTokens?: ObserverTokens
 ): Promise<ActiveDelegation | undefined> {
-  const active = activeDelegations(engine)
+  const active = activeDelegationMap(engine)
   const delegation = active.get(executionId)
   if (!delegation) return undefined
   active.delete(executionId)
@@ -1465,7 +1522,7 @@ async function settleDelegation(
 
 /** The Rex forwarder owns exit evidence and releases a launch's credentials. */
 export async function settleRexDelegation(engine: Engine, executionId: string) {
-  const active = activeDelegations(engine).get(executionId)
+  const active = activeDelegationMap(engine).get(executionId)
   if (active?.route.runtime === 'rex') {
     await settleDelegation(engine, active.options.api, executionId, active.options.observerTokens)
   }
@@ -1489,7 +1546,7 @@ export async function handleDelegationExit(
 ): Promise<boolean> {
   const { api, executionId, classification } = options
   const delegation = options.evidenceOnly
-    ? activeDelegations(options.engine).get(executionId)
+    ? activeDelegationMap(options.engine).get(executionId)
     : await settleDelegation(
         options.engine,
         api,

@@ -147,6 +147,17 @@ export class TapRunner {
     }, this.pollMs)
   }
 
+  /** Feeds one already-delimited line from a live Rex output stream. */
+  feed(line: string): Promise<void> {
+    return this.enqueueWork(async () => {
+      if (this.stopped || line.trim().length === 0) return
+      this.observerAttemptedInPass = false
+      await this.processLine(line, this.offset)
+      this.offset += Buffer.byteLength(line, 'utf8') + 1
+      if (this.pending.length >= FLUSH_BATCH_SIZE) await this.flush(false)
+    })
+  }
+
   /** Reads to the end of the file, emits session.ended with the class, flushes. Returns the last terminal line seen. */
   stop(end: {
     endClass: EndClass

@@ -1,10 +1,12 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Outbox, type QueuedOp } from '../daemon/outbox.js'
 import { RexForwarder } from './rex-forwarder.js'
 import { learnRexQuotaFailure } from '../daemon/usage-failure.js'
+import type { AgentSession, ExecutionReport } from '@876/projects'
+import type { LaunchTapContext } from '../daemon/launch-tap.js'
 
 vi.mock('../daemon/usage-failure.js', () => ({ learnRexQuotaFailure: vi.fn(async () => {}) }))
 import {
@@ -56,6 +58,15 @@ async function setup(label = 'agex_example') {
     ),
     process: vi.fn(async () => processInfo),
     close: vi.fn(async () => {}),
+    terminalOutput: vi.fn(async function* (
+      _ref: string,
+      signal: AbortSignal
+    ): AsyncGenerator<{ bytes: Buffer; exitCode?: number }> {
+      if (!signal.aborted)
+        await new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), { once: true })
+        )
+    }),
     events: vi.fn(async function* (
       signal: AbortSignal
     ): AsyncGenerator<RexEvent> {
@@ -97,6 +108,7 @@ async function setup(label = 'agex_example') {
     setProcess: (value: RexProcess) => {
       processInfo = value
     },
+    dir,
   }
 }
 
@@ -114,6 +126,22 @@ describe('Rex forwarder', () => {
     await s.forwarder.reconcile(false)
     expect(s.client.close).not.toHaveBeenCalled()
     expect((await s.queued())[0].body).not.toHaveProperty('metadata.deadlineAt')
+  })
+
+  it('waits for launch metadata before adopting a registered Rex block', async () => {
+    const s = await setup()
+    const delegations = new Map([
+      ['agex_example', { metadataRecorded: false }],
+    ])
+    const forwarder = new RexForwarder({ ...s.options, delegations })
+
+    await forwarder.reconcile(false)
+    expect(s.client.process).not.toHaveBeenCalled()
+    expect(s.sent).toEqual([])
+
+    delegations.set('agex_example', { metadataRecorded: true })
+    await forwarder.reconcile(false)
+    expect(s.client.process).toHaveBeenCalledWith(ref)
   })
 
   it('stops at the deadline, records the reason and releases credentials once', async () => {
@@ -561,4 +589,200 @@ describe('Rex forwarder', () => {
     )
     expect(outbox.depth).toBe(0)
   })
+
+  it('submits the report file when the worker did not file a report', async () => {
+    const s = await setup()
+    const cwd = join(s.dir, 'work')
+    await mkdir(cwd)
+    const reportPath = join(cwd, 'report.md')
+    await writeFile(reportPath, 'Implemented and checked the change.')
+    const now = Date.now()
+    await utimes(reportPath, now / 1000, now / 1000)
+    s.options.now = () => now - 1000
+    const reports = vi.fn(async () => [
+      {
+        id: 'recovery_1',
+        kind: 'recovery',
+        status: 'final',
+        result: 'failed',
+      } as ExecutionReport,
+    ])
+    const forwarder = new RexForwarder({
+      ...s.options,
+      api: { reports, session: vi.fn(async () => null) },
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
+      cwd,
+      reportPath,
+    })
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(reports).toHaveBeenCalledOnce()
+    const reportOps = (await s.queued()).filter((op) => op.kind === 'report')
+    expect(reportOps).toEqual([
+      expect.objectContaining({
+        key: 'report:daemon:worker-file:agex_example',
+        body: expect.objectContaining({
+          kind: 'handoff',
+          status: 'final',
+          result: 'partial',
+          bodyMarkdown: 'Implemented and checked the change.',
+        }),
+      }),
+    ])
+  })
+
+  it('skips the report file when a final report already exists', async () => {
+    const s = await setup()
+    const cwd = join(s.dir, 'work')
+    await mkdir(cwd)
+    const reportPath = join(cwd, 'report.md')
+    await writeFile(reportPath, 'duplicate file report')
+    const now = Date.now()
+    await utimes(reportPath, now / 1000, now / 1000)
+    s.options.now = () => now - 1000
+    const reports = vi.fn(async () => [
+      {
+        id: 'report_1',
+        kind: 'implementation',
+        status: 'final',
+        result: 'completed',
+      } as ExecutionReport,
+    ])
+    const forwarder = new RexForwarder({
+      ...s.options,
+      api: { reports, session: vi.fn(async () => null) },
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
+      cwd,
+      reportPath,
+    })
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(reports).toHaveBeenCalledOnce()
+    expect((await s.queued()).filter((op) => op.kind === 'report')).toEqual([])
+  })
+
+  it('feeds Rex terminal output into the observer tap', async () => {
+    const s = await setup()
+    const cwd = join(s.dir, 'work')
+    await mkdir(cwd)
+    const registerObserver = vi.fn(async () => ({ id: 'observer_1' }))
+    const tapLines: string[] = []
+    const launchTap = (input: LaunchTapContext) => ({
+      feed: async (line: string) => {
+        tapLines.push(line)
+        await input.sink.markObserverRegistered('observer_1')
+      },
+      feedText: async (chunk: string) => {
+        tapLines.push(chunk)
+      },
+      flushText: async () => {},
+      close: async () => {},
+      nativeSessionId: 'thread_1',
+    })
+    const release = deferred<void>()
+    s.client.terminalOutput.mockImplementation(async function* () {
+      yield {
+        bytes: Buffer.from(
+          [
+            JSON.stringify({ type: 'thread.started', thread_id: 'thread_1' }),
+            JSON.stringify({
+              type: 'turn.completed',
+              usage: { input_tokens: 10, output_tokens: 2 },
+            }),
+            '',
+          ].join('\n')
+        ),
+      }
+      await release.promise
+    })
+    const forwarder = new RexForwarder({
+      ...s.options,
+      homeDir: s.dir,
+      launchTap,
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
+      cwd,
+      tap: {
+        harness: 'codex',
+        harnessVersion: '1.0.0',
+        organizationId: 'org_1',
+        projectId: 'proj_1',
+        level: 'lifecycle',
+        nativeSessionId: 'thread_1',
+      },
+      tapRuntime: {
+        registerObserver: async () => {
+          registerObserver()
+          return { id: 'observer_1' }
+        },
+      },
+    })
+    release.resolve()
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(tapLines.join('')).toContain(
+      '{"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":2}}'
+    )
+    expect(registerObserver).not.toHaveBeenCalled()
+    expect(await s.queued()).toHaveLength(2)
+  })
+
+  it('captures usage once even when terminal events are repeated', async () => {
+    const s = await setup()
+    const cwd = join(s.dir, 'work')
+    await mkdir(cwd)
+    const transcriptDir = join(s.dir, '.codex', 'sessions', '2026', '01', '01')
+    await mkdir(transcriptDir, { recursive: true })
+    await writeFile(
+      join(transcriptDir, 'rollout-thread_1.jsonl'),
+      (
+        await readFile(
+          join(__dirname, '..', 'daemon', '__fixtures__', 'usage', 'codex-rollout.jsonl'),
+          'utf8'
+        )
+      ).replaceAll('sess_codex_123', 'thread_1')
+    )
+    const session = {
+      id: 'agex_example',
+      projectId: 'proj_1',
+      identity: { model: { value: 'o3-mini' } },
+    } as unknown as AgentSession
+    const sessionLookup = vi.fn(async () => session)
+    const usageTrackingEnabled = vi.fn(async () => true)
+    const forwarder = new RexForwarder({
+      ...s.options,
+      api: {
+        reports: vi.fn(async () => null),
+        session: sessionLookup,
+        usageTrackingEnabled,
+      },
+      homeDir: s.dir,
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
+      cwd,
+      harness: 'codex',
+      nativeRef: 'codex:thread_1',
+      accountRef: 'codex_work',
+    })
+    await Promise.all([
+      forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } }),
+      forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } }),
+    ])
+    await forwarder.event({ type: 'closed', ref })
+    const usageOps = (await s.queued()).filter((op) => op.kind === 'usage')
+    expect(usageOps).toHaveLength(1)
+    expect(usageOps[0]).toMatchObject({
+      executionId: 'agex_example',
+      body: { observations: expect.arrayContaining([expect.any(Object)]) },
+    })
+    expect(sessionLookup).toHaveBeenCalledOnce()
+    expect(usageTrackingEnabled).toHaveBeenCalledOnce()
+  })
 })
+
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  const promise = new Promise<T>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
+}
