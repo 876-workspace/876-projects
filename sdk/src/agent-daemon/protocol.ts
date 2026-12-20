@@ -138,6 +138,8 @@ export type DelegationStartResult =
       effort?: string
       state: DaemonEntryPhase
       warnings: string[]
+      /** The Rex worker runs but Projects has not recorded its runtime binding; the daemon keeps retrying. */
+      bindingPending?: true
       /** Effective working directory (differs from requested cwd when an isolated worktree was created). */
       cwd?: string
       chose?: string

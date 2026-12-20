@@ -16,7 +16,7 @@ import {
   daemonEntryOf,
   hostEnvironmentFromProcess,
   launchRexRecipe,
-  RexUnavailableError,
+  RexLaunchError,
   type HostEnvironment,
 } from '@876/agent-runtime'
 
@@ -365,7 +365,7 @@ export function registerDelegateTools(
     'delegate.start',
     {
       description:
-        'Create a pending Execution, return its launch recipe, and start Rex workers when requested.',
+        'Create a pending Execution and return its launch recipe. With runtime rex it also starts the worker (state running); with runtime none or t3 it only prepares the recipe (state prepared) for you to run yourself.',
       inputSchema: z.object({
         task: z
           .string()
@@ -633,7 +633,8 @@ export function registerDelegateTools(
             client,
             config.organizationId
           )
-          const summary = `Started ${recipe.route.harness}/${recipe.route.model} in Rex block ${started.blockRef} on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes.`
+          const bindingPending = !started.bindingRecorded
+          const summary = `Started ${recipe.route.harness}/${recipe.route.model} in Rex block ${started.blockRef} on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes.${bindingPending ? ` Projects has not recorded the runtime binding yet (${started.bindingError}); the worker is running.` : ''}`
           return toolSuccess(
             [
               summary,
@@ -647,6 +648,7 @@ export function registerDelegateTools(
             {
               ...recipe,
               state: 'running',
+              bindingPending,
               runtimeBinding: {
                 provider: 'rex',
                 authority: 'projects',
@@ -673,17 +675,18 @@ export function registerDelegateTools(
           ]
             .filter(Boolean)
             .join('\n'),
-          { ...recipe, fleetContext }
+          { ...recipe, state: 'prepared', fleetContext }
         )
       } catch (error) {
         if (error instanceof LaunchRecipeError)
           return toolError(mapDaemonPreflightCode(error.code), error.message)
-        if (error instanceof RexUnavailableError || (error instanceof Error && /Rex (?:is )?unavailable/i.test(error.message))) {
-          const message = error.message.includes('--runtime none')
-            ? error.message
-            : `${error.message} Retry with --runtime none to run the worker without Rex.`
-          return toolError('projects/rex-unavailable', message)
-        }
+        if (error instanceof RexLaunchError)
+          return toolError(
+            `projects/${error.kind}`,
+            error.kind === 'rex-unavailable'
+              ? `${error.message} Retry with runtime none to get a recipe to run yourself.`
+              : error.message
+          )
         throw error
       }
     })

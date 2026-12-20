@@ -25,9 +25,12 @@ import { writeAccountsConfig } from './accounts.js'
 import { writeInstalls } from './test-installs.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { UsageLedger } from './usage-ledger.js'
-import { runInRex } from '../runtimes/rex-runner.js'
+import { RexLaunchError, runInRex } from '../runtimes/rex-runner.js'
 
-vi.mock('../runtimes/rex-runner.js', () => ({ runInRex: vi.fn() }))
+vi.mock('../runtimes/rex-runner.js', async (orig) => ({
+  ...(await orig<typeof import('../runtimes/rex-runner.js')>()),
+  runInRex: vi.fn(),
+}))
 
 vi.mock('./runtimes/t3.js', async (importActual) => ({
   ...(await importActual<typeof import('./runtimes/t3.js')>()),
@@ -1616,7 +1619,7 @@ if (process.env.TEST_QUOTA === '1') {
       }
     })
 
-    it('does not mark a started Rex delegation crashed when recording the binding fails', async () => {
+    it('keeps a started Rex delegation running and pending when the binding cannot be recorded', async () => {
       await writeInstalls(home, {
         profiles: {
           codex_rex: { harness: 'codex', runtime: 'rex' },
@@ -1628,21 +1631,36 @@ if (process.env.TEST_QUOTA === '1') {
         requestedAccount: 'codex_rex',
       }])
       const launch = vi.fn()
-      const engine = { launch } as unknown as Engine
+      const queueRuntimeUpdate = vi.fn(async () => undefined)
+      const engine = { launch, queueRuntimeUpdate } as unknown as Engine
       vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
-      vi.mocked(fake.api.projects.delivery.delegation.runtimeUpdate).mockRejectedValueOnce(
-        new Error('runtime update failed')
-      )
+      const update = vi.mocked(fake.api.projects.delivery.delegation.runtimeUpdate)
+      update.mockRejectedValueOnce(new Error('first failure'))
+      update.mockResolvedValueOnce({ data: null, error: { message: 'still failing' } } as never)
+      update.mockRejectedValue(new Error('runtime update failed'))
       try {
-        const start = startDelegation({
+        const result = await startDelegation({
           api: fake.api, engine, homeDir: home, env,
           usage: hermeticUsage(fake), probes: PROBES,
           executionId: 'exec_initial', cwd: work,
+          bindingRetryDelaysMs: [0, 0, 0],
         })
 
-        await expect(start).rejects.toThrow('runtime update failed')
+        expect(result).toMatchObject({
+          ok: true,
+          state: 'running',
+          bindingPending: true,
+          warnings: expect.arrayContaining([
+            expect.stringContaining('has not recorded its runtime binding'),
+          ]),
+        })
         expect(runInRex).toHaveBeenCalledOnce()
-        expect(fake.runtimeUpdates).toEqual([])
+        expect(update).toHaveBeenCalledTimes(4)
+        expect(queueRuntimeUpdate).toHaveBeenCalledWith(
+          'exec_initial',
+          'ru:exec_initial:rex-binding',
+          expect.objectContaining({ provider: 'rex', threadRef: 'block:123' })
+        )
         expect(fake.runtimeUpdates).not.toContainEqual({
           id: 'exec_initial',
           body: expect.objectContaining({ endReason: 'crashed' }),
@@ -1665,7 +1683,9 @@ if (process.env.TEST_QUOTA === '1') {
       }])
       const launch = vi.fn()
       const engine = { launch } as unknown as Engine
-      vi.mocked(runInRex).mockRejectedValue(new Error('Rex server is not running'))
+      vi.mocked(runInRex).mockRejectedValue(
+        new RexLaunchError('rex-unavailable', 'Rex is unavailable: Rex server is not running')
+      )
 
       const result = await startDelegation({
         api: fake.api, engine, homeDir: home, env,

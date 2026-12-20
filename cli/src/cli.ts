@@ -1266,59 +1266,113 @@ async function commandRecipe(
       grants: options.grants,
       capabilities: authority.capabilities,
     })
-    out.log(JSON.stringify(recipe, null, 2))
-    if (launch && recipe.runtime === 'rex') {
-      const { launchRexRecipe } = await import('./daemon/rex-recipe-launcher.js')
-      await launchRexRecipe({
-        projects: api.projects,
-        organizationId: api.organizationId,
-        homeDir: env.homeDir,
-        executionId: recipe.executionId,
-        label: recipe.label,
-        cwd: recipe.cwd,
-        command: recipe.command,
-        envFile: recipe.envFile,
-        after: recipe.after,
-      })
-    } else if (launch && recipe.runtime === 'none' && !recipe.after.length) {
-      const { readFile, unlink, open } = await import('node:fs/promises')
-      const childEnv = JSON.parse(await readFile(recipe.envFile, 'utf8'))
-      await unlink(recipe.envFile)
-      const { spawnHarnessProcess } = await import('./daemon/processes.js')
-      const log = await open(recipe.envFile + '.log', 'a', 0o600)
-      try {
-        const worker = spawnHarnessProcess(
-          recipe.command[0]!,
-          recipe.command.slice(1),
-          {
-            cwd: recipe.cwd,
-            env: childEnv,
-            stdio: ['ignore', log.fd, log.fd],
-            detached: true,
-          }
-        )
-        const exited = new Promise<number | null>((resolve) =>
-          worker.once('exit', resolve)
-        )
-        await new Promise<void>((resolve, reject) => {
-          worker.once('spawn', resolve)
-          worker.once('error', reject)
+    if (!launch) {
+      out.log(JSON.stringify({ ...recipe, state: 'prepared' }, null, 2))
+      return 0
+    }
+    const { open, readFile, unlink } = await import('node:fs/promises')
+    const refuse = async (message: string) => {
+      await unlink(recipe.envFile).catch(() => undefined)
+      return failRecipe(out, 'runtime-not-launchable', message)
+    }
+    switch (recipe.runtime) {
+      case 'rex': {
+        const { launchRexRecipe } = await import('./daemon/rex-recipe-launcher.js')
+        const started = await launchRexRecipe({
+          projects: api.projects,
+          organizationId: api.organizationId,
+          homeDir: env.homeDir,
+          executionId: recipe.executionId,
+          label: recipe.label,
+          cwd: recipe.cwd,
+          command: recipe.command,
+          envFile: recipe.envFile,
+          after: recipe.after,
         })
-        if (options.wait) return (await exited) ?? 1
-        worker.unref()
-      } finally {
-        await log.close()
+        out.log(
+          JSON.stringify(
+            {
+              ...recipe,
+              state: 'running',
+              blockRef: started.blockRef,
+              pid: started.pid,
+              machineId: started.machineId,
+              bindingPending: !started.bindingRecorded,
+            },
+            null,
+            2
+          )
+        )
+        return 0
+      }
+      case 't3':
+        return refuse('T3 recipes run in T3: open the recipe there.')
+      case 'none': {
+        if (recipe.after.length)
+          return refuse(
+            'A direct launch cannot wait on dependencies; use --runtime rex.'
+          )
+        const childEnv = JSON.parse(await readFile(recipe.envFile, 'utf8'))
+        await unlink(recipe.envFile)
+        const { spawnHarnessProcess } = await import('./daemon/processes.js')
+        const log = await open(recipe.envFile + '.log', 'a', 0o600)
+        try {
+          const worker = spawnHarnessProcess(
+            recipe.command[0]!,
+            recipe.command.slice(1),
+            {
+              cwd: recipe.cwd,
+              env: childEnv,
+              stdio: ['ignore', log.fd, log.fd],
+              detached: true,
+            }
+          )
+          const exited = new Promise<number | null>((resolve) =>
+            worker.once('exit', resolve)
+          )
+          await new Promise<void>((resolve, reject) => {
+            worker.once('spawn', resolve)
+            worker.once('error', reject)
+          })
+          out.log(
+            JSON.stringify(
+              { ...recipe, state: 'running', pid: worker.pid ?? null },
+              null,
+              2
+            )
+          )
+          if (options.wait) return (await exited) ?? 1
+          worker.unref()
+        } finally {
+          await log.close()
+        }
+        return 0
+      }
+      default: {
+        const unreachable: never = recipe.runtime
+        throw new Error(`Unhandled recipe runtime: ${String(unreachable)}`)
       }
     }
-    return 0
   } catch (error) {
-    return failDelegate(
+    const { RexLaunchError } = await import('./runtimes/rex-runner.js')
+    const { LaunchRecipeError } = await import('./daemon/launch-recipe.js')
+    if (error instanceof RexLaunchError)
+      return failRecipe(out, error.kind, error.hint)
+    if (error instanceof LaunchRecipeError)
+      return failRecipe(out, error.code, error.message)
+    return failRecipe(
       out,
-      true,
-      error instanceof Error ? error.message : String(error),
-      1
+      'recipe-failed',
+      error instanceof Error ? error.message : String(error)
     )
   }
+}
+
+/** Prints the one JSON error document on stdout; the message also goes to stderr for people reading a terminal. */
+function failRecipe(out: CliOutput, kind: string, error: string): number {
+  out.log(JSON.stringify({ ok: false, kind, error }, null, 2))
+  emitCliError(out, error)
+  return 1
 }
 
 async function commandDelegateInner(

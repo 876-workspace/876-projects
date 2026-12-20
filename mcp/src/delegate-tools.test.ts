@@ -26,7 +26,7 @@ import {
   buildLaunchRecipe,
   LaunchRecipeError,
   launchRexRecipe,
-  RexUnavailableError,
+  RexLaunchError,
 } from '@876/agent-runtime'
 
 vi.mock('@876/agent-runtime', async (importOriginal) => ({
@@ -35,7 +35,8 @@ vi.mock('@876/agent-runtime', async (importOriginal) => ({
   launchRexRecipe: vi.fn(),
 }))
 
-const recipeFixture = (executionId: string): LaunchRecipe => ({
+const recipeFixture = (executionId: string): LaunchRecipe & { expiresAt: number } => ({
+  expiresAt: 1_800_000_000,
   executionId, label: executionId, machine: 'fixture', runtime: 'rex',
   cwd: '/checkout', command: ['claude', '--dangerously-skip-permissions'],
   envFile: '/private/env.json', after: [],
@@ -59,6 +60,7 @@ describe('MCP delegate tools', () => {
       blockRef: 'block:01a2908d-0000-0000-0000-000000000001',
       pid: 123,
       machineId: 'fixture-machine',
+      bindingRecorded: true,
     })
     daemonCallMock = vi.fn()
     mockDaemon = {
@@ -161,6 +163,7 @@ describe('MCP delegate tools', () => {
       expect(result.structuredContent).toMatchObject({
         ...recipeFixture('agex_child_456'),
         state: 'running',
+        bindingPending: false,
         runtimeBinding: {
           provider: 'rex',
           authority: 'projects',
@@ -200,7 +203,7 @@ describe('MCP delegate tools', () => {
       error: null,
     } as never)
     vi.mocked(launchRexRecipe).mockRejectedValueOnce(
-      new RexUnavailableError('Rex is unavailable: Rex server is not running.')
+      new RexLaunchError('rex-unavailable', 'Rex is unavailable: Rex server is not running.')
     )
     const { registry } = buildProjectsMcpServerWithRegistry(
       {
@@ -227,10 +230,10 @@ describe('MCP delegate tools', () => {
     })
 
     expect(result.isError).toBe(true)
-    expect(result.content[0]).toMatchObject({
-      type: 'text',
-      text: expect.stringContaining('--runtime none'),
-    })
+    const text = (result.content[0] as { text: string }).text
+    expect(text).toContain('Retry with runtime none to get a recipe to run yourself')
+    expect(text).not.toContain('without Rex')
+    expect(text).not.toContain('--runtime')
   })
 
   it('sends a model with an effort and reports the recipe route (PROJ-230)', async () => {

@@ -3,6 +3,7 @@ import type { LaunchRecipe } from '@876/projects'
 import { config, createClient } from './handlers.test-fixtures.js'
 import { buildProjectsMcpServerWithRegistry } from './server.js'
 import { callOperation } from './test-support/operations.js'
+import { buildLaunchRecipe, launchRexRecipe } from '@876/agent-runtime'
 
 const recipe = {
   executionId: 'exec_fixture',
@@ -37,6 +38,7 @@ vi.mock('@876/agent-runtime', async (importOriginal) => ({
     blockRef: 'block:01a2908d-0000-0000-0000-000000000002',
     pid: 456,
     machineId: 'fixture-machine',
+    bindingRecorded: true,
   })),
 }))
 
@@ -44,6 +46,41 @@ describe('delegate.start recipe', () => {
   afterEach(() => {
     delete process.env.PROJECTS_CALLER_EXECUTION_ID
   })
+  const server = () => {
+    const { client } = createClient()
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'exec_parent'
+    vi.spyOn(client.delivery.delegations, 'create').mockResolvedValue({
+      data: {
+        executionId: recipe.executionId,
+        taskId: recipe.executionId,
+        briefId: 'brief_fixture',
+        status: 'queued',
+      },
+      error: null,
+    } as never)
+    vi.spyOn(client.delivery.briefs, 'retrieve').mockResolvedValue({
+      data: { id: 'brief_fixture', key: 'PRJ-B1', title: 'Fixture' },
+      error: null,
+    } as never)
+    vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    return buildProjectsMcpServerWithRegistry(
+      {
+        ...config,
+        principal: {
+          role: 'orchestrator',
+          grant: { executionId: 'exec_parent', runId: 'run_fixture', issueIds: [] },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      client,
+      undefined,
+      { getDaemonClient: async () => null }
+    )
+  }
   it('returns the recipe, including advice, and starts a Rex worker', async () => {
     const { client } = createClient()
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'exec_parent'
@@ -103,5 +140,33 @@ describe('delegate.start recipe', () => {
       expect.objectContaining({ briefId: 'brief_fixture', after: recipe.after })
     )
     expect(getDaemonClient).not.toHaveBeenCalled()
+  })
+  it('says prepared, and starts nothing, for a runtime other than Rex', async () => {
+    vi.mocked(buildLaunchRecipe).mockResolvedValueOnce({ ...recipe, runtime: 'none', after: [] } as never)
+    vi.mocked(launchRexRecipe).mockClear()
+    const { registry } = server()
+    const result = await callOperation(registry, 'delegate.start', {
+      brief: 'brief_fixture',
+      runtime: 'none',
+    })
+    expect(result.isError, JSON.stringify(result.content)).toBeFalsy()
+    expect(result.structuredContent).toMatchObject({ runtime: 'none', state: 'prepared' })
+    expect(result.structuredContent).not.toHaveProperty('runtimeBinding')
+    expect(launchRexRecipe).not.toHaveBeenCalled()
+  })
+
+  it('reports a pending binding for a running Rex worker', async () => {
+    vi.mocked(launchRexRecipe).mockResolvedValueOnce({
+      blockRef: 'block:01a2908d-0000-0000-0000-000000000002',
+      pid: 456,
+      machineId: 'fixture-machine',
+      bindingRecorded: false,
+      bindingError: 'Projects is down',
+    })
+    const { registry } = server()
+    const result = await callOperation(registry, 'delegate.start', { brief: 'brief_fixture' })
+    expect(result.isError, JSON.stringify(result.content)).toBeFalsy()
+    expect(result.structuredContent).toMatchObject({ state: 'running', bindingPending: true })
+    expect((result.content[0] as { text: string }).text).toContain('has not recorded the runtime binding')
   })
 })

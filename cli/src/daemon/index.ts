@@ -84,6 +84,7 @@ import {
 import { Journal } from './journal.js'
 import { acquireLock } from './lock.js'
 import { Outbox } from './outbox.js'
+import { envFileDir, sweepEnvFiles } from '../runtimes/env-files.js'
 import { createDaemonNoticesCache } from './notices.js'
 import { clampWait, startServer, RequestError } from './server.js'
 import { Costs } from './costs.js'
@@ -561,6 +562,7 @@ export async function runDaemon(
   )
   let lastApiError: string | null = null
   await outbox.load()
+  await sweepEnvFiles(envFileDir(options.homeDir))
   const rex = new RexForwarder({
     client: new RexClient(), outbox, machineId: id,
     stateFile: join(paths.dir, 'rex-forwarder.json'),

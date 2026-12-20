@@ -110,7 +110,6 @@ import { RexClient } from '../runtimes/rex-client.js'
 import { runInRex } from '../runtimes/rex-runner.js'
 import {
   recordRexBinding,
-  RexUnavailableError,
   startRexRecipe,
 } from './rex-recipe-launcher.js'
 import { scopedWorkerCommand } from './processes.js'
@@ -331,6 +330,8 @@ export type DelegationContext = {
   usage?: Omit<UsageStepDeps, 'now'>
   /** Shared in-memory observer token cache for credential revocation. */
   observerTokens?: ObserverTokens
+  /** Waits between retries when recording a Rex worker's runtime binding. */
+  bindingRetryDelaysMs?: readonly number[]
   recordRexLaunch?: (blockRef: string, executionId: string, pid: number | null) => Promise<void>
   workerMemoryMaxMb?: number
 }
@@ -1177,6 +1178,7 @@ export async function startDelegation(
             command: worker,
             env: childEnv.env,
             after: pending,
+            homeDir: options.homeDir,
           },
           client
         )
@@ -1198,26 +1200,46 @@ export async function startDelegation(
         ok: false,
         executionId,
         route: routeName,
-        error: error instanceof RexUnavailableError
-          ? error.reason
-          : error instanceof Error
-            ? error.message
-            : String(error),
+        error: error instanceof Error ? error.message : String(error),
       }, 'crashed')
     }
+    let bindingPending = false
     if (options.recordRexLaunch) {
       await options.recordRexLaunch(started.blockRef, executionId, started.pid)
     } else {
-      await recordRexBinding({
+      const binding = await recordRexBinding({
         projects,
         organizationId,
         homeDir: options.homeDir,
         executionId,
         blockRef: started.blockRef,
         pid: started.pid,
+        retryDelaysMs: options.bindingRetryDelaysMs,
       })
-      activeDelegations(engine).delete(executionId)
-      await stopRefresh()
+      if (binding.bindingRecorded) {
+        activeDelegations(engine).delete(executionId)
+        await stopRefresh()
+      } else {
+        // The worker is running. Keep the delegation active so its credentials
+        // stay valid, and have the daemon retry the binding until Projects accepts it.
+        bindingPending = true
+        warnings.push(
+          `Rex block ${started.blockRef} is running, but Projects has not recorded its runtime binding (${binding.error}). The daemon will keep retrying.`
+        )
+        try {
+          await engine.queueRuntimeUpdate(executionId, `ru:${executionId}:rex-binding`, {
+            provider: 'rex',
+            authority: 'projects',
+            runtimeStatus: 'running',
+            threadRef: started.blockRef,
+            ...(started.pid ? { pid: started.pid } : {}),
+            ...(binding.machineId ? { machineId: binding.machineId } : {}),
+            metadata: { rexRef: started.blockRef },
+          })
+        } catch {
+          /* The warning above still tells the caller the binding is pending. */
+        }
+      }
     }
     return {
       ok: true,
@@ -1226,6 +1248,7 @@ export async function startDelegation(
       ...effectiveRoute(route),
       state: 'running',
       warnings,
+      ...(bindingPending ? { bindingPending: true as const } : {}),
       ...(createdWorktree ? { cwd } : {}),
       ...(preflight.chose ? { chose: preflight.chose } : {}),
     }
