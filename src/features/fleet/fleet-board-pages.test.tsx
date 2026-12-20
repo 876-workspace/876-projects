@@ -7,7 +7,11 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ExecutionBoard, ExecutionRequest } from '@876/projects/contracts'
+import type {
+  ExecutionBoard,
+  ExecutionBoardRequest,
+  ExecutionRequest,
+} from '@876/projects/contracts'
 import { FleetPage } from './fleet-page'
 import { QueuePage } from './queue-page'
 import { UsagePage } from './usage-page'
@@ -20,7 +24,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const request = (extra: Partial<ExecutionRequest> = {}): ExecutionRequest => ({
+type BoardRequest = ExecutionRequest & ExecutionBoardRequest
+const request = (extra: Partial<BoardRequest> = {}): BoardRequest => ({
   id: 'r1',
   key: 'k1',
   state: 'running',
