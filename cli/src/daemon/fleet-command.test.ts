@@ -311,8 +311,8 @@ describe('eight76 fleet status', () => {
       object: 'usage_limit' as const, harnessKey: 'claude', accountRef: 'ref_ph', bucket: 'claude',
       windowKind: 'five_hour', windowMinutes: 300, scopeModel: null, state: 'available',
       usedPercent: 10, resetsAt: now + 3600, observedAt: now - 30, provenance: 'reported',
-      confidence: 'high', cleared: false,
-    }
+      confidence: 'high',
+    } as unknown as FleetStatus['accounts'][number]['windows'][number]
     const fleet = {
       object: 'fleet', protectedRules: [], suspendedRoutes: [],
       machines: [machine('m_hz', 'hz-main'), machine('m_ph', 'powerhouse')],
