@@ -304,6 +304,12 @@
       "import": "./dist/runtime/capabilities.js",
       "default": "./dist/runtime/capabilities.js"
     },
+    "./runtime/delegation-capabilities": {
+      "projects-source": "./src/runtime/delegation-capabilities.ts",
+      "types": "./dist/runtime/delegation-capabilities.d.ts",
+      "import": "./dist/runtime/delegation-capabilities.js",
+      "default": "./dist/runtime/delegation-capabilities.js"
+    },
     "./runtime/binding": {
       "projects-source": "./src/runtime/binding.ts",
       "types": "./dist/runtime/binding.d.ts",
