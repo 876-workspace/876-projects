@@ -373,6 +373,14 @@ export type EngineOptions = {
   tap?: EngineTapOptions
   /** Resolves an external T3 thread id by cwd for T3-hosted child processes. */
   resolveT3Thread?: (cwd: string) => Promise<string | null>
+  /** Additional live workers owned by another runtime (for example Rex). */
+  externalWorkers?: () => number
+  /** Additional live workers reported to the shared execution board. */
+  externalBoardWorkers?: () => ReadonlyArray<{
+    key: string
+    pid?: number | null
+    startTime?: string | null
+  }>
 }
 
 type Waiter = {
@@ -1947,7 +1955,7 @@ export class Engine {
   }
 
   /** Include new running entries even if they appeared during the liveness check. */
-  private runningWorkerCount(dead: ReadonlySet<Entry>): number {
+  private runningWorkerCount(dead: ReadonlySet<Entry>, external = 0): number {
     const seenExec = new Set<string>()
     const seenPid = new Set<string>()
     let count = 0
@@ -1964,7 +1972,7 @@ export class Engine {
       if (pidKey) seenPid.add(pidKey)
       count += 1
     }
-    return count
+    return count + Math.max(0, external)
   }
 
   private queuePositionOf(entryId: string): number {
@@ -2037,7 +2045,7 @@ export class Engine {
     exceptEntryId?: string
   }): LaunchAdmissionNumbers {
     const workers =
-      this.runningWorkerCount(input.dead) +
+      this.runningWorkerCount(input.dead, this.options.externalWorkers?.() ?? 0) +
       this.reservedSpawns(input.exceptEntryId ?? '').length
     const queuedEntries = this.entries().filter(
       (other) => other.phase === 'queued'
@@ -2294,13 +2302,17 @@ export class Engine {
     }
   }
 
-  private async boardCapacityAndLive() {
+  async admissionContext() {
     const [availableMb, dead, pressure] = await Promise.all([
       availableMemoryMb(this.options.readMeminfo),
       this.deadWorkerEntries(),
       memoryPressure(this.options.readPressure),
     ])
-    const live = this.entries()
+    const live: {
+      key: string
+      pid?: number | null
+      startTime?: string | null
+    }[] = this.entries()
       .filter(
         (entry) =>
           entry.managed &&
@@ -2313,6 +2325,12 @@ export class Engine {
         pid: entry.pid,
         startTime: entry.startTime,
       }))
+    const known = new Set(live.map((entry) => entry.key))
+    for (const worker of this.options.externalBoardWorkers?.() ?? []) {
+      if (known.has(worker.key)) continue
+      known.add(worker.key)
+      live.push(worker)
+    }
     return {
       capacity: {
         maxWorkers: this.maxWorkers ?? 256,
@@ -2323,14 +2341,20 @@ export class Engine {
     }
   }
 
+  private async boardCapacityAndLive() {
+    return this.admissionContext()
+  }
+
   /** Renews board leases for live workers while the queue is empty or draining. */
   private async renewBoardLeases(): Promise<void> {
     const admission = this.options.admission
     if (!admission || this.renewingBoard) return
-    const hasRunning = this.entries().some(
-      (entry) =>
-        entry.managed && entry.executionId && this.isRunningWorker(entry)
-    )
+    const hasRunning =
+      (this.options.externalWorkers?.() ?? 0) > 0 ||
+      this.entries().some(
+        (entry) =>
+          entry.managed && entry.executionId && this.isRunningWorker(entry)
+      )
     if (!hasRunning) return
     if (this.now() - this.lastBoardRenewAt < BOARD_RENEW_MS) return
     this.renewingBoard = true
@@ -2792,7 +2816,10 @@ export class Engine {
       availableMemoryMb(this.options.readMeminfo),
     ])
     return {
-      workers: this.runningWorkerCount(deadWorkers),
+      workers: this.runningWorkerCount(
+        deadWorkers,
+        this.options.externalWorkers?.() ?? 0
+      ),
       maxWorkers: this.maxWorkers ?? null,
       availableMb,
     }

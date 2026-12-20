@@ -1790,7 +1790,17 @@ export async function executionBoard(
           harnessKey: true,
           rawModelIdentifier: true,
           modelKey: true,
-          runtimeBinding: { select: { harness: true, model: true } },
+          runtimeBinding: {
+            select: {
+              provider: true,
+              harness: true,
+              model: true,
+              threadRef: true,
+              machineId: true,
+              runtimeStatus: true,
+              metadata: true,
+            },
+          },
         },
       })
     : []
@@ -1809,10 +1819,24 @@ export async function executionBoard(
             worker?.runtimeBinding?.model ??
             worker?.rawModelIdentifier ??
             worker?.modelKey
+          const runtime = worker?.runtimeBinding?.provider
+          const blockRef = worker?.runtimeBinding?.threadRef ?? undefined
+          const bindingMemory = (worker?.runtimeBinding?.metadata as
+            | { memoryMb?: unknown }
+            | null
+            | undefined)?.memoryMb
+          const memoryMb =
+            typeof bindingMemory === 'number' && Number.isFinite(bindingMemory)
+              ? Math.max(0, Math.round(bindingMemory))
+              : request.memoryMb
           return {
             ...boardRequest(request, ownerByExecution),
+            executionId: request.key,
             ...(harness ? { harness } : {}),
             ...(model ? { model } : {}),
+            ...(runtime ? { runtime } : {}),
+            ...(blockRef ? { blockRef } : {}),
+            ...(runtime === 'rex' && memoryMb !== null ? { memoryMb } : {}),
           }
         })
       const machineOrchestrators = orchestratorsByMachine.get(machine.id) ?? []

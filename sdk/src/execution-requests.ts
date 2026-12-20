@@ -239,6 +239,9 @@ export const executionBoardRequestSchema = executionRequestSchema
   .extend({
     harness: z.string().optional(),
     model: z.string().optional(),
+    runtime: z.string().optional(),
+    blockRef: z.string().optional(),
+    executionId: z.string().optional(),
     ownerUserId: z.string().nullable().optional(),
     ownerName: z.string().nullable().optional(),
   })

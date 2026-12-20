@@ -27,6 +27,38 @@ export type PostableLaunch = {
   accountRef?: string | null
 }
 
+type RuntimeContext = {
+  capacity: ClaimExecutionRequest['capacity']
+  live: readonly {
+    key: string
+    pid?: number | null
+    startTime?: string | null
+  }[]
+}
+
+export type RuntimeAdmission = {
+  key: string
+  leaseId: string | null
+  verdict: Verdict
+  active: boolean
+}
+
+export type RuntimeAdmissionTracker = {
+  claim(input: PostableLaunch): Promise<RuntimeAdmission | null>
+  acknowledge(
+    key: string,
+    leaseId: string,
+    pid: number,
+    startTime?: string
+  ): Promise<void>
+  finish(
+    key: string,
+    leaseId: string | null,
+    exitClass: ExecutionExitClass,
+    summary: string | null
+  ): Promise<void>
+}
+
 export type AdmissionRound = {
   verdict(key: string): Verdict
   /** 1-based position among waiting requests reported by the board. */
@@ -49,6 +81,7 @@ const LOG_EVERY_MS = 60_000
  */
 export class ServerAdmission {
   private readonly posted = new Set<string>()
+  private readonly leases = new Map<string, string>()
   private lastLogAt = 0
 
   constructor(
@@ -93,7 +126,7 @@ export class ServerAdmission {
     if (!access || input.launches.length === 0) return null
     try {
       for (const launch of input.launches) {
-        if (this.posted.has(launch.key)) continue
+        if (this.posted.has(launch.key) || this.leases.has(launch.key)) continue
         await access.api.post(this.deps.machineId, access.credential, {
           ...launch,
           machineId: this.deps.machineId,
@@ -112,11 +145,96 @@ export class ServerAdmission {
           keys: input.launches.map((launch) => launch.key),
         }
       )
-      return roundOf(result)
+      const round = roundOf(result)
+      if (result.claimed?.leaseId)
+        this.leases.set(result.claimed.key, result.claimed.leaseId)
+      return round
     } catch (error) {
       this.fail('claim', error)
       return null
     }
+  }
+
+  /** Posts an admission record and takes one advisory claim for a non-process runtime. */
+  async claimRuntime(
+    launch: PostableLaunch,
+    input: RuntimeContext
+  ): Promise<RuntimeAdmission | null> {
+    const round = await this.round({
+      launches: [launch],
+      capacity: input.capacity,
+      live: input.live,
+      holds: [],
+    })
+    if (!round) return null
+    const verdict = round.verdict(launch.key)
+    const leaseId = verdict.kind === 'granted' ? verdict.leaseId : null
+    if (leaseId) this.leases.set(launch.key, leaseId)
+    else this.leases.delete(launch.key)
+    return {
+      key: launch.key,
+      leaseId,
+      verdict,
+      active: leaseId !== null || this.posted.has(launch.key),
+    }
+  }
+
+  /** Adapter used by non-process runtimes. */
+  runtimeAdmission(
+    context: () => Promise<RuntimeContext>
+  ): RuntimeAdmissionTracker {
+    return {
+      claim: async (input) => {
+        try {
+          return await this.claimRuntime(input, await context())
+        } catch (error) {
+          this.fail('claim', error)
+          return null
+        }
+      },
+      acknowledge: async (key, leaseId, pid, startTime) => {
+        await this.acknowledgeRuntime(key, leaseId, {
+          pid,
+          ...(startTime ? { startTime } : {}),
+        })
+      },
+      finish: async (key, leaseId, exitClass, summary) => {
+        try {
+          await this.finishRuntime(key, leaseId, exitClass, summary)
+        } catch (error) {
+          this.fail('finish', error)
+        }
+      },
+    }
+  }
+
+  /** Marks a non-process worker as running once its process identity is known. */
+  async acknowledgeRuntime(
+    key: string,
+    leaseId: string | null,
+    process: { pid: number; startTime?: string }
+  ): Promise<boolean | null> {
+    const resolved = leaseId ?? this.leases.get(key) ?? null
+    if (!resolved) return null
+    const result = await this.acknowledge(key, resolved, 'running', {
+      pid: process.pid,
+      ...(process.startTime ? { startTime: process.startTime } : {}),
+    })
+    if (result === false) this.leases.delete(key)
+    return result
+  }
+
+  /** Finishes a non-process launch from the runtime's terminal update. */
+  async finishRuntime(
+    key: string,
+    leaseId: string | null,
+    exitClass: ExecutionExitClass,
+    summary: string | null
+  ): Promise<void> {
+    const resolved = leaseId ?? this.leases.get(key) ?? null
+    this.leases.delete(key)
+    if (this.posted.has(key) || resolved)
+      await this.finish(key, resolved, exitClass, summary)
   }
 
   /**
@@ -152,7 +270,7 @@ export class ServerAdmission {
     key: string,
     leaseId: string,
     phase: 'starting' | 'running',
-    process?: { pid: number; startTime: string }
+    process?: { pid: number; startTime?: string }
   ): Promise<boolean | null> {
     const access = await this.access()
     if (!access) return null
@@ -165,7 +283,10 @@ export class ServerAdmission {
           leaseId,
           phase,
           ...(process
-            ? { pid: process.pid, startTime: process.startTime }
+            ? {
+                pid: process.pid,
+                ...(process.startTime ? { startTime: process.startTime } : {}),
+              }
             : {}),
         }
       )

@@ -38,6 +38,10 @@ export function MachineWorkers({
             </FleetBadge>
             <p className="text-fg-muted w-full text-xs break-words">
               Orchestrator {request.orchestratorId}
+              {request.harness ? ` · ${request.harness}` : ''}
+              {request.model ? ` ${request.model}` : ''}
+              {request.runtime ? ` · ${request.runtime}` : ''}
+              {request.blockRef ? ` · ${request.blockRef}` : ''}
               {request.memoryMb ? ` · ${formatMb(request.memoryMb)}` : ''}
               {` · ${formatAge(request.ageSeconds)}`}
             </p>

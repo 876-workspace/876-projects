@@ -1600,7 +1600,19 @@ if (process.env.TEST_QUOTA === '1') {
         )
         expect(recordRexLaunch).toHaveBeenCalledWith(
           'block:123', 'exec_initial', 123,
-          maxRuntimeMs === undefined ? undefined : 1_800_000_000_000 + maxRuntimeMs
+          maxRuntimeMs === undefined ? undefined : 1_800_000_000_000 + maxRuntimeMs,
+          {
+            key: 'exec_initial',
+            runId: 'run_test',
+            parentExecutionId: 'exec_parent',
+            briefId: 'brf_42',
+            memoryMb: 1500,
+            after: [],
+            join: false,
+            accountRef: 'codex_rex',
+            harness: 'codex',
+            model: 'gpt-5.1',
+          }
         )
       } finally {
         await settleRexDelegation(engine, 'exec_initial')

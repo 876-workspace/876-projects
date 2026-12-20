@@ -3,6 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Outbox, type QueuedOp } from '../daemon/outbox.js'
+import type {
+  RuntimeAdmission,
+  RuntimeAdmissionTracker,
+} from '../daemon/admission-board.js'
 import { RexForwarder } from './rex-forwarder.js'
 import { learnRexQuotaFailure } from '../daemon/usage-failure.js'
 
@@ -74,6 +78,7 @@ async function setup(label = 'agex_example') {
     stateFile: join(dir, 'state.json'),
     log: vi.fn(),
     onTerminal: vi.fn(async (_executionId: string) => {}),
+    admission: undefined as RuntimeAdmissionTracker | undefined,
     retryMs: 10,
   }
   const forwarder = new RexForwarder(options)
@@ -98,6 +103,47 @@ async function setup(label = 'agex_example') {
       processInfo = value
     },
   }
+}
+
+const launchMetadata = {
+  key: 'agex_example',
+  runId: 'run_1',
+  parentExecutionId: 'agex_parent',
+  briefId: 'brief_1',
+  memoryMb: 1500,
+  after: [],
+  join: false,
+  accountRef: 'codex_rex',
+  harness: 'codex',
+  model: 'gpt-6.2-sol',
+}
+
+function admissionTracker() {
+  const claim = vi.fn(
+    async (input: Parameters<RuntimeAdmissionTracker['claim']>[0]): Promise<RuntimeAdmission | null> => ({
+      key: input.key,
+      leaseId: 'lease_1',
+      verdict: { kind: 'granted', leaseId: 'lease_1' },
+      active: true,
+    })
+  )
+  const acknowledge = vi.fn(
+    async (
+      _key: string,
+      _leaseId: string,
+      _pid: number,
+      _startTime?: string
+    ) => {}
+  )
+  const finish = vi.fn(
+    async (
+      _key: string,
+      _leaseId: string | null,
+      _exitClass: Parameters<RuntimeAdmissionTracker['finish']>[2],
+      _summary: string | null
+    ) => {}
+  )
+  return { claim, acknowledge, finish } satisfies RuntimeAdmissionTracker
 }
 
 async function connect(forwarder: RexForwarder) {
@@ -149,6 +195,133 @@ describe('Rex forwarder', () => {
     expect(sweep).not.toHaveBeenCalled()
     expect((await s.queued()).at(-1)!.body).not.toHaveProperty(
       'metadata.leftoverProcesses'
+    )
+  })
+
+  it('takes an advisory admission slot on launch and releases it on terminal', async () => {
+    const s = await setup()
+    const admission = admissionTracker()
+    s.options.admission = admission
+
+    await s.forwarder.recordLaunch(
+      ref,
+      'agex_example',
+      123,
+      undefined,
+      launchMetadata
+    )
+    await s.outbox.flush()
+    expect(admission.claim).toHaveBeenCalledWith({
+      key: 'agex_example',
+      runId: 'run_1',
+      parentExecutionId: 'agex_parent',
+      briefId: 'brief_1',
+      memoryMb: 1500,
+      after: [],
+      join: false,
+      accountRef: 'codex_rex',
+    })
+    expect(admission.acknowledge).toHaveBeenCalledWith(
+      'agex_example',
+      'lease_1',
+      123
+    )
+    expect(s.sent[0]!.body).toMatchObject({
+      provider: 'rex',
+      runtimeStatus: 'running',
+      harness: 'codex',
+      model: 'gpt-6.2-sol',
+      metadata: { memoryMb: 1500 },
+    })
+    expect(s.forwarder.runningCount()).toBe(1)
+
+    await s.forwarder.event({
+      type: 'exit',
+      ref,
+      exit: { exit_code: 0 },
+    })
+    await s.outbox.flush()
+    expect(admission.finish).toHaveBeenCalledWith(
+      'agex_example',
+      'lease_1',
+      'completed',
+      expect.any(String)
+    )
+    expect(s.forwarder.runningCount()).toBe(0)
+  })
+
+  it('never blocks launch when admission is refused or throws', async () => {
+    const s = await setup()
+    const admission = admissionTracker()
+    admission.claim.mockResolvedValueOnce({
+      key: 'agex_example',
+      leaseId: null,
+      verdict: {
+        kind: 'wait',
+        code: 'MACHINE_AT_CAPACITY',
+        detail: 'no slot',
+      },
+      active: true,
+    })
+    admission.finish.mockRejectedValueOnce(new Error('board down'))
+    s.options.admission = admission
+    await s.forwarder.recordLaunch(
+      ref,
+      'agex_example',
+      123,
+      undefined,
+      launchMetadata
+    )
+    await s.outbox.flush()
+    expect(s.forwarder.runningCount()).toBe(1)
+    expect(s.sent[0]!.body).toMatchObject({ runtimeStatus: 'running' })
+
+    await s.forwarder.event({
+      type: 'exit',
+      ref,
+      exit: { exit_code: 1 },
+    })
+    expect(s.forwarder.runningCount()).toBe(0)
+  })
+
+  it('still launches when the admission tracker itself rejects', async () => {
+    const s = await setup()
+    const admission = admissionTracker()
+    admission.claim.mockRejectedValueOnce(new Error('board unavailable'))
+    s.options.admission = admission
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123)
+    await s.outbox.flush()
+    expect(s.sent[0]!.body).toMatchObject({ runtimeStatus: 'running' })
+    expect(s.forwarder.runningCount()).toBe(1)
+    await s.forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+  })
+
+  it('records admission when the forwarder observed the block before recordLaunch', async () => {
+    const s = await setup()
+    const admission = admissionTracker()
+    s.options.admission = admission
+    await s.forwarder.reconcile(false)
+    expect(admission.claim).not.toHaveBeenCalled()
+
+    await s.forwarder.recordLaunch(
+      ref,
+      'agex_example',
+      123,
+      undefined,
+      launchMetadata
+    )
+    expect(admission.claim).toHaveBeenCalledTimes(1)
+    expect(admission.acknowledge).toHaveBeenCalledWith(
+      'agex_example',
+      'lease_1',
+      123
+    )
+    await s.forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(admission.finish).toHaveBeenCalledWith(
+      'agex_example',
+      'lease_1',
+      'completed',
+      expect.any(String)
     )
   })
 
