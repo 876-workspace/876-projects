@@ -1,7 +1,7 @@
 # Advisory-only launch checks
 
 Issue: PROJ-1027
-Worker: claude3 Sonnet high, powerhouse
+Worker: claude3 Sonnet medium, powerhouse
 Branch: `fix/advisory-launch-checks`, from `fix/rex-launch-hardening` (PR #478, stacked on #477). Do not commit, push or rewrite history. Report to `/root/c3-advisory-report.md`.
 Decisions: D12 (crash floor, now superseded), D17 (resource and usage readings never refuse a launch), D18 (decision-support failures never block delegation), D06 (OS memory limits per worker stay).
 
