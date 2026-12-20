@@ -386,7 +386,6 @@ export function toPresenceCard(
     terminal,
     phase,
     stage: terminal ? null : session.stage,
-    runSteps: session.runSteps,
     stageHistory: session.stageHistory,
     milestones: session.milestones,
     attempts: session.attempts,

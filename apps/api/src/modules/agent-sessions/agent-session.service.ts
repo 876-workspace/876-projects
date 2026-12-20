@@ -2700,6 +2700,17 @@ function scheduleReconcile(tenantId: string) {
 }
 
 /**
+ * The live list leaves Run steps out: they belong to the Run page, and on a
+ * list of many sessions they made the response large without telling progress.
+ */
+export function withoutRunSteps(sessions: AgentSession[]): AgentSession[] {
+  return sessions.map(({ runSteps: _runSteps, children, ...session }) => ({
+    ...session,
+    ...(children ? { children: withoutRunSteps(children) } : {}),
+  }))
+}
+
+/**
  * Lists the agent session tree. `readableProjectIds`, when set, limits it to
  * the caller's readable Projects before the limit is applied.
  */
@@ -2751,10 +2762,10 @@ export async function list(
         }
       }
       collectChildren(scopedRoots)
-      return { sessions: children.slice(0, limit) }
+      return { sessions: withoutRunSteps(children.slice(0, limit)) }
     }
     return {
-      sessions: scopedRoots.filter(matches).slice(0, limit),
+      sessions: withoutRunSteps(scopedRoots.filter(matches).slice(0, limit)),
     }
   })
   void pruneUsageHistoryIfDue(now())

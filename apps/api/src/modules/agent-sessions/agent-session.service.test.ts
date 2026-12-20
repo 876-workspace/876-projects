@@ -3649,3 +3649,19 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
     }
   })
 })
+
+describe('withoutRunSteps', () => {
+  it('drops Run steps from every session in the live list, children included', () => {
+    const tree = [
+      {
+        id: 'root',
+        runSteps: [{ id: 'step' }],
+        children: [{ id: 'worker', runSteps: [{ id: 'step' }], children: [] }],
+      },
+    ] as unknown as Parameters<typeof service.withoutRunSteps>[0]
+    const listed = service.withoutRunSteps(tree)
+    expect(listed[0]).not.toHaveProperty('runSteps')
+    expect(listed[0]?.children?.[0]).not.toHaveProperty('runSteps')
+    expect(listed[0]?.children?.[0]?.id).toBe('worker')
+  })
+})
