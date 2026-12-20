@@ -26,6 +26,10 @@ State: parked as Goals and Issues. Each phase gets a full Brief before its first
 
 ## Goal: Delegation decision support for orchestrators
 
+On hold (owner, 2026-12-20): approved only after Goal "Accurate usage readings for every account" is done. PROJ-1029 to PROJ-1032 wait for its accuracy check (PROJ-1048). PROJ-1028 moved to that Goal. PROJ-1026 and PROJ-1027 go ahead: they gate the launcher removal and stop estimates refusing work.
+
+Accuracy Goal Issues: PROJ-1044 Claude reader failing while the account runs workers; PROJ-1045 failed and old readings shown as a current percent; PROJ-1046 Codex listed twice; PROJ-1047 opencode installs unlinked; PROJ-1048 accuracy check against each provider; PROJ-1049 installed eight76 rebuilt with the gateway reader; PROJ-1028 usage evidence without verdicts.
+
 | Issue | Proposal | Starts after |
 | --- | --- | --- |
 | Delegation parity audit before the launcher is removed | 5.9 | now; blocks PROJ-1003 |
