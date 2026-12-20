@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AgentRouteHealth } from '@876/projects/route-health'
+import { gatewayUsageCard } from '@876/projects/contracts'
 import type { UsageRead } from './usage-collector.js'
 import { bucketStatus, normalizeLedgerRow, UsageLedger } from './usage-ledger.js'
 import type { InstallRoute } from './launch-target.js'
@@ -433,6 +434,75 @@ describe('usage snapshots', () => {
       const pass = snapshot.accounts[0]!.windows.find((entry) => entry.rawId === 'vercel-gateway:pass')!
       expect(pass.state).toBe('available')
       expect(formatUsageSnapshot(snapshot)).toContain('vercel-gateway/five_hour: needs verification')
+    })
+
+    const cardOf = (account: { windows: unknown; account: string }, now: number) =>
+      gatewayUsageCard({ windows: account.windows, label: account.account, displayName: null } as Parameters<typeof gatewayUsageCard>[0], now)
+    const only = { gw1: gatewayRoutes.gw1! }
+
+    it('clears the window and pass rows when a good read stops reporting a pass', async () => {
+      await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(credits('0.5'), { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1000, record: true,
+      })
+      const noPass = vi.fn(async () => new Response(JSON.stringify({ balance: '2', total_used: '0.5', token_pass: null }), { status: 200 }))
+      const { snapshot, readings } = await collectUsageSnapshot(gatewayDeps(noPass as typeof fetch), {
+        routes: only, readerState: state, now: () => 1400, record: true,
+      })
+      expect(readings.filter((reading) => reading.cleared).map((reading) => reading.rawId).sort())
+        .toEqual(['vercel-gateway:pass', 'vercel-gateway:window'])
+      expect(snapshot.accounts[0]!.windows.map((window) => window.rawId).sort())
+        .toEqual(['vercel-gateway:balance', 'vercel-gateway:total'])
+      expect(cardOf(snapshot.accounts[0]!, 1400)).toMatchObject({ label: 'AI Gateway credits' })
+      // The clear survives in the ledger, so a replay of the old rows does not bring the pass back.
+      const stored = await deps.ledger.cached()
+      expect(stored.filter((row) => row.rawId === 'vercel-gateway:pass').every((row) => row.cleared)).toBe(true)
+    })
+
+    it('clears every row when a good read reports nothing at all', async () => {
+      await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(credits('0.5'), { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1000, record: true,
+      })
+      const empty = vi.fn(async () => new Response('{}', { status: 200 }))
+      const { snapshot, readings } = await collectUsageSnapshot(gatewayDeps(empty as typeof fetch), {
+        routes: only, readerState: state, now: () => 1400, record: true,
+      })
+      expect(readings).toHaveLength(4)
+      expect(readings.every((reading) => reading.cleared)).toBe(true)
+      expect(snapshot.accounts[0]?.windows ?? []).toEqual([])
+    })
+
+    it('keeps only the new window row when its span changes from 5 to 24 hours', async () => {
+      await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(credits('0.5'), { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1000, record: true,
+      })
+      const daily = JSON.stringify({
+        total_used: '0.5',
+        token_pass: {
+          granted: '5', remaining: '4.5', resets_at: '1970-02-01T00:00:00.000Z',
+          window: { limit: '1', used: '0.5', started_at: '1970-01-01T00:00:00.000Z', resets_at: '1970-01-02T00:00:00.000Z' },
+        },
+      })
+      const { snapshot } = await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(daily, { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1400, record: true,
+      })
+      const windows = snapshot.accounts[0]!.windows.filter((window) => window.rawId === 'vercel-gateway:window')
+      expect(windows.map((window) => window.windowMinutes)).toEqual([1440])
+      const card = cardOf(snapshot.accounts[0]!, 1400)!
+      expect(card.rows.filter((row) => row.kind === 'window')).toHaveLength(1)
+      expect(card.rows.find((row) => row.kind === 'window')!.title).toBe('24-hour usage')
+    })
+
+    it('clears nothing when a later read answers HTTP 500', async () => {
+      await collectUsageSnapshot(gatewayDeps(vi.fn(async () => new Response(credits('0.5'), { status: 200 })) as typeof fetch), {
+        routes: only, readerState: state, now: () => 1000, record: true,
+      })
+      const down = vi.fn(async () => new Response('server error', { status: 500 }))
+      const { snapshot, readings } = await collectUsageSnapshot(gatewayDeps(down as typeof fetch), {
+        routes: only, readerState: state, now: () => 1400, record: true,
+      })
+      expect(readings.some((reading) => reading.cleared)).toBe(false)
+      expect(snapshot.accounts[0]!.windows).toHaveLength(4)
+      for (const window of snapshot.accounts[0]!.windows) expect(window).toMatchObject({ status: 'unreadable', observedAt: 1000 })
     })
 
     it('keeps the last successful gateway rows with their age when a read fails', async () => {

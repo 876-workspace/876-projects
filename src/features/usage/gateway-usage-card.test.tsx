@@ -75,9 +75,34 @@ it('says a passed reset needs verification rather than showing a refill', () => 
   render(<GatewayUsageCard card={cardOf(live, sec('2026-12-20T00:10:00Z'))} now={sec('2026-12-20T00:10:00Z')} timeZone="UTC" />)
   expect(screen.getByTestId('gateway-usage-state').textContent).toBe('Needs verification')
   const [window] = screen.getAllByTestId('gateway-usage-row')
-  expect(window!.textContent).toContain('Reset has passed; reading again')
+  expect(window!.textContent).toContain('Reset passed')
   expect(window!.textContent).not.toContain('% used')
   expect(within(window!).queryByRole('meter')).toBeNull()
+})
+
+it('shows a passed-reset row as an unknown current allowance with the previous window beside it', () => {
+  const now = sec('2026-12-20T00:10:00Z')
+  const aged = live.map((row) => ({ ...row, limit: row.windowKind === 'five_hour' ? 1 : row.limit, used: row.windowKind === 'five_hour' ? 1 : row.used, observedAt: now - 300 }))
+  const monthly = { ...aged[1]!, resetsAt: now - 60, used: 5 }
+  render(<GatewayUsageCard card={cardOf([aged[0]!, monthly], now)} now={now} timeZone="UTC" />)
+  const text = screen.getAllByTestId('gateway-usage-row').map((row) => row.textContent ?? '')
+  expect(text[0]).toContain('Current allowance unknown')
+  expect(text[0]).toContain('Previous window: $1.00 of $1.00 used')
+  expect(text[0]).toContain('Reset passed · waiting for a new reading · synced 5 min ago')
+  expect(text[1]).toContain('Previous month: $5.00 of $5.00 used')
+  expect(text[1]).toContain('Current allowance unknown')
+  expect(document.body.textContent).not.toContain('reading again')
+  expect(document.body.textContent).not.toContain('left')
+})
+
+it('shows a window with a limit and no used amount as not reported, needing verification', () => {
+  const partial = { ...base, used: null, usedPercent: null }
+  render(<GatewayUsageCard card={cardOf([partial])} now={NOW} timeZone="UTC" />)
+  expect(screen.getByTestId('gateway-usage-state').textContent).toBe('Needs verification')
+  const [row] = screen.getAllByTestId('gateway-usage-row')
+  expect(row!.textContent).toContain('Usage not reported')
+  expect(row!.textContent).not.toContain('% used')
+  expect(within(row!).queryByRole('meter')).toBeNull()
 })
 
 it('shows a stale reading with when it last synced', () => {

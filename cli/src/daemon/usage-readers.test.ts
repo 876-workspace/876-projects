@@ -21,6 +21,7 @@ import {
   readCodexRollout,
   readOpenRouterUsage,
   readVercelGatewayUsage,
+  readVercelGatewayUsageWithLabel,
 } from './usage-readers.js'
 import * as sessionArtifacts from './session-artifacts.js'
 
@@ -839,5 +840,34 @@ describe('usage-readers', () => {
       await readVercelGatewayUsage({ ...input, env: { SYNTH_KEY: 'synthetic' } })
     ).toEqual([])
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+  describe('readVercelGatewayUsageWithLabel ok', () => {
+    const input = { machineId: 'm_1', accountRef: 'vercel-ref-1', apiKeyEnv: 'SYNTH_KEY', observedAt: 1000 }
+    const answer = (response: () => Response | Promise<Response>, env: Record<string, string> = { SYNTH_KEY: 'synthetic' }) =>
+      readVercelGatewayUsageWithLabel({ ...input, env, fetch: vi.fn(async () => response()) as typeof fetch })
+
+    it('is true for a parsed response, even one with no rows', async () => {
+      expect(await answer(() => new Response(LIVE_CREDITS, { status: 200 }))).toMatchObject({ ok: true })
+      expect(await answer(() => new Response('{}', { status: 200 }))).toMatchObject({ ok: true, rows: [], passLabel: 'AI Gateway credits' })
+    })
+
+    it('is false for a missing key, a network error, a non-ok status and a body that is not JSON', async () => {
+      expect(await answer(() => new Response(LIVE_CREDITS), {})).toMatchObject({ ok: false, rows: [] })
+      expect(await answer(() => { throw new Error('offline') })).toMatchObject({ ok: false, rows: [] })
+      for (const status of [401, 429, 500])
+        expect(await answer(() => new Response(LIVE_CREDITS, { status }))).toMatchObject({ ok: false, rows: [] })
+      expect(await answer(() => new Response('<html>', { status: 200 }))).toMatchObject({ ok: false, rows: [] })
+    })
+  })
+
+  it('readVercelGatewayUsage leaves a window or pass with a limit and no used amount without a percent', async () => {
+    const rows = await gatewayRead({
+      token_pass: {
+        granted: '5',
+        window: { limit: '1', started_at: '2026-12-19T19:00:00Z', resets_at: '2026-12-20T00:00:00Z' },
+      },
+    })
+    expect(windowRow(rows)).toMatchObject({ used: null, limit: 1, usedPercent: null })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:pass')).toMatchObject({ used: null, limit: 5, usedPercent: null })
   })
 })

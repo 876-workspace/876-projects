@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  decimalDifference,
   formatLimitQuantity,
   formatUsdAmount,
   gatewayUsageCard,
@@ -195,5 +196,65 @@ describe('USD formatting', () => {
   it('describes the balance and total rows', () => {
     expect(formatLimitQuantity({ unit: 'usd', windowKind: 'balance', used: null, limit: 0, usedPercent: null, resetsAt: null })).toBe('$0.0000 credit balance')
     expect(formatLimitQuantity({ unit: 'usd', windowKind: 'total_used', used: 0.0548203608, limit: null, usedPercent: null, resetsAt: null })).toBe('$0.0548 reported')
+  })
+})
+
+describe('exact remaining amount', () => {
+  it('subtracts decimals without float noise', () => {
+    expect(5 - 4.99996).not.toBe(0.00004)
+    expect(decimalDifference(5, 4.99996)).toBe(0.00004)
+    expect(decimalDifference(1, 0.0548203608)).toBe(0.9451796392)
+    expect(decimalDifference(0.3, 0.1)).toBe(0.2)
+    expect(decimalDifference(1, 1e-7)).toBe(0.9999999)
+    expect(decimalDifference(1, 2.5)).toBe(-1.5)
+    expect(decimalDifference(Number.NaN, 1)).toBeNull()
+  })
+
+  it('shows the pass remaining exactly and keeps a tiny usage non-zero', () => {
+    const pass = reading({ rawId: 'vercel-gateway:pass', bucket: 'vercel-gateway:pass', windowKind: 'monthly', windowMinutes: null, limit: 5, used: 4.99996, usedPercent: 99.9992 })
+    const row = gatewayUsageCard(account([pass]), NOW)!.rows[0]!
+    expect(row.remaining).toBe(0.00004)
+    expect(formatLimitQuantity(pass)).toContain('$0.0000 of $5.00 pass left')
+
+    const tiny = reading({ limit: 5, used: 0.000001, usedPercent: 0.00002 })
+    const small = gatewayUsageCard(account([tiny]), NOW)!.rows[0]!
+    expect(small.used).toBe(0.000001)
+    expect(small.usedPercent).toBeGreaterThan(0)
+    expect(small.remaining).toBe(4.999999)
+  })
+})
+
+describe('partial allowance readings', () => {
+  const partial = (overrides: Partial<UsageLimitReading>) =>
+    gatewayUsageCard(account([reading({ used: null, limit: 1, usedPercent: null, ...overrides })]), NOW)!
+
+  it('marks a window with a limit and no used amount unknown and the card needs verification', () => {
+    const card = partial({})
+    expect(card.rows[0]).toMatchObject({ unknown: true, usedPercent: null, remaining: null })
+    expect(card.state).toBe('needs-verification')
+  })
+
+  it('marks a used amount without a limit unknown too, and a full reading not', () => {
+    expect(partial({ used: 0.5, limit: null }).rows[0]!.unknown).toBe(true)
+    const full = gatewayUsageCard(account([reading({})]), NOW)!
+    expect(full.rows[0]!.unknown).toBe(false)
+    expect(full.state).toBe('available')
+  })
+
+  it('keeps a spent allowance exhausted rather than unknown', () => {
+    const card = partial({ state: 'exhausted', limit: null, used: null })
+    expect(card.rows[0]!.unknown).toBe(false)
+    expect(card.state).toBe('exhausted')
+  })
+})
+
+describe('superseded readings', () => {
+  it('keeps only the newest non-cleared reading of each kind', () => {
+    const old = reading({ windowKind: 'five_hour', windowMinutes: 300, state: 'exhausted', used: 1, observedAt: NOW - 600 })
+    const current = reading({ windowKind: 'daily', windowMinutes: 1440, observedAt: NOW - 60 })
+    const card = gatewayUsageCard(account([old, current]), NOW)!
+    expect(card.rows).toHaveLength(1)
+    expect(card.rows[0]).toMatchObject({ title: '24-hour usage', exhausted: false })
+    expect(card.state).toBe('available')
   })
 })

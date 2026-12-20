@@ -25,7 +25,14 @@ export function formatGatewayPercent(percent: number): string {
   return `${percent.toFixed(1)}%`
 }
 
-function rowNumbers(row: GatewayUsageRow): string {
+/** True when the row's reset has passed, so its figures belong to a window that is over. */
+function resetPassed(row: GatewayUsageRow, now: number): boolean {
+  return row.resetsAt !== null && row.resetsAt <= now
+}
+
+function rowNumbers(row: GatewayUsageRow, now: number): string {
+  if (resetPassed(row, now)) return 'Current allowance unknown'
+  if (row.unknown) return 'Usage not reported'
   if (row.kind === 'balance')
     return row.remaining === null ? 'No balance reported' : `${formatUsdAmount(row.remaining)} available`
   if (row.kind === 'total')
@@ -35,14 +42,21 @@ function rowNumbers(row: GatewayUsageRow): string {
   return `${formatUsdAmount(row.remaining ?? 0)} left · ${formatUsdAmount(row.used)} of ${formatUsdAmount(row.limit)} used`
 }
 
+/** What the window that ended had used, for a row whose reset has passed. */
+function previousWindow(row: GatewayUsageRow, now: number): string | null {
+  if (!resetPassed(row, now) || row.used === null || row.limit === null) return null
+  const label = row.kind === 'monthly' ? 'Previous month' : 'Previous window'
+  return `${label}: ${formatUsdAmount(row.used)} of ${formatUsdAmount(row.limit)} used`
+}
+
 function rowTiming(
   row: GatewayUsageRow,
   now: number,
   timeZone: string | undefined
 ): string {
   const parts: string[] = []
-  if (row.status === 'needs-verification')
-    parts.push('Reset has passed; reading again')
+  if (resetPassed(row, now))
+    parts.push('Reset passed · waiting for a new reading')
   else if (row.resetsAt !== null)
     parts.push(
       `${row.exhausted ? 'Opens' : 'Resets'} ${formatWhen(row.resetsAt, now, timeZone)}`
@@ -63,7 +77,8 @@ function GatewayRow({
   now: number
   timeZone: string | undefined
 }) {
-  const percent = row.status === 'needs-verification' ? null : row.usedPercent
+  const percent = resetPassed(row, now) || row.unknown ? null : row.usedPercent
+  const previous = previousWindow(row, now)
   return (
     <li
       data-testid="gateway-usage-row"
@@ -90,8 +105,11 @@ function GatewayRow({
         </div>
       ) : null}
       <p className="text-fg-muted text-caption pt-1 tabular-nums">
-        {rowNumbers(row)}
+        {rowNumbers(row, now)}
       </p>
+      {previous ? (
+        <p className="text-fg-muted text-caption tabular-nums">{previous}</p>
+      ) : null}
       <p className="text-fg-muted text-caption tabular-nums">
         {rowTiming(row, now, timeZone)}
       </p>

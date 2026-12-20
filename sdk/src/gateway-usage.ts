@@ -1,5 +1,9 @@
 import type { FleetAccount } from './machines.js'
-import { usageWindowStatus, type UsageLimitReading } from './usage-ledger.js'
+import {
+  decimalDifference,
+  usageWindowStatus,
+  type UsageLimitReading,
+} from './usage-ledger.js'
 
 /** The ledger's `rawId` for each reading the Vercel AI Gateway reader writes. */
 const GATEWAY_RAW_IDS = {
@@ -33,6 +37,11 @@ export type GatewayUsageRow = {
   observedAt: number
   status: GatewayUsageRowStatus
   exhausted: boolean
+  /**
+   * An allowance row (window or monthly) the gateway gave a limit without what
+   * was used, or the reverse. Its percent and what is left are not known.
+   */
+  unknown: boolean
 }
 
 export type GatewayUsageState =
@@ -105,7 +114,7 @@ function rowOf(
         : kind === 'total'
           ? null
           : used !== null && limit !== null
-            ? Math.max(0, limit - used)
+            ? Math.max(0, decimalDifference(limit, used) ?? 0)
             : null,
     used,
     limit: kind === 'balance' ? null : limit,
@@ -113,6 +122,10 @@ function rowOf(
     observedAt: reading.observedAt,
     status: expired ? 'needs-verification' : status,
     exhausted: !expired && reading.state === 'exhausted',
+    unknown:
+      (kind === 'window' || kind === 'monthly') &&
+      reading.state !== 'exhausted' &&
+      (used === null || limit === null),
   }
 }
 
@@ -125,12 +138,16 @@ export function gatewayUsageCard(
   account: Pick<FleetAccount, 'windows' | 'label' | 'displayName'>,
   now: number
 ): GatewayUsageCard | null {
-  const rows = account.windows
-    .filter((reading) => !reading.cleared)
-    .flatMap((reading) => {
-      const kind = kindOf(reading)
-      return kind ? [rowOf(kind, reading, now)] : []
-    })
+  // One row per kind: the newest reading, so a superseded window never shows beside the current one.
+  const newest = new Map<GatewayUsageRowKind, UsageLimitReading>()
+  for (const reading of account.windows) {
+    if (reading.cleared) continue
+    const kind = kindOf(reading)
+    if (!kind) continue
+    const held = newest.get(kind)
+    if (!held || reading.observedAt > held.observedAt) newest.set(kind, reading)
+  }
+  const rows = [...newest].map(([kind, reading]) => rowOf(kind, reading, now))
     .sort((a, b) => ROW_ORDER.indexOf(a.kind) - ROW_ORDER.indexOf(b.kind))
   if (rows.length === 0) return null
   const allowances = rows.filter(
@@ -138,7 +155,8 @@ export function gatewayUsageCard(
   )
   const state: GatewayUsageState = allowances.some((row) => row.exhausted)
     ? 'exhausted'
-    : rows.some((row) => row.status === 'needs-verification')
+    : rows.some((row) => row.status === 'needs-verification') ||
+        allowances.some((row) => row.unknown)
       ? 'needs-verification'
       : rows.some((row) => row.status === 'unreadable')
         ? 'unreadable'

@@ -584,6 +584,12 @@ export type VercelGatewayPassLabel = 'Token Pass' | 'AI Gateway credits'
 export type VercelGatewayUsageResult = {
   rows: LimitInput[]
   passLabel: VercelGatewayPassLabel
+  /**
+   * True only when the HTTP response was ok and its body parsed. Then `rows`
+   * is everything the gateway reports, even when empty; otherwise nothing was
+   * learned and no earlier reading may be cleared.
+   */
+  ok: boolean
 }
 
 /**
@@ -696,7 +702,7 @@ async function readVercelGatewayUsageResult(input: {
   baseUrl?: string
   signal?: AbortSignal
 }): Promise<VercelGatewayUsageResult> {
-  const none: VercelGatewayUsageResult = { rows: [], passLabel: 'AI Gateway credits' }
+  const none: VercelGatewayUsageResult = { rows: [], passLabel: 'AI Gateway credits', ok: false }
   const apiKey = (input.env ?? process.env)[input.apiKeyEnv]?.trim()
   if (!apiKey) return none
   const fetcher = input.fetch ?? globalThis.fetch
@@ -817,7 +823,7 @@ async function readVercelGatewayUsageResult(input: {
       state: 'available',
     })
   }
-  return { rows: limits, passLabel: tokenPass ? 'Token Pass' : 'AI Gateway credits' }
+  return { rows: limits, passLabel: tokenPass ? 'Token Pass' : 'AI Gateway credits', ok: true }
 }
 
 export async function readVercelGatewayUsage(input: {

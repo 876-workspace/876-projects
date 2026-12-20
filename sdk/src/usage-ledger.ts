@@ -204,6 +204,36 @@ export function formatUsdAmount(value: number): string {
   return `$${value.toFixed(Math.abs(value) < 1 ? 4 : 2)}`
 }
 
+const MAX_DECIMAL_PLACES = 12
+
+/** A number as a plain decimal string: its shortest form, or 12 places when that form is an exponent or longer. */
+function plainDecimal(value: number): string {
+  const shortest = String(value)
+  if (!shortest.includes('e') && (shortest.split('.')[1]?.length ?? 0) <= MAX_DECIMAL_PLACES)
+    return shortest
+  return value.toFixed(MAX_DECIMAL_PLACES).replace(/\.?0+$/, '')
+}
+
+/**
+ * `a - b` in exact decimal arithmetic: both scaled by 10^d as BigInt, where d
+ * is the larger count of decimal places in their shortest string forms (at
+ * most 12). Float subtraction of 5 and 4.99996 leaves noise of `4e-17`. Null
+ * when either is not finite.
+ */
+export function decimalDifference(a: number, b: number): number | null {
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return null
+  if (Math.abs(a) >= 1e15 || Math.abs(b) >= 1e15) return a - b
+  const left = plainDecimal(a)
+  const right = plainDecimal(b)
+  const places = Math.max(left.split('.')[1]?.length ?? 0, right.split('.')[1]?.length ?? 0)
+  const scaled = (text: string) => {
+    const [whole = '0', fraction = ''] = text.replace('-', '').split('.')
+    const units = BigInt(whole + fraction.padEnd(places, '0'))
+    return text.startsWith('-') ? -units : units
+  }
+  return Number(scaled(left) - scaled(right)) / 10 ** places
+}
+
 function formatUtcWindowTime(unixSeconds: number): string {
   const date = new Date(unixSeconds * 1000)
   return `${String(date.getUTCHours()).padStart(2, '0')}:${String(date.getUTCMinutes()).padStart(2, '0')} UTC`
@@ -247,7 +277,7 @@ export function formatLimitQuantity(
     if (reading.windowKind === 'credits'|| reading.windowKind === 'monthly') {
       const left =
         reading.used !== null && reading.limit !== null
-          ? reading.limit - reading.used
+          ? decimalDifference(reading.limit, reading.used)
           : null
       if (left !== null && reading.limit !== null) {
         const reset =
