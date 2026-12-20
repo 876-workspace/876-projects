@@ -53,7 +53,21 @@ describe('agent tool build currency', () => {
     expect(staleCliBuildWarning(moduleUrl)).toBeNull()
     write('cli/src/cli.ts', 'export const a = 2\n')
     expect(staleCliBuildWarning(moduleUrl)).toBe(
-      `eight76: this build is stale (sources changed since it was built); run: pnpm --dir ${repo} agent-tools:build`
+      `eight76: this build from ${repo} is stale (its sources changed since it was built); run: pnpm --dir ${repo} agent-tools:build`
+    )
+  })
+
+  it('points a stale build in a shared checkout at the daemon’s tools checkout', () => {
+    const tools = mkdtempSync(join(tmpdir(), 'cli-tools-checkout-'))
+    mkdirSync(join(tools, 'cli', 'dist'), { recursive: true })
+    writeFileSync(join(tools, 'cli', 'dist', 'cli.js'), '')
+    write('cli/src/cli.ts', 'export const a = 3\n')
+    expect(staleCliBuildWarning(moduleUrl, tools)).toBe(
+      `eight76: this build from ${repo} is stale (its sources changed since it was built); run ${join(tools, 'scripts', 'agent-tools', 'install.sh')} to use the build the daemon keeps current`
+    )
+    // Without a build there, the warning names the running build's own fix.
+    expect(staleCliBuildWarning(moduleUrl, join(tools, 'missing'))).toContain(
+      `run: pnpm --dir ${repo} agent-tools:build`
     )
   })
 

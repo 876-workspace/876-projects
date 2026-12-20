@@ -4,9 +4,12 @@
  * only the heavy module: the whole CLI costs about four times the memory.
  * Keep static imports here light.
  */
+import { homedir } from 'node:os'
+
 import { staleCliBuildWarning } from './build-currency.js'
 import type { CliOutput } from './cli.js'
 import { hostEnvironmentFromProcess } from './env.js'
+import { localToolsRepo } from './local-tools-paths.js'
 
 const argv = process.argv.slice(2)
 const [group, command] = argv
@@ -14,7 +17,7 @@ const [group, command] = argv
 // Hooks stay silent; every other command warns once when this build predates
 // the sources.
 if (group !== 'hook') {
-  const warning = staleCliBuildWarning()
+  const warning = staleCliBuildWarning(undefined, localToolsRepo(homedir()))
   if (warning) console.error(warning)
 }
 
