@@ -105,10 +105,8 @@ import { commandReparent } from './daemon/reparent-command.js'
 import { commandResume } from './daemon/resume-command.js'
 import { commandRestart } from './daemon/restart-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
-import {
-  resolveDelegationApi,
-  resolveLaunchCapabilities,
-} from './daemon/delegations.js'
+import { resolveDelegationApi } from './daemon/delegations.js'
+import { resolveLaunchCapabilities } from './daemon/launch/access.js'
 import { launchOffline } from './daemon/offline-launch.js'
 import { resolveLaunchModel } from './model-catalog.js'
 import {

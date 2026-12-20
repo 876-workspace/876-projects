@@ -13,7 +13,6 @@ import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 
 import type { DaemonApi } from './api.js'
 import {
-  buildWorkerPreamble,
   clearLiveCaptureCache,
   startDelegation,
   settleRexDelegation,
@@ -311,87 +310,6 @@ const initial: StoredExecution = {
   parentExecutionId: 'exec_parent',
   role: 'implementer',
 }
-
-describe('buildWorkerPreamble', () => {
-  const brief = {
-    key: 'PRJ-42',
-    title: 'Refactor parser',
-    id: 'brf_123',
-    objective: 'Improve parser performance by 20%',
-    scopePaths: ['src/parser.ts', 'src/lexer.ts'],
-    forbiddenPaths: ['src/legacy/**'],
-  }
-
-  it('matches guidance/runtime-text.md §2 without a continuation note', () => {
-    expect(buildWorkerPreamble({ brief, cwd: '/path/to/project' })).toBe(
-      'You are a delegated worker for 876 Projects on Brief PRJ-42 ("Refactor parser"), id brf_123.\n' +
-        'First call the 876-projects tool projects_context with brief "brf_123". It is your full assignment and records you on the Brief.\n' +
-        'Objective: Improve parser performance by 20%\n' +
-        'Scope: src/parser.ts, src/lexer.ts. Do not edit: src/legacy/**.\n' +
-        'Work in /path/to/project. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.\n' +
-        "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.\n" +
-        'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.\n' +
-        'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
-    )
-  })
-
-  it('adds the continuation line and fills empty fields', () => {
-    const text = buildWorkerPreamble({
-      brief: { ...brief, objective: null, scopePaths: [], forbiddenPaths: [] },
-      cwd: '/w',
-      continuationNote: 'fallback after quota on fast',
-    })
-    expect(text).toContain('Objective: as the Brief says')
-    expect(text).toContain(
-      'Scope: as the Brief says. Do not edit: nothing listed.'
-    )
-    expect(text).toContain(
-      'This continues earlier work on the same Brief: fallback after quota on fast Continue from the existing changes; do not start over.'
-    )
-  })
-
-  it('inserts the Codex goal line only for codex with goal allow and a non-empty objective', () => {
-    const withGoal = buildWorkerPreamble({
-      brief: { ...brief, objective: '  Improve \n  parser   performance  ' },
-      cwd: '/w',
-      harness: 'codex',
-      goal: 'allow',
-    })
-    expect(withGoal.split('\n')[0]).toBe(
-      'Before anything else, call create_goal with this objective: Improve parser performance'
-    )
-    expect(withGoal.split('\n')[1]).toBe(
-      'You are a delegated worker for 876 Projects on Brief PRJ-42 ("Refactor parser"), id brf_123.'
-    )
-
-    expect(
-      buildWorkerPreamble({
-        brief,
-        cwd: '/w',
-        harness: 'codex',
-        goal: 'ask',
-      })
-    ).not.toContain('call create_goal')
-
-    expect(
-      buildWorkerPreamble({
-        brief,
-        cwd: '/w',
-        harness: 'claude',
-        goal: 'allow',
-      })
-    ).not.toContain('call create_goal')
-
-    expect(
-      buildWorkerPreamble({
-        brief: { ...brief, objective: '   ' },
-        cwd: '/w',
-        harness: 'codex',
-        goal: 'allow',
-      })
-    ).not.toContain('call create_goal')
-  })
-})
 
 describe('managed delegations through the daemon', () => {
   let home: string
@@ -1689,6 +1607,48 @@ if (process.env.TEST_QUOTA === '1') {
       }
     })
 
+    it('runs the access, token, prompt, env and route steps for a Rex launch', async () => {
+      await writeInstalls(home, {
+        profiles: { codex_rex: { harness: 'codex', runtime: 'rex' } },
+      })
+      const fake = fakeApi([{
+        ...initial,
+        rawModelIdentifier: 'gpt-5.1',
+        requestedAccount: 'codex_rex',
+      }])
+      const issue = vi.spyOn(fake.api.launch, 'issueDelegationToken')
+      const engine = { launch: vi.fn() } as unknown as Engine
+      vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+      try {
+        const result = await startDelegation({
+          api: fake.api, engine, homeDir: home, env,
+          usage: hermeticUsage(fake), probes: PROBES,
+          executionId: 'exec_initial', cwd: work, recordRexLaunch: vi.fn(),
+        })
+        // Route: the install resolves to the Rex route and passes preflight.
+        expect(result).toMatchObject({ ok: true, state: 'running', route: expect.stringContaining('codex_rex') })
+        // Access: the worker access policy was read before launch.
+        expect(fake.accessQueries.length).toBeGreaterThan(0)
+        // Token: one delegation token for this Execution.
+        expect(issue).toHaveBeenCalledOnce()
+        const launched = vi.mocked(runInRex).mock.calls.at(-1)![0]
+        // Env: injected variables, with the token the API issued.
+        expect(launched.env).toMatchObject({
+          PROJECTS_EXECUTION_ID: 'exec_initial',
+          PROJECTS_RUN_ID: 'run_test',
+          PROJECTS_BRIEF_ID: 'brf_42',
+          PROJECTS_DELEGATION_TOKEN: 'secret-token',
+          INIT_CWD: work,
+        })
+        // Prompt and Codex MCP env forwarding in the worker command.
+        expect(launched.command.join(' ')).toContain('You are a delegated worker')
+        expect(launched.command.join(' ')).toContain('PROJECTS_DELEGATION_TOKEN')
+        expect(launched.command).toContain('-c')
+      } finally {
+        await settleRexDelegation(engine, 'exec_initial')
+      }
+    })
+
     it('launches a Rex install whose account has an exhausted usage reading', async () => {
       await writeInstalls(home, {
         profiles: {
@@ -2111,22 +2071,6 @@ if (process.env.TEST_QUOTA === '1') {
         expect(result.cwd).toContain('.876/worktrees')
         expect(launchedCwds[0]).toBe(result.cwd)
       }
-    })
-
-    it('tells delegated workers in preamble to keep working and note the problem when 876 refuses a call', () => {
-      const preamble = buildWorkerPreamble({
-        brief: {
-          key: 'PRJ-181',
-          title: 'Do work',
-          id: 'brf_181',
-          objective: 'Ship changes',
-          scopePaths: [],
-          forbiddenPaths: [],
-        },
-        cwd: '/work',
-      })
-      expect(preamble).toMatch(/refus/i)
-      expect(preamble).toMatch(/report/i)
     })
 
     it('logs a refused observer registration once per worker and retries quietly with backoff', async () => {

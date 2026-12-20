@@ -20,7 +20,8 @@ import {
   forwardCodexMcpEnv,
   headlessAccessFor,
 } from '../harnesses/command.js'
-import { buildWorkerPreamble, type DelegationApi } from './delegations.js'
+import type { DelegationApi } from './delegations.js'
+import { buildWorkerPreamble } from './launch/worker-prompt.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
 import {
   readDelegationAccess,

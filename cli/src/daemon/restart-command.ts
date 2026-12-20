@@ -12,7 +12,8 @@ import { readMachineId } from './machine.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import { headlessInstallEnv } from './root-sandbox.js'
 import { buildResumeMetadata, type ResumeMetadata } from './resume.js'
-import { buildWorkerPreamble, resolveDelegationApi, type DelegationApi } from './delegations.js'
+import { resolveDelegationApi, type DelegationApi } from './delegations.js'
+import { buildWorkerPreamble } from './launch/worker-prompt.js'
 
 export type RestartOutput = { log: (message: string) => void }
 

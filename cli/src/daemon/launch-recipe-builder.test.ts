@@ -70,7 +70,7 @@ vi.mock('./usage-preflight.js', () => ({
     },
   }),
 }))
-vi.mock('./delegations.js', () => ({
+vi.mock('./launch/worker-prompt.js', () => ({
   buildWorkerPreamble: () => 'Read the Brief.',
 }))
 vi.mock('./processes.js', async (importOriginal) => {
