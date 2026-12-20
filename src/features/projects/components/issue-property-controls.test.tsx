@@ -30,6 +30,7 @@ const {
   IssueEstimateControl,
   IssueLabelsControl,
   IssuePriorityControl,
+  IssueTypeControl,
 } = await import('./issue-property-controls.js')
 const { clearIssueRevisions } = await import('./issue-property-mutation.js')
 
@@ -188,6 +189,34 @@ describe('IssuePriorityControl', () => {
 
     expect(screen.getByText('High')).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+})
+
+describe('IssueTypeControl', () => {
+  it('sends the chosen type key with the current revision', async () => {
+    render(
+      <IssueTypeControl
+        issueRef="PROJ-34"
+        revision={3}
+        typeKey="task"
+        types={[
+          { key: 'task', name: 'Task' },
+          { key: 'bug', name: 'Bug' },
+        ]}
+        canEdit
+      />
+    )
+
+    fireEvent.change(screen.getByLabelText('Type'), {
+      target: { value: 'bug' },
+    })
+
+    await waitFor(() =>
+      expect(mocks.update).toHaveBeenCalledWith('PROJ-34', {
+        typeKey: 'bug',
+        expectedRevision: 3,
+      })
+    )
   })
 })
 

@@ -10,6 +10,7 @@ import {
   IssueIntroducedInReleaseControl,
   IssueLabelsControl,
   IssuePriorityControl,
+  IssueTypeControl,
   formatIntroducedInReleaseLabel,
   type IntroducedInReleaseOption,
 } from '@/features/projects/components/issue-property-controls'
@@ -65,6 +66,7 @@ export function IssueMetaRail({
   projectHref,
   releaseOptions = [],
   externalTracking = <span className="text-fg-muted">Not linked</span>,
+  typeOptions = [],
   editable,
 }: {
   issue: Issue
@@ -76,6 +78,7 @@ export function IssueMetaRail({
   projectHref?: string
   releaseOptions?: readonly IntroducedInReleaseOption[]
   externalTracking?: ReactNode
+  typeOptions?: readonly { key: string; name: string }[]
   editable?: IssueMetaRailEditable
 }) {
   const typeName = issue.type?.name ?? issue.typeKey
@@ -207,7 +210,21 @@ export function IssueMetaRail({
       ),
     ],
     ['Started', formatDate(issue.startedAt)],
-    ['Type', typeValue],
+    [
+      'Type',
+      editable && typeOptions.length
+        ? (
+            <IssueTypeControl
+              key="type"
+              issueRef={editable.issueRef}
+              revision={editable.revision}
+              canEdit={editable.canEdit}
+              typeKey={issue.typeKey}
+              types={typeOptions}
+            />
+          )
+        : typeValue,
+    ],
     ...(issue.typeKey === 'bug'
       ? [
           [

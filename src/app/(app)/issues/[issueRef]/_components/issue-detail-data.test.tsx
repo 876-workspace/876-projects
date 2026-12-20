@@ -11,6 +11,7 @@ const mocks = vi.hoisted(() => ({
   listIssues: vi.fn(),
   listEvents: vi.fn(),
   listFields: vi.fn(),
+  listTypes: vi.fn(),
   memberLabels: vi.fn(),
   listStates: vi.fn(),
   linksData: vi.fn(),
@@ -30,6 +31,7 @@ vi.mock('@/lib/clients/projects', () => ({
     },
     comments: { list: mocks.listComments },
     customFields: { list: mocks.listFields },
+    workItemTypes: { list: mocks.listTypes },
     workflowStates: { list: mocks.listStates },
     followers: { list: mocks.listFollowers },
   },
@@ -163,6 +165,7 @@ beforeEach(() => {
   mocks.listIssues.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listEvents.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listFields.mockResolvedValue({ data: { data: [] }, error: null })
+  mocks.listTypes.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.memberLabels.mockResolvedValue({ labels: {} })
   mocks.listStates.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listFollowers.mockResolvedValue({ data: { data: [] }, error: null })
@@ -182,6 +185,11 @@ beforeEach(() => {
 })
 
 describe('IssueDetailData', () => {
+  it('loads work item types for the details rail', async () => {
+    await renderDetail(makeIssue())
+    expect(mocks.listTypes).toHaveBeenCalledWith('org_1')
+  })
+
   it('loads workflow states for the Issue Team', async () => {
     await renderDetail(makeIssue({ teamId: 'team_1' }))
     expect(mocks.listStates).toHaveBeenCalledWith('org_1', { teamId: 'team_1' })

@@ -128,6 +128,7 @@ export async function IssueDetailData({
   const visibilityPromise = canToggleVisibility
     ? getIssueVisibility(orgId, decodedIssueRef)
     : Promise.resolve(null)
+  const typesPromise = projects.workItemTypes.list(orgId)
   const releasesPromise =
     issue.typeKey === 'bug' && issue.projectId
       ? projects.releases.list(orgId, issue.projectId, { limit: 50 })
@@ -142,6 +143,7 @@ export async function IssueDetailData({
     commentsResult,
     timelineEventsResult,
     releasesResult,
+    typesResult,
   ] = await Promise.all([
     fieldsPromise,
     membersPromise,
@@ -152,6 +154,7 @@ export async function IssueDetailData({
     commentsPromise,
     timelineEventsPromise,
     releasesPromise,
+    typesPromise,
   ])
   const creatorExecutionId = canUseDelivery && issue.creatorActorType === 'agent'
     ? issue.creatorActorId
@@ -176,6 +179,10 @@ export async function IssueDetailData({
     userLabels: membersResult.labels,
     issuesHref: '/issues',
     projectHref: issue.projectId ? `/projects/${issue.projectId}` : undefined,
+    typeOptions: (typesResult.data?.data ?? []).map((type) => ({
+      key: type.key,
+      name: type.name,
+    })),
     releaseOptions: (releasesResult?.data?.data ?? []).map((release) => ({
       id: release.id,
       projectId: release.projectId,
