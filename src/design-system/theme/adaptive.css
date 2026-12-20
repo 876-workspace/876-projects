@@ -597,7 +597,8 @@ html[data-perf='lite'] {
   }
   /* A root list with no back button: the actions capsule floats over the
      title row instead of taking a row of its own. The title is vertically
-     centred on it and stops short of it. */
+     centred on it and stops short of it. Only the outermost title takes the
+     reserve: a page title inside a page header title would take it twice. */
   html[data-size='compact'] .ds-topbar-space[data-reserve='float'] {
     height: var(--console-topbar-reserve-none);
   }
@@ -605,7 +606,9 @@ html[data-perf='lite'] {
     :is(main, [data-slot='app-shell-main']):has(
       > .ds-topbar-space[data-reserve='float']
     )
-    :is(.ds-page-header-title, [data-slot='page-title']) {
+    :is(.ds-page-header-title, [data-slot='page-title']):not(
+      :is(.ds-page-header-title, [data-slot='page-title']) *
+    ) {
     padding-inline-end: var(--console-topbar-float-reserve);
   }
 
@@ -613,7 +616,7 @@ html[data-perf='lite'] {
   html[data-size='compact'] .ds-topbar {
     position: fixed;
     inset-inline: 0;
-    top: 0;
+    top: 1px;
     z-index: 45;
     display: grid;
     /* Equal side columns keep the title capsule centred while it fits. */
