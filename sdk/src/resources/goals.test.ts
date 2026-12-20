@@ -67,6 +67,8 @@ describe('goals resource', () => {
       after: 'ms_goal_25',
     })
     await resource.listAll('org 1', {
+      projectId: 'prj_1',
+      q: 'launch',
       limit: 25,
       after: 'ms_goal_25',
     })
@@ -86,7 +88,7 @@ describe('goals resource', () => {
       expect.anything(),
       {
         method: 'GET',
-        path: '/v1/organizations/org%201/goals/all?limit=25&after=ms_goal_25',
+        path: '/v1/organizations/org%201/goals/all?q=launch&projectId=prj_1&limit=25&after=ms_goal_25',
         signal: undefined,
       },
       goalDetailListSchema

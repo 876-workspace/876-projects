@@ -61,6 +61,7 @@ function toQueryString(
 
 function allQueryString(options: {
   status?: 'open' | 'completed' | 'canceled' | undefined
+  q?: string | undefined
   teamId?: string | undefined
   ownerUserId?: string | undefined
   projectId?: string | undefined
@@ -69,6 +70,7 @@ function allQueryString(options: {
 }) {
   const search = new URLSearchParams()
   if (options.status) search.set('status', options.status)
+  if (options.q) search.set('q', options.q)
   if (options.teamId) search.set('teamId', options.teamId)
   if (options.ownerUserId) search.set('ownerUserId', options.ownerUserId)
   if (options.projectId) search.set('projectId', options.projectId)
@@ -98,6 +100,7 @@ export function createGoalsResource(runtime: Runtime) {
       organizationId: string,
       options: {
         status?: 'open' | 'completed' | 'canceled'
+        q?: string
         teamId?: string
         ownerUserId?: string
         projectId?: string

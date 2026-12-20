@@ -1969,10 +1969,10 @@ export async function handleGoalsList(
   const projectId = parsed.data.projectId ?? config.principal?.grant.projectId
   if (q && !projectId)
     return toolError('projects/invalid-request', 'Goal search needs a Project.')
-  const result =
-    projectId !== undefined && projectId !== null
-      ? await client.goals.list(config.organizationId, projectId, filters)
-      : await client.goals.listAll(config.organizationId, filters)
+  const result = await client.goals.listAll(config.organizationId, {
+    ...filters,
+    ...(projectId ? { projectId } : {}),
+  })
   if (result.error !== null) return toolError(result.error)
 
   const nextCursor = result.data.has_more
