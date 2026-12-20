@@ -4,18 +4,22 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentSession } from '@876/projects'
+import {
+  DELEGATION_REJECT_REASONS,
+  type AgentSession,
+  type DelegationRejectReason,
+} from '@876/projects'
 import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 
 import type { DaemonApi } from './api.js'
 import {
-  buildWorkerPreamble,
   clearLiveCaptureCache,
   startDelegation,
-  settleRexDelegation,
   type DelegationApi,
 } from './delegations.js'
+import { handleRexExit, settleDelegation } from './launch/exit.js'
 import type { Engine } from './engine.js'
+import type { RexTerminal } from '../runtimes/rex-forwarder.js'
 import {
   runDaemon,
   type RunDaemonOptions,
@@ -25,9 +29,12 @@ import { writeAccountsConfig } from './accounts.js'
 import { writeInstalls } from './test-installs.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { UsageLedger } from './usage-ledger.js'
-import { runInRex } from '../runtimes/rex-runner.js'
+import { RexLaunchError, runInRex } from '../runtimes/rex-runner.js'
 
-vi.mock('../runtimes/rex-runner.js', () => ({ runInRex: vi.fn() }))
+vi.mock('../runtimes/rex-runner.js', async (orig) => ({
+  ...(await orig<typeof import('../runtimes/rex-runner.js')>()),
+  runInRex: vi.fn(),
+}))
 
 vi.mock('./runtimes/t3.js', async (importActual) => ({
   ...(await importActual<typeof import('./runtimes/t3.js')>()),
@@ -293,6 +300,7 @@ function fakeApi(
     preferenceQueries,
     accessQueries,
     eligibilityCalls,
+    routeHealth,
   }
 }
 
@@ -303,87 +311,6 @@ const initial: StoredExecution = {
   parentExecutionId: 'exec_parent',
   role: 'implementer',
 }
-
-describe('buildWorkerPreamble', () => {
-  const brief = {
-    key: 'PRJ-42',
-    title: 'Refactor parser',
-    id: 'brf_123',
-    objective: 'Improve parser performance by 20%',
-    scopePaths: ['src/parser.ts', 'src/lexer.ts'],
-    forbiddenPaths: ['src/legacy/**'],
-  }
-
-  it('matches guidance/runtime-text.md §2 without a continuation note', () => {
-    expect(buildWorkerPreamble({ brief, cwd: '/path/to/project' })).toBe(
-      'You are a delegated worker for 876 Projects on Brief PRJ-42 ("Refactor parser"), id brf_123.\n' +
-        'First call the 876-projects tool projects_context with brief "brf_123". It is your full assignment and records you on the Brief.\n' +
-        'Objective: Improve parser performance by 20%\n' +
-        'Scope: src/parser.ts, src/lexer.ts. Do not edit: src/legacy/**.\n' +
-        'Work in /path/to/project. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.\n' +
-        "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.\n" +
-        'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.\n' +
-        'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.'
-    )
-  })
-
-  it('adds the continuation line and fills empty fields', () => {
-    const text = buildWorkerPreamble({
-      brief: { ...brief, objective: null, scopePaths: [], forbiddenPaths: [] },
-      cwd: '/w',
-      continuationNote: 'fallback after quota on fast',
-    })
-    expect(text).toContain('Objective: as the Brief says')
-    expect(text).toContain(
-      'Scope: as the Brief says. Do not edit: nothing listed.'
-    )
-    expect(text).toContain(
-      'This continues earlier work on the same Brief: fallback after quota on fast Continue from the existing changes; do not start over.'
-    )
-  })
-
-  it('inserts the Codex goal line only for codex with goal allow and a non-empty objective', () => {
-    const withGoal = buildWorkerPreamble({
-      brief: { ...brief, objective: '  Improve \n  parser   performance  ' },
-      cwd: '/w',
-      harness: 'codex',
-      goal: 'allow',
-    })
-    expect(withGoal.split('\n')[0]).toBe(
-      'Before anything else, call create_goal with this objective: Improve parser performance'
-    )
-    expect(withGoal.split('\n')[1]).toBe(
-      'You are a delegated worker for 876 Projects on Brief PRJ-42 ("Refactor parser"), id brf_123.'
-    )
-
-    expect(
-      buildWorkerPreamble({
-        brief,
-        cwd: '/w',
-        harness: 'codex',
-        goal: 'ask',
-      })
-    ).not.toContain('call create_goal')
-
-    expect(
-      buildWorkerPreamble({
-        brief,
-        cwd: '/w',
-        harness: 'claude',
-        goal: 'allow',
-      })
-    ).not.toContain('call create_goal')
-
-    expect(
-      buildWorkerPreamble({
-        brief: { ...brief, objective: '   ' },
-        cwd: '/w',
-        harness: 'codex',
-        goal: 'allow',
-      })
-    ).not.toContain('call create_goal')
-  })
-})
 
 describe('managed delegations through the daemon', () => {
   let home: string
@@ -1048,6 +975,67 @@ if (process.env.TEST_QUOTA === '1') {
     expect((await client.call('status', {})).processes).toHaveLength(0)
   })
 
+  /** A recorded billing or authentication refusal on a Codex account. */
+  const refusalOn = (accountRef: string, observedAt: number) => ({
+    scopeKey: `codex:${accountRef}`,
+    harnessKey: 'codex',
+    accountRef,
+    model: null,
+    bucket: null,
+    status: 'suspended',
+    reason: 'auth',
+    resetAt: null,
+    detail: 'Account subscription refused (billing)',
+    observedByExecutionId: 'agex_1',
+    observedAt,
+    createdAt: observedAt,
+    updatedAt: observedAt,
+  })
+
+  it('launches anyway when every candidate has an earlier refusal, and warns with its time', async () => {
+    const fake = fakeApi([
+      { ...initial, rawModelIdentifier: 'gpt-5.4', requestedAccount: 'fast' },
+    ])
+    const observedAt = Math.floor(Date.now() / 1000) - 3600
+    fake.routeHealth.push(refusalOn('codex-a', observedAt))
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
+    expect((started as { warnings: string[] }).warnings).toContain(
+      `fast·gpt-5.4 was refused by the provider at ${new Date(observedAt * 1000).toISOString()} (Account subscription refused (billing)); launching anyway.`
+    )
+  }, 20_000)
+
+  it('tries the candidate without an earlier refusal first and drops none', async () => {
+    const fake = fakeApi([{ ...initial, rawModelIdentifier: 'gpt-5.4' }])
+    const observedAt = Math.floor(Date.now() / 1000) - 60
+    fake.routeHealth.push(refusalOn('codex-a', observedAt))
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(started).toMatchObject({ ok: true, route: 'slow·gpt-5.4' })
+    expect((started as { warnings: string[] }).warnings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          `fast·gpt-5.4 was refused by the provider at ${new Date(observedAt * 1000).toISOString()}`
+        ),
+      ])
+    )
+    expect(fake.eligibilityCalls[0]!.candidates.map((c) => c.key)).toEqual([
+      'slow·gpt-5.4',
+      'fast·gpt-5.4',
+    ])
+  }, 20_000)
+
   it('fails a launch for a signed-out account and leaves no Execution running', async () => {
     await writeInstalls(home, {
       profiles: {
@@ -1226,7 +1214,7 @@ if (process.env.TEST_QUOTA === '1') {
       } as Awaited<ReturnType<typeof startT3Delegation>>)
     })
 
-    it('puts the brief id right after the identity sentence, after the Codex goal line', async () => {
+    it('passes the shared launch inputs to T3, including access, token context and preflight', async () => {
       const fake = fakeApi([
         {
           ...initial,
@@ -1240,19 +1228,31 @@ if (process.env.TEST_QUOTA === '1') {
         cwd: work,
       })
       expect(started).toMatchObject({ ok: true, route: 'remote·gpt-5.1' })
-      const { prompt } = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
-      const lines = prompt.split('\n')
-      expect(lines[0]).toBe(
-        'Before anything else, call create_goal with this objective: Complete the task'
-      )
-      expect(lines[1]).toMatch(/^You are a delegated worker for 876 Projects/)
-      expect(lines[2]).toBe('876 brief: brf_42')
-      expect(lines[3]).toMatch(
-        /^First call the 876-projects tool projects_context/
-      )
+      expect(fake.accessQueries.length).toBeGreaterThan(0)
+      const input = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
+      expect(input).toMatchObject({
+        executionId: 'exec_initial',
+        organizationId: 'org_test',
+        routeName: expect.stringContaining('remote'),
+        route: expect.objectContaining({
+          harness: 'codex',
+          runtime: 't3',
+          environmentUrl: 'http://127.0.0.1:1',
+        }),
+        brief: expect.objectContaining({ id: 'brf_42' }),
+        execution: expect.objectContaining({
+          runId: 'run_test',
+          parentExecutionId: 'exec_parent',
+        }),
+        initiatingUser: null,
+        goal: 'allow',
+        allowedFeatures: expect.any(Array),
+      })
+      expect(input.launch).toBe(fake.api.launch)
+      expect(input.candidates?.length).toBeGreaterThan(0)
     })
 
-    it('keeps the identity sentence first when no goal is requested', async () => {
+    it('passes the disabled goal and allowed features to T3', async () => {
       const fake = fakeApi(
         [
           {
@@ -1268,11 +1268,9 @@ if (process.env.TEST_QUOTA === '1') {
         executionId: 'exec_initial',
         cwd: work,
       })
-      const { prompt } = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
-      const lines = prompt.split('\n')
-      expect(lines[0]).toMatch(/^You are a delegated worker for 876 Projects/)
-      expect(lines[1]).toBe('876 brief: brf_42')
-      expect(prompt).not.toContain('call create_goal')
+      const input = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
+      expect(input.goal).toBe('disable')
+      expect(input.allowedFeatures).toEqual([])
     })
 
     it('refuses to start a T3 thread when --after requires the local queue', async () => {
@@ -1578,7 +1576,7 @@ if (process.env.TEST_QUOTA === '1') {
       expect((await client.call('status', {})).processes).toEqual([])
     })
 
-    it('launches a Rex install with the existing command and environment', async () => {
+    it.each([undefined, 60_000])('launches a Rex install with maxRuntimeMs %s', async (maxRuntimeMs) => {
       await writeInstalls(home, {
         profiles: {
           codex_rex: { harness: 'codex', runtime: 'rex' },
@@ -1598,6 +1596,7 @@ if (process.env.TEST_QUOTA === '1') {
           api: fake.api, engine, homeDir: home, env,
           usage: hermeticUsage(fake), probes: PROBES,
           executionId: 'exec_initial', cwd: work, recordRexLaunch,
+          maxRuntimeMs, now: () => 1_800_000_000,
         })
         expect(result).toMatchObject({ ok: true, state: 'running' })
         expect(launch).not.toHaveBeenCalled()
@@ -1610,13 +1609,273 @@ if (process.env.TEST_QUOTA === '1') {
           }),
           expect.anything()
         )
-        expect(recordRexLaunch).toHaveBeenCalledWith('block:123', 'exec_initial', 123)
+        expect(recordRexLaunch).toHaveBeenCalledWith(
+          'block:123', 'exec_initial', 123,
+          maxRuntimeMs === undefined ? undefined : 1_800_000_000_000 + maxRuntimeMs,
+          expect.objectContaining({
+            cwd: expect.any(String),
+            reportPath: null,
+            harness: 'codex',
+            accountRef: 'codex_rex',
+            usageAccount: 'codex_rex',
+            nativeRef: null,
+            tap: expect.objectContaining({
+              harness: 'codex',
+              level: 'tool-metadata',
+            }),
+            key: 'exec_initial',
+            runId: 'run_test',
+            parentExecutionId: 'exec_parent',
+            briefId: 'brf_42',
+            memoryMb: 1500,
+            after: [],
+            join: false,
+            model: 'gpt-5.1',
+            tapRuntime: expect.objectContaining({
+              registerObserver: expect.any(Function),
+              revokeObserverCredential: expect.any(Function),
+            }),
+          })
+        )
       } finally {
-        await settleRexDelegation(engine, 'exec_initial')
+        await settleDelegation(engine, fake.api, 'exec_initial')
       }
     })
 
-    it('does not mark a started Rex delegation crashed when recording the binding fails', async () => {
+    it('runs the access, token, prompt, env and route steps for a Rex launch', async () => {
+      await writeInstalls(home, {
+        profiles: { codex_rex: { harness: 'codex', runtime: 'rex' } },
+      })
+      const fake = fakeApi([{
+        ...initial,
+        rawModelIdentifier: 'gpt-5.1',
+        requestedAccount: 'codex_rex',
+      }])
+      const issue = vi.spyOn(fake.api.launch, 'issueDelegationToken')
+      const engine = { launch: vi.fn() } as unknown as Engine
+      vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+      try {
+        const result = await startDelegation({
+          api: fake.api, engine, homeDir: home, env,
+          usage: hermeticUsage(fake), probes: PROBES,
+          executionId: 'exec_initial', cwd: work, recordRexLaunch: vi.fn(),
+        })
+        // Route: the install resolves to the Rex route and passes preflight.
+        expect(result).toMatchObject({ ok: true, state: 'running', route: expect.stringContaining('codex_rex') })
+        // Access: the worker access policy was read before launch.
+        expect(fake.accessQueries.length).toBeGreaterThan(0)
+        // Token: one delegation token for this Execution.
+        expect(issue).toHaveBeenCalledOnce()
+        const launched = vi.mocked(runInRex).mock.calls.at(-1)![0]
+        // Env: injected variables, with the token the API issued.
+        expect(launched.env).toMatchObject({
+          PROJECTS_EXECUTION_ID: 'exec_initial',
+          PROJECTS_RUN_ID: 'run_test',
+          PROJECTS_BRIEF_ID: 'brf_42',
+          PROJECTS_DELEGATION_TOKEN: 'secret-token',
+          INIT_CWD: work,
+        })
+        // Prompt and Codex MCP env forwarding in the worker command.
+        expect(launched.command.join(' ')).toContain('You are a delegated worker')
+        expect(launched.command.join(' ')).toContain('PROJECTS_DELEGATION_TOKEN')
+        expect(launched.command).toContain('-c')
+      } finally {
+        await settleDelegation(engine, fake.api, 'exec_initial')
+      }
+    })
+
+    describe('Rex workspace', () => {
+      const initRepo = async (dir: string) => {
+        const { execFile } = await import('node:child_process')
+        const { promisify } = await import('node:util')
+        const git = promisify(execFile)
+        await mkdir(dir, { recursive: true })
+        await git('git', ['init', '-b', 'main'], { cwd: dir })
+        await writeFile(join(dir, 'README.md'), 'hello\n')
+        await git('git', ['add', 'README.md'], { cwd: dir })
+        await git('git', ['-c', 'user.name=F', '-c', 'user.email=f@example.test', 'commit', '-m', 'init'], { cwd: dir })
+      }
+      const start = async (repoDir: string, extra: Record<string, unknown>) => {
+        await writeInstalls(home, { profiles: { codex_rex: { harness: 'codex', runtime: 'rex' } } })
+        const fake = fakeApi([{ ...initial, rawModelIdentifier: 'gpt-5.1', requestedAccount: 'codex_rex' }])
+        const engine = { launch: vi.fn() } as unknown as Engine
+        vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+        const result = await startDelegation({
+          api: fake.api, engine, homeDir: home, env, usage: hermeticUsage(fake), probes: PROBES,
+          executionId: 'exec_initial', cwd: repoDir, recordRexLaunch: vi.fn(), ...extra,
+        })
+        return { result, engine, fake }
+      }
+
+      it('launches a Rex worker in an isolated worktree with the git environment', async () => {
+        const repoDir = join(work, 'rex-wt-repo')
+        await initRepo(repoDir)
+        const { result, engine, fake } = await start(repoDir, { worktree: true })
+        try {
+          expect(result).toMatchObject({ ok: true, state: 'running' })
+          const launched = vi.mocked(runInRex).mock.calls.at(-1)![0]
+          expect(launched.cwd).not.toBe(repoDir)
+          expect(launched.cwd).toContain('.876/worktrees')
+          expect(launched.env).toMatchObject({ GIT_TERMINAL_PROMPT: '0', INIT_CWD: launched.cwd })
+          if (result.ok) expect(result.cwd).toBe(launched.cwd)
+        } finally {
+          await settleDelegation(engine, fake.api, 'exec_initial')
+        }
+      })
+
+      it('launches a Rex worker in the given folder without --worktree', async () => {
+        const repoDir = join(work, 'rex-plain-repo')
+        await initRepo(repoDir)
+        const { result, engine, fake } = await start(repoDir, {})
+        try {
+          expect(result).toMatchObject({ ok: true })
+          expect(vi.mocked(runInRex).mock.calls.at(-1)![0].cwd).toBe(repoDir)
+          if (result.ok) expect(result.cwd).toBeUndefined()
+        } finally {
+          await settleDelegation(engine, fake.api, 'exec_initial')
+        }
+      })
+    })
+
+    it('launches a Rex install whose account has an exhausted usage reading', async () => {
+      await writeInstalls(home, {
+        profiles: {
+          codex_rex: { harness: 'codex', runtime: 'rex' },
+        },
+      })
+      const fake = fakeApi([{
+        ...initial,
+        rawModelIdentifier: 'gpt-5.1',
+        requestedAccount: 'codex_rex',
+      }])
+      const engine = { launch: vi.fn() } as unknown as Engine
+      const usage = hermeticUsage(fake)
+      const now = Math.floor(Date.now() / 1000)
+      await usage.ledger.record(
+        ['codex_rex', 'codex'].map((accountRef) => ({
+          harnessKey: 'codex',
+          accountRef,
+          bucket: 'codex',
+          windowKind: '5h',
+          windowMinutes: 300,
+          scopeModel: null,
+          state: 'exhausted' as const,
+          provenance: 'reported' as const,
+          usedPercent: 100,
+          resetsAt: now + 3600,
+          observedAt: now,
+        })) as never
+      )
+      vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+      try {
+        const result = await startDelegation({
+          api: fake.api, engine, homeDir: home, env,
+          usage, probes: PROBES,
+          executionId: 'exec_initial', cwd: work, recordRexLaunch: vi.fn(),
+        })
+        expect(result).toMatchObject({ ok: true, state: 'running' })
+        expect(runInRex).toHaveBeenCalled()
+      } finally {
+        await settleDelegation(engine, fake.api, 'exec_initial')
+      }
+    })
+
+    describe('Rex exits', () => {
+      const terminal = (over: Partial<RexTerminal> = {}): RexTerminal => ({
+        exitCode: 0, signal: null, terminationReason: null, lost: false,
+        outputTail: '', durationMs: 5000, ...over,
+      })
+      async function launchRex() {
+        await writeInstalls(home, {
+          profiles: {
+            rex_a: { harness: 'codex', runtime: 'rex', account: 'codex-a', access: 'trusted' },
+            rex_b: { harness: 'codex', runtime: 'rex', account: 'codex-b', access: 'trusted' },
+          },
+        })
+        const fake = fakeApi([initial])
+        const engine = { launch: vi.fn(), recordRouteEvent: vi.fn() } as unknown as Engine
+        const usage = hermeticUsage(fake)
+        const queueReport = vi.fn(async () => {})
+        vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+        const context = {
+          api: fake.api, engine, homeDir: home, env, usage, probes: PROBES,
+          recordRexLaunch: vi.fn(), now: () => Math.floor(Date.now() / 1000),
+        }
+        const started = await startDelegation({ ...context, executionId: 'exec_initial', cwd: work })
+        expect(started).toMatchObject({ ok: true, route: expect.stringContaining('rex_a') })
+        vi.mocked(runInRex).mockClear()
+        const exit = (t: RexTerminal) =>
+          handleRexExit({ ...context, executionId: 'exec_initial', terminal: t, queueReport })
+        return { fake, engine, queueReport, exit }
+      }
+
+      it.each([
+        ['usage-limit', 'quota', "You've hit your usage limit. Resets in 20h48m"],
+        ['auth', 'auth', 'Not logged in. Please run codex login.'],
+      ])('suspends the route on a %s exit and falls back once', async (_name, reason, tail) => {
+        const { fake, exit } = await launchRex()
+        await exit(terminal({ exitCode: 1, terminationReason: tail, outputTail: tail }))
+        expect(fake.upserts).toHaveLength(1)
+        expect(fake.upserts[0]).toMatchObject({ status: 'suspended', reason, observedByExecutionId: 'exec_initial' })
+        expect(fake.created).toHaveLength(1)
+        expect(fake.created[0]).toMatchObject({
+          parentExecutionId: 'exec_parent', briefId: 'brf_42',
+          continuationNote: expect.stringMatching(/^fallback after/),
+        })
+        expect(runInRex).toHaveBeenCalledOnce()
+        expect(fake.launch.revokeDelegationToken).toHaveBeenCalled()
+      })
+
+      it('suspends nothing and starts nothing on a clean exit', async () => {
+        const { fake, exit, queueReport } = await launchRex()
+        await exit(terminal())
+        expect(fake.upserts).toEqual([])
+        expect(fake.created).toEqual([])
+        expect(queueReport).not.toHaveBeenCalled()
+        expect(fake.launch.revokeDelegationToken).toHaveBeenCalledOnce()
+      })
+
+      it('files a recovery report for a lost worker and does not fall back', async () => {
+        const { fake, exit, queueReport } = await launchRex()
+        await exit(terminal({ exitCode: null, lost: true, terminationReason: 'Rex server restarted' }))
+        expect(queueReport).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          kind: 'recovery', sourceRef: 'daemon:recovery:exec_initial',
+        }))
+        expect(fake.created).toEqual([])
+        expect(fake.launch.revokeDelegationToken).toHaveBeenCalledOnce()
+      })
+
+      it.each(['cancelled', 'max-runtime'] as const)('classifies a %s stop and never falls back', async (stopReason) => {
+        const { fake, exit, queueReport } = await launchRex()
+        await exit(terminal({
+          exitCode: null, stopReason, terminationReason: stopReason,
+          outputTail: "You've hit your usage limit. Resets in 20h48m",
+        }))
+        expect(fake.upserts).toEqual([])
+        expect(fake.created).toEqual([])
+        expect(queueReport).not.toHaveBeenCalled()
+        expect(runInRex).not.toHaveBeenCalled()
+        expect(fake.launch.revokeDelegationToken).toHaveBeenCalledOnce()
+      })
+    })
+
+    it('only refuses a delegation with a DelegationRejectReason (D17)', () => {
+      const refusal = { ok: false as const, executionId: 'x', error: 'no' }
+      expect(refusal.ok).toBe(false)
+      const reasons: DelegationRejectReason[] = [
+        'unauthorized',
+        'invalid-config',
+        'invalid-credentials',
+      ]
+      expect(reasons).toEqual([...DELEGATION_REJECT_REASONS])
+      // @ts-expect-error quota is advice and cannot be a reject reason
+      const quota: DelegationRejectReason = 'quota'
+      // @ts-expect-error memory is advice and cannot be a reject reason
+      const memory: DelegationRejectReason = 'memory'
+      expect([quota, memory]).toHaveLength(2)
+    })
+
+    it('keeps a started Rex delegation running and pending when the binding cannot be recorded', async () => {
       await writeInstalls(home, {
         profiles: {
           codex_rex: { harness: 'codex', runtime: 'rex' },
@@ -1628,27 +1887,42 @@ if (process.env.TEST_QUOTA === '1') {
         requestedAccount: 'codex_rex',
       }])
       const launch = vi.fn()
-      const engine = { launch } as unknown as Engine
+      const queueRuntimeUpdate = vi.fn(async () => undefined)
+      const engine = { launch, queueRuntimeUpdate } as unknown as Engine
       vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
-      vi.mocked(fake.api.projects.delivery.delegation.runtimeUpdate).mockRejectedValueOnce(
-        new Error('runtime update failed')
-      )
+      const update = vi.mocked(fake.api.projects.delivery.delegation.runtimeUpdate)
+      update.mockRejectedValueOnce(new Error('first failure'))
+      update.mockResolvedValueOnce({ data: null, error: { message: 'still failing' } } as never)
+      update.mockRejectedValue(new Error('runtime update failed'))
       try {
-        const start = startDelegation({
+        const result = await startDelegation({
           api: fake.api, engine, homeDir: home, env,
           usage: hermeticUsage(fake), probes: PROBES,
           executionId: 'exec_initial', cwd: work,
+          bindingRetryDelaysMs: [0, 0, 0],
         })
 
-        await expect(start).rejects.toThrow('runtime update failed')
+        expect(result).toMatchObject({
+          ok: true,
+          state: 'running',
+          bindingPending: true,
+          warnings: expect.arrayContaining([
+            expect.stringContaining('has not recorded its runtime binding'),
+          ]),
+        })
         expect(runInRex).toHaveBeenCalledOnce()
-        expect(fake.runtimeUpdates).toEqual([])
+        expect(update).toHaveBeenCalledTimes(4)
+        expect(queueRuntimeUpdate).toHaveBeenCalledWith(
+          'exec_initial',
+          'ru:exec_initial:rex-binding',
+          expect.objectContaining({ provider: 'rex', threadRef: 'block:123' })
+        )
         expect(fake.runtimeUpdates).not.toContainEqual({
           id: 'exec_initial',
           body: expect.objectContaining({ endReason: 'crashed' }),
         })
       } finally {
-        await settleRexDelegation(engine, 'exec_initial')
+        await settleDelegation(engine, fake.api, 'exec_initial')
       }
     })
 
@@ -1665,7 +1939,9 @@ if (process.env.TEST_QUOTA === '1') {
       }])
       const launch = vi.fn()
       const engine = { launch } as unknown as Engine
-      vi.mocked(runInRex).mockRejectedValue(new Error('Rex server is not running'))
+      vi.mocked(runInRex).mockRejectedValue(
+        new RexLaunchError('rex-unavailable', 'Rex is unavailable: Rex server is not running')
+      )
 
       const result = await startDelegation({
         api: fake.api, engine, homeDir: home, env,
@@ -1962,22 +2238,6 @@ if (process.env.TEST_QUOTA === '1') {
         expect(result.cwd).toContain('.876/worktrees')
         expect(launchedCwds[0]).toBe(result.cwd)
       }
-    })
-
-    it('tells delegated workers in preamble to keep working and note the problem when 876 refuses a call', () => {
-      const preamble = buildWorkerPreamble({
-        brief: {
-          key: 'PRJ-181',
-          title: 'Do work',
-          id: 'brf_181',
-          objective: 'Ship changes',
-          scopePaths: [],
-          forbiddenPaths: [],
-        },
-        cwd: '/work',
-      })
-      expect(preamble).toMatch(/refus/i)
-      expect(preamble).toMatch(/report/i)
     })
 
     it('logs a refused observer registration once per worker and retries quietly with backoff', async () => {

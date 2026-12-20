@@ -3,7 +3,7 @@ import { BRIEF_ENV, PARENT_SESSION_ENV } from '@876/projects/agent-lineage'
 import {
   buildWorkerPreamble,
   type WorkerPreambleParams,
-} from './daemon/delegations.js'
+} from './daemon/launch/worker-prompt.js'
 import {
   CHILD_SCOPED_VARS,
   STRIPPED_ORCHESTRATOR_VARS,

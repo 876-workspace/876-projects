@@ -33,6 +33,7 @@ import {
   stopCandidates,
   stopOne,
   stopVerified,
+  sweepLeftovers,
   type WorktreeFacts,
 } from './cleanup.js'
 import { machineCommandHandler } from './command-channel.js'
@@ -788,5 +789,63 @@ describe('machine commands', () => {
     await handle(commands)
     await handle(commands)
     expect(calls).toEqual(['cleanup run_1 c1', 'stop 9:99 by user_1 c2'])
+  })
+})
+
+describe('sweepLeftovers', () => {
+  const run = (processes: ProcessTable, stop = vi.fn(async () => ({ stopped: 0, killed: 0 }))) => {
+    const sleep = vi.fn(async () => {})
+    return {
+      stop,
+      sleep,
+      result: sweepLeftovers({
+        pid: 100,
+        graceMs: 5000,
+        readTable: async () => processes,
+        excludePid: 1,
+        stop,
+        sleep,
+      }),
+    }
+  }
+
+  it('stops descendants and group members still alive after the grace period', async () => {
+    const child = raw(101, { ppid: 100, pgid: 100, sid: 100, name: 'vite' })
+    const grandchild = raw(102, { ppid: 101, pgid: 102, sid: 102, name: 'esbuild' })
+    const s = run(table(child, grandchild))
+    expect(await s.result).toEqual([
+      { pid: 101, name: 'vite', args: ['node', 'server.js'] },
+      { pid: 102, name: 'esbuild', args: ['node', 'server.js'] },
+    ])
+    expect(s.sleep).toHaveBeenCalledExactlyOnceWith(5000)
+    expect(s.stop).toHaveBeenCalledWith(
+      [
+        { pid: 101, startTime: '1010' },
+        { pid: 102, startTime: '1020' },
+      ],
+      { group: 100 }
+    )
+  })
+
+  it('does nothing when the worker left nothing behind', async () => {
+    const s = run(table(raw(500, { name: 'unrelated' })))
+    expect(await s.result).toEqual([])
+    expect(s.sleep).not.toHaveBeenCalled()
+    expect(s.stop).not.toHaveBeenCalled()
+  })
+
+  it('leaves processes that exited during the grace period alone', async () => {
+    const processes = table(raw(101, { ppid: 100, pgid: 100, sid: 100 }))
+    const stop = vi.fn(async () => ({ stopped: 0, killed: 0 }))
+    const result = await sweepLeftovers({
+      pid: 100,
+      graceMs: 1,
+      readTable: async () => processes,
+      excludePid: 1,
+      stop,
+      sleep: async () => void processes.clear(),
+    })
+    expect(result).toEqual([])
+    expect(stop).not.toHaveBeenCalled()
   })
 })

@@ -4,8 +4,13 @@ const mocks = vi.hoisted(() => {
   const tx = {
     run: { findFirst: vi.fn() },
     $queryRaw: vi.fn(),
-    execution: { findFirst: vi.fn(), update: vi.fn() },
+    execution: {
+      findFirst: vi.fn(),
+      update: vi.fn(),
+      updateManyAndReturn: vi.fn(),
+    },
     issueClaim: { updateMany: vi.fn(async () => ({ count: 1 })) },
+    delegationToken: { updateMany: vi.fn(async () => ({ count: 1 })) },
     executionRuntimeBinding: {
       findUnique: vi.fn(),
       create: vi.fn(),
@@ -32,6 +37,7 @@ vi.mock('../../../db/index.js', () => ({ prisma: mocks.prisma }))
 
 import {
   bindExecutionRuntime,
+  restartExecutionRuntime,
   updateProcessRuntime,
 } from '../delivery.repository.js'
 
@@ -252,6 +258,28 @@ describe('updateProcessRuntime', () => {
       })
       expect(mocks.tx.executionReport.update).not.toHaveBeenCalled()
     })
+
+  it('fences a late exit from an earlier Rex attempt', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValue({
+      id: 'agex_1',
+      status: 'running',
+      runtimeBinding: { runtimeStatus: 'running', attemptNumber: 2 },
+    })
+    expect(
+      await updateProcessRuntime({
+        tenantId: 'ten_1',
+        runId: 'run_1',
+        executionId: 'agex_1',
+        runtimeStatus: 'exited',
+        exitCode: 0,
+        exitedAt: 175n,
+        metadata: { rexAttempt: 1 },
+        updatedAt: 230n,
+      })
+    ).toEqual({ kind: 'late-exit' })
+    expect(mocks.tx.execution.update).not.toHaveBeenCalled()
+    expect(mocks.tx.deliveryEvent.create).not.toHaveBeenCalled()
+  })
   })
 
   const recordedLaunch = {
@@ -390,6 +418,65 @@ describe('updateProcessRuntime', () => {
       },
       data: { releasedAt: 200n, releaseReason: 'ended', updatedAt: 200n },
     })
+  })
+
+  it.each(['running', 'canceled'])('records Rex cancellation for a %s Execution', async (status) => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_rex',
+      status,
+      runtimeBinding: { provider: 'rex', runtimeStatus: 'running' },
+    })
+
+    const result = await updateProcessRuntime({
+      tenantId: 'ten_1',
+      runId: 'run_1',
+      executionId: 'agex_rex',
+      provider: 'rex',
+      runtimeStatus: 'exited',
+      terminationReason: 'cancelled',
+      exitedAt: 200n,
+      metadata: { cancelReason: 'stop' },
+      updatedAt: 200n,
+    })
+
+    expect(result).toEqual({ kind: 'updated', runtimeStatus: 'exited' })
+    expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledWith({
+      where: { executionId: 'agex_rex' },
+      data: expect.objectContaining({ runtimeStatus: 'exited', terminationReason: 'cancelled' }),
+    })
+    if (status === 'running') {
+      expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+        where: { id: 'agex_rex' },
+        data: expect.objectContaining({ status: 'canceled', sessionOutcome: 'cancelled' }),
+      })
+      expect(mocks.tx.issueClaim.updateMany).toHaveBeenCalledOnce()
+    } else {
+      expect(mocks.tx.execution.update).not.toHaveBeenCalled()
+    }
+  })
+
+  it('ends a Rex Execution at its runtime limit and revokes its delegation tokens', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_rex',
+      status: 'running',
+      runtimeBinding: { provider: 'rex', runtimeStatus: 'running' },
+    })
+    expect(await updateProcessRuntime({
+      tenantId: 'ten_1', runId: 'run_1', executionId: 'agex_rex',
+      provider: 'rex', runtimeStatus: 'exited', terminationReason: 'max-runtime',
+      exitedAt: 200n, updatedAt: 200n,
+    })).toEqual({ kind: 'updated', runtimeStatus: 'exited' })
+    expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+      where: { id: 'agex_rex' },
+      data: expect.objectContaining({
+        status: 'failed', sessionOutcome: 'failed', terminationReason: 'max-runtime',
+      }),
+    })
+    expect(mocks.tx.delegationToken.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: 'ten_1', executionId: 'agex_rex', revokedAt: null },
+      data: { revokedAt: 200n },
+    })
+    expect(mocks.tx.issueClaim.updateMany).toHaveBeenCalledOnce()
   })
 
   it('persists provider, authority, harness, threadRef, and runRef on creation and preserves projects authority', async () => {
@@ -734,6 +821,102 @@ describe('updateProcessRuntime', () => {
         updatedAt: 720n,
       },
     })
+  })
+})
+
+describe('restartExecutionRuntime', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mocks.tx.run.findFirst.mockResolvedValue({ issueId: 'iss_1' })
+    mocks.tx.$queryRaw.mockResolvedValue([{ id: 'iss_1' }])
+    mocks.tx.execution.findFirst.mockResolvedValue({
+      id: 'agex_1',
+      runId: 'run_1',
+      status: 'interrupted',
+      accepted: false,
+      sessionOutcome: null,
+      finishedAt: 200n,
+      startedAt: 100n,
+      runtimeBinding: {
+        executionId: 'agex_1',
+        attemptNumber: 1,
+        runtimeStatus: 'lost',
+      },
+      run: { projectId: 'proj_1', issueId: 'iss_1' },
+    })
+    mocks.tx.execution.updateManyAndReturn.mockResolvedValue([{ id: 'agex_1' }])
+  })
+
+  it('records attempt 2, and fences the prior binding', async () => {
+    expect(
+      await restartExecutionRuntime({
+        tenantId: 'ten_1',
+        runId: 'run_1',
+        executionId: 'agex_1',
+        reason: 'Rex server restarted',
+        updatedAt: 300n,
+      })
+    ).toEqual({
+      kind: 'restarted',
+      attemptNumber: 2,
+      previousRuntimeBindingId: 'agex_1:1',
+    })
+    expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledWith({
+      where: {
+        tenantId_executionId: { tenantId: 'ten_1', executionId: 'agex_1' },
+      },
+      data: expect.objectContaining({
+        attemptNumber: 2,
+        previousRuntimeBindingId: 'agex_1:1',
+        restartReason: 'Rex server restarted',
+        runtimeStatus: 'pending',
+      }),
+    })
+  })
+
+  it('refuses a running Execution without writing', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_1',
+      runId: 'run_1',
+      status: 'running',
+      runtimeBinding: { runtimeStatus: 'running', attemptNumber: 1 },
+      run: { projectId: 'proj_1', issueId: 'iss_1' },
+    })
+    expect(
+      await restartExecutionRuntime({
+        tenantId: 'ten_1',
+        runId: 'run_1',
+        executionId: 'agex_1',
+        reason: 'manual',
+        updatedAt: 300n,
+      })
+    ).toEqual({ kind: 'running', currentStatus: 'running' })
+    expect(mocks.tx.executionRuntimeBinding.update).not.toHaveBeenCalled()
+    expect(mocks.tx.execution.updateManyAndReturn).not.toHaveBeenCalled()
+  })
+
+  it('refuses a successfully completed Execution without writing', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_1',
+      runId: 'run_1',
+      status: 'completed',
+      accepted: false,
+      sessionOutcome: 'completed',
+      finishedAt: 200n,
+      runtimeBinding: { runtimeStatus: 'exited', attemptNumber: 1 },
+      run: { projectId: 'proj_1', issueId: 'iss_1' },
+    })
+    expect(
+      await restartExecutionRuntime({
+        tenantId: 'ten_1',
+        runId: 'run_1',
+        executionId: 'agex_1',
+        reason: 'manual',
+        updatedAt: 300n,
+      })
+    ).toEqual({ kind: 'successful', executionStatus: 'completed' })
+    expect(mocks.tx.executionRuntimeBinding.update).not.toHaveBeenCalled()
+    expect(mocks.tx.execution.updateManyAndReturn).not.toHaveBeenCalled()
   })
 })
 

@@ -133,6 +133,10 @@ export interface AgentSession {
     machineId?: string | null
     pid?: number | null
     pidStartTime?: string | null
+    /** Runtime attempt for this Execution; restarts increment it without a new Execution. */
+    attemptNumber?: number
+    previousRuntimeBindingId?: string | null
+    restartReason?: string | null
     /** Daemon-written facts such as `resume` and `transcriptPath`. */
     metadata?: Record<string, unknown> | null
   } | null

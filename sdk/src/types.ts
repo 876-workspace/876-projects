@@ -6305,6 +6305,9 @@ export type DelegationRuntimeBindingInput = {
   accessMode?: string | null
   metadata?: Record<string, unknown> | null
 }
+export type RestartDelegationRuntimeInput = {
+  reason?: string
+}
 export type LocalLaunchSelection = {
   source: 'offline-replay' | 'run-attach'
   harness: string

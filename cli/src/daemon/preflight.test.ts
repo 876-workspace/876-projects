@@ -71,7 +71,6 @@ describe('runPreflight', () => {
 
   it('verifies PREFLIGHT_ERROR_CODES mapping matches guidance/errors.md', () => {
     const expectedMappings: Record<PreflightCode, string> = {
-      'route-suspended': 'projects/route-suspended',
       'invalid-model': 'projects/invalid-model',
       'harness-unavailable': 'projects/harness-unavailable',
       'auth-required': 'projects/auth-required',

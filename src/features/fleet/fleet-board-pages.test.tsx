@@ -7,7 +7,11 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { ExecutionBoard, ExecutionRequest } from '@876/projects/contracts'
+import type {
+  ExecutionBoard,
+  ExecutionBoardRequest,
+  ExecutionRequest,
+} from '@876/projects/contracts'
 import { FleetPage } from './fleet-page'
 import { QueuePage } from './queue-page'
 import { UsagePage } from './usage-page'
@@ -20,7 +24,8 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-const request = (extra: Partial<ExecutionRequest> = {}): ExecutionRequest => ({
+type BoardRequest = ExecutionRequest & ExecutionBoardRequest
+const request = (extra: Partial<BoardRequest> = {}): BoardRequest => ({
   id: 'r1',
   key: 'k1',
   state: 'running',
@@ -72,6 +77,34 @@ describe('Fleet overview', () => {
     expect(within(card).getByTestId('machine-work')).toHaveTextContent(
       'Running 1 · Waiting 1 · Reserved 2.0 GB'
     )
+  })
+
+  it('shows Rex worker runtime, harness, model, block ref, age and memory in the worker row', () => {
+    render(
+      <FleetPage
+        initialFleet={fleet({ machines: [machine()] })}
+        initialBoard={board([
+          request({
+            key: 'agex_rex',
+            executionId: 'agex_rex',
+            harness: 'codex',
+            model: 'gpt-6.2-sol',
+            runtime: 'rex',
+            blockRef: 'block:abcd-1234',
+            memoryMb: 1500,
+            ageSeconds: 125,
+          }),
+        ])}
+        generatedAt={NOW}
+      />
+    )
+    const worker = screen.getByTestId('machine-worker')
+    expect(worker).toHaveTextContent('Orchestrator orch_1')
+    expect(worker).toHaveTextContent('codex gpt-6.2-sol')
+    expect(worker).toHaveTextContent('rex')
+    expect(worker).toHaveTextContent('block:abcd-1234')
+    expect(worker).toHaveTextContent('1.5 GB')
+    expect(worker).toHaveTextContent('2m')
   })
 
   it('opens with one sentence on what needs you, and puts the machine that needs a look first', () => {

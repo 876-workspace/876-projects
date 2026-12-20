@@ -65,6 +65,8 @@ import {
   isTerminalDaemonCommandStatus,
   quotaCheckIn,
   delegationRoleSchema,
+  DelegationRejectedError,
+  type DelegationRejectReason,
   type ExecutionBoard,
   type FleetStatus,
   type Machine,
@@ -101,11 +103,10 @@ import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
 import { commandReparent } from './daemon/reparent-command.js'
 import { commandResume } from './daemon/resume-command.js'
+import { commandRestart } from './daemon/restart-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
-import {
-  resolveDelegationApi,
-  resolveLaunchCapabilities,
-} from './daemon/delegations.js'
+import { resolveDelegationApi } from './daemon/delegations.js'
+import { resolveLaunchCapabilities } from './daemon/launch/access.js'
 import { launchOffline } from './daemon/offline-launch.js'
 import { resolveLaunchModel } from './model-catalog.js'
 import {
@@ -511,7 +512,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -536,6 +537,7 @@ function usage(out: CliOutput): number {
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
+  out.log('       eight76 restart --execution <id> [--reason <text>] [--json]')
   out.log('       eight76 accounts <list|add|map|detect|set-window>')
   out.log(
     '       eight76 accounts keepalive <account> [--enable|--disable] [--policy after-reset|schedule|before-work] [--model <m>] [--effort <e>] [--at HH:MM ...] [--json]'
@@ -650,7 +652,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|none|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -1155,32 +1157,40 @@ async function commandRecipe(
   args: string[],
   launch = false
 ): Promise<number> {
-  const force = args.includes('--force')
   const runtimeIndex = args.indexOf('--runtime')
   const runtime = runtimeIndex < 0 ? 'rex' : args[runtimeIndex + 1]
-  if (runtime !== 'rex' && runtime !== 'none' && runtime !== 't3')
-    return failDelegate(out, true, 'Invalid --runtime.', 2)
+  if (runtime !== 'rex' && runtime !== 't3')
+    return failDelegate(
+      out,
+      true,
+      runtime === undefined
+        ? '--runtime needs a value.'
+        : `Unknown option for delegate: --runtime ${runtime}.`,
+      2
+    )
   const parsed = parseDelegateArgs(
     args.filter(
-      (arg, index) =>
-        arg !== '--force' &&
-        (runtimeIndex < 0 ||
-          (index !== runtimeIndex && index !== runtimeIndex + 1))
+      (_arg, index) =>
+        runtimeIndex < 0 || (index !== runtimeIndex && index !== runtimeIndex + 1)
     )
   )
   if (!parsed.ok) return failDelegate(out, true, parsed.error, parsed.code)
   const options = parsed.value
   if (options.help) {
     out.log(
-      'Usage: eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--force] [--runtime rex|none]'
+      'Usage: eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--runtime rex|t3]'
     )
     return 0
   }
   try {
     if (options.access === 'standard')
-      throw new Error('Launch recipes require full worker access.')
+      throw new DelegationRejectedError(
+        'invalid-config',
+        'Launch recipes require full worker access.'
+      )
     if (options.dryRun)
-      throw new Error(
+      throw new DelegationRejectedError(
+        'invalid-config',
         'Use eight76 delegate --dry-run for the admission preview.'
       )
     if (options.machine) {
@@ -1190,13 +1200,16 @@ async function commandRecipe(
         machineId(env.homeDir),
       ])
       if (options.machine !== machine.label && options.machine !== id)
-        throw new Error('Request the recipe on the target machine.')
+        throw new DelegationRejectedError(
+          'invalid-config',
+          'Request the recipe on the target machine.'
+        )
     }
     const selectedProfile = options.profile
       ? await readLegacyLaunchProfile(env, options.profile)
       : undefined
     if (selectedProfile && !selectedProfile.ok)
-      throw new Error(selectedProfile.error)
+      throw new DelegationRejectedError('invalid-config', selectedProfile.error)
     const preset = selectedProfile?.profile
     const harness =
       options.harness ??
@@ -1204,7 +1217,10 @@ async function commandRecipe(
     const requestedModel = options.model ?? preset?.model
     const api = await resolveDelegationApi(env.homeDir)
     if (!api)
-      throw new Error('Projects credentials unavailable. Run eight76 login.')
+      throw new DelegationRejectedError(
+        'invalid-credentials',
+        'Projects credentials unavailable. Run eight76 login.'
+      )
     const { buildLaunchRecipe, resolveRecipeModel } =
       await import('./daemon/launch-recipe.js')
     const resolved = requestedModel
@@ -1214,14 +1230,18 @@ async function commandRecipe(
     const parentExecutionId =
       options.parent ?? (await resolveCallingExecutionId(env.homeDir))
     if (!parentExecutionId)
-      throw new Error('Start a Projects session before requesting a recipe.')
+      throw new DelegationRejectedError(
+        'invalid-credentials',
+        'Start a Projects session before requesting a recipe.'
+      )
     const authority = await resolveLaunchCapabilities(
       api,
       parentExecutionId,
       options.role === 'orchestrator',
       options.grants
     )
-    if (authority.error) throw new Error(authority.error)
+    if (authority.error)
+      throw new DelegationRejectedError('unauthorized', authority.error)
     const created = await api.projects.delivery.delegations.create(
       api.organizationId,
       {
@@ -1250,13 +1270,15 @@ async function commandRecipe(
           : {}),
       }
     )
-    if (created.error) throw new Error(created.error.message)
+    if (created.error)
+      throw /forbidden|unauthori[sz]ed|permission/i.test(created.error.code ?? '')
+        ? new DelegationRejectedError('unauthorized', created.error.message)
+        : new Error(created.error.message)
     const recipe = await buildLaunchRecipe({
       api,
       executionId: created.data.executionId,
       host: env,
       cwd: options.cwd,
-      force,
       runtime,
       worktree: options.worktree,
       worktreeSetup: options.worktreeSetup,
@@ -1264,59 +1286,81 @@ async function commandRecipe(
       grants: options.grants,
       capabilities: authority.capabilities,
     })
-    out.log(JSON.stringify(recipe, null, 2))
-    if (launch && recipe.runtime === 'rex') {
-      const { launchRexRecipe } = await import('./daemon/rex-recipe-launcher.js')
-      await launchRexRecipe({
-        projects: api.projects,
-        organizationId: api.organizationId,
-        homeDir: env.homeDir,
-        executionId: recipe.executionId,
-        label: recipe.label,
-        cwd: recipe.cwd,
-        command: recipe.command,
-        envFile: recipe.envFile,
-        after: recipe.after,
-      })
-    } else if (launch && recipe.runtime === 'none' && !recipe.after.length) {
-      const { readFile, unlink, open } = await import('node:fs/promises')
-      const childEnv = JSON.parse(await readFile(recipe.envFile, 'utf8'))
-      await unlink(recipe.envFile)
-      const { spawnHarnessProcess } = await import('./daemon/processes.js')
-      const log = await open(recipe.envFile + '.log', 'a', 0o600)
-      try {
-        const worker = spawnHarnessProcess(
-          recipe.command[0]!,
-          recipe.command.slice(1),
-          {
-            cwd: recipe.cwd,
-            env: childEnv,
-            stdio: ['ignore', log.fd, log.fd],
-            detached: true,
-          }
-        )
-        const exited = new Promise<number | null>((resolve) =>
-          worker.once('exit', resolve)
-        )
-        await new Promise<void>((resolve, reject) => {
-          worker.once('spawn', resolve)
-          worker.once('error', reject)
+    if (!launch) {
+      out.log(JSON.stringify({ ...recipe, state: 'prepared' }, null, 2))
+      return 0
+    }
+    const { unlink } = await import('node:fs/promises')
+    const refuse = async (message: string) => {
+      await unlink(recipe.envFile).catch(() => undefined)
+      return failRecipe(out, 'runtime-not-launchable', message)
+    }
+    switch (recipe.runtime) {
+      case 'rex': {
+        const { launchRexRecipe } = await import('./daemon/rex-recipe-launcher.js')
+        const started = await launchRexRecipe({
+          projects: api.projects,
+          organizationId: api.organizationId,
+          homeDir: env.homeDir,
+          executionId: recipe.executionId,
+          label: recipe.label,
+          cwd: recipe.cwd,
+          command: recipe.command,
+          envFile: recipe.envFile,
+          after: recipe.after,
         })
-        if (options.wait) return (await exited) ?? 1
-        worker.unref()
-      } finally {
-        await log.close()
+        out.log(
+          JSON.stringify(
+            {
+              ...recipe,
+              state: 'running',
+              blockRef: started.blockRef,
+              pid: started.pid,
+              machineId: started.machineId,
+              bindingPending: !started.bindingRecorded,
+            },
+            null,
+            2
+          )
+        )
+        return 0
+      }
+      case 't3':
+        return refuse('T3 recipes run in T3: open the recipe there.')
+      default: {
+        const unreachable: never = recipe.runtime
+        throw new Error(`Unhandled recipe runtime: ${String(unreachable)}`)
       }
     }
-    return 0
   } catch (error) {
-    return failDelegate(
+    const { RexLaunchError } = await import('./runtimes/rex-runner.js')
+    const { LaunchRecipeError } = await import('./daemon/launch-recipe.js')
+    if (error instanceof RexLaunchError)
+      return failRecipe(out, error.kind, error.hint)
+    if (error instanceof LaunchRecipeError)
+      return failRecipe(out, error.code, error.message, error.reason)
+    if (error instanceof DelegationRejectedError)
+      return failRecipe(out, error.reason, error.message, error.reason)
+    return failRecipe(
       out,
-      true,
-      error instanceof Error ? error.message : String(error),
-      1
+      'recipe-failed',
+      error instanceof Error ? error.message : String(error)
     )
   }
+}
+
+/** Prints the one JSON error document on stdout; the message also goes to stderr for people reading a terminal. */
+function failRecipe(
+  out: CliOutput,
+  kind: string,
+  error: string,
+  reason?: DelegationRejectReason
+): number {
+  out.log(
+    JSON.stringify({ ok: false, kind, error, ...(reason ? { reason } : {}) }, null, 2)
+  )
+  emitCliError(out, error)
+  return 1
 }
 
 async function commandDelegateInner(
@@ -2698,6 +2742,12 @@ export async function runCli(
     )
   if (group === 'resume')
     return commandResume(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  if (group === 'restart')
+    return commandRestart(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)

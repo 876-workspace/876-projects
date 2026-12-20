@@ -831,6 +831,14 @@ export const PROJECTS_ERRORS = {
       'This attempt is terminal. Start a new Run/Execution to continue implementation.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/execution-already-running': {
+    message: 'This execution is already running.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/execution-already-completed': {
+    message: 'This execution finished successfully and cannot be restarted.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/plan-not-found': {
     message: 'The Plan could not be found for this run.',
     httpStatus: 404 as HttpStatusCode,

@@ -307,7 +307,7 @@ describe('ExecutionNotice producers and endpoints', () => {
           subjectExecutionId: 'exec_child',
           kind: 'child.lost',
           summary:
-            'agy/claude-3-5-sonnet worker on Brief P2 (itask_1): stopped responding 10 min ago and is marked lost. Recovery report agexrpt_rec. Inspect the working tree before re-delegating.',
+            'agy/claude-3-5-sonnet worker on Brief P2 (itask_1): stopped responding 10 min ago and is marked lost. Recovery report agexrpt_rec. Inspect the working tree, then restart with eight76 restart --execution exec_child.',
           payload: {
             childExecutionId: 'exec_child',
             reportId: 'agexrpt_rec',

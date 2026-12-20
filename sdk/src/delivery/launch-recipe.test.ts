@@ -13,6 +13,7 @@ describe('launch recipe schema', () => {
     command: ['codex', 'exec'],
     envFile: '/private/env.json',
     after: ['exec_dependency'],
+    warnings: [],
     route: {
       harness: 'codex',
       model: 'gpt-6.2-sol',
@@ -71,6 +72,9 @@ describe('launch recipe schema', () => {
   it('rejects unknown runtime values', () => {
     expect(
       launchRecipeSchema.safeParse({ ...recipe, runtime: 'process' }).success
+    ).toBe(false)
+    expect(
+      launchRecipeSchema.safeParse({ ...recipe, runtime: 'none' }).success
     ).toBe(false)
   })
 })

@@ -2872,11 +2872,34 @@ export async function updateProcessRuntime(params: {
       if (!execution) return { kind: 'not-found' as const }
       const binding = execution.runtimeBinding
       const currentStatus = binding?.runtimeStatus ?? 'pending'
+      const requestedAttempt =
+        params.metadata &&
+        typeof params.metadata === 'object' &&
+        !Array.isArray(params.metadata) &&
+        typeof params.metadata.rexAttempt === 'number'
+          ? params.metadata.rexAttempt
+          : null
+      if (
+        requestedAttempt !== null &&
+        requestedAttempt !== (binding?.attemptNumber ?? 1)
+      ) {
+        return { kind: 'late-exit' as const }
+      }
       const canceled =
         currentStatus === 'cancelled' ||
         execution.status === 'canceled' ||
         execution.status === 'cancelled' ||
         execution.sessionOutcome === 'cancelled'
+      const rexCancellation =
+        params.provider === 'rex' &&
+        params.runtimeStatus === 'exited' &&
+        params.terminationReason === 'cancelled' &&
+        !params.heartbeat
+      const rexMaxRuntime =
+        params.provider === 'rex' &&
+        params.runtimeStatus === 'exited' &&
+        params.terminationReason === 'max-runtime' &&
+        !params.heartbeat
       const correctable =
         currentStatus === 'lost' ||
         currentStatus === 'startup_failed' ||
@@ -2889,6 +2912,8 @@ export async function updateProcessRuntime(params: {
           : execution.status,
       }
       if (params.runtimeStatus === 'exited' && !params.heartbeat) {
+        if (rexCancellation && currentStatus === 'cancelled')
+          return { kind: 'unchanged' as const }
         if (currentStatus === 'exited')
           return (params.exitCode ?? null) === (binding?.exitCode ?? null)
             ? { kind: 'unchanged' as const }
@@ -2906,7 +2931,9 @@ export async function updateProcessRuntime(params: {
             ? { kind: 'unchanged' as const }
             : terminal
 
-        if (canceled || correctable) {
+        // A Rex cancellation acknowledges a stop, including when the server
+        // has already canceled the Execution. Other exits remain late facts.
+        if ((canceled && !rexCancellation) || correctable) {
           // Use the protected, per-Execution journal entry to dedupe cancelled
           // executions too, whose runtime status must not be changed to exited.
           const eventId = `devt_late_exit_${execution.id}`
@@ -3080,7 +3107,7 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
         }
       }
       if (
-        canceled ||
+        (canceled && !rexCancellation) ||
         correctable ||
         TERMINAL_PROCESS_STATUSES.has(currentStatus)
       ) {
@@ -3288,10 +3315,13 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
           },
         })
       }
-      const endedStatus = executionStatusForEndedRuntime(
-        nextStatus,
-        execution.status
-      )
+      const endedStatus =
+        rexMaxRuntime && (execution.status === 'queued' || execution.status === 'running')
+          ? 'failed'
+          : executionStatusForEndedRuntime(
+              rexCancellation ? 'cancelled' : nextStatus,
+              execution.status
+            )
       if (endedStatus && nextStatus !== currentStatus) {
         // A launch that ended before or while running must leave the open set,
         // or it keeps counting against the delegation limit forever.
@@ -3306,7 +3336,9 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
                     ? { terminationReason: params.terminationReason }
                     : {}),
                 }
-              : {}),
+              : rexMaxRuntime
+                ? { sessionOutcome: 'failed', terminationReason: 'max-runtime' }
+                : {}),
             finishedAt: params.updatedAt,
             updatedAt: params.updatedAt,
           },
@@ -3318,7 +3350,7 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
           params.updatedAt
         )
         // A later session-end request sees the execution as already ended.
-        if (endedStatus === 'canceled')
+        if (endedStatus === 'canceled' || rexMaxRuntime)
           await releaseForExecutions(
             tx,
             params.tenantId,
@@ -3326,6 +3358,15 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
             'ended',
             params.updatedAt
           )
+        if (rexMaxRuntime)
+          await tx.delegationToken.updateMany({
+            where: {
+              tenantId: params.tenantId,
+              executionId: execution.id,
+              revokedAt: null,
+            },
+            data: { revokedAt: params.updatedAt },
+          })
       }
       // A launch that names no harness on the Execution; the daemon
       // reports it here so the live view never reads "Unknown harness".
@@ -4255,6 +4296,7 @@ export type ExecutionUpdate = {
   modelKey?: string | null
   reasoningEffort?: string | null
   status?: string
+  sessionOutcome?: string | null
   harnessSessionId?: string | null
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
@@ -4275,6 +4317,132 @@ export type ExecutionUpdate = {
   reportSummary?: string | null
   reportResult?: string | null
   updatedAt: bigint
+}
+
+/** Record a new attempt on the existing Execution, fencing the old runtime. */
+export async function restartExecutionRuntime(params: {
+  tenantId: string
+  runId: string
+  executionId: string
+  reason: string
+  updatedAt: bigint
+}): Promise<
+  | {
+      kind: 'restarted'
+      attemptNumber: number
+      previousRuntimeBindingId: string
+    }
+  | { kind: 'not-found' }
+  | { kind: 'running'; currentStatus: string }
+  | { kind: 'successful'; executionStatus: string }
+> {
+  const result = await withRunTransaction(
+    params.tenantId,
+    params.runId,
+    async (tx) => {
+      const execution = await tx.execution.findFirst({
+        where: {
+          id: params.executionId,
+          tenantId: params.tenantId,
+          runId: params.runId,
+        },
+        include: { runtimeBinding: true },
+      })
+      if (!execution) return { kind: 'not-found' as const }
+      const binding = execution.runtimeBinding
+      if (
+        ['pending', 'starting', 'connected', 'running'].includes(
+          binding?.runtimeStatus ?? 'pending'
+        ) ||
+        execution.status === 'running'
+      ) {
+        return {
+          kind: 'running' as const,
+          currentStatus: binding?.runtimeStatus ?? execution.status,
+        }
+      }
+      if (
+        execution.status === 'completed' ||
+        execution.accepted ||
+        execution.sessionOutcome === 'completed' ||
+        execution.sessionOutcome === 'handed_off'
+      ) {
+        return {
+          kind: 'successful' as const,
+          executionStatus: execution.status,
+        }
+      }
+      const attemptNumber = (binding?.attemptNumber ?? 1) + 1
+      const previousRuntimeBindingId = binding
+        ? `${execution.id}:${binding.attemptNumber ?? 1}`
+        : execution.id
+      if (binding) {
+        await tx.executionRuntimeBinding.update({
+          where: {
+            tenantId_executionId: {
+              tenantId: params.tenantId,
+              executionId: execution.id,
+            },
+          },
+          data: {
+            attemptNumber,
+            previousRuntimeBindingId,
+            restartReason: params.reason,
+            runtimeStatus: 'pending',
+            runtimeUpdatedAt: params.updatedAt,
+            exitCode: null,
+            terminationReason: null,
+            pid: null,
+            pidStartTime: null,
+            heartbeatAt: null,
+          },
+        })
+      } else {
+        await tx.executionRuntimeBinding.create({
+          data: {
+            tenantId: params.tenantId,
+            executionId: execution.id,
+            provider: 'rex',
+            authority: 'projects',
+            attemptNumber,
+            previousRuntimeBindingId,
+            restartReason: params.reason,
+            runtimeStatus: 'pending',
+            runtimeUpdatedAt: params.updatedAt,
+          },
+        })
+      }
+      const nextStatus = execution.status === 'queued' ? 'queued' : 'running'
+      const updated = await tx.execution.updateManyAndReturn({
+        where: {
+          tenantId: params.tenantId,
+          id: execution.id,
+          status: execution.status,
+          ...(execution.finishedAt !== null ? { finishedAt: execution.finishedAt } : {}),
+        },
+        data: {
+          status: nextStatus,
+          sessionOutcome: null,
+          startedAt: execution.startedAt ?? params.updatedAt,
+          finishedAt: null,
+          exitCode: null,
+          terminationReason: null,
+          updatedAt: params.updatedAt,
+        },
+      })
+      if (updated.length === 0)
+        return {
+          kind: 'running' as const,
+          currentStatus: binding?.runtimeStatus ?? execution.status,
+        }
+      return {
+        kind: 'restarted' as const,
+        attemptNumber,
+        previousRuntimeBindingId,
+      }
+    }
+  )
+  return result ?? { kind: 'not-found' }
 }
 
 export async function upsertExecutionUsage(

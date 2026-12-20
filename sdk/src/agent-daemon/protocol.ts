@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
 import type { CleanupReport, FleetStatus } from '../machines.js'
+import type { DelegationRejectReason } from '../delivery/launch-recipe.js'
 import type { ExecutionNotice } from '../notices.js'
 import type { TapLevel } from '../runtime/tap.js'
 import type { RuntimeStatus } from '../types/agent-sessions.js'
@@ -138,6 +139,8 @@ export type DelegationStartResult =
       effort?: string
       state: DaemonEntryPhase
       warnings: string[]
+      /** The Rex worker runs but Projects has not recorded its runtime binding; the daemon keeps retrying. */
+      bindingPending?: true
       /** Effective working directory (differs from requested cwd when an isolated worktree was created). */
       cwd?: string
       chose?: string
@@ -151,6 +154,8 @@ export type DelegationStartResult =
       executionId: string
       route?: string
       code?: string
+      /** Set when the launch was refused, never for a runtime failure; only these three values compile. */
+      reason?: DelegationRejectReason
       error: string
       details?: Record<string, unknown>
     }

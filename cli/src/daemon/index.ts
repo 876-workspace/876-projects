@@ -58,10 +58,13 @@ import { LocalPathIndex } from './path-index.js'
 import { collectCheckoutReports } from './uncommitted.js'
 import { ProcessObserver } from './observer.js'
 import {
+  activeDelegationsOf,
   handleDelegationExit,
+  handleRexExit,
+} from './launch/exit.js'
+import {
   resolveDelegationApi,
   startDelegation,
-  settleRexDelegation,
   type DelegationApi,
   type DelegationContext,
 } from './delegations.js'
@@ -71,11 +74,12 @@ import {
   resumeLauncher,
 } from './command-channel.js'
 import { runRemoteHeavyJob } from './remote-job.js'
-import { cachedSessions, CleanupService } from './cleanup.js'
+import { cachedSessions, CleanupService, sweepLeftovers } from './cleanup.js'
 import { readProcfs } from './observer.js'
 import { createSessionArtifacts } from './session-artifacts.js'
+import { createLaunchTap } from './launch-tap.js'
 import { ServerAdmission } from './admission-board.js'
-import { Engine, type EngineOptions } from './engine.js'
+import { DEFAULT_TIMING, Engine, type EngineOptions } from './engine.js'
 import {
   cancelT3Delegation,
   matchT3ThreadByCwd,
@@ -84,6 +88,7 @@ import {
 import { Journal } from './journal.js'
 import { acquireLock } from './lock.js'
 import { Outbox } from './outbox.js'
+import { envFileDir, sweepEnvFiles } from '../runtimes/env-files.js'
 import { createDaemonNoticesCache } from './notices.js'
 import { clampWait, startServer, RequestError } from './server.js'
 import { Costs } from './costs.js'
@@ -230,6 +235,7 @@ export async function runDaemon(
   const api = options.api ?? (() => stored)
   let outbox!: Outbox
   let running!: Engine
+  let rex!: RexForwarder
   const delegationApi = async () =>
     options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
   const quotaHost = {
@@ -561,13 +567,61 @@ export async function runDaemon(
   )
   let lastApiError: string | null = null
   await outbox.load()
-  const rex = new RexForwarder({
-    client: new RexClient(), outbox, machineId: id,
+  await sweepEnvFiles(envFileDir(options.homeDir))
+  const leftoverGraceMs = parseLeftoverGraceMs(
+    options.env?.PROJECTS_LEFTOVER_GRACE_MS ??
+      process.env.PROJECTS_LEFTOVER_GRACE_MS,
+    (message) => void log(message)
+  )
+  const timing = {
+    ...(leftoverGraceMs === null ? {} : { leftoverGraceMs }),
+    ...options.timing,
+  }
+  const admission = new ServerAdmission({
+    api,
+    homeDir: options.homeDir,
+    machineId: id,
+    log: (message) => void log(message),
+  })
+  const admissionContext = async () => {
+    if (!running) throw new Error('daemon is still starting')
+    return running.admissionContext()
+  }
+  rex = new RexForwarder({
+    client: new RexClient(),
+    outbox,
+    machineId: id,
+    api: () => api(),
+    homeDir: options.homeDir,
+    launchTap: createLaunchTap,
+    observerTokens,
+    delegations: activeDelegationsOf(() => running),
     stateFile: join(paths.dir, 'rex-forwarder.json'),
     registrations: async () => (await scanPidRegistry(options.homeDir)).flatMap((entry) =>
       entry.rexBlock && entry.executionId ? [[entry.rexBlock, entry.executionId] as const] : []),
     log: (message) => void log(message),
-    onTerminal: (executionId) => settleRexDelegation(running, executionId),
+    onTerminal: async (executionId, terminal) => {
+      const api = await delegationApi()
+      if (api)
+        await handleRexExit({
+          ...delegationContext(api),
+          executionId,
+          terminal,
+          queueReport: (report) =>
+            outbox.enqueue(`report:${report.sourceRef}`, executionId, {
+              kind: 'report',
+              body: report,
+            }),
+        })
+    },
+    sweepLeftovers: (pid, maxAgeSeconds) =>
+      sweepLeftovers({
+        pid,
+        maxAgeSeconds,
+        graceMs: timing.leftoverGraceMs ?? DEFAULT_TIMING.leftoverGraceMs,
+        readTable: () => readProcfs(),
+      }),
+    admission: admission.runtimeAdmission(admissionContext),
   })
   machine.rexFacts = () => rex.facts
   const noticesCache = createDaemonNoticesCache(delegationApi)
@@ -579,19 +633,17 @@ export async function runDaemon(
     probes: options.probes,
     usage: options.usage,
     observerTokens,
-    recordRexLaunch: (blockRef: string, executionId: string, pid: number | null) => rex.recordLaunch(blockRef, executionId, pid),
+    recordRexLaunch: (
+      blockRef: string,
+      executionId: string,
+      pid: number | null,
+      deadlineAt?: number,
+      metadata?: import('../runtimes/rex-forwarder.js').RexLaunchMetadata
+    ) =>
+      rex.recordLaunch(blockRef, executionId, pid, deadlineAt, metadata),
     workerMemoryMaxMb,
     log: (message: string) => void log(message),
   })
-  const leftoverGraceMs = parseLeftoverGraceMs(
-    options.env?.PROJECTS_LEFTOVER_GRACE_MS ??
-      process.env.PROJECTS_LEFTOVER_GRACE_MS,
-    (message) => void log(message)
-  )
-  const timing = {
-    ...(leftoverGraceMs === null ? {} : { leftoverGraceMs }),
-    ...options.timing,
-  }
   const directObserverRetries = new Map<string, ObserverRetryState>()
   const workerMemoryMaxMb =
     (await machineConfig(options.homeDir)).workerMemoryMaxMb ??
@@ -612,12 +664,9 @@ export async function runDaemon(
     machineId: id,
     machineLabel: (await machineConfig(options.homeDir)).label,
     machine,
-    admission: new ServerAdmission({
-      api,
-      homeDir: options.homeDir,
-      machineId: id,
-      log: (message) => void log(message),
-    }),
+    admission,
+    externalWorkers: () => rex.runningCount(),
+    externalBoardWorkers: () => rex.running(),
     state,
     journal,
     outbox,
@@ -842,6 +891,7 @@ export async function runDaemon(
         command.payload.executionId,
         command.payload.reason
       )) ||
+      (await rex.cancel(command.payload.executionId, command.payload.reason)) ||
       (await cancelT3Delegation(command.payload.executionId, {
         homeDir: options.homeDir,
         log: (message) => void log(message),
@@ -1078,6 +1128,7 @@ export async function runDaemon(
     cancel: async (params) => ({
       cancelled:
         (await running.cancel(params.executionId, params.reason)) ||
+        (await rex.cancel(params.executionId, params.reason)) ||
         (await cancelT3Delegation(params.executionId, {
           homeDir: options.homeDir,
           log: (message) => void log(message),

@@ -39,11 +39,6 @@ import type { AgentSession, ExecutionReport } from '@876/projects'
 
 import { catalogHarnessKey } from '../harness.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
-import { handleHookEvent } from '../integration/hook-run.js'
-import {
-  prepareObserverRegistration,
-  type LaunchProjectsClient,
-} from '../projects.js'
 
 import {
   ADMISSION_RECHECK_MS,
@@ -79,22 +74,8 @@ import {
 } from './admission-board.js'
 import { requestExitClass } from './request-exit-class.js'
 import { queueHeartbeats, HEARTBEAT_MS } from './heartbeat.js'
-import { identifySession } from './resume.js'
-import { findTranscript } from './session-artifacts.js'
-import {
-  buildFingerprint,
-  readClaudeSession,
-  readCodexRollout,
-  type HistoryUsageObservation,
-  type LimitInput,
-} from './usage-readers.js'
 import type { Journal } from './journal.js'
-import {
-  runtimeEventsKey,
-  type Delivery,
-  type Outbox,
-  type QueuedOp,
-} from './outbox.js'
+import type { Delivery, Outbox, QueuedOp } from './outbox.js'
 import {
   pruneRunLogs,
   readLogTail,
@@ -126,6 +107,8 @@ import {
   workerFileReport,
   workerFileSourceRef,
 } from './worker-file-report.js'
+import { workerReport } from './report-fallback.js'
+import { captureUsage as captureUsageFor } from './usage-capture.js'
 import { recordLaunchedHarnessModel } from './preflight.js'
 import {
   dropPartialFirstLine,
@@ -158,42 +141,9 @@ import {
   type JournalEvent,
   type StoppedLeftoverProcess,
 } from './state.js'
-import { createAgyStreamParser } from './taps/agy-stream.js'
-import { createClaudeStreamParser } from './taps/claude-stream.js'
-import { createCodexStreamParser } from './taps/codex-stream.js'
 import { endClassOf } from './taps/end-class.js'
-import type { ObserverTokens } from './taps/observer-tokens.js'
-import { TapRunner, type TapSink } from './taps/runner.js'
-import type { StreamParser, StreamParserOptions } from './taps/types.js'
+import { createLaunchTap, type LaunchTap, type LaunchTapRuntime } from './launch-tap.js'
 import { isProcessAlive, scanPidRegistry } from './watcher.js'
-
-type StreamParserSpec = {
-  hookHarness: HookHarness
-  createParser: (options: StreamParserOptions) => StreamParser
-}
-
-const STREAM_PARSERS: Record<string, StreamParserSpec> = {
-  agy: {
-    hookHarness: 'agy',
-    createParser: createAgyStreamParser,
-  },
-  antigravity: {
-    hookHarness: 'agy',
-    createParser: createAgyStreamParser,
-  },
-  claude: {
-    hookHarness: 'claude-code',
-    createParser: createClaudeStreamParser,
-  },
-  'claude-code': {
-    hookHarness: 'claude-code',
-    createParser: createClaudeStreamParser,
-  },
-  codex: {
-    hookHarness: 'codex',
-    createParser: createCodexStreamParser,
-  },
-}
 
 export const SHARED_TREE_WARNING = (cwd: string) =>
   `Another worker is active in ${cwd}. Workers in one tree see each other's changes; give them disjoint scopePaths or separate trees.`
@@ -257,18 +207,7 @@ export function serverCancellationReason(session: AgentSession): string | null {
   return null
 }
 
-export type LaunchTapRuntime = {
-  registerObserver?: (
-    input: Parameters<LaunchProjectsClient['registerObserver']>[0]
-  ) => Promise<{ id: string } | { refused: string } | null>
-  revokeObserverCredential?: (credentialId: string) => Promise<void>
-  observerTokens?: ObserverTokens
-  onObserverCleared?: () => void
-  /** Profile env overrides for account-scoped cache keying (only non-secret config dirs are retained). */
-  installEnv?: Record<string, string>
-  /** Verified harness CLI version at launch, when known. */
-  harnessVersion?: string | null
-}
+export type { LaunchTapRuntime } from './launch-tap.js'
 
 const MODEL_CACHE_ENV_KEYS = [
   'HOME',
@@ -373,6 +312,14 @@ export type EngineOptions = {
   tap?: EngineTapOptions
   /** Resolves an external T3 thread id by cwd for T3-hosted child processes. */
   resolveT3Thread?: (cwd: string) => Promise<string | null>
+  /** Additional live workers owned by another runtime (for example Rex). */
+  externalWorkers?: () => number
+  /** Additional live workers reported to the shared execution board. */
+  externalBoardWorkers?: () => ReadonlyArray<{
+    key: string
+    pid?: number | null
+    startTime?: string | null
+  }>
 }
 
 type Waiter = {
@@ -480,7 +427,7 @@ export class Engine {
     ReturnType<Engine['requestLaunch']>
   >()
   private readonly children = new Map<string, Spawned>()
-  private readonly taps = new Map<string, TapRunner>()
+  private readonly taps = new Map<string, LaunchTap>()
   private readonly observers = new Map<string, string>()
   private readonly launchTapRuntime = new Map<string, LaunchTapRuntime>()
   private readonly intents = new Map<
@@ -1296,7 +1243,7 @@ export class Engine {
     this.lastLogStat.clear()
     this.pollingQuota.clear()
     for (const runner of this.taps.values()) {
-      void runner.stop({ endClass: 'killed', at: this.now() })
+      void runner.close({ endClass: 'killed', at: this.now() })
     }
     this.taps.clear()
     for (const waiter of this.waiters) {
@@ -1872,6 +1819,15 @@ export class Engine {
   }
 
   /** Called only after an owned startup attempt has exited. */
+  /** Queues a runtime update that is retried until Projects accepts it. */
+  async queueRuntimeUpdate(executionId: string, key: string, body: object) {
+    await this.options.outbox.enqueue(key, executionId, {
+      kind: 'runtime-update',
+      body,
+    })
+    void this.options.outbox.flush()
+  }
+
   async prepareRetry(executionId: string) {
     const entry = this.byExecution(executionId)
     if (!entry?.managed || entry.phase !== 'exited')
@@ -1938,7 +1894,7 @@ export class Engine {
   }
 
   /** Include new running entries even if they appeared during the liveness check. */
-  private runningWorkerCount(dead: ReadonlySet<Entry>): number {
+  private runningWorkerCount(dead: ReadonlySet<Entry>, external = 0): number {
     const seenExec = new Set<string>()
     const seenPid = new Set<string>()
     let count = 0
@@ -1955,7 +1911,7 @@ export class Engine {
       if (pidKey) seenPid.add(pidKey)
       count += 1
     }
-    return count
+    return count + Math.max(0, external)
   }
 
   private queuePositionOf(entryId: string): number {
@@ -2028,7 +1984,7 @@ export class Engine {
     exceptEntryId?: string
   }): LaunchAdmissionNumbers {
     const workers =
-      this.runningWorkerCount(input.dead) +
+      this.runningWorkerCount(input.dead, this.options.externalWorkers?.() ?? 0) +
       this.reservedSpawns(input.exceptEntryId ?? '').length
     const queuedEntries = this.entries().filter(
       (other) => other.phase === 'queued'
@@ -2285,13 +2241,17 @@ export class Engine {
     }
   }
 
-  private async boardCapacityAndLive() {
+  async admissionContext() {
     const [availableMb, dead, pressure] = await Promise.all([
       availableMemoryMb(this.options.readMeminfo),
       this.deadWorkerEntries(),
       memoryPressure(this.options.readPressure),
     ])
-    const live = this.entries()
+    const live: {
+      key: string
+      pid?: number | null
+      startTime?: string | null
+    }[] = this.entries()
       .filter(
         (entry) =>
           entry.managed &&
@@ -2304,6 +2264,12 @@ export class Engine {
         pid: entry.pid,
         startTime: entry.startTime,
       }))
+    const known = new Set(live.map((entry) => entry.key))
+    for (const worker of this.options.externalBoardWorkers?.() ?? []) {
+      if (known.has(worker.key)) continue
+      known.add(worker.key)
+      live.push(worker)
+    }
     return {
       capacity: {
         maxWorkers: this.maxWorkers ?? 256,
@@ -2314,14 +2280,20 @@ export class Engine {
     }
   }
 
+  private async boardCapacityAndLive() {
+    return this.admissionContext()
+  }
+
   /** Renews board leases for live workers while the queue is empty or draining. */
   private async renewBoardLeases(): Promise<void> {
     const admission = this.options.admission
     if (!admission || this.renewingBoard) return
-    const hasRunning = this.entries().some(
-      (entry) =>
-        entry.managed && entry.executionId && this.isRunningWorker(entry)
-    )
+    const hasRunning =
+      (this.options.externalWorkers?.() ?? 0) > 0 ||
+      this.entries().some(
+        (entry) =>
+          entry.managed && entry.executionId && this.isRunningWorker(entry)
+      )
     if (!hasRunning) return
     if (this.now() - this.lastBoardRenewAt < BOARD_RENEW_MS) return
     this.renewingBoard = true
@@ -2783,7 +2755,10 @@ export class Engine {
       availableMemoryMb(this.options.readMeminfo),
     ])
     return {
-      workers: this.runningWorkerCount(deadWorkers),
+      workers: this.runningWorkerCount(
+        deadWorkers,
+        this.options.externalWorkers?.() ?? 0
+      ),
       maxWorkers: this.maxWorkers ?? null,
       availableMb,
     }
@@ -2974,164 +2949,107 @@ export class Engine {
   private startTap(entry: Entry, env: Record<string, string> | undefined) {
     const tap = entry.launch?.tap
     if (!tap || !entry.executionId) return
-    const spec = STREAM_PARSERS[tap.harness]
-    if (!spec) return
     const executionId = entry.executionId
-    const tapEnv: Record<string, string | undefined> = {
-      ...(env ?? {}),
-      PWD: entry.cwd,
-    }
     const tapRuntime = this.launchTapRuntime.get(entry.id)
-    const registerObserver =
-      tapRuntime?.registerObserver ?? this.options.tap?.registerObserver
-    const handleHook =
-      this.options.tap?.handleHook ??
-      ((harness, event) =>
-        handleHookEvent(harness, event, {
-          homeDir: this.options.homeDir,
-          env: tapEnv,
-        }))
-
-    const sink: TapSink = {
-      ensureObserver: async (nativeSessionId) => {
-        if (!registerObserver) return null
-        const prepared = prepareObserverRegistration({
-          executionId,
-          adapterInstanceId: executionId,
-          externalSessionId: nativeSessionId,
-          harnessKey: tap.harness,
-          ...(tap.harnessVersion !== undefined
-            ? { harnessVersion: tap.harnessVersion }
-            : {}),
-          ...(tap.projectId ? { projectId: tap.projectId } : {}),
-        })
-        if (prepared.error !== null) {
-          await this.markObserverRefused(entry, prepared.error)
-          return null
-        }
-        let registered: { id: string } | { refused: string } | null
-        try {
-          registered = await registerObserver(prepared.data)
-        } catch (error) {
-          const reason = error instanceof Error ? error.message : String(error)
-          await this.markObserverRefused(entry, reason)
-          return null
-        }
-        if (registered && 'id' in registered) {
-          this.observers.set(entry.id, registered.id)
-          await this.markObserverRegistered(entry)
-          return { observerId: registered.id }
-        }
-        await this.markObserverRefused(
-          entry,
-          registered && 'refused' in registered ? registered.refused : null
-        )
-        return null
-      },
-      enqueue: async (observerId, events) => {
-        await this.options.outbox.enqueue(
-          runtimeEventsKey(observerId, events),
-          executionId,
-          {
-            kind: 'runtime-events',
-            body: {
-              observerId,
-              events: events.map((event) => ({ ...event, credentialId: '' })),
-            },
-          }
-        )
-      },
-      handleHook,
-      onActivity: (atMs) => {
-        this.recordActivity(entry.id, atMs)
-      },
-      onQuotaExhausted: async ({ resetsAt }) => {
-        if (
-          !this.isCurrentRunning(entry) ||
-          this.liveEvidence.has(entry.id) ||
-          this.intents.has(entry.id)
-        )
-          return
-        const now = this.now()
-        const logPath = runLogPath(this.options.paths.runs, executionId)
-        const { tail, sawEvent } = await this.startupTail(entry.id, logPath)
-        const buckets = createBucketMap(
-          readBucketOverrides(this.options.homeDir)
-        )
-        const harness = normalizeLaunchHarness(
-          entry.launch?.harness ?? tap.harness
-        )
-        const model = entry.launch?.model ?? ''
-        const fromLog = parseHarnessEnd({
-          exitCode: null,
-          signal: null,
-          alive: true,
-          tail,
-          sawEvent,
-          launch: {
-            harness,
-            account: entry.launch?.usageAccount,
-            model,
-          },
-          now: Math.floor(now / 1000),
-          buckets,
-        })
-        const bucket = fromLog.bucket ?? buckets.bucketOf(harness, model)
-        const resolvedReset = fromLog.resetsAt ?? resetsAt
-        const parsed: QuotaParse =
-          fromLog.class === 'quota' && !isEight76RefusalLine(fromLog.evidence)
-            ? fromLog
-            : {
-                class: 'quota',
-                bucket,
-                ...(resolvedReset !== undefined
-                  ? { resetsAt: resolvedReset }
-                  : {}),
-                evidence: formatAccountQuotaDetail(
-                  harness,
-                  bucket,
-                  resolvedReset
-                ),
-              }
-        await this.handleLiveQuotaOrAuth(entry, parsed, tail, now)
-      },
-      onModelTurnSucceeded: async (observedAt) => {
-        this.recordActivity(entry.id, observedAt * 1000)
-        const prevSuccess = this.lastModelSuccessAt.get(entry.id)
-        if (prevSuccess === undefined || observedAt > prevSuccess) {
-          this.lastModelSuccessAt.set(entry.id, observedAt)
-        }
-        await this.recordTurnQuota(entry, observedAt)
-        await this.recordModelStarted(entry)
-      },
-    }
-
-    const parser = spec.createParser({
-      cwd: entry.cwd,
-      ...(tap.nativeSessionId ? { nativeSessionId: tap.nativeSessionId } : {}),
-      now: () => this.now(),
-    })
-    const runner = new TapRunner({
+    const launchTap = createLaunchTap({
       executionId,
-      harness: spec.hookHarness,
-      harnessVersion: tap.harnessVersion,
-      organizationId: tap.organizationId,
-      projectId: tap.projectId,
-      file: runLogPath(this.options.paths.runs, executionId),
+      entryId: entry.id,
       cwd: entry.cwd,
-      level: tap.level,
-      provenance: 'stream',
-      parser,
-      sink,
-      ...(tap.nativeSessionId ? { nativeSessionId: tap.nativeSessionId } : {}),
+      ...(env ? { env } : {}),
+      tap,
+      ...(tapRuntime ? { tapRuntime } : {}),
+      ...(this.options.tap?.registerObserver
+        ? { defaultRegisterObserver: this.options.tap.registerObserver }
+        : {}),
+      ...(this.options.tap?.revokeObserverCredential
+        ? {
+            defaultRevokeObserverCredential:
+              this.options.tap.revokeObserverCredential,
+          }
+        : {}),
+      ...(this.options.tap?.observerTokens
+        ? { observerTokens: this.options.tap.observerTokens }
+        : {}),
+      ...(this.options.tap?.handleHook
+        ? { handleHook: this.options.tap.handleHook }
+        : {}),
       homeDir: this.options.homeDir,
+      file: runLogPath(this.options.paths.runs, executionId),
+      outbox: this.options.outbox,
       now: () => this.now(),
       ...(this.options.tap?.pollMs !== undefined
         ? { pollMs: this.options.tap.pollMs }
         : {}),
+      sink: {
+        markObserverRefused: (reason) =>
+          this.markObserverRefused(entry, reason),
+        markObserverRegistered: async (observerId) => {
+          this.observers.set(entry.id, observerId)
+          await this.markObserverRegistered(entry)
+        },
+        onActivity: (atMs) => this.recordActivity(entry.id, atMs),
+        onQuotaExhausted: async ({ resetsAt }) => {
+          if (
+            !this.isCurrentRunning(entry) ||
+            this.liveEvidence.has(entry.id) ||
+            this.intents.has(entry.id)
+          )
+            return
+          const now = this.now()
+          const logPath = runLogPath(this.options.paths.runs, executionId)
+          const { tail, sawEvent } = await this.startupTail(entry.id, logPath)
+          const buckets = createBucketMap(
+            readBucketOverrides(this.options.homeDir)
+          )
+          const harness = normalizeLaunchHarness(
+            entry.launch?.harness ?? tap.harness
+          )
+          const model = entry.launch?.model ?? ''
+          const fromLog = parseHarnessEnd({
+            exitCode: null,
+            signal: null,
+            alive: true,
+            tail,
+            sawEvent,
+            launch: {
+              harness,
+              account: entry.launch?.usageAccount,
+              model,
+            },
+            now: Math.floor(now / 1000),
+            buckets,
+          })
+          const bucket = fromLog.bucket ?? buckets.bucketOf(harness, model)
+          const resolvedReset = fromLog.resetsAt ?? resetsAt
+          const parsed: QuotaParse =
+            fromLog.class === 'quota' && !isEight76RefusalLine(fromLog.evidence)
+              ? fromLog
+              : {
+                  class: 'quota',
+                  bucket,
+                  ...(resolvedReset !== undefined
+                    ? { resetsAt: resolvedReset }
+                    : {}),
+                  evidence: formatAccountQuotaDetail(
+                    harness,
+                    bucket,
+                    resolvedReset
+                  ),
+                }
+          await this.handleLiveQuotaOrAuth(entry, parsed, tail, now)
+        },
+        onModelTurnSucceeded: async (observedAt) => {
+          this.recordActivity(entry.id, observedAt * 1000)
+          const prevSuccess = this.lastModelSuccessAt.get(entry.id)
+          if (prevSuccess === undefined || observedAt > prevSuccess) {
+            this.lastModelSuccessAt.set(entry.id, observedAt)
+          }
+          await this.recordTurnQuota(entry, observedAt)
+          await this.recordModelStarted(entry)
+        },
+      },
     })
-    this.taps.set(entry.id, runner)
-    runner.start()
+    if (launchTap) this.taps.set(entry.id, launchTap)
   }
 
   private async stopTap(
@@ -3150,7 +3068,7 @@ export class Engine {
       tail: outputTail ?? '',
       oomKilled,
     })
-    await runner.stop({ endClass, at: exit.at }).catch((error) => {
+    await runner.close({ endClass, at: exit.at }).catch((error) => {
       this.options.log(
         `warning: tap stop failed for ${entry.id}: ${error instanceof Error ? error.message : String(error)}`
       )
@@ -3952,22 +3870,11 @@ export class Engine {
     )
   }
 
-  /** A report the worker filed itself (not one this daemon or the server wrote). */
-  private workerReport(reports: ExecutionReport[] | null) {
-    return (
-      reports?.find(
-        (report) =>
-          report.kind !== 'recovery' &&
-          (report.status === 'final' || report.status === 'partial')
-      ) ?? null
-    )
-  }
-
   private async awaitWorkerReport(executionId: string) {
     const deadline = this.now() + this.timing.reportWaitMs
     for (;;) {
       if (this.stopped) return null
-      const report = this.workerReport(
+      const report = workerReport(
         (await this.options.api()?.reports(executionId)) ?? null
       )
       if (report || this.stopped || this.now() >= deadline) return report
@@ -4042,12 +3949,12 @@ export class Engine {
       entry.spawnedAt === null &&
       entry.pid === null
     const owesReport = isWorker(entry) && !cancelledBeforeSpawn
-    const workerReport =
+    const existingReport =
       executionId && owesReport
         ? earlyFailure ||
           exit.cause === 'lost' ||
           this.liveEvidence.has(entry.id)
-          ? this.workerReport((await api?.reports(executionId)) ?? null)
+          ? workerReport((await api?.reports(executionId)) ?? null)
           : await this.awaitWorkerReport(executionId)
         : null
     const session = executionId
@@ -4057,7 +3964,7 @@ export class Engine {
     const writtenReport =
       executionId &&
       owesReport &&
-      !workerReport &&
+      !existingReport &&
       entry.managed &&
       !ownedElsewhere
         ? await readWorkerFileReport({
@@ -4092,7 +3999,7 @@ export class Engine {
     if (this.stopped) return
     const connected =
       this.connected.has(entry.id) ||
-      workerReport !== null ||
+      existingReport !== null ||
       session?.processStatus === 'connected' ||
       session?.processStatus === 'running'
     const classification: ExitClassification = classifyExit({
@@ -4127,7 +4034,7 @@ export class Engine {
         !session?.lastActivityAt &&
         !session?.currentTask,
       outputTail: outputTail ?? '',
-      reportResult: workerReport?.result ?? fileReport?.result ?? null,
+      reportResult: existingReport?.result ?? fileReport?.result ?? null,
       maxRuntimeMs: entry.launch?.maxRuntimeMs ?? null,
       cause: exit.cause,
       detail: exit.detail,
@@ -4151,7 +4058,7 @@ export class Engine {
     if (
       liveEvidence &&
       (liveEvidence.class === 'quota' || liveEvidence.class === 'auth') &&
-      !workerReport &&
+      !existingReport &&
       exit.cause === 'exit'
     ) {
       classification.endReason =
@@ -4202,7 +4109,7 @@ export class Engine {
         classification.endDetail
       )
     }
-    let reportId = workerReport?.id ?? null
+    let reportId = existingReport?.id ?? null
     if (executionId && !ownedElsewhere) {
       const quotaExit = classification.endReason === 'usage-limit'
       const startupFailure = classification.runtimeStatus === 'startup_failed'
@@ -4258,11 +4165,11 @@ export class Engine {
           body: fileReport,
         })
       // A startup retry can replace the current attempt and clear its log.
-      if (owesReport && !workerReport && !fileReport && quotaExit)
+      if (owesReport && !existingReport && !fileReport && quotaExit)
         await queueRecoveryReport()
       if (
         entry.managed &&
-        !workerReport &&
+        !existingReport &&
         !fileReport &&
         exit.cause === 'exit' &&
         exit.at - (entry.spawnedAt ?? entry.registeredAt) <= 90_000 &&
@@ -4294,7 +4201,7 @@ export class Engine {
           },
         })
       }
-      if (owesReport && !workerReport && !fileReport && !quotaExit)
+      if (owesReport && !existingReport && !fileReport && !quotaExit)
         await queueRecoveryReport()
       const artifacts = await this.options
         .sessionArtifacts?.(entry, session)
@@ -4360,7 +4267,7 @@ export class Engine {
                 changedFiles: changes?.paths.length ?? null,
                 sharedTree: entry.sharedTree,
                 reportWritten:
-                  !!workerReport ||
+                  !!existingReport ||
                   !!fileReport ||
                   !!reportReady ||
                   !!entry.reportReadyAt,
@@ -4813,99 +4720,21 @@ export class Engine {
     entry: Entry,
     existingSession?: AgentSession | null
   ): Promise<void> {
-    const executionId = entry.executionId
-    if (!executionId) return
     const state = this.usageCaptureState(entry.id)
-    try {
-      const api = this.options.api()
-      const session =
-        existingSession ?? (await api?.session(executionId)) ?? null
-      if (!session?.projectId) return
-
-      const trackingOn = await this.isUsageTrackingEnabled(session.projectId)
-      if (!trackingOn) return
-
-      const identity = identifySession(entry)
-      if (!identity) return
-
-      const isCodex =
-        identity.harness === 'codex' || identity.harness === 'codex-cli'
-      const isClaude =
-        identity.harness === 'claude' || identity.harness === 'claude-code'
-      if (!isCodex && !isClaude) return
-
-      state.transcriptPath ??= await findTranscript(
-        this.options.homeDir,
-        identity.harness,
-        identity.nativeSessionId
-      )
-      const transcriptPath = state.transcriptPath
-      if (!transcriptPath) return
-
-      const content = await readFile(transcriptPath, 'utf8').catch(() => null)
-      if (!content) return
-
-      const fingerprint = buildFingerprint(
-        this.options.machineId,
-        identity.harness,
-        dirname(transcriptPath)
-      )
-
-      let observations: HistoryUsageObservation[] = []
-      let limits: LimitInput[] = []
-
-      if (isCodex) {
-        const parsed = readCodexRollout(content, {
-          sessionId: identity.nativeSessionId,
-          fallbackModel: session.identity.model.value ?? undefined,
-          machineId: this.options.machineId,
-          accountRef:
-            entry.launch?.accountRef ?? entry.launch?.usageAccount ?? 'codex',
-          fingerprint,
-          harnessKey: 'codex',
-        })
-        observations = parsed.observations
-        limits = parsed.limits
-      } else if (isClaude) {
-        const parsed = readClaudeSession(content, {
-          sessionId: identity.nativeSessionId,
-          fingerprint,
-          harnessKey: 'claude-code',
-        })
-        observations = parsed.observations
-      }
-
-      // Only readings after the ones already posted are sent; the server also dedupes.
-      const fresh = observations.slice(state.posted)
-      if (fresh.length > 0) {
-        const lastEventId = fresh[fresh.length - 1]!.sourceEventId
-        const lastSha1 = createHash('sha1').update(lastEventId).digest('hex')
-        const chunks: HistoryUsageObservation[][] = []
-        for (let i = 0; i < fresh.length; i += 500) {
-          chunks.push(fresh.slice(i, i + 500))
-        }
-        const baseKey = `usage:${executionId}:${lastSha1}`
-        for (let k = 0; k < chunks.length; k++) {
-          const key = chunks.length > 1 ? `${baseKey}#${k + 1}` : baseKey
-          await this.options.outbox.enqueue(key, executionId, {
-            kind: 'usage',
-            body: { observations: chunks[k] },
-          })
-        }
-        state.posted = observations.length
-      }
-
-      if (limits.length > 0) {
-        const observedAt = limits[0]!.observedAt
-        const limitKey = `limits:${this.options.machineId}:${observedAt}`
-        await this.options.outbox.enqueue(limitKey, executionId, {
-          kind: 'limits',
-          body: { snapshots: limits },
-        })
-      }
-    } catch (error) {
-      this.options.log(`usage capture failed for ${entry.id}: ${String(error)}`)
-    }
+    await captureUsageFor({
+      deps: {
+        api: this.options.api(),
+        outbox: this.options.outbox,
+        homeDir: this.options.homeDir,
+        machineId: this.options.machineId,
+        log: this.options.log,
+      },
+      entry,
+      executionId: entry.executionId,
+      state,
+      ...(existingSession ? { session: existingSession } : {}),
+      label: entry.id,
+    })
   }
 }
 

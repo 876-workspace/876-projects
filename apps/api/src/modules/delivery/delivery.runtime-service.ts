@@ -20,6 +20,7 @@ import {
 } from './delivery.notice-service.js'
 import type {
   BindDelegationRuntimeBody,
+  RestartDelegationRuntimeBody,
   UpdateDelegationRuntimeBody,
 } from './delivery.schemas.js'
 
@@ -122,6 +123,76 @@ function conflictFieldForBind(
   return {
     param: 'metadata',
     reason: `Execution ${executionId} already has different runtime binding metadata.`,
+  }
+}
+
+/** Start a new runtime attempt on an existing Execution after loss or interruption. */
+export async function restartDelegationRuntime(
+  organizationId: string,
+  executionId: string,
+  input: RestartDelegationRuntimeBody = {}
+): Promise<
+  ServiceResult<{
+    restarted: true
+    attemptNumber: number
+    previousRuntimeBindingId: string
+  }>
+> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return { data: null, error: tenant.error }
+  const execution = await repository.retrieveExecution(
+    tenant.data.id,
+    executionId
+  )
+  if (!execution)
+    return {
+      data: null,
+      error: getError('projects/execution-not-found', {
+        param: 'executionId',
+        message: `executionId "${executionId}" was not found.`,
+      }),
+    }
+  const timestamp = toDbUnixSeconds(nowUnixSeconds())
+  const result = await repository.restartExecutionRuntime({
+    tenantId: tenant.data.id,
+    runId: execution.runId,
+    executionId,
+    reason: input.reason ?? 'restart requested',
+    updatedAt: timestamp,
+  })
+  if (result.kind === 'not-found')
+    return {
+      data: null,
+      error: getError('projects/execution-not-found', {
+        param: 'executionId',
+        message: `executionId "${executionId}" was not found.`,
+      }),
+    }
+  if (result.kind === 'running')
+    return {
+      data: null,
+      error: getError('projects/execution-already-running', {
+        param: 'executionId',
+        message: `Execution ${executionId} is already ${result.currentStatus}.`,
+        description: 'Refusing to restart an Execution that is already running.',
+      }),
+    }
+  if (result.kind === 'successful')
+    return {
+      data: null,
+      error: getError('projects/execution-already-completed', {
+        param: 'executionId',
+        message: `Execution ${executionId} is already ${result.executionStatus}.`,
+        description: 'Refusing to restart an Execution that finished successfully.',
+      }),
+    }
+  return {
+    data: {
+      restarted: true,
+      attemptNumber: result.attemptNumber,
+      previousRuntimeBindingId: result.previousRuntimeBindingId,
+    },
+    error: null,
   }
 }
 

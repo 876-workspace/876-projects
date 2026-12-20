@@ -61,6 +61,7 @@
     "./runtime/capabilities",
     "./runtime/cline-native",
     "./runtime/content-policy",
+    "./runtime/delegation-capabilities",
     "./runtime/display-state",
     "./runtime/envelope",
     "./runtime/generic-process",

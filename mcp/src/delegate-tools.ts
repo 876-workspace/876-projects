@@ -7,7 +7,13 @@ import {
   formatChildLines,
   type DaemonClient,
 } from '@876/projects/agent-daemon'
-import { launchRecipeSchema, type Brief, type DelegationRole, type DelegationStatus } from '@876/projects'
+import {
+  launchRecipeSchema,
+  type Brief,
+  type DelegationRejectReason,
+  type DelegationRole,
+  type DelegationStatus,
+} from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   buildLaunchRecipe,
@@ -16,7 +22,8 @@ import {
   daemonEntryOf,
   hostEnvironmentFromProcess,
   launchRexRecipe,
-  RexUnavailableError,
+  RexLaunchError,
+  REX_UNAVAILABLE_HINT,
   type HostEnvironment,
 } from '@876/agent-runtime'
 
@@ -55,6 +62,21 @@ export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
   'no-healthy-route': 'projects/no-healthy-route',
   'policy-refused': 'projects/execution-policy-refused',
   'not-process-owner': 'projects/not-process-owner',
+}
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+
+/** The reject reason of a Projects refusal code; other failures are not refusals. */
+export function rejectReasonForProjectsCode(
+  code: string
+): DelegationRejectReason | null {
+  if (code === 'projects/forbidden' || code === 'projects/unauthorized')
+    return 'unauthorized'
+  if (code === 'projects/auth-required') return 'invalid-credentials'
+  if (code === 'projects/invalid-request' || code === 'projects/invalid-model')
+    return 'invalid-config'
+  return null
 }
 
 /** Codes the daemon sends that are not preflight codes map to the generic one. */
@@ -365,7 +387,7 @@ export function registerDelegateTools(
     'delegate.start',
     {
       description:
-        'Create a pending Execution, return its launch recipe, and start Rex workers when requested.',
+        'Create a pending Execution and return its launch recipe. With runtime rex it also starts the worker (state running); with runtime t3 it only prepares the recipe (state prepared) for you to run yourself.',
       inputSchema: z.object({
         task: z
           .string()
@@ -470,8 +492,7 @@ export function registerDelegateTools(
           .describe(
             "Sensitivity of the data the new Brief touches. The project's execution rules may limit which workers can take it."
           ),
-        force: z.boolean().optional(),
-        runtime: z.enum(['rex', 't3', 'none']).optional(),
+        runtime: z.enum(['rex', 't3']).optional(),
         worktree: z.boolean().optional(),
         after: z
           .array(z.string().trim().min(1))
@@ -582,7 +603,16 @@ export function registerDelegateTools(
       )
 
       if (createRes.error) {
-        return toolError(createRes.error)
+        // A refused delegation carries one of the three reject reasons.
+        const reason = rejectReasonForProjectsCode(createRes.error.code)
+        return toolError(
+          reason
+            ? {
+                ...createRes.error,
+                details: { ...asRecord(createRes.error.details), reason },
+              }
+            : createRes.error
+        )
       }
       const created = createRes.data
 
@@ -612,7 +642,6 @@ export function registerDelegateTools(
           executionId: created.executionId,
           host,
           cwd: input.cwd,
-          force: input.force,
           runtime: input.runtime,
           worktree: input.worktree,
           maxRuntimeMs: input.maxRuntimeMs,
@@ -633,10 +662,12 @@ export function registerDelegateTools(
             client,
             config.organizationId
           )
-          const summary = `Started ${recipe.route.harness}/${recipe.route.model} in Rex block ${started.blockRef} on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes.`
+          const bindingPending = !started.bindingRecorded
+          const summary = `Started ${recipe.route.harness}/${recipe.route.model} in Rex block ${started.blockRef} on Brief ${briefKey} as task ${created.taskId}. You will get a notice when it finishes.${bindingPending ? ` Projects has not recorded the runtime binding yet (${started.bindingError}); the worker is running.` : ''}`
           return toolSuccess(
             [
               summary,
+              ...recipe.warnings.map((warning) => `Warning: ${warning}`),
               JSON.stringify(recipe, null, 2),
               machines,
               quota.text,
@@ -647,6 +678,7 @@ export function registerDelegateTools(
             {
               ...recipe,
               state: 'running',
+              bindingPending,
               runtimeBinding: {
                 provider: 'rex',
                 authority: 'projects',
@@ -666,6 +698,7 @@ export function registerDelegateTools(
         )
         return toolSuccess(
           [
+            ...recipe.warnings.map((warning) => `Warning: ${warning}`),
             JSON.stringify(recipe, null, 2),
             machines,
             quota.text,
@@ -673,17 +706,22 @@ export function registerDelegateTools(
           ]
             .filter(Boolean)
             .join('\n'),
-          { ...recipe, fleetContext }
+          { ...recipe, state: 'prepared', fleetContext }
         )
       } catch (error) {
         if (error instanceof LaunchRecipeError)
-          return toolError(mapDaemonPreflightCode(error.code), error.message)
-        if (error instanceof RexUnavailableError || (error instanceof Error && /Rex (?:is )?unavailable/i.test(error.message))) {
-          const message = error.message.includes('--runtime none')
-            ? error.message
-            : `${error.message} Retry with --runtime none to run the worker without Rex.`
-          return toolError('projects/rex-unavailable', message)
-        }
+          return toolError({
+            code: mapDaemonPreflightCode(error.code),
+            message: error.message,
+            details: { reason: error.reason },
+          })
+        if (error instanceof RexLaunchError)
+          return toolError(
+            `projects/${error.kind}`,
+            error.kind === 'rex-unavailable'
+              ? `${error.message} ${REX_UNAVAILABLE_HINT}`
+              : error.message
+          )
         throw error
       }
     })

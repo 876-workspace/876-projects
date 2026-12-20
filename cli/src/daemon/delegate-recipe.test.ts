@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -35,7 +35,7 @@ vi.mock('./rex-recipe-launcher.js', async (orig) => {
   }
 })
 
-import { RexUnavailableError } from './rex-recipe-launcher.js'
+import { RexLaunchError } from '../runtimes/rex-runner.js'
 
 function collector(): CliOutput & { lines: string[]; errors: string[] } {
   const lines: string[] = []
@@ -63,6 +63,7 @@ const recipeFixture = (home: string) => ({
     effort: null,
     account: 'codex',
   },
+  warnings: [],
   checks: [],
   advice: {
     usage: [],
@@ -119,6 +120,7 @@ describe('eight76 delegate launch recipe', () => {
       blockRef: 'block:rex_cli',
       pid: 123,
       machineId: 'machine_cli',
+      bindingRecorded: true,
     })
   })
 
@@ -166,12 +168,78 @@ describe('eight76 delegate launch recipe', () => {
         after: ['agex_dependency'],
       })
     )
-    expect(JSON.parse(out.lines.join(''))).toMatchObject(recipeFixture(home))
+    expect(out.lines).toHaveLength(1)
+    expect(JSON.parse(out.lines[0]!)).toMatchObject({
+      ...recipeFixture(home),
+      state: 'running',
+      blockRef: 'block:rex_cli',
+      pid: 123,
+      machineId: 'machine_cli',
+      bindingPending: false,
+    })
   })
 
-  it('reports the --runtime none fallback when Rex is unavailable', async () => {
+  it('reports a pending binding in the single result document', async () => {
+    rexLauncherMock.launchRexRecipe.mockResolvedValueOnce({
+      blockRef: 'block:rex_cli',
+      pid: 123,
+      machineId: 'machine_cli',
+      bindingRecorded: false,
+      bindingError: 'Projects is down',
+    })
+    const out = collector()
+    const code = await runCli(['delegate', '--task', 'Start in Rex', '--runtime', 'rex', '--cwd', home], env, out)
+    expect(code).toBe(0)
+    expect(out.lines).toHaveLength(1)
+    expect(JSON.parse(out.lines[0]!)).toMatchObject({ state: 'running', bindingPending: true })
+  })
+
+  it('prints the recipe as prepared without launching', async () => {
+    const out = collector()
+    const code = await runCli(['recipe', '--task', 'Prepare only', '--runtime', 'rex', '--cwd', home], env, out)
+    expect(code).toBe(0)
+    expect(rexLauncherMock.launchRexRecipe).not.toHaveBeenCalled()
+    expect(out.lines).toHaveLength(1)
+    expect(JSON.parse(out.lines[0]!)).toMatchObject({ ...recipeFixture(home), state: 'prepared' })
+  })
+
+  it('rejects --runtime none as an unknown delegate option', async () => {
+    const out = collector()
+    const code = await runCli(['delegate', '--task', 'Run directly', '--runtime', 'none', '--cwd', home], env, out)
+    expect(code).toBe(2)
+    expect(out.lines).toHaveLength(1)
+    expect(JSON.parse(out.lines[0]!)).toEqual({
+      ok: false,
+      error: 'Unknown option for delegate: --runtime none.',
+    })
+    expect(recipeMock.buildLaunchRecipe).not.toHaveBeenCalled()
+  })
+
+  it('refuses to launch a T3 recipe from the CLI, leaving its env file untouched', async () => {
+    const envFile = join(home, 'refused-env.json')
+    await writeFile(envFile, '{}')
+    recipeMock.buildLaunchRecipe.mockResolvedValue({
+      ...recipeFixture(home),
+      runtime: 't3' as const,
+      after: [],
+      envFile,
+    })
+    const out = collector()
+    const code = await runCli(['delegate', '--task', 'Cannot launch', '--runtime', 't3', '--cwd', home], env, out)
+    expect(code).toBe(1)
+    expect(out.lines).toHaveLength(1)
+    expect(JSON.parse(out.lines[0]!)).toEqual({
+      ok: false,
+      kind: 'runtime-not-launchable',
+      error: 'T3 recipes run in T3: open the recipe there.',
+    })
+    expect(rexLauncherMock.launchRexRecipe).not.toHaveBeenCalled()
+    await expect(readFile(envFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('prints one error document with install and doctor guidance when Rex is unavailable', async () => {
     rexLauncherMock.launchRexRecipe.mockRejectedValueOnce(
-      new RexUnavailableError('Rex is unavailable: Rex server is not running.')
+      new RexLaunchError('rex-unavailable', 'Rex is unavailable: Rex server is not running.')
     )
     const out = collector()
     const code = await runCli(
@@ -189,6 +257,61 @@ describe('eight76 delegate launch recipe', () => {
     )
 
     expect(code).toBe(1)
-    expect(out.lines.join('\n')).toContain('--runtime none')
+    expect(out.lines).toHaveLength(1)
+    expect(JSON.parse(out.lines[0]!)).toEqual({
+      ok: false,
+      kind: 'rex-unavailable',
+      error: 'Rex is unavailable: Rex server is not running. Install or start Rex, then run `rex server run`. Run `eight76 doctor` to check the setup.',
+    })
+    expect(out.lines[0]).not.toContain('--runtime none')
+  })
+
+  it('includes recipe warnings in the single result document', async () => {
+    recipeMock.buildLaunchRecipe.mockResolvedValueOnce({
+      ...recipeFixture(home),
+      warnings: ['Live memory is 100 MB, below 512 MB.'],
+    })
+    const out = collector()
+    const code = await runCli(['delegate', '--task', 'Start in Rex', '--runtime', 'rex', '--cwd', home], env, out)
+    expect(code).toBe(0)
+    expect(rexLauncherMock.launchRexRecipe).toHaveBeenCalled()
+    expect(out.lines).toHaveLength(1)
+    expect(JSON.parse(out.lines[0]!)).toMatchObject({
+      state: 'running',
+      warnings: ['Live memory is 100 MB, below 512 MB.'],
+    })
+  })
+
+  it('no longer accepts --force, so nothing overrides a reading', async () => {
+    const out = collector()
+    await runCli(['recipe', '--task', 'x', '--runtime', 'rex', '--force', '--cwd', home], env, out)
+    expect(recipeMock.buildLaunchRecipe).not.toHaveBeenCalledWith(
+      expect.objectContaining({ force: expect.anything() })
+    )
+  })
+
+  it('names the reject reason when a refusal is one of the three', async () => {
+    const { LaunchRecipeError } = await import('./launch-recipe.js')
+    recipeMock.buildLaunchRecipe.mockRejectedValueOnce(
+      new LaunchRecipeError('policy-refused', 'No.', 'unauthorized')
+    )
+    const out = collector()
+    const code = await runCli(['delegate', '--task', 'x', '--runtime', 'rex', '--cwd', home], env, out)
+    expect(code).toBe(1)
+    expect(JSON.parse(out.lines[0]!)).toEqual({
+      ok: false,
+      kind: 'policy-refused',
+      error: 'No.',
+      reason: 'unauthorized',
+    })
+  })
+
+  it('keeps a Rex launch failure a runtime failure with no reject reason', async () => {
+    rexLauncherMock.launchRexRecipe.mockRejectedValueOnce(
+      new RexLaunchError('rex-unavailable', 'Rex is unavailable: down.')
+    )
+    const out = collector()
+    await runCli(['delegate', '--task', 'x', '--runtime', 'rex', '--cwd', home], env, out)
+    expect(JSON.parse(out.lines[0]!)).not.toHaveProperty('reason')
   })
 })

@@ -4,21 +4,7 @@ import type { ProjectsClient } from '@876/projects'
 
 import { machineId } from './machine.js'
 import { RexClient } from '../runtimes/rex-client.js'
-import { runInRex } from '../runtimes/rex-runner.js'
-
-export class RexUnavailableError extends Error {
-  readonly reason: string
-
-  constructor(message: string) {
-    const reason = message.replace(
-      ' Retry with --runtime none to run the worker without Rex.',
-      ''
-    )
-    super(`${reason} Retry with --runtime none to run the worker without Rex.`)
-    this.name = 'RexUnavailableError'
-    this.reason = reason
-  }
-}
+import { RexLaunchError, runInRex } from '../runtimes/rex-runner.js'
 
 export type StartRexRecipeInput = {
   homeDir: string
@@ -35,6 +21,8 @@ export type StartRexRecipeInput = {
 export type LaunchRexRecipeInput = StartRexRecipeInput & {
   projects: Pick<ProjectsClient, 'delivery'>
   organizationId: string
+  retryDelaysMs?: readonly number[]
+  sleep?: (ms: number) => Promise<void>
 }
 
 export type RecordRexBindingInput = {
@@ -44,6 +32,11 @@ export type RecordRexBindingInput = {
   executionId: string
   blockRef: string
   pid: number | null
+  harness?: string | null
+  model?: string | null
+  /** Waits between retries of the binding update. */
+  retryDelaysMs?: readonly number[]
+  sleep?: (ms: number) => Promise<void>
 }
 
 export type StartRexRecipeResult = {
@@ -51,21 +44,18 @@ export type StartRexRecipeResult = {
   pid: number | null
 }
 
-export type RecordRexBindingResult = {
+export type RecordRexBindingResult =
+  | { machineId: string | null; bindingRecorded: true }
+  | { machineId: string | null; bindingRecorded: false; error: string }
+
+export type LaunchRexRecipeResult = StartRexRecipeResult & {
   machineId: string | null
+  bindingRecorded: boolean
+  /** Why the binding was not recorded; set only when `bindingRecorded` is false. */
+  bindingError?: string
 }
 
-export type LaunchRexRecipeResult = {
-  blockRef: string
-  pid: number | null
-  machineId: string | null
-}
-
-function unavailableReason(error: unknown) {
-  return error instanceof Error && error.message
-    ? error.message
-    : String(error)
-}
+const BINDING_RETRY_DELAYS_MS = [500, 2000, 5000] as const
 
 /**
  * Starts a launch recipe in Rex. The recipe's private environment file is
@@ -78,51 +68,84 @@ export async function startRexRecipe(
   try {
     let environment: Record<string, string>
     if (input.envFile) {
-      environment = JSON.parse(await readFile(input.envFile, 'utf8'))
+      try {
+        environment = JSON.parse(await readFile(input.envFile, 'utf8'))
+      } catch (error) {
+        throw new RexLaunchError(
+          'environment-invalid',
+          `Could not read the recipe environment: ${error instanceof Error ? error.message : String(error)}`,
+          { cause: error }
+        )
+      }
     } else {
       environment = input.env ?? {}
     }
-    const client = input.client ?? new RexClient()
-    try {
-      return await runInRex(
-        {
-          executionId,
-          label,
-          cwd,
-          command,
-          env: environment,
-          after,
-        },
-        client
-      )
-    } catch (error) {
-      throw new RexUnavailableError(`Rex is unavailable: ${unavailableReason(error)}`)
-    }
+    return await runInRex(
+      {
+        executionId,
+        label,
+        cwd,
+        command,
+        env: environment,
+        after,
+        homeDir: input.homeDir,
+      },
+      input.client ?? new RexClient()
+    )
   } finally {
     if (input.envFile) await unlink(input.envFile).catch(() => undefined)
   }
 }
 
-/** Records the runtime binding for a Rex block that has already started. */
+/**
+ * Records the runtime binding for a Rex block that has already started. The
+ * update sets the same fields every time, so a failed attempt is retried. When
+ * every attempt fails the worker is still running: the result says so instead
+ * of throwing.
+ */
 export async function recordRexBinding(
   input: RecordRexBindingInput
 ): Promise<RecordRexBindingResult> {
-  const { projects, organizationId, homeDir, executionId, blockRef, pid } = input
-  const machine = await machineId(homeDir)
-  await projects.delivery.delegation.runtimeUpdate(
+  const {
+    projects,
     organizationId,
+    homeDir,
     executionId,
-    {
-      provider: 'rex',
-      authority: 'projects',
-      runtimeStatus: 'running',
-      threadRef: blockRef,
-      ...(pid ? { pid } : {}),
-      ...(machine ? { machineId: machine } : {}),
-      metadata: { rexRef: blockRef },
+    blockRef,
+    pid,
+    harness,
+    model,
+  } = input
+  const delays = input.retryDelaysMs ?? BINDING_RETRY_DELAYS_MS
+  const sleep = input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
+  const machine = await machineId(homeDir)
+  const update = {
+    provider: 'rex',
+    authority: 'projects',
+    runtimeStatus: 'running',
+    threadRef: blockRef,
+    ...(pid ? { pid } : {}),
+    ...(machine ? { machineId: machine } : {}),
+    ...(harness ? { harness } : {}),
+    ...(model && model !== 'default' ? { model } : {}),
+    metadata: { rexRef: blockRef },
+  } as const
+  let failure = ''
+  for (let attempt = 0; attempt <= delays.length; attempt++) {
+    if (attempt > 0) await sleep(delays[attempt - 1]!)
+    try {
+      const result = await projects.delivery.delegation.runtimeUpdate(
+        organizationId,
+        executionId,
+        update
+      )
+      if (!result?.error) return { machineId: machine, bindingRecorded: true }
+      failure = result.error.message || String(result.error)
+    } catch (error) {
+      failure = error instanceof Error ? error.message : String(error)
     }
-  )
-  return { machineId: machine }
+  }
+  return { machineId: machine, bindingRecorded: false, error: failure }
 }
 
 /**
@@ -132,6 +155,11 @@ export async function launchRexRecipe(
   input: LaunchRexRecipeInput
 ): Promise<LaunchRexRecipeResult> {
   const started = await startRexRecipe(input)
-  const { machineId } = await recordRexBinding({ ...input, ...started })
-  return { ...started, machineId }
+  const binding = await recordRexBinding({ ...input, ...started })
+  return {
+    ...started,
+    machineId: binding.machineId,
+    bindingRecorded: binding.bindingRecorded,
+    ...(binding.bindingRecorded ? {} : { bindingError: binding.error }),
+  }
 }

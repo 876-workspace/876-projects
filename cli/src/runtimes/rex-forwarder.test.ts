@@ -1,12 +1,16 @@
-import { mkdtemp, readFile, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { Outbox, type QueuedOp } from '../daemon/outbox.js'
-import { RexForwarder } from './rex-forwarder.js'
-import { learnRexQuotaFailure } from '../daemon/usage-failure.js'
+import type {
+  RuntimeAdmission,
+  RuntimeAdmissionTracker,
+} from '../daemon/admission-board.js'
+import { RexForwarder, type RexTerminal } from './rex-forwarder.js'
+import type { AgentSession, ExecutionReport } from '@876/projects'
+import type { LaunchTapContext } from '../daemon/launch-tap.js'
 
-vi.mock('../daemon/usage-failure.js', () => ({ learnRexQuotaFailure: vi.fn(async () => {}) }))
 import {
   RexServerRestarted,
   type RexBlock,
@@ -56,6 +60,15 @@ async function setup(label = 'agex_example') {
     ),
     process: vi.fn(async () => processInfo),
     close: vi.fn(async () => {}),
+    terminalOutput: vi.fn(async function* (
+      _ref: string,
+      signal: AbortSignal
+    ): AsyncGenerator<{ bytes: Buffer; exitCode?: number }> {
+      if (!signal.aborted)
+        await new Promise<void>((resolve) =>
+          signal.addEventListener('abort', () => resolve(), { once: true })
+        )
+    }),
     events: vi.fn(async function* (
       signal: AbortSignal
     ): AsyncGenerator<RexEvent> {
@@ -73,6 +86,8 @@ async function setup(label = 'agex_example') {
     bootTimeMs: vi.fn(async () => 1_799_999_000_000),
     stateFile: join(dir, 'state.json'),
     log: vi.fn(),
+    onTerminal: vi.fn(async (_executionId: string, _terminal: RexTerminal) => {}),
+    admission: undefined as RuntimeAdmissionTracker | undefined,
     retryMs: 10,
   }
   const forwarder = new RexForwarder(options)
@@ -96,7 +111,49 @@ async function setup(label = 'agex_example') {
     setProcess: (value: RexProcess) => {
       processInfo = value
     },
+    dir,
   }
+}
+
+const launchMetadata = {
+  key: 'agex_example',
+  runId: 'run_1',
+  parentExecutionId: 'agex_parent',
+  briefId: 'brief_1',
+  memoryMb: 1500,
+  after: [],
+  join: false,
+  accountRef: 'codex_rex',
+  harness: 'codex',
+  model: 'gpt-6.2-sol',
+}
+
+function admissionTracker() {
+  const claim = vi.fn(
+    async (input: Parameters<RuntimeAdmissionTracker['claim']>[0]): Promise<RuntimeAdmission | null> => ({
+      key: input.key,
+      leaseId: 'lease_1',
+      verdict: { kind: 'granted', leaseId: 'lease_1' },
+      active: true,
+    })
+  )
+  const acknowledge = vi.fn(
+    async (
+      _key: string,
+      _leaseId: string,
+      _pid: number,
+      _startTime?: string
+    ) => {}
+  )
+  const finish = vi.fn(
+    async (
+      _key: string,
+      _leaseId: string | null,
+      _exitClass: Parameters<RuntimeAdmissionTracker['finish']>[2],
+      _summary: string | null
+    ) => {}
+  )
+  return { claim, acknowledge, finish } satisfies RuntimeAdmissionTracker
 }
 
 async function connect(forwarder: RexForwarder) {
@@ -106,6 +163,332 @@ async function connect(forwarder: RexForwarder) {
 }
 
 describe('Rex forwarder', () => {
+  it('records leftover processes in the terminal metadata for a recipe block', async () => {
+    const s = await setup()
+    const leftovers = [{ pid: 900, name: 'node', args: ['node', 'dev.js'] }]
+    const sweep = vi.fn(async () => leftovers)
+    const forwarder = new RexForwarder({ ...s.options, sweepLeftovers: sweep })
+    await forwarder.recordLaunch(ref, 'agex_example', 123)
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(sweep).toHaveBeenCalledExactlyOnceWith(123, expect.any(Number))
+    expect((await s.queued())[1].body).toHaveProperty(
+      'metadata.leftoverProcesses',
+      leftovers
+    )
+    expect(s.options.log).toHaveBeenCalledWith(
+      'stopped leftover processes for agex_example: node (pid 900)'
+    )
+  })
+
+  it('omits leftoverProcesses when nothing was left', async () => {
+    const s = await setup()
+    const forwarder = new RexForwarder({
+      ...s.options,
+      sweepLeftovers: vi.fn(async () => []),
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123)
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect((await s.queued())[1].body).not.toHaveProperty(
+      'metadata.leftoverProcesses'
+    )
+  })
+
+  it('never sweeps a block adopted from a user terminal', async () => {
+    const s = await setup('shell')
+    const sweep = vi.fn(async () => [{ pid: 900, name: 'node' }])
+    const forwarder = new RexForwarder({ ...s.options, sweepLeftovers: sweep })
+    s.setProcess({ child: { pid: 123 }, last_exit: null })
+    await forwarder.register(ref, 'agex_example')
+    await forwarder.reconcile(false)
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect((await s.queued()).at(-1)!.body).toMatchObject({ runtimeStatus: 'exited' })
+    expect(sweep).not.toHaveBeenCalled()
+    expect((await s.queued()).at(-1)!.body).not.toHaveProperty(
+      'metadata.leftoverProcesses'
+    )
+  })
+
+  it('takes an advisory admission slot on launch and releases it on terminal', async () => {
+    const s = await setup()
+    const admission = admissionTracker()
+    s.options.admission = admission
+
+    await s.forwarder.recordLaunch(
+      ref,
+      'agex_example',
+      123,
+      undefined,
+      launchMetadata
+    )
+    await s.outbox.flush()
+    expect(admission.claim).toHaveBeenCalledWith({
+      key: 'agex_example',
+      runId: 'run_1',
+      parentExecutionId: 'agex_parent',
+      briefId: 'brief_1',
+      memoryMb: 1500,
+      after: [],
+      join: false,
+      accountRef: 'codex_rex',
+    })
+    expect(admission.acknowledge).toHaveBeenCalledWith(
+      'agex_example',
+      'lease_1',
+      123
+    )
+    expect(s.sent[0]!.body).toMatchObject({
+      provider: 'rex',
+      runtimeStatus: 'running',
+      harness: 'codex',
+      model: 'gpt-6.2-sol',
+      metadata: { memoryMb: 1500 },
+    })
+    expect(s.forwarder.runningCount()).toBe(1)
+
+    await s.forwarder.event({
+      type: 'exit',
+      ref,
+      exit: { exit_code: 0 },
+    })
+    await s.outbox.flush()
+    expect(admission.finish).toHaveBeenCalledWith(
+      'agex_example',
+      'lease_1',
+      'completed',
+      expect.any(String)
+    )
+    expect(s.forwarder.runningCount()).toBe(0)
+  })
+
+  it('never blocks launch when admission is refused or throws', async () => {
+    const s = await setup()
+    const admission = admissionTracker()
+    admission.claim.mockResolvedValueOnce({
+      key: 'agex_example',
+      leaseId: null,
+      verdict: {
+        kind: 'wait',
+        code: 'MACHINE_AT_CAPACITY',
+        detail: 'no slot',
+      },
+      active: true,
+    })
+    admission.finish.mockRejectedValueOnce(new Error('board down'))
+    s.options.admission = admission
+    await s.forwarder.recordLaunch(
+      ref,
+      'agex_example',
+      123,
+      undefined,
+      launchMetadata
+    )
+    await s.outbox.flush()
+    expect(s.forwarder.runningCount()).toBe(1)
+    expect(s.sent[0]!.body).toMatchObject({ runtimeStatus: 'running' })
+
+    await s.forwarder.event({
+      type: 'exit',
+      ref,
+      exit: { exit_code: 1 },
+    })
+    expect(s.forwarder.runningCount()).toBe(0)
+  })
+
+  it('still launches when the admission tracker itself rejects', async () => {
+    const s = await setup()
+    const admission = admissionTracker()
+    admission.claim.mockRejectedValueOnce(new Error('board unavailable'))
+    s.options.admission = admission
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123)
+    await s.outbox.flush()
+    expect(s.sent[0]!.body).toMatchObject({ runtimeStatus: 'running' })
+    expect(s.forwarder.runningCount()).toBe(1)
+    await s.forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+  })
+
+  it('records admission when the forwarder observed the block before recordLaunch', async () => {
+    const s = await setup()
+    const admission = admissionTracker()
+    s.options.admission = admission
+    await s.forwarder.reconcile(false)
+    expect(admission.claim).not.toHaveBeenCalled()
+
+    await s.forwarder.recordLaunch(
+      ref,
+      'agex_example',
+      123,
+      undefined,
+      launchMetadata
+    )
+    expect(admission.claim).toHaveBeenCalledTimes(1)
+    expect(admission.acknowledge).toHaveBeenCalledWith(
+      'agex_example',
+      'lease_1',
+      123
+    )
+    await s.forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(admission.finish).toHaveBeenCalledWith(
+      'agex_example',
+      'lease_1',
+      'completed',
+      expect.any(String)
+    )
+  })
+
+  it('keeps workers without a deadline running', async () => {
+    const s = await setup()
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123)
+    s.options.now = () => 1_900_000_000_000
+    await s.forwarder.reconcile(false)
+    expect(s.client.close).not.toHaveBeenCalled()
+    expect((await s.queued())[0].body).not.toHaveProperty('metadata.deadlineAt')
+  })
+
+  it('waits for launch metadata before adopting a registered Rex block', async () => {
+    const s = await setup()
+    const delegations = new Map([
+      ['agex_example', { metadataRecorded: false }],
+    ])
+    const forwarder = new RexForwarder({ ...s.options, delegations })
+
+    await forwarder.reconcile(false)
+    expect(s.client.process).not.toHaveBeenCalled()
+    expect(s.sent).toEqual([])
+
+    delegations.set('agex_example', { metadataRecorded: true })
+    await forwarder.reconcile(false)
+    expect(s.client.process).toHaveBeenCalledWith(ref)
+  })
+
+  it('stops at the deadline, records the reason and releases credentials once', async () => {
+    const s = await setup()
+    const deadline = s.options.now() + 1000
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123, deadline)
+    expect((await s.queued())[0].body).toHaveProperty('metadata.deadlineAt', new Date(deadline).toISOString())
+    s.options.now = () => deadline - 1
+    await s.forwarder.reconcile(false)
+    expect(s.client.close).not.toHaveBeenCalled()
+    s.options.now = () => deadline
+    await s.forwarder.reconcile(false)
+    await s.forwarder.reconcile(false)
+    expect(s.client.close).toHaveBeenCalledExactlyOnceWith(ref)
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example', expect.objectContaining({ stopReason: 'max-runtime', lost: false }))
+    expect((await s.queued())[1].body).toMatchObject({
+      runtimeStatus: 'exited', terminationReason: 'max-runtime',
+    })
+  })
+
+  it('records an exit observed before the deadline as a normal exit', async () => {
+    const s = await setup()
+    const deadline = s.options.now() + 1000
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123, deadline)
+    s.setProcess({ last_exit: { exit_code: 0 } })
+    s.options.now = () => deadline
+    await s.forwarder.reconcile(false)
+    expect((await s.queued())[1].body).toMatchObject({ runtimeStatus: 'exited', exitCode: 0 })
+    expect((await s.queued())[1].body).not.toHaveProperty('terminationReason')
+    expect(s.client.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('restores a deadline from disk after the daemon restarts', async () => {
+    const s = await setup()
+    const deadline = s.options.now() + 1000
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123, deadline)
+    const restored = new RexForwarder(s.options)
+    await restored.reconcile(false)
+    expect(s.client.close).not.toHaveBeenCalled()
+    s.options.now = () => deadline
+    await restored.reconcile(false)
+    expect(s.client.close).toHaveBeenCalledExactlyOnceWith(ref)
+    expect((await s.queued())[1].body).toHaveProperty('terminationReason', 'max-runtime')
+  })
+
+  it('inherits the first launch deadline after an earlier attempt disappears', async () => {
+    const s = await setup()
+    const deadline = s.options.now() + 1000
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123, deadline)
+    await s.forwarder.event({ type: 'exit', ref, exit: { exit_code: 1 } })
+    s.setBlocks([])
+    await s.forwarder.reconcile(false)
+    const restored = new RexForwarder(s.options)
+    s.options.now = () => deadline - 100
+    s.setBlocks([{ block_id: other, label: 'agex_example#2', creator_name: terminal }])
+    await restored.reconcile(false)
+    expect((await s.queued())[2].body).toHaveProperty('metadata.deadlineAt', new Date(deadline).toISOString())
+    expect(s.client.close).not.toHaveBeenCalledWith(other)
+    s.options.now = () => deadline
+    await restored.reconcile(false)
+    expect(s.client.close).toHaveBeenCalledWith(other)
+    expect((await s.queued())[3].body).toMatchObject({
+      terminationReason: 'max-runtime', metadata: { rexAttempt: 2 },
+    })
+  })
+
+  it('adds the launch deadline when a created event arrived first', async () => {
+    const s = await setup()
+    await s.forwarder.event({ type: 'created', ref })
+    const deadline = s.options.now() + 1000
+    await s.forwarder.recordLaunch(ref, 'agex_example', 123, deadline)
+    expect(await s.queued()).toHaveLength(1)
+    expect((await s.queued())[0].body).toHaveProperty('metadata.deadlineAt', new Date(deadline).toISOString())
+  })
+
+  it('cancels a running attempt by its base Execution ID and settles credentials', async () => {
+    const s = await setup('agex_example#2')
+    await s.forwarder.reconcile(false)
+    expect(await s.forwarder.cancel('agex_example', 'stop work')).toBe(true)
+    expect(s.client.close).toHaveBeenCalledExactlyOnceWith(ref)
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example', expect.objectContaining({ stopReason: 'cancelled', lost: false }))
+    expect(await s.queued()).toHaveLength(2)
+    expect((await s.queued())[1]).toMatchObject({
+      executionId: 'agex_example',
+      body: {
+        provider: 'rex',
+        runtimeStatus: 'exited',
+        terminationReason: 'cancelled',
+        exitedAt: 1_800_000_000,
+        metadata: { rexRef: ref, rexAttempt: 2, cancelReason: 'stop work' },
+      },
+    })
+    const restored = new RexForwarder(s.options)
+    expect(await restored.cancel('agex_example')).toBe(false)
+  })
+
+  it('returns false for an unknown Execution and an already terminal worker', async () => {
+    const s = await setup()
+    await s.forwarder.reconcile(false)
+    expect(await s.forwarder.cancel('agex_unknown')).toBe(false)
+    expect(s.client.close).not.toHaveBeenCalled()
+    await s.forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(await s.forwarder.cancel('agex_example')).toBe(false)
+    expect(s.client.close).toHaveBeenCalledTimes(1)
+    expect(await s.queued()).toHaveLength(2)
+  })
+
+  it('logs a failed close and still settles the worker as cancelled', async () => {
+    const s = await setup()
+    await s.forwarder.reconcile(false)
+    s.client.close.mockRejectedValueOnce(new Error('close failed'))
+    expect(await s.forwarder.cancel('agex_example')).toBe(true)
+    expect(s.options.log).toHaveBeenCalledWith(expect.stringContaining('close failed'))
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example', expect.objectContaining({ stopReason: 'cancelled', lost: false }))
+    expect((await s.queued())[1].body).toMatchObject({
+      runtimeStatus: 'exited', terminationReason: 'cancelled',
+    })
+    expect((await s.queued())[1].body).not.toHaveProperty('metadata.cancelReason')
+  })
+
+  it('ignores a late exit after cancellation', async () => {
+    const s = await setup()
+    await s.forwarder.reconcile(false)
+    await s.forwarder.cancel('agex_example')
+    await s.forwarder.event({ type: 'exit', ref, exit: { exit_code: 3 } })
+    await s.forwarder.event({ type: 'closed', ref })
+    expect(await s.queued()).toHaveLength(2)
+    expect(s.client.close).toHaveBeenCalledTimes(1)
+    expect(s.options.onTerminal).toHaveBeenCalledTimes(1)
+  })
+
   it('persists the launched PID and never adopts a restored shell as that worker', async () => {
     const s = await setup()
     await s.forwarder.recordLaunch(ref, 'agex_example', 123)
@@ -123,19 +506,54 @@ describe('Rex forwarder', () => {
       expect.objectContaining({
         provider: 'rex',
         runtimeStatus: 'lost',
-        terminationReason: 'Rex server restarted',
+        terminationReason:
+          'Rex restored a fresh shell; restart with eight76 restart --execution agex_example',
+        metadata: { rexRef: ref, rexAttempt: 1 },
       }),
     ])
     await restarted.recordLaunch(ref, 'agex_example', 123)
     expect(await s.queued()).toHaveLength(2)
   })
 
-  it('passes terminal evidence to quota learning before closing the block', async () => {
+  it('passes the exit facts to the terminal handler before closing the block', async () => {
     const s = await setup()
     await s.forwarder.reconcile()
     const exit = { exit_code: 3, error: 'RESOURCE_EXHAUSTED (code 429): Quota reached. Resets in 2h' }
     await s.forwarder.event({ type: 'exit', ref, exit })
-    expect(learnRexQuotaFailure).toHaveBeenCalledWith('agex_example', 'machine', exit, 1_800_000_000)
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example', expect.objectContaining({
+      exitCode: 3, signal: null, lost: false, outputTail: exit.error, terminationReason: exit.error,
+    }))
+    expect(s.client.close).toHaveBeenCalledWith(ref)
+  })
+
+  it('maps a suffixed attempt label to the base Execution and closes a restored shell', async () => {
+    const s = await setup('agex_example#2')
+    await s.forwarder.reconcile()
+    expect((await s.queued()).map((op) => ({ id: op.executionId, body: op.body }))).toEqual([
+      {
+        id: 'agex_example',
+        body: expect.objectContaining({
+          provider: 'rex',
+          authority: 'projects',
+          runtimeStatus: 'running',
+          metadata: expect.objectContaining({ rexAttempt: 2 }),
+        }),
+      },
+      { id: 'agex_example', body: { heartbeat: true } },
+    ])
+    s.setProcess({ child: { pid: 456 }, last_exit: null })
+    await s.forwarder.reconcile()
+    expect((await s.queued()).map((op) => op.body)).toEqual([
+      expect.objectContaining({ runtimeStatus: 'running' }),
+      { heartbeat: true },
+      expect.objectContaining({
+        provider: 'rex',
+        runtimeStatus: 'lost',
+        terminationReason:
+          'Rex restored a fresh shell; restart with eight76 restart --execution agex_example',
+        metadata: { rexRef: ref, rexAttempt: 2 },
+      }),
+    ])
     expect(s.client.close).toHaveBeenCalledWith(ref)
   })
 
@@ -191,7 +609,7 @@ describe('Rex forwarder', () => {
         exitedAt: 1_800_000_000,
         exitCode: 3,
         terminationReason: 'exit status 3',
-        metadata: { rexRef: ref, rexExitedAt: '2027-01-15T08:00:00.123Z' },
+        metadata: { rexRef: ref, rexAttempt: 1, rexExitedAt: '2027-01-15T08:00:00.123Z' },
       }),
     ])
     expect(s.client.close).toHaveBeenCalledTimes(1)
@@ -251,8 +669,9 @@ describe('Rex forwarder', () => {
       {
         provider: 'rex',
         runtimeStatus: 'lost',
-        terminationReason: 'Rex server restarted',
-        metadata: { rexRef: ref },
+        terminationReason:
+          'Rex restored a fresh shell; restart with eight76 restart --execution offline-forwarder-test',
+        metadata: { rexRef: ref, rexAttempt: 1 },
       },
     ])
   })
@@ -279,14 +698,16 @@ describe('Rex forwarder', () => {
       {
         provider: 'rex',
         runtimeStatus: 'lost',
-        terminationReason: 'Rex server restarted',
-        metadata: { rexRef: other },
+        terminationReason:
+          'Rex server restarted; restart with eight76 restart --execution agex_other',
+        metadata: { rexRef: other, rexAttempt: 1 },
       },
       {
         provider: 'rex',
         runtimeStatus: 'lost',
-        terminationReason: 'Rex server restarted',
-        metadata: { rexRef: ref },
+        terminationReason:
+          'Rex server restarted; restart with eight76 restart --execution agex_example',
+        metadata: { rexRef: ref, rexAttempt: 1 },
       },
     ])
   })
@@ -313,8 +734,8 @@ describe('Rex forwarder', () => {
       {
         provider: 'rex',
         runtimeStatus: 'lost',
-        terminationReason: detail,
-        metadata: { rexRef: ref },
+        terminationReason: `${detail}; restart with eight76 restart --execution agex_example`,
+        metadata: { rexRef: ref, rexAttempt: 1 },
       },
     ])
   })
@@ -330,7 +751,8 @@ describe('Rex forwarder', () => {
         expect.objectContaining({
           body: expect.objectContaining({
             runtimeStatus: 'lost',
-            terminationReason: 'Rex server restarted',
+            terminationReason:
+              'Rex server restarted; restart with eight76 restart --execution agex_example',
           }),
         })
       )
@@ -385,4 +807,200 @@ describe('Rex forwarder', () => {
     )
     expect(outbox.depth).toBe(0)
   })
+
+  it('submits the report file when the worker did not file a report', async () => {
+    const s = await setup()
+    const cwd = join(s.dir, 'work')
+    await mkdir(cwd)
+    const reportPath = join(cwd, 'report.md')
+    await writeFile(reportPath, 'Implemented and checked the change.')
+    const now = Date.now()
+    await utimes(reportPath, now / 1000, now / 1000)
+    s.options.now = () => now - 1000
+    const reports = vi.fn(async () => [
+      {
+        id: 'recovery_1',
+        kind: 'recovery',
+        status: 'final',
+        result: 'failed',
+      } as ExecutionReport,
+    ])
+    const forwarder = new RexForwarder({
+      ...s.options,
+      api: { reports, session: vi.fn(async () => null) },
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
+      cwd,
+      reportPath,
+    })
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(reports).toHaveBeenCalledOnce()
+    const reportOps = (await s.queued()).filter((op) => op.kind === 'report')
+    expect(reportOps).toEqual([
+      expect.objectContaining({
+        key: 'report:daemon:worker-file:agex_example',
+        body: expect.objectContaining({
+          kind: 'handoff',
+          status: 'final',
+          result: 'partial',
+          bodyMarkdown: 'Implemented and checked the change.',
+        }),
+      }),
+    ])
+  })
+
+  it('skips the report file when a final report already exists', async () => {
+    const s = await setup()
+    const cwd = join(s.dir, 'work')
+    await mkdir(cwd)
+    const reportPath = join(cwd, 'report.md')
+    await writeFile(reportPath, 'duplicate file report')
+    const now = Date.now()
+    await utimes(reportPath, now / 1000, now / 1000)
+    s.options.now = () => now - 1000
+    const reports = vi.fn(async () => [
+      {
+        id: 'report_1',
+        kind: 'implementation',
+        status: 'final',
+        result: 'completed',
+      } as ExecutionReport,
+    ])
+    const forwarder = new RexForwarder({
+      ...s.options,
+      api: { reports, session: vi.fn(async () => null) },
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
+      cwd,
+      reportPath,
+    })
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(reports).toHaveBeenCalledOnce()
+    expect((await s.queued()).filter((op) => op.kind === 'report')).toEqual([])
+  })
+
+  it('feeds Rex terminal output into the observer tap', async () => {
+    const s = await setup()
+    const cwd = join(s.dir, 'work')
+    await mkdir(cwd)
+    const registerObserver = vi.fn(async () => ({ id: 'observer_1' }))
+    const tapLines: string[] = []
+    const launchTap = (input: LaunchTapContext) => ({
+      feed: async (line: string) => {
+        tapLines.push(line)
+        await input.sink.markObserverRegistered('observer_1')
+      },
+      feedText: async (chunk: string) => {
+        tapLines.push(chunk)
+      },
+      flushText: async () => {},
+      close: async () => {},
+      nativeSessionId: 'thread_1',
+    })
+    const release = deferred<void>()
+    s.client.terminalOutput.mockImplementation(async function* () {
+      yield {
+        bytes: Buffer.from(
+          [
+            JSON.stringify({ type: 'thread.started', thread_id: 'thread_1' }),
+            JSON.stringify({
+              type: 'turn.completed',
+              usage: { input_tokens: 10, output_tokens: 2 },
+            }),
+            '',
+          ].join('\n')
+        ),
+      }
+      await release.promise
+    })
+    const forwarder = new RexForwarder({
+      ...s.options,
+      homeDir: s.dir,
+      launchTap,
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
+      cwd,
+      tap: {
+        harness: 'codex',
+        harnessVersion: '1.0.0',
+        organizationId: 'org_1',
+        projectId: 'proj_1',
+        level: 'lifecycle',
+        nativeSessionId: 'thread_1',
+      },
+      tapRuntime: {
+        registerObserver: async () => {
+          registerObserver()
+          return { id: 'observer_1' }
+        },
+      },
+    })
+    release.resolve()
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(tapLines.join('')).toContain(
+      '{"type":"turn.completed","usage":{"input_tokens":10,"output_tokens":2}}'
+    )
+    expect(registerObserver).not.toHaveBeenCalled()
+    expect(await s.queued()).toHaveLength(2)
+  })
+
+  it('captures usage once even when terminal events are repeated', async () => {
+    const s = await setup()
+    const cwd = join(s.dir, 'work')
+    await mkdir(cwd)
+    const transcriptDir = join(s.dir, '.codex', 'sessions', '2026', '01', '01')
+    await mkdir(transcriptDir, { recursive: true })
+    await writeFile(
+      join(transcriptDir, 'rollout-thread_1.jsonl'),
+      (
+        await readFile(
+          join(__dirname, '..', 'daemon', '__fixtures__', 'usage', 'codex-rollout.jsonl'),
+          'utf8'
+        )
+      ).replaceAll('sess_codex_123', 'thread_1')
+    )
+    const session = {
+      id: 'agex_example',
+      projectId: 'proj_1',
+      identity: { model: { value: 'o3-mini' } },
+    } as unknown as AgentSession
+    const sessionLookup = vi.fn(async () => session)
+    const usageTrackingEnabled = vi.fn(async () => true)
+    const forwarder = new RexForwarder({
+      ...s.options,
+      api: {
+        reports: vi.fn(async () => null),
+        session: sessionLookup,
+        usageTrackingEnabled,
+      },
+      homeDir: s.dir,
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123, undefined, {
+      cwd,
+      harness: 'codex',
+      nativeRef: 'codex:thread_1',
+      accountRef: 'codex_work',
+    })
+    await Promise.all([
+      forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } }),
+      forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } }),
+    ])
+    await forwarder.event({ type: 'closed', ref })
+    const usageOps = (await s.queued()).filter((op) => op.kind === 'usage')
+    expect(usageOps).toHaveLength(1)
+    expect(usageOps[0]).toMatchObject({
+      executionId: 'agex_example',
+      body: { observations: expect.arrayContaining([expect.any(Object)]) },
+    })
+    expect(sessionLookup).toHaveBeenCalledOnce()
+    expect(usageTrackingEnabled).toHaveBeenCalledOnce()
+  })
 })
+
+function deferred<T>() {
+  let resolve!: (value: T | PromiseLike<T>) => void
+  const promise = new Promise<T>((res) => {
+    resolve = res
+  })
+  return { promise, resolve }
+}

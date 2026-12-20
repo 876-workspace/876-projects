@@ -382,6 +382,49 @@ describe('the shared board in launch admission', () => {
 })
 
 describe('board plumbing', () => {
+  it('includes Rex workers in the daemon headroom count and board live list', async () => {
+    let rexRunning = 1
+    let clock = 1_000_000
+    const { board, calls } = fakeBoard(() => ({
+      exe_process: { kind: 'granted', leaseId: 'lease-process' },
+    }))
+    const engine = await createEngine({
+      admission: board,
+      now: () => clock,
+      maxWorkers: 3,
+      externalWorkers: () => rexRunning,
+      externalBoardWorkers: () => [
+        { key: 'agex_rex', pid: 4321, startTime: null },
+      ],
+    })
+    expect(await engine.headroom()).toMatchObject({ workers: 1, maxWorkers: 3 })
+
+    const started = await engine.launch(worker('exe_process'))
+    expect(started.state).toBe('running')
+    const process = engine.state.entries['exec:exe_process']!
+    const context = await engine.admissionContext()
+    expect(context.capacity.maxWorkers).toBe(3)
+    expect(context.live).toEqual(
+      expect.arrayContaining([
+        { key: 'exe_process', pid: process.pid, startTime: process.startTime },
+        { key: 'agex_rex', pid: 4321, startTime: null },
+      ])
+    )
+    clock += BOARD_RENEW_MS
+    await engine.admitQueued()
+    expect(calls.renews.at(-1)!.live).toEqual(
+      expect.arrayContaining([
+        { key: 'exe_process', pid: process.pid, startTime: process.startTime },
+        { key: 'agex_rex', pid: 4321, startTime: null },
+      ])
+    )
+    expect(await engine.headroom()).toMatchObject({ workers: 2, maxWorkers: 3 })
+
+    rexRunning = 0
+    expect(await engine.headroom()).toMatchObject({ workers: 1, maxWorkers: 3 })
+    await engine.cancel('exe_process')
+  })
+
   it('turns a claim result into per-launch verdicts', () => {
     const round: AdmissionRound = roundOf({
       claimed: {

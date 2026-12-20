@@ -406,7 +406,10 @@ const STALLED_CHILD_REASON =
 const RECONCILE_CHECKPOINT_LIMIT = 50
 
 export function buildServerRecoveryReport(
-  cause: { kind: 'lost' } | { kind: 'terminal'; causeText: string }
+  cause: { executionId: string } & (
+    | { kind: 'lost' }
+    | { kind: 'terminal'; causeText: string }
+  )
 ): {
   title: string
   summary: string
@@ -420,6 +423,7 @@ export function buildServerRecoveryReport(
     ? 'No process heartbeat for 10 minutes; 876 marked the worker lost.'
     : `The worker's process ended (${cause.causeText}) and no report followed.`
   const summary = `${causeLine} No diff is available on the server; no checks observed.`
+  const restart = `restart with eight76 restart --execution ${cause.executionId}`
   const bodyMarkdown = [
     "This report was written by 876 because the worker ended without filing one. It records what 876 observed; it is not the worker's account.",
     '',
@@ -433,7 +437,7 @@ export function buildServerRecoveryReport(
     'No checks were observed by 876.',
     '',
     '## Next action',
-    'Inspect the working tree, then accept the changes after your own verification, finish them yourself, or re-delegate the same Brief with a continuationNote naming what is left.',
+    `Inspect the working tree, then accept the changes after your own verification, finish them yourself, or ${restart}.`,
   ].join('\n')
   return { title, summary, bodyMarkdown }
 }
@@ -647,7 +651,10 @@ export async function reconcile(
           terminationReason: lostReason,
         },
       })
-      const recovery = buildServerRecoveryReport({ kind: 'lost' })
+      const recovery = buildServerRecoveryReport({
+        kind: 'lost',
+        executionId: candidate.id,
+      })
       const hasFinalOrRecovery = candidate.reports.some(
         (r) => r.status === 'final' || r.kind === 'recovery'
       )
@@ -773,8 +780,8 @@ export async function reconcile(
                 : 'exited'
       const recovery = buildServerRecoveryReport(
         binding.runtimeStatus === 'lost'
-          ? { kind: 'lost' }
-          : { kind: 'terminal', causeText }
+          ? { kind: 'lost', executionId: candidate.id }
+          : { kind: 'terminal', causeText, executionId: candidate.id }
       )
       const terminalEnded = await tx.execution.updateMany({
         where: {

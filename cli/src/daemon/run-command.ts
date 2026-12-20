@@ -39,11 +39,11 @@ import {
 } from './child-env.js'
 import { resolveCallingExecutionId } from './commands.js'
 import {
-  buildWorkerPreamble,
   resolveDelegationApi,
-  resolveLaunchCapabilities,
   type DelegationApi,
 } from './delegations.js'
+import { resolveLaunchCapabilities } from './launch/access.js'
+import { buildWorkerPreamble } from './launch/worker-prompt.js'
 import { daemonEntryOf } from './hook.js'
 import { machineId } from './machine.js'
 import { describeApiError } from '../api-error.js'
