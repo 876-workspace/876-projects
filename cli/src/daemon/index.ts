@@ -57,11 +57,10 @@ import { scanPidRegistry } from './watcher.js'
 import { LocalPathIndex } from './path-index.js'
 import { collectCheckoutReports } from './uncommitted.js'
 import { ProcessObserver } from './observer.js'
+import { handleDelegationExit, handleRexExit } from './launch/exit.js'
 import {
-  handleDelegationExit,
   resolveDelegationApi,
   startDelegation,
-  settleRexDelegation,
   type DelegationApi,
   type DelegationContext,
 } from './delegations.js'
@@ -569,7 +568,20 @@ export async function runDaemon(
     registrations: async () => (await scanPidRegistry(options.homeDir)).flatMap((entry) =>
       entry.rexBlock && entry.executionId ? [[entry.rexBlock, entry.executionId] as const] : []),
     log: (message) => void log(message),
-    onTerminal: (executionId) => settleRexDelegation(running, executionId),
+    onTerminal: async (executionId, terminal) => {
+      const api = await delegationApi()
+      if (api)
+        await handleRexExit({
+          ...delegationContext(api),
+          executionId,
+          terminal,
+          queueReport: (report) =>
+            outbox.enqueue(`report:${report.sourceRef}`, executionId, {
+              kind: 'report',
+              body: report,
+            }),
+        })
+    },
   })
   machine.rexFacts = () => rex.facts
   const noticesCache = createDaemonNoticesCache(delegationApi)

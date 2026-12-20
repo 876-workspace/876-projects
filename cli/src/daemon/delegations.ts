@@ -127,6 +127,12 @@ import {
   resolveLaunchRoute,
   runLaunchPreflight,
 } from './launch/route.js'
+import {
+  activeDelegations,
+  matchesAttempt,
+  type ActiveDelegation,
+  settleDelegation,
+} from './launch/exit.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { RexClient } from '../runtimes/rex-client.js'
 import { RexLaunchError, runInRex } from '../runtimes/rex-runner.js'
@@ -137,9 +143,6 @@ import {
 import { scopedWorkerCommand } from './processes.js'
 import { formatEndNotice } from './notices.js'
 import { findCheckoutRoot, prepareIsolatedWorktree } from './worktree.js'
-
-/** Marks the single automatic retry so it never falls back again. */
-const FALLBACK_NOTE_PREFIX = 'fallback after'
 
 /** Project calls the daemon makes for managed delegations. */
 export type DelegationApi = {
@@ -175,33 +178,6 @@ export async function resolveDelegationApi(
       { credential, fetch: fetcher }
     ),
   }
-}
-
-type ActiveDelegation = {
-  routeName: string
-  route: InstallRoute
-  cwd: string
-  hasExplicitTarget: boolean
-  tokenId: string
-  observerId: string | null
-  observerCredentialId: string | null
-  stopRefresh: () => Promise<void>
-  usage: UsageStepDeps
-  options: StartDelegationOptions
-  candidates: UsageCandidate[]
-  routeRecording?: Promise<AgentRouteHealth>
-}
-
-/** Delegations launched by each daemon engine, keyed by Execution id. */
-const activeByEngine = new WeakMap<Engine, Map<string, ActiveDelegation>>()
-
-function activeDelegations(engine: Engine): Map<string, ActiveDelegation> {
-  let map = activeByEngine.get(engine)
-  if (!map) {
-    map = new Map()
-    activeByEngine.set(engine, map)
-  }
-  return map
 }
 
 const LIVE_CAPTURE_CACHE_TTL_SECONDS = 60
@@ -281,7 +257,7 @@ const PREFERENCE_KEYS = [
 ]
 
 /** Model and feature rules for the Execution's project; any failure means no rules (fail open). */
-async function fetchDelegationPreferences(
+export async function fetchDelegationPreferences(
   projects: ProjectsClient,
   organizationId: string,
   runId: string,
@@ -372,22 +348,6 @@ async function resolveLiveCaptureLevel(
 }
 
 const nowSeconds = () => Math.floor(Date.now() / 1000)
-
-function matchesAttempt(
-  candidate: UsageCandidate,
-  routes: AgentRouteHealth[],
-  usage: UsageStepDeps
-): boolean {
-  const { harness, model } = candidate.route
-  return isRouteSuspended(
-    harness,
-    candidate.accountRef,
-    model,
-    routes.map((route) => ({ ...route, observedAt: usage.now, resetAt: null })),
-    usage.now,
-    usage.buckets
-  ).suspended
-}
 
 function hostEnvironment(context: DelegationContext): HostEnvironment {
   return {
@@ -1223,268 +1183,3 @@ function effectiveRoute(route: InstallRoute): {
   }
 }
 
-/** Stops token renewal and revokes the credentials issued for a launch. */
-async function settleDelegation(
-  engine: Engine,
-  api: DelegationApi,
-  executionId: string,
-  observerTokens?: ObserverTokens
-): Promise<ActiveDelegation | undefined> {
-  const active = activeDelegations(engine)
-  const delegation = active.get(executionId)
-  if (!delegation) return undefined
-  active.delete(executionId)
-  await delegation.stopRefresh()
-  await api.launch.revokeDelegationToken(delegation.tokenId)
-  const credentialId =
-    delegation.observerCredentialId ??
-    (delegation.observerId
-      ? observerTokens
-        ? (observerTokens.get(delegation.observerId)?.id ?? null)
-        : delegation.observerId
-      : null)
-  if (credentialId) await api.launch.revokeObserverCredential(credentialId)
-  if (delegation.observerId) observerTokens?.forget(delegation.observerId)
-  return delegation
-}
-
-/** The Rex forwarder owns exit evidence and releases a launch's credentials. */
-export async function settleRexDelegation(engine: Engine, executionId: string) {
-  const active = activeDelegations(engine).get(executionId)
-  if (active?.route.runtime === 'rex') {
-    await settleDelegation(engine, active.options.api, executionId, active.options.observerTokens)
-  }
-}
-
-export type HandleDelegationExitOptions = DelegationContext & {
-  executionId: string
-  classification: ExitClassification
-  outputTail: string
-  startup?: boolean
-  evidenceOnly?: boolean
-}
-
-/**
- * A managed delegation ended. Usage-limit and auth exits suspend the route;
- * a delegation without an explicit target then gets exactly one automatic
- * fallback attempt on the same Brief. Other failures only release credentials.
- */
-export async function handleDelegationExit(
-  options: HandleDelegationExitOptions
-): Promise<boolean> {
-  const { api, executionId, classification } = options
-  const delegation = options.evidenceOnly
-    ? activeDelegations(options.engine).get(executionId)
-    : await settleDelegation(
-        options.engine,
-        api,
-        executionId,
-        options.observerTokens
-      )
-  const { endReason } = classification
-  if (
-    delegation &&
-    !options.evidenceOnly &&
-    classification.endClass === 'ok' &&
-    !classification.modelError
-  ) {
-    // A worker that ran to a normal end proves the account works again.
-    const worked = await resolveRouteAccount(
-      delegation.usage.host,
-      delegation.route,
-      { env: delegation.options.env }
-    )
-    await clearAccountRefusal(
-      delegation.usage.ledger,
-      delegation.route.harness,
-      worked.accountRef,
-      options.now?.() ?? nowSeconds()
-    ).catch(() => false)
-  }
-  if (
-    !delegation ||
-    classification.modelError ||
-    (endReason !== 'usage-limit' && endReason !== 'auth')
-  )
-    return false
-
-  const reason = endReason === 'usage-limit' ? 'quota' : 'auth'
-  const { routeName, route } = delegation
-  const observedAt = options.now?.() ?? nowSeconds()
-  // Share one in-flight recording promise per delegation so live startup polling
-  // and exit finalization never double-upsert the route suspension, and retry
-  // waits for the suspension write to land before starting the next attempt.
-  if (!delegation.routeRecording) {
-    const recording = (async (): Promise<AgentRouteHealth> => {
-      const resolvedAccount = await resolveRouteAccount(
-        delegation.usage.host,
-        route,
-        { env: delegation.options.env }
-      )
-      const accountLabel = resolvedAccount.label
-      const accountRef = resolvedAccount.accountRef
-      const parsed = parseHarnessEnd({
-        exitCode: 1,
-        signal: null,
-        tail: options.outputTail,
-        launch: {
-          harness: route.harness,
-          account: accountLabel,
-          model: route.model,
-        },
-        now: observedAt,
-        buckets: delegation.usage.buckets,
-      })
-      const bucket =
-        parsed.bucket ??
-        (
-          delegation.usage.buckets ??
-          createBucketMap(readBucketOverrides(options.homeDir))
-        ).bucketOf(route.harness, route.model)
-      const resetAt =
-        parsed.resetsAt ??
-        classification.quota?.resetAt ??
-        parseQuotaReset(options.outputTail, observedAt)
-      const scopeKey = buildRouteHealthScopeKey({
-        harnessKey: route.harness,
-        accountRef,
-        model: null,
-        bucket: reason === 'quota' ? bucket : null,
-      })
-      const record: AgentRouteHealth = {
-        id: `local:${scopeKey}`,
-        scopeKey,
-        harnessKey: route.harness,
-        accountRef,
-        model: null,
-        bucket: reason === 'quota' ? bucket : null,
-        status: 'suspended',
-        reason,
-        resetAt: reason === 'auth' ? null : resetAt,
-        detail: sanitizeRouteHealthDetail(
-          classification.endDetail ?? options.outputTail
-        ),
-        observedByExecutionId: executionId,
-        observedAt,
-        createdAt: observedAt,
-        updatedAt: observedAt,
-      }
-      await delegation.usage.ledger.recordRoute(record)
-      options.engine.recordRouteEvent({
-        scopeKey,
-        status: 'suspended',
-        reason,
-        resetAt: reason === 'auth' ? null : resetAt,
-      })
-      if (reason === 'quota') {
-        await delegation.usage.ledger.record([
-          {
-            harnessKey: route.harness,
-            accountRef,
-            bucket,
-            windowKind: parsed.windowKind ?? 'unknown',
-            windowMinutes: parsed.windowInferred
-              ? null
-              : (delegation.usage.buckets
-                  ?.windowsOf(route.harness, bucket)
-                  .find((w) => w.kind === parsed.windowKind)?.minutes ?? null),
-            scopeModel: null,
-            state: 'exhausted',
-            provenance: 'error',
-            confidence: resolvedAccount.confidence,
-            usedPercent: null,
-            resetsAt: resetAt,
-            observedAt: options.now?.() ?? nowSeconds(),
-          },
-        ])
-      }
-      return record
-    })()
-    delegation.routeRecording = recording
-    recording.catch(() => {
-      if (delegation.routeRecording === recording) {
-        delegation.routeRecording = undefined
-      }
-    })
-  }
-  const routeRecord = await delegation.routeRecording
-  if (options.evidenceOnly) return false
-  const freshRefusals = [
-    ...(delegation.options.freshRefusals ?? []),
-    routeRecord,
-  ]
-  if (
-    delegation.hasExplicitTarget ||
-    !delegation.candidates.some(
-      (candidate) => !matchesAttempt(candidate, freshRefusals, delegation.usage)
-    )
-  )
-    return false
-
-  const failed = await api.projects.delivery.executions.retrieve(
-    api.organizationId,
-    executionId
-  )
-  if (failed.error) throw new Error(failed.error.message)
-  const { parentExecutionId, briefId, role, continuationNote } = failed.data
-  if (
-    !parentExecutionId ||
-    !briefId ||
-    (!options.startup && continuationNote?.startsWith(FALLBACK_NOTE_PREFIX))
-  )
-    return false
-  const { rules: fallbackRules } = await fetchDelegationPreferences(
-    api.projects,
-    api.organizationId,
-    failed.data.runId,
-    ['delegation.autoFallback']
-  )
-  if (fallbackRules?.autoFallback === 'never') return false
-
-  if (options.startup) {
-    // Retry the same Execution: attempts during startup neither notify the
-    // parent nor consume the one fallback available after useful work starts.
-    await options.engine.prepareRetry(executionId)
-    const started = await startDelegation({
-      ...delegation.options,
-      executionId,
-      startupRetry: true,
-      freshRefusals,
-    })
-    return started.ok
-  }
-
-  const delegationRole = delegationRoleSchema.safeParse(role)
-  const created = await api.projects.delivery.delegations.create(
-    api.organizationId,
-    {
-      parentExecutionId,
-      briefId,
-      ...(delegationRole.success ? { role: delegationRole.data } : {}),
-      continuationNote: `${FALLBACK_NOTE_PREFIX} ${reason} on ${routeName}. Continue in ${delegation.cwd}; read the recovery report for ${executionId} before resuming.`,
-    }
-  )
-  if (created.error) throw new Error(created.error.message)
-  const started = await startDelegation({
-    api,
-    engine: options.engine,
-    homeDir: options.homeDir,
-    env: options.env,
-    now: options.now,
-    log: options.log,
-    probes: options.probes,
-    usage: options.usage,
-    observerTokens: options.observerTokens,
-    executionId: created.data.executionId,
-    cwd: delegation.cwd,
-    reportPath: delegation.options.reportPath,
-    grants: delegation.options.grants,
-    capabilities: delegation.options.capabilities,
-    freshRefusals,
-  })
-  if (!started.ok)
-    options.log?.(
-      `fallback ${created.data.executionId} did not start: ${started.error}`
-    )
-  return false
-}
