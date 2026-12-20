@@ -49,7 +49,11 @@ describe('ListViewSwitcher', () => {
     window.localStorage.clear()
   })
 
-  afterEach(cleanup)
+  afterEach(() => {
+    cleanup()
+    vi.unstubAllGlobals()
+    vi.restoreAllMocks()
+  })
 
   it('exposes exactly one pressed control matching the current value', () => {
     render(<ListViewSwitcher value="list" />)
@@ -97,6 +101,17 @@ describe('ListViewSwitcher', () => {
   })
 
   it('switches between list and grid via stored view preference without writing URL params', async () => {
+    const fetchMock = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        data: { defaultViewRef: 'system:grid', favoriteViewRefs: [] },
+      }),
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const pushState = vi.spyOn(window.history, 'pushState')
+    const replaceState = vi.spyOn(window.history, 'replaceState')
+
     function Harness() {
       const [view, setView] = useStoredListView(
         'runs.layout',
@@ -128,10 +143,20 @@ describe('ListViewSwitcher', () => {
     expect(screen.getByTestId('active-view')).toHaveTextContent('list')
     fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
     await waitFor(() =>
-      expect(
-        window.localStorage.getItem('projects:view-preference:runs.layout')
-      ).toContain('system:grid')
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/view-preferences/runs.layout',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({
+            operation: 'set-default',
+            viewRef: 'system:grid',
+          }),
+        })
+      )
     )
     expect(screen.getByTestId('active-view')).toHaveTextContent('grid')
+    expect(navigation.replace).not.toHaveBeenCalled()
+    expect(pushState).not.toHaveBeenCalled()
+    expect(replaceState).not.toHaveBeenCalled()
   })
 })
