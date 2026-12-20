@@ -512,7 +512,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|live|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -535,6 +535,7 @@ function usage(out: CliOutput): number {
     '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
   )
   out.log('       eight76 children [--parent <id>] [--json]')
+  out.log('       eight76 live [--team] [--machine <machineId>] [--json]')
   out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
   out.log('       eight76 restart --execution <id> [--reason <text>] [--json]')
@@ -2733,6 +2734,14 @@ export async function runCli(
       : group === 'children'
         ? commandChildren(env, out, args)
         : commandCancel(env, out, args)
+  }
+  if (group === 'live') {
+    const { commandLive } = await import('./live-command.js')
+    return commandLive(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
   }
   if (group === 'reparent')
     return commandReparent(

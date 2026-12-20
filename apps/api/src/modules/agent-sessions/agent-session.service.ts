@@ -14,6 +14,12 @@ import {
   unfinishedChildren,
 } from '@876/projects/contracts'
 import { formatEndReason } from '@876/projects/agent-end-reason'
+import {
+  toLiveView,
+  type LiveAgent,
+  type LiveViewer,
+  type LiveViewOptions,
+} from '@876/projects'
 import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import {
@@ -2697,6 +2703,28 @@ export async function reconcileTenantIfDue(tenantId: string) {
 function scheduleReconcile(tenantId: string) {
   if (!tenantId) return
   void keepAlive(reconcileTenantIfDue(tenantId))
+}
+
+/**
+ * The live view: the running tree projected to orchestrators and their
+ * workers with only the fields the live view shows, in the standard list
+ * shape. Every surface (web, CLI, MCP) reads this one projection.
+ */
+export async function live(
+  organizationId: string,
+  viewer: LiveViewer,
+  options: LiveViewOptions = {},
+  readableProjectIds?: ReadonlySet<string>
+): Promise<ServiceResult<{ object: 'list'; data: LiveAgent[] }>> {
+  const listed = await list(organizationId, { limit: 200 }, readableProjectIds)
+  if (listed.error !== null) return listed
+  return {
+    data: {
+      object: 'list',
+      data: toLiveView(listed.data.sessions, viewer, options),
+    },
+    error: null,
+  }
 }
 
 /**
