@@ -5,6 +5,8 @@ import type { HostEnvironment } from '../env.js'
 import { isValidModelToken } from '../model-token.js'
 import {
   ACCOUNT_CONFIG_VARIABLES,
+  assertNoSecretText,
+  checkSecretLookingEnv,
   readAccountsConfig,
   writeAccountsConfig,
   type LocalInstanceEntry,
@@ -21,6 +23,8 @@ const legacyProfileSchema = z.looseObject({
   model: z.string().trim().min(1),
   effort: z.string().trim().min(1).optional(),
   env: z.record(z.string().min(1), z.string()).optional(),
+  /** Path of an env file (mode 0600) holding the profile's secrets. */
+  envFile: z.string().trim().min(1).optional(),
   access: z.enum(['standard', 'trusted']).optional(),
   rootSandbox: z.boolean().optional(),
   args: z.array(z.string()).optional(),
@@ -47,6 +51,42 @@ const launchProfileSchema = legacyProfileSchema.pick({
 const profileIndexSchema = z.object({
   profiles: z.record(z.string(), z.unknown()),
 })
+
+/**
+ * The env names in a profile whose values look like secrets. Profiles name
+ * secrets by env file (`envFile`) or variable, never by value.
+ */
+export function profileSecretKeys(profile: unknown): string[] {
+  const env = z
+    .object({ env: z.record(z.string(), z.string()).optional() })
+    .safeParse(profile)
+  if (!env.success || !env.data.env) return []
+  return Object.entries(env.data.env)
+    .filter(([key, value]) => checkSecretLookingEnv({ [key]: value }).length)
+    .map(([key]) => key)
+}
+
+const secretProblem = (keys: string[]) =>
+  `holds a secret value in env ${keys.join(', ')}. Move it to an env file (chmod 600) and reference it with "envFile" in ~/.876/profiles.json, then rotate the exposed key.`
+const secretRefusal = (name: string, keys: string[]) =>
+  `Launch profile ${name} ${secretProblem(keys)}`
+
+/** Every launch profile that holds a literal secret, for doctor. */
+export async function findProfileSecrets(
+  env: HostEnvironment
+): Promise<{ name: string; error: string }[]> {
+  try {
+    const index = profileIndexSchema.parse(
+      JSON.parse(await readFile(legacyProfilesPath(env), 'utf8'))
+    )
+    return Object.entries(index.profiles).flatMap(([name, value]) => {
+      const keys = profileSecretKeys(value)
+      return keys.length ? [{ name, error: secretProblem(keys) }] : []
+    })
+  } catch {
+    return []
+  }
+}
 
 /**
  * Read only the selected preset's launch selectors. Authorization, environment,
@@ -82,6 +122,8 @@ export async function readLegacyLaunchProfile(
     }
   if (!Object.hasOwn(index.data.profiles, name))
     return { ok: false, error: 'Unknown launch profile; check ~/.876/profiles.json.' }
+  const secrets = profileSecretKeys(index.data.profiles[name])
+  if (secrets.length) return { ok: false, error: secretRefusal(name, secrets) }
   const result = launchProfileSchema.safeParse(index.data.profiles[name])
   if (
     !result.success ||
@@ -130,6 +172,9 @@ export async function importProfiles(
   const config = await readAccountsConfig(env.homeDir)
   const lines: string[] = []
   for (const [name, profile] of Object.entries(profiles.profiles)) {
+    const secrets = profileSecretKeys(profile)
+    if (secrets.length) throw new Error(secretRefusal(name, secrets))
+    if (profile.envFile) assertNoSecretText('envFile', profile.envFile)
     const variable = ACCOUNT_CONFIG_VARIABLES[profile.harness]
     const location = variable && profile.env?.[variable]
     const instances = Object.values(config.instances)
@@ -160,6 +205,7 @@ export async function importProfiles(
     }
     const {
       env: profileEnv,
+      envFile,
       access,
       rootSandbox,
       args,
@@ -172,6 +218,7 @@ export async function importProfiles(
       workspaceStrategy,
     } = profile
     const settings = {
+      envFile,
       access,
       rootSandbox,
       args,

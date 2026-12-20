@@ -48,6 +48,7 @@ import {
 } from './daemon/commands.js'
 import { readAccountsConfig } from './daemon/accounts.js'
 import {
+  findProfileSecrets,
   listLaunchProfileModels,
   readLegacyLaunchProfile,
 } from './daemon/import-profiles.js'
@@ -316,7 +317,10 @@ async function commandDoctor(
     apiBaseUrl,
   })
   const staleServers = findStaleMcpServers()
-  const profileModelProblems = await findProfileModelProblems(env)
+  const profileModelProblems = [
+    ...(await findProfileSecrets(env)),
+    ...(await findProfileModelProblems(env)),
+  ]
   const hasProblems =
     problems.length > 0 ||
     profileModelProblems.length > 0 ||

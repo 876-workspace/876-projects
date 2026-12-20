@@ -73,7 +73,7 @@ export function checkSecretLookingEnv(
         !val.startsWith('.'))
     if (looksLikeSecret) {
       warnings.push(
-        `Warning: env value for "${key}" looks like a secret. Installs should use auth commands or standard config instead of hardcoded secrets.`
+        `Warning: env value for "${key}" looks like a secret. Keep secrets in an env file (mode 600) named by envFile, never as values.`
       )
     }
   }
@@ -108,6 +108,8 @@ export const localInstanceEntrySchema = z.strictObject({
   accountKey: z.string().min(1).max(200),
   configDir: z.string().min(1).max(500).nullable().optional(),
   env: z.record(z.string(), z.string()).optional(),
+  /** Path of an env file (mode 0600) holding the install's secrets. */
+  envFile: z.string().min(1).max(500).optional(),
   apiKeyEnv: z.string().min(1).max(120).nullable().optional(),
   usageSource: z.enum(['vercel-ai-gateway']).optional(),
   t3InstanceId: z.string().min(1).max(200).nullable().optional(),
@@ -188,6 +190,7 @@ export function validateAccountsConfigNoSecrets(config: AccountsConfig): void {
     assertNoSecretText('harness', instance.harness)
     assertNoSecretText('accountKey', instance.accountKey)
     if (instance.configDir) assertNoSecretText('configDir', instance.configDir)
+    if (instance.envFile) assertNoSecretText('envFile', instance.envFile)
     if (instance.t3InstanceId) {
       assertNoSecretText('t3InstanceId', instance.t3InstanceId)
     }
@@ -1261,6 +1264,7 @@ export function installRouteOf(instance: LocalInstanceEntry): InstallRoute {
     account: instance.accountKey,
     model: '',
     ...(Object.keys(env).length ? { env } : {}),
+    ...(instance.envFile ? { envFile: instance.envFile } : {}),
     ...(instance.access ? { access: instance.access } : {}),
     ...(instance.rootSandbox !== undefined
       ? { rootSandbox: instance.rootSandbox }

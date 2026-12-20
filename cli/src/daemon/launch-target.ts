@@ -32,6 +32,8 @@ export type LaunchRoute = {
   rawModelIdentifier: string
   access?: 'standard' | 'trusted'
   env?: Record<string, string>
+  /** An owner-kept env file (mode 0600) whose values the worker gets; never the values themselves. */
+  envFile?: string
   rootSandbox?: boolean
   args?: string[]
   minMemoryMb?: number
@@ -294,6 +296,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
             ? { access: target.access ?? instance?.access }
             : {}),
           ...(Object.keys(env).length ? { env } : {}),
+          ...(instance?.envFile ? { envFile: instance.envFile } : {}),
           ...(instance?.rootSandbox !== undefined
             ? { rootSandbox: instance.rootSandbox }
             : {}),
