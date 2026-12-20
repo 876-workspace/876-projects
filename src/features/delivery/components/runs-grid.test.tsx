@@ -326,14 +326,24 @@ describe('RunsWorkspace', () => {
       startedAt: new Date((nowUnix - 180) * 1000).toISOString(),
       lastActivityAt: liveIso,
     })
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockResolvedValue({
+    const pushState = vi.spyOn(window.history, 'pushState')
+    const replaceState = vi.spyOn(window.history, 'replaceState')
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) === '/api/view-preferences/runs.layout')
+        return {
+          ok: true,
+          status: 200,
+          json: async () => ({
+            data: { defaultViewRef: 'system:grid', favoriteViewRefs: [] },
+          }),
+        }
+      return {
         ok: true,
         status: 200,
         json: async () => ({ data: { sessions: [liveSession] } }),
-      })
-    )
+      }
+    })
+    vi.stubGlobal('fetch', fetchMock)
 
     const { container } = render(
       <RunsWorkspace
@@ -355,10 +365,19 @@ describe('RunsWorkspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
 
     await waitFor(() =>
-      expect(
-        window.localStorage.getItem('projects:view-preference:runs.layout')
-      ).toContain('system:grid')
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/view-preferences/runs.layout',
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({
+            operation: 'set-default',
+            viewRef: 'system:grid',
+          }),
+        })
+      )
     )
+    expect(pushState).not.toHaveBeenCalled()
+    expect(replaceState).not.toHaveBeenCalled()
     expect(
       container.querySelector('[data-slot="data-grid-table"]')
     ).toBeInTheDocument()

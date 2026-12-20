@@ -68,7 +68,7 @@ it('registers read-only publication tools behind documentation.read', () => {
 it('lists the publications of a project', async () => {
   const { client } = createClient()
   const list = vi.spyOn(client.docs.publications, 'list').mockResolvedValue({
-    data: { object: 'list', data: [publication] },
+    data: { object: 'list', data: [publication], missing: [] },
     error: null,
   })
   const { server, tools } = registry()
