@@ -100,6 +100,7 @@ export function buildFleetContext(
                 : resetPassed
                   ? 'reset needs verification'
                   : null),
+            errorAt: reason ? row.unreadableAt ?? row.observedAt : null,
           }
         })
       const newest = account.windows.reduce<number | null>(
@@ -196,7 +197,7 @@ export function formatFleetContext(context: FleetContext): string {
       `${account.account} (${account.harness}): ${account.state}, collector ${account.collectorHealth}${account.error ? `, ${account.error}` : ''}`,
       ...account.windows.map(
         (window) =>
-          `  ${window.bucket}/${window.window}${window.model ? ` (${window.model})` : ''}: ${window.state}${window.usedPercent === null ? '' : `, ${window.usedPercent}% used`}, read ${window.ageSeconds}s ago${window.error ? `, ${window.error}` : ''}${window.resetsAt === null ? '' : `, resets ${new Date(window.resetsAt * 1000).toISOString()}`}`
+          `  ${window.bucket}/${window.window}${window.model ? ` (${window.model})` : ''}: ${window.state}${window.usedPercent === null ? '' : `, ${window.usedPercent}% used`}, read ${window.ageSeconds}s ago${window.error ? `, ${window.error}${window.errorAt === null ? '' : ` (${new Date(window.errorAt * 1000).toISOString()})`}` : ''}${window.resetsAt === null ? '' : `, resets ${new Date(window.resetsAt * 1000).toISOString()}`}`
       ),
       ...account.failures.map(
         (failure) =>
