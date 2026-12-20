@@ -28,13 +28,16 @@ const trackedSchema = z.object({
   label: z.string(),
   terminal: z.boolean(),
   cancelled: z.boolean().optional(),
+  stopReason: z.enum(['cancelled', 'max-runtime']).optional(),
   cancelReason: z.string().optional(),
   startedAt: z.number().optional(),
+  deadlineAt: z.number().optional(),
 })
 const stateSchema = z.object({
   instance: z.string().optional(),
   tracked: z.record(z.string(), trackedSchema),
   registrations: z.record(z.string(), z.string()),
+  deadlines: z.record(z.string(), z.number()).default({}),
 })
 type Tracked = z.infer<typeof trackedSchema>
 export type RexFacts = {
@@ -71,6 +74,8 @@ async function hostBootTimeMs(): Promise<number | null> {
 /** Observes Rex-owned processes. All Projects mutations are queued durably. */
 export class RexForwarder {
   private tracked = new Map<string, Tracked>()
+  // Retain the first deadline even when Rex removes a previous attempt's block.
+  private deadlines = new Map<string, number>()
   private registrations = new Map<string, string>()
   private instance?: string
   private factsValue?: RexFacts
@@ -101,6 +106,7 @@ export class RexForwarder {
         this.instance = state.instance
         this.tracked = new Map(Object.entries(state.tracked))
         this.registrations = new Map(Object.entries(state.registrations))
+        this.deadlines = new Map(Object.entries(state.deadlines))
       } catch (error) {
         if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
       }
@@ -118,6 +124,7 @@ export class RexForwarder {
         instance: this.instance,
         tracked: Object.fromEntries(this.tracked),
         registrations: Object.fromEntries(this.registrations),
+        deadlines: Object.fromEntries(this.deadlines),
       }),
       { mode: 0o600 }
     )
@@ -149,26 +156,49 @@ export class RexForwarder {
       if (!match) return false
 
       const [ref, entry] = match
-      entry.cancelled = true
-      entry.cancelReason = reason
-      try {
-        await this.options.client.close(ref)
-      } catch (error) {
-        this.options.log(`Rex block close failed: ${String(error)}`)
-      }
-
-      await this.terminal(ref, entry)
+      await this.stopWorker(ref, entry, 'cancelled', reason)
       return true
     })
   }
 
+  private async stopWorker(
+    ref: string,
+    entry: Tracked,
+    reason: 'cancelled' | 'max-runtime',
+    detail?: string
+  ) {
+    entry.stopReason = reason
+    entry.cancelReason = detail
+    try {
+      await this.options.client.close(ref)
+    } catch (error) {
+      this.options.log(`Rex block close failed: ${String(error)}`)
+    }
+    await this.terminal(ref, entry)
+  }
+
   /** The launcher already queried the child immediately after creation. Persist
    * that identity so a restored shell cannot be mistaken for this worker. */
-  recordLaunch(blockRef: string, executionId: string, pid: number | null) {
+  recordLaunch(
+    blockRef: string,
+    executionId: string,
+    pid: number | null,
+    deadlineAt?: number
+  ) {
     return this.queue(async () => {
       await this.load()
+      if (!executionLabel.test(executionId)) return
+      const id = baseExecutionId(executionId)
+      if (deadlineAt !== undefined && !this.deadlines.has(id))
+        this.deadlines.set(id, deadlineAt)
       const entry = this.tracked.get(blockRef)
       if (entry) {
+        // A created event can arrive before the launcher records its deadline.
+        if (entry.deadlineAt === undefined && this.deadlines.has(id)) {
+          entry.deadlineAt = this.deadlines.get(id)
+          await this.save()
+          if (!entry.terminal) await this.sendStarted(blockRef, entry, true)
+        }
         if (entry.terminal || !pid) return
         if (entry.pid && entry.pid !== pid) {
           await this.terminal(blockRef, entry, undefined, 'Rex restored a fresh shell')
@@ -179,8 +209,7 @@ export class RexForwarder {
         }
         return
       }
-      if (!executionLabel.test(executionId)) return
-      await this.recordStarted(blockRef, baseExecutionId(executionId), executionId, pid)
+      await this.recordStarted(blockRef, id, executionId, pid)
     })
   }
 
@@ -198,7 +227,16 @@ export class RexForwarder {
       pid,
       terminal: false,
       startedAt: this.options.now?.() ?? Date.now(),
+      deadlineAt: this.deadlines.get(baseExecutionId(executionId)),
     }
+    await this.sendStarted(ref, entry)
+    this.tracked.set(ref, entry)
+    await this.save()
+    return entry
+  }
+
+  private async sendStarted(ref: string, entry: Tracked, replace = false) {
+    const { label, pid, attempt, deadlineAt } = entry
     await this.send(ref, entry, 'started', {
       provider: 'rex',
       ...(executionLabel.test(label) ? { authority: 'projects' } : {}),
@@ -210,11 +248,11 @@ export class RexForwarder {
         rexRef: ref,
         rexLabel: sanitizeActivityText(label) ?? '',
         rexAttempt: attempt,
+        ...(deadlineAt !== undefined
+          ? { deadlineAt: new Date(deadlineAt).toISOString() }
+          : {}),
       },
-    })
-    this.tracked.set(ref, entry)
-    await this.save()
-    return entry
+    }, replace)
   }
 
   private async send(
@@ -242,7 +280,9 @@ export class RexForwarder {
     const now = this.options.now?.() ?? Date.now()
     const occurredAt = new Date(now).toISOString()
     const restartDetail = `${detail}; restart with eight76 restart --execution ${entry.executionId}`
-    if (exit && !entry.cancelled)
+    const stopReason =
+      entry.stopReason ?? (entry.cancelled ? 'cancelled' : undefined)
+    if (exit && !stopReason)
       await learnRexQuotaFailure(
         entry.executionId,
         this.options.machineId,
@@ -251,9 +291,9 @@ export class RexForwarder {
       ).catch((error) => this.options.log(`Quota evidence: ${String(error)}`))
     await this.send(ref, entry, 'terminal', {
       provider: 'rex',
-      runtimeStatus: exit || entry.cancelled ? 'exited' : 'lost',
-      ...(entry.cancelled
-        ? { exitedAt: Math.floor(now / 1000), terminationReason: 'cancelled' }
+      runtimeStatus: exit || stopReason ? 'exited' : 'lost',
+      ...(stopReason
+        ? { exitedAt: Math.floor(now / 1000), terminationReason: stopReason }
         : exit
           ? {
               exitedAt: Math.floor(now / 1000),
@@ -267,7 +307,7 @@ export class RexForwarder {
       metadata: {
         rexRef: ref,
         rexAttempt: entry.attempt,
-        ...(exit || entry.cancelled ? { rexExitedAt: occurredAt } : {}),
+        ...(exit || stopReason ? { rexExitedAt: occurredAt } : {}),
         ...(entry.cancelReason !== undefined
           ? { cancelReason: entry.cancelReason }
           : {}),
@@ -275,18 +315,18 @@ export class RexForwarder {
     })
     entry.terminal = true
     await this.save()
-    if (entry.cancelled || executionLabel.test(entry.label)) {
+    if (stopReason || executionLabel.test(entry.label)) {
       const cleanup = this.options.onTerminal?.(entry.executionId).catch(
         (error) => {
           this.options.log('Rex launch credential cleanup failed: ' + String(error))
         }
       )
-      if (entry.cancelled) await cleanup
+      if (stopReason) await cleanup
     }
     // On observed exits, recipe blocks stay open until the exit is durably queued. A user
     // terminal adopted through a hook remains under the user's control.
     if (
-      !entry.cancelled &&
+      !stopReason &&
       executionLabel.test(entry.label) &&
       this.options.closeExited !== false
     ) {
@@ -363,6 +403,15 @@ export class RexForwarder {
       await this.save()
     }
     for (const block of blocks) await this.adopt(block, undefined, heartbeat)
+    const now = this.options.now?.() ?? Date.now()
+    for (const [ref, entry] of this.tracked) {
+      if (
+        !entry.terminal &&
+        entry.deadlineAt !== undefined &&
+        entry.deadlineAt <= now
+      )
+        await this.stopWorker(ref, entry, 'max-runtime')
+    }
     await this.save()
   }
 

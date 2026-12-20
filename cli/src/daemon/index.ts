@@ -581,7 +581,7 @@ export async function runDaemon(
     probes: options.probes,
     usage: options.usage,
     observerTokens,
-    recordRexLaunch: (blockRef: string, executionId: string, pid: number | null) => rex.recordLaunch(blockRef, executionId, pid),
+    recordRexLaunch: (blockRef: string, executionId: string, pid: number | null, deadlineAt?: number) => rex.recordLaunch(blockRef, executionId, pid, deadlineAt),
     workerMemoryMaxMb,
     log: (message: string) => void log(message),
   })

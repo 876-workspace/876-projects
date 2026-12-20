@@ -23,13 +23,14 @@ describe('readRuntimeDelegationCapabilities', () => {
       supported: true,
       cancel: true,
       maxRuntime: true,
+      maxRuntimeLimitMs: 86_400_000,
       memoryCap: true,
       queueAdmission: true,
     })
     expect(caps.restartAttempts).toBe(false)
   })
 
-  it('reports a supported Rex with cancel and without maximum runtime or admission', () => {
+  it('reports a supported Rex with cancel and maximum runtime', () => {
     expect(readRuntimeDelegationCapabilities(rex)).toMatchObject({
       supported: true,
       launch: true,
@@ -37,7 +38,8 @@ describe('readRuntimeDelegationCapabilities', () => {
       restartAttempts: true,
       bindingRetry: true,
       cancel: true,
-      maxRuntime: false,
+      maxRuntime: true,
+      maxRuntimeLimitMs: readRuntimeDelegationCapabilities({ kind: 'process' }).maxRuntimeLimitMs,
       queueAdmission: false,
       followUpMessages: false,
     })

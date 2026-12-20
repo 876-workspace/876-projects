@@ -1647,7 +1647,7 @@ if (process.env.TEST_QUOTA === '1') {
       expect((await client.call('status', {})).processes).toEqual([])
     })
 
-    it('launches a Rex install with the existing command and environment', async () => {
+    it.each([undefined, 60_000])('launches a Rex install with maxRuntimeMs %s', async (maxRuntimeMs) => {
       await writeInstalls(home, {
         profiles: {
           codex_rex: { harness: 'codex', runtime: 'rex' },
@@ -1667,6 +1667,7 @@ if (process.env.TEST_QUOTA === '1') {
           api: fake.api, engine, homeDir: home, env,
           usage: hermeticUsage(fake), probes: PROBES,
           executionId: 'exec_initial', cwd: work, recordRexLaunch,
+          maxRuntimeMs, now: () => 1_800_000_000,
         })
         expect(result).toMatchObject({ ok: true, state: 'running' })
         expect(launch).not.toHaveBeenCalled()
@@ -1679,7 +1680,10 @@ if (process.env.TEST_QUOTA === '1') {
           }),
           expect.anything()
         )
-        expect(recordRexLaunch).toHaveBeenCalledWith('block:123', 'exec_initial', 123)
+        expect(recordRexLaunch).toHaveBeenCalledWith(
+          'block:123', 'exec_initial', 123,
+          maxRuntimeMs === undefined ? undefined : 1_800_000_000_000 + maxRuntimeMs
+        )
       } finally {
         await settleRexDelegation(engine, 'exec_initial')
       }

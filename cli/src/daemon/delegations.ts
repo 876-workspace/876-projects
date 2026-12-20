@@ -332,7 +332,12 @@ export type DelegationContext = {
   observerTokens?: ObserverTokens
   /** Waits between retries when recording a Rex worker's runtime binding. */
   bindingRetryDelaysMs?: readonly number[]
-  recordRexLaunch?: (blockRef: string, executionId: string, pid: number | null) => Promise<void>
+  recordRexLaunch?: (
+    blockRef: string,
+    executionId: string,
+    pid: number | null,
+    deadlineAt?: number
+  ) => Promise<void>
   workerMemoryMaxMb?: number
 }
 
@@ -1230,7 +1235,15 @@ export async function startDelegation(
     }
     let bindingPending = false
     if (options.recordRexLaunch) {
-      await options.recordRexLaunch(started.blockRef, executionId, started.pid)
+      const deadlineAt = maxRuntimeMs
+        ? (options.now ? options.now() * 1000 : Date.now()) + maxRuntimeMs
+        : undefined
+      await options.recordRexLaunch(
+        started.blockRef,
+        executionId,
+        started.pid,
+        deadlineAt
+      )
     } else {
       const binding = await recordRexBinding({
         projects,

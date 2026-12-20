@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => {
       updateManyAndReturn: vi.fn(),
     },
     issueClaim: { updateMany: vi.fn(async () => ({ count: 1 })) },
+    delegationToken: { updateMany: vi.fn(async () => ({ count: 1 })) },
     executionRuntimeBinding: {
       findUnique: vi.fn(),
       create: vi.fn(),
@@ -452,6 +453,30 @@ describe('updateProcessRuntime', () => {
     } else {
       expect(mocks.tx.execution.update).not.toHaveBeenCalled()
     }
+  })
+
+  it('ends a Rex Execution at its runtime limit and revokes its delegation tokens', async () => {
+    mocks.tx.execution.findFirst.mockResolvedValueOnce({
+      id: 'agex_rex',
+      status: 'running',
+      runtimeBinding: { provider: 'rex', runtimeStatus: 'running' },
+    })
+    expect(await updateProcessRuntime({
+      tenantId: 'ten_1', runId: 'run_1', executionId: 'agex_rex',
+      provider: 'rex', runtimeStatus: 'exited', terminationReason: 'max-runtime',
+      exitedAt: 200n, updatedAt: 200n,
+    })).toEqual({ kind: 'updated', runtimeStatus: 'exited' })
+    expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+      where: { id: 'agex_rex' },
+      data: expect.objectContaining({
+        status: 'failed', sessionOutcome: 'failed', terminationReason: 'max-runtime',
+      }),
+    })
+    expect(mocks.tx.delegationToken.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: 'ten_1', executionId: 'agex_rex', revokedAt: null },
+      data: { revokedAt: 200n },
+    })
+    expect(mocks.tx.issueClaim.updateMany).toHaveBeenCalledOnce()
   })
 
   it('persists provider, authority, harness, threadRef, and runRef on creation and preserves projects authority', async () => {

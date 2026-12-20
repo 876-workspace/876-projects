@@ -2895,6 +2895,11 @@ export async function updateProcessRuntime(params: {
         params.runtimeStatus === 'exited' &&
         params.terminationReason === 'cancelled' &&
         !params.heartbeat
+      const rexMaxRuntime =
+        params.provider === 'rex' &&
+        params.runtimeStatus === 'exited' &&
+        params.terminationReason === 'max-runtime' &&
+        !params.heartbeat
       const correctable =
         currentStatus === 'lost' ||
         currentStatus === 'startup_failed' ||
@@ -3310,10 +3315,13 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
           },
         })
       }
-      const endedStatus = executionStatusForEndedRuntime(
-        rexCancellation ? 'cancelled' : nextStatus,
-        execution.status
-      )
+      const endedStatus =
+        rexMaxRuntime && (execution.status === 'queued' || execution.status === 'running')
+          ? 'failed'
+          : executionStatusForEndedRuntime(
+              rexCancellation ? 'cancelled' : nextStatus,
+              execution.status
+            )
       if (endedStatus && nextStatus !== currentStatus) {
         // A launch that ended before or while running must leave the open set,
         // or it keeps counting against the delegation limit forever.
@@ -3328,7 +3336,9 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
                     ? { terminationReason: params.terminationReason }
                     : {}),
                 }
-              : {}),
+              : rexMaxRuntime
+                ? { sessionOutcome: 'failed', terminationReason: 'max-runtime' }
+                : {}),
             finishedAt: params.updatedAt,
             updatedAt: params.updatedAt,
           },
@@ -3340,7 +3350,7 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
           params.updatedAt
         )
         // A later session-end request sees the execution as already ended.
-        if (endedStatus === 'canceled')
+        if (endedStatus === 'canceled' || rexMaxRuntime)
           await releaseForExecutions(
             tx,
             params.tenantId,
@@ -3348,6 +3358,15 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
             'ended',
             params.updatedAt
           )
+        if (rexMaxRuntime)
+          await tx.delegationToken.updateMany({
+            where: {
+              tenantId: params.tenantId,
+              executionId: execution.id,
+              revokedAt: null,
+            },
+            data: { revokedAt: params.updatedAt },
+          })
       }
       // A launch that names no harness on the Execution; the daemon
       // reports it here so the live view never reads "Unknown harness".
