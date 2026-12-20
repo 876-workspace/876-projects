@@ -1,10 +1,10 @@
 import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { hostEnvironmentFromProcess } from '../env.js'
-import { buildLaunchRecipe } from './launch-recipe.js'
-import type { LaunchRecipeInput } from '@876/projects'
+import { buildLaunchRecipe, LaunchRecipeError } from './launch-recipe.js'
+import type { DelegationRejectReason, LaunchRecipeInput } from '@876/projects'
 import type { DelegationApi } from './delegations.js'
 
 const fixture = vi.hoisted(() => ({
@@ -14,6 +14,7 @@ const fixture = vi.hoisted(() => ({
   auth: true,
   rows: [] as Array<Record<string, unknown>>,
   catalog: true,
+  rowsFail: false,
 }))
 vi.mock('../model-catalog.js', () => ({
   loadCatalog: async () => ({ models: [] }),
@@ -61,7 +62,12 @@ vi.mock('./machine.js', () => ({
 }))
 vi.mock('./usage-preflight.js', () => ({
   createUsageDependencies: () => ({
-    ledger: { read: async () => fixture.rows },
+    ledger: {
+      read: async () => {
+        if (fixture.rowsFail) throw new Error('usage unreadable')
+        return fixture.rows
+      },
+    },
   }),
 }))
 vi.mock('./delegations.js', () => ({
@@ -93,6 +99,7 @@ describe('build launch recipe', () => {
       auth: true,
       rows: [],
       catalog: true,
+      rowsFail: false,
     })
     api = {
       organizationId: 'org_fixture',
@@ -144,13 +151,12 @@ describe('build launch recipe', () => {
   afterEach(async () => {
     await rm(home, { recursive: true, force: true })
   })
-  const build = (homeDir: string, api: DelegationApi, force = false) =>
+  const build = (homeDir: string, api: DelegationApi) =>
     buildLaunchRecipe({
       api,
       executionId: 'exec_fixture',
       host: { ...hostEnvironmentFromProcess(), homeDir },
       cwd: homeDir,
-      force,
     })
   for (const [harness, model] of [
     ['codex', 'gpt-6.2-sol'],
@@ -201,14 +207,46 @@ describe('build launch recipe', () => {
     fixture.auth = false
     await expect(build(home, api)).rejects.toThrow('codex login')
   })
-  it('requires force below the live memory floor', async () => {
+  it('builds the recipe with a warning below the live memory floor', async () => {
     fixture.memory = 100
-    await expect(build(home, api)).rejects.toThrow('--force')
-    expect(
-      (await build(home, api, true)).checks.find(
-        (check) => check.name === 'memory'
-      )?.ok
-    ).toBe(false)
+    const recipe = await build(home, api)
+    expect(recipe.warnings).toEqual([
+      'Live memory is 100 MB, below 1500 MB.',
+    ])
+    const check = recipe.checks.find((item) => item.name === 'memory')
+    expect(check?.ok).toBe(false)
+    expect(check?.message).not.toContain('overridden')
+    expect(recipe.command).toContain('MemoryMax=2048M')
+    expect(api.launch.issueDelegationToken).toHaveBeenCalled()
+  })
+  it('has no warnings when live memory is enough', async () => {
+    expect((await build(home, api)).warnings).toEqual([])
+  })
+  it('builds the recipe with a warning when the fleet read fails', async () => {
+    vi.spyOn(api.projects.delivery.fleet, 'retrieve').mockRejectedValue(
+      new Error('fleet down')
+    )
+    const recipe = await build(home, api)
+    expect(recipe.warnings.join(' ')).toContain('fleet down')
+    expect(recipe.advice.machine.runningWorkers).toBe(0)
+  })
+  it('builds the recipe when the usage reader throws', async () => {
+    fixture.rowsFail = true
+    const recipe = await build(home, api)
+    expect(recipe.checks.find((check) => check.name === 'quota')?.ok).toBe(true)
+  })
+  it('rejects only with one of the three reasons', async () => {
+    fixture.auth = false
+    const error = await build(home, api).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(LaunchRecipeError)
+    expect((error as LaunchRecipeError).reason).toBe('invalid-credentials')
+    // @ts-expect-error quota is advice and cannot be a reject reason (D17)
+    new LaunchRecipeError('quota', 'x', 'quota')
+    // @ts-expect-error memory is advice and cannot be a reject reason (D17)
+    new LaunchRecipeError('memory', 'x', 'memory')
+    expectTypeOf<ConstructorParameters<typeof LaunchRecipeError>[2]>().toEqualTypeOf<
+      DelegationRejectReason | undefined
+    >()
   })
   it('returns exhausted and stale readings as advice', async () => {
     const now = Math.floor(Date.now() / 1000)

@@ -13,6 +13,7 @@ describe('launch recipe schema', () => {
     command: ['codex', 'exec'],
     envFile: '/private/env.json',
     after: ['exec_dependency'],
+    warnings: [],
     route: {
       harness: 'codex',
       model: 'gpt-6.2-sol',

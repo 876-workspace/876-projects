@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentSession } from '@876/projects'
+import {
+  DELEGATION_REJECT_REASONS,
+  type AgentSession,
+  type DelegationRejectReason,
+} from '@876/projects'
 import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 
 import type { DaemonApi } from './api.js'
@@ -1617,6 +1621,65 @@ if (process.env.TEST_QUOTA === '1') {
       } finally {
         await settleRexDelegation(engine, 'exec_initial')
       }
+    })
+
+    it('launches a Rex install whose account has an exhausted usage reading', async () => {
+      await writeInstalls(home, {
+        profiles: {
+          codex_rex: { harness: 'codex', runtime: 'rex' },
+        },
+      })
+      const fake = fakeApi([{
+        ...initial,
+        rawModelIdentifier: 'gpt-5.1',
+        requestedAccount: 'codex_rex',
+      }])
+      const engine = { launch: vi.fn() } as unknown as Engine
+      const usage = hermeticUsage(fake)
+      const now = Math.floor(Date.now() / 1000)
+      await usage.ledger.record(
+        ['codex_rex', 'codex'].map((accountRef) => ({
+          harnessKey: 'codex',
+          accountRef,
+          bucket: 'codex',
+          windowKind: '5h',
+          windowMinutes: 300,
+          scopeModel: null,
+          state: 'exhausted' as const,
+          provenance: 'reported' as const,
+          usedPercent: 100,
+          resetsAt: now + 3600,
+          observedAt: now,
+        })) as never
+      )
+      vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+      try {
+        const result = await startDelegation({
+          api: fake.api, engine, homeDir: home, env,
+          usage, probes: PROBES,
+          executionId: 'exec_initial', cwd: work, recordRexLaunch: vi.fn(),
+        })
+        expect(result).toMatchObject({ ok: true, state: 'running' })
+        expect(runInRex).toHaveBeenCalled()
+      } finally {
+        await settleRexDelegation(engine, 'exec_initial')
+      }
+    })
+
+    it('only refuses a delegation with a DelegationRejectReason (D17)', () => {
+      const refusal = { ok: false as const, executionId: 'x', error: 'no' }
+      expect(refusal.ok).toBe(false)
+      const reasons: DelegationRejectReason[] = [
+        'unauthorized',
+        'invalid-config',
+        'invalid-credentials',
+      ]
+      expect(reasons).toEqual([...DELEGATION_REJECT_REASONS])
+      // @ts-expect-error quota is advice and cannot be a reject reason
+      const quota: DelegationRejectReason = 'quota'
+      // @ts-expect-error memory is advice and cannot be a reject reason
+      const memory: DelegationRejectReason = 'memory'
+      expect([quota, memory]).toHaveLength(2)
     })
 
     it('keeps a started Rex delegation running and pending when the binding cannot be recorded', async () => {

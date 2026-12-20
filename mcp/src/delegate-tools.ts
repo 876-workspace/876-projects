@@ -7,7 +7,13 @@ import {
   formatChildLines,
   type DaemonClient,
 } from '@876/projects/agent-daemon'
-import { launchRecipeSchema, type Brief, type DelegationRole, type DelegationStatus } from '@876/projects'
+import {
+  launchRecipeSchema,
+  type Brief,
+  type DelegationRejectReason,
+  type DelegationRole,
+  type DelegationStatus,
+} from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   buildLaunchRecipe,
@@ -55,6 +61,21 @@ export const DAEMON_PREFLIGHT_TO_PROJECTS_CODE: Record<string, string> = {
   'no-healthy-route': 'projects/no-healthy-route',
   'policy-refused': 'projects/execution-policy-refused',
   'not-process-owner': 'projects/not-process-owner',
+}
+
+const asRecord = (value: unknown): Record<string, unknown> =>
+  value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
+
+/** The reject reason of a Projects refusal code; other failures are not refusals. */
+export function rejectReasonForProjectsCode(
+  code: string
+): DelegationRejectReason | null {
+  if (code === 'projects/forbidden' || code === 'projects/unauthorized')
+    return 'unauthorized'
+  if (code === 'projects/auth-required') return 'invalid-credentials'
+  if (code === 'projects/invalid-request' || code === 'projects/invalid-model')
+    return 'invalid-config'
+  return null
 }
 
 /** Codes the daemon sends that are not preflight codes map to the generic one. */
@@ -470,7 +491,6 @@ export function registerDelegateTools(
           .describe(
             "Sensitivity of the data the new Brief touches. The project's execution rules may limit which workers can take it."
           ),
-        force: z.boolean().optional(),
         runtime: z.enum(['rex', 't3', 'none']).optional(),
         worktree: z.boolean().optional(),
         after: z
@@ -582,7 +602,16 @@ export function registerDelegateTools(
       )
 
       if (createRes.error) {
-        return toolError(createRes.error)
+        // A refused delegation carries one of the three reject reasons.
+        const reason = rejectReasonForProjectsCode(createRes.error.code)
+        return toolError(
+          reason
+            ? {
+                ...createRes.error,
+                details: { ...asRecord(createRes.error.details), reason },
+              }
+            : createRes.error
+        )
       }
       const created = createRes.data
 
@@ -612,7 +641,6 @@ export function registerDelegateTools(
           executionId: created.executionId,
           host,
           cwd: input.cwd,
-          force: input.force,
           runtime: input.runtime,
           worktree: input.worktree,
           maxRuntimeMs: input.maxRuntimeMs,
@@ -638,6 +666,7 @@ export function registerDelegateTools(
           return toolSuccess(
             [
               summary,
+              ...recipe.warnings.map((warning) => `Warning: ${warning}`),
               JSON.stringify(recipe, null, 2),
               machines,
               quota.text,
@@ -668,6 +697,7 @@ export function registerDelegateTools(
         )
         return toolSuccess(
           [
+            ...recipe.warnings.map((warning) => `Warning: ${warning}`),
             JSON.stringify(recipe, null, 2),
             machines,
             quota.text,
@@ -679,7 +709,11 @@ export function registerDelegateTools(
         )
       } catch (error) {
         if (error instanceof LaunchRecipeError)
-          return toolError(mapDaemonPreflightCode(error.code), error.message)
+          return toolError({
+            code: mapDaemonPreflightCode(error.code),
+            message: error.message,
+            details: { reason: error.reason },
+          })
         if (error instanceof RexLaunchError)
           return toolError(
             `projects/${error.kind}`,
