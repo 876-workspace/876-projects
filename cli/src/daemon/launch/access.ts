@@ -7,12 +7,11 @@ import {
   readDelegationAccess,
   unverifiedAccessMessage,
 } from '../delegation-access.js'
-import type { DelegationApi } from '../delegations.js'
 import type { InstallRoute } from '../launch-target.js'
 
 /** Limits nested CLI launches to the credential of the calling worker. */
 export async function resolveLaunchCapabilities(
-  api: Pick<DelegationApi, 'projects' | 'organizationId'>,
+  api: { projects: ProjectsClient; organizationId: string },
   parentExecutionId: string,
   orchestrator: boolean,
   grants: readonly string[] = []
@@ -64,6 +63,8 @@ export type LaunchAccess<T extends RouteCandidate> =
       ok: true
       /** Candidates whose route the access policy lets this launch use. */
       permitted: Array<T & { route: InstallRoute }>
+      /** The requested route after policy clamping. */
+      route: InstallRoute
       /** Why the policy could not be verified, or null when it was. */
       unverified: string | null
     }
@@ -72,6 +73,15 @@ export type LaunchAccess<T extends RouteCandidate> =
       code: 'access-unverified' | 'access-unsupported'
       error: string
     }
+
+export type LaunchAccessResult =
+  | {
+      ok: true
+      name: string
+      route: InstallRoute
+      unverified: string | null
+    }
+  | Extract<LaunchAccess<RouteCandidate>, { ok: false }>
 
 /**
  * Applies the organization and personal access policy to each candidate
@@ -96,7 +106,10 @@ export async function resolveLaunchAccess<T extends RouteCandidate>(
     const route = mode ? clampDelegatedRoute(candidate.route, mode) : null
     return route ? [{ ...candidate, route }] : []
   })
-  if (permitted.length) return { ok: true, permitted, unverified }
+  const route =
+    permitted.find((candidate) => candidate.name === routeName)?.route ??
+    permitted[0]?.route
+  if (route) return { ok: true, permitted, route, unverified }
   return unverified
     ? {
         ok: false,
@@ -109,6 +122,36 @@ export async function resolveLaunchAccess<T extends RouteCandidate>(
         error:
           'No matching route can enforce standard worker access. Select a local process route.',
       }
+}
+
+/** Resolves one launch route's access policy, choosing its matching candidate again. */
+export async function resolveLaunchRouteAccess<
+  T extends RouteCandidate & { name: string },
+>(params: {
+  projects: Pick<ProjectsClient, 'preferences'>
+  organizationId: string
+  initiatingUser: string | null
+  routeName: string
+  route: InstallRoute
+  candidates: readonly T[]
+}): Promise<LaunchAccessResult> {
+  const selected = params.candidates.find(
+    (candidate) => candidate.name === params.routeName
+  )
+  const accessed = await resolveLaunchAccess(
+    params.projects,
+    params.organizationId,
+    params.initiatingUser,
+    [selected ?? { name: params.routeName, route: params.route }],
+    params.routeName
+  )
+  if (!accessed.ok) return accessed
+  return {
+    ok: true,
+    name: params.routeName,
+    route: accessed.route,
+    unverified: accessed.unverified,
+  }
 }
 
 /** Warnings the chosen route's access mode earns before launch. */

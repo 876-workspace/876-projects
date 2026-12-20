@@ -146,6 +146,7 @@ eight76 delegate --task <text>|--brief <id> \
 - `--scope`, `--forbid`: Allowed and forbidden file paths / globs.
 - `--after`: Child task IDs that must complete before this worker starts.
 - `--max-runtime`: Hard cap in milliseconds on total process runtime.
+- `--runtime rex|t3`: Launch through Rex (the default) or prepare a T3 thread launch.
 - `--wait`: Block until completion or timeout (default 600,000 ms, max 1,800,000 ms).
 - `--install`: Run `pnpm install --frozen-lockfile` if dependencies are missing.
 - `--json`: Output structured JSON.

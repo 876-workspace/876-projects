@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { DelegationApi } from '../delegations.js'
+import type { LaunchProjectsClient } from '../../projects.js'
 import { delegationTtlSeconds, issueLaunchToken } from './token.js'
 
 const launchWith = (issue: ReturnType<typeof vi.fn>) =>
   ({
     issueDelegationToken: issue,
     refreshDelegationToken: vi.fn(),
-  }) as unknown as DelegationApi['launch']
+  }) as unknown as LaunchProjectsClient
 
 describe('delegationTtlSeconds', () => {
   it('defaults to two hours and clamps the maximum runtime to a minute..a day', () => {
@@ -19,7 +19,7 @@ describe('delegationTtlSeconds', () => {
 })
 
 describe('issueLaunchToken', () => {
-  it('issues with the TTL, parent and grants', async () => {
+  it('issues with the TTL, parent and capabilities', async () => {
     const issue = vi.fn(async () => ({
       data: { id: 'tok', token: 's', expiresAt: 1 },
       error: null,
@@ -30,6 +30,7 @@ describe('issueLaunchToken', () => {
       parentExecutionId: null,
       maxRuntimeMs: 120_000,
       grants: ['execution.report'],
+      capabilities: ['execution.report'],
       warnings: [],
     })
     expect(result).toMatchObject({ ok: true, token: { id: 'tok' } })
@@ -37,6 +38,7 @@ describe('issueLaunchToken', () => {
       ttlSeconds: 120,
       createdByExecutionId: undefined,
       additionalCapabilities: ['execution.report'],
+      capabilities: ['execution.report'],
     })
   })
 

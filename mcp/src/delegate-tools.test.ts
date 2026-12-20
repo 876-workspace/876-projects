@@ -180,7 +180,7 @@ describe('MCP delegate tools', () => {
     }
   })
 
-  it('reports the --runtime none fallback when Rex is unavailable', async () => {
+  it('reports how to start Rex when Rex is unavailable', async () => {
     const { client: operator } = createClient()
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
     vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
@@ -232,9 +232,9 @@ describe('MCP delegate tools', () => {
 
     expect(result.isError).toBe(true)
     const text = (result.content[0] as { text: string }).text
-    expect(text).toContain('Retry with runtime none to get a recipe to run yourself')
-    expect(text).not.toContain('without Rex')
-    expect(text).not.toContain('--runtime')
+    expect(text).toContain('rex server run')
+    expect(text).toContain('eight76 doctor')
+    expect(text).not.toContain('runtime none')
   })
 
   it('sends a model with an effort and reports the recipe route (PROJ-230)', async () => {

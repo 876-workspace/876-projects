@@ -112,7 +112,7 @@ describe('launchRexRecipe', () => {
     expect(error).toMatchObject({
       kind: 'rex-unavailable',
       message: 'Rex is unavailable: Rex server is not running',
-      hint: 'Rex is unavailable: Rex server is not running Retry with --runtime none to run the worker without Rex.',
+      hint: 'Rex is unavailable: Rex server is not running Install or start Rex, then run `rex server run`. Run `eight76 doctor` to check the setup.',
     })
     expect(new RexLaunchError('rex-incompatible', 'Unsupported').hint).toBe('Unsupported')
     await expect(readFile(envFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })

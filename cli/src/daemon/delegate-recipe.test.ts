@@ -203,45 +203,41 @@ describe('eight76 delegate launch recipe', () => {
     expect(JSON.parse(out.lines[0]!)).toMatchObject({ ...recipeFixture(home), state: 'prepared' })
   })
 
-  it('launches a direct process and prints one running document', async () => {
-    const envFile = join(home, 'direct-env.json')
-    await writeFile(envFile, JSON.stringify({ PATH: process.env.PATH ?? '' }))
-    recipeMock.buildLaunchRecipe.mockResolvedValue({
-      ...recipeFixture(home),
-      runtime: 'none' as const,
-      after: [],
-      command: ['sh', '-c', 'true'],
-      envFile,
-    })
+  it('rejects --runtime none as an unknown delegate option', async () => {
     const out = collector()
     const code = await runCli(['delegate', '--task', 'Run directly', '--runtime', 'none', '--cwd', home], env, out)
-    expect(code).toBe(0)
+    expect(code).toBe(2)
     expect(out.lines).toHaveLength(1)
-    expect(JSON.parse(out.lines[0]!)).toMatchObject({ state: 'running', pid: expect.any(Number) })
+    expect(JSON.parse(out.lines[0]!)).toEqual({
+      ok: false,
+      error: 'Unknown option for delegate: --runtime none.',
+    })
+    expect(recipeMock.buildLaunchRecipe).not.toHaveBeenCalled()
   })
 
-  it.each([
-    ['t3', [], 'T3 recipes run in T3: open the recipe there.'],
-    ['none', ['agex_dependency'], 'A direct launch cannot wait on dependencies; use --runtime rex.'],
-  ] as const)('refuses to launch a %s recipe that cannot be launched', async (runtime, after, message) => {
+  it('refuses to launch a T3 recipe from the CLI, leaving its env file untouched', async () => {
     const envFile = join(home, 'refused-env.json')
     await writeFile(envFile, '{}')
     recipeMock.buildLaunchRecipe.mockResolvedValue({
       ...recipeFixture(home),
-      runtime,
-      after: [...after],
+      runtime: 't3' as const,
+      after: [],
       envFile,
     })
     const out = collector()
-    const code = await runCli(['delegate', '--task', 'Cannot launch', '--runtime', runtime, '--cwd', home], env, out)
+    const code = await runCli(['delegate', '--task', 'Cannot launch', '--runtime', 't3', '--cwd', home], env, out)
     expect(code).toBe(1)
     expect(out.lines).toHaveLength(1)
-    expect(JSON.parse(out.lines[0]!)).toEqual({ ok: false, kind: 'runtime-not-launchable', error: message })
+    expect(JSON.parse(out.lines[0]!)).toEqual({
+      ok: false,
+      kind: 'runtime-not-launchable',
+      error: 'T3 recipes run in T3: open the recipe there.',
+    })
     expect(rexLauncherMock.launchRexRecipe).not.toHaveBeenCalled()
     await expect(readFile(envFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
   })
 
-  it('prints one error document with the --runtime none fallback when Rex is unavailable', async () => {
+  it('prints one error document with install and doctor guidance when Rex is unavailable', async () => {
     rexLauncherMock.launchRexRecipe.mockRejectedValueOnce(
       new RexLaunchError('rex-unavailable', 'Rex is unavailable: Rex server is not running.')
     )
@@ -265,8 +261,9 @@ describe('eight76 delegate launch recipe', () => {
     expect(JSON.parse(out.lines[0]!)).toEqual({
       ok: false,
       kind: 'rex-unavailable',
-      error: 'Rex is unavailable: Rex server is not running. Retry with --runtime none to run the worker without Rex.',
+      error: 'Rex is unavailable: Rex server is not running. Install or start Rex, then run `rex server run`. Run `eight76 doctor` to check the setup.',
     })
+    expect(out.lines[0]).not.toContain('--runtime none')
   })
 
   it('includes recipe warnings in the single result document', async () => {

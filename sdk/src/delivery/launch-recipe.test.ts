@@ -73,5 +73,8 @@ describe('launch recipe schema', () => {
     expect(
       launchRecipeSchema.safeParse({ ...recipe, runtime: 'process' }).success
     ).toBe(false)
+    expect(
+      launchRecipeSchema.safeParse({ ...recipe, runtime: 'none' }).success
+    ).toBe(false)
   })
 })

@@ -100,7 +100,22 @@ async function fakeT3(handlers: {
 function fakeProjects() {
   const binds: Record<string, unknown>[] = []
   const updates: Record<string, unknown>[] = []
+  const accessQueries: { keys?: string[] }[] = []
   const projects = {
+    preferences: {
+      list: async (
+        _organizationId: string,
+        query: { keys?: string[] } = {}
+      ) => {
+        accessQueries.push(query)
+        return {
+          data: query.keys?.includes('delegation.access.organization')
+            ? [{ key: 'delegation.access.organization', value: 'trusted' }]
+            : [],
+          error: null,
+        }
+      },
+    },
     delivery: {
       delegation: {
         bind: async (_o: string, _e: string, body: Record<string, unknown>) => {
@@ -118,8 +133,80 @@ function fakeProjects() {
       },
     },
   } as unknown as StartT3Options['projects']
-  return { projects, binds, updates }
+  return { projects, binds, updates, accessQueries }
 }
+
+function t3LaunchDependencies() {
+  const issue = vi.fn(async () => ({
+    data: { id: 'tok_t3', token: 'secret-t3-token', expiresAt: 1_900_000_000 },
+    error: null,
+  }))
+  const revoke = vi.fn(async () => ({ data: true, error: null }))
+  const refresh = vi.fn(async () => ({
+    data: { expiresAt: 1_900_000_000 },
+    error: null,
+  }))
+  return {
+    issue,
+    revoke,
+    refresh,
+    client: {
+      issueDelegationToken: issue,
+      revokeDelegationToken: revoke,
+      refreshDelegationToken: refresh,
+    } as unknown as LaunchProjectsClient,
+  }
+}
+
+const t3Brief = {
+  id: 'brf_1',
+  key: 'PRJ-1',
+  title: 'T3 task',
+  objective: 'Finish the task',
+  scopePaths: ['src'],
+  forbiddenPaths: [],
+}
+
+const t3Route = {
+  harness: 'claude' as const,
+  model: 'gpt-5',
+  effort: undefined,
+  access: 'trusted' as const,
+}
+
+const t3LaunchOptions = (
+  projects: StartT3Options['projects'],
+  launch: LaunchProjectsClient,
+  environmentUrl: string,
+  overrides: Partial<StartT3Options> = {}
+): StartT3Options => ({
+  executionId: 'exec_1',
+  organizationId: 'org',
+  projects,
+  launch,
+  homeDir: home,
+  environmentUrl,
+  cwd: home,
+  brief: t3Brief,
+  execution: {
+    runId: 'run_1',
+    role: 'implementer',
+    parentExecutionId: 'exec_parent',
+    continuationNote: null,
+    assignedIssueId: 'iss_1',
+  },
+  route: t3Route,
+  routeName: 'remote·gpt-5',
+  initiatingUser: 'user_1',
+  candidates: [{ name: 'remote·gpt-5', route: t3Route }],
+  env: { HOME: home, PROJECTS_DELEGATION_TOKEN: 'parent-secret' },
+  apiBaseUrl: 'https://api.example',
+  allowedFeatures: [],
+  warnings: [],
+  connector: undefined,
+  timing: TIMING,
+  ...overrides,
+})
 
 const until = async (predicate: () => boolean) => {
   for (let i = 0; i < 200 && !predicate(); i++)
@@ -151,19 +238,32 @@ describe('t3 runtime adapter', () => {
       accessToken: 'tok_1',
       expiresAt: Math.floor(Date.now() / 1000) + 1000,
     })
-    const { projects, binds, updates } = fakeProjects()
+    const { projects, binds, updates, accessQueries } = fakeProjects()
+    const t3Launch = t3LaunchDependencies()
     const result = await startT3Delegation({
-      executionId: 'exec_1',
-      organizationId: 'org',
-      projects,
-      homeDir: home,
-      environmentUrl: `${t3.url}/`,
-      prompt: 'first\n876 brief: brf_1',
+      ...t3LaunchOptions(projects, t3Launch.client, `${t3.url}/`),
+      warnings: [],
       model: 'gpt-5',
-      parentExecutionId: 'exec_parent',
-      timing: TIMING,
+      harness: 'claude',
+      brief: t3Brief,
+      execution: {
+        runId: 'run_1',
+        role: 'implementer',
+        parentExecutionId: 'exec_parent',
+        continuationNote: 'Continue it',
+        assignedIssueId: 'iss_1',
+      },
     })
     expect(result).toEqual({ ok: true, threadId: 'thread_1', runId: 'run_1' })
+    expect(accessQueries.length).toBeGreaterThan(0)
+    expect(t3Launch.issue).toHaveBeenCalledOnce()
+    expect(t3Launch.issue).toHaveBeenCalledWith(
+      'exec_1',
+      expect.objectContaining({
+        ttlSeconds: 7200,
+        createdByExecutionId: 'exec_parent',
+      })
+    )
     expect(binds).toEqual([
       expect.objectContaining({
         provider: 't3',
@@ -183,9 +283,20 @@ describe('t3 runtime adapter', () => {
     expect(updates.some((u) => u.heartbeat === true)).toBe(true)
     expect(t3.calls[0]).toMatchObject({
       name: 't3_thread_launch',
-      args: { message: 'first\n876 brief: brf_1', model: 'gpt-5' },
+      args: { model: 'gpt-5' },
     })
+    const prompt = String(t3.calls[0]!.args.message)
+    expect(prompt.split('\n')[0]).toMatch(
+      /^You are a delegated worker for 876 Projects/
+    )
+    expect(prompt.split('\n')[1]).toBe('876 brief: brf_1')
+    expect(prompt).toContain('Continue it')
+    expect(prompt).not.toContain('secret-t3-token')
+    expect(prompt).not.toContain('parent-secret')
+    expect(t3.calls[0]!.args).not.toHaveProperty('env')
     expect(t3.auth.every((header) => header === 'Bearer tok_1')).toBe(true)
+    await until(() => t3Launch.revoke.mock.calls.length > 0)
+    expect(t3Launch.revoke).toHaveBeenCalledWith('tok_t3')
     await t3.close()
   })
 
@@ -199,14 +310,12 @@ describe('t3 runtime adapter', () => {
       expiresAt: Math.floor(Date.now() / 1000) + 1000,
     })
     const { projects, updates } = fakeProjects()
+    const t3Launch = t3LaunchDependencies()
     await startT3Delegation({
-      executionId: 'exec_2',
-      organizationId: 'org',
-      projects,
-      homeDir: home,
-      environmentUrl: t3.url,
-      prompt: 'p',
-      timing: { waitMs: 50, heartbeatMs: 60_000 },
+      ...t3LaunchOptions(projects, t3Launch.client, t3.url, {
+        executionId: 'exec_2',
+        timing: { waitMs: 50, heartbeatMs: 60_000 },
+      }),
     })
     interrupted = true
     expect(await cancelT3Delegation('exec_2')).toBe(true)
@@ -219,13 +328,11 @@ describe('t3 runtime adapter', () => {
 
   it('fails with t3-not-connected when no credential is stored or it expired', async () => {
     const { projects, binds } = fakeProjects()
+    const t3Launch = t3LaunchDependencies()
     const base = {
-      executionId: 'exec_3',
-      organizationId: 'org',
-      projects,
-      homeDir: home,
-      environmentUrl: 'http://127.0.0.1:1',
-      prompt: 'p',
+      ...t3LaunchOptions(projects, t3Launch.client, 'http://127.0.0.1:1', {
+        executionId: 'exec_3',
+      }),
     }
     const missing = await startT3Delegation(base)
     expect(missing).toMatchObject({
@@ -243,7 +350,58 @@ describe('t3 runtime adapter', () => {
     expect(await startT3Delegation(base)).toMatchObject({
       code: 't3-not-connected',
     })
+    expect(t3Launch.revoke).toHaveBeenCalledTimes(2)
+    expect(t3Launch.revoke).toHaveBeenCalledWith('tok_t3')
     expect(binds).toEqual([])
+  })
+
+  it('forwards worker capabilities and explicit grants to token issuance', async () => {
+    const t3 = await fakeT3({ wait: () => ({ status: 'completed' }) })
+    await writeT3Token(home, t3.url, {
+      accessToken: 'tok_caps',
+      expiresAt: Math.floor(Date.now() / 1000) + 1000,
+    })
+    const { projects } = fakeProjects()
+    const t3Launch = t3LaunchDependencies()
+    await startT3Delegation(
+      t3LaunchOptions(projects, t3Launch.client, t3.url, {
+        grants: ['issue.update'],
+        capabilities: ['execution.report'],
+        execution: {
+          runId: 'run_1',
+          role: 'implementer',
+          parentExecutionId: null,
+          continuationNote: null,
+          assignedIssueId: null,
+        },
+      })
+    )
+    expect(t3Launch.issue).toHaveBeenCalledWith('exec_1', {
+      ttlSeconds: 7200,
+      createdByExecutionId: undefined,
+      additionalCapabilities: ['issue.update'],
+      capabilities: ['execution.report'],
+    })
+    await until(() => t3Launch.revoke.mock.calls.length > 0)
+    await t3.close()
+  })
+
+  it('revokes the issued token when binding the T3 thread fails', async () => {
+    const t3 = await fakeT3({ wait: () => ({ status: 'completed' }) })
+    await writeT3Token(home, t3.url, {
+      accessToken: 'tok_bind',
+      expiresAt: Math.floor(Date.now() / 1000) + 1000,
+    })
+    const { projects } = fakeProjects()
+    projects.delivery.delegation.bind = async () => {
+      throw new Error('binding failed')
+    }
+    const t3Launch = t3LaunchDependencies()
+    await expect(
+      startT3Delegation(t3LaunchOptions(projects, t3Launch.client, t3.url))
+    ).rejects.toThrow('binding failed')
+    expect(t3Launch.revoke).toHaveBeenCalledExactlyOnceWith('tok_t3')
+    await t3.close()
   })
 
   it('maps T3 statuses to end reasons', () => {
@@ -277,6 +435,7 @@ describe('startDelegation with a t3 install', () => {
     const { projects, binds, updates } = fakeProjects()
     const launch = vi.fn()
     const full = {
+      preferences: projects.preferences,
       delivery: {
         ...projects.delivery,
         fleet: {
@@ -289,11 +448,20 @@ describe('startDelegation with a t3 install', () => {
           list: async () => ({ data: { data: [] }, error: null }),
         },
         executions: {
-          policyEligibility: async (_o: string, executionId: string, body: { candidates: { key: string }[] }) => ({
+          policyEligibility: async (
+            _o: string,
+            executionId: string,
+            body: { candidates: { key: string }[] }
+          ) => ({
             data: {
               object: 'projects.execution-policy-eligibility',
               executionId,
-              results: body.candidates.map(({ key }) => ({ key, eligible: true, violations: [], reviewers: [] })),
+              results: body.candidates.map(({ key }) => ({
+                key,
+                eligible: true,
+                violations: [],
+                reviewers: [],
+              })),
             },
             error: null,
           }),
@@ -326,13 +494,17 @@ describe('startDelegation with a t3 install', () => {
             error: null,
           }),
         },
+        delegations: {
+          list: async () => ({ data: { data: [] }, error: null }),
+        },
       },
       agentConfiguration: { routing: async () => ({ data: null }) },
     }
+    const t3Launch = t3LaunchDependencies()
     const api = {
       organizationId: 'org',
       projects: full,
-      launch: {},
+      launch: t3Launch.client,
     } as unknown as DelegationApi
     const result = await startDelegation({
       api,
@@ -345,8 +517,10 @@ describe('startDelegation with a t3 install', () => {
     expect(result).toMatchObject({ ok: true, route: 'remote·default' })
     expect(launch).not.toHaveBeenCalled()
     expect(binds[0]).toMatchObject({ provider: 't3', authority: 'external' })
+    expect(t3Launch.issue).toHaveBeenCalledOnce()
     const prompt = String(t3.calls[0]!.args.message).split('\n')
     expect(prompt[1]).toBe('876 brief: brf_9')
+    expect(t3.calls[0]!.args).not.toHaveProperty('env')
     await until(() => updates.some((u) => u.runtimeStatus === 'exited'))
     expect(updates.at(-1)).toMatchObject({ endReason: 'crashed' })
     await t3.close()
@@ -475,18 +649,26 @@ describe('T3 lifecycle, telemetry, stop, and cwd matching', () => {
     } as unknown as LaunchProjectsClient
 
     const { projects, binds, updates } = fakeProjects()
+    const t3Launch = t3LaunchDependencies()
+    launch.issueDelegationToken = t3Launch.issue
+    launch.revokeDelegationToken = t3Launch.revoke
+    launch.refreshDelegationToken = t3Launch.refresh
     const logs: string[] = []
     const res = await startT3Delegation({
-      executionId: 'exec_obs',
-      organizationId: 'org_1',
-      projects,
-      launch,
-      homeDir: home,
-      environmentUrl: t3.url,
-      prompt: 'SECRET_USER_PROMPT',
-      harness: 'claude',
-      timing: { waitMs: 50, heartbeatMs: 60_000 },
-      log: (msg) => logs.push(msg),
+      ...t3LaunchOptions(projects, launch, t3.url, {
+        executionId: 'exec_obs',
+        harness: 'claude',
+        timing: { waitMs: 50, heartbeatMs: 60_000 },
+        log: (msg) => logs.push(msg),
+        brief: { ...t3Brief, title: 'SECRET_TITLE_SHOULD_NOT_LEAK' },
+        execution: {
+          runId: 'run_1',
+          role: 'implementer',
+          parentExecutionId: null,
+          continuationNote: null,
+          assignedIssueId: null,
+        },
+      }),
     })
     expect(res).toEqual({ ok: true, threadId: 'thread_1', runId: 'run_1' })
     expect(binds[0]).toMatchObject({
@@ -511,11 +693,12 @@ describe('T3 lifecycle, telemetry, stop, and cwd matching', () => {
     await until(() => updates.some((u) => u.runtimeStatus === 'exited'))
     await until(() => revoked.length > 0)
     expect(revoked).toEqual(['rtcred_t3'])
+    expect(t3Launch.revoke).toHaveBeenCalledWith('tok_t3')
     const serializedEvents = JSON.stringify(ingested)
     expect(serializedEvents).not.toContain('SECRET_TITLE_SHOULD_NOT_LEAK')
     expect(serializedEvents).not.toContain('SECRET_COMMAND')
     expect(serializedEvents).not.toContain('SECRET_PROMPT_QUESTION')
-    expect(serializedEvents).not.toContain('SECRET_USER_PROMPT')
+    expect(serializedEvents).not.toContain('Finish the task')
     expect(serializedEvents).not.toContain('pjrt_in_mem_only')
 
     const kinds = ingested.map((event) => event.kind)
@@ -596,6 +779,7 @@ describe('T3 lifecycle, telemetry, stop, and cwd matching', () => {
       close: async () => {},
     }
     const { projects, updates } = fakeProjects()
+    const t3Launch = t3LaunchDependencies()
     const launch = {
       registerObserver: async () => ({
         data: { id: 'rtobs_acc' },
@@ -610,18 +794,17 @@ describe('T3 lifecycle, telemetry, stop, and cwd matching', () => {
         ingested.push(...(events as Record<string, unknown>[]))
         return { data: true, error: null }
       },
+      issueDelegationToken: t3Launch.issue,
+      revokeDelegationToken: t3Launch.revoke,
+      refreshDelegationToken: t3Launch.refresh,
     } as unknown as LaunchProjectsClient
 
     await startT3Delegation({
-      executionId: 'exec_acc',
-      organizationId: 'org_1',
-      projects,
-      launch,
-      homeDir: home,
-      environmentUrl: 'https://t3.accepted.example',
-      prompt: 'run checks',
+      ...t3LaunchOptions(projects, launch, 'https://t3.accepted.example', {
+        executionId: 'exec_acc',
+        timing: { waitMs: 50, heartbeatMs: 60_000 },
+      }),
       connector: async () => session,
-      timing: { waitMs: 50, heartbeatMs: 60_000 },
     })
 
     await until(() => typeof resolveWait === 'function')
@@ -674,6 +857,7 @@ describe('T3 lifecycle, telemetry, stop, and cwd matching', () => {
       expiresAt: Math.floor(Date.now() / 1000) + 1000,
     })
     const { projects, updates } = fakeProjects()
+    const t3Launch = t3LaunchDependencies()
     const logs: string[] = []
     const launch = {
       registerObserver: async () => ({
@@ -682,18 +866,17 @@ describe('T3 lifecycle, telemetry, stop, and cwd matching', () => {
       }),
       mintObserverCredential: vi.fn(),
       revokeObserverCredential: vi.fn(),
+      issueDelegationToken: t3Launch.issue,
+      revokeDelegationToken: t3Launch.revoke,
+      refreshDelegationToken: t3Launch.refresh,
     } as unknown as LaunchProjectsClient
 
     const res = await startT3Delegation({
-      executionId: 'exec_no_obs',
-      organizationId: 'org_1',
-      projects,
-      launch,
-      homeDir: home,
-      environmentUrl: t3.url,
-      prompt: 'work',
-      timing: { waitMs: 50, heartbeatMs: 60_000 },
-      log: (msg) => logs.push(msg),
+      ...t3LaunchOptions(projects, launch, t3.url, {
+        executionId: 'exec_no_obs',
+        timing: { waitMs: 50, heartbeatMs: 60_000 },
+        log: (msg) => logs.push(msg),
+      }),
     })
     expect(res.ok).toBe(true)
     expect(logs.some((m) => m.includes('observer unavailable'))).toBe(true)

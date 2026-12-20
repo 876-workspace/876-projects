@@ -1,5 +1,5 @@
 import { startDelegationRefresh } from '../credential-refresh.js'
-import type { DelegationApi } from '../delegations.js'
+import type { LaunchProjectsClient } from '../../projects.js'
 
 const DEFAULT_TTL_SECONDS = 7200
 
@@ -21,7 +21,10 @@ export type LaunchToken =
 
 /** Issues the worker's delegation token and keeps it alive for nested launches. */
 export async function issueLaunchToken(params: {
-  launch: DelegationApi['launch']
+  launch: Pick<
+    LaunchProjectsClient,
+    'issueDelegationToken' | 'refreshDelegationToken' | 'revokeDelegationToken'
+  >
   executionId: string
   parentExecutionId: string | null
   maxRuntimeMs: number | undefined

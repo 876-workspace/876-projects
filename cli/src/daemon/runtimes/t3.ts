@@ -6,8 +6,9 @@ import {
   StreamableHTTPClientTransport,
 } from '@modelcontextprotocol/client'
 
-import type { ProjectsClient } from '@876/projects'
+import type { Brief, ProjectsClient } from '@876/projects'
 import type { AgentEndReason } from '@876/projects/agent-end-reason'
+import type { FeaturePolicy } from '@876/projects/agent-features'
 import type {
   RuntimeEventIngest,
   RuntimeEventKind,
@@ -17,6 +18,18 @@ import {
   prepareObserverRegistration,
   type LaunchProjectsClient,
 } from '../../projects.js'
+import {
+  accessWarnings,
+  resolveLaunchCapabilities,
+  resolveLaunchRouteAccess,
+} from '../launch/access.js'
+import { issueLaunchToken } from '../launch/token.js'
+import {
+  buildWorkerPreamble,
+  guardWorkerPrompt,
+} from '../launch/worker-prompt.js'
+import { buildWorkerEnv } from '../launch/worker-env.js'
+import type { InstallRoute } from '../launch-target.js'
 import { readMachineId } from '../machine.js'
 import {
   listT3Environments,
@@ -301,16 +314,39 @@ export type StartT3Options = {
   executionId: string
   organizationId: string
   projects: ProjectsClient
-  launch?: LaunchProjectsClient
+  launch: LaunchProjectsClient
   homeDir: string
   environmentUrl: string
-  prompt: string
+  brief: Pick<
+    Brief,
+    'key' | 'title' | 'id' | 'objective' | 'scopePaths' | 'forbiddenPaths'
+  > & { bodyMarkdown?: string | null }
+  cwd: string
+  execution: {
+    runId: string
+    role?: string | null
+    parentExecutionId: string | null
+    continuationNote?: string | null
+    assignedIssueId?: string | null
+    capabilities?: string[]
+  }
+  route: InstallRoute
+  routeName: string
+  initiatingUser?: string | null
+  candidates?: readonly { name: string; route: InstallRoute }[]
+  env?: Record<string, string | undefined>
+  apiBaseUrl?: string
+  maxRuntimeMs?: number
+  grants?: string[]
+  capabilities?: string[]
+  allowedFeatures: Parameters<typeof guardWorkerPrompt>[1]
+  goal?: FeaturePolicy
+  warnings?: string[]
   machineId?: string | null
   harness?: string
   providerInstanceId?: string
   model?: string
   workspaceStrategy?: 'worktree' | 'existing_worktree' | 'root'
-  parentExecutionId?: string | null
   connector?: T3Connector
   timing?: T3Timing
   now?: () => number
@@ -391,16 +427,115 @@ export async function startT3Delegation(
   options: StartT3Options
 ): Promise<StartT3Result> {
   const { executionId, organizationId, projects } = options
+  const warnings = options.warnings ?? []
+  const launch = options.launch
+  const granted = await resolveLaunchCapabilities(
+    { projects, organizationId },
+    options.execution.parentExecutionId ?? executionId,
+    options.execution.role === 'orchestrator',
+    options.grants ?? options.capabilities ?? []
+  )
+  if (granted.error)
+    return {
+      ok: false,
+      code: 'access-unverified',
+      error: granted.error,
+      endReason: 'permission-denied',
+    }
+  const accessed = await resolveLaunchRouteAccess({
+    projects,
+    organizationId,
+    initiatingUser: options.initiatingUser ?? null,
+    routeName: options.routeName,
+    route: options.route,
+    candidates: options.candidates ?? [],
+  })
+  if (!accessed.ok)
+    return {
+      ok: false,
+      code: accessed.code,
+      error: accessed.error,
+      endReason: 'permission-denied',
+    }
+  const { route } = accessed
+  warnings.push(...accessWarnings(route, accessed.unverified))
+
+  const maxRuntimeMs = options.maxRuntimeMs ?? route.maxRuntimeMs
+  const issued = await issueLaunchToken({
+    launch,
+    executionId,
+    parentExecutionId: options.execution.parentExecutionId,
+    maxRuntimeMs,
+    grants: options.grants,
+    capabilities:
+      granted.capabilities ??
+      options.capabilities ??
+      options.execution.capabilities,
+    warnings,
+  })
+  if (!issued.ok)
+    return {
+      ok: false,
+      code: 'token-issue-failed',
+      error: issued.error,
+      endReason: 'crashed',
+    }
+  const { token: delegationToken, stopRefresh } = issued
+  const revokeLaunch = async () => {
+    await stopRefresh()
+    await launch.revokeDelegationToken(delegationToken.id).catch(() => ({}))
+  }
+  const prompt = (() => {
+    const lines = buildWorkerPreamble({
+      brief: options.brief,
+      cwd: options.cwd,
+      continuationNote: options.execution.continuationNote,
+      harness: route.harness,
+      goal: options.goal,
+    }).split('\n')
+    const identity = lines.findIndex((line) =>
+      line.startsWith('You are a delegated worker')
+    )
+    lines.splice(identity + 1, 0, `876 brief: ${options.brief.id}`)
+    return guardWorkerPrompt(
+      lines.join('\n'),
+      options.allowedFeatures,
+      warnings
+    )
+  })()
+  const builtEnv = buildWorkerEnv({
+    executionId,
+    runId: options.execution.runId,
+    briefId: options.brief.id,
+    organizationId,
+    assignedIssueId: options.execution.assignedIssueId,
+    delegationToken: delegationToken.token,
+    apiBaseUrl: options.apiBaseUrl,
+    cwd: options.cwd,
+    route,
+    homeDir: options.homeDir,
+    env: options.env,
+  })
+  if (builtEnv.childEnv.error) {
+    await revokeLaunch()
+    return {
+      ok: false,
+      error: builtEnv.childEnv.error,
+      endReason: 'crashed',
+    }
+  }
   const url = normalizeT3Url(options.environmentUrl)
   const nowSeconds = () => Math.floor((options.now?.() ?? Date.now()) / 1000)
   const token = await readT3Token(options.homeDir, url, nowSeconds())
-  if (!token)
+  if (!token) {
+    await revokeLaunch()
     return {
       ok: false,
       code: T3_NOT_CONNECTED_CODE,
       error: t3NotConnectedMessage(url),
       endReason: 'auth',
     }
+  }
 
   let session: T3Session | null = null
   let launched: Record<string, unknown>
@@ -409,7 +544,7 @@ export async function startT3Delegation(
     checkT3ServerVersion(session.serverVersion, options.log)
     launched = record(
       await session.callTool('t3_thread_launch', {
-        message: options.prompt,
+        message: prompt,
         workspaceStrategy: options.workspaceStrategy ?? 'existing_worktree',
         ...(options.providerInstanceId
           ? { providerInstanceId: options.providerInstanceId }
@@ -419,6 +554,7 @@ export async function startT3Delegation(
     )
   } catch (error) {
     await session?.close().catch(() => {})
+    await revokeLaunch()
     const detail = error instanceof Error ? error.message : String(error)
     // An expired or revoked token surfaces as a 401 from the transport.
     const unauthorized = /\b401\b|unauthori[sz]ed/i.test(detail)
@@ -435,38 +571,45 @@ export async function startT3Delegation(
   const runId = str(launched.runId)
   if (!threadId) {
     await session.close().catch(() => {})
+    await revokeLaunch()
     return {
       ok: false,
       error: `T3 Code at ${url} returned no threadId.`,
       endReason: 'crashed',
     }
   }
+  void builtEnv
 
   const machineId = options.machineId ?? (await readMachineId(options.homeDir))
-  const parent = options.parentExecutionId
-    ? { parentExecutionId: options.parentExecutionId }
+  const parent = options.execution.parentExecutionId
+    ? { parentExecutionId: options.execution.parentExecutionId }
     : {}
-  await projects.delivery.delegation.bind(organizationId, executionId, {
-    ...parent,
-    provider: 't3',
-    authority: 'external',
-    threadRef: threadId,
-    runRef: runId,
-    ...(machineId ? { machineId } : {}),
-    ...(options.harness ? { harness: options.harness } : {}),
-    model: options.model ?? null,
-    metadata: { environmentUrl: url },
-  })
-  await projects.delivery.delegation.runtimeUpdate(
-    organizationId,
-    executionId,
-    { ...parent, runtimeStatus: 'running', status: 'running' }
-  )
+  try {
+    await projects.delivery.delegation.bind(organizationId, executionId, {
+      ...parent,
+      provider: 't3',
+      authority: 'external',
+      threadRef: threadId,
+      runRef: runId,
+      ...(machineId ? { machineId } : {}),
+      ...(options.harness ? { harness: options.harness } : {}),
+      model: options.model ?? null,
+      metadata: { environmentUrl: url },
+    })
+    await projects.delivery.delegation.runtimeUpdate(
+      organizationId,
+      executionId,
+      { ...parent, runtimeStatus: 'running', status: 'running' }
+    )
+  } catch (error) {
+    await revokeLaunch()
+    throw error
+  }
 
   let observer: ObserverContext | null = null
   if (
-    typeof options.launch?.registerObserver === 'function' &&
-    typeof options.launch?.mintObserverCredential === 'function'
+    typeof launch.registerObserver === 'function' &&
+    typeof launch.mintObserverCredential === 'function'
   ) {
     const harnessKey = normalizeT3HarnessKey(options.harness)
     const harnessVersion = normalizeT3Version(session.serverVersion)
@@ -481,18 +624,16 @@ export async function startT3Delegation(
     const registered =
       prepared.error !== null
         ? { data: null as { id: string } | null, error: prepared.error }
-        : await options.launch
-            .registerObserver(prepared.data)
-            .catch((error) => ({
-              data: null as { id: string } | null,
-              error: error instanceof Error ? error.message : String(error),
-            }))
+        : await launch.registerObserver(prepared.data).catch((error) => ({
+            data: null as { id: string } | null,
+            error: error instanceof Error ? error.message : String(error),
+          }))
     if (registered.error || !registered.data) {
       options.log?.(
         `t3 observer unavailable for ${executionId}: ${registered.error}`
       )
     } else {
-      const minted = await options.launch
+      const minted = await launch
         .mintObserverCredential(registered.data.id, {})
         .catch((error) => ({
           data: null as { id: string; token: string; expiresAt: number } | null,
@@ -504,7 +645,7 @@ export async function startT3Delegation(
         )
       } else {
         observer = {
-          launch: options.launch,
+          launch,
           credentialId: minted.data.id,
           token: minted.data.token,
           harnessKey,
@@ -575,6 +716,7 @@ export async function startT3Delegation(
     stop()
     bindings.delete(executionId)
     await deletePersistedBinding(options.homeDir, executionId).catch(() => {})
+    await revokeLaunch()
     if (observer)
       await observer.launch
         .revokeObserverCredential(observer.credentialId)
@@ -595,8 +737,8 @@ async function observe(
   isAcceptedStop: () => boolean
 ): Promise<void> {
   const { executionId, organizationId, projects } = options
-  const parent = options.parentExecutionId
-    ? { parentExecutionId: options.parentExecutionId }
+  const parent = options.execution.parentExecutionId
+    ? { parentExecutionId: options.execution.parentExecutionId }
     : {}
   let failures = 0
   let lastStatus: string | null = null

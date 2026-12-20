@@ -23,6 +23,7 @@ import {
   hostEnvironmentFromProcess,
   launchRexRecipe,
   RexLaunchError,
+  REX_UNAVAILABLE_HINT,
   type HostEnvironment,
 } from '@876/agent-runtime'
 
@@ -386,7 +387,7 @@ export function registerDelegateTools(
     'delegate.start',
     {
       description:
-        'Create a pending Execution and return its launch recipe. With runtime rex it also starts the worker (state running); with runtime none or t3 it only prepares the recipe (state prepared) for you to run yourself.',
+        'Create a pending Execution and return its launch recipe. With runtime rex it also starts the worker (state running); with runtime t3 it only prepares the recipe (state prepared) for you to run yourself.',
       inputSchema: z.object({
         task: z
           .string()
@@ -491,7 +492,7 @@ export function registerDelegateTools(
           .describe(
             "Sensitivity of the data the new Brief touches. The project's execution rules may limit which workers can take it."
           ),
-        runtime: z.enum(['rex', 't3', 'none']).optional(),
+        runtime: z.enum(['rex', 't3']).optional(),
         worktree: z.boolean().optional(),
         after: z
           .array(z.string().trim().min(1))
@@ -718,7 +719,7 @@ export function registerDelegateTools(
           return toolError(
             `projects/${error.kind}`,
             error.kind === 'rex-unavailable'
-              ? `${error.message} Retry with runtime none to get a recipe to run yourself.`
+              ? `${error.message} ${REX_UNAVAILABLE_HINT}`
               : error.message
           )
         throw error
