@@ -1,4 +1,3 @@
-import { learnRexQuotaFailure } from '../daemon/usage-failure.js'
 import type { DaemonApi } from '../daemon/api.js'
 import {
   createLaunchTap,
@@ -114,6 +113,20 @@ function hasAdmission(
   return typeof metadata?.key === 'string'
 }
 
+/** What the forwarder knows about a worker that ended; the daemon classifies it. */
+export type RexTerminal = {
+  exitCode: number | null
+  signal: string | null
+  /** Rex's exit error, the stop reason or the restart note. */
+  terminationReason: string | null
+  stopReason?: 'cancelled' | 'max-runtime'
+  /** Rex ended without a status: the worker's end was not observed. */
+  lost: boolean
+  /** Rex keeps no output; its exit error is the only text it gives. */
+  outputTail: string
+  durationMs: number
+}
+
 type Options = {
   client: Pick<
     RexClient,
@@ -139,7 +152,7 @@ type Options = {
   stateFile?: string
   registrations?: () => Promise<ReadonlyArray<readonly [string, string]>>
   closeExited?: boolean
-  onTerminal?: (executionId: string) => Promise<void>
+  onTerminal?: (executionId: string, terminal: RexTerminal) => Promise<void>
   /** Stops what a recipe worker left running, after the grace period. */
   sweepLeftovers?: (
     pid: number,
@@ -714,13 +727,6 @@ export class RexForwarder {
     const restartDetail = `${detail}; restart with eight76 restart --execution ${entry.executionId}`
     const stopReason =
       entry.stopReason ?? (entry.cancelled ? 'cancelled' : undefined)
-    if (exit && !stopReason)
-      await learnRexQuotaFailure(
-        entry.executionId,
-        this.options.machineId,
-        exit,
-        Math.floor(now / 1000)
-      ).catch((error) => this.options.log(`Quota evidence: ${String(error)}`))
     // Only recipe blocks are swept; a terminal adopted through a hook stays the user's.
     let leftovers: StoppedLeftoverProcess[] = []
     if (executionLabel.test(entry.label) && entry.pid && this.options.sweepLeftovers) {
@@ -781,7 +787,15 @@ export class RexForwarder {
     this.launches.delete(ref)
     await this.captureUsage(entry)
     if (stopReason || executionLabel.test(entry.label)) {
-      const cleanup = this.options.onTerminal?.(entry.executionId).catch(
+      const cleanup = this.options.onTerminal?.(entry.executionId, {
+        exitCode: exit?.exit_code ?? null,
+        signal: exit?.error?.startsWith('signal: ') ? exit.error.slice(8) : null,
+        terminationReason: stopReason ?? exit?.error ?? restartDetail,
+        ...(stopReason ? { stopReason } : {}),
+        lost: !exit && !stopReason,
+        outputTail: exit?.error ?? '',
+        durationMs: entry.startedAt === undefined ? 0 : Math.max(0, now - entry.startedAt),
+      }).catch(
         (error) => {
           this.options.log('Rex launch credential cleanup failed: ' + String(error))
         }

@@ -7,12 +7,10 @@ import type {
   RuntimeAdmission,
   RuntimeAdmissionTracker,
 } from '../daemon/admission-board.js'
-import { RexForwarder } from './rex-forwarder.js'
-import { learnRexQuotaFailure } from '../daemon/usage-failure.js'
+import { RexForwarder, type RexTerminal } from './rex-forwarder.js'
 import type { AgentSession, ExecutionReport } from '@876/projects'
 import type { LaunchTapContext } from '../daemon/launch-tap.js'
 
-vi.mock('../daemon/usage-failure.js', () => ({ learnRexQuotaFailure: vi.fn(async () => {}) }))
 import {
   RexServerRestarted,
   type RexBlock,
@@ -88,7 +86,7 @@ async function setup(label = 'agex_example') {
     bootTimeMs: vi.fn(async () => 1_799_999_000_000),
     stateFile: join(dir, 'state.json'),
     log: vi.fn(),
-    onTerminal: vi.fn(async (_executionId: string) => {}),
+    onTerminal: vi.fn(async (_executionId: string, _terminal: RexTerminal) => {}),
     admission: undefined as RuntimeAdmissionTracker | undefined,
     retryMs: 10,
   }
@@ -374,7 +372,7 @@ describe('Rex forwarder', () => {
     await s.forwarder.reconcile(false)
     await s.forwarder.reconcile(false)
     expect(s.client.close).toHaveBeenCalledExactlyOnceWith(ref)
-    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example')
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example', expect.objectContaining({ stopReason: 'max-runtime', lost: false }))
     expect((await s.queued())[1].body).toMatchObject({
       runtimeStatus: 'exited', terminationReason: 'max-runtime',
     })
@@ -440,7 +438,7 @@ describe('Rex forwarder', () => {
     await s.forwarder.reconcile(false)
     expect(await s.forwarder.cancel('agex_example', 'stop work')).toBe(true)
     expect(s.client.close).toHaveBeenCalledExactlyOnceWith(ref)
-    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example')
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example', expect.objectContaining({ stopReason: 'cancelled', lost: false }))
     expect(await s.queued()).toHaveLength(2)
     expect((await s.queued())[1]).toMatchObject({
       executionId: 'agex_example',
@@ -473,7 +471,7 @@ describe('Rex forwarder', () => {
     s.client.close.mockRejectedValueOnce(new Error('close failed'))
     expect(await s.forwarder.cancel('agex_example')).toBe(true)
     expect(s.options.log).toHaveBeenCalledWith(expect.stringContaining('close failed'))
-    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example')
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example', expect.objectContaining({ stopReason: 'cancelled', lost: false }))
     expect((await s.queued())[1].body).toMatchObject({
       runtimeStatus: 'exited', terminationReason: 'cancelled',
     })
@@ -517,12 +515,14 @@ describe('Rex forwarder', () => {
     expect(await s.queued()).toHaveLength(2)
   })
 
-  it('passes terminal evidence to quota learning before closing the block', async () => {
+  it('passes the exit facts to the terminal handler before closing the block', async () => {
     const s = await setup()
     await s.forwarder.reconcile()
     const exit = { exit_code: 3, error: 'RESOURCE_EXHAUSTED (code 429): Quota reached. Resets in 2h' }
     await s.forwarder.event({ type: 'exit', ref, exit })
-    expect(learnRexQuotaFailure).toHaveBeenCalledWith('agex_example', 'machine', exit, 1_800_000_000)
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example', expect.objectContaining({
+      exitCode: 3, signal: null, lost: false, outputTail: exit.error, terminationReason: exit.error,
+    }))
     expect(s.client.close).toHaveBeenCalledWith(ref)
   })
 

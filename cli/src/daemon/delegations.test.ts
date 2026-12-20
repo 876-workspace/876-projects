@@ -15,10 +15,11 @@ import type { DaemonApi } from './api.js'
 import {
   clearLiveCaptureCache,
   startDelegation,
-  settleRexDelegation,
   type DelegationApi,
 } from './delegations.js'
+import { handleRexExit, settleDelegation } from './launch/exit.js'
 import type { Engine } from './engine.js'
+import type { RexTerminal } from '../runtimes/rex-forwarder.js'
 import {
   runDaemon,
   type RunDaemonOptions,
@@ -1637,7 +1638,7 @@ if (process.env.TEST_QUOTA === '1') {
           })
         )
       } finally {
-        await settleRexDelegation(engine, 'exec_initial')
+        await settleDelegation(engine, fake.api, 'exec_initial')
       }
     })
 
@@ -1679,7 +1680,7 @@ if (process.env.TEST_QUOTA === '1') {
         expect(launched.command.join(' ')).toContain('PROJECTS_DELEGATION_TOKEN')
         expect(launched.command).toContain('-c')
       } finally {
-        await settleRexDelegation(engine, 'exec_initial')
+        await settleDelegation(engine, fake.api, 'exec_initial')
       }
     })
 
@@ -1703,13 +1704,13 @@ if (process.env.TEST_QUOTA === '1') {
           api: fake.api, engine, homeDir: home, env, usage: hermeticUsage(fake), probes: PROBES,
           executionId: 'exec_initial', cwd: repoDir, recordRexLaunch: vi.fn(), ...extra,
         })
-        return { result, engine }
+        return { result, engine, fake }
       }
 
       it('launches a Rex worker in an isolated worktree with the git environment', async () => {
         const repoDir = join(work, 'rex-wt-repo')
         await initRepo(repoDir)
-        const { result, engine } = await start(repoDir, { worktree: true })
+        const { result, engine, fake } = await start(repoDir, { worktree: true })
         try {
           expect(result).toMatchObject({ ok: true, state: 'running' })
           const launched = vi.mocked(runInRex).mock.calls.at(-1)![0]
@@ -1718,20 +1719,20 @@ if (process.env.TEST_QUOTA === '1') {
           expect(launched.env).toMatchObject({ GIT_TERMINAL_PROMPT: '0', INIT_CWD: launched.cwd })
           if (result.ok) expect(result.cwd).toBe(launched.cwd)
         } finally {
-          await settleRexDelegation(engine, 'exec_initial')
+          await settleDelegation(engine, fake.api, 'exec_initial')
         }
       })
 
       it('launches a Rex worker in the given folder without --worktree', async () => {
         const repoDir = join(work, 'rex-plain-repo')
         await initRepo(repoDir)
-        const { result, engine } = await start(repoDir, {})
+        const { result, engine, fake } = await start(repoDir, {})
         try {
           expect(result).toMatchObject({ ok: true })
           expect(vi.mocked(runInRex).mock.calls.at(-1)![0].cwd).toBe(repoDir)
           if (result.ok) expect(result.cwd).toBeUndefined()
         } finally {
-          await settleRexDelegation(engine, 'exec_initial')
+          await settleDelegation(engine, fake.api, 'exec_initial')
         }
       })
     })
@@ -1775,8 +1776,87 @@ if (process.env.TEST_QUOTA === '1') {
         expect(result).toMatchObject({ ok: true, state: 'running' })
         expect(runInRex).toHaveBeenCalled()
       } finally {
-        await settleRexDelegation(engine, 'exec_initial')
+        await settleDelegation(engine, fake.api, 'exec_initial')
       }
+    })
+
+    describe('Rex exits', () => {
+      const terminal = (over: Partial<RexTerminal> = {}): RexTerminal => ({
+        exitCode: 0, signal: null, terminationReason: null, lost: false,
+        outputTail: '', durationMs: 5000, ...over,
+      })
+      async function launchRex() {
+        await writeInstalls(home, {
+          profiles: {
+            rex_a: { harness: 'codex', runtime: 'rex', account: 'codex-a', access: 'trusted' },
+            rex_b: { harness: 'codex', runtime: 'rex', account: 'codex-b', access: 'trusted' },
+          },
+        })
+        const fake = fakeApi([initial])
+        const engine = { launch: vi.fn(), recordRouteEvent: vi.fn() } as unknown as Engine
+        const usage = hermeticUsage(fake)
+        const queueReport = vi.fn(async () => {})
+        vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+        const context = {
+          api: fake.api, engine, homeDir: home, env, usage, probes: PROBES,
+          recordRexLaunch: vi.fn(), now: () => Math.floor(Date.now() / 1000),
+        }
+        const started = await startDelegation({ ...context, executionId: 'exec_initial', cwd: work })
+        expect(started).toMatchObject({ ok: true, route: expect.stringContaining('rex_a') })
+        vi.mocked(runInRex).mockClear()
+        const exit = (t: RexTerminal) =>
+          handleRexExit({ ...context, executionId: 'exec_initial', terminal: t, queueReport })
+        return { fake, engine, queueReport, exit }
+      }
+
+      it.each([
+        ['usage-limit', 'quota', "You've hit your usage limit. Resets in 20h48m"],
+        ['auth', 'auth', 'Not logged in. Please run codex login.'],
+      ])('suspends the route on a %s exit and falls back once', async (_name, reason, tail) => {
+        const { fake, exit } = await launchRex()
+        await exit(terminal({ exitCode: 1, terminationReason: tail, outputTail: tail }))
+        expect(fake.upserts).toHaveLength(1)
+        expect(fake.upserts[0]).toMatchObject({ status: 'suspended', reason, observedByExecutionId: 'exec_initial' })
+        expect(fake.created).toHaveLength(1)
+        expect(fake.created[0]).toMatchObject({
+          parentExecutionId: 'exec_parent', briefId: 'brf_42',
+          continuationNote: expect.stringMatching(/^fallback after/),
+        })
+        expect(runInRex).toHaveBeenCalledOnce()
+        expect(fake.launch.revokeDelegationToken).toHaveBeenCalled()
+      })
+
+      it('suspends nothing and starts nothing on a clean exit', async () => {
+        const { fake, exit, queueReport } = await launchRex()
+        await exit(terminal())
+        expect(fake.upserts).toEqual([])
+        expect(fake.created).toEqual([])
+        expect(queueReport).not.toHaveBeenCalled()
+        expect(fake.launch.revokeDelegationToken).toHaveBeenCalledOnce()
+      })
+
+      it('files a recovery report for a lost worker and does not fall back', async () => {
+        const { fake, exit, queueReport } = await launchRex()
+        await exit(terminal({ exitCode: null, lost: true, terminationReason: 'Rex server restarted' }))
+        expect(queueReport).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+          kind: 'recovery', sourceRef: 'daemon:recovery:exec_initial',
+        }))
+        expect(fake.created).toEqual([])
+        expect(fake.launch.revokeDelegationToken).toHaveBeenCalledOnce()
+      })
+
+      it.each(['cancelled', 'max-runtime'] as const)('classifies a %s stop and never falls back', async (stopReason) => {
+        const { fake, exit, queueReport } = await launchRex()
+        await exit(terminal({
+          exitCode: null, stopReason, terminationReason: stopReason,
+          outputTail: "You've hit your usage limit. Resets in 20h48m",
+        }))
+        expect(fake.upserts).toEqual([])
+        expect(fake.created).toEqual([])
+        expect(queueReport).not.toHaveBeenCalled()
+        expect(runInRex).not.toHaveBeenCalled()
+        expect(fake.launch.revokeDelegationToken).toHaveBeenCalledOnce()
+      })
     })
 
     it('only refuses a delegation with a DelegationRejectReason (D17)', () => {
@@ -1842,7 +1922,7 @@ if (process.env.TEST_QUOTA === '1') {
           body: expect.objectContaining({ endReason: 'crashed' }),
         })
       } finally {
-        await settleRexDelegation(engine, 'exec_initial')
+        await settleDelegation(engine, fake.api, 'exec_initial')
       }
     })
 
