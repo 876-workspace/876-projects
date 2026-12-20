@@ -41,6 +41,7 @@ const recipeFixture = (executionId: string): LaunchRecipe & { expiresAt: number 
   cwd: '/checkout', command: ['claude', '--dangerously-skip-permissions'],
   envFile: '/private/env.json', after: [],
   route: { harness: 'claude', model: 'claude-sonnet-5-5', effort: 'high', account: 'claude2' },
+  warnings: [],
   checks: [],
   advice: { usage: [], machine: { availableMemoryMb: 4000, readAt: '2026-12-19T00:00:00Z', runningWorkers: 0 }, suggestion: null },
 })

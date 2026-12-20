@@ -29,6 +29,7 @@ import {
   type DelegationRules,
 } from '@876/projects/delegation-policy'
 import { briefSizeSchema, type BriefSize } from '@876/projects/preferences'
+import type { DelegationRejectReason } from '@876/projects'
 import type { AgentEndReason } from '@876/projects/agent-end-reason'
 import {
   HARNESS_LAUNCH_PROFILES,
@@ -87,7 +88,6 @@ import {
 import {
   accountRefusal,
   clearAccountRefusal,
-  refusalMessage,
 } from './account-refusal.js'
 import { isRouteSuspended } from './route-suspension.js'
 import {
@@ -506,6 +506,35 @@ const endReasonFor = (code: PreflightCode | undefined): AgentEndReason =>
  * builds the command with the worker preamble and launches it through the
  * daemon engine. Failures before launch are recorded as `startup_failed`.
  */
+/**
+ * Refusals on the launch path carry one of three reasons. Usage, quota,
+ * memory and capacity readings are advice and never appear here (D17, D18).
+ */
+function rejectReasonForStartCode(
+  code: string | undefined
+): DelegationRejectReason | undefined {
+  switch (code) {
+    case 'access-unverified':
+    case 'access-unsupported':
+    case 'policy-refused':
+      return 'unauthorized'
+    case 'auth-required':
+    case 'auth-check-failed':
+      return 'invalid-credentials'
+    case 'invalid-model':
+    case 'effort-unsupported':
+    case 'harness-unavailable':
+    case 'workspace-missing':
+    case 'workspace-not-installed':
+    case 'workspace-missing-mcp':
+    case 'mcp-unavailable':
+    case 'no-install':
+      return 'invalid-config'
+    default:
+      return undefined
+  }
+}
+
 export async function startDelegation(
   options: StartDelegationOptions
 ): Promise<DelegationStartResult> {
@@ -521,6 +550,8 @@ export async function startDelegation(
     endReason: AgentEndReason
   ): Promise<DelegationStartResult> => {
     if (options.startupRetry) return result
+    const reason = rejectReasonForStartCode(result.code)
+    if (reason) result = { ...result, reason }
     const endClass =
       endReason === 'usage-limit'
         ? 'quota'
@@ -740,23 +771,17 @@ export async function startDelegation(
     )
     return record ? [{ candidate, record }] : []
   })
-  if (refusals.length > 0 && refusals.length === candidates.length) {
-    const first = refusals[0]!
-    return await failStartup(
-      {
-        ok: false,
-        executionId,
-        route: first.candidate.name,
-        code: 'route-suspended',
-        error: refusalMessage(first.candidate.name, first.record),
-      },
-      'crashed'
+  // An earlier refusal is a reading, not a verdict: warn with its time and
+  // try the candidates without one first (D17, D18).
+  for (const { candidate, record } of refusals)
+    warnings.push(
+      `${candidate.name} was refused by the provider at ${new Date(record.observedAt * 1000).toISOString()} (${record.detail ?? 'authentication or billing refusal'}); launching anyway.`
     )
-  }
   const refusedNames = new Set(refusals.map((entry) => entry.candidate.name))
-  const routable = candidates.filter(
-    (candidate) => !refusedNames.has(candidate.name)
-  )
+  const routable = [
+    ...candidates.filter((candidate) => !refusedNames.has(candidate.name)),
+    ...candidates.filter((candidate) => refusedNames.has(candidate.name)),
+  ]
   let eligibleCandidates: UsageCandidate[] = routable
   const preflightOptions: RunPreflightOptions = {
     route,

@@ -2,7 +2,11 @@ import { rm, writeFile } from 'node:fs/promises'
 import { totalmem } from 'node:os'
 import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { launchRecipeInputSchema, type LaunchRecipe } from '@876/projects'
+import {
+  launchRecipeInputSchema,
+  type DelegationRejectReason,
+  type LaunchRecipe,
+} from '@876/projects'
 import { daemonPaths, type WorktreeSetup } from '@876/projects/agent-daemon'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
 import {
@@ -44,10 +48,16 @@ import { spawnRunner } from './usage-collector.js'
 import { prepareIsolatedWorktree } from './worktree.js'
 import { ensureEnvFileDir, sweepEnvFiles } from '../runtimes/env-files.js'
 
+/**
+ * A refusal on the recipe path. `reason` accepts only the three
+ * DelegationRejectReason values, so a usage, quota, memory or capacity
+ * refusal does not compile (D17). Runtime failures are not refusals.
+ */
 export class LaunchRecipeError extends Error {
   constructor(
     public readonly code: string,
-    message: string
+    message: string,
+    public readonly reason: DelegationRejectReason = 'invalid-config'
   ) {
     super(message)
     this.name = 'LaunchRecipeError'
@@ -67,7 +77,8 @@ export async function resolveRecipeModel(
     if (!hit)
       throw new LaunchRecipeError(
         'invalid-model',
-        unknownModelMessage(models, canonicalHarness, model)
+        unknownModelMessage(models, canonicalHarness, model),
+        'invalid-config'
       )
     return hit
   }
@@ -86,7 +97,8 @@ export async function resolveRecipeModel(
     ]
     throw new LaunchRecipeError(
       'invalid-model',
-      `Unknown or retired model "${model}". Valid models: ${valid.join(', ')}.`
+      `Unknown or retired model "${model}". Valid models: ${valid.join(', ')}.`,
+      'invalid-config'
     )
   }
   const accounts = await readAccountsConfig(homeDir)
@@ -107,7 +119,6 @@ export async function buildLaunchRecipe(input: {
   executionId: string
   host?: HostEnvironment
   cwd?: string
-  force?: boolean
   worktree?: boolean
   worktreeSetup?: WorktreeSetup
   maxRuntimeMs?: number
@@ -138,7 +149,11 @@ export async function buildLaunchRecipe(input: {
     )
   const execution = executionResult.data
   if (!execution.briefId || !execution.parentExecutionId)
-    throw new Error('Recipe requires a delegated Brief and parent execution.')
+    throw new LaunchRecipeError(
+      'invalid-request',
+      'Recipe requires a delegated Brief and parent execution.',
+      'invalid-config'
+    )
   const [briefResult, recorded, routing, run] = await Promise.all([
     projects.delivery.briefs.retrieve(organizationId, execution.briefId),
     projects.delivery.delegations.list(
@@ -159,7 +174,11 @@ export async function buildLaunchRecipe(input: {
     run.data.createdByUserId ?? api.userId ?? null
   )
   if (!access.verified)
-    throw new Error(`Projects could not verify worker access: ${access.reason}`)
+    throw new LaunchRecipeError(
+      'access-unverified',
+      `Projects could not verify worker access: ${access.reason}`,
+      'unauthorized'
+    )
   const snapshot = recorded.data.data.find(
     (item) => item.executionId === executionId
   )
@@ -187,13 +206,16 @@ export async function buildLaunchRecipe(input: {
   })
   const route = clampDelegatedRoute(selected.route, access.mode)
   if (!route || access.mode !== 'trusted' || route.access === 'standard')
-    throw new Error(
-      'Projects worker access policy does not permit full access on this route.'
+    throw new LaunchRecipeError(
+      'access-unsupported',
+      'Projects worker access policy does not permit full access on this route.',
+      'unauthorized'
     )
   if (headlessAccessFor(route.harness) !== 'trusted')
     throw new LaunchRecipeError(
       'access-unsupported',
-      `${route.harness} has no full-access launch flag in the catalog.`
+      `${route.harness} has no full-access launch flag in the catalog.`,
+      'invalid-config'
     )
   const model = await resolveRecipeModel(
     api,
@@ -217,11 +239,18 @@ export async function buildLaunchRecipe(input: {
     }
   )
   if (eligible.error || !eligible.data.results[0]?.eligible)
-    throw new Error('Projects could not authorize this worker route.')
+    throw new LaunchRecipeError(
+      'policy-refused',
+      'Projects could not authorize this worker route.',
+      'unauthorized'
+    )
+  // Live memory is advice (D17): it warns and never refuses. The OS limit on
+  // the worker itself (D06) is applied below through scopedWorkerCommand.
   const memory = await availableMemoryMb()
-  if (memory < DEFAULT_MIN_MEMORY_MB && !input.force)
-    throw new Error(
-      `Live memory is below ${DEFAULT_MIN_MEMORY_MB} MB. Retry with --force to override.`
+  const warnings: string[] = []
+  if (memory < DEFAULT_MIN_MEMORY_MB)
+    warnings.push(
+      `Live memory is ${Math.round(memory)} MB, below ${DEFAULT_MIN_MEMORY_MB} MB.`
     )
   const machine = await machineConfig(host.homeDir)
   const authCheck =
@@ -240,7 +269,8 @@ export async function buildLaunchRecipe(input: {
     if (!detected.some((item) => item.harness === 'agy'))
       throw new LaunchRecipeError(
         'auth-required',
-        `Run ${login} for ${selected.routeName}.`
+        `Run ${login} for ${selected.routeName}.`,
+        'invalid-credentials'
       )
   }
   const preflight = await runPreflight({
@@ -274,7 +304,10 @@ export async function buildLaunchRecipe(input: {
         : ''
     throw new LaunchRecipeError(
       preflight.code ?? 'invalid-request',
-      (preflight.message ?? 'Worker preflight failed.') + instruction
+      (preflight.message ?? 'Worker preflight failed.') + instruction,
+      preflight.code === 'auth-required' || preflight.code === 'auth-check-failed'
+        ? 'invalid-credentials'
+        : 'invalid-config'
     )
   }
   if (input.worktree || input.worktreeSetup) {
@@ -288,9 +321,21 @@ export async function buildLaunchRecipe(input: {
       })
     ).cwd
   }
-  const fleet = await projects.delivery.fleet.retrieve(organizationId)
-  if (fleet.error)
-    throw new Error(`Projects fleet unavailable: ${fleet.error.message}`)
+  // The fleet read is advice (D18): when it fails the recipe carries a warning.
+  const fleetResult = await projects.delivery.fleet
+    .retrieve(organizationId)
+    .catch((error: unknown) => ({
+      data: null,
+      error: { message: error instanceof Error ? error.message : String(error) },
+    }))
+  if (fleetResult.error || !fleetResult.data)
+    warnings.push(
+      `Projects fleet unavailable: ${fleetResult.error?.message ?? 'no data'}.`
+    )
+  const fleet = {
+    machines: fleetResult.data?.machines ?? [],
+    accounts: fleetResult.data?.accounts ?? [],
+  }
   // Phase 9 owns the shared fleet advice builder.
   const localMachineId = await machineId(host.homeDir)
   const ledger = createUsageDependencies({
@@ -301,9 +346,9 @@ export async function buildLaunchRecipe(input: {
   }).ledger
   const now = Date.now()
   const labelFor = (ref: string) =>
-    fleet.data.accounts?.find((item) => item.accountRef === ref)?.label ?? ref
+    fleet.accounts?.find((item) => item.accountRef === ref)?.label ?? ref
   const selectedAccount = labelFor(account.accountRef)
-  const usage: LaunchRecipe['advice']['usage'] = (await ledger.read()).map(
+  const usage: LaunchRecipe['advice']['usage'] = (await ledger.read().catch(() => [])).map(
     (row) => {
       const stale = now - row.observedAt * 1000 > 300_000
       return {
@@ -327,7 +372,7 @@ export async function buildLaunchRecipe(input: {
   )
   for (const label of new Set([
     selectedAccount,
-    ...(fleet.data.accounts ?? []).map((item) => item.label),
+    ...(fleet.accounts ?? []).map((item) => item.label),
   ])) {
     if (!usage.some((row) => row.account === label))
       usage.push({
@@ -355,7 +400,11 @@ export async function buildLaunchRecipe(input: {
     capabilities: input.capabilities,
   })
   if (issued.error || !issued.data)
-    throw new Error('Projects could not issue the worker credential.')
+    throw new LaunchRecipeError(
+      'auth-required',
+      'Projects could not issue the worker credential.',
+      'invalid-credentials'
+    )
   let envFile: string | undefined
   try {
     const child = buildChildEnv(
@@ -428,14 +477,14 @@ export async function buildLaunchRecipe(input: {
         effort: route.effort ?? null,
         account: route.account ?? account.accountRef ?? route.harness,
       },
+      warnings,
       checks: [
         { name: 'model', ok: true, message: null },
         { name: 'login', ok: true, message: null },
         {
           name: 'memory',
           ok: memory >= DEFAULT_MIN_MEMORY_MB,
-          message:
-            memory < DEFAULT_MIN_MEMORY_MB ? 'Memory floor overridden.' : null,
+          message: warnings.find((item) => item.startsWith('Live memory')) ?? null,
         },
         { name: 'quota', ok: !exhausted, message: suggestion },
       ],
@@ -445,7 +494,7 @@ export async function buildLaunchRecipe(input: {
           availableMemoryMb: memory,
           readAt: new Date(now).toISOString(),
           runningWorkers:
-            fleet.data.machines
+            fleet.machines
               .find((item) => item.id === localMachineId)
               ?.agents.filter((agent) => agent.state === 'running').length ?? 0,
         },

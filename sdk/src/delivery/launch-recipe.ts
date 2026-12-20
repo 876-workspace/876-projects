@@ -1,5 +1,33 @@
 import { z } from 'zod'
 
+/**
+ * The only reasons a delegation on the Rex recipe path may be refused.
+ * Usage, quota, memory, CPU, worker count and fleet readings are advice and
+ * surface as warnings. Adding quota, memory or capacity here needs a new
+ * Decision (D17, D18).
+ */
+export type DelegationRejectReason =
+  | 'unauthorized'
+  | 'invalid-config'
+  | 'invalid-credentials'
+
+export const DELEGATION_REJECT_REASONS: readonly DelegationRejectReason[] = [
+  'unauthorized',
+  'invalid-config',
+  'invalid-credentials',
+]
+
+/** A refusal on the recipe path. `reason` accepts only DelegationRejectReason. */
+export class DelegationRejectedError extends Error {
+  constructor(
+    public readonly reason: DelegationRejectReason,
+    message: string
+  ) {
+    super(message)
+    this.name = 'DelegationRejectedError'
+  }
+}
+
 export const launchRecipeSchema = z.object({
   executionId: z.string(),
   label: z.string(),
@@ -15,6 +43,8 @@ export const launchRecipeSchema = z.object({
     effort: z.string().nullable(),
     account: z.string(),
   }),
+  /** Advice that never blocked the launch, such as low live memory. */
+  warnings: z.array(z.string()).default([]),
   checks: z.array(
     z.object({
       name: z.string(),

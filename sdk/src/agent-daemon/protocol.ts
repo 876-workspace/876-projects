@@ -3,6 +3,7 @@ import { join } from 'node:path'
 
 import type { AgentEndReason, StoredEndReason } from '../agent-end-reason.js'
 import type { CleanupReport, FleetStatus } from '../machines.js'
+import type { DelegationRejectReason } from '../delivery/launch-recipe.js'
 import type { ExecutionNotice } from '../notices.js'
 import type { TapLevel } from '../runtime/tap.js'
 import type { RuntimeStatus } from '../types/agent-sessions.js'
@@ -153,6 +154,8 @@ export type DelegationStartResult =
       executionId: string
       route?: string
       code?: string
+      /** Set when the launch was refused, never for a runtime failure; only these three values compile. */
+      reason?: DelegationRejectReason
       error: string
       details?: Record<string, unknown>
     }

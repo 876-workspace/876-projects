@@ -4,7 +4,11 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentSession } from '@876/projects'
+import {
+  DELEGATION_REJECT_REASONS,
+  type AgentSession,
+  type DelegationRejectReason,
+} from '@876/projects'
 import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 
 import type { DaemonApi } from './api.js'
@@ -296,6 +300,7 @@ function fakeApi(
     preferenceQueries,
     accessQueries,
     eligibilityCalls,
+    routeHealth,
   }
 }
 
@@ -1051,6 +1056,67 @@ if (process.env.TEST_QUOTA === '1') {
     expect((await client.call('status', {})).processes).toHaveLength(0)
   })
 
+  /** A recorded billing or authentication refusal on a Codex account. */
+  const refusalOn = (accountRef: string, observedAt: number) => ({
+    scopeKey: `codex:${accountRef}`,
+    harnessKey: 'codex',
+    accountRef,
+    model: null,
+    bucket: null,
+    status: 'suspended',
+    reason: 'auth',
+    resetAt: null,
+    detail: 'Account subscription refused (billing)',
+    observedByExecutionId: 'agex_1',
+    observedAt,
+    createdAt: observedAt,
+    updatedAt: observedAt,
+  })
+
+  it('launches anyway when every candidate has an earlier refusal, and warns with its time', async () => {
+    const fake = fakeApi([
+      { ...initial, rawModelIdentifier: 'gpt-5.4', requestedAccount: 'fast' },
+    ])
+    const observedAt = Math.floor(Date.now() / 1000) - 3600
+    fake.routeHealth.push(refusalOn('codex-a', observedAt))
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
+    expect((started as { warnings: string[] }).warnings).toContain(
+      `fast·gpt-5.4 was refused by the provider at ${new Date(observedAt * 1000).toISOString()} (Account subscription refused (billing)); launching anyway.`
+    )
+  }, 20_000)
+
+  it('tries the candidate without an earlier refusal first and drops none', async () => {
+    const fake = fakeApi([{ ...initial, rawModelIdentifier: 'gpt-5.4' }])
+    const observedAt = Math.floor(Date.now() / 1000) - 60
+    fake.routeHealth.push(refusalOn('codex-a', observedAt))
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(started).toMatchObject({ ok: true, route: 'slow·gpt-5.4' })
+    expect((started as { warnings: string[] }).warnings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          `fast·gpt-5.4 was refused by the provider at ${new Date(observedAt * 1000).toISOString()}`
+        ),
+      ])
+    )
+    expect(fake.eligibilityCalls[0]!.candidates.map((c) => c.key)).toEqual([
+      'slow·gpt-5.4',
+      'fast·gpt-5.4',
+    ])
+  }, 20_000)
+
   it('fails a launch for a signed-out account and leaves no Execution running', async () => {
     await writeInstalls(home, {
       profiles: {
@@ -1617,6 +1683,65 @@ if (process.env.TEST_QUOTA === '1') {
       } finally {
         await settleRexDelegation(engine, 'exec_initial')
       }
+    })
+
+    it('launches a Rex install whose account has an exhausted usage reading', async () => {
+      await writeInstalls(home, {
+        profiles: {
+          codex_rex: { harness: 'codex', runtime: 'rex' },
+        },
+      })
+      const fake = fakeApi([{
+        ...initial,
+        rawModelIdentifier: 'gpt-5.1',
+        requestedAccount: 'codex_rex',
+      }])
+      const engine = { launch: vi.fn() } as unknown as Engine
+      const usage = hermeticUsage(fake)
+      const now = Math.floor(Date.now() / 1000)
+      await usage.ledger.record(
+        ['codex_rex', 'codex'].map((accountRef) => ({
+          harnessKey: 'codex',
+          accountRef,
+          bucket: 'codex',
+          windowKind: '5h',
+          windowMinutes: 300,
+          scopeModel: null,
+          state: 'exhausted' as const,
+          provenance: 'reported' as const,
+          usedPercent: 100,
+          resetsAt: now + 3600,
+          observedAt: now,
+        })) as never
+      )
+      vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+      try {
+        const result = await startDelegation({
+          api: fake.api, engine, homeDir: home, env,
+          usage, probes: PROBES,
+          executionId: 'exec_initial', cwd: work, recordRexLaunch: vi.fn(),
+        })
+        expect(result).toMatchObject({ ok: true, state: 'running' })
+        expect(runInRex).toHaveBeenCalled()
+      } finally {
+        await settleRexDelegation(engine, 'exec_initial')
+      }
+    })
+
+    it('only refuses a delegation with a DelegationRejectReason (D17)', () => {
+      const refusal = { ok: false as const, executionId: 'x', error: 'no' }
+      expect(refusal.ok).toBe(false)
+      const reasons: DelegationRejectReason[] = [
+        'unauthorized',
+        'invalid-config',
+        'invalid-credentials',
+      ]
+      expect(reasons).toEqual([...DELEGATION_REJECT_REASONS])
+      // @ts-expect-error quota is advice and cannot be a reject reason
+      const quota: DelegationRejectReason = 'quota'
+      // @ts-expect-error memory is advice and cannot be a reject reason
+      const memory: DelegationRejectReason = 'memory'
+      expect([quota, memory]).toHaveLength(2)
     })
 
     it('keeps a started Rex delegation running and pending when the binding cannot be recorded', async () => {
