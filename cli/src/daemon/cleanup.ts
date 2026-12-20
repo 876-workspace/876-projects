@@ -22,13 +22,14 @@ import type {
 import { nonInteractiveGitEnv } from './git-env.js'
 import {
   descendants,
+  liveProcessGroup,
   observe,
   type ProcessTable,
   type RawProcess,
 } from './observer.js'
 import { groupOf, type ManagedGroup, PortRegistry } from './ports.js'
 import { KILL_GRACE_MS, pruneRunLogs } from './processes.js'
-import type { Entry } from './state.js'
+import type { Entry, StoppedLeftoverProcess } from './state.js'
 import {
   decideStop,
   IDLE_CPU_PERCENT,
@@ -170,6 +171,43 @@ export async function stopVerified(
   }
   for (const target of survivors) signal(target.pid, 'SIGKILL')
   return { stopped: before.length, killed: survivors.length }
+}
+
+/**
+ * Processes a finished Rex worker left behind: members of its process group or
+ * session and descendants of its pid. Waits `graceMs` once if any exist, looks
+ * again, then stops what is still alive. Returns what it stopped.
+ */
+export async function sweepLeftovers(options: {
+  pid: number
+  graceMs: number
+  readTable: () => Promise<ProcessTable>
+  /** Upper bound on process age, so reused pids from before the launch are ignored. */
+  maxAgeSeconds?: number | null
+  excludePid?: number
+  stop?: typeof stopVerified
+  sleep?: (ms: number) => Promise<void>
+}): Promise<StoppedLeftoverProcess[]> {
+  const find = async () =>
+    liveProcessGroup(await options.readTable(), options.pid, null, {
+      excludePid: options.excludePid ?? process.pid,
+      maxAgeSeconds: options.maxAgeSeconds ?? null,
+    }).filter((proc) => proc.pid !== options.pid)
+  if (!(await find()).length) return []
+  await (options.sleep ?? ((ms) => new Promise((done) => setTimeout(done, ms))))(
+    options.graceMs
+  )
+  const members = await find()
+  if (!members.length) return []
+  await (options.stop ?? stopVerified)(
+    members.map((proc) => ({ pid: proc.pid, startTime: proc.startTime })),
+    { group: options.pid }
+  )
+  return members.map((proc) => ({
+    pid: proc.pid,
+    name: proc.name,
+    ...(proc.args.length > 0 ? { args: proc.args } : {}),
+  }))
 }
 
 /**
