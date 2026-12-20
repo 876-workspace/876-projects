@@ -107,6 +107,51 @@ async function connect(forwarder: RexForwarder) {
 }
 
 describe('Rex forwarder', () => {
+  it('records leftover processes in the terminal metadata for a recipe block', async () => {
+    const s = await setup()
+    const leftovers = [{ pid: 900, name: 'node', args: ['node', 'dev.js'] }]
+    const sweep = vi.fn(async () => leftovers)
+    const forwarder = new RexForwarder({ ...s.options, sweepLeftovers: sweep })
+    await forwarder.recordLaunch(ref, 'agex_example', 123)
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(sweep).toHaveBeenCalledExactlyOnceWith(123, expect.any(Number))
+    expect((await s.queued())[1].body).toHaveProperty(
+      'metadata.leftoverProcesses',
+      leftovers
+    )
+    expect(s.options.log).toHaveBeenCalledWith(
+      'stopped leftover processes for agex_example: node (pid 900)'
+    )
+  })
+
+  it('omits leftoverProcesses when nothing was left', async () => {
+    const s = await setup()
+    const forwarder = new RexForwarder({
+      ...s.options,
+      sweepLeftovers: vi.fn(async () => []),
+    })
+    await forwarder.recordLaunch(ref, 'agex_example', 123)
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect((await s.queued())[1].body).not.toHaveProperty(
+      'metadata.leftoverProcesses'
+    )
+  })
+
+  it('never sweeps a block adopted from a user terminal', async () => {
+    const s = await setup('shell')
+    const sweep = vi.fn(async () => [{ pid: 900, name: 'node' }])
+    const forwarder = new RexForwarder({ ...s.options, sweepLeftovers: sweep })
+    s.setProcess({ child: { pid: 123 }, last_exit: null })
+    await forwarder.register(ref, 'agex_example')
+    await forwarder.reconcile(false)
+    await forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect((await s.queued()).at(-1)!.body).toMatchObject({ runtimeStatus: 'exited' })
+    expect(sweep).not.toHaveBeenCalled()
+    expect((await s.queued()).at(-1)!.body).not.toHaveProperty(
+      'metadata.leftoverProcesses'
+    )
+  })
+
   it('keeps workers without a deadline running', async () => {
     const s = await setup()
     await s.forwarder.recordLaunch(ref, 'agex_example', 123)

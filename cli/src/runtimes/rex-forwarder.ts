@@ -4,6 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import { sanitizeActivityText } from '@876/projects/agent-activity'
 import type { Outbox } from '../daemon/outbox.js'
+import { formatLeftoverProcessesList } from '../daemon/notices.js'
+import type { StoppedLeftoverProcess } from '../daemon/state.js'
 import {
   RexClient,
   RexServerRestarted,
@@ -58,6 +60,11 @@ type Options = {
   registrations?: () => Promise<ReadonlyArray<readonly [string, string]>>
   closeExited?: boolean
   onTerminal?: (executionId: string) => Promise<void>
+  /** Stops what a recipe worker left running, after the grace period. */
+  sweepLeftovers?: (
+    pid: number,
+    maxAgeSeconds: number | null
+  ) => Promise<StoppedLeftoverProcess[]>
   log: (message: string) => void
   now?: () => number
   bootTimeMs?: () => Promise<number | null>
@@ -289,6 +296,25 @@ export class RexForwarder {
         exit,
         Math.floor(now / 1000)
       ).catch((error) => this.options.log(`Quota evidence: ${String(error)}`))
+    // Only recipe blocks are swept; a terminal adopted through a hook stays the user's.
+    let leftovers: StoppedLeftoverProcess[] = []
+    if (executionLabel.test(entry.label) && entry.pid && this.options.sweepLeftovers) {
+      leftovers = await this.options
+        .sweepLeftovers(
+          entry.pid,
+          entry.startedAt === undefined
+            ? null
+            : Math.ceil((now - entry.startedAt) / 1000) + 1
+        )
+        .catch((error) => {
+          this.options.log(`Rex leftover cleanup failed: ${String(error)}`)
+          return []
+        })
+      if (leftovers.length)
+        this.options.log(
+          `stopped leftover processes for ${entry.executionId}: ${formatLeftoverProcessesList(leftovers)}`
+        )
+    }
     await this.send(ref, entry, 'terminal', {
       provider: 'rex',
       runtimeStatus: exit || stopReason ? 'exited' : 'lost',
@@ -311,6 +337,7 @@ export class RexForwarder {
         ...(entry.cancelReason !== undefined
           ? { cancelReason: entry.cancelReason }
           : {}),
+        ...(leftovers.length ? { leftoverProcesses: leftovers } : {}),
       },
     })
     entry.terminal = true

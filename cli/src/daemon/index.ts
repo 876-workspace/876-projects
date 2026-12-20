@@ -71,11 +71,11 @@ import {
   resumeLauncher,
 } from './command-channel.js'
 import { runRemoteHeavyJob } from './remote-job.js'
-import { cachedSessions, CleanupService } from './cleanup.js'
+import { cachedSessions, CleanupService, sweepLeftovers } from './cleanup.js'
 import { readProcfs } from './observer.js'
 import { createSessionArtifacts } from './session-artifacts.js'
 import { ServerAdmission } from './admission-board.js'
-import { Engine, type EngineOptions } from './engine.js'
+import { DEFAULT_TIMING, Engine, type EngineOptions } from './engine.js'
 import {
   cancelT3Delegation,
   matchT3ThreadByCwd,
@@ -563,6 +563,15 @@ export async function runDaemon(
   let lastApiError: string | null = null
   await outbox.load()
   await sweepEnvFiles(envFileDir(options.homeDir))
+  const leftoverGraceMs = parseLeftoverGraceMs(
+    options.env?.PROJECTS_LEFTOVER_GRACE_MS ??
+      process.env.PROJECTS_LEFTOVER_GRACE_MS,
+    (message) => void log(message)
+  )
+  const timing = {
+    ...(leftoverGraceMs === null ? {} : { leftoverGraceMs }),
+    ...options.timing,
+  }
   const rex = new RexForwarder({
     client: new RexClient(), outbox, machineId: id,
     stateFile: join(paths.dir, 'rex-forwarder.json'),
@@ -570,6 +579,13 @@ export async function runDaemon(
       entry.rexBlock && entry.executionId ? [[entry.rexBlock, entry.executionId] as const] : []),
     log: (message) => void log(message),
     onTerminal: (executionId) => settleRexDelegation(running, executionId),
+    sweepLeftovers: (pid, maxAgeSeconds) =>
+      sweepLeftovers({
+        pid,
+        maxAgeSeconds,
+        graceMs: timing.leftoverGraceMs ?? DEFAULT_TIMING.leftoverGraceMs,
+        readTable: () => readProcfs(),
+      }),
   })
   machine.rexFacts = () => rex.facts
   const noticesCache = createDaemonNoticesCache(delegationApi)
@@ -585,15 +601,6 @@ export async function runDaemon(
     workerMemoryMaxMb,
     log: (message: string) => void log(message),
   })
-  const leftoverGraceMs = parseLeftoverGraceMs(
-    options.env?.PROJECTS_LEFTOVER_GRACE_MS ??
-      process.env.PROJECTS_LEFTOVER_GRACE_MS,
-    (message) => void log(message)
-  )
-  const timing = {
-    ...(leftoverGraceMs === null ? {} : { leftoverGraceMs }),
-    ...options.timing,
-  }
   const directObserverRetries = new Map<string, ObserverRetryState>()
   const workerMemoryMaxMb =
     (await machineConfig(options.homeDir)).workerMemoryMaxMb ??
