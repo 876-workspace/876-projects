@@ -2,7 +2,7 @@
 
 Two Goals that build on Goal "Rex as an execution runtime" (`plans/rex-execution-runtime`). Written 2026-12-20 from the owner's proposal (`research/owner-proposal.md`), reconciled against the Rex plan, its Decisions and open Issues.
 
-Principles (Decisions D16 to D22 in `plans/rex-execution-runtime/decisions/`):
+Principles (Decisions D16 to D24 in `plans/rex-execution-runtime/decisions/`):
 - Rex is the operational interface: terminals, input, process management, immediate prompts, Rex Mobile (D19).
 - Projects is the coordination and record layer: overview, Goals and Issues, accounts and models, reports, evidence and per-attempt history (D20, D21).
 - The orchestrator decides the worker; Projects gives evidence and alternatives, never a verdict (D16). Estimates never refuse a launch (D17, extends D12). Decision-support failures never block delegation (D18).
@@ -26,34 +26,66 @@ State: parked as Goals and Issues. Each phase gets a full Brief before its first
 
 ## Goal: Delegation decision support for orchestrators
 
-On hold (owner, 2026-12-20): approved only after Goal "Accurate usage readings for every account" is done. PROJ-1029 to PROJ-1032 wait for its accuracy check (PROJ-1048). PROJ-1028 moved to that Goal. PROJ-1026 and PROJ-1027 go ahead: they gate the launcher removal and stop estimates refusing work.
-
-Accuracy Goal Issues: PROJ-1044 Claude reader failing while the account runs workers; PROJ-1045 failed and old readings shown as a current percent; PROJ-1046 Codex listed twice; PROJ-1047 opencode installs unlinked; PROJ-1048 accuracy check against each provider; PROJ-1049 installed eight76 rebuilt with the gateway reader; PROJ-1028 usage evidence without verdicts.
+Amended (owner, 2026-12-20): only PROJ-1030 waits for usage accuracy (PROJ-1048, D23). Host evidence, dependency conditions and child status are useful on their own and go ahead. PROJ-1026 and PROJ-1027 stay prerequisites for removing the launcher (PROJ-1003).
 
 | Issue | Proposal | Starts after |
 | --- | --- | --- |
-| Delegation parity audit before the launcher is removed | 5.9 | now; blocks PROJ-1003 |
-| Advisory-only launch checks enforced by types and tests | 5.1, 5.2, section 8 | PROJ-1025 |
-| Usage evidence without launch verdicts | 5.3 | now |
-| Host memory evidence from the operating system | 5.4 | now |
-| Delegation candidates with evidence and alternatives | 5.5 | usage and host evidence |
-| Dependency conditions beyond process exit | 5.7 | PROJ-1025 |
-| Parent and child delegation status | 5.8 | PROJ-1025 |
+| PROJ-1026 Delegation parity audit before the launcher is removed | 5.9 | now; blocks PROJ-1003 |
+| PROJ-1027 Advisory-only launch checks enforced by types and tests | 5.1, 5.2, section 8 | PROJ-1025 |
+| PROJ-1029 Host memory evidence from the operating system | 5.4 | now |
+| PROJ-1030 Delegation candidates with evidence and alternatives | 5.5 | PROJ-1028, PROJ-1029, PROJ-1048 (verified usage, D23) |
+| PROJ-1031 Dependency conditions beyond process exit | 5.7 | PROJ-1025 |
+| PROJ-1032 Child execution status for orchestrators | 5.8 | PROJ-1025 |
+
+PROJ-1032 returns, per child, in one structured response: process state, agent activity, task progress, attention, observation freshness, attempt history, report status and failure evidence, each with source and time.
+
+## Goal: Accurate usage readings for every account
+
+Usage accuracy is a permanent standard (D24), not a one-time cleanup. It gates recommendations only (D23); launching never waits on it (D17, D18).
+
+| Issue | Covers |
+| --- | --- |
+| PROJ-1044 Claude usage reader failing while the account runs workers | cause, and why it was silent |
+| PROJ-1045 One usage projection shared by every surface | page, ring, Fleet, Live View, CLI, MCP read one state |
+| PROJ-1046 Canonical provider account identity | one account per provider identity; Codex shown twice |
+| PROJ-1047 Installations mapped to provider accounts | installation, machine, auth profile, collector |
+| PROJ-1049 Installed eight76 version and collector capabilities in Fleet | rebuild both machines; not-installed vs broken |
+| PROJ-1028 Usage evidence without launch verdicts | evidence shape, window expiry as unverified |
+| PROJ-1054 Usage collector health and failure diagnostics | last success, attempts, failures, version, capabilities |
+| PROJ-1050 Provider-specific allowance contracts | each provider's own dimensions, nothing summed |
+| PROJ-1051 Conflicting usage observations reconciled or shown as conflicting | never the favourable number, never averaged |
+| PROJ-1052 Provider error classes kept apart from usage readings | quota, rate limit, auth, model, timeout, outage |
+| PROJ-1048 Usage accuracy check against each provider | independent observation; acceptance targets; after all of the above |
+| PROJ-1055 Usage collector reliability history | after PROJ-1048 |
+| PROJ-1053 Usage refresh for one account from the CLI and MCP | extends `eight76 usage snapshot --refresh` |
+
+Priority: PROJ-1044, PROJ-1045, PROJ-1046, PROJ-1047, PROJ-1049 and PROJ-1027 first; then PROJ-1054, PROJ-1050, PROJ-1028, PROJ-1051, PROJ-1052; then PROJ-1048; then PROJ-1055 and PROJ-1053.
 
 ## Goal: Agent activity history in Projects
 
+Independent of usage accuracy.
+
 | Issue | Proposal | Starts after |
 | --- | --- | --- |
-| Rex Mobile and native interaction audit | 6.1 | now (gate for the attention, timeline-resolution and open-in-Rex Issues) |
-| Rex program status normalized into activity facts | 6.2, 6.3 | Rex Mobile audit |
-| Harness activity adapters for Claude, Codex and OpenCode | 6.4 | activity facts |
-| Activity freshness and attempt isolation | 6.5 | activity facts; PROJ-995 |
-| Durable activity transitions in the Rex forwarder | 6.3, section 9 | activity facts |
-| Harness task lists as execution tasks | 6.6 | audit of existing TODO ingestion |
-| Task progress per worker in Live View | 6.6, 6.8 | execution tasks; PROJ-997 |
-| Execution timeline for each attempt | 6.7 | durable transitions |
-| Open a worker in Rex from Projects | 6.8 | Rex Mobile audit |
-| Agent attention recorded without duplicating Rex | 6.9 | Rex Mobile audit |
+| PROJ-1033 Rex native capabilities audit (Mobile, CLI, server API, program status protocol, notifications, interaction events) | 6.1 | now; gates the rest |
+| PROJ-1034 Rex program status normalized into activity facts | 6.2, 6.3 | PROJ-1033 |
+| PROJ-1035 Harness activity adapters for Claude, Codex and OpenCode | 6.4 | PROJ-1034 |
+| PROJ-1036 Activity freshness and attempt isolation | 6.5 | PROJ-1034; PROJ-995 |
+| PROJ-1037 Durable activity transitions in the Rex forwarder | 6.3, section 9 | PROJ-1034 |
+| PROJ-1038 Harness task lists as execution tasks | 6.6 | audit of existing TODO ingestion |
+| PROJ-1039 Task progress per worker in Live View | 6.6, 6.8 | PROJ-1038; PROJ-997 |
+| PROJ-1040 Execution timeline for each attempt | 6.7 | PROJ-1037 |
+| PROJ-1041 Open a worker in Rex from Projects | 6.8 | PROJ-1033 |
+| PROJ-1042 Agent attention recorded without duplicating Rex | 6.9 | PROJ-1033 |
+
+Every activity Brief must specify:
+- **Event identity:** a stable id per event (source, execution, attempt, native id or sequence) used to deduplicate.
+- **Source precedence:** the table in proposal 6.5; a lower source never overrides a higher one for the same attempt.
+- **Attempt isolation:** every event carries its attempt; a late event from an older attempt is stored on that attempt and never changes the current one.
+- **Durable significant events:** starts, exits, restarts, transitions, questions, approvals and their observed resolution survive an API outage; only repeated progress is coalesced.
+- **Retention after the Rex block closes:** the record outlives the block; nothing reads Rex to show history.
+- **Explicit unknown states:** no source means unknown, never idle; a quiet terminal changes nothing.
+- **Evidence only:** a worker resuming activity does not mean its question was answered; record only what an event shows.
 
 ## Sequencing
 

@@ -41,7 +41,7 @@ Rex does process start, supervision, exit reporting, live terminals, multi-host 
 
 ## Principles
 
-1. Checks advise; they never hold. Facts that cannot go stale (model exists, account logged in) fail fast. Estimates (quota, memory) are shown with their age and never block. The only hard stop is live memory below the crash floor, read at that moment, and `--force` overrides it (D12).
+1. Checks advise; they never hold. Facts that cannot go stale (model exists, account logged in) fail fast. Readings (quota, memory, worker counts) are shown with their age and never block, live memory included; per-worker OS limits protect the machine (D12, D17, D06).
 2. Nothing queues unless the orchestrator asks (`--after`, which becomes `rex wait` then `rex run`).
 3. Worktrees are opt-in (D13).
 4. Orchestrators get usage, fleet and model context in every recipe and every `wait` result, so they choose workers from facts (Phase 9).
@@ -126,12 +126,14 @@ Phases 2 and 9's server part can run beside Phase 1. Phase 1 is a gate for Phase
 | D14 | T3 users run the same recipe through T3; machines without either run it in a shell | agreed |
 | D15 | A Rex server restart is worker loss | agreed (Phase 1 evidence) |
 | D16 | The orchestrator decides the worker | agreed (owner, 2026-12-20) |
-| D17 | Estimates never refuse a launch (extends D12) | agreed (owner, 2026-12-20) |
+| D17 | Resource and usage readings never refuse a launch; supersedes D12's crash-floor stop, OS limits (D06) protect the machine | agreed (owner, 2026-12-20) |
 | D18 | Decision-support failures never block delegation | agreed (owner, 2026-12-20) |
 | D19 | Rex is the operational interface | agreed (owner, 2026-12-20) |
 | D20 | Projects keeps the work record | agreed (owner, 2026-12-20) |
 | D21 | Only significant activity is kept | agreed (owner, 2026-12-20) |
 | D22 | One answer per agent question | agreed (owner, 2026-12-20) |
+| D23 | Recommendations need independently verified usage | agreed (owner, 2026-12-20) |
+| D24 | Usage is one projection per provider account | agreed (owner, 2026-12-20) |
 
 Follow-on Goals for decision support and activity history: `plans/rex-delegation-and-activity`. Phase 10 waits for its parity audit.
 
