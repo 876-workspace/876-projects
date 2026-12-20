@@ -300,6 +300,7 @@ function fakeApi(
     preferenceQueries,
     accessQueries,
     eligibilityCalls,
+    routeHealth,
   }
 }
 
@@ -1054,6 +1055,67 @@ if (process.env.TEST_QUOTA === '1') {
     ])
     expect((await client.call('status', {})).processes).toHaveLength(0)
   })
+
+  /** A recorded billing or authentication refusal on a Codex account. */
+  const refusalOn = (accountRef: string, observedAt: number) => ({
+    scopeKey: `codex:${accountRef}`,
+    harnessKey: 'codex',
+    accountRef,
+    model: null,
+    bucket: null,
+    status: 'suspended',
+    reason: 'auth',
+    resetAt: null,
+    detail: 'Account subscription refused (billing)',
+    observedByExecutionId: 'agex_1',
+    observedAt,
+    createdAt: observedAt,
+    updatedAt: observedAt,
+  })
+
+  it('launches anyway when every candidate has an earlier refusal, and warns with its time', async () => {
+    const fake = fakeApi([
+      { ...initial, rawModelIdentifier: 'gpt-5.4', requestedAccount: 'fast' },
+    ])
+    const observedAt = Math.floor(Date.now() / 1000) - 3600
+    fake.routeHealth.push(refusalOn('codex-a', observedAt))
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
+    expect((started as { warnings: string[] }).warnings).toContain(
+      `fast·gpt-5.4 was refused by the provider at ${new Date(observedAt * 1000).toISOString()} (Account subscription refused (billing)); launching anyway.`
+    )
+  }, 20_000)
+
+  it('tries the candidate without an earlier refusal first and drops none', async () => {
+    const fake = fakeApi([{ ...initial, rawModelIdentifier: 'gpt-5.4' }])
+    const observedAt = Math.floor(Date.now() / 1000) - 60
+    fake.routeHealth.push(refusalOn('codex-a', observedAt))
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(started).toMatchObject({ ok: true, route: 'slow·gpt-5.4' })
+    expect((started as { warnings: string[] }).warnings).toEqual(
+      expect.arrayContaining([
+        expect.stringContaining(
+          `fast·gpt-5.4 was refused by the provider at ${new Date(observedAt * 1000).toISOString()}`
+        ),
+      ])
+    )
+    expect(fake.eligibilityCalls[0]!.candidates.map((c) => c.key)).toEqual([
+      'slow·gpt-5.4',
+      'fast·gpt-5.4',
+    ])
+  }, 20_000)
 
   it('fails a launch for a signed-out account and leaves no Execution running', async () => {
     await writeInstalls(home, {

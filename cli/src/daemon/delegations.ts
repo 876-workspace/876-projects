@@ -88,7 +88,6 @@ import {
 import {
   accountRefusal,
   clearAccountRefusal,
-  refusalMessage,
 } from './account-refusal.js'
 import { isRouteSuspended } from './route-suspension.js'
 import {
@@ -521,7 +520,6 @@ function rejectReasonForStartCode(
       return 'unauthorized'
     case 'auth-required':
     case 'auth-check-failed':
-    case 'route-suspended':
       return 'invalid-credentials'
     case 'invalid-model':
     case 'effort-unsupported':
@@ -773,23 +771,17 @@ export async function startDelegation(
     )
     return record ? [{ candidate, record }] : []
   })
-  if (refusals.length > 0 && refusals.length === candidates.length) {
-    const first = refusals[0]!
-    return await failStartup(
-      {
-        ok: false,
-        executionId,
-        route: first.candidate.name,
-        code: 'route-suspended',
-        error: refusalMessage(first.candidate.name, first.record),
-      },
-      'crashed'
+  // An earlier refusal is a reading, not a verdict: warn with its time and
+  // try the candidates without one first (D17, D18).
+  for (const { candidate, record } of refusals)
+    warnings.push(
+      `${candidate.name} was refused by the provider at ${new Date(record.observedAt * 1000).toISOString()} (${record.detail ?? 'authentication or billing refusal'}); launching anyway.`
     )
-  }
   const refusedNames = new Set(refusals.map((entry) => entry.candidate.name))
-  const routable = candidates.filter(
-    (candidate) => !refusedNames.has(candidate.name)
-  )
+  const routable = [
+    ...candidates.filter((candidate) => !refusedNames.has(candidate.name)),
+    ...candidates.filter((candidate) => refusedNames.has(candidate.name)),
+  ]
   let eligibleCandidates: UsageCandidate[] = routable
   const preflightOptions: RunPreflightOptions = {
     route,

@@ -317,7 +317,6 @@ export type PreflightCode =
   | 'auth-required'
   | 'auth-check-failed'
   | 'invalid-model'
-  | 'route-suspended'
   | 'workspace-missing'
   | 'workspace-not-installed'
   | 'mcp-unavailable'
@@ -331,7 +330,6 @@ export const PREFLIGHT_ERROR_CODES: Record<PreflightCode, string> = {
   'auth-required': 'projects/auth-required',
   'auth-check-failed': 'projects/auth-check-failed',
   'invalid-model': 'projects/invalid-model',
-  'route-suspended': 'projects/route-suspended',
   'workspace-missing': 'projects/workspace-missing',
   'workspace-not-installed': 'projects/workspace-not-installed',
   'mcp-unavailable': 'projects/mcp-unavailable',
