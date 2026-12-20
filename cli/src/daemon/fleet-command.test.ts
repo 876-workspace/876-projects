@@ -294,6 +294,49 @@ describe('eight76 fleet status', () => {
     expect(formatServerFleet(fleet, now + 61)).toContain('no active collector lease')
   })
 
+  it('lists one row per provider account with the installs not linked to it, once', () => {
+    const now = 1_800_000_000
+    const machine = (id: string, label: string) => ({
+      object: 'machine' as const, id, label, role: 'agents' as const,
+      online: true, draining: false, sampledAt: now, lastHeartbeatAt: now,
+      snapshot: null, learnedLimits: [], agents: [], stopCandidates: [], cleanup: null,
+    })
+    const account = (over: Partial<FleetStatus['accounts'][number]>) => ({
+      accountRef: 'ref', providerKey: 'anthropic', label: 'claude4', kind: 'subscription' as const,
+      status: 'active' as const, machines: [], nextAvailableAt: null,
+      windows: [], stale: true, tightestWindow: null, suspendedModels: [], collector: null,
+      ...over,
+    })
+    const reading = {
+      object: 'usage_limit' as const, harnessKey: 'claude', accountRef: 'ref_ph', bucket: 'claude',
+      windowKind: 'five_hour', windowMinutes: 300, scopeModel: null, state: 'available',
+      usedPercent: 10, resetsAt: now + 3600, observedAt: now - 30, provenance: 'reported',
+      confidence: 'high', cleared: false,
+    }
+    const fleet = {
+      object: 'fleet', protectedRules: [], suspendedRoutes: [],
+      machines: [machine('m_hz', 'hz-main'), machine('m_ph', 'powerhouse')],
+      accounts: [
+        account({ accountRef: 'ref_hz', machines: ['m_hz'] }),
+        account({
+          accountRef: 'ref_ph', planLabel: 'Claude Pro', machines: ['m_ph'],
+          windows: [reading], collector: { machineId: 'm_ph', expiresAt: now + 60 },
+        }),
+        account({ accountRef: 'ref_codex', providerKey: 'openai', label: 'codex', planLabel: 'ChatGPT Plus', machines: ['m_ph'] }),
+        account({ accountRef: 'ref_codex_old', providerKey: 'codex', label: 'codex', machines: [] }),
+      ],
+    } as unknown as FleetStatus
+    const rows = formatServerFleet(fleet, now)
+      .split('\n')
+      .filter((line) => line.startsWith('  ') && line.includes(' · machines: '))
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toContain('claude4 (anthropic) · Claude Pro')
+    expect(rows[0]).toContain('machines: powerhouse (online) · collector lease: powerhouse (online)')
+    expect(rows[0]).toContain('install not linked to this account: hz-main (online)')
+    expect(rows[1]).toContain('codex (openai) · ChatGPT Plus')
+    expect(rows[1]).toContain('install not linked to this account: no machine reported')
+  })
+
   it('says the server is unreachable, then falls back to this machine', async () => {
     const logs: string[] = []
     const code = await commandFleet(
