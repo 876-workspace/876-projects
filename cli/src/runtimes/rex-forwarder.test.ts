@@ -123,7 +123,9 @@ describe('Rex forwarder', () => {
       expect.objectContaining({
         provider: 'rex',
         runtimeStatus: 'lost',
-        terminationReason: 'Rex server restarted',
+        terminationReason:
+          'Rex restored a fresh shell; restart with eight76 restart --execution agex_example',
+        metadata: { rexRef: ref, rexAttempt: 1 },
       }),
     ])
     await restarted.recordLaunch(ref, 'agex_example', 123)
@@ -136,6 +138,37 @@ describe('Rex forwarder', () => {
     const exit = { exit_code: 3, error: 'RESOURCE_EXHAUSTED (code 429): Quota reached. Resets in 2h' }
     await s.forwarder.event({ type: 'exit', ref, exit })
     expect(learnRexQuotaFailure).toHaveBeenCalledWith('agex_example', 'machine', exit, 1_800_000_000)
+    expect(s.client.close).toHaveBeenCalledWith(ref)
+  })
+
+  it('maps a suffixed attempt label to the base Execution and closes a restored shell', async () => {
+    const s = await setup('agex_example#2')
+    await s.forwarder.reconcile()
+    expect((await s.queued()).map((op) => ({ id: op.executionId, body: op.body }))).toEqual([
+      {
+        id: 'agex_example',
+        body: expect.objectContaining({
+          provider: 'rex',
+          authority: 'projects',
+          runtimeStatus: 'running',
+          metadata: expect.objectContaining({ rexAttempt: 2 }),
+        }),
+      },
+      { id: 'agex_example', body: { heartbeat: true } },
+    ])
+    s.setProcess({ child: { pid: 456 }, last_exit: null })
+    await s.forwarder.reconcile()
+    expect((await s.queued()).map((op) => op.body)).toEqual([
+      expect.objectContaining({ runtimeStatus: 'running' }),
+      { heartbeat: true },
+      expect.objectContaining({
+        provider: 'rex',
+        runtimeStatus: 'lost',
+        terminationReason:
+          'Rex restored a fresh shell; restart with eight76 restart --execution agex_example',
+        metadata: { rexRef: ref, rexAttempt: 2 },
+      }),
+    ])
     expect(s.client.close).toHaveBeenCalledWith(ref)
   })
 
@@ -191,7 +224,7 @@ describe('Rex forwarder', () => {
         exitedAt: 1_800_000_000,
         exitCode: 3,
         terminationReason: 'exit status 3',
-        metadata: { rexRef: ref, rexExitedAt: '2027-01-15T08:00:00.123Z' },
+        metadata: { rexRef: ref, rexAttempt: 1, rexExitedAt: '2027-01-15T08:00:00.123Z' },
       }),
     ])
     expect(s.client.close).toHaveBeenCalledTimes(1)
@@ -251,8 +284,9 @@ describe('Rex forwarder', () => {
       {
         provider: 'rex',
         runtimeStatus: 'lost',
-        terminationReason: 'Rex server restarted',
-        metadata: { rexRef: ref },
+        terminationReason:
+          'Rex restored a fresh shell; restart with eight76 restart --execution offline-forwarder-test',
+        metadata: { rexRef: ref, rexAttempt: 1 },
       },
     ])
   })
@@ -279,14 +313,16 @@ describe('Rex forwarder', () => {
       {
         provider: 'rex',
         runtimeStatus: 'lost',
-        terminationReason: 'Rex server restarted',
-        metadata: { rexRef: other },
+        terminationReason:
+          'Rex server restarted; restart with eight76 restart --execution agex_other',
+        metadata: { rexRef: other, rexAttempt: 1 },
       },
       {
         provider: 'rex',
         runtimeStatus: 'lost',
-        terminationReason: 'Rex server restarted',
-        metadata: { rexRef: ref },
+        terminationReason:
+          'Rex server restarted; restart with eight76 restart --execution agex_example',
+        metadata: { rexRef: ref, rexAttempt: 1 },
       },
     ])
   })
@@ -313,8 +349,8 @@ describe('Rex forwarder', () => {
       {
         provider: 'rex',
         runtimeStatus: 'lost',
-        terminationReason: detail,
-        metadata: { rexRef: ref },
+        terminationReason: `${detail}; restart with eight76 restart --execution agex_example`,
+        metadata: { rexRef: ref, rexAttempt: 1 },
       },
     ])
   })
@@ -330,7 +366,8 @@ describe('Rex forwarder', () => {
         expect.objectContaining({
           body: expect.objectContaining({
             runtimeStatus: 'lost',
-            terminationReason: 'Rex server restarted',
+            terminationReason:
+              'Rex server restarted; restart with eight76 restart --execution agex_example',
           }),
         })
       )

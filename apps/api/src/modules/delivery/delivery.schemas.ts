@@ -338,6 +338,12 @@ export const updateDelegationRuntimeBodySchema = z.strictObject({
 export type UpdateDelegationRuntimeBody = z.infer<
   typeof updateDelegationRuntimeBodySchema
 >
+export const restartDelegationRuntimeBodySchema = z.strictObject({
+  reason: z.string().trim().min(1).max(500).optional(),
+})
+export type RestartDelegationRuntimeBody = z.infer<
+  typeof restartDelegationRuntimeBodySchema
+>
 export const createAccessRequestBodySchema = z.strictObject({
   issueId: z.string().trim().min(1),
   capability: agentCapabilitySchema,

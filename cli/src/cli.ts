@@ -101,6 +101,7 @@ import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
 import { commandReparent } from './daemon/reparent-command.js'
 import { commandResume } from './daemon/resume-command.js'
+import { commandRestart } from './daemon/restart-command.js'
 import { connectT3 } from './daemon/runtimes/t3-connect.js'
 import {
   resolveDelegationApi,
@@ -511,7 +512,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -536,6 +537,7 @@ function usage(out: CliOutput): number {
   out.log('       eight76 children [--parent <id>] [--json]')
   out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
+  out.log('       eight76 restart --execution <id> [--reason <text>] [--json]')
   out.log('       eight76 accounts <list|add|map|detect|set-window>')
   out.log(
     '       eight76 accounts keepalive <account> [--enable|--disable] [--policy after-reset|schedule|before-work] [--model <m>] [--effort <e>] [--at HH:MM ...] [--json]'
@@ -2698,6 +2700,12 @@ export async function runCli(
     )
   if (group === 'resume')
     return commandResume(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
+  if (group === 'restart')
+    return commandRestart(
       env,
       out,
       [command, ...rest].filter((a): a is string => a !== undefined)

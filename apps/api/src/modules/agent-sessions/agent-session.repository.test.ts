@@ -317,9 +317,12 @@ describe('agent session activity repository', () => {
         }),
       })
     )
-    expect(buildServerRecoveryReport({ kind: 'lost' }).bodyMarkdown).toContain(
-      "Inspect the worker's working tree."
-    )
+    const lost = buildServerRecoveryReport({
+      kind: 'lost',
+      executionId: 'agex_1',
+    }).bodyMarkdown
+    expect(lost).toContain("Inspect the worker's working tree.")
+    expect(lost).toContain('restart with eight76 restart --execution agex_1')
   })
 
   it('guards lostBinding against local/no-heartbeat bindings and recent server activity', async () => {

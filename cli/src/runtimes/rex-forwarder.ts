@@ -14,9 +14,16 @@ import {
 } from './rex-client.js'
 import { supportedRex } from './rex-config.js'
 
-const executionLabel = /^(?:agex_|offline-)[a-zA-Z0-9_-]+$/
+const executionLabel = /^(?:agex_|offline-)[a-zA-Z0-9_-]+(?:#\d+)?$/
+const baseExecutionId = (label: string) => label.replace(/#\d+$/, '')
+/** A label without a suffix is attempt 1. */
+const executionAttempt = (label: string): number => {
+  const match = /#(\d+)$/.exec(label)
+  return match ? Number(match[1]) : 1
+}
 const trackedSchema = z.object({
   executionId: z.string(),
+  attempt: z.number().int().positive().default(1),
   pid: z.number().int().positive().nullable(),
   label: z.string(),
   terminal: z.boolean(),
@@ -123,7 +130,7 @@ export class RexForwarder {
         !/^block:[a-f0-9-]+$/.test(blockRef)
       )
         return
-      this.registrations.set(blockRef, executionId)
+      this.registrations.set(blockRef, baseExecutionId(executionId))
       await this.save()
       if (this.facts?.healthy)
         await this.adopt(await this.options.client.inspect(blockRef))
@@ -139,7 +146,7 @@ export class RexForwarder {
       if (entry) {
         if (entry.terminal || !pid) return
         if (entry.pid && entry.pid !== pid) {
-          await this.terminal(blockRef, entry)
+          await this.terminal(blockRef, entry, undefined, 'Rex restored a fresh shell')
         } else if (!entry.pid) {
           entry.pid = pid
           await this.send(blockRef, entry, 'pid', { pid })
@@ -147,13 +154,21 @@ export class RexForwarder {
         }
         return
       }
-      await this.recordStarted(blockRef, executionId, executionId, pid)
+      if (!executionLabel.test(executionId)) return
+      await this.recordStarted(blockRef, baseExecutionId(executionId), executionId, pid)
     })
   }
 
-  private async recordStarted(ref: string, executionId: string, label: string, pid: number | null) {
+  private async recordStarted(
+    ref: string,
+    executionId: string,
+    label: string,
+    pid: number | null
+  ) {
+    const attempt = executionAttempt(label)
     const entry: Tracked = {
-      executionId,
+      executionId: baseExecutionId(executionId),
+      attempt,
       label,
       pid,
       terminal: false,
@@ -166,7 +181,11 @@ export class RexForwarder {
       machineId: this.options.machineId,
       threadRef: ref,
       ...(pid ? { pid } : {}),
-      metadata: { rexRef: ref, rexLabel: sanitizeActivityText(label) ?? '' },
+      metadata: {
+        rexRef: ref,
+        rexLabel: sanitizeActivityText(label) ?? '',
+        rexAttempt: attempt,
+      },
     })
     this.tracked.set(ref, entry)
     await this.save()
@@ -197,6 +216,7 @@ export class RexForwarder {
     if (entry.terminal) return
     const now = this.options.now?.() ?? Date.now()
     const occurredAt = new Date(now).toISOString()
+    const restartDetail = `${detail}; restart with eight76 restart --execution ${entry.executionId}`
     if (exit) await learnRexQuotaFailure(entry.executionId, this.options.machineId, exit, Math.floor(now / 1000)).catch((error) => this.options.log(`Quota evidence: ${String(error)}`))
     await this.send(ref, entry, 'terminal', {
       provider: 'rex',
@@ -210,8 +230,12 @@ export class RexForwarder {
               ? { signal: exit.error.slice(8) }
               : {}),
           }
-        : { terminationReason: detail }),
-      metadata: { rexRef: ref, ...(exit ? { rexExitedAt: occurredAt } : {}) },
+        : { terminationReason: restartDetail }),
+      metadata: {
+        rexRef: ref,
+        rexAttempt: entry.attempt,
+        ...(exit ? { rexExitedAt: occurredAt } : {}),
+      },
     })
     entry.terminal = true
     await this.save()
@@ -222,11 +246,7 @@ export class RexForwarder {
     }
     // Recipe blocks are kept open until their exit is durably queued. A user
     // terminal adopted through a hook remains under the user's control.
-    if (
-      exit &&
-      executionLabel.test(entry.label) &&
-      this.options.closeExited !== false
-    ) {
+    if (executionLabel.test(entry.label) && this.options.closeExited !== false) {
       await this.options.client.close(ref).catch(() => {})
     }
   }
@@ -238,15 +258,18 @@ export class RexForwarder {
   ) {
     const ref = block.block_id
     const label = block.label ?? ''
-    const id = executionLabel.test(label) ? label : this.registrations.get(ref)
+    const id = executionLabel.test(label)
+      ? baseExecutionId(label)
+      : this.registrations.get(ref)
     if (!id || block.creator_name !== 'com.superlogical.terminal') return
     let entry = this.tracked.get(ref)
     if (entry?.terminal) return
     const process = await this.options.client.process(ref)
     const pid = process.child?.pid ?? null
-    if (!entry) entry = await this.recordStarted(ref, id, label, pid)
+    if (!entry)
+      entry = await this.recordStarted(ref, id, label, pid)
     if (pid && entry.pid && pid !== entry.pid) {
-      await this.terminal(ref, entry)
+      await this.terminal(ref, entry, undefined, 'Rex restored a fresh shell')
     } else if (observedExit || process.last_exit) {
       await this.terminal(ref, entry, observedExit ?? process.last_exit!)
     } else if (pid && !entry.pid) {
@@ -266,7 +289,7 @@ export class RexForwarder {
   async reconcile(heartbeat = true, instance?: string) {
     await this.load()
     for (const [ref, id] of (await this.options.registrations?.()) ?? []) {
-      if (executionLabel.test(id)) this.registrations.set(ref, id)
+      if (executionLabel.test(id)) this.registrations.set(ref, baseExecutionId(id))
     }
     const blocks = await this.options.client.list()
     const present = new Set(blocks.map((block) => block.block_id))

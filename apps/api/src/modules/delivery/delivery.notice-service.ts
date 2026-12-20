@@ -258,7 +258,7 @@ export async function produceChildExitedNotice(params: {
     text = `was stopped (${reason}).`
   } else if (params.status === 'lost') {
     const reason = params.reasonText || params.causeText || 'process gone'
-    text = `was lost: ${reason}. No exit status was seen. Inspect the working tree before re-delegating.`
+    text = `was lost: ${reason}. No exit status was seen. Inspect the working tree, then restart with eight76 restart --execution ${params.execution.id}.`
   } else if (params.endClass === 'quota') {
     const limit = params.reasonText ? ` ("${params.reasonText}")` : ''
     const reset = formatResetTime(params.quotaResetAt)
@@ -398,7 +398,7 @@ export async function produceChildLostNotice(params: {
   })
 
   const minutes = params.minutes ?? 10
-  const text = `stopped responding ${minutes} min ago and is marked lost. Recovery report ${params.recoveryReportId}. Inspect the working tree before re-delegating.`
+  const text = `stopped responding ${minutes} min ago and is marked lost. Recovery report ${params.recoveryReportId}. Inspect the working tree, then restart with eight76 restart --execution ${params.execution.id}.`
   const summary = `${subject}: ${text}`.slice(0, 300)
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 
