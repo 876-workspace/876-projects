@@ -1343,31 +1343,5 @@ export async function commandRun(
 
 /** Where a delegate launch found its parent session. */
 export type DelegateParentSource =
-  'flag' | 'environment' | 'native-session' | 'started'
+  'flag' | 'environment' | 'native-session'
 
-/**
- * Starts an orchestrator session for a caller that has none, on the Brief's
- * Issue or the given Issue, titled from the Brief; bound to the caller's
- * harness session when the hook exported one.
- */
-export async function startCallingSession(
-  api: DelegationApi,
-  input: { brief?: string; issue?: string; cwd: string; title: string }
-): Promise<{ executionId: string | null } | { outage: string }> {
-  const caller = parseParentSession(process.env[PARENT_SESSION_ENV]?.trim())
-  const callerNativeRef =
-    caller && 'nativeRef' in caller
-      ? formatNativeRef(caller.nativeRef)
-      : undefined
-  return createParentOrchestratorExecution(
-    api,
-    {
-      brief: input.brief,
-      issue: input.issue,
-      cwd: input.cwd,
-      name: input.title,
-    },
-    undefined,
-    callerNativeRef
-  )
-}
