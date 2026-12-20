@@ -241,10 +241,8 @@ describe('PlanMap', () => {
         attempts={[]}
       />
     )
-    expect(screen.getByTestId('step-worker-status')).toHaveTextContent(
-      'Worker ended: Stopped'
-    )
-    expect(screen.getByText('(No worker running)')).toBeInTheDocument()
+    expect(screen.getByText(/Worker ended: Stopped/)).toBeInTheDocument()
+    expect(screen.getByText('(Stopped)')).toBeInTheDocument()
   })
 
   it('keeps a relaunch on the step its failed attempt was on', () => {
@@ -306,4 +304,3 @@ describe('PlanMap', () => {
     expect(screen.getByText('Ended one')).toBeInTheDocument()
   })
 })
-

@@ -6,7 +6,11 @@ import {
   splitEnded,
   WorkerRow,
 } from './execution-list'
-import { activityVerb, PlanStepItem } from './plan-step'
+import {
+  PhaseTimeline,
+  type TimelineItem,
+} from '@/design-system/data/phase-timeline'
+import { activityVerb, PlanSubsteps, todoTimelineState } from './plan-step'
 import { formatElapsed, groupRows, rowStatus } from './row-status'
 import type {
   PresenceAccessRequest,
@@ -80,148 +84,127 @@ export function PlanMap({
     byRank(workers.filter((worker) => !linked.has(worker.id))),
     grouped.statuses
   )
+  const items: TimelineItem[] = todos.map((task) => {
+    const attached = stepWorkers(task)
+    const groups = new Map<string, PresenceExecution[]>()
+    for (const worker of byRank(attached)) {
+      const attempt = attempts.find((entry) => entry.executionId === worker.id)
+      const key = attempt?.issueId ?? worker.id
+      groups.set(key, [...(groups.get(key) ?? []), worker])
+    }
+    const liveWorker = attached.find((worker) => worker.live)
+    const active = task.status === 'in-progress'
+    const idle = active && attached.length > 0 && !liveWorker
+    const needsYou = accessRequests.some(
+      (request) =>
+        request.status === 'pending' &&
+        (task.workerIds ?? []).includes(request.executionId)
+    )
+    const durations = attached
+      .filter((worker) => worker.finishedAt != null)
+      .map((worker) => worker.finishedAt! - worker.startedAt)
+    // The worker's own todos stay separate from the phase progress; the
+    // latest activity is the step summary.
+    const substeps =
+      active && liveWorker && attached.length <= 1
+        ? liveWorker.todos
+            .filter((todo) => todo.status !== 'skipped')
+            .slice(-4)
+            .map((todo) => ({
+              id: todo.id,
+              title: todo.title,
+              current: todo.status === 'in-progress',
+            }))
+        : []
+    const last = attached[attached.length - 1]
+    const lastStatus = idle && last ? rowStatus(last, now) : null
+    const state = todoTimelineState(task.status, idle)
+    return {
+      id: task.id,
+      state,
+      needsYou,
+      title: <span className="[overflow-wrap:anywhere]">{task.title}</span>,
+      summary: liveWorker?.activity?.text,
+      reason: lastStatus
+        ? `Worker ended: ${lastStatus.label}`
+        : 'No worker running.',
+      trailing:
+        state === 'current' && liveWorker
+          ? activityVerb(liveWorker.activity?.kind)
+          : task.status === 'completed' && durations.length
+            ? formatElapsed(Math.max(...durations))
+            : task.status === 'skipped'
+              ? 'Skipped'
+              : undefined,
+      children:
+        substeps.length || groups.size ? (
+          <>
+            {substeps.length ? <PlanSubsteps substeps={substeps} /> : null}
+            {groups.size ? (
+              <div className="mt-3 grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2">
+                {[...groups.entries()].map(([key, group]) => (
+                  <div key={key} className="min-w-0 space-y-4">
+                    {group.map((worker) => {
+                      const attempt = attempts.find(
+                        (entry) => entry.executionId === worker.id
+                      )
+                      const latest =
+                        attempt &&
+                        Math.max(
+                          ...attempts
+                            .filter(
+                              (entry) => entry.issueId === attempt.issueId
+                            )
+                            .map((entry) => entry.number)
+                        )
+                      return (
+                        <div
+                          key={worker.id}
+                          className={cn(
+                            'min-w-0',
+                            attempt &&
+                              latest &&
+                              attempt.number < latest &&
+                              'opacity-60',
+                            handoffs.has(worker.id) && 'live-delivery-handoff'
+                          )}
+                        >
+                          {attempt ? (
+                            <p className="text-fg-muted mb-1.5 text-xs">
+                              {/* The row below carries the one status. */}
+                              attempt {attempt.number}
+                              {attempt.number === 1 &&
+                              latest === 1 &&
+                              attempt.outcome === 'completed'
+                                ? ' · first try'
+                                : ''}
+                            </p>
+                          ) : task.workerStates?.[worker.id] ? (
+                            <p className="sr-only">
+                              {task.workerStates[worker.id]}
+                            </p>
+                          ) : null}
+                          <WorkerRow
+                            as="div"
+                            execution={worker}
+                            depth={0}
+                            now={now}
+                            onSelect={onSelect}
+                          />
+                        </div>
+                      )
+                    })}
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </>
+        ) : undefined,
+    } satisfies TimelineItem
+  })
   return (
     <section aria-label="Plan map">
-      <ol aria-label="Plan steps">
-        {todos.map((task, taskIndex) => {
-          const attached = stepWorkers(task)
-          const groups = new Map<string, PresenceExecution[]>()
-          for (const worker of byRank(attached)) {
-            const attempt = attempts.find(
-              (entry) => entry.executionId === worker.id
-            )
-            const key = attempt?.issueId ?? worker.id
-            groups.set(key, [...(groups.get(key) ?? []), worker])
-          }
-          const liveWorker = attached.find((worker) => worker.live)
-          const active = task.status === 'in-progress'
-          const idle = active && attached.length > 0 && !liveWorker
-          const needsYou = accessRequests.some(
-            (request) =>
-              request.status === 'pending' &&
-              (task.workerIds ?? []).includes(request.executionId)
-          )
-          const durations = attached
-            .filter((worker) => worker.finishedAt != null)
-            .map((worker) => worker.finishedAt! - worker.startedAt)
-          const substeps =
-            active && liveWorker && attached.length <= 1
-              ? liveWorker.todos.length
-                ? liveWorker.todos
-                    .filter((todo) => todo.status !== 'skipped')
-                    .slice(-4)
-                    .map((todo) => ({
-                      id: todo.id,
-                      title: todo.title,
-                      current: todo.status === 'in-progress',
-                    }))
-                : liveWorker.activity
-                  ? [
-                      {
-                        id: 'activity',
-                        title: liveWorker.activity.text,
-                        current: true,
-                      },
-                    ]
-                  : []
-              : []
-          const last = attached[attached.length - 1]
-          const lastStatus = idle && last ? rowStatus(last, now) : null
-          return (
-            <PlanStepItem
-              key={task.id}
-              status={task.status}
-              last={taskIndex === todos.length - 1}
-              idle={idle}
-              working={Boolean(liveWorker)}
-              needsYou={needsYou}
-              verb={activityVerb(liveWorker?.activity?.kind)}
-              substeps={substeps}
-              duration={
-                durations.length ? formatElapsed(Math.max(...durations)) : null
-              }
-            >
-              <p
-                className={cn(
-                  'text-sm leading-5 [overflow-wrap:anywhere]',
-                  task.status === 'completed' || task.status === 'skipped'
-                    ? 'text-fg-muted'
-                    : 'text-fg',
-                  task.status === 'in-progress' && 'font-medium'
-                )}
-              >
-                {task.title}
-              </p>
-              {lastStatus ? (
-                <p
-                  data-testid="step-worker-status"
-                  className="text-fg-muted mt-0.5 text-xs"
-                >
-                  Worker ended: {lastStatus.label}
-                </p>
-              ) : null}
-              {groups.size ? (
-                <div className="mt-3 grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2">
-                  {[...groups.entries()].map(([key, group]) => (
-                    <div key={key} className="min-w-0 space-y-4">
-                      {group.map((worker) => {
-                        const attempt = attempts.find(
-                          (entry) => entry.executionId === worker.id
-                        )
-                        const latest =
-                          attempt &&
-                          Math.max(
-                            ...attempts
-                              .filter(
-                                (entry) => entry.issueId === attempt.issueId
-                              )
-                              .map((entry) => entry.number)
-                          )
-                        return (
-                          <div
-                            key={worker.id}
-                            className={cn(
-                              'min-w-0',
-                              attempt &&
-                                latest &&
-                                attempt.number < latest &&
-                                'opacity-60',
-                              handoffs.has(worker.id) && 'live-delivery-handoff'
-                            )}
-                          >
-                            {attempt ? (
-                              <p className="text-fg-muted mb-1.5 text-xs">
-                                {/* The row below carries the one status. */}
-                                attempt {attempt.number}
-                                {attempt.number === 1 &&
-                                latest === 1 &&
-                                attempt.outcome === 'completed'
-                                  ? ' · first try'
-                                  : ''}
-                              </p>
-                            ) : task.workerStates?.[worker.id] ? (
-                              <p className="sr-only">
-                                {task.workerStates[worker.id]}
-                              </p>
-                            ) : null}
-                            <WorkerRow
-                              as="div"
-                              execution={worker}
-                              depth={0}
-                              now={now}
-                              onSelect={onSelect}
-                            />
-                          </div>
-                        )
-                      })}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-            </PlanStepItem>
-          )
-        })}
-      </ol>
+      <PhaseTimeline items={items} label="Plan steps" />
       {unlinked.length ? (
         <div className="mt-5 grid grid-cols-1 gap-4 @min-[40rem]:grid-cols-2">
           {unlinked.map((worker) => (
