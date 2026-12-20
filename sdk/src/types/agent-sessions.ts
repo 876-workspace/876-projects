@@ -173,6 +173,8 @@ export interface AgentSession {
   /** Latest written Execution Report; null when none was filed. */
   report?: AgentSessionReport | null
   children?: AgentSession[]
+  /** The newer Execution of the same agent (same conversation, or a relaunch of the same work); absent while this one is current. */
+  replacedBy?: string | null
 }
 
 /** Live runtime observation summary exposed on an AgentSession. */

@@ -3649,3 +3649,22 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
     }
   })
 })
+
+describe('withoutReplacedCopies', () => {
+  it('lists each agent once: idle replaced copies go, ended ones stay as history', () => {
+    const tree = [
+      {
+        id: 'root',
+        state: 'active',
+        children: [
+          { id: 'idle-copy', state: 'idle', replacedBy: 'current', children: [] },
+          { id: 'ended-copy', state: 'ended', replacedBy: 'current', children: [] },
+          { id: 'current', state: 'active', replacedBy: null, children: [] },
+        ],
+      },
+    ] as unknown as Parameters<typeof service.withoutReplacedCopies>[0]
+    expect(
+      service.withoutReplacedCopies(tree)[0]?.children?.map((child) => child.id)
+    ).toEqual(['ended-copy', 'current'])
+  })
+})
