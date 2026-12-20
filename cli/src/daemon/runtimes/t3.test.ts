@@ -35,6 +35,8 @@ async function fakeT3(handlers: {
   read?: () => Record<string, unknown>
   list?: () => Record<string, unknown>
   serverVersion?: string
+  /** Whether t3_thread_launch advertises an `env` parameter (default true). */
+  launchEnv?: boolean
 }) {
   const calls: Call[] = []
   const auth: (string | undefined)[] = []
@@ -65,6 +67,23 @@ async function fakeT3(handlers: {
             name: 'fake-t3',
             version: handlers.serverVersion ?? '0.1.6',
           },
+        })
+      if (message.method === 'tools/list')
+        return reply({
+          tools: [
+            {
+              name: 't3_thread_launch',
+              inputSchema: {
+                type: 'object',
+                properties: {
+                  message: { type: 'string' },
+                  ...(handlers.launchEnv === false
+                    ? {}
+                    : { env: { type: 'object' } }),
+                },
+              },
+            },
+          ],
         })
       if (message.method === 'tools/call') {
         const { name, arguments: args } = message.params
@@ -293,7 +312,16 @@ describe('t3 runtime adapter', () => {
     expect(prompt).toContain('Continue it')
     expect(prompt).not.toContain('secret-t3-token')
     expect(prompt).not.toContain('parent-secret')
-    expect(t3.calls[0]!.args).not.toHaveProperty('env')
+    const env = t3.calls[0]!.args.env as Record<string, string>
+    expect(env).toMatchObject({
+      PROJECTS_DELEGATION_TOKEN: 'secret-t3-token',
+      PROJECTS_EXECUTION_ID: 'exec_1',
+      PROJECTS_BRIEF_ID: 'brf_1',
+    })
+    expect(Object.keys(env).every((key) => key.startsWith('PROJECTS_'))).toBe(
+      true
+    )
+    expect(JSON.stringify(env)).not.toContain('parent-secret')
     expect(t3.auth.every((header) => header === 'Bearer tok_1')).toBe(true)
     await until(() => t3Launch.revoke.mock.calls.length > 0)
     expect(t3Launch.revoke).toHaveBeenCalledWith('tok_t3')
@@ -350,9 +378,39 @@ describe('t3 runtime adapter', () => {
     expect(await startT3Delegation(base)).toMatchObject({
       code: 't3-not-connected',
     })
-    expect(t3Launch.revoke).toHaveBeenCalledTimes(2)
-    expect(t3Launch.revoke).toHaveBeenCalledWith('tok_t3')
+    expect(t3Launch.issue).not.toHaveBeenCalled()
+    expect(t3Launch.revoke).not.toHaveBeenCalled()
     expect(binds).toEqual([])
+  })
+
+  it('issues no token when T3 takes no worker environment', async () => {
+    const t3 = await fakeT3({
+      wait: () => ({ status: 'completed' }),
+      launchEnv: false,
+    })
+    await writeT3Token(home, t3.url, {
+      accessToken: 'tok_noenv',
+      expiresAt: Math.floor(Date.now() / 1000) + 1000,
+    })
+    const { projects, binds, updates } = fakeProjects()
+    const t3Launch = t3LaunchDependencies()
+    const warnings: string[] = []
+    const result = await startT3Delegation({
+      ...t3LaunchOptions(projects, t3Launch.client, t3.url, {
+        executionId: 'exec_noenv',
+      }),
+      warnings,
+    })
+    expect(result).toMatchObject({ ok: true })
+    expect(t3Launch.issue).not.toHaveBeenCalled()
+    expect(t3.calls[0]!.args).not.toHaveProperty('env')
+    expect(warnings).toContain(
+      `T3 Code at ${t3.url} takes no worker environment, so the worker runs under T3's own identity and no delegation token was issued.`
+    )
+    expect(binds).toHaveLength(1)
+    await until(() => updates.some((u) => u.runtimeStatus === 'exited'))
+    expect(t3Launch.revoke).not.toHaveBeenCalled()
+    await t3.close()
   })
 
   it('forwards worker capabilities and explicit grants to token issuance', async () => {
@@ -520,7 +578,10 @@ describe('startDelegation with a t3 install', () => {
     expect(t3Launch.issue).toHaveBeenCalledOnce()
     const prompt = String(t3.calls[0]!.args.message).split('\n')
     expect(prompt[1]).toBe('876 brief: brf_9')
-    expect(t3.calls[0]!.args).not.toHaveProperty('env')
+    expect(t3.calls[0]!.args.env).toMatchObject({
+      PROJECTS_DELEGATION_TOKEN: 'secret-t3-token',
+      PROJECTS_EXECUTION_ID: 'exec_4',
+    })
     await until(() => updates.some((u) => u.runtimeStatus === 'exited'))
     expect(updates.at(-1)).toMatchObject({ endReason: 'crashed' })
     await t3.close()
