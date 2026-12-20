@@ -29,6 +29,7 @@ import {
   type MachineCommandRequest,
   type MachineEnrollment,
   type MachineHeartbeat,
+  type MachineOpenSession,
   type UpdateVerificationInput,
   type Verification,
 } from '@876/projects'
@@ -191,6 +192,11 @@ export type DaemonApi = {
   sessionLookup?(executionId: string): Promise<SessionLookupResult>
   /** Live sessions in this organization, used to reconcile dead bindings on this machine. */
   liveSessions?(): Promise<AgentSession[] | null>
+  /** Open sessions bound to this machine, for the orphan check; null when unreachable. */
+  openSessionsOnMachine?(
+    machineId: string,
+    credential: string
+  ): Promise<MachineOpenSession[] | null>
   reports(executionId: string): Promise<ExecutionReport[] | null>
   briefScope(briefId: string): Promise<BriefScope | null>
   deliver(op: QueuedOp): Promise<Delivery>
@@ -417,10 +423,14 @@ export function createDaemonApi(
         read()
       )
       if (result.error || !options.releaseQueueHttp) return result.data
-      const releaseQueues = await options.releaseQueueHttp.get<ExecutionBoardReleaseQueues>(
-        '/delivery/release-queues', read()
-      )
-      return releaseQueues.error ? result.data : { ...result.data, ...releaseQueues.data }
+      const releaseQueues =
+        await options.releaseQueueHttp.get<ExecutionBoardReleaseQueues>(
+          '/delivery/release-queues',
+          read()
+        )
+      return releaseQueues.error
+        ? result.data
+        : { ...result.data, ...releaseQueues.data }
     },
     executionRequests: {
       async post(machineId, credential, body) {
@@ -453,7 +463,9 @@ export function createDaemonApi(
           { 'x-876-machine-token': credential }
         )
         if (result.error)
-          throw new Error(`Execution request acknowledge: ${result.error.message}`)
+          throw new Error(
+            `Execution request acknowledge: ${result.error.message}`
+          )
         return result.data.acknowledged
       },
       async release(machineId, credential, key, body) {
@@ -535,11 +547,18 @@ export function createDaemonApi(
     async endUnowned(executionId, summary) {
       const result = await http.post(
         DAEMON_ENDPOINTS.endSession(executionId),
-        { outcome: 'cancelled', endReason: 'canceled', summary, onlyUnowned: true },
+        {
+          outcome: 'cancelled',
+          endReason: 'canceled',
+          summary,
+          onlyUnowned: true,
+        },
         AbortSignal.timeout(WRITE_TIMEOUT_MS)
       )
       if (!result.error) return true
-      return ['agent-sessions/not-found', 'agent-sessions/ended'].includes(result.error.code ?? '')
+      return ['agent-sessions/not-found', 'agent-sessions/ended'].includes(
+        result.error.code ?? ''
+      )
         ? null
         : false
     },
@@ -584,6 +603,14 @@ export function createDaemonApi(
       )
       if (!result.data) return null
       return Array.isArray(result.data) ? result.data : result.data.data
+    },
+    async openSessionsOnMachine(machineId, credential) {
+      const result = await http.get<{ data: MachineOpenSession[] }>(
+        `/delivery/machines/${encodeURIComponent(machineId)}/open-sessions`,
+        read(),
+        { 'x-876-machine-token': credential }
+      )
+      return result.data?.data ?? null
     },
     async reports(executionId) {
       return (await http.reports(executionId, read())).data?.data ?? null
@@ -855,20 +882,32 @@ export function createDaemonVerificationApi(
 }
 
 /** This bearer is optional, read only for fleet board and sent only to the configured HTTPS Projects origin. */
-function releaseQueueReader(credentials: DaemonCredentials, env: NodeJS.ProcessEnv) {
+function releaseQueueReader(
+  credentials: DaemonCredentials,
+  env: NodeJS.ProcessEnv
+) {
   const token = env.EIGHT76_PROJECTS_SESSION_TOKEN?.trim()
   if (!token) return undefined
   let url: URL
-  try { url = new URL(credentials.baseUrl) } catch { return undefined }
-  if (url.protocol !== 'https:' || url.username || url.password) return undefined
+  try {
+    url = new URL(credentials.baseUrl)
+  } catch {
+    return undefined
+  }
+  if (url.protocol !== 'https:' || url.username || url.password)
+    return undefined
   return createDaemonHttpApi({
     baseUrl: credentials.baseUrl,
     organizationId: credentials.organizationId,
     client: cliClientIdentity(),
-    credential: { async headersFor() {
-      return { data: { authorization: `Bearer ${token}` }, error: null }
-    } },
-    fetch: createRetryAfterFetch((input, init) => globalThis.fetch(input, { ...init, redirect: 'error' })),
+    credential: {
+      async headersFor() {
+        return { data: { authorization: `Bearer ${token}` }, error: null }
+      },
+    },
+    fetch: createRetryAfterFetch((input, init) =>
+      globalThis.fetch(input, { ...init, redirect: 'error' })
+    ),
   })
 }
 
@@ -879,7 +918,11 @@ export async function resolveDaemonApi(
   const fetcher = createRetryAfterFetch()
   return credentials
     ? createDaemonApi(
-        createDaemonHttpApi({ ...credentials, client: cliClientIdentity(), fetch: fetcher }),
+        createDaemonHttpApi({
+          ...credentials,
+          client: cliClientIdentity(),
+          fetch: fetcher,
+        }),
         credentials.userId,
         {
           releaseQueueHttp: releaseQueueReader(credentials, process.env),
@@ -901,7 +944,11 @@ export async function resolveVerificationApi(
   const credentials = await resolveDaemonCredentials(homeDir)
   return credentials
     ? createDaemonVerificationApi(
-        createDaemonHttpApi({ ...credentials, client: cliClientIdentity(), fetch: createRetryAfterFetch() })
+        createDaemonHttpApi({
+          ...credentials,
+          client: cliClientIdentity(),
+          fetch: createRetryAfterFetch(),
+        })
       )
     : null
 }

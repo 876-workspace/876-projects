@@ -207,6 +207,47 @@ export const findOpenByNativeRef = (
     include: sessionInclude,
   })
 
+/** Most open sessions one machine's orphan check reads. */
+const MACHINE_OPEN_SESSION_LIMIT = 500
+
+/**
+ * Open session executions bound to one machine, narrowed to what the daemon's
+ * orphan check reads. No tree, reports or usage.
+ */
+export const listOpenOnMachine = (tenantId: string, machineId: string) =>
+  prisma.execution.findMany({
+    where: {
+      tenantId,
+      AND: [sessionExecution],
+      finishedAt: null,
+      sessionOutcome: null,
+      status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST, 'cancelled'] },
+      run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+      runtimeBinding: { is: { tenantId, machineId } },
+    },
+    orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
+    take: MACHINE_OPEN_SESSION_LIMIT,
+    select: {
+      id: true,
+      parentExecutionId: true,
+      briefId: true,
+      nativeRef: true,
+      startedAt: true,
+      runtimeBinding: {
+        select: {
+          provider: true,
+          authority: true,
+          runtimeStatus: true,
+          pid: true,
+          pidStartTime: true,
+          heartbeatAt: true,
+          runtimeUpdatedAt: true,
+          metadata: true,
+        },
+      },
+    },
+  })
+
 /**
  * The session rows a tree is built from: every open session plus those that
  * ended inside the window (`endedSince`), newest first and capped. With no

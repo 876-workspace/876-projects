@@ -1,16 +1,18 @@
 import { describe, expect, it, vi } from 'vitest'
-const { updateMany, bindingUpdateMany } = vi.hoisted(() => ({
+const { updateMany, bindingUpdateMany, findMany } = vi.hoisted(() => ({
   updateMany: vi.fn(),
+  findMany: vi.fn(),
   bindingUpdateMany: vi.fn(),
 }))
 vi.mock('../../db/index.js', () => ({
   prisma: {
-    execution: { updateMany },
+    execution: { updateMany, findMany },
     executionRuntimeBinding: { updateMany: bindingUpdateMany },
   },
 }))
 import {
   touch,
+  listOpenOnMachine,
   listRun,
   reconcile,
   reconcileOrphans,
@@ -22,6 +24,23 @@ import {
 } from './agent-session.repository.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 describe('agent session activity repository', () => {
+  it('reads only open session executions bound to one machine in one tenant, narrowed and capped', async () => {
+    findMany.mockResolvedValue([])
+    await listOpenOnMachine('tenant', 'machine')
+    const args = findMany.mock.calls[0]![0]
+    expect(args.where).toMatchObject({
+      tenantId: 'tenant',
+      finishedAt: null,
+      sessionOutcome: null,
+      runtimeBinding: { is: { tenantId: 'tenant', machineId: 'machine' } },
+    })
+    expect(args.take).toBe(500)
+    expect(args.include).toBeUndefined()
+    expect(args.select.runtimeBinding.select).toMatchObject({
+      pid: true,
+      pidStartTime: true,
+    })
+  })
   it('only touches live session executions owned by the resolved tenant', async () => {
     updateMany.mockResolvedValue({ count: 0 })
     await touch('tenant', 'unknown-or-foreign')
@@ -589,13 +608,17 @@ describe('session sweeps and bounded listing', () => {
       executionRuntimeBinding: {},
     } as unknown as Prisma.TransactionClient
 
-    expect(await reconcile(tx, 'tenant', 10_000n, new Set(['live']))).toEqual([])
+    expect(await reconcile(tx, 'tenant', 10_000n, new Set(['live']))).toEqual(
+      []
+    )
     const { OR } = findMany.mock.calls[0]![0].where
     const observed = { id: { in: ['live'] } }
     expect(OR.map((where: { NOT: unknown }) => where.NOT)).toEqual([
       observed,
       observed,
-      { AND: [observed, { runtimeBinding: { is: { runtimeStatus: 'lost' } } }] },
+      {
+        AND: [observed, { runtimeBinding: { is: { runtimeStatus: 'lost' } } }],
+      },
       observed,
     ])
   })
@@ -607,17 +630,21 @@ describe('session sweeps and bounded listing', () => {
       .mockResolvedValueOnce([{ id: 'orphan' }])
     const expire = vi.fn().mockResolvedValue({ count: 0 })
     const tx = {
-      $queryRaw: vi.fn()
+      $queryRaw: vi
+        .fn()
         .mockResolvedValueOnce([{ id: 'closed' }])
         .mockResolvedValueOnce([{ id: 'orphan' }]),
       machine: { findMany: vi.fn().mockResolvedValue([]) },
       execution: {
         findMany,
-        updateManyAndReturn: vi.fn()
+        updateManyAndReturn: vi
+          .fn()
           .mockResolvedValueOnce([{ id: 'closed' }])
           .mockResolvedValueOnce([{ id: 'orphan' }]),
       },
-      executionRuntimeBinding: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+      executionRuntimeBinding: {
+        updateMany: vi.fn().mockResolvedValue({ count: 0 }),
+      },
       delegationAccessRequest: { updateMany: expire },
     } as unknown as Prisma.TransactionClient
     expect(await reconcileOrphans(tx, 'tenant', 10_000n)).toEqual([
@@ -626,23 +653,31 @@ describe('session sweeps and bounded listing', () => {
     ])
     expect(expire).toHaveBeenCalledTimes(2)
     expect(expire).toHaveBeenCalledWith({
-      where: { tenantId: 'tenant', executionId: { in: ['closed'] }, status: 'pending' },
+      where: {
+        tenantId: 'tenant',
+        executionId: { in: ['closed'] },
+        status: 'pending',
+      },
       data: { status: 'expired', decidedAt: 10_000n },
     })
   })
 
   it('list never loads more than the cap, and only recent history when windowed', async () => {
     const findMany = vi.fn().mockResolvedValue([])
-    const tx = { execution: { findMany } } as unknown as Prisma.TransactionClient
+    const tx = {
+      execution: { findMany },
+    } as unknown as Prisma.TransactionClient
     await list(tx, 'tenant', 123n)
     const args = findMany.mock.calls[0]![0] as {
       take: number
       where: { AND: unknown[] }
     }
     expect(args.take).toBe(SESSION_LIST_LIMIT)
-    expect(JSON.stringify(args.where.AND, (_k, v) => typeof v === 'bigint' ? v.toString() : v)).toContain(
-      '"finishedAt":{"gte":"123"}'
-    )
+    expect(
+      JSON.stringify(args.where.AND, (_k, v) =>
+        typeof v === 'bigint' ? v.toString() : v
+      )
+    ).toContain('"finishedAt":{"gte":"123"}')
     await list(tx, 'tenant')
     expect(
       (findMany.mock.calls[1]![0] as { where: { AND: unknown[] } }).where.AND

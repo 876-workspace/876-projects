@@ -38,6 +38,8 @@ const { repository, accountsRepo, shared, delivery, routeHealth, locksRepo } =
     routeHealth: { listRouteHealth: vi.fn() },
     locksRepo: { list: vi.fn() },
   }))
+const sessions = vi.hoisted(() => ({ listOpenOnMachine: vi.fn() }))
+vi.mock('../../agent-sessions/agent-session.repository.js', () => sessions)
 vi.mock('../delivery.machine-repository.js', () => repository)
 vi.mock('../delivery.accounts-repository.js', () => accountsRepo)
 vi.mock('../delivery.service.js', () => shared)
@@ -154,6 +156,55 @@ beforeEach(() => {
 afterEach(() => setServiceAuthenticatorForTests(null))
 
 describe('delivery.machine enrollment and fleet routes', () => {
+  it('lists open sessions for the calling machine and rejects callers the heartbeat rejects', async () => {
+    sessions.listOpenOnMachine.mockResolvedValue([
+      {
+        id: 'exe_1',
+        parentExecutionId: null,
+        briefId: null,
+        nativeRef: null,
+        startedAt: 1000n,
+        runtimeBinding: {
+          provider: 'local',
+          authority: 'observed',
+          runtimeStatus: 'running',
+          pid: 42,
+          pidStartTime: '77',
+          heartbeatAt: null,
+          runtimeUpdatedAt: 2000n,
+          metadata: null,
+        },
+      },
+    ])
+    const result = await request(app())
+      .get(`${base}/machines/machine/open-sessions`)
+      .set('x-876-machine-token', 'synthetic-credential')
+    expect(result.status).toBe(200)
+    expect(sessions.listOpenOnMachine).toHaveBeenCalledWith('tenant', 'machine')
+    expect(result.body.data).toEqual([
+      expect.objectContaining({
+        id: 'exe_1',
+        provider: 'local',
+        pid: 42,
+        pidStartTime: '77',
+        updatedAt: new Date(2_000_000).toISOString(),
+      }),
+    ])
+    sessions.listOpenOnMachine.mockClear()
+    expect(
+      (await request(app()).get(`${base}/machines/machine/open-sessions`))
+        .status
+    ).toBe(403)
+    repository.findMachineCredential.mockResolvedValue(null)
+    expect(
+      (
+        await request(app())
+          .get(`${base}/machines/other/open-sessions`)
+          .set('x-876-machine-token', 'synthetic-credential')
+      ).status
+    ).toBe(403)
+    expect(sessions.listOpenOnMachine).not.toHaveBeenCalled()
+  })
   it('revokes one machine credential and denies subsequent ingestion', async () => {
     repository.revokeMachine.mockResolvedValue({ count: 1 })
     const result = await request(app())

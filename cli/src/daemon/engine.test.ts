@@ -97,6 +97,10 @@ async function createEngine(
 ) {
   const paths = daemonPaths(home)
   await mkdir(paths.runs, { recursive: true })
+  await writeFile(
+    join(home, '.876', 'machine-credential.json'),
+    JSON.stringify({ machineId: 'machine_test', credential: 'cred_test' })
+  )
   const journal = new Journal(paths)
   const sink = delivered
   const outbox = new Outbox(
@@ -356,10 +360,13 @@ describe('supervised launches', () => {
       admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
     await engine.cancel('exe_1')
-    await vi.waitFor(async () => {
-      await engine.admitQueued()
-      expect(engine.state.entries['exec:exe_2']?.phase).toBe('running')
-    }, { timeout: 3000 })
+    await vi.waitFor(
+      async () => {
+        await engine.admitQueued()
+        expect(engine.state.entries['exec:exe_2']?.phase).toBe('running')
+      },
+      { timeout: 3000 }
+    )
     await engine.cancel('exe_2')
   })
 
@@ -931,17 +938,41 @@ describe('reboot recovery', () => {
     const now = 180000
     const { engine } = await createEngine({ now: () => now })
     const active = orphan(1000)
-    const unstarted = { ...active, phase: 'queued' as const, runtimeStatus: 'pending' as const, spawnedAt: null, pid: null }
+    const unstarted = {
+      ...active,
+      phase: 'queued' as const,
+      runtimeStatus: 'pending' as const,
+      spawnedAt: null,
+      pid: null,
+    }
     expect(engine.summary(unstarted)).toMatchObject({
-      phase: 'queued', startupNotice: { phase: 'queued', reasonCode: 'admission-not-confirmed', since: 1000 },
+      phase: 'queued',
+      startupNotice: {
+        phase: 'queued',
+        reasonCode: 'admission-not-confirmed',
+        since: 1000,
+      },
     })
-    const launching = { ...active, runtimeStatus: 'starting' as const, spawnedAt: 1000 }
+    const launching = {
+      ...active,
+      runtimeStatus: 'starting' as const,
+      spawnedAt: 1000,
+    }
     expect(engine.summary(launching)).toMatchObject({
-      phase: 'running', startupNotice: { phase: 'starting', since: 1000, reasonCode: 'observer-not-seen' },
+      phase: 'running',
+      startupNotice: {
+        phase: 'starting',
+        since: 1000,
+        reasonCode: 'observer-not-seen',
+      },
     })
-    expect(engine.summary({ ...launching, spawnedAt: now - 1000 }).startupNotice).toBeUndefined()
+    expect(
+      engine.summary({ ...launching, spawnedAt: now - 1000 }).startupNotice
+    ).toBeUndefined()
     expect(engine.summary(active).startupNotice).toBeUndefined()
-    expect(engine.summary({ ...launching, managed: false }).startupNotice).toBeUndefined()
+    expect(
+      engine.summary({ ...launching, managed: false }).startupNotice
+    ).toBeUndefined()
   })
 
   it('marks a binding whose process no longer matches as lost: machine restarted', async () => {
@@ -1211,16 +1242,40 @@ describe('Engine stream tap', () => {
     })
     const events = [
       JSON.stringify({ type: 'thread.started', thread_id: 'thread_error' }),
-      JSON.stringify({ type: 'item.completed', item: { type: 'agent_message', text: 'private worker output' } }),
-      JSON.stringify({ type: 'turn.failed', error: { message: 'gateway failed: Bearer abcdefghijklmnop' } }),
+      JSON.stringify({
+        type: 'item.completed',
+        item: { type: 'agent_message', text: 'private worker output' },
+      }),
+      JSON.stringify({
+        type: 'turn.failed',
+        error: { message: 'gateway failed: Bearer abcdefghijklmnop' },
+      }),
     ]
-    await launch(engine, outbox, [process.execPath, '-e', `process.stdout.write(${JSON.stringify(events.join('\n') + '\n')}); process.exit(1)`], {
-      harness: 'codex',
-      tap: { harness: 'codex', harnessVersion: '1.0', organizationId: 'org_1', projectId: 'prj_1', level: 'tool-metadata' },
-    })
+    await launch(
+      engine,
+      outbox,
+      [
+        process.execPath,
+        '-e',
+        `process.stdout.write(${JSON.stringify(events.join('\n') + '\n')}); process.exit(1)`,
+      ],
+      {
+        harness: 'codex',
+        tap: {
+          harness: 'codex',
+          harnessVersion: '1.0',
+          organizationId: 'org_1',
+          projectId: 'prj_1',
+          level: 'tool-metadata',
+        },
+      }
+    )
     await until(() => engine.state.entries['exec:exe_1']?.phase === 'finalized')
     await outbox.flush()
-    const report = delivered.find((op) => op.kind === 'report')?.body as { title: string; bodyMarkdown: string }
+    const report = delivered.find((op) => op.kind === 'report')?.body as {
+      title: string
+      bodyMarkdown: string
+    }
     expect(report.title).toContain('gateway failed: Bearer [redacted]')
     expect(report.bodyMarkdown).not.toContain('abcdefghijklmnop')
     expect(report.bodyMarkdown).not.toContain('private worker output')
@@ -1813,28 +1868,23 @@ describe('Engine issue-closure cancellation, lost-execution recovery, and waiter
             children: [],
           } as unknown as AgentSession
         },
-        async liveSessions() {
+        async openSessionsOnMachine() {
           return [
             {
               id: 'exe_orphaned_server',
               parentId: 'exe_parent',
               briefId: null,
               nativeRef: null,
-              state: 'active',
-              endedAt: null,
+              provider: 'local',
+              authority: 'observed',
+              status: 'running',
+              pid: 999998,
+              pidStartTime: '67890',
               startedAt: '2026-11-24T01:00:00Z',
-              processStatus: 'running',
-              outcome: null,
-              endReason: null,
-              runtime: {
-                machineId: 'machine_test',
-                provider: 'local',
-                pid: 999998,
-                pidStartTime: '67890',
-                updatedAt: '2026-11-24T01:00:00Z',
-              },
+              heartbeatAt: null,
+              updatedAt: '2026-11-24T01:00:00Z',
             },
-          ] as unknown as AgentSession[]
+          ]
         },
         async reports() {
           return []
@@ -2881,27 +2931,22 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
           async briefScope() {
             return null
           },
-          async liveSessions() {
+          async openSessionsOnMachine() {
             return [
               {
                 id: 'exe_connected_dead_pid',
                 parentId: 'exe_parent',
                 briefId: null,
                 nativeRef: null,
-                state: 'active',
-                endedAt: null,
-                processStatus: 'connected',
-                processAuthority: 'projects',
+                provider: '876-daemon',
+                authority: 'projects',
+                status: 'connected',
+                pid: 999_998,
+                pidStartTime: '12345',
                 startedAt: new Date(Date.now() - 120_000).toISOString(),
-                runtime: {
-                  provider: '876-daemon',
-                  authority: 'projects',
-                  accessMode: 'trusted',
-                  machineId: 'machine_test',
-                  pid: 999_998,
-                  metadata: { pidStartTime: '12345' },
-                },
-              } as unknown as AgentSession,
+                heartbeatAt: null,
+                updatedAt: null,
+              },
             ]
           },
         }) as unknown as DaemonApi,
@@ -2927,7 +2972,35 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
     })
   })
 
-  it('adopts live observed sessions with PID bindings during orphan reconciliation and flattens nested child sessions (PROJ-257)', async () => {
+  it('checks open sessions on this machine at start and then every ten minutes', async () => {
+    let clock = Date.now()
+    const calls: Array<[string, string]> = []
+    const { engine } = await createEngine({
+      now: () => clock,
+      api: () =>
+        ({
+          async openSessionsOnMachine(machineId: string, credential: string) {
+            calls.push([machineId, credential])
+            return []
+          },
+          async liveSessions() {
+            throw new Error('the orphan check must not list live sessions')
+          },
+        }) as unknown as DaemonApi,
+    })
+    const scan = () => (engine as unknown as { scan(): Promise<void> }).scan()
+    await engine.start()
+    expect(calls).toEqual([['machine_test', 'cred_test']])
+    clock += 9 * 60_000
+    await scan()
+    expect(calls).toHaveLength(1)
+    clock += 60_000
+    await scan()
+    expect(calls).toHaveLength(2)
+    engine.stop()
+  })
+
+  it('adopts live observed sessions with PID bindings during orphan reconciliation and reconciles child sessions on this machine', async () => {
     const selfStart = await processStartTime(process.pid)
     const { engine, outbox } = await createEngine({
       api: () => ({
@@ -2965,52 +3038,35 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
             children: [],
           } as unknown as AgentSession
         },
-        async liveSessions() {
+        async openSessionsOnMachine() {
+          const base = {
+            parentId: null,
+            briefId: null,
+            authority: 'observed',
+            status: 'running',
+            startedAt: '2026-11-24T01:00:00Z',
+            heartbeatAt: null,
+            updatedAt: null,
+          }
           return [
             {
+              ...base,
               id: 'exe_live_orch',
-              parentId: null,
-              briefId: null,
               nativeRef: 'claude-code:live-orch',
-              state: 'active',
-              endedAt: null,
-              startedAt: '2026-11-24T01:00:00Z',
-              processStatus: 'running',
-              processAuthority: 'observed',
-              outcome: null,
-              endReason: null,
-              runtime: {
-                provider: 'local',
-                authority: 'observed',
-                machineId: 'machine_test',
-                pid: process.pid,
-                pidStartTime: selfStart,
-              },
-              children: [
-                {
-                  id: 'exe_dead_nested_child',
-                  parentId: 'exe_live_orch',
-                  briefId: null,
-                  nativeRef: null,
-                  state: 'active',
-                  endedAt: null,
-                  startedAt: '2026-11-24T01:00:00Z',
-                  processStatus: 'running',
-                  processAuthority: 'observed',
-                  outcome: null,
-                  endReason: null,
-                  runtime: {
-                    provider: 'local',
-                    authority: 'observed',
-                    machineId: 'machine_test',
-                    pid: 999997,
-                    pidStartTime: '11111',
-                  },
-                  children: [],
-                },
-              ],
+              provider: 'local',
+              pid: process.pid,
+              pidStartTime: selfStart,
             },
-          ] as unknown as AgentSession[]
+            {
+              ...base,
+              id: 'exe_dead_nested_child',
+              parentId: 'exe_live_orch',
+              nativeRef: null,
+              provider: 'local',
+              pid: 999997,
+              pidStartTime: '11111',
+            },
+          ]
         },
         async reports() {
           return []

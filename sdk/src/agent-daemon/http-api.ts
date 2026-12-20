@@ -36,7 +36,8 @@ export type DaemonHttpApi = {
   brief(briefId: string, signal?: AbortSignal): Promise<DaemonHttpResult<Brief>>
   get<T = unknown>(
     path: string,
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    headers?: Record<string, string>
   ): Promise<DaemonHttpResult<T>>
   post<T = unknown>(
     path: string,
@@ -207,7 +208,8 @@ export function createDaemonHttpApi(options: {
         undefined,
         signal
       ),
-    get: (path, signal) => send('GET', path, undefined, signal),
+    get: (path, signal, headers) =>
+      send('GET', path, undefined, signal, headers),
     post: (path, body, signal, headers) =>
       send('POST', path, body, signal, headers),
     patch: (path, body, signal, headers) =>

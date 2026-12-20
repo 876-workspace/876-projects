@@ -44,6 +44,10 @@ export function createDeliveryRouter(): Router {
   const machineOperator = [requireInternalKey, requireModules('delivery')]
   router.post('/delivery/machines/enroll', machineOperator, machines.enroll)
   router.post('/delivery/machines/:machineId/heartbeat', machines.heartbeat)
+  router.get(
+    '/delivery/machines/:machineId/open-sessions',
+    machines.openSessions
+  )
   router.post(
     '/delivery/machines/:machineId/collection-lease',
     machines.collectionLease

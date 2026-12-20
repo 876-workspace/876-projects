@@ -43,6 +43,14 @@ export async function heartbeat(req: Request, res: Response) {
   )
 }
 
+export async function openSessions(req: Request, res: Response) {
+  const { organizationId, machineId } = machineParams.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await service.machineOpenSessions(organizationId, machineId, token(req))
+  )
+}
+
 export async function fleet(req: Request, res: Response) {
   const { organizationId } = organization.parse(req.params)
   const { machine, includeDisabled } = z
