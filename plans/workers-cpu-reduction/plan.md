@@ -12,14 +12,14 @@ The account used ~38M CPU ms from 2026-12-18 to 2026-12-20 against 30M a month. 
 | Core `GET /modules/entitlements` from the 876 provider's 60 s module grant cache | 65 | 26.1 | 21% |
 | Other daemon polling (commands, heartbeat, fleet, agent configuration) | ~1,100 | ~30 | ~25% |
 
-Both daemons also ran CLI build `8b3cb440a` (2026-12-14), without the request-volume work from PR #459. The hz-main daemon was restarted on build `bb7c8de90` on 2026-12-20; powerhouse waits for its running CRM workers to finish.
+Both daemons also ran CLI build `8b3cb440a` (2026-12-14), without the request-volume work from PR #459. Any CLI build after PR #468 fails its machine heartbeat (`Invalid facts.runtimes`) because the live Projects API was deployed two minutes before #468, so the machine shows offline. That is why powerhouse was rolled back to `8b3cb440a`. Both daemons stay on `8b3cb440a` until the single deploy of current main, then move to the current build.
 
 ## Phases
 
 | Phase | Brief | Issue | Worker |
 | --- | --- | --- | --- |
-| Phase 1 | briefs/01-daemon-orphan-check.md | PROJ-1078 | Codex Sol medium |
-| Phase 2 | briefs/02-module-grant-cache.md | PROJ-1079 | Codex Sol medium |
+| Phase 1 | briefs/01-daemon-orphan-check.md | PROJ-1078 | claude3 Sonnet medium (Codex at limit) |
+| Phase 2 | briefs/02-module-grant-cache.md | PROJ-1079 | Codex DeepSeek flash |
 
 The phases touch different repositories and run in parallel.
 

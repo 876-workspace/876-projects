@@ -2,8 +2,9 @@
 
 | Phase | Status | Worker | Notes |
 | --- | --- | --- | --- |
-| hz-main daemon restart | done | orchestrator | build bb7c8de90, 2026-12-20 15:05 UTC |
-| Phase 1 | planned | Sol medium | PROJ-1078, powerhouse worktree /root/wt/workers-cpu-projects |
-| Phase 2 | planned | Sol medium | PROJ-1079, powerhouse worktree /root/wt/workers-cpu-876 |
-| powerhouse daemon on current build | planned | orchestrator | after CRM workers finish; was rolled back to 8b3cb440a by another orchestrator |
-| Deploy + measure | planned | orchestrator | Projects API, then 876 Workers; compare idle CPU/h |
+| hz-main daemon restart | rolled back | orchestrator | bb7c8de90 heartbeat rejected (facts.runtimes); back on 8b3cb440a until deploy |
+| Phase 1 | running | claude3 Sonnet medium agex_01a2940a814f | PROJ-1078; claude2 attempt never started |
+| Phase 2 | running | DeepSeek flash agex_01a294091eb7 | PROJ-1079, 876 worktree /root/wt/workers-cpu-876 |
+| Deploy | planned | orchestrator | Projects API from main, then 876 Workers with the provider |
+| Daemons on current build | planned | orchestrator | both machines, after the API deploy |
+| Measure | planned | orchestrator | idle CPU/h vs 190 s baseline |
