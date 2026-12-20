@@ -92,7 +92,6 @@ import {
 import {
   commandRun,
   type DelegateParentSource,
-  startCallingSession,
 } from './daemon/run-command.js'
 import { describeApiError } from './api-error.js'
 import { claimContext, claimRefusalLine } from './claim-context.js'
@@ -1151,6 +1150,62 @@ export async function commandDelegate(
   return code
 }
 
+/** A worker Execution a launch recorded but has not started yet. */
+export interface UnlaunchedWorker {
+  executionId: string
+  end: (id: string, summary: string) => Promise<unknown>
+}
+
+/** Ends a recorded worker whose launch was refused or failed. */
+export async function endUnlaunched(
+  worker: UnlaunchedWorker | undefined,
+  reason: string
+): Promise<void> {
+  if (!worker) return
+  try {
+    await worker.end(worker.executionId, reason.slice(0, 500))
+  } catch {
+    // The launch failure is what the caller reports; a failed end is not.
+  }
+}
+
+/**
+ * The caller's open session from its harness's own session binding (the hook
+ * state for this conversation), for conversations whose hook could not export
+ * PROJECTS_EXECUTION_ID or PROJECTS_PARENT_SESSION.
+ */
+export async function openNativeSessionOf(
+  homeDir: string,
+  api: {
+    organizationId: string
+    projects: {
+      agentSessions: {
+        retrieve: (
+          org: string,
+          id: string,
+          options?: { signal?: AbortSignal }
+        ) => Promise<{
+          data: { id: string; state: string } | null
+          error: unknown
+        }>
+      }
+    }
+  },
+  env: Record<string, string | undefined> = process.env
+): Promise<string | null> {
+  const nativeId = nativeSessionIdFromEnv(env)
+  const binding = nativeId ? await readState(homeDir, nativeId) : null
+  if (
+    !binding?.sessionId ||
+    (binding.organizationId && binding.organizationId !== api.organizationId)
+  )
+    return null
+  const session = await api.projects.agentSessions
+    .retrieve(api.organizationId, binding.sessionId, projectsRequestDeadline())
+    .catch(() => null)
+  return session?.data && session.data.state !== 'ended' ? session.data.id : null
+}
+
 async function commandRecipe(
   env: HostEnvironment,
   out: CliOutput,
@@ -1176,6 +1231,7 @@ async function commandRecipe(
   )
   if (!parsed.ok) return failDelegate(out, true, parsed.error, parsed.code)
   const options = parsed.value
+  let unlaunched: UnlaunchedWorker | undefined
   if (options.help) {
     out.log(
       'Usage: eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--runtime rex|t3]'
@@ -1228,7 +1284,9 @@ async function commandRecipe(
       : undefined
     const model = resolved?.id ?? requestedModel
     const parentExecutionId =
-      options.parent ?? (await resolveCallingExecutionId(env.homeDir))
+      options.parent ??
+      (await resolveCallingExecutionId(env.homeDir)) ??
+      (await openNativeSessionOf(env.homeDir, api))
     if (!parentExecutionId)
       throw new DelegationRejectedError(
         'invalid-credentials',
@@ -1274,6 +1332,18 @@ async function commandRecipe(
       throw /forbidden|unauthori[sz]ed|permission/i.test(created.error.code ?? '')
         ? new DelegationRejectedError('unauthorized', created.error.message)
         : new Error(created.error.message)
+    // From here a refused or failed launch ends the worker it recorded, so
+    // nothing is left idle in the live view.
+    if (launch)
+      unlaunched = {
+        executionId: created.data.executionId,
+        end: (id, summary) =>
+          api.projects.agentSessions.end(api.organizationId, id, {
+            outcome: 'cancelled',
+            summary,
+            endReason: 'canceled',
+          }),
+      }
     const recipe = await buildLaunchRecipe({
       api,
       executionId: created.data.executionId,
@@ -1293,6 +1363,7 @@ async function commandRecipe(
     const { unlink } = await import('node:fs/promises')
     const refuse = async (message: string) => {
       await unlink(recipe.envFile).catch(() => undefined)
+      await endUnlaunched(unlaunched, message)
       return failRecipe(out, 'runtime-not-launchable', message)
     }
     switch (recipe.runtime) {
@@ -1309,6 +1380,7 @@ async function commandRecipe(
           envFile: recipe.envFile,
           after: recipe.after,
         })
+        unlaunched = undefined
         out.log(
           JSON.stringify(
             {
@@ -1333,6 +1405,10 @@ async function commandRecipe(
       }
     }
   } catch (error) {
+    await endUnlaunched(
+      unlaunched,
+      `Launch failed before the worker started: ${error instanceof Error ? error.message : String(error)}`
+    )
     const { RexLaunchError } = await import('./runtimes/rex-runner.js')
     const { LaunchRecipeError } = await import('./daemon/launch-recipe.js')
     if (error instanceof RexLaunchError)
@@ -1552,26 +1628,6 @@ async function commandDelegateInner(
       }
     }
   }
-  if (!parentExecutionId && !dryRun) {
-    const started = await withPhaseDeadline('starting a calling session', () =>
-      startCallingSession(api, { brief, issue, cwd, title: task ?? 'Orchestrator' })
-    )
-    if ('outage' in started) return offline(started.outage, localTarget)
-    if (!started.executionId) {
-      return failDelegate(
-        out,
-        json,
-        'No calling session could be started: pass --issue <key> or --brief <id>, or --parent <executionId>.',
-        2
-      )
-    }
-    parentExecutionId = started.executionId
-    parentSource = 'started'
-  }
-  if (parentSource === 'started')
-    launchNotes.push(
-      `No calling session; started ${parentExecutionId} for this launch.`
-    )
   let authority: Awaited<ReturnType<typeof resolveLaunchCapabilities>> = {}
   if (parentExecutionId) {
     const claimedParent = parentExecutionId
