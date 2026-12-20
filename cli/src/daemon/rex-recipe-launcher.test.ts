@@ -4,7 +4,11 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { runInRex } from '../runtimes/rex-runner.js'
-import { launchRexRecipe, RexUnavailableError } from './rex-recipe-launcher.js'
+import {
+  launchRexRecipe,
+  RexUnavailableError,
+  startRexRecipe,
+} from './rex-recipe-launcher.js'
 
 const runInRexMock = vi.hoisted(() => vi.fn())
 const machineIdMock = vi.hoisted(() => vi.fn(async () => 'machine_fixture'))
@@ -96,8 +100,63 @@ describe('launchRexRecipe', () => {
       command: ['codex', 'exec'],
       envFile,
     })
-    await expect(launch).rejects.toThrow(RexUnavailableError)
-    await expect(launch).rejects.toThrow('--runtime none')
+    const error = await launch.catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(RexUnavailableError)
+    expect(error).toMatchObject({
+      reason: 'Rex is unavailable: Rex server is not running',
+      message:
+        'Rex is unavailable: Rex server is not running Retry with --runtime none to run the worker without Rex.',
+    })
+    expect((error as RexUnavailableError).reason).not.toContain('--runtime none')
+    await expect(readFile(envFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('propagates runtime binding failures as normal errors after Rex starts', async () => {
+    home = await mkdtemp(join(tmpdir(), 'rex-recipe-'))
+    const envFile = join(home, 'env.json')
+    await writeFile(envFile, JSON.stringify({ PROJECTS_BRIEF_ID: 'brief_fixture' }))
+    const runtimeUpdate = vi.fn(async () => {
+      throw new Error('runtime update failed')
+    })
+    runInRexMock.mockResolvedValue({ blockRef: 'block:rex_1', pid: 4321 })
+
+    const launch = launchRexRecipe({
+      projects: { delivery: { delegation: { runtimeUpdate } } } as never,
+      organizationId: 'org_fixture',
+      homeDir: home,
+      executionId: 'agex_fixture',
+      label: 'label_fixture',
+      cwd: home,
+      command: ['codex', 'exec'],
+      envFile,
+    })
+
+    const error = await launch.catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(RexUnavailableError)
+    expect(error).toMatchObject({ message: 'runtime update failed' })
+    expect(runInRex).toHaveBeenCalledOnce()
+    await expect(readFile(envFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
+  })
+
+  it('reports invalid env JSON as a normal error and removes the file', async () => {
+    home = await mkdtemp(join(tmpdir(), 'rex-recipe-'))
+    const envFile = join(home, 'env.json')
+    await writeFile(envFile, '{not valid json')
+
+    const start = startRexRecipe({
+      homeDir: home,
+      executionId: 'agex_fixture',
+      label: 'label_fixture',
+      cwd: home,
+      command: ['codex', 'exec'],
+      envFile,
+    })
+
+    const error = await start.catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(Error)
+    expect(error).not.toBeInstanceOf(RexUnavailableError)
+    expect(runInRex).not.toHaveBeenCalled()
     await expect(readFile(envFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
   })
 })

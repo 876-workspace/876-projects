@@ -107,9 +107,15 @@ export { buildFleetContext, readFleetContext, formatFleetContext, type FleetCont
 export { buildLaunchRecipe, LaunchRecipeError } from './daemon/launch-recipe.js'
 export {
   launchRexRecipe,
+  recordRexBinding,
   RexUnavailableError,
+  startRexRecipe,
 } from './daemon/rex-recipe-launcher.js'
 export type {
   LaunchRexRecipeInput,
   LaunchRexRecipeResult,
+  RecordRexBindingInput,
+  RecordRexBindingResult,
+  StartRexRecipeInput,
+  StartRexRecipeResult,
 } from './daemon/rex-recipe-launcher.js'

@@ -109,8 +109,9 @@ import { startT3Delegation } from './runtimes/t3.js'
 import { RexClient } from '../runtimes/rex-client.js'
 import { runInRex } from '../runtimes/rex-runner.js'
 import {
-  launchRexRecipe,
+  recordRexBinding,
   RexUnavailableError,
+  startRexRecipe,
 } from './rex-recipe-launcher.js'
 import { scopedWorkerCommand } from './processes.js'
 import { formatEndNotice } from './notices.js'
@@ -1150,7 +1151,7 @@ export async function startDelegation(
 
   if (route.runtime === 'rex') {
     const client = new RexClient()
-    let started: Awaited<ReturnType<typeof launchRexRecipe>>
+    let started: Awaited<ReturnType<typeof startRexRecipe>>
     try {
       // The Rex forwarder may already have closed a finished dependency block.
       const pending: string[] = []
@@ -1168,7 +1169,7 @@ export async function startDelegation(
       const workerCommand = forwardCodexMcpEnv(command, Object.keys(injection))
       const worker = memoryMaxMb ? scopedWorkerCommand(workerCommand, executionId, undefined, { memoryMaxMb }) : workerCommand
       if (options.recordRexLaunch) {
-        const launched = await runInRex(
+        started = await runInRex(
           {
             executionId,
             label: executionId,
@@ -1179,11 +1180,8 @@ export async function startDelegation(
           },
           client
         )
-        started = { ...launched, machineId: null }
       } else {
-        started = await launchRexRecipe({
-          projects,
-          organizationId,
+        started = await startRexRecipe({
           homeDir: options.homeDir,
           client,
           executionId,
@@ -1201,10 +1199,7 @@ export async function startDelegation(
         executionId,
         route: routeName,
         error: error instanceof RexUnavailableError
-          ? error.message.replace(
-              ' Retry with --runtime none to run the worker without Rex.',
-              ''
-            )
+          ? error.reason
           : error instanceof Error
             ? error.message
             : String(error),
@@ -1213,6 +1208,14 @@ export async function startDelegation(
     if (options.recordRexLaunch) {
       await options.recordRexLaunch(started.blockRef, executionId, started.pid)
     } else {
+      await recordRexBinding({
+        projects,
+        organizationId,
+        homeDir: options.homeDir,
+        executionId,
+        blockRef: started.blockRef,
+        pid: started.pid,
+      })
       activeDelegations(engine).delete(executionId)
       await stopRefresh()
     }

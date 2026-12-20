@@ -200,14 +200,14 @@ function fakeApi(
             }),
         },
         delegation: {
-          runtimeUpdate: async (
+          runtimeUpdate: vi.fn(async (
             _org: string,
             id: string,
             body: Record<string, unknown>
           ) => {
             runtimeUpdates.push({ id, body })
             return ok({ updated: true })
-          },
+          }),
         },
         fleet: {
           retrieve: async () =>
@@ -1614,6 +1614,76 @@ if (process.env.TEST_QUOTA === '1') {
       } finally {
         await settleRexDelegation(engine, 'exec_initial')
       }
+    })
+
+    it('does not mark a started Rex delegation crashed when recording the binding fails', async () => {
+      await writeInstalls(home, {
+        profiles: {
+          codex_rex: { harness: 'codex', runtime: 'rex' },
+        },
+      })
+      const fake = fakeApi([{
+        ...initial,
+        rawModelIdentifier: 'gpt-5.1',
+        requestedAccount: 'codex_rex',
+      }])
+      const launch = vi.fn()
+      const engine = { launch } as unknown as Engine
+      vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+      vi.mocked(fake.api.projects.delivery.delegation.runtimeUpdate).mockRejectedValueOnce(
+        new Error('runtime update failed')
+      )
+      try {
+        const start = startDelegation({
+          api: fake.api, engine, homeDir: home, env,
+          usage: hermeticUsage(fake), probes: PROBES,
+          executionId: 'exec_initial', cwd: work,
+        })
+
+        await expect(start).rejects.toThrow('runtime update failed')
+        expect(runInRex).toHaveBeenCalledOnce()
+        expect(fake.runtimeUpdates).toEqual([])
+        expect(fake.runtimeUpdates).not.toContainEqual({
+          id: 'exec_initial',
+          body: expect.objectContaining({ endReason: 'crashed' }),
+        })
+      } finally {
+        await settleRexDelegation(engine, 'exec_initial')
+      }
+    })
+
+    it('reports the Rex fallback once when Rex is unavailable', async () => {
+      await writeInstalls(home, {
+        profiles: {
+          codex_rex: { harness: 'codex', runtime: 'rex' },
+        },
+      })
+      const fake = fakeApi([{
+        ...initial,
+        rawModelIdentifier: 'gpt-5.1',
+        requestedAccount: 'codex_rex',
+      }])
+      const launch = vi.fn()
+      const engine = { launch } as unknown as Engine
+      vi.mocked(runInRex).mockRejectedValue(new Error('Rex server is not running'))
+
+      const result = await startDelegation({
+        api: fake.api, engine, homeDir: home, env,
+        usage: hermeticUsage(fake), probes: PROBES,
+        executionId: 'exec_initial', cwd: work,
+      })
+
+      expect(result).toMatchObject({
+        ok: false,
+        error: 'Rex is unavailable: Rex server is not running',
+      })
+      expect(result).not.toMatchObject({
+        error: expect.stringContaining('--runtime none'),
+      })
+      expect(fake.runtimeUpdates).toContainEqual({
+        id: 'exec_initial',
+        body: expect.objectContaining({ endReason: 'crashed' }),
+      })
     })
 
     it('uses the initiating person’s standard worker policy before a managed launch', async () => {
