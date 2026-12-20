@@ -45,6 +45,7 @@ import type { DetectedPlan } from './plan-label.js'
 import { readMachineCredential } from './machine-monitor.js'
 import { accountInstance } from './observer.js'
 import type { InstallRoute } from './launch-target.js'
+import { runningAsRoot } from './root-sandbox.js'
 
 const SECRET_VALUE_PATTERNS = [
   /\b(?:sk|pk|rk)[-_](?:live|test|ant|proj)?[-_]?[A-Za-z0-9_-]{16,}\b/i,
@@ -1008,6 +1009,49 @@ export async function dedupeLocalAccounts(options: {
 }
 
 /**
+ * Claude refuses trusted launches as root, so a new Claude install on a root
+ * machine takes the root sandbox setting its sibling Claude installs have.
+ */
+export function siblingRootSandbox(
+  config: AccountsConfig,
+  harness: string,
+  isRoot: boolean = runningAsRoot()
+): boolean {
+  return (
+    isRoot &&
+    harness === 'claude' &&
+    Object.values(config.instances).some(
+      (instance) => instance.harness === 'claude' && instance.rootSandbox === true
+    )
+  )
+}
+
+/** Whether a launch target's account names an install in this config. */
+function hasInstallFor(config: AccountsConfig, account: string): boolean {
+  return Object.values(config.instances).some(
+    (instance) => instance.id === account || instance.accountKey === account
+  )
+}
+
+/**
+ * The accounts a launch resolves against. When the target names an account
+ * with no install, detected signed-in installs are added and mapped first, so
+ * a profile that references a new config directory works on first use.
+ */
+export async function readAccountsForLaunch(
+  host: HostEnvironment,
+  account?: string | null,
+  options: { isRoot?: boolean } = {}
+): Promise<AccountsConfig> {
+  const config = await readAccountsConfig(host.homeDir)
+  if (!account || hasInstallFor(config, account)) return config
+  const applied = await applyDetectedAccounts(host, {
+    ...(options.isRoot !== undefined ? { isRoot: options.isRoot } : {}),
+  }).catch(() => null)
+  return applied?.config ?? config
+}
+
+/**
  * Merges detected signed-in config folders into `~/.876/accounts.json`, keying
  * each missing instance to an existing account with the same `accountRef` when
  * present and collapsing duplicate local labels that resolve to one account.
@@ -1019,6 +1063,7 @@ export async function applyDetectedAccounts(
     salt?: string | null
     machineId?: string | null
     log?: (message: string) => void
+    isRoot?: boolean
   } = {}
 ): Promise<{
   config: AccountsConfig
@@ -1153,6 +1198,9 @@ export async function applyDetectedAccounts(
       accountKey: targetAccountKey,
       configDir: loc,
       confidence: item.confidence,
+      ...(siblingRootSandbox(config, item.harness, options.isRoot)
+        ? { rootSandbox: true }
+        : {}),
     })
     config.instances[instanceId] = newInstance
     existingInstanceByDir.set(dirKey, newInstance)
@@ -1199,7 +1247,8 @@ export async function applyDetectedAccounts(
  */
 export async function attachDetectedInstances(
   host: HostEnvironment,
-  config?: AccountsConfig
+  config?: AccountsConfig,
+  isRoot: boolean = runningAsRoot()
 ): Promise<AccountsConfig> {
   const current = config ?? (await readAccountsConfig(host.homeDir))
   const missing = Object.values(current.accounts).filter(
@@ -1224,6 +1273,9 @@ export async function attachDetectedInstances(
       accountKey: account.accountKey,
       configDir: expandConfigLocation(proposal.configLocation, host.homeDir),
       confidence: proposal.confidence,
+      ...(siblingRootSandbox(current, proposal.harness, isRoot)
+        ? { rootSandbox: true }
+        : {}),
     })
     changed = true
   }

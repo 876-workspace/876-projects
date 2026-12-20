@@ -16,6 +16,7 @@ import {
   assertSafeEnvMap,
   assertSafeEnvVarName,
   attachDetectedInstances,
+  siblingRootSandbox,
   defaultProviderForHarness,
   detectAccounts,
   mapLocalInstance,
@@ -46,6 +47,8 @@ export interface AccountsOutput {
 }
 
 export interface AccountsCommandDeps {
+  /** Whether the process runs as root; defaults to the real user id. */
+  isRoot?: boolean
   keepAlive?: AccountKeepAliveDeps
   now?: () => number
   usage?: UsageStepDeps
@@ -368,7 +371,7 @@ export async function commandAccounts(
         const accountKey = flagValue(rest, '--account')
         if (!instanceId || !harness || !accountKey) {
           out.log(
-            'Usage: eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <path>] [--env <VAR_NAME|KEY=VALUE>] [--api-key-env <VAR_NAME>] [--t3-instance <id>] [--provider <providerKey>] [--label <label>] [--kind <subscription|api|install>] [--provider-account-id <id>] [--link-id <uuid> --confirm-same-login] [--json]'
+            'Usage: eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <path>] [--env <VAR_NAME|KEY=VALUE>] [--api-key-env <VAR_NAME>] [--t3-instance <id>] [--provider <providerKey>] [--label <label>] [--kind <subscription|api|install>] [--provider-account-id <id>] [--link-id <uuid> --confirm-same-login] [--root-sandbox|--no-root-sandbox] [--json]'
           )
           return 2
         }
@@ -488,6 +491,13 @@ export async function commandAccounts(
             : (metadata?.confidence ??
               (account.kind === 'install' ? 'high' : 'low'))
 
+        // Claude refuses trusted launches as root unless the install sets
+        // rootSandbox; a new Claude install follows its siblings by default.
+        const rootSandbox = rest.includes('--no-root-sandbox')
+          ? false
+          : rest.includes('--root-sandbox') ||
+            (config.instances[instanceId]?.rootSandbox ??
+              siblingRootSandbox(config, harness, deps.isRoot))
         const instanceEntry = {
           id: instanceId,
           harness,
@@ -496,6 +506,7 @@ export async function commandAccounts(
           ...(Object.keys(envMap).length > 0 ? { env: envMap } : {}),
           ...(apiKeyEnv ? { apiKeyEnv } : {}),
           ...(t3InstanceId ? { t3InstanceId } : {}),
+          ...(rootSandbox ? { rootSandbox: true } : {}),
           confidence,
         }
         await mapLocalInstance(
@@ -745,6 +756,7 @@ export async function commandAccounts(
             salt,
             machineId: machineIdOpt,
             log: json ? undefined : (line) => out.log(line),
+            ...(deps.isRoot !== undefined ? { isRoot: deps.isRoot } : {}),
           })
 
           if (salt && machineIdOpt) {

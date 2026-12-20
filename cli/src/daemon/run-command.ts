@@ -60,7 +60,7 @@ import {
   checkLocalInstallBeforeLaunch,
   checkInstallMcpTools,
 } from './preflight.js'
-import { readAccountsConfig } from './accounts.js'
+import { readAccountsConfig, readAccountsForLaunch } from './accounts.js'
 import {
   LaunchTargetError,
   mapResolvedLaunch,
@@ -465,7 +465,7 @@ async function resolveAttachTarget(
           harness: args.harness,
           account: args.account,
         },
-        accounts: await readAccountsConfig(env.homeDir),
+        accounts: await readAccountsForLaunch(env, args.account),
       })
     )
     if (resolved.route.runtime === 't3')
