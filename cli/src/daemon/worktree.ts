@@ -258,6 +258,48 @@ async function verifyPlanFolder(
 }
 
 /**
+ * Frees a requested branch that an earlier worker left without any work: no
+ * commits beyond the new launch's start, and, if it is checked out, only in a
+ * clean worktree this daemon created. Anything else keeps the branch, and git
+ * then refuses the launch as before.
+ */
+export async function releaseEmptyBranch(
+  repoRoot: string,
+  branch: string,
+  start: string,
+  options: Pick<IsolatedWorktreeOptions, 'daemonDir' | 'env'>
+): Promise<boolean> {
+  const tip = await execGit(
+    ['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`],
+    repoRoot,
+    options.env
+  ).catch(() => null)
+  if (!tip) return false
+  const ahead = await execGit(['rev-list', '--count', `${start}..${tip}`], repoRoot, options.env).catch(
+    () => null
+  )
+  if (ahead !== '0') return false
+  const owned = new OwnedWorktrees(join(options.daemonDir, 'owned-worktrees.json'))
+  const ownedEntries = await owned.load()
+  const listing = await execGit(['worktree', 'list', '--porcelain'], repoRoot, options.env)
+  const holders = listing
+    .split('\n\n')
+    .filter((block) => block.split('\n').includes(`branch refs/heads/${branch}`))
+    .map((block) => block.split('\n')[0]!.replace(/^worktree /, ''))
+  for (const holder of holders) {
+    if (!ownedEntries.some((entry) => entry.path === holder)) return false
+    const status = await execGit(['status', '--porcelain'], holder, options.env).catch(() => null)
+    if (status !== '') return false
+  }
+  for (const holder of holders) {
+    await execGit(['worktree', 'remove', '--', holder], repoRoot, options.env)
+    await owned.set((await owned.load()).filter((entry) => entry.path !== holder))
+  }
+  await execGit(['branch', '-D', branch], repoRoot, options.env)
+  return true
+}
+
+/**
  * Creates an isolated git worktree for a worker, registers it as daemon-owned
  * for later cleanup, and installs workspace dependencies so the worker starts
  * with a ready checkout. Rolls back the worktree if dependency setup fails.
@@ -314,6 +356,8 @@ export async function prepareIsolatedWorktree(
     branch = requestedBranch ?? `eight76/${safeExec}${suffix}`
   }
 
+  if (requestedBranch !== undefined)
+    await releaseEmptyBranch(repoRoot, requestedBranch, start, options)
   await execGit(
     ['worktree', 'add', '-b', branch, '--', worktreePath, start],
     repoRoot,
@@ -325,7 +369,10 @@ export async function prepareIsolatedWorktree(
   try {
     const currentOwned = await owned.load()
     if (!currentOwned.some((entry) => entry.path === worktreePath)) {
-      await owned.set([...currentOwned, { path: worktreePath, repo: repoRoot, branch }])
+      await owned.set([
+        ...currentOwned,
+        { path: worktreePath, repo: repoRoot, branch, start },
+      ])
     }
     // Take the plan from the invoking checkout's committed HEAD, not its local edits.
     // The index and branch base stay untouched so the plan delta is visible to the worker.
