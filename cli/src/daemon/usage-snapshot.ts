@@ -23,7 +23,7 @@ import { accountInstance } from './observer.js'
 import type { InstallRoute } from './launch-target.js'
 import type { DetectedPlan } from './plan-label.js'
 import { isLiveReading, mergeRows, rowKey, type LedgerRow } from './usage-ledger.js'
-import { readHarnessUsage, type UsageRead } from './usage-collector.js'
+import { readHarnessUsage, usageErrorMessage, type UsageRead } from './usage-collector.js'
 import { discoveredInstalls, signInFiles, signInStamp } from './usage-installs.js'
 import type { UsageReaderDeps } from './usage-preflight.js'
 
@@ -278,7 +278,10 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
               apiKeyEnv: resolved.instance?.apiKeyEnv,
               usageSource: resolved.instance?.usageSource,
               t3InstanceId: route.runtime === 't3' ? resolved.instance?.t3InstanceId : undefined,
-            }, { ...deps, now: startedAt, timeoutMs, signal }).catch(() => ({ status: 'failed' as const }))
+            }, { ...deps, now: startedAt, timeoutMs, signal }).catch((error: unknown) => ({
+              status: 'failed' as const,
+              message: usageErrorMessage(error instanceof Error ? error.message : String(error)) ?? 'The reader failed',
+            }))
         if (!options.signal?.aborted) {
           status = result.status
           state = readerState(state, result, startedAt)

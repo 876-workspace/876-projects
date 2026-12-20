@@ -35,6 +35,7 @@ export type RunResult = {
   stdout: string
   stderr: string
   timedOut: boolean
+  spawnError?: string
 }
 export type RunCommand = (
   command: string[],
@@ -69,18 +70,23 @@ async function runStatusCommand(
         const deadline = AbortSignal.timeout(timeoutMs)
         const stop = signal ? AbortSignal.any([signal, deadline]) : deadline
         let exitCode = null
+        let spawnError: string | undefined
         if (!stop.aborted) {
           exitCode = await new Promise<number | null>((resolve) => {
             const child = spawn(command[0]!, command.slice(1), {
               env, signal: stop, killSignal: 'SIGKILL', cwd,
               stdio: ['ignore', stdout.fd, stderr.fd],
             })
-            child.on('error', () => {}) // close follows an abort or failed spawn
+            child.on('error', (error) => {
+              // close follows an abort or failed spawn. Preserve unexpected errors.
+              if (!stop.aborted) spawnError = error.message
+            })
             child.on('close', resolve)
           })
         }
         return {
           exitCode, timedOut: stop.aborted,
+          ...(spawnError ? { spawnError } : {}),
           stdout: await readTail(stdout, 200_000),
           stderr: await readTail(stderr, 20_000),
         }
@@ -276,6 +282,7 @@ export async function readHarnessUsage(
   }
   const timeoutMs = deps.timeoutMs ?? 30_000
   const failure = (result: RunResult): UsageRead => {
+    if (result.spawnError) return failed(usageErrorMessage(result.spawnError))
     const parsed = parseHarnessEnd({
       exitCode: result.exitCode,
       signal: null,
@@ -420,7 +427,7 @@ export async function readHarnessUsage(
   }
   if (subject.harness === 'claude') {
     const result = await deps.run(
-      [binaryOf('claude'), '-p', '/usage'],
+      [binaryOf('claude'), '-p', '/usage', '--output-format', 'json'],
       { env: subject.env, timeoutMs, signal: deps.signal }
     )
     if (result.timedOut) return timedOut(result)

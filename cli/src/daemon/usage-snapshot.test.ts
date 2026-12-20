@@ -193,6 +193,15 @@ describe('usage snapshots', () => {
     expect(text).toContain('next retry 1970-01-01T00:23:20.000Z')
   })
 
+  it('retains a rejected reader error and its timestamp through backoff', async () => {
+    reader.mockRejectedValueOnce(new Error('spawn claude ENOENT'))
+    const { snapshot } = await at(1100)
+    expect(snapshot.accounts[0]?.lastError).toEqual({ reason: 'reader-failed', at: 1100, message: 'spawn claude ENOENT' })
+    const paused = await at(1200)
+    expect(reader).toHaveBeenCalledOnce()
+    expect(formatUsageSnapshot(paused.snapshot)).toContain('last error reader-failed: spawn claude ENOENT (1970-01-01T00:18:20.000Z)')
+  })
+
   it('shows a signed-out account as unknown with an auth-required reason', async () => {
     await deps.ledger.record([{ ...row, state: 'available', usedPercent: 20, resetsAt: 90_000, observedAt: 1000 }])
     reader.mockResolvedValue({ status: 'auth-required' })

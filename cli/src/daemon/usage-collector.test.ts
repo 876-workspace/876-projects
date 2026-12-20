@@ -30,8 +30,30 @@ describe('turn-free usage readers', () => {
       expect.objectContaining({ windowKind: 'weekly', usedPercent: 100, state: 'exhausted' }),
     ] })
     expect(deps.run).toHaveBeenCalledExactlyOnceWith(
-      ['claude', '-p', '/usage'], { env: claude.env, timeoutMs: 30_000, signal: undefined }
+      ['claude', '-p', '/usage', '--output-format', 'json'], { env: claude.env, timeoutMs: 30_000, signal: undefined }
     )
+  })
+
+  it('reads the exhausted Claude session and available weekly window from JSON', async () => {
+    const now = Date.parse('2026-12-20T03:00:00Z') / 1000
+    vi.mocked(deps.run).mockResolvedValue({
+      ...output(JSON.stringify({ result: 'Current session: 100% used · resets Dec 20, 5:30am (UTC)\nCurrent week (all models): 32% used · resets Dec 23, 3pm (UTC)' })),
+      stderr: 'Warning: this sign-in ends in 5 days. Run claude auth login before then.',
+    })
+    expect(await readHarnessUsage({ ...subject, harness: 'claude' }, { ...deps, now })).toEqual({ status: 'read', rows: [
+      expect.objectContaining({ windowKind: 'five_hour', usedPercent: 100, state: 'exhausted', resetsAt: Date.parse('2026-12-20T05:30:00Z') / 1000 }),
+      expect.objectContaining({ windowKind: 'weekly', usedPercent: 32, state: 'available', resetsAt: Date.parse('2026-12-23T15:00:00Z') / 1000 }),
+    ] })
+    expect(deps.run).toHaveBeenCalledOnce()
+  })
+
+  it('preserves the cause of a status command spawn failure', async () => {
+    const run = spawnRunner(deps.host)
+    const result = await readHarnessUsage({ ...subject, harness: 'claude' }, {
+      ...deps,
+      run: (command, options) => run([join(home, 'missing-claude'), ...command.slice(1)], options),
+    })
+    expect(result).toEqual({ status: 'failed', message: expect.stringContaining('ENOENT') })
   })
 
   it('records a rate limit on the read itself, with the retry time the provider gave', async () => {

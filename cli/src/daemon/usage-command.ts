@@ -84,6 +84,7 @@ export async function commandUsage(
           state: window.quota, usedPercent: window.quota === 'unknown' ? null : window.usedPercent,
           ageSeconds: window.ageSeconds, resetsAt: window.resetsAt,
           collectorHealth: account.collectorHealth, error: window.reason ?? account.lastError?.message ?? account.lastError?.reason ?? (window.freshness !== 'fresh' ? 'stale reading' : null),
+          errorAt: window.reason ? window.unreadableAt ?? window.observedAt : account.lastError?.at ?? null,
         })),
         failures: account.quotaRefusals,
       })),

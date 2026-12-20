@@ -202,7 +202,7 @@ describe('usage commands', () => {
         expect.objectContaining({ timeoutMs: 15000, env: { HOME: '/agy2' } }),
       ],
       [
-        ['claude', '-p', '/usage'],
+        ['claude', '-p', '/usage', '--output-format', 'json'],
         expect.objectContaining({
           timeoutMs: 15000,
           env: { CLAUDE_CONFIG_DIR: '/claude2', HOME: deps.host.homeDir },

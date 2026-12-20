@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { FleetStatus } from '@876/projects'
-import { buildFleetContext } from './fleet-context.js'
+import { buildFleetContext, formatFleetContext } from './fleet-context.js'
 
 const now = 100_000
 const fleet: FleetStatus = {
@@ -58,6 +58,7 @@ describe('fleet context', () => {
       error: 'reader-failed',
       windows: [{ state: 'unknown', usedPercent: null }],
     })
+    expect(formatFleetContext(buildFleetContext(fleet, now))).toContain('reader-failed (1970-01-02T03:45:50.000Z)')
   })
   it('labels readings older than five minutes stale for orchestration advice', () => {
     const account = fleet.accounts[0]!
