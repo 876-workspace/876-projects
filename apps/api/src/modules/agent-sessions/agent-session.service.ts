@@ -14,6 +14,7 @@ import {
   unfinishedChildren,
 } from '@876/projects/contracts'
 import { formatEndReason } from '@876/projects/agent-end-reason'
+import { parseNativeRef } from '@876/projects/agent-lineage'
 import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import {
@@ -1429,13 +1430,30 @@ async function moveInProcessSubagents(
   return childIds
 }
 
+/**
+ * A session that names its harness ref but no harness takes the harness from
+ * the ref, so no hook-started or calling session is stored without one.
+ */
+export function withHarnessFromNativeRef(
+  input: StartAgentSessionInput
+): StartAgentSessionInput {
+  if (input.identity?.harness || !input.nativeRef) return input
+  const harness = parseNativeRef(input.nativeRef)?.harness
+  if (!harness) return input
+  return {
+    ...input,
+    identity: { ...input.identity, harness, source: 'observed' },
+  }
+}
+
 export async function start(
   organizationId: string,
-  input: StartAgentSessionInput,
+  requested: StartAgentSessionInput,
   actorUserId?: string | null,
   canWriteExistingProject?: (projectId: string) => Promise<boolean>,
   createdByUserId = actorUserId
 ): Promise<ServiceResult<AgentSessionStartResult>> {
+  const input = withHarnessFromNativeRef(requested)
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error)
     return {

@@ -6,6 +6,7 @@ import {
 } from '@876/agent-runtime'
 import { docsRequirementLine } from './docs-requirement-line.js'
 import {
+  harnessFromEnv,
   findHarnessPid,
   formatNativeRef,
   hasT3Ancestor,
@@ -41,7 +42,6 @@ import {
 import {
   discoverClientIdentity,
   findHarnessAncestor,
-  harnessFromEnv,
   harnessKey,
 } from './client-identity.js'
 import {

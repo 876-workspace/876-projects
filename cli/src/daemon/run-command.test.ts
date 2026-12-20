@@ -13,6 +13,7 @@ import {
   parseRunArgs,
   type RunDeps,
   type TmuxLaunchInput,
+  callingIdentity,
 } from './run-command.js'
 
 const cwd = '/work'
@@ -1368,5 +1369,30 @@ describe('interactive command and tmux arg builders', () => {
       'sonnet',
       'hello world',
     ])
+  })
+})
+
+describe('callingIdentity', () => {
+  it('takes the harness from the caller ref', () => {
+    expect(callingIdentity('codex:thread', {})).toEqual({
+      role: 'orchestrator',
+      source: 'observed',
+      harness: 'codex',
+    })
+  })
+
+  it('falls back to the harness the command runs under', () => {
+    expect(callingIdentity(undefined, { CLAUDECODE: '1' })).toEqual({
+      role: 'orchestrator',
+      source: 'observed',
+      harness: 'claude-code',
+    })
+  })
+
+  it('reports no harness only when nothing names one', () => {
+    expect(callingIdentity(undefined, {})).toEqual({
+      role: 'orchestrator',
+      source: 'reported',
+    })
   })
 })
