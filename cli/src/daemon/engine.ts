@@ -48,6 +48,7 @@ import {
   availableMemoryMb,
   DEFAULT_MIN_MEMORY_MB,
   capacityWarnings,
+  lowMemoryWarning,
   workerAdmissionHold,
   WORKER_MEMORY_WARMUP_MS,
   memoryPressure,
@@ -403,7 +404,7 @@ export function localReasonCode(
   reason: string
 ): 'MACHINE_AT_CAPACITY' | 'DEPENDENCY_PENDING' | null {
   if (reason.startsWith('waiting for')) return 'DEPENDENCY_PENDING'
-  if (/workers? running|^memory headroom |^memory pressure /.test(reason))
+  if (/workers? running|^memory pressure /.test(reason))
     return 'MACHINE_AT_CAPACITY'
   return null
 }
@@ -2648,6 +2649,12 @@ export class Engine {
           })
           continue
         }
+        const lowMemory = lowMemoryWarning({
+          availableMb: numbers.availableMb ?? availableMb,
+          requiredMb: entry.launch.minMemoryMb,
+          reservedMb: this.reservedMemoryMb(entry.id),
+        })
+        if (lowMemory) this.options.log(`${entry.id}: ${lowMemory}`)
         const reservedMb = entry.launch.minMemoryMb
         this.spawning.add(entry.id)
         try {

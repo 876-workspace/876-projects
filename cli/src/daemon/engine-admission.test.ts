@@ -224,21 +224,20 @@ describe('launch admission', () => {
     await engine.cancel('exe_pressed')
   })
 
-  it('reserves memory for concurrently started workers before the kernel samples their allocations', async () => {
-    let time = Date.now()
+  it('counts memory reserved for a starting worker and warns, without holding the next launch', async () => {
+    const logs: string[] = []
     const engine = await createEngine({
-      now: () => time,
       readMeminfo: async () => 'MemAvailable: 2560000 kB',
+      log: (line: string) => logs.push(line),
     })
     const first = await engine.launch(worker('exe_first'))
     const second = await engine.launch(worker('exe_second'))
     expect(first.state).toBe('running')
-    expect(second).toMatchObject({
-      state: 'queued', queuedReason: expect.stringContaining('memory headroom 1000 MB'),
-    })
-    time += 15_001
-    await engine.admitQueued()
-    expect(engine.state.entries['exec:exe_second']?.phase).toBe('running')
+    expect(second.state).toBe('running')
+    expect(logs.some((line) => line.includes('exec:exe_first: low memory'))).toBe(false)
+    expect(logs).toContain(
+      'exec:exe_second: low memory: 1000 MB free; the kernel may end a worker'
+    )
     await engine.cancel('exe_first')
     await engine.cancel('exe_second')
   })
