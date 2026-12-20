@@ -612,41 +612,50 @@ describe('agent sessions', () => {
     )
     expect(mocks.milestones).toHaveBeenCalledWith('tenant', ['run'], tx)
   })
-  it('exposes recorded Run attempts on sessions', async () => {
+  it("lists only the session's own attempt from the Run's attempts", async () => {
     rows.push(row('root'))
     const attempts = [
-      {
-        issueId: 'issue',
-        executionId: 'worker',
-        number: 1,
-        outcome: 'failed',
-        briefId: null,
-      },
+      { issueId: 'issue', executionId: 'worker', number: 1, outcome: 'failed' as const, briefRevision: null, briefId: null },
+      { issueId: 'issue', executionId: 'root', number: 2, outcome: 'completed' as const, briefRevision: null, briefId: null },
     ]
     mocks.attempts.mockResolvedValueOnce(new Map([['run', attempts]]))
     const result = await service.list('org', { state: 'all' })
-    expect(result.data?.sessions[0]?.attempts).toEqual(attempts)
+    expect(result.data?.sessions[0]?.attempts).toEqual([
+      { issueId: 'issue', executionId: 'root', number: 1, outcome: 'completed' as const, briefRevision: null, briefId: null },
+    ])
     expect(mocks.attempts).toHaveBeenCalledWith('tenant', ['run'], tx)
   })
-  it('scopes a delegated worker to its own Brief or ad hoc attempt', async () => {
+  it('numbers attempts per Execution by its restarts, never sharing them with siblings', async () => {
     rows.push(
       row('root'),
-      row('brief-worker', { parentExecutionId: 'root', briefId: 'brief-a' }),
-      row('task-worker', { parentExecutionId: 'root' })
+      row('first', { parentExecutionId: 'root', briefId: 'brief-a' }),
+      row('second', { parentExecutionId: 'root', briefId: 'brief-a' })
     )
     const attempts = [
-      { issueId: 'issue', number: 1, outcome: 'failed', executionId: 'previous', briefId: 'brief-a' },
-      { issueId: 'issue', number: 2, outcome: 'completed', executionId: 'brief-worker', briefId: 'brief-a' },
-      { issueId: 'issue', number: 1, outcome: 'failed', executionId: 'sibling', briefId: 'brief-b' },
-      { issueId: 'issue', number: 1, outcome: 'completed', executionId: 'task-worker', briefId: null },
-      { issueId: 'issue', number: 1, outcome: 'failed', executionId: 'other', briefId: null },
+      { issueId: 'issue', number: 1, outcome: 'failed' as const, executionId: 'first', briefId: 'brief-a', briefRevision: null },
+      { issueId: 'issue', number: 2, outcome: 'completed' as const, executionId: 'second', briefId: 'brief-a', briefRevision: null },
     ]
     mocks.attempts.mockResolvedValueOnce(new Map([['run', attempts]]))
     const result = await service.list('org', { state: 'all' })
-    const root = result.data?.sessions[0]
-    expect(root?.attempts).toEqual(attempts)
-    expect(root?.children?.find((child) => child.id === 'brief-worker')?.attempts).toEqual(attempts.slice(0, 2))
-    expect(root?.children?.find((child) => child.id === 'task-worker')?.attempts).toEqual([attempts[3]])
+    const children = result.data?.sessions[0]?.children ?? []
+    const first = children.find((child) => child.id === 'first')!
+    const second = children.find((child) => child.id === 'second')!
+    expect(result.data?.sessions[0]?.attempts).toEqual([])
+    expect(
+      service.executionAttempts({ ...first, runtime: { ...first.runtime!, attemptNumber: 3 } }, attempts)
+    ).toEqual([
+      { issueId: 'issue', executionId: 'first', number: 1, outcome: null, briefRevision: null, briefId: 'brief-a' },
+      { issueId: 'issue', executionId: 'first', number: 2, outcome: null, briefRevision: null, briefId: 'brief-a' },
+      { issueId: 'issue', executionId: 'first', number: 3, outcome: 'failed' as const, briefRevision: null, briefId: 'brief-a' },
+    ])
+    expect(
+      service.executionAttempts({ ...second, runtime: { ...second.runtime!, attemptNumber: 2 } }, attempts)
+    ).toEqual([
+      { issueId: 'issue', executionId: 'second', number: 1, outcome: null, briefRevision: null, briefId: 'brief-a' },
+      { issueId: 'issue', executionId: 'second', number: 2, outcome: 'completed' as const, briefRevision: null, briefId: 'brief-a' },
+    ])
+    expect(first.attempts?.map((attempt) => attempt.executionId)).toEqual(['first'])
+    expect(second.attempts?.map((attempt) => attempt.executionId)).toEqual(['second'])
   })
 
   it('marks a silent telemetry observer as telemetry lost while server activity stays live', async () => {
