@@ -1213,7 +1213,7 @@ if (process.env.TEST_QUOTA === '1') {
       } as Awaited<ReturnType<typeof startT3Delegation>>)
     })
 
-    it('puts the brief id right after the identity sentence, after the Codex goal line', async () => {
+    it('passes the shared launch inputs to T3, including access, token context and preflight', async () => {
       const fake = fakeApi([
         {
           ...initial,
@@ -1227,19 +1227,31 @@ if (process.env.TEST_QUOTA === '1') {
         cwd: work,
       })
       expect(started).toMatchObject({ ok: true, route: 'remote·gpt-5.1' })
-      const { prompt } = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
-      const lines = prompt.split('\n')
-      expect(lines[0]).toBe(
-        'Before anything else, call create_goal with this objective: Complete the task'
-      )
-      expect(lines[1]).toMatch(/^You are a delegated worker for 876 Projects/)
-      expect(lines[2]).toBe('876 brief: brf_42')
-      expect(lines[3]).toMatch(
-        /^First call the 876-projects tool projects_context/
-      )
+      expect(fake.accessQueries.length).toBeGreaterThan(0)
+      const input = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
+      expect(input).toMatchObject({
+        executionId: 'exec_initial',
+        organizationId: 'org_test',
+        routeName: expect.stringContaining('remote'),
+        route: expect.objectContaining({
+          harness: 'codex',
+          runtime: 't3',
+          environmentUrl: 'http://127.0.0.1:1',
+        }),
+        brief: expect.objectContaining({ id: 'brf_42' }),
+        execution: expect.objectContaining({
+          runId: 'run_test',
+          parentExecutionId: 'exec_parent',
+        }),
+        initiatingUser: null,
+        goal: 'allow',
+        allowedFeatures: expect.any(Array),
+      })
+      expect(input.launch).toBe(fake.api.launch)
+      expect(input.candidates?.length).toBeGreaterThan(0)
     })
 
-    it('keeps the identity sentence first when no goal is requested', async () => {
+    it('passes the disabled goal and allowed features to T3', async () => {
       const fake = fakeApi(
         [
           {
@@ -1255,11 +1267,9 @@ if (process.env.TEST_QUOTA === '1') {
         executionId: 'exec_initial',
         cwd: work,
       })
-      const { prompt } = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
-      const lines = prompt.split('\n')
-      expect(lines[0]).toMatch(/^You are a delegated worker for 876 Projects/)
-      expect(lines[1]).toBe('876 brief: brf_42')
-      expect(prompt).not.toContain('call create_goal')
+      const input = vi.mocked(startT3Delegation).mock.calls.at(-1)![0]
+      expect(input.goal).toBe('disable')
+      expect(input.allowedFeatures).toEqual([])
     })
 
     it('refuses to start a T3 thread when --after requires the local queue', async () => {

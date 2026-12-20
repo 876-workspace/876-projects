@@ -32,7 +32,7 @@ export const launchRecipeSchema = z.object({
   executionId: z.string(),
   label: z.string(),
   machine: z.string(),
-  runtime: z.enum(['rex', 't3', 'none']),
+  runtime: z.enum(['rex', 't3']),
   cwd: z.string(),
   command: z.array(z.string()),
   envFile: z.string(),

@@ -150,18 +150,28 @@ describe('delegate.start recipe', () => {
     )
     expect(getDaemonClient).not.toHaveBeenCalled()
   })
-  it('says prepared, and starts nothing, for a runtime other than Rex', async () => {
-    vi.mocked(buildLaunchRecipe).mockResolvedValueOnce({ ...recipe, runtime: 'none', after: [] } as never)
+  it('says prepared, and starts nothing, for T3', async () => {
+    vi.mocked(buildLaunchRecipe).mockResolvedValueOnce({ ...recipe, runtime: 't3', after: [] } as never)
     vi.mocked(launchRexRecipe).mockClear()
+    const { registry } = server()
+    const result = await callOperation(registry, 'delegate.start', {
+      brief: 'brief_fixture',
+      runtime: 't3',
+    })
+    expect(result.isError, JSON.stringify(result.content)).toBeFalsy()
+    expect(result.structuredContent).toMatchObject({ runtime: 't3', state: 'prepared' })
+    expect(result.structuredContent).not.toHaveProperty('runtimeBinding')
+    expect(launchRexRecipe).not.toHaveBeenCalled()
+  })
+
+  it('rejects runtime none at the MCP schema boundary', async () => {
     const { registry } = server()
     const result = await callOperation(registry, 'delegate.start', {
       brief: 'brief_fixture',
       runtime: 'none',
     })
-    expect(result.isError, JSON.stringify(result.content)).toBeFalsy()
-    expect(result.structuredContent).toMatchObject({ runtime: 'none', state: 'prepared' })
-    expect(result.structuredContent).not.toHaveProperty('runtimeBinding')
-    expect(launchRexRecipe).not.toHaveBeenCalled()
+    expect(result.isError).toBe(true)
+    expect(buildLaunchRecipe).not.toHaveBeenCalled()
   })
 
   it('reports a pending binding for a running Rex worker', async () => {

@@ -652,7 +652,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|none|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -1159,8 +1159,15 @@ async function commandRecipe(
 ): Promise<number> {
   const runtimeIndex = args.indexOf('--runtime')
   const runtime = runtimeIndex < 0 ? 'rex' : args[runtimeIndex + 1]
-  if (runtime !== 'rex' && runtime !== 'none' && runtime !== 't3')
-    return failDelegate(out, true, 'Invalid --runtime.', 2)
+  if (runtime !== 'rex' && runtime !== 't3')
+    return failDelegate(
+      out,
+      true,
+      runtime === undefined
+        ? '--runtime needs a value.'
+        : `Unknown option for delegate: --runtime ${runtime}.`,
+      2
+    )
   const parsed = parseDelegateArgs(
     args.filter(
       (_arg, index) =>
@@ -1171,7 +1178,7 @@ async function commandRecipe(
   const options = parsed.value
   if (options.help) {
     out.log(
-      'Usage: eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--runtime rex|none]'
+      'Usage: eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--runtime rex|t3]'
     )
     return 0
   }
@@ -1283,7 +1290,7 @@ async function commandRecipe(
       out.log(JSON.stringify({ ...recipe, state: 'prepared' }, null, 2))
       return 0
     }
-    const { open, readFile, unlink } = await import('node:fs/promises')
+    const { unlink } = await import('node:fs/promises')
     const refuse = async (message: string) => {
       await unlink(recipe.envFile).catch(() => undefined)
       return failRecipe(out, 'runtime-not-launchable', message)
@@ -1320,47 +1327,6 @@ async function commandRecipe(
       }
       case 't3':
         return refuse('T3 recipes run in T3: open the recipe there.')
-      case 'none': {
-        if (recipe.after.length)
-          return refuse(
-            'A direct launch cannot wait on dependencies; use --runtime rex.'
-          )
-        const childEnv = JSON.parse(await readFile(recipe.envFile, 'utf8'))
-        await unlink(recipe.envFile)
-        const { spawnHarnessProcess } = await import('./daemon/processes.js')
-        const log = await open(recipe.envFile + '.log', 'a', 0o600)
-        try {
-          const worker = spawnHarnessProcess(
-            recipe.command[0]!,
-            recipe.command.slice(1),
-            {
-              cwd: recipe.cwd,
-              env: childEnv,
-              stdio: ['ignore', log.fd, log.fd],
-              detached: true,
-            }
-          )
-          const exited = new Promise<number | null>((resolve) =>
-            worker.once('exit', resolve)
-          )
-          await new Promise<void>((resolve, reject) => {
-            worker.once('spawn', resolve)
-            worker.once('error', reject)
-          })
-          out.log(
-            JSON.stringify(
-              { ...recipe, state: 'running', pid: worker.pid ?? null },
-              null,
-              2
-            )
-          )
-          if (options.wait) return (await exited) ?? 1
-          worker.unref()
-        } finally {
-          await log.close()
-        }
-        return 0
-      }
       default: {
         const unreachable: never = recipe.runtime
         throw new Error(`Unhandled recipe runtime: ${String(unreachable)}`)

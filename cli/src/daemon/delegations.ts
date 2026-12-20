@@ -85,10 +85,7 @@ import {
   readDelegationAccess,
   unverifiedAccessMessage,
 } from './delegation-access.js'
-import {
-  accountRefusal,
-  clearAccountRefusal,
-} from './account-refusal.js'
+import { accountRefusal, clearAccountRefusal } from './account-refusal.js'
 import { isRouteSuspended } from './route-suspension.js'
 import {
   LaunchTargetError,
@@ -105,10 +102,7 @@ import {
   type UsageCandidate,
   type UsageStepDeps,
 } from './usage-preflight.js'
-import {
-  accessWarnings,
-  resolveLaunchAccess,
-} from './launch/access.js'
+import { accessWarnings, resolveLaunchAccess } from './launch/access.js'
 import { issueLaunchToken } from './launch/token.js'
 import {
   endReasonFor,
@@ -132,10 +126,7 @@ import { startT3Delegation } from './runtimes/t3.js'
 import { RexClient } from '../runtimes/rex-client.js'
 import type { RexLaunchMetadata } from '../runtimes/rex-forwarder.js'
 import { RexLaunchError, runInRex } from '../runtimes/rex-runner.js'
-import {
-  recordRexBinding,
-  startRexRecipe,
-} from './rex-recipe-launcher.js'
+import { recordRexBinding, startRexRecipe } from './rex-recipe-launcher.js'
 import { scopedWorkerCommand } from './processes.js'
 import { formatEndNotice } from './notices.js'
 
@@ -554,7 +545,12 @@ export async function startDelegation(
       'crashed'
     )
   const after = snapshot?.after ?? []
-  const loaded = await loadLaunchBrief(projects, organizationId, execution, executionId)
+  const loaded = await loadLaunchBrief(
+    projects,
+    organizationId,
+    execution,
+    executionId
+  )
   if (!loaded.ok)
     return await failStartup(
       { ok: false, executionId, error: loaded.error },
@@ -610,7 +606,9 @@ export async function startDelegation(
       'permission-denied'
     )
   const { permitted, unverified } = accessed
-  let { name: routeName, route } = permitted.find((candidate) => candidate.name === resolved.routeName) ?? permitted[0]!
+  let { name: routeName, route } =
+    permitted.find((candidate) => candidate.name === resolved.routeName) ??
+    permitted[0]!
   warnings.push(...accessWarnings(route, unverified))
   const fleet = await projects.delivery.fleet
     .retrieve(organizationId, { signal: AbortSignal.timeout(3000) })
@@ -677,7 +675,9 @@ export async function startDelegation(
     env: host,
     headless: true,
     skipWorkspaceInstallCheck: Boolean(
-      options.worktree || options.worktreeSetup || route.workspaceStrategy === 'worktree'
+      options.worktree ||
+      options.worktreeSetup ||
+      route.workspaceStrategy === 'worktree'
     ),
     machineLabel: (await machineConfig(options.homeDir)).label,
     // The project's execution rules decide which routes may work on this Brief
@@ -738,7 +738,11 @@ export async function startDelegation(
   }
   const useIsolatedWorktree =
     route.runtime !== 't3' &&
-    Boolean(options.worktree || options.worktreeSetup || route.workspaceStrategy === 'worktree')
+    Boolean(
+      options.worktree ||
+      options.worktreeSetup ||
+      route.workspaceStrategy === 'worktree'
+    )
   if (
     preflightOptions.skipWorkspaceInstallCheck &&
     !useIsolatedWorktree &&
@@ -810,45 +814,45 @@ export async function startDelegation(
         },
         'crashed'
       )
-    if (options.grants?.length || execution.role === 'orchestrator')
-      return await failStartup(
-        {
-          ok: false,
-          executionId,
-          error:
-            'This launch requires a runtime that supports delegation credentials.',
-        },
-        'crashed'
-      )
-    // T3 owns the thread after the same usage preflight as process launches.
-    const lines = buildWorkerPreamble({
-      brief,
-      cwd,
-      continuationNote: execution.continuationNote,
-      harness: route.harness,
-      goal,
-    }).split('\n')
-    // The brief id goes right after the identity sentence, wherever a goal line puts it.
-    const identity = lines.findIndex((line) =>
-      line.startsWith('You are a delegated worker')
-    )
-    lines.splice(identity + 1, 0, `876 brief: ${brief.id}`)
-    const prompt = guardPrompt(lines.join('\n'))
+    // T3 owns the thread after the same shared launch preparation as process launches.
     const machineId = await readMachineId(options.homeDir)
+    const apiBaseUrl =
+      api.baseUrl ??
+      options.env?.PROJECTS_API_URL ??
+      process.env.PROJECTS_API_URL
     const started = await startT3Delegation({
       executionId,
       organizationId,
       projects,
-      ...(launch ? { launch } : {}),
+      launch,
       homeDir: options.homeDir,
       environmentUrl: route.environmentUrl!,
-      prompt,
+      cwd,
+      brief,
+      execution: {
+        runId: execution.runId,
+        role: execution.role,
+        parentExecutionId: execution.parentExecutionId,
+        continuationNote: execution.continuationNote,
+        assignedIssueId: execution.assignedIssueId,
+      },
+      route,
+      routeName,
+      initiatingUser: runCreator ?? api.userId ?? null,
+      candidates: eligibleCandidates,
+      env: options.env,
+      apiBaseUrl,
+      maxRuntimeMs: options.maxRuntimeMs ?? route.maxRuntimeMs,
+      grants: options.grants ?? options.capabilities,
+      capabilities: options.capabilities,
+      allowedFeatures,
+      goal,
+      warnings,
       ...(machineId ? { machineId } : {}),
       harness: route.harness,
       providerInstanceId: route.providerInstanceId,
       model: route.model === 'default' ? undefined : route.model,
       workspaceStrategy: route.workspaceStrategy,
-      parentExecutionId: execution.parentExecutionId,
       now: options.now ? () => options.now!() * 1000 : undefined,
       log: options.log,
     })
@@ -898,8 +902,12 @@ export async function startDelegation(
     )
   const { token, stopRefresh } = issued
 
-  const access = route.access === 'standard' ? 'standard' : headlessAccessFor(route.harness)
-  const accessWarning = route.access === 'standard' ? undefined : headlessAccessWarning(route.harness)
+  const access =
+    route.access === 'standard' ? 'standard' : headlessAccessFor(route.harness)
+  const accessWarning =
+    route.access === 'standard'
+      ? undefined
+      : headlessAccessWarning(route.harness)
   if (accessWarning) warnings.push(accessWarning)
 
   const spec: DelegationSpec = {
@@ -1075,12 +1083,21 @@ export async function startDelegation(
           pending.push(block.block_id)
           continue
         }
-        const result = await projects.delivery.executions.retrieve(organizationId, dependency)
+        const result = await projects.delivery.executions.retrieve(
+          organizationId,
+          dependency
+        )
         if (!result.data?.finishedAt) pending.push(dependency)
       }
-      const memoryMaxMb = options.workerMemoryMaxMb ?? (await machineConfig(options.homeDir)).workerMemoryMaxMb
+      const memoryMaxMb =
+        options.workerMemoryMaxMb ??
+        (await machineConfig(options.homeDir)).workerMemoryMaxMb
       const workerCommand = forwardInjectedEnv(command, injection)
-      const worker = memoryMaxMb ? scopedWorkerCommand(workerCommand, executionId, undefined, { memoryMaxMb }) : workerCommand
+      const worker = memoryMaxMb
+        ? scopedWorkerCommand(workerCommand, executionId, undefined, {
+            memoryMaxMb,
+          })
+        : workerCommand
       if (options.recordRexLaunch) {
         started = await runInRex(
           {
@@ -1108,15 +1125,18 @@ export async function startDelegation(
       }
     } catch (error) {
       await settleDelegation(engine, api, executionId, options.observerTokens)
-      return await failStartup({
-        ok: false,
-        executionId,
-        route: routeName,
-        ...(error instanceof RexLaunchError
-          ? { reason: rejectReasonForRexError(error.kind) }
-          : {}),
-        error: error instanceof Error ? error.message : String(error),
-      }, 'crashed')
+      return await failStartup(
+        {
+          ok: false,
+          executionId,
+          route: routeName,
+          ...(error instanceof RexLaunchError
+            ? { reason: rejectReasonForRexError(error.kind) }
+            : {}),
+          error: error instanceof Error ? error.message : String(error),
+        },
+        'crashed'
+      )
     }
     let bindingPending = false
     const resolvedAccount = await resolveRouteAccount(host, route, {
@@ -1183,15 +1203,19 @@ export async function startDelegation(
           `Rex block ${started.blockRef} is running, but Projects has not recorded its runtime binding (${binding.error}). The daemon will keep retrying.`
         )
         try {
-          await engine.queueRuntimeUpdate(executionId, `ru:${executionId}:rex-binding`, {
-            provider: 'rex',
-            authority: 'projects',
-            runtimeStatus: 'running',
-            threadRef: started.blockRef,
-            ...(started.pid ? { pid: started.pid } : {}),
-            ...(binding.machineId ? { machineId: binding.machineId } : {}),
-            metadata: { rexRef: started.blockRef },
-          })
+          await engine.queueRuntimeUpdate(
+            executionId,
+            `ru:${executionId}:rex-binding`,
+            {
+              provider: 'rex',
+              authority: 'projects',
+              runtimeStatus: 'running',
+              threadRef: started.blockRef,
+              ...(started.pid ? { pid: started.pid } : {}),
+              ...(binding.machineId ? { machineId: binding.machineId } : {}),
+              metadata: { rexRef: started.blockRef },
+            }
+          )
         } catch {
           /* The warning above still tells the caller the binding is pending. */
         }
@@ -1309,7 +1333,12 @@ async function settleDelegation(
 export async function settleRexDelegation(engine: Engine, executionId: string) {
   const active = activeDelegationMap(engine).get(executionId)
   if (active?.route.runtime === 'rex') {
-    await settleDelegation(engine, active.options.api, executionId, active.options.observerTokens)
+    await settleDelegation(
+      engine,
+      active.options.api,
+      executionId,
+      active.options.observerTokens
+    )
   }
 }
 

@@ -259,8 +259,10 @@ describe('Rex runner', () => {
       const error = await runInRex(launch(), new RexClient(join(dir, 'no-such-rex'))).catch((e) => e)
       expect(error).toBeInstanceOf(RexLaunchError)
       expect(error).toMatchObject({ kind: 'rex-unavailable' })
-      expect(error.hint).toContain('--runtime none')
-      expect(error.message).not.toContain('--runtime none')
+      expect(error.hint).toContain('rex server run')
+      expect(error.hint).toContain('eight76 doctor')
+      expect(error.hint).not.toContain('--runtime none')
+      expect(error.message).not.toContain('eight76 doctor')
     })
 
     it('reports an unsupported Rex as rex-incompatible without the fallback hint', async () => {

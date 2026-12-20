@@ -25,7 +25,7 @@ export type RexLaunchErrorKind =
   | 'rex-launch-rejected'
 
 export const REX_UNAVAILABLE_HINT =
-  'Retry with --runtime none to run the worker without Rex.'
+  'Install or start Rex, then run `rex server run`. Run `eight76 doctor` to check the setup.'
 
 /** A Rex launch that did not start the worker, classified by what failed. */
 export class RexLaunchError extends Error {
