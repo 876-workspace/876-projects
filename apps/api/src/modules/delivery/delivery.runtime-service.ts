@@ -24,6 +24,9 @@ import type {
   UpdateDelegationRuntimeBody,
 } from './delivery.schemas.js'
 
+export const STARTUP_FAILED_WITHOUT_REASON =
+  'the launcher reported no reason'
+
 export const VALID_RUNTIME_STATUS_TRANSITIONS: Record<
   string,
   readonly string[]
@@ -486,11 +489,20 @@ export async function updateDelegationRuntime(
       }
     return { data: { updated: result === 'updated' }, error: null }
   }
+  // A startup failure always records a reason: a launcher that sent only
+  // free text, or nothing, is stored as startup-failed with that text.
   const terminationReason = input.endReason
     ? formatEndReason(input.endReason, input.endDetail)
-    : input.terminationReason !== undefined
-      ? sanitizeTerminationReason(input.terminationReason)
-      : undefined
+    : input.runtimeStatus === 'startup_failed'
+      ? formatEndReason(
+          'startup-failed',
+          input.terminationReason ??
+            input.endDetail ??
+            STARTUP_FAILED_WITHOUT_REASON
+        )
+      : input.terminationReason !== undefined
+        ? sanitizeTerminationReason(input.terminationReason)
+        : undefined
   const recordedLaunch = selection
     ? {
         ...selection,

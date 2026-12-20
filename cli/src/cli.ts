@@ -1,3 +1,4 @@
+import { commandNotAcceptedDetail } from './daemon/command-delivery.js'
 import { existsSync, realpathSync } from 'node:fs'
 import { hostname } from 'node:os'
 import {
@@ -2047,6 +2048,28 @@ async function commandDelegateInner(
     const cmdResult = 'result' in cmd ? cmd.result : null
     const remoteDelegation = cmdResult?.delegation as
       DelegationStartResult | null | undefined
+    const notAccepted = commandNotAcceptedDetail(
+      targetMachine.label,
+      cmd,
+      Math.floor(Date.now() / 1000)
+    )
+    if (notAccepted) {
+      await api.projects.delivery.delegation
+        .runtimeUpdate(api.organizationId, created.executionId, {
+          parentExecutionId,
+          runtimeStatus: 'startup_failed',
+          endReason: 'command-not-accepted',
+          endDetail: notAccepted.slice(0, 300),
+          endClass: 'crash',
+        })
+        .catch(() => undefined)
+      return failDelegate(
+        out,
+        json,
+        `Worker ${created.executionId} did not start: ${notAccepted}.`,
+        1
+      )
+    }
     if (cmd.status === 'succeeded') {
       if (
         remoteDelegation &&
@@ -2086,12 +2109,18 @@ async function commandDelegateInner(
       ) {
         startResult = remoteDelegation
       } else {
-        return failDelegate(
-          out,
-          json,
-          `Remote launch on ${targetMachine.label} ${cmd.status}: ${cmdResult?.error ?? 'no reason recorded'}.`,
-          1
-        )
+        const detail = `Remote launch on ${targetMachine.label} ${cmd.status}: ${cmdResult?.error ?? 'its daemon reported no reason'}`
+        if (cmd.status !== 'cancelled')
+          await api.projects.delivery.delegation
+            .runtimeUpdate(api.organizationId, created.executionId, {
+              parentExecutionId,
+              runtimeStatus: 'startup_failed',
+              endReason: 'startup-failed',
+              endDetail: detail.slice(0, 300),
+              endClass: 'crash',
+            })
+            .catch(() => undefined)
+        return failDelegate(out, json, `${detail}.`, 1)
       }
     } else {
       const daemonHolds = detectRemoteDaemonHolds(targetMachine.machine, {

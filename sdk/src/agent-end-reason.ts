@@ -13,6 +13,8 @@ export const AGENT_END_REASONS = [
   'auth',
   'permission-denied',
   'startup-timeout',
+  'command-not-accepted',
+  'startup-failed',
   'crashed',
   'timed-out',
   'max-runtime',
@@ -135,6 +137,14 @@ export const END_REASON_COPY: Record<
   'startup-timeout': {
     label: 'Stopped: never connected',
     hint: 'The worker did not connect in time. Check the harness is installed and retry.',
+  },
+  'command-not-accepted': {
+    label: 'Never started: launch not accepted',
+    hint: "The machine's daemon did not accept the launch command in time. Check that its daemon is running and can reach Projects, then retry.",
+  },
+  'startup-failed': {
+    label: 'Never started',
+    hint: 'The worker failed before it started. The detail says what refused it; fix that, then retry.',
   },
   crashed: {
     label: 'Crashed',

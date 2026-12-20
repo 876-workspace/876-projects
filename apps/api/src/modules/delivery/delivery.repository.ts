@@ -27,6 +27,7 @@ import { recordEntityEvent } from '../projects/project-activity.js'
 import { releaseForExecutions } from '../issue-claims/index.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { deliveryEventData } from './delivery.event-repository.js'
+import { EXECUTION_STATUS_EVENTS } from './delivery.lifecycle.js'
 import { allocateDecisionNumber } from './delivery.decision-number.repository.js'
 import { flagDecisionDependentsForReview } from './delivery.decision-dependents.repository.js'
 import {
@@ -3325,22 +3326,46 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
       if (endedStatus && nextStatus !== currentStatus) {
         // A launch that ended before or while running must leave the open set,
         // or it keeps counting against the delegation limit forever.
+        // The reason goes on the Execution too, so wait, the board and the
+        // session read it; the binding alone is not what they show.
+        const endedReason = rexMaxRuntime
+          ? 'max-runtime'
+          : params.terminationReason
         await tx.execution.update({
           where: { id: execution.id },
           data: {
             status: endedStatus,
             ...(endedStatus === 'canceled'
-              ? {
-                  sessionOutcome: 'cancelled',
-                  ...(params.terminationReason !== undefined
-                    ? { terminationReason: params.terminationReason }
-                    : {}),
-                }
+              ? { sessionOutcome: 'cancelled' }
               : rexMaxRuntime
-                ? { sessionOutcome: 'failed', terminationReason: 'max-runtime' }
+                ? { sessionOutcome: 'failed' }
                 : {}),
+            ...(endedReason != null ? { terminationReason: endedReason } : {}),
             finishedAt: params.updatedAt,
             updatedAt: params.updatedAt,
+          },
+        })
+        await tx.deliveryEvent.create({
+          data: {
+            ...deliveryEventData(
+              params.tenantId,
+              run.projectId,
+              run.issueId,
+              run.id,
+              generateId('deliveryEvent'),
+              {
+                subjectType: 'execution',
+                subjectId: execution.id,
+                executionId: execution.id,
+                eventType: EXECUTION_STATUS_EVENTS[endedStatus],
+                actorType: 'system',
+                occurredAt: params.updatedAt,
+              }
+            ),
+            metadata: {
+              runtimeStatus: nextStatus,
+              ...(endedReason != null ? { terminationReason: endedReason } : {}),
+            },
           },
         })
         await expirePendingAccessRequests(
