@@ -105,9 +105,31 @@ import {
   type UsageCandidate,
   type UsageStepDeps,
 } from './usage-preflight.js'
+import {
+  accessWarnings,
+  resolveLaunchAccess,
+} from './launch/access.js'
+import { issueLaunchToken } from './launch/token.js'
+import {
+  endReasonFor,
+  rejectReasonForRexError,
+  rejectReasonForStartCode,
+} from './launch/reject-reasons.js'
+import {
+  buildWorkerPreamble,
+  goalObjective,
+  guardWorkerPrompt,
+  loadLaunchBrief,
+} from './launch/worker-prompt.js'
+import { buildWorkerEnv, forwardInjectedEnv } from './launch/worker-env.js'
+import {
+  recheckWorkspaceInstall,
+  resolveLaunchRoute,
+  runLaunchPreflight,
+} from './launch/route.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { RexClient } from '../runtimes/rex-client.js'
-import { runInRex } from '../runtimes/rex-runner.js'
+import { RexLaunchError, runInRex } from '../runtimes/rex-runner.js'
 import {
   recordRexBinding,
   startRexRecipe,
@@ -115,8 +137,6 @@ import {
 import { scopedWorkerCommand } from './processes.js'
 import { formatEndNotice } from './notices.js'
 import { findCheckoutRoot, prepareIsolatedWorktree } from './worktree.js'
-
-const DEFAULT_TTL_SECONDS = 7200
 
 /** Marks the single automatic retry so it never falls back again. */
 const FALLBACK_NOTE_PREFIX = 'fallback after'
@@ -130,53 +150,6 @@ export type DelegationApi = {
   userId?: string | null
   projects: ProjectsClient
   launch: LaunchProjectsClient
-}
-
-/** Limits nested CLI launches to the credential of the calling worker. */
-export async function resolveLaunchCapabilities(
-  api: DelegationApi,
-  parentExecutionId: string,
-  orchestrator: boolean,
-  grants: readonly string[] = []
-): Promise<
-  | { capabilities?: string[]; parentExecutionId?: string; error?: never }
-  | { capabilities?: never; parentExecutionId?: never; error: string }
-> {
-  const token = process.env.PROJECTS_DELEGATION_TOKEN
-  if (!token) return {}
-  const verified = await api.projects.delivery.delegation.verify(
-    api.organizationId,
-    token,
-    { signal: AbortSignal.timeout(15_000) }
-  )
-  if (verified.error) return { error: verified.error.message }
-  const parent = verified.data
-  // A token naming another execution launches under its own execution.
-  const mismatched = parent.executionId !== parentExecutionId
-  const parentRole = parent.scopeRole ?? 'worker'
-  const ceiling = new Set<string>(
-    parent.capabilities ?? ROLE_CAPABILITIES[parentRole]
-  )
-  const defaults = ROLE_CAPABILITIES[orchestrator ? 'orchestrator' : 'worker']
-  if (
-    !ceiling.has('execution.delegate') ||
-    (orchestrator &&
-      (parentRole !== 'orchestrator' ||
-        defaults.some((capability) => !ceiling.has(capability)))) ||
-    grants.some((capability) => !ceiling.has(capability))
-  )
-    return {
-      error: 'The launcher credential does not authorize this delegation.',
-    }
-  return {
-    capabilities: [
-      ...new Set([
-        ...defaults.filter((capability) => ceiling.has(capability)),
-        ...grants,
-      ]),
-    ],
-    ...(mismatched ? { parentExecutionId: parent.executionId } : {}),
-  }
 }
 
 /** Stored credentials as SDK clients; null when nobody is logged in. */
@@ -202,81 +175,6 @@ export async function resolveDelegationApi(
       { credential, fetch: fetcher }
     ),
   }
-}
-
-export type WorkerPreambleParams = {
-  brief: Pick<
-    Brief,
-    'key' | 'title' | 'id' | 'objective' | 'scopePaths' | 'forbiddenPaths'
-  > & { bodyMarkdown?: string | null }
-  cwd: string
-  continuationNote?: string | null
-  /** Include full Brief text inline when the worker route lacks 876 MCP tools. */
-  includeBriefBody?: boolean
-}
-
-/** The worker preamble of `guidance/runtime-text.md` §2. */
-/** The goal objective the worker is asked to create, or null when no goal is requested. */
-function goalObjective({
-  brief,
-  harness,
-  goal,
-}: {
-  brief: { objective?: string | null }
-  harness?: string
-  goal?: FeaturePolicy
-}): string | null {
-  if (harness !== 'codex' || goal !== 'allow') return null
-  return brief.objective?.replace(/\s+/g, ' ').trim() || null
-}
-
-export function buildWorkerPreamble({
-  brief,
-  cwd,
-  continuationNote,
-  includeBriefBody,
-  harness,
-  goal,
-}: WorkerPreambleParams & {
-  harness?: string
-  goal?: FeaturePolicy
-}): string {
-  const scope = brief.scopePaths.length
-    ? brief.scopePaths.join(', ')
-    : 'as the Brief says'
-  const forbidden = brief.forbiddenPaths.length
-    ? brief.forbiddenPaths.join(', ')
-    : 'nothing listed'
-  const objective = goalObjective({ brief, harness, goal })
-  const briefBody = includeBriefBody ? brief.bodyMarkdown?.trim() : ''
-  return [
-    ...(objective
-      ? [
-          `Before anything else, call create_goal with this objective: ${objective}`,
-        ]
-      : []),
-    `You are a delegated worker for 876 Projects on Brief ${brief.key} ("${brief.title}"), id ${brief.id}.`,
-    `First call the 876-projects tool projects_context with brief "${brief.id}". It is your full assignment and records you on the Brief.`,
-    `Objective: ${brief.objective || 'as the Brief says'}`,
-    `Scope: ${scope}. Do not edit: ${forbidden}.`,
-    `Work in ${cwd}. Do not commit, push, switch branches, stash or reset. Run formatters and lint fixes only on files you changed.`,
-    "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.",
-    ...(continuationNote
-      ? [
-          `This continues earlier work on the same Brief: ${continuationNote} Continue from the existing changes; do not start over.`,
-        ]
-      : []),
-    'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.',
-    'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.',
-    ...(briefBody
-      ? [
-          '',
-          // TODO(guidance): framing line introducing inline Brief body when 876 MCP tools are missing from the route (PROJ-160).
-          'Full Brief (included because 876 MCP tools are not configured for this route):',
-          briefBody,
-        ]
-      : []),
-  ].join('\n')
 }
 
 type ActiveDelegation = {
@@ -498,48 +396,12 @@ function hostEnvironment(context: DelegationContext): HostEnvironment {
   }
 }
 
-const endReasonFor = (code: PreflightCode | undefined): AgentEndReason =>
-  code === 'auth-required'
-    ? 'auth'
-    : code === 'access-unsupported' || code === 'policy-refused'
-      ? 'permission-denied'
-      : 'crashed'
-
 /**
  * Starts a queued delegation Execution: resolves the launch route, runs
  * preflight, issues the delegation token, configures live capture,
  * builds the command with the worker preamble and launches it through the
  * daemon engine. Failures before launch are recorded as `startup_failed`.
  */
-/**
- * Refusals on the launch path carry one of three reasons. Usage, quota,
- * memory and capacity readings are advice and never appear here (D17, D18).
- */
-function rejectReasonForStartCode(
-  code: string | undefined
-): DelegationRejectReason | undefined {
-  switch (code) {
-    case 'access-unverified':
-    case 'access-unsupported':
-    case 'policy-refused':
-      return 'unauthorized'
-    case 'auth-required':
-    case 'auth-check-failed':
-      return 'invalid-credentials'
-    case 'invalid-model':
-    case 'effort-unsupported':
-    case 'harness-unavailable':
-    case 'workspace-missing':
-    case 'workspace-not-installed':
-    case 'workspace-missing-mcp':
-    case 'mcp-unavailable':
-    case 'no-install':
-      return 'invalid-config'
-    default:
-      return undefined
-  }
-}
-
 export async function startDelegation(
   options: StartDelegationOptions
 ): Promise<DelegationStartResult> {
@@ -555,7 +417,7 @@ export async function startDelegation(
     endReason: AgentEndReason
   ): Promise<DelegationStartResult> => {
     if (options.startupRetry) return result
-    const reason = rejectReasonForStartCode(result.code)
+    const reason = result.reason ?? rejectReasonForStartCode(result.code)
     if (reason) result = { ...result, reason }
     const endClass =
       endReason === 'usage-limit'
@@ -637,21 +499,13 @@ export async function startDelegation(
       'crashed'
     )
   const after = snapshot?.after ?? []
-  const briefResult = execution.briefId
-    ? await projects.delivery.briefs.retrieve(organizationId, execution.briefId)
-    : null
-  if (!briefResult || briefResult.error)
+  const loaded = await loadLaunchBrief(projects, organizationId, execution, executionId)
+  if (!loaded.ok)
     return await failStartup(
-      {
-        ok: false,
-        executionId,
-        error: briefResult
-          ? `Brief ${execution.briefId} could not be read: ${briefResult.error.message}`
-          : `Execution ${executionId} has no Brief.`,
-      },
+      { ok: false, executionId, error: loaded.error },
       'crashed'
     )
-  const brief = briefResult.data
+  const brief = loaded.brief
 
   const target: LaunchTarget = {
     harness: execution.harnessKey
@@ -672,64 +526,37 @@ export async function startDelegation(
       api.userId
     )
 
-  let resolved
-  try {
-    resolved = await resolveLaunchWithSdk(host, projects, organizationId, {
-      // An effort alone still routes by role, at that effort.
-      target: hasExplicitTarget || target.effort ? target : undefined,
-      role: execution.role ?? undefined,
-      policy: routing.data?.policy,
-      rules,
-      briefSize: parseBriefSize(brief.size),
-      now,
-    })
-  } catch (error) {
-    if (!(error instanceof LaunchTargetError)) throw error
+  const routed = await resolveLaunchRoute(host, projects, organizationId, {
+    // An effort alone still routes by role, at that effort.
+    target: hasExplicitTarget || target.effort ? target : undefined,
+    role: execution.role ?? undefined,
+    policy: routing.data?.policy,
+    rules,
+    briefSize: parseBriefSize(brief.size),
+    now,
+  })
+  if (!routed.ok)
     return await failStartup(
-      {
-        ok: false,
-        executionId,
-        code: error.code,
-        error: error.message,
-      },
+      { ok: false, executionId, code: routed.code, error: routed.error },
       'crashed'
     )
-  }
+  const resolved = routed.resolved
   warnings.push(...resolved.warnings)
-  const accessPolicy = await readDelegationAccess(projects, organizationId, runCreator ?? api.userId ?? null)
-  const unverified = accessPolicy.verified ? null : accessPolicy.reason
-  const permitted = resolved.candidates.flatMap((candidate) => {
-    const mode = accessPolicy.verified
-      ? accessPolicy.mode
-      : profileAccess(candidate.route)
-    const route = mode ? clampDelegatedRoute(candidate.route, mode) : null
-    return route ? [{ ...candidate, route }] : []
-  })
-  if (!permitted.length)
+  const accessed = await resolveLaunchAccess(
+    projects,
+    organizationId,
+    runCreator ?? api.userId ?? null,
+    resolved.candidates,
+    resolved.routeName
+  )
+  if (!accessed.ok)
     return await failStartup(
-      unverified
-        ? {
-            ok: false,
-            executionId,
-            code: 'access-unverified',
-            error: unverifiedAccessMessage(unverified, resolved.routeName, false),
-          }
-        : {
-            ok: false,
-            executionId,
-            code: 'access-unsupported',
-            error:
-              'No matching route can enforce standard worker access. Select a local process route.',
-          },
+      { ok: false, executionId, code: accessed.code, error: accessed.error },
       'permission-denied'
     )
+  const { permitted, unverified } = accessed
   let { name: routeName, route } = permitted.find((candidate) => candidate.name === resolved.routeName) ?? permitted[0]!
-  if (unverified)
-    warnings.push(
-      `Worker preferences could not be verified (${unverified}); using ${route.access} access from the route's own profile in ~/.876/accounts.json.`
-    )
-  if (route.access === 'standard')
-    warnings.push('Using standard worker access and the harness’s normal permission checks; extra route arguments are not passed.')
+  warnings.push(...accessWarnings(route, unverified))
   const fleet = await projects.delivery.fleet
     .retrieve(organizationId, { signal: AbortSignal.timeout(3000) })
     .catch(() => null)
@@ -834,14 +661,10 @@ export async function startDelegation(
     now,
     probes: options.probes,
   }
-  let preflight: PreflightResult = await runPreflight(preflightOptions)
-  if (
-    !preflight.ok &&
-    preflight.code === 'workspace-not-installed' &&
-    options.install &&
-    (await runWorkspaceInstall(cwd)).ok
-  )
-    preflight = await runPreflight(preflightOptions)
+  const preflight = await runLaunchPreflight(preflightOptions, {
+    cwd,
+    allowed: options.install,
+  })
   if (!preflight.ok)
     return await failStartup(
       {
@@ -866,35 +689,26 @@ export async function startDelegation(
     !useIsolatedWorktree &&
     route.runtime !== 't3'
   ) {
-    const installCheck = await runPreflight({
+    const installCheck = await recheckWorkspaceInstall({
       route,
       routeName,
       cwd,
       env: host,
-      skipMcp: true,
       probes: options.probes,
+      install: options.install,
     })
-    if (!installCheck.ok) {
-      if (
-        installCheck.code === 'workspace-not-installed' &&
-        options.install &&
-        (await runWorkspaceInstall(cwd)).ok
-      ) {
-        // Installed dependencies in place; continue.
-      } else {
-        return await failStartup(
-          {
-            ok: false,
-            executionId,
-            route: routeName,
-            code: installCheck.code,
-            error: installCheck.message ?? 'Preflight failed.',
-            details: installCheck.details,
-          },
-          endReasonFor(installCheck.code)
-        )
-      }
-    }
+    if (installCheck)
+      return await failStartup(
+        {
+          ok: false,
+          executionId,
+          route: routeName,
+          code: installCheck.code,
+          error: installCheck.message ?? 'Preflight failed.',
+          details: installCheck.details,
+        },
+        endReasonFor(installCheck.code)
+      )
   }
   let createdWorktree = false
   if (useIsolatedWorktree) {
@@ -941,14 +755,8 @@ export async function startDelegation(
       'Codex goal not requested: the codex:goals setting is "ask"; confirm with the user and retry with continuationNote "create a Codex goal".'
     )
   }
-  const guardPrompt = (rawPrompt: string): string => {
-    const guarded = removeTriggerWords(rawPrompt, allowedFeatures)
-    for (const word of guarded.removed)
-      warnings.push(
-        `Removed a feature keyword that is not allowed here: ${word}.`
-      )
-    return guarded.text
-  }
+  const guardPrompt = (rawPrompt: string): string =>
+    guardWorkerPrompt(rawPrompt, allowedFeatures, warnings)
 
   if (route.runtime === 't3') {
     if (after.length)
@@ -1033,36 +841,21 @@ export async function startDelegation(
   }
 
   const maxRuntimeMs = options.maxRuntimeMs ?? route.maxRuntimeMs
-  const ttlSeconds = maxRuntimeMs
-    ? Math.min(86400, Math.max(60, Math.ceil(maxRuntimeMs / 1000)))
-    : DEFAULT_TTL_SECONDS
-  const issued = await launch.issueDelegationToken(executionId, {
-    ttlSeconds,
-    createdByExecutionId: execution.parentExecutionId ?? undefined,
-    ...(options.grants ? { additionalCapabilities: options.grants } : {}),
-    ...(options.capabilities ? { capabilities: options.capabilities } : {}),
+  const issued = await issueLaunchToken({
+    launch,
+    executionId,
+    parentExecutionId: execution.parentExecutionId,
+    maxRuntimeMs,
+    grants: options.grants,
+    capabilities: options.capabilities,
+    warnings,
   })
-  if (issued.error || !issued.data)
+  if (!issued.ok)
     return await failStartup(
-      {
-        ok: false,
-        executionId,
-        route: routeName,
-        error: `delegation token issuance failed: ${issued.error}`,
-      },
+      { ok: false, executionId, route: routeName, error: issued.error },
       'crashed'
     )
-  const token = issued.data
-  const stopRefresh = execution.parentExecutionId
-    ? startDelegationRefresh(
-        launch,
-        token.id,
-        execution.parentExecutionId,
-        ttlSeconds,
-        token.expiresAt,
-        warnings
-      )
-    : async () => {}
+  const { token, stopRefresh } = issued
 
   const access = route.access === 'standard' ? 'standard' : headlessAccessFor(route.harness)
   const accessWarning = route.access === 'standard' ? undefined : headlessAccessWarning(route.harness)
@@ -1109,30 +902,19 @@ export async function startDelegation(
 
   const apiBaseUrl =
     api.baseUrl ?? options.env?.PROJECTS_API_URL ?? process.env.PROJECTS_API_URL
-  const hasCustomHome = Boolean(
-    route.env?.HOME && resolve(route.env.HOME) !== resolve(options.homeDir)
-  )
-  const injection: Record<string, string> = {
-    PROJECTS_EXECUTION_ID: executionId,
-    PROJECTS_DELEGATION_TOKEN: token.token,
-    PROJECTS_RUN_ID: execution.runId,
-    PROJECTS_BRIEF_ID: brief.id,
-    PROJECTS_ORGANIZATION_ID: organizationId,
-    ...(apiBaseUrl ? { PROJECTS_API_URL: apiBaseUrl } : {}),
-    ...(execution.assignedIssueId
-      ? { PROJECTS_ISSUE_ID: execution.assignedIssueId }
-      : {}),
-    ...(hasCustomHome && !route.env?.PROJECTS_DAEMON_DIR
-      ? { PROJECTS_DAEMON_DIR: daemonPaths(options.homeDir, options.env).dir }
-      : {}),
-    INIT_CWD: cwd,
-  }
-  const childEnv = buildChildEnv(
-    nonInteractiveGitEnv(options.env ?? process.env),
-    injection,
-    headlessInstallEnv(route)
-  )
-  if (route.access === 'standard') delete childEnv.env[ROOT_SANDBOX_ENV]
+  const { injection, childEnv } = buildWorkerEnv({
+    executionId,
+    runId: execution.runId,
+    briefId: brief.id,
+    organizationId,
+    assignedIssueId: execution.assignedIssueId,
+    delegationToken: token.token,
+    apiBaseUrl,
+    cwd,
+    route,
+    homeDir: options.homeDir,
+    env: options.env,
+  })
   const activeEntry: ActiveDelegation = {
     routeName,
     route,
@@ -1197,7 +979,7 @@ export async function startDelegation(
         if (!result.data?.finishedAt) pending.push(dependency)
       }
       const memoryMaxMb = options.workerMemoryMaxMb ?? (await machineConfig(options.homeDir)).workerMemoryMaxMb
-      const workerCommand = forwardCodexMcpEnv(command, Object.keys(injection))
+      const workerCommand = forwardInjectedEnv(command, injection)
       const worker = memoryMaxMb ? scopedWorkerCommand(workerCommand, executionId, undefined, { memoryMaxMb }) : workerCommand
       if (options.recordRexLaunch) {
         started = await runInRex(
@@ -1230,6 +1012,9 @@ export async function startDelegation(
         ok: false,
         executionId,
         route: routeName,
+        ...(error instanceof RexLaunchError
+          ? { reason: rejectReasonForRexError(error.kind) }
+          : {}),
         error: error instanceof Error ? error.message : String(error),
       }, 'crashed')
     }
@@ -1380,7 +1165,7 @@ export async function startDelegation(
         executionId,
         parentExecutionId: execution.parentExecutionId ?? undefined,
         briefId: brief.id,
-        command: forwardCodexMcpEnv(command, Object.keys(injection)),
+        command: forwardInjectedEnv(command, injection),
         env: childEnv.env,
         cwd,
         maxRuntimeMs,
