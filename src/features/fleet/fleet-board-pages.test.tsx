@@ -81,7 +81,6 @@ describe('Fleet overview', () => {
         initialBoard={board([
           request({
             key: 'agex_rex',
-            executionId: 'agex_rex',
             harness: 'codex',
             model: 'gpt-6.2-sol',
             runtime: 'rex',
