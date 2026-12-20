@@ -1,4 +1,8 @@
 import Link from 'next/link'
+import {
+  PhaseTimeline,
+  type TimelineState,
+} from '@/design-system/data/phase-timeline'
 import type { ReactNode } from 'react'
 import { cn } from '../../../lib/utils.js'
 import type { Result } from '@876/projects/contracts'
@@ -601,6 +605,17 @@ export function RunPlanPanel({
   )
 }
 
+const stepTimelineState = (status: string): TimelineState =>
+  status === 'completed'
+    ? 'completed'
+    : status === 'running'
+      ? 'current'
+      : status === 'blocked'
+        ? 'blocked'
+        : status === 'canceled'
+          ? 'stopped'
+          : 'upcoming'
+
 export function RunStepsPanel({
   detail,
 }: {
@@ -612,17 +627,22 @@ export function RunStepsPanel({
       <ResultRegion result={steps} title="Steps could not be loaded">
         {(data) =>
           data.data.length ? (
-            <ol className="flex flex-col gap-4">
-              {data.data.map((step) => (
-                <li key={step.id}>
-                  <Card>
-                    <CardContent>
-                      <h3 className="text-fg font-medium">
-                        {step.position + 1}. {step.title}{' '}
-                        <span className="text-fg-muted text-small font-normal">
-                          · {step.status}
-                        </span>
-                      </h3>
+            <PhaseTimeline
+              label="Steps"
+              compact
+              items={data.data.map((step) => ({
+                id: step.id,
+                state: stepTimelineState(step.status),
+                title: (
+                  <h3 className="font-[inherit]">
+                    {step.position + 1}. {step.title}
+                  </h3>
+                ),
+                children:
+                  step.descriptionMarkdown ||
+                  (step.kind === 'group' && step.objectiveMarkdown) ||
+                  step.completionCriteria?.length ? (
+                    <div className="flex flex-col gap-2">
                       {step.kind === 'group' && step.objectiveMarkdown ? (
                         <Markdown content={step.objectiveMarkdown} />
                       ) : null}
@@ -634,11 +654,10 @@ export function RunStepsPanel({
                           ))}
                         </ul>
                       ) : null}
-                    </CardContent>
-                  </Card>
-                </li>
-              ))}
-            </ol>
+                    </div>
+                  ) : undefined,
+              }))}
+            />
           ) : (
             <p className="text-fg-muted text-small">No steps recorded.</p>
           )
@@ -1312,7 +1331,7 @@ export function RunTabs({
           </div>
         ) : null}
         <div className="border-line mt-4 hidden border-b pb-1.5 sm:block">
-          <div className="flex min-w-0 items-center gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+          <div className="flex min-w-0 [scrollbar-width:none] items-center gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
             {sectionLabels.map((label) => {
               const active = activeSection === label.toLowerCase()
               return (

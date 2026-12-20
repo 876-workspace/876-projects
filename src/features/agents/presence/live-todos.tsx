@@ -1,7 +1,10 @@
 import Link from 'next/link'
-import { cn } from '@/lib/utils'
+import {
+  PhaseTimeline,
+  type TimelineItem,
+} from '@/design-system/data/phase-timeline'
 import type { PresenceExecution, PresenceTodo } from './types'
-import { PlanStepItem } from './plan-step'
+import { todoTimelineState } from './plan-step'
 import { AgentAvatar } from './agent-row'
 
 function TaskTitle({ title }: { title: string }) {
@@ -32,47 +35,38 @@ export function LiveTodos({
 }) {
   if (!todos.length) return null
   const stopped = owner.state === 'ended'
+  const items: TimelineItem[] = todos.map((task) => {
+    const state = todoTimelineState(task.status, stopped)
+    return {
+      id: task.id,
+      state,
+      title: <TaskTitle title={task.title} />,
+      summary: owner.live ? owner.activity?.text : undefined,
+      reason: 'Stopped before this step was finished.',
+      trailing: task.status === 'skipped' ? 'Skipped' : undefined,
+      children: task.workerIds?.length ? (
+        <>
+          {task.workerIds.map((id) => {
+            const worker = workers.find((entry) => entry.id === id)
+            return worker ? (
+              <span key={id} className="mt-1.5 flex items-center gap-1.5">
+                <AgentAvatar execution={worker} size="sm" />
+                <span className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]">
+                  {worker.title}
+                </span>
+                <span className="sr-only">
+                  {task.workerStates?.[id] ?? task.workerStatus}
+                </span>
+              </span>
+            ) : null
+          })}
+        </>
+      ) : undefined,
+    }
+  })
   return (
     <section aria-label="Todos">
-      {stopped && todos.some((task) => task.status === 'in-progress') ? (
-        <p className="text-fg-muted text-xs">Stopped before all steps were finished.</p>
-      ) : null}
-      <ol className="min-w-0">
-        {todos.map((task, index) => (
-          <PlanStepItem
-            key={task.id}
-            status={task.status}
-            idle={stopped}
-            last={index === todos.length - 1}
-          >
-            <p
-              className={cn(
-                'text-[13px] leading-5 break-words',
-                task.status === 'completed' || task.status === 'skipped'
-                  ? 'text-fg-muted'
-                  : 'text-fg',
-                !stopped && task.status === 'in-progress' && 'font-medium'
-              )}
-            >
-              <TaskTitle title={task.title} />
-            </p>
-            {task.workerIds?.map((id) => {
-              const worker = workers.find((entry) => entry.id === id)
-              return worker ? (
-                <span key={id} className="mt-1.5 flex items-center gap-1.5">
-                  <AgentAvatar execution={worker} size="sm" />
-                  <span className="text-fg-muted min-w-0 text-xs [overflow-wrap:anywhere]">
-                    {worker.title}
-                  </span>
-                  <span className="sr-only">
-                    {task.workerStates?.[id] ?? task.workerStatus}
-                  </span>
-                </span>
-              ) : null
-            })}
-          </PlanStepItem>
-        ))}
-      </ol>
+      <PhaseTimeline items={items} label="Todos" compact />
     </section>
   )
 }

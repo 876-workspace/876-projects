@@ -7,15 +7,25 @@ import { LiveTodos } from './live-todos'
 
 describe('LiveTodos', () => {
   it('shows unfinished work as pending when its execution ends', () => {
-    const todos = [{ id: 't_1', title: 'Prepare records', status: 'in-progress' }] as PresenceTodo[]
+    const todos = [
+      { id: 't_1', title: 'Prepare records', status: 'in-progress' },
+    ] as PresenceTodo[]
     const owner = { state: 'live' } as PresenceExecution
     const view = render(<LiveTodos owner={owner} todos={todos} />)
-    expect(within(screen.getByRole('region', { name: 'Todos' })).getByRole('listitem'))
-      .toHaveAttribute('data-status', 'in-progress')
-    view.rerender(<LiveTodos owner={{ ...owner, state: 'ended' }} todos={todos} />)
-    expect(screen.getByText('Stopped before all steps were finished.')).toBeVisible()
-    expect(within(screen.getByRole('region', { name: 'Todos' })).getByRole('listitem'))
-      .toHaveAttribute('data-status', 'pending')
+    expect(
+      within(screen.getByRole('region', { name: 'Todos' })).getByRole(
+        'listitem'
+      )
+    ).toHaveAttribute('data-status', 'current')
+    view.rerender(
+      <LiveTodos owner={{ ...owner, state: 'ended' }} todos={todos} />
+    )
+    expect(screen.getByText(/Stopped before this step/)).toBeVisible()
+    expect(
+      within(screen.getByRole('region', { name: 'Todos' })).getByRole(
+        'listitem'
+      )
+    ).toHaveAttribute('data-status', 'stopped')
     expect(todos[0]?.status).toBe('in-progress')
   })
 })
