@@ -112,6 +112,7 @@ import {
   executionParamsSchema,
   issueDelegationTokenBodySchema,
   bindDelegationRuntimeBodySchema,
+  restartDelegationRuntimeBodySchema,
   updateDelegationRuntimeBodySchema,
   createAccessRequestBodySchema,
   decideAccessRequestBodySchema,
@@ -1327,6 +1328,23 @@ export async function updateDelegationRuntime(req: Request, res: Response) {
       principal?.executionId
         ? { delegatedExecutionId: principal.executionId }
         : {}
+    )
+  )
+}
+
+export async function restartDelegationRuntime(req: Request, res: Response) {
+  const params = parseRequestInput(executionParamsSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const body = parseRequestInput(restartDelegationRuntimeBodySchema, req.body ?? {})
+  if (body.error !== null) return sendProjectsResult(res, body)
+  return sendProjectsResult(
+    res,
+    await runtimeService.restartDelegationRuntime(
+      params.data.organizationId,
+      params.data.executionId,
+      body.data
     )
   )
 }

@@ -2872,6 +2872,19 @@ export async function updateProcessRuntime(params: {
       if (!execution) return { kind: 'not-found' as const }
       const binding = execution.runtimeBinding
       const currentStatus = binding?.runtimeStatus ?? 'pending'
+      const requestedAttempt =
+        params.metadata &&
+        typeof params.metadata === 'object' &&
+        !Array.isArray(params.metadata) &&
+        typeof params.metadata.rexAttempt === 'number'
+          ? params.metadata.rexAttempt
+          : null
+      if (
+        requestedAttempt !== null &&
+        requestedAttempt !== (binding?.attemptNumber ?? 1)
+      ) {
+        return { kind: 'late-exit' as const }
+      }
       const canceled =
         currentStatus === 'cancelled' ||
         execution.status === 'canceled' ||
@@ -4255,6 +4268,7 @@ export type ExecutionUpdate = {
   modelKey?: string | null
   reasoningEffort?: string | null
   status?: string
+  sessionOutcome?: string | null
   harnessSessionId?: string | null
   harnessVersion?: string | null
   controllerHarnessKey?: string | null
@@ -4275,6 +4289,132 @@ export type ExecutionUpdate = {
   reportSummary?: string | null
   reportResult?: string | null
   updatedAt: bigint
+}
+
+/** Record a new attempt on the existing Execution, fencing the old runtime. */
+export async function restartExecutionRuntime(params: {
+  tenantId: string
+  runId: string
+  executionId: string
+  reason: string
+  updatedAt: bigint
+}): Promise<
+  | {
+      kind: 'restarted'
+      attemptNumber: number
+      previousRuntimeBindingId: string
+    }
+  | { kind: 'not-found' }
+  | { kind: 'running'; currentStatus: string }
+  | { kind: 'successful'; executionStatus: string }
+> {
+  const result = await withRunTransaction(
+    params.tenantId,
+    params.runId,
+    async (tx) => {
+      const execution = await tx.execution.findFirst({
+        where: {
+          id: params.executionId,
+          tenantId: params.tenantId,
+          runId: params.runId,
+        },
+        include: { runtimeBinding: true },
+      })
+      if (!execution) return { kind: 'not-found' as const }
+      const binding = execution.runtimeBinding
+      if (
+        ['pending', 'starting', 'connected', 'running'].includes(
+          binding?.runtimeStatus ?? 'pending'
+        ) ||
+        execution.status === 'running'
+      ) {
+        return {
+          kind: 'running' as const,
+          currentStatus: binding?.runtimeStatus ?? execution.status,
+        }
+      }
+      if (
+        execution.status === 'completed' ||
+        execution.accepted ||
+        execution.sessionOutcome === 'completed' ||
+        execution.sessionOutcome === 'handed_off'
+      ) {
+        return {
+          kind: 'successful' as const,
+          executionStatus: execution.status,
+        }
+      }
+      const attemptNumber = (binding?.attemptNumber ?? 1) + 1
+      const previousRuntimeBindingId = binding
+        ? `${execution.id}:${binding.attemptNumber ?? 1}`
+        : execution.id
+      if (binding) {
+        await tx.executionRuntimeBinding.update({
+          where: {
+            tenantId_executionId: {
+              tenantId: params.tenantId,
+              executionId: execution.id,
+            },
+          },
+          data: {
+            attemptNumber,
+            previousRuntimeBindingId,
+            restartReason: params.reason,
+            runtimeStatus: 'pending',
+            runtimeUpdatedAt: params.updatedAt,
+            exitCode: null,
+            terminationReason: null,
+            pid: null,
+            pidStartTime: null,
+            heartbeatAt: null,
+          },
+        })
+      } else {
+        await tx.executionRuntimeBinding.create({
+          data: {
+            tenantId: params.tenantId,
+            executionId: execution.id,
+            provider: 'rex',
+            authority: 'projects',
+            attemptNumber,
+            previousRuntimeBindingId,
+            restartReason: params.reason,
+            runtimeStatus: 'pending',
+            runtimeUpdatedAt: params.updatedAt,
+          },
+        })
+      }
+      const nextStatus = execution.status === 'queued' ? 'queued' : 'running'
+      const updated = await tx.execution.updateManyAndReturn({
+        where: {
+          tenantId: params.tenantId,
+          id: execution.id,
+          status: execution.status,
+          ...(execution.finishedAt !== null ? { finishedAt: execution.finishedAt } : {}),
+        },
+        data: {
+          status: nextStatus,
+          sessionOutcome: null,
+          startedAt: execution.startedAt ?? params.updatedAt,
+          finishedAt: null,
+          exitCode: null,
+          terminationReason: null,
+          updatedAt: params.updatedAt,
+        },
+      })
+      if (updated.length === 0)
+        return {
+          kind: 'running' as const,
+          currentStatus: binding?.runtimeStatus ?? execution.status,
+        }
+      return {
+        kind: 'restarted' as const,
+        attemptNumber,
+        previousRuntimeBindingId,
+      }
+    }
+  )
+  return result ?? { kind: 'not-found' }
 }
 
 export async function upsertExecutionUsage(

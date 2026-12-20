@@ -110,6 +110,7 @@ import {
   type DelegationTokenIssueInput,
   type DelegationRuntimeBindingInput,
   type DelegationRuntimeUpdateInput,
+  type RestartDelegationRuntimeInput,
   delegationAccessRequestSchema,
   type CreateDelegationAccessRequestInput,
   delegationStatusSchema,
@@ -2336,6 +2337,27 @@ export function createDeliveryResource(
             signal: options.signal,
           },
           z.object({ updated: z.boolean() })
+        )
+      },
+      restart(
+        organizationId: string,
+        executionId: string,
+        input: RestartDelegationRuntimeInput = {},
+        options: RequestOptions = {}
+      ) {
+        return request(
+          runtime,
+          {
+            method: 'POST',
+            path: `${base(organizationId)}/executions/${encodeURIComponent(executionId)}/restart`,
+            body: input,
+            signal: options.signal,
+          },
+          z.object({
+            restarted: z.literal(true),
+            attemptNumber: z.number().int().positive(),
+            previousRuntimeBindingId: z.string(),
+          })
         )
       },
       bind(

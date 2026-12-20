@@ -94,7 +94,7 @@ describe('Rex runner', () => {
         ).toBe(true)
       const run = commands.find((item) => item[0] === 'run')!
       expect(run).toContain('--keep-open')
-      expect(run).toContain('agex_example')
+      expect(run).toContain('ignored-display-label')
       expect(log).not.toContain('secret with')
       expect(await readFile(join(dir, 'mode'), 'utf8')).toBe('384')
       expect(await readFile(join(dir, 'worker'), 'utf8')).toBe(secret)
@@ -108,5 +108,28 @@ describe('Rex runner', () => {
     const client = await fakeRex()
     await expect(client.run(['--wait', '--json'])).resolves.toBe(blockRef)
     await expect(client.run(['--wait', '--invalid'])).rejects.toThrow()
+  })
+
+  it('passes an explicit attempt label to the Rex block', async () => {
+    const client = await fakeRex()
+    await runInRex(
+      {
+        executionId: 'agex_example',
+        label: 'agex_example#2',
+        cwd: dir,
+        command: ['sh', '-c', 'true'],
+        env: {},
+      },
+      client
+    )
+    const log = await readFile(join(dir, 'args'), 'utf8')
+    const run = log
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as string[])
+      .map((args) => args.slice(args.indexOf('--autostart=false') === 0 ? 3 : 0))
+      .find((args) => args[0] === 'run')!
+    expect(run).toBeDefined()
+    expect(run).toContain('agex_example#2')
   })
 })

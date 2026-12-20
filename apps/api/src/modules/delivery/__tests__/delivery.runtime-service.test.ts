@@ -7,6 +7,7 @@ const { repository, service, attribute, checkpoint } = vi.hoisted(() => ({
     updateExternalRuntime: vi.fn(),
     updateProcessRuntime: vi.fn(),
     retrieveExecutionWithContext: vi.fn(),
+    restartExecutionRuntime: vi.fn(),
     retrieveLatestReport: vi.fn(),
     createExecutionNotice: vi.fn(),
     updateExecutionIfStatus: vi.fn(),
@@ -23,6 +24,7 @@ vi.mock('../../ai-catalog/ai-catalog.attribution.js', () => ({
 }))
 const {
   bindDelegationRuntime,
+  restartDelegationRuntime,
   updateDelegationRuntime,
   canTransitionRuntimeStatus,
   isTerminalRuntimeStatus,
@@ -41,6 +43,46 @@ describe('runtime binding', () => {
       runId: 'run',
       parentExecutionId: 'parent',
     })
+    repository.restartExecutionRuntime.mockResolvedValue({
+      kind: 'restarted',
+      attemptNumber: 2,
+      previousRuntimeBindingId: 'child:1',
+    })
+  })
+  it('records a restart as a new attempt on the same Execution', async () => {
+    const result = await restartDelegationRuntime('org', 'child', {
+      reason: 'Rex server restarted',
+    })
+    expect(result).toEqual({
+      data: {
+        restarted: true,
+        attemptNumber: 2,
+        previousRuntimeBindingId: 'child:1',
+      },
+      error: null,
+    })
+    expect(repository.restartExecutionRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tenantId: 'tenant',
+        runId: 'run',
+        executionId: 'child',
+        reason: 'Rex server restarted',
+      })
+    )
+  })
+
+  it.each([
+    ['running', { kind: 'running', currentStatus: 'running' }],
+    ['successful', { kind: 'successful', executionStatus: 'completed' }],
+  ] as const)('refuses a %s restart with a typed error', async (_kind, outcome) => {
+    repository.restartExecutionRuntime.mockResolvedValueOnce(outcome)
+    const result = await restartDelegationRuntime('org', 'child', {})
+    expect(result.error?.code).toBe(
+      _kind === 'running'
+        ? 'projects/execution-already-running'
+        : 'projects/execution-already-completed'
+    )
+    expect(result.data).toBeNull()
   })
   it('binds only the named parent child pair and normalizes optional references', async () => {
     repository.bindExecutionRuntime.mockResolvedValue('bound')
@@ -424,7 +466,7 @@ describe('supervised launch updates', () => {
       expect.objectContaining({
         kind: 'child.exited',
         summary:
-          'claude/claude-sonnet-5-5 worker on Brief P3 (task_1): was lost: machine restarted. No exit status was seen. Inspect the working tree before re-delegating.',
+          'claude/claude-sonnet-5-5 worker on Brief P3 (task_1): was lost: machine restarted. No exit status was seen. Inspect the working tree, then restart with eight76 restart --execution child.',
       }),
     ])
   })

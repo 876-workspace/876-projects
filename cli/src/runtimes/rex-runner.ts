@@ -48,7 +48,7 @@ export async function runInRex(launch: RexLaunch, client: RexClient) {
       '--focus=false',
       '--json',
       '--label',
-      launch.executionId,
+      launch.label || launch.executionId,
       '--cwd',
       launch.cwd,
       '--',

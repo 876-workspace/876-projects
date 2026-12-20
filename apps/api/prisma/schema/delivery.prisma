@@ -688,6 +688,9 @@ model ExecutionRuntimeBinding {
   accountRef        String? @map("account_ref")
   machineId         String? @map("machine_id")
   heartbeatAt       BigInt? @map("heartbeat_at")
+  attemptNumber     Int     @default(1) @map("attempt_number")
+  previousRuntimeBindingId String? @map("previous_runtime_binding_id")
+  restartReason     String? @map("restart_reason")
 
   execution Execution @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: Cascade)
   machine   Machine?  @relation(fields: [tenantId, machineId], references: [tenantId, id], onDelete: Restrict)

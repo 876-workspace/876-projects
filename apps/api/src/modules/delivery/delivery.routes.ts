@@ -795,6 +795,18 @@ export function createDeliveryRouter(): Router {
     controller.updateDelegationRuntime
   )
   router.post(
+    '/delivery/executions/:executionId/restart',
+    [
+      requireInternalKeyOrSession({
+        permission: 'projects.edit',
+        module: 'delivery',
+      }),
+      requireModules('delivery'),
+      guardExecution,
+    ],
+    controller.restartDelegationRuntime
+  )
+  router.post(
     '/delivery/executions/:executionId/access-requests',
     [requireInternalKey, requireModules('delivery'), guardExecution],
     controller.createAccessRequest

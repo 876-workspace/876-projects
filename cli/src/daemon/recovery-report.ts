@@ -165,7 +165,7 @@ function nextAction(input: RecoveryInput, hasChanges: boolean): string {
   if (classification.endReason === 'crashed')
     return `The worker crashed (${input.exit.signal ?? `exit code ${input.exit.code}`}). Review the partial changes, then re-delegate the same Brief with a continuationNote.`
   if (classification.endReason === 'lost')
-    return '876 could not observe the end of this worker. Inspect the working tree, then re-delegate the same Brief with a continuationNote.'
+    return `876 could not observe the end of this worker. Inspect the working tree, then restart with eight76 restart --execution ${input.executionId}.`
   return hasChanges
     ? 'Review the diff above, then accept it after your own verification, finish it yourself, or re-delegate the same Brief with a continuationNote naming what is left.'
     : 'Nothing was changed. Re-delegate the same Brief, on another route or with a clearer Brief.'
