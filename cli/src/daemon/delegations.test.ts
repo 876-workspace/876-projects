@@ -1649,6 +1649,59 @@ if (process.env.TEST_QUOTA === '1') {
       }
     })
 
+    describe('Rex workspace', () => {
+      const initRepo = async (dir: string) => {
+        const { execFile } = await import('node:child_process')
+        const { promisify } = await import('node:util')
+        const git = promisify(execFile)
+        await mkdir(dir, { recursive: true })
+        await git('git', ['init', '-b', 'main'], { cwd: dir })
+        await writeFile(join(dir, 'README.md'), 'hello\n')
+        await git('git', ['add', 'README.md'], { cwd: dir })
+        await git('git', ['-c', 'user.name=F', '-c', 'user.email=f@example.test', 'commit', '-m', 'init'], { cwd: dir })
+      }
+      const start = async (repoDir: string, extra: Record<string, unknown>) => {
+        await writeInstalls(home, { profiles: { codex_rex: { harness: 'codex', runtime: 'rex' } } })
+        const fake = fakeApi([{ ...initial, rawModelIdentifier: 'gpt-5.1', requestedAccount: 'codex_rex' }])
+        const engine = { launch: vi.fn() } as unknown as Engine
+        vi.mocked(runInRex).mockResolvedValue({ blockRef: 'block:123', pid: 123 })
+        const result = await startDelegation({
+          api: fake.api, engine, homeDir: home, env, usage: hermeticUsage(fake), probes: PROBES,
+          executionId: 'exec_initial', cwd: repoDir, recordRexLaunch: vi.fn(), ...extra,
+        })
+        return { result, engine }
+      }
+
+      it('launches a Rex worker in an isolated worktree with the git environment', async () => {
+        const repoDir = join(work, 'rex-wt-repo')
+        await initRepo(repoDir)
+        const { result, engine } = await start(repoDir, { worktree: true })
+        try {
+          expect(result).toMatchObject({ ok: true, state: 'running' })
+          const launched = vi.mocked(runInRex).mock.calls.at(-1)![0]
+          expect(launched.cwd).not.toBe(repoDir)
+          expect(launched.cwd).toContain('.876/worktrees')
+          expect(launched.env).toMatchObject({ GIT_TERMINAL_PROMPT: '0', INIT_CWD: launched.cwd })
+          if (result.ok) expect(result.cwd).toBe(launched.cwd)
+        } finally {
+          await settleRexDelegation(engine, 'exec_initial')
+        }
+      })
+
+      it('launches a Rex worker in the given folder without --worktree', async () => {
+        const repoDir = join(work, 'rex-plain-repo')
+        await initRepo(repoDir)
+        const { result, engine } = await start(repoDir, {})
+        try {
+          expect(result).toMatchObject({ ok: true })
+          expect(vi.mocked(runInRex).mock.calls.at(-1)![0].cwd).toBe(repoDir)
+          if (result.ok) expect(result.cwd).toBeUndefined()
+        } finally {
+          await settleRexDelegation(engine, 'exec_initial')
+        }
+      })
+    })
+
     it('launches a Rex install whose account has an exhausted usage reading', async () => {
       await writeInstalls(home, {
         profiles: {
