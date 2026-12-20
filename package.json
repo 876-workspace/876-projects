@@ -69,6 +69,8 @@
     "@posthog/react": "1.10.3",
     "@prisma/adapter-pg": "7.9.1",
     "@prisma/client": "7.9.1",
+    "@sentry/cloudflare": "10.56.0",
+    "@sentry/core": "10.56.0",
     "@sentry/nextjs": "10.56.0",
     "@tanstack/react-form": "1.33.5",
     "@tanstack/react-table": "^9.1.2",
@@ -142,6 +144,7 @@
   "devDependencies": {
     "@axe-core/playwright": "4.13.0",
     "@changesets/cli": "3.0.3",
+    "@cloudflare/workers-types": "4.20260702.1",
     "@editorjs/editorjs": "2.31.6",
     "@editorjs/header": "2.8.9",
     "@editorjs/list": "2.0.9",

@@ -1,3 +1,4 @@
+import { captureException, isEnabled } from '@sentry/cloudflare'
 import type { NextFunction, Request, Response } from 'express'
 import { ZodError } from 'zod'
 
@@ -55,6 +56,7 @@ export function errorHandler(
     return sendProjectsError(res, 'projects/database-busy')
   }
 
+  if (isEnabled()) captureException(error)
   log.error(
     {
       error_name: error instanceof Error ? error.name : typeof error,
