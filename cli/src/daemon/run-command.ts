@@ -958,7 +958,7 @@ export async function createParentOrchestratorExecution(
 
   let projectId: string | undefined
   let projectKey: string | undefined
-  let issueKey: string | undefined
+  let briefIssueId: string | undefined
   let briefTitle: string | undefined
 
   if (args.brief && api.projects?.delivery?.briefs?.retrieve) {
@@ -979,14 +979,15 @@ export async function createParentOrchestratorExecution(
       }
       if (runRes?.data) {
         projectId = runRes.data.projectId
-        issueKey = runRes.data.issueId
+        briefIssueId = runRes.data.issueId
       }
     }
   }
 
-  if (!issueKey && args.issue) {
-    issueKey = args.issue
-  }
+  // A hooked caller's own session is bound only to an Issue it names
+  // (--issue). The Brief's Issue belongs to whoever planned it, so a caller
+  // without an Issue stays on "no Issue" rather than borrowing that one.
+  const issueKey = callerNativeRef ? args.issue : (briefIssueId ?? args.issue)
 
   if (!projectId && !issueKey) {
     const manifest = readProjectManifest(args.cwd)
