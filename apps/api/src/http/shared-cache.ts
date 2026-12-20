@@ -40,6 +40,18 @@ async function workersModule(): Promise<WorkersModule | null> {
   }
 }
 
+/**
+ * Keeps a background task alive past the response on Workers (`waitUntil`).
+ * Elsewhere, or without a request context, the task simply runs on its own.
+ */
+export async function keepAlive(task: Promise<unknown>): Promise<void> {
+  try {
+    (await workersModule())?.waitUntil?.(task)
+  } catch {
+    // No request context: the task runs on its own.
+  }
+}
+
 const memory = new Map<string, { value: unknown; expiresAt: number }>()
 
 /** Drops the in-memory fallback entries (tests). */
