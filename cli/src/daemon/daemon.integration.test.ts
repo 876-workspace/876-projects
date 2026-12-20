@@ -2,7 +2,7 @@ import { execFileSync, spawn, type ChildProcess } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AgentSession } from '@876/projects'
 import {
@@ -19,6 +19,7 @@ import { writeInstalls } from './test-installs.js'
 import { ADMISSION_RECHECK_MS } from './queue.js'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import type { HostEnvironment } from '../env.js'
+import { RexClient } from '../runtimes/rex-client.js'
 
 const TIMING = {
   pollMs: 40,
@@ -291,6 +292,88 @@ describe('daemon', () => {
       endDetail: 'cancelled by orchestrator: stop',
     })
   })
+
+  it.each(['RPC', 'server command'])('routes %s cancellation of a tracked Rex worker through the forwarder', async (route) => {
+    const ref = 'block:1111-2222'
+    const paths = daemonPaths(home, env())
+    await mkdir(paths.dir, { recursive: true })
+    await writeFile(
+      join(paths.dir, 'rex-forwarder.json'),
+      JSON.stringify({
+        tracked: {
+          [ref]: {
+            executionId: 'agex_rex',
+            label: 'agex_rex',
+            pid: 123,
+            terminal: false,
+          },
+        },
+        registrations: {},
+      })
+    )
+    const version = vi.spyOn(RexClient.prototype, 'version').mockRejectedValue(
+      Object.assign(new Error('Rex unavailable'), { code: 'ENOENT' })
+    )
+    const close = vi
+      .spyOn(RexClient.prototype, 'close')
+      .mockResolvedValue(undefined)
+    const reportCommandResult = vi.fn(async () => true)
+    if (route === 'server command') {
+      api.commands = vi.fn<NonNullable<DaemonApi['commands']>>().mockResolvedValue([{
+        object: 'daemon-command',
+        id: 'dcmd_rex_cancel',
+        kind: 'cancel',
+        machineId: 'machine',
+        machineLabel: null,
+        status: 'pending',
+        executionId: 'agex_rex',
+        runId: 'run_rex',
+        requestedByExecutionId: 'agex_parent',
+        payload: { executionId: 'agex_rex', reason: 'stop' },
+        result: null,
+        createdAt: 100,
+        acknowledgedAt: null,
+        startedAt: null,
+        finishedAt: null,
+        expiresAt: 400,
+      }])
+      api.ackCommand = vi.fn(async () => true)
+      api.reportCommandResult = reportCommandResult
+    }
+    try {
+      const { client } = await start()
+      if (route === 'RPC') {
+        expect(await client.call('cancel', { executionId: 'agex_unknown' })).toEqual({
+          cancelled: false,
+        })
+        expect(await client.call('cancel', { executionId: 'agex_rex', reason: 'stop' })).toEqual({
+          cancelled: true,
+        })
+      } else {
+        await until(() => reportCommandResult.mock.calls.length > 0, 20_000)
+        expect(reportCommandResult).toHaveBeenCalledWith(
+          'dcmd_rex_cancel',
+          expect.objectContaining({
+            status: 'succeeded',
+            delegation: { cancelled: true, executionId: 'agex_rex' },
+          })
+        )
+      }
+      await until(() => updates('exited').length > 0)
+      expect(updates('exited')[0]).toMatchObject({
+        executionId: 'agex_rex',
+        body: {
+          terminationReason: 'cancelled',
+          metadata: { cancelReason: 'stop' },
+        },
+      })
+      expect(close).toHaveBeenCalledExactlyOnceWith(ref)
+      expect(await client.call('cancel', { executionId: 'agex_rex' })).toEqual({ cancelled: false })
+    } finally {
+      version.mockRestore()
+      close.mockRestore()
+    }
+  }, 30_000)
 
   it('starts a launch and logs a warning while memory is short', async () => {
     meminfo = 'MemAvailable: 102400 kB'

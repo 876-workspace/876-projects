@@ -73,6 +73,7 @@ async function setup(label = 'agex_example') {
     bootTimeMs: vi.fn(async () => 1_799_999_000_000),
     stateFile: join(dir, 'state.json'),
     log: vi.fn(),
+    onTerminal: vi.fn(async (_executionId: string) => {}),
     retryMs: 10,
   }
   const forwarder = new RexForwarder(options)
@@ -106,6 +107,62 @@ async function connect(forwarder: RexForwarder) {
 }
 
 describe('Rex forwarder', () => {
+  it('cancels a running attempt by its base Execution ID and settles credentials', async () => {
+    const s = await setup('agex_example#2')
+    await s.forwarder.reconcile(false)
+    expect(await s.forwarder.cancel('agex_example', 'stop work')).toBe(true)
+    expect(s.client.close).toHaveBeenCalledExactlyOnceWith(ref)
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example')
+    expect(await s.queued()).toHaveLength(2)
+    expect((await s.queued())[1]).toMatchObject({
+      executionId: 'agex_example',
+      body: {
+        provider: 'rex',
+        runtimeStatus: 'exited',
+        terminationReason: 'cancelled',
+        exitedAt: 1_800_000_000,
+        metadata: { rexRef: ref, rexAttempt: 2, cancelReason: 'stop work' },
+      },
+    })
+    const restored = new RexForwarder(s.options)
+    expect(await restored.cancel('agex_example')).toBe(false)
+  })
+
+  it('returns false for an unknown Execution and an already terminal worker', async () => {
+    const s = await setup()
+    await s.forwarder.reconcile(false)
+    expect(await s.forwarder.cancel('agex_unknown')).toBe(false)
+    expect(s.client.close).not.toHaveBeenCalled()
+    await s.forwarder.event({ type: 'exit', ref, exit: { exit_code: 0 } })
+    expect(await s.forwarder.cancel('agex_example')).toBe(false)
+    expect(s.client.close).toHaveBeenCalledTimes(1)
+    expect(await s.queued()).toHaveLength(2)
+  })
+
+  it('logs a failed close and still settles the worker as cancelled', async () => {
+    const s = await setup()
+    await s.forwarder.reconcile(false)
+    s.client.close.mockRejectedValueOnce(new Error('close failed'))
+    expect(await s.forwarder.cancel('agex_example')).toBe(true)
+    expect(s.options.log).toHaveBeenCalledWith(expect.stringContaining('close failed'))
+    expect(s.options.onTerminal).toHaveBeenCalledExactlyOnceWith('agex_example')
+    expect((await s.queued())[1].body).toMatchObject({
+      runtimeStatus: 'exited', terminationReason: 'cancelled',
+    })
+    expect((await s.queued())[1].body).not.toHaveProperty('metadata.cancelReason')
+  })
+
+  it('ignores a late exit after cancellation', async () => {
+    const s = await setup()
+    await s.forwarder.reconcile(false)
+    await s.forwarder.cancel('agex_example')
+    await s.forwarder.event({ type: 'exit', ref, exit: { exit_code: 3 } })
+    await s.forwarder.event({ type: 'closed', ref })
+    expect(await s.queued()).toHaveLength(2)
+    expect(s.client.close).toHaveBeenCalledTimes(1)
+    expect(s.options.onTerminal).toHaveBeenCalledTimes(1)
+  })
+
   it('persists the launched PID and never adopts a restored shell as that worker', async () => {
     const s = await setup()
     await s.forwarder.recordLaunch(ref, 'agex_example', 123)
