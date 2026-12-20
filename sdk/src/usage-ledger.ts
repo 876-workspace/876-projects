@@ -46,6 +46,7 @@ export const WELL_KNOWN_WINDOW_KINDS = [
   'monthly',
   'credits',
   'balance',
+  'total_used',
 ] as const
 export type WellKnownWindowKind = (typeof WELL_KNOWN_WINDOW_KINDS)[number]
 
@@ -198,8 +199,9 @@ function formatLimitNumber(value: number): string {
     : value.toFixed(2).replace(/\.?0+$/, '')
 }
 
-function formatUsdAmount(value: number): string {
-  return `$${value.toFixed(2)}`
+/** Dollars for display: four decimals under $1 so small spend stays visible, two from $1 up. */
+export function formatUsdAmount(value: number): string {
+  return `$${value.toFixed(Math.abs(value) < 1 ? 4 : 2)}`
 }
 
 function formatUtcWindowTime(unixSeconds: number): string {
@@ -237,7 +239,12 @@ export function formatLimitQuantity(
     return `${formatLimitNumber(reading.usedPercent)}% used`
   }
   if (reading.unit === 'usd') {
-    if (reading.windowKind === 'credits' || reading.windowKind === 'monthly') {
+    // Gateway credit balance keeps the amount left in `limit`; total usage has no limit.
+    if (reading.windowKind === 'balance' && reading.limit !== null && reading.used === null)
+      return `${formatUsdAmount(reading.limit)} credit balance`
+    if (reading.windowKind === 'total_used' && reading.used !== null && reading.limit === null)
+      return `${formatUsdAmount(reading.used)} reported`
+    if (reading.windowKind === 'credits'|| reading.windowKind === 'monthly') {
       const left =
         reading.used !== null && reading.limit !== null
           ? reading.limit - reading.used

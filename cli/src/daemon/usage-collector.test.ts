@@ -238,16 +238,43 @@ describe('turn-free usage readers', () => {
     expect(result).toMatchObject({
       status: 'read',
       detectedPlan: {
-        label: 'AI Gateway credit grant',
+        label: 'Token Pass',
         source: 'vercel-gateway',
       },
       rows: [
-        expect.objectContaining({ rawId: 'vercel-gateway:window', windowKind: 'daily' }),
+        // The response gave no started_at, so the window length is unknown, not guessed.
+        expect.objectContaining({ rawId: 'vercel-gateway:window', windowKind: 'unknown', windowMinutes: null }),
         expect.objectContaining({ rawId: 'vercel-gateway:pass', windowKind: 'monthly' }),
-        expect.objectContaining({ rawId: 'vercel-gateway:balance', windowKind: 'balance' }),
+        expect.objectContaining({ rawId: 'vercel-gateway:total', windowKind: 'total_used' }),
       ],
     })
     expect(deps.run).not.toHaveBeenCalled()
+  })
+
+  it('labels a gateway account without a pass "AI Gateway credits" and reads its balance without error', async () => {
+    const subject = {
+      harness: 'codex',
+      accountRef: 'credits-only',
+      model: '',
+      usageSource: 'vercel-ai-gateway' as const,
+      apiKeyEnv: 'SYNTH_AI_GATEWAY_KEY',
+      env: { SYNTH_AI_GATEWAY_KEY: 'synthetic' },
+    }
+    for (const body of [{ balance: '7.5', total_used: '2.5' }, { balance: '7.5', total_used: '2.5', token_pass: null }]) {
+      const result = await readHarnessUsage(subject, {
+        ...deps,
+        now: 1000,
+        fetch: vi.fn(async () => new Response(JSON.stringify(body), { status: 200 })) as typeof fetch,
+      })
+      expect(result).toMatchObject({
+        status: 'read',
+        detectedPlan: { label: 'AI Gateway credits', source: 'vercel-gateway' },
+        rows: [
+          expect.objectContaining({ rawId: 'vercel-gateway:balance', limit: 7.5 }),
+          expect.objectContaining({ rawId: 'vercel-gateway:total', used: 2.5 }),
+        ],
+      })
+    }
   })
 
   it('returns auth-required for a gateway subject with a missing key or 401', async () => {
@@ -310,7 +337,7 @@ describe('turn-free usage readers', () => {
     })
   })
 
-  it('labels a declared high-allowance pass without a short window as Token Pass Plus', async () => {
+  it('labels any pass Token Pass and ignores a declared tier or plan', async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request) => {
       if (String(url).endsWith('/credits')) {
         return new Response(
@@ -341,7 +368,8 @@ describe('turn-free usage readers', () => {
     )
     expect(result).toMatchObject({
       status: 'read',
-      detectedPlan: { label: 'Token Pass Plus', source: 'vercel-gateway' },
+      detectedPlan: { label: 'Token Pass', source: 'vercel-gateway' },
+      rows: [expect.objectContaining({ rawId: 'vercel-gateway:window', windowKind: 'unknown', windowMinutes: null }), expect.anything(), expect.anything()],
     })
   })
 

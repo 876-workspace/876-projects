@@ -44,6 +44,15 @@ export type QuotaParse = {
   evidence: string
 }
 
+/**
+ * AI Gateway answers 402 when the model is not one the Token Pass covers
+ * ("Token Pass only covers requests served by the token-pass provider"). The
+ * pass is not spent: this is a route error for that model, never quota. A 429
+ * is the spent rolling window and a 403 the spent monthly allowance.
+ */
+const TOKEN_PASS_NOT_COVERED =
+  /token pass only covers requests served by the token-pass provider/i
+
 const NONE: QuotaParse = { class: 'none', evidence: '' }
 const EVIDENCE_MAX = 200
 
@@ -110,6 +119,12 @@ export function parseHarnessEnd(input: QuotaParseInput): QuotaParse {
   }
 
   const lines = terminal.lines.filter((line) => !isEight76RefusalLine(line))
+  const notCovered = lines.find((line) => TOKEN_PASS_NOT_COVERED.test(line))
+  if (notCovered)
+    return {
+      class: 'model',
+      evidence: sanitizeActivityText(cleanModelErrorMessage(notCovered), EVIDENCE_MAX) ?? '',
+    }
   const matcher = MATCHERS[input.launch.harness]
   if (matcher) {
     const authLine = lines.find((line) => matcher.auth.test(line))

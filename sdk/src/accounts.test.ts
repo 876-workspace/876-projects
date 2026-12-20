@@ -242,7 +242,7 @@ describe('accounts and open quota window contracts', () => {
         windowKind: 'daily',
         resetsAt: Date.parse('2026-12-20T00:02:00Z') / 1000,
       })
-    ).toBe('$0.04 of $1.00 today, resets 00:02 UTC')
+    ).toBe('$0.0400 of $1.00 today, resets 00:02 UTC')
     expect(
       formatLimitQuantity({
         used: 0.04,

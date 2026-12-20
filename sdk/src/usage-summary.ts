@@ -5,6 +5,7 @@ import {
   usageLimitStatus,
 } from './fleet-readiness.js'
 import { formatWhen } from './fleet-time.js'
+import { gatewayUsageCard, type GatewayUsageCard } from './gateway-usage.js'
 import type { FleetAccount } from './machines.js'
 import { usageWindowStatus, type UsageLimitReading } from './usage-ledger.js'
 
@@ -44,6 +45,8 @@ export type FleetUsageAccount = {
   /** Account-wide limits first (5-hour, then weekly, then others), then model-scoped by title. */
   limits: FleetUsageLimit[]
   unavailable: { reason: string } | null
+  /** The Vercel AI Gateway card, for accounts read from the gateway; its rows are also in `limits`. */
+  gateway?: GatewayUsageCard | null
 }
 
 export type FleetUsageSummary = {
@@ -200,6 +203,7 @@ function summarizeAccount(
       return a.limit.title.localeCompare(b.limit.title)
     })
   const limits = ranked.map((entry) => entry.limit)
+  const gateway = gatewayUsageCard(account, now)
   const percents = limits
     .filter(
       (limit) =>
@@ -223,6 +227,7 @@ function summarizeAccount(
           : null,
       limits,
       unavailable: unavailableReason ? { reason: unavailableReason } : null,
+      ...(gateway ? { gateway } : {}),
     },
   }
 }
