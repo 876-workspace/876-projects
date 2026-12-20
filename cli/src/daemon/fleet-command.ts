@@ -247,8 +247,14 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
       const owner = request.ownerName ? `  ${request.ownerName}` : ''
       const route = [request.harness, request.model].filter(Boolean).join(' ')
       const runtime = route ? `  [${route}]` : ''
+      const runtimeLabel = request.runtime ? `  ${request.runtime}` : ''
+      const blockRef = request.blockRef ? `  ${request.blockRef}` : ''
+      const memory =
+        request.runtime === 'rex' && request.memoryMb != null
+          ? `  ${request.memoryMb} MB`
+          : ''
       lines.push(
-        `  ${request.state.padEnd(10)} ${issueLabel} ${request.key} ${formatAge(request.ageSeconds)}${runtime}  parent ${request.orchestratorId}${reason}${owner}`
+        `  ${request.state.padEnd(10)} ${issueLabel} ${request.key} ${formatAge(request.ageSeconds)}${runtime}${runtimeLabel}${blockRef}${memory}  parent ${request.orchestratorId}${reason}${owner}`
       )
     }
     for (const proc of observed) {

@@ -74,6 +74,34 @@ describe('Fleet overview', () => {
     )
   })
 
+  it('shows Rex worker runtime, harness, model, block ref, age and memory in the worker row', () => {
+    render(
+      <FleetPage
+        initialFleet={fleet({ machines: [machine()] })}
+        initialBoard={board([
+          request({
+            key: 'agex_rex',
+            executionId: 'agex_rex',
+            harness: 'codex',
+            model: 'gpt-6.2-sol',
+            runtime: 'rex',
+            blockRef: 'block:abcd-1234',
+            memoryMb: 1500,
+            ageSeconds: 125,
+          }),
+        ])}
+        generatedAt={NOW}
+      />
+    )
+    const worker = screen.getByTestId('machine-worker')
+    expect(worker).toHaveTextContent('Orchestrator orch_1')
+    expect(worker).toHaveTextContent('codex gpt-6.2-sol')
+    expect(worker).toHaveTextContent('rex')
+    expect(worker).toHaveTextContent('block:abcd-1234')
+    expect(worker).toHaveTextContent('1.5 GB')
+    expect(worker).toHaveTextContent('2m')
+  })
+
   it('opens with one sentence on what needs you, and puts the machine that needs a look first', () => {
     render(
       <FleetPage

@@ -107,6 +107,7 @@ import {
 } from './usage-preflight.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { RexClient } from '../runtimes/rex-client.js'
+import type { RexLaunchMetadata } from '../runtimes/rex-forwarder.js'
 import { runInRex } from '../runtimes/rex-runner.js'
 import {
   recordRexBinding,
@@ -336,7 +337,8 @@ export type DelegationContext = {
     blockRef: string,
     executionId: string,
     pid: number | null,
-    deadlineAt?: number
+    deadlineAt?: number,
+    launch?: RexLaunchMetadata
   ) => Promise<void>
   workerMemoryMaxMb?: number
 }
@@ -1234,6 +1236,9 @@ export async function startDelegation(
       }, 'crashed')
     }
     let bindingPending = false
+    const resolvedAccount = await resolveRouteAccount(host, route, {
+      env: options.env,
+    })
     if (options.recordRexLaunch) {
       const deadlineAt = maxRuntimeMs
         ? (options.now ? options.now() * 1000 : Date.now()) + maxRuntimeMs
@@ -1242,7 +1247,19 @@ export async function startDelegation(
         started.blockRef,
         executionId,
         started.pid,
-        deadlineAt
+        deadlineAt,
+        {
+          key: executionId,
+          runId: execution.runId,
+          parentExecutionId: execution.parentExecutionId ?? '',
+          briefId: brief.id,
+          memoryMb: route.minMemoryMb ?? 1500,
+          after,
+          join: snapshot?.join === true,
+          accountRef: resolvedAccount.accountRef,
+          harness: route.harness,
+          model: target.model ?? route.model,
+        }
       )
     } else {
       const binding = await recordRexBinding({
@@ -1252,6 +1269,8 @@ export async function startDelegation(
         executionId,
         blockRef: started.blockRef,
         pid: started.pid,
+        harness: route.harness,
+        model: target.model ?? route.model,
         retryDelaysMs: options.bindingRetryDelaysMs,
       })
       if (binding.bindingRecorded) {

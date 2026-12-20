@@ -231,6 +231,7 @@ export async function runDaemon(
   const api = options.api ?? (() => stored)
   let outbox!: Outbox
   let running!: Engine
+  let rex!: RexForwarder
   const delegationApi = async () =>
     options.delegationApi ?? (await resolveDelegationApi(options.homeDir))
   const quotaHost = {
@@ -563,13 +564,24 @@ export async function runDaemon(
   let lastApiError: string | null = null
   await outbox.load()
   await sweepEnvFiles(envFileDir(options.homeDir))
-  const rex = new RexForwarder({
+  const admission = new ServerAdmission({
+    api,
+    homeDir: options.homeDir,
+    machineId: id,
+    log: (message) => void log(message),
+  })
+  const admissionContext = async () => {
+    if (!running) throw new Error('daemon is still starting')
+    return running.admissionContext()
+  }
+  rex = new RexForwarder({
     client: new RexClient(), outbox, machineId: id,
     stateFile: join(paths.dir, 'rex-forwarder.json'),
     registrations: async () => (await scanPidRegistry(options.homeDir)).flatMap((entry) =>
       entry.rexBlock && entry.executionId ? [[entry.rexBlock, entry.executionId] as const] : []),
     log: (message) => void log(message),
     onTerminal: (executionId) => settleRexDelegation(running, executionId),
+    admission: admission.runtimeAdmission(admissionContext),
   })
   machine.rexFacts = () => rex.facts
   const noticesCache = createDaemonNoticesCache(delegationApi)
@@ -581,7 +593,7 @@ export async function runDaemon(
     probes: options.probes,
     usage: options.usage,
     observerTokens,
-    recordRexLaunch: (blockRef: string, executionId: string, pid: number | null, deadlineAt?: number) => rex.recordLaunch(blockRef, executionId, pid, deadlineAt),
+    recordRexLaunch: (blockRef: string, executionId: string, pid: number | null, deadlineAt?: number, launch?: Parameters<typeof rex.recordLaunch>[4]) => rex.recordLaunch(blockRef, executionId, pid, deadlineAt, launch),
     workerMemoryMaxMb,
     log: (message: string) => void log(message),
   })
@@ -614,12 +626,9 @@ export async function runDaemon(
     machineId: id,
     machineLabel: (await machineConfig(options.homeDir)).label,
     machine,
-    admission: new ServerAdmission({
-      api,
-      homeDir: options.homeDir,
-      machineId: id,
-      log: (message) => void log(message),
-    }),
+    admission,
+    externalWorkers: () => rex.runningCount(),
+    externalBoardWorkers: () => rex.running(),
     state,
     journal,
     outbox,

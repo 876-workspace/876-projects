@@ -32,6 +32,8 @@ export type RecordRexBindingInput = {
   executionId: string
   blockRef: string
   pid: number | null
+  harness?: string | null
+  model?: string | null
   /** Waits between retries of the binding update. */
   retryDelaysMs?: readonly number[]
   sleep?: (ms: number) => Promise<void>
@@ -104,7 +106,16 @@ export async function startRexRecipe(
 export async function recordRexBinding(
   input: RecordRexBindingInput
 ): Promise<RecordRexBindingResult> {
-  const { projects, organizationId, homeDir, executionId, blockRef, pid } = input
+  const {
+    projects,
+    organizationId,
+    homeDir,
+    executionId,
+    blockRef,
+    pid,
+    harness,
+    model,
+  } = input
   const delays = input.retryDelaysMs ?? BINDING_RETRY_DELAYS_MS
   const sleep = input.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)))
   const machine = await machineId(homeDir)
@@ -115,6 +126,8 @@ export async function recordRexBinding(
     threadRef: blockRef,
     ...(pid ? { pid } : {}),
     ...(machine ? { machineId: machine } : {}),
+    ...(harness ? { harness } : {}),
+    ...(model && model !== 'default' ? { model } : {}),
     metadata: { rexRef: blockRef },
   } as const
   let failure = ''

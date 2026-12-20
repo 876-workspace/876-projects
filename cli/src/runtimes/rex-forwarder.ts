@@ -3,6 +3,11 @@ import { readFile, rename, writeFile } from 'node:fs/promises'
 import { setTimeout as delay } from 'node:timers/promises'
 import { z } from 'zod'
 import { sanitizeActivityText } from '@876/projects/agent-activity'
+import type { ExecutionExitClass } from '@876/projects'
+import type {
+  RuntimeAdmission,
+  RuntimeAdmissionTracker,
+} from '../daemon/admission-board.js'
 import type { Outbox } from '../daemon/outbox.js'
 import {
   RexClient,
@@ -40,6 +45,18 @@ const stateSchema = z.object({
   deadlines: z.record(z.string(), z.number()).default({}),
 })
 type Tracked = z.infer<typeof trackedSchema>
+export type RexLaunchMetadata = {
+  key: string
+  runId: string
+  parentExecutionId: string
+  briefId: string
+  memoryMb: number
+  after: string[]
+  join: boolean
+  accountRef?: string | null
+  harness?: string | null
+  model?: string | null
+}
 export type RexFacts = {
   kind: 'rex'
   version: string
@@ -58,6 +75,7 @@ type Options = {
   registrations?: () => Promise<ReadonlyArray<readonly [string, string]>>
   closeExited?: boolean
   onTerminal?: (executionId: string) => Promise<void>
+  admission?: RuntimeAdmissionTracker
   log: (message: string) => void
   now?: () => number
   bootTimeMs?: () => Promise<number | null>
@@ -77,6 +95,8 @@ export class RexForwarder {
   // Retain the first deadline even when Rex removes a previous attempt's block.
   private deadlines = new Map<string, number>()
   private registrations = new Map<string, string>()
+  private admissions = new Map<string, RuntimeAdmission>()
+  private launches = new Map<string, RexLaunchMetadata>()
   private instance?: string
   private factsValue?: RexFacts
   private serial = Promise.resolve()
@@ -88,6 +108,26 @@ export class RexForwarder {
   constructor(private readonly options: Options) {}
   get facts() {
     return this.factsValue
+  }
+
+  runningCount(): number {
+    return this.running().length
+  }
+
+  running(): ReadonlyArray<{
+    key: string
+    executionId: string
+    pid: number | null
+    startTime: null
+  }> {
+    return [...this.tracked.values()]
+      .filter((entry) => !entry.terminal)
+      .map((entry) => ({
+        key: entry.executionId,
+        executionId: entry.executionId,
+        pid: entry.pid,
+        startTime: null,
+      }))
   }
 
   private queue<T>(work: () => Promise<T>) {
@@ -183,7 +223,8 @@ export class RexForwarder {
     blockRef: string,
     executionId: string,
     pid: number | null,
-    deadlineAt?: number
+    deadlineAt?: number,
+    launch?: RexLaunchMetadata
   ) {
     return this.queue(async () => {
       await this.load()
@@ -191,25 +232,31 @@ export class RexForwarder {
       const id = baseExecutionId(executionId)
       if (deadlineAt !== undefined && !this.deadlines.has(id))
         this.deadlines.set(id, deadlineAt)
+      if (launch) this.launches.set(blockRef, launch)
       const entry = this.tracked.get(blockRef)
       if (entry) {
+        if (launch && !this.admissions.has(blockRef))
+          await this.claimAdmission(launch, blockRef, pid ?? entry.pid)
         // A created event can arrive before the launcher records its deadline.
         if (entry.deadlineAt === undefined && this.deadlines.has(id)) {
           entry.deadlineAt = this.deadlines.get(id)
           await this.save()
           if (!entry.terminal) await this.sendStarted(blockRef, entry, true)
         }
-        if (entry.terminal || !pid) return
-        if (entry.pid && entry.pid !== pid) {
-          await this.terminal(blockRef, entry, undefined, 'Rex restored a fresh shell')
-        } else if (!entry.pid) {
+        if (entry.terminal) return
+        if (!entry.pid && pid) {
           entry.pid = pid
           await this.send(blockRef, entry, 'pid', { pid })
           await this.save()
         }
+        if (!pid) return
+        if (entry.pid && entry.pid !== pid) {
+          await this.terminal(blockRef, entry, undefined, 'Rex restored a fresh shell')
+          return
+        }
         return
       }
-      await this.recordStarted(blockRef, id, executionId, pid)
+      await this.recordStarted(blockRef, id, executionId, pid, launch)
     })
   }
 
@@ -217,7 +264,8 @@ export class RexForwarder {
     ref: string,
     executionId: string,
     label: string,
-    pid: number | null
+    pid: number | null,
+    launch?: RexLaunchMetadata
   ) {
     const attempt = executionAttempt(label)
     const entry: Tracked = {
@@ -229,14 +277,51 @@ export class RexForwarder {
       startedAt: this.options.now?.() ?? Date.now(),
       deadlineAt: this.deadlines.get(baseExecutionId(executionId)),
     }
-    await this.sendStarted(ref, entry)
     this.tracked.set(ref, entry)
     await this.save()
+    if (launch) await this.claimAdmission(launch, ref, pid)
+    await this.sendStarted(ref, entry)
     return entry
+  }
+
+  private async claimAdmission(
+    launch: RexLaunchMetadata,
+    blockRef: string,
+    pid: number | null
+  ) {
+    const admission = await this.options.admission
+      ?.claim({
+        key: launch.key,
+        runId: launch.runId,
+        parentExecutionId: launch.parentExecutionId,
+        briefId: launch.briefId,
+        memoryMb: launch.memoryMb,
+        after: launch.after,
+        join: launch.join,
+        accountRef: launch.accountRef ?? null,
+      })
+      .catch(() => null)
+    if (!admission) return null
+    this.admissions.set(blockRef, admission)
+    if (admission.leaseId && pid)
+      await this.acknowledgeAdmission(admission.key, admission.leaseId, pid)
+    return admission
+  }
+
+  private async acknowledgeAdmission(
+    key: string,
+    leaseId: string,
+    pid: number
+  ) {
+    await this.options.admission
+      ?.acknowledge(key, leaseId, pid)
+      .catch(() => undefined)
   }
 
   private async sendStarted(ref: string, entry: Tracked, replace = false) {
     const { label, pid, attempt, deadlineAt } = entry
+    const launch = this.launches.get(ref)
+    const model = launch?.model && launch.model !== 'default' ? launch.model : undefined
     await this.send(ref, entry, 'started', {
       provider: 'rex',
       ...(executionLabel.test(label) ? { authority: 'projects' } : {}),
@@ -244,6 +329,8 @@ export class RexForwarder {
       machineId: this.options.machineId,
       threadRef: ref,
       ...(pid ? { pid } : {}),
+      ...(launch?.harness ? { harness: launch.harness } : {}),
+      ...(model ? { model } : {}),
       metadata: {
         rexRef: ref,
         rexLabel: sanitizeActivityText(label) ?? '',
@@ -251,6 +338,7 @@ export class RexForwarder {
         ...(deadlineAt !== undefined
           ? { deadlineAt: new Date(deadlineAt).toISOString() }
           : {}),
+        ...(launch?.memoryMb ? { memoryMb: launch.memoryMb } : {}),
       },
     }, replace)
   }
@@ -315,6 +403,18 @@ export class RexForwarder {
     })
     entry.terminal = true
     await this.save()
+    const admission = this.admissions.get(ref)
+    if (admission && this.options.admission)
+      await this.options.admission
+        .finish(
+          admission.key,
+          admission.leaseId,
+          this.exitClass(exit, stopReason),
+          detail
+        )
+        .catch(() => undefined)
+    this.admissions.delete(ref)
+    this.launches.delete(ref)
     if (stopReason || executionLabel.test(entry.label)) {
       const cleanup = this.options.onTerminal?.(entry.executionId).catch(
         (error) => {
@@ -332,6 +432,17 @@ export class RexForwarder {
     ) {
       await this.options.client.close(ref).catch(() => {})
     }
+  }
+
+  private exitClass(
+    exit: RexExit | undefined,
+    stopReason: 'cancelled' | 'max-runtime' | undefined
+  ): ExecutionExitClass {
+    if (stopReason === 'cancelled') return 'cancelled'
+    if (stopReason === 'max-runtime') return 'failed'
+    if (!exit) return 'machine-lost'
+    if (exit.error?.startsWith('signal: ')) return 'external-kill'
+    return exit.exit_code === 0 ? 'completed' : 'failed'
   }
 
   private async adopt(

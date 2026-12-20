@@ -169,6 +169,18 @@ describe('eight76 fleet status', () => {
     expect(logs).toEqual(['worker-2: workers 2 of 4, 5120 MB available'])
   })
 
+  it('includes Rex workers in local fleet status headroom', async () => {
+    const { code, logs } = statusRun(
+      async () => ({
+        headroom: { workers: 3, maxWorkers: 4, availableMb: 4096 },
+      }),
+      'status',
+      '--local'
+    )
+    expect(await code).toBe(0)
+    expect(logs).toEqual(['worker-2: workers 3 of 4, 4096 MB available'])
+  })
+
   it('says so when the machine has no worker limit', async () => {
     const { code, logs } = statusRun(
       async () => ({
@@ -216,6 +228,44 @@ describe('eight76 fleet status', () => {
     expect(call).toHaveBeenCalledTimes(1)
     expect(call).toHaveBeenCalledWith('sweep', {}, 2000)
     expect(logs.join('\n')).toContain('Machines: none enrolled')
+  })
+
+  it('shows Rex workers in the full execution board output', () => {
+    const text = formatExecutionBoard({
+      machines: [
+        {
+          machineId: 'machine_1',
+          label: 'worker-1',
+          online: true,
+          requests: [
+            {
+              id: 'rdi_rex',
+              key: 'agex_rex',
+              state: 'running',
+              reasonCode: null,
+              reasonDetail: null,
+              machineId: 'machine_1',
+              orchestratorId: 'orch_1',
+              runId: 'run_1',
+              issueId: 'iss_1',
+              issueIdentifier: 'PROJ-1',
+              memoryMb: 1500,
+              accountRef: null,
+              expiresAt: null,
+              executionId: 'agex_rex',
+              harness: 'codex',
+              model: 'gpt-6.2-sol',
+              runtime: 'rex',
+              blockRef: 'block:abcd-1234',
+              ageSeconds: 125,
+            },
+          ],
+        },
+      ],
+    })
+    expect(text).toMatch(
+      /running\s+PROJ-1\s+agex_rex 2m\s+\[codex gpt-6\.2-sol\]\s+rex\s+block:abcd-1234\s+1500 MB/
+    )
   })
 
   it('separates offline host placement, account access, and collector leases from observed quota', () => {

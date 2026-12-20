@@ -2,7 +2,11 @@ import { mkdtemp, mkdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ExecutionBoard, ExecutionRequest } from '@876/projects'
+import type {
+  ExecutionBoard,
+  ExecutionBoardRequest,
+  ExecutionRequest,
+} from '@876/projects'
 import type { DaemonClient } from '@876/projects/agent-daemon'
 
 import { parseWaitDuration } from '../cli.js'
@@ -30,6 +34,16 @@ const request = (over: Partial<ExecutionRequest>): ExecutionRequest => ({
   ...over,
 })
 
+const boardRequest = (
+  over: Partial<ExecutionBoardRequest>
+): ExecutionBoardRequest => {
+  const { leaseId: _leaseId, attemptNumber: _attemptNumber, ...rest } = request({})
+  return {
+    ...rest,
+    ...over,
+  }
+}
+
 const board: ExecutionBoard = {
   machines: [
     {
@@ -53,6 +67,35 @@ const board: ExecutionBoard = {
 }
 
 describe('eight76 fleet board', () => {
+  it('lists Rex workers with machine, Issue, harness, model, block ref, age and memory', () => {
+    const text = formatExecutionBoard({
+      machines: [
+        {
+          machineId: 'hz-main',
+          label: 'hz-main',
+          online: true,
+          requests: [
+            boardRequest({
+              key: 'agex_rex',
+              executionId: 'agex_rex',
+              state: 'running',
+              issueIdentifier: 'PROJ-1066',
+              harness: 'codex',
+              model: 'gpt-6.2-sol',
+              runtime: 'rex',
+              blockRef: 'block:abcd-1234',
+              memoryMb: 1500,
+              ageSeconds: 125,
+            }),
+          ],
+        },
+      ],
+    })
+    expect(text).toMatch(
+      /running\s+PROJ-1066\s+agex_rex 2m\s+\[codex gpt-6\.2-sol\]\s+rex\s+block:abcd-1234\s+1500 MB\s+parent exe_orch/
+    )
+  })
+
   it('lists every request by machine with orchestrator, Issue, age and reason', () => {
     const text = formatExecutionBoard(board)
     expect(text).toContain('hz-main (online): 1 running, 1 waiting')
@@ -437,6 +480,85 @@ describe('ServerAdmission', () => {
       holds: [],
       keys: [],
     })
+  })
+
+  it('records a Rex admission without waiting for or blocking on a refused claim', async () => {
+    const post = vi.fn(async (..._args: unknown[]) => request({}))
+    const claim = vi.fn(async (..._args: unknown[]) => ({
+      claimed: null,
+      waiting: [
+        {
+          ...request({
+            key: 'exe_rex',
+            state: 'queued',
+            reasonCode: 'MACHINE_AT_CAPACITY',
+            reasonDetail: "0 workers hold the machine's 1 slots",
+          }),
+          leaseId: null,
+          attemptNumber: 0,
+        },
+      ],
+      ended: [],
+    }))
+    const finish = vi.fn(async () => ({ finished: true }))
+    const admission = new ServerAdmission({
+      api: () =>
+        ({
+          executionRequests: { post, claim, finish },
+        }) as unknown as DaemonApi,
+      homeDir: home,
+      machineId: 'm1',
+      log: () => {},
+    })
+    const runtime = admission.runtimeAdmission(async () => ({
+      capacity: { maxWorkers: 1, availableMb: 1000, pressure: 0 },
+      live: [],
+    }))
+    const result = await runtime.claim({
+      ...launch,
+      key: 'exe_rex',
+      memoryMb: 64,
+    })
+    expect(result).toMatchObject({
+      key: 'exe_rex',
+      leaseId: null,
+      verdict: { kind: 'wait', code: 'MACHINE_AT_CAPACITY' },
+    })
+    expect(post).toHaveBeenCalledWith(
+      'm1',
+      'secret',
+      expect.objectContaining({ key: 'exe_rex', memoryMb: 64 })
+    )
+    await runtime.finish('exe_rex', null, 'failed', 'runtime ended')
+    expect(finish).toHaveBeenCalledWith(
+      'm1',
+      'secret',
+      'exe_rex',
+      expect.objectContaining({ exitClass: 'failed', summary: 'runtime ended' })
+    )
+  })
+
+  it('returns null from the runtime admission adapter when posting fails', async () => {
+    const admission = new ServerAdmission({
+      api: () =>
+        ({
+          executionRequests: {
+            post: vi.fn(async () => {
+              throw new Error('503')
+            }),
+            claim: vi.fn(),
+            finish: vi.fn(),
+          },
+        }) as unknown as DaemonApi,
+      homeDir: home,
+      machineId: 'm1',
+      log: () => {},
+    })
+    const runtime = admission.runtimeAdmission(async () => ({
+      capacity: { maxWorkers: 1, availableMb: 1000, pressure: 0 },
+      live: [],
+    }))
+    expect(await runtime.claim({ ...launch, key: 'exe_rex' })).toBeNull()
   })
 })
 

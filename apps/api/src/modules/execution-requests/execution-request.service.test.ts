@@ -91,6 +91,100 @@ describe('execution-request.service (PROJ-246)', () => {
     mocks.prisma.runDispatchItem.findMany.mockResolvedValue([])
   })
 
+  it('lists a Rex admission row with runtime, harness, model, block ref and memory', async () => {
+    mocks.prisma.machine.findMany.mockResolvedValueOnce([
+      {
+        id: 'mch_rex',
+        label: 'rex-host',
+        osFingerprint: 'fp_rex',
+        sampledAt: BigInt(now - 10),
+        lastHeartbeatAt: BigInt(now - 10),
+        updatedAt: BigInt(now - 10),
+        createdAt: 5000n,
+        ownerUserId: null,
+        visibility: 'organization',
+        observedProcesses: [],
+        snapshot: null,
+        facts: null,
+        draining: false,
+        enrollments: [{ revokedAt: null }],
+      },
+    ])
+    mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
+      {
+        id: 'rdi_rex',
+        tenantId,
+        runId: 'run_rex',
+        parentExecutionId: 'agex_orch',
+        issueId: 'iss_rex',
+        taskId: 'agex_rex',
+        briefId: 'brf_rex',
+        spec: {},
+        policy: {},
+        state: 'running',
+        reasonCode: null,
+        reasonDetail: null,
+        machineId: 'mch_rex',
+        memoryMb: 1500,
+        leaseId: 'lease_rex',
+        leaseExpiresAt: BigInt(now + 300),
+        attemptCount: 1,
+        expiresAt: null,
+        createdAt: BigInt(now - 125),
+        updatedAt: BigInt(now - 5),
+      },
+    ])
+    mocks.prisma.execution.findMany.mockImplementation(
+      async (args: { where: { id?: { in?: string[] }; OR?: unknown } }) => {
+        if (args.where.OR) return []
+        if (args.where.id?.in) {
+          if (args.where.id.in.includes('agex_orch')) return []
+          expect(args.where.id.in).toEqual(['agex_rex'])
+          return [
+            {
+              id: 'agex_rex',
+              runId: 'run_rex',
+              assignedIssueId: 'iss_rex',
+              run: { issueId: 'iss_rex' },
+              harnessKey: 'codex',
+              rawModelIdentifier: 'gpt-6.2-sol',
+              modelKey: null,
+              runtimeBinding: {
+                provider: 'rex',
+                harness: 'codex',
+                model: 'gpt-6.2-sol',
+                threadRef: 'block:abcd-1234',
+                machineId: 'mch_rex',
+                runtimeStatus: 'running',
+                metadata: { memoryMb: 1500 },
+              },
+            },
+          ]
+        }
+        return [{ id: 'agex_rex', runId: 'run_rex', assignedIssueId: 'iss_rex', run: { issueId: 'iss_rex' } }]
+      }
+    )
+    mocks.prisma.issue.findMany.mockResolvedValueOnce([
+      { id: 'iss_rex', identifier: 'PROJ-1066', creatorActorId: null },
+    ])
+
+    const board = await executionBoard(tenantId, undefined, now)
+
+    expect(board.machines[0]!.requests).toEqual([
+      expect.objectContaining({
+        key: 'agex_rex',
+        executionId: 'agex_rex',
+        state: 'running',
+        issueIdentifier: 'PROJ-1066',
+        harness: 'codex',
+        model: 'gpt-6.2-sol',
+        runtime: 'rex',
+        blockRef: 'block:abcd-1234',
+        memoryMb: 1500,
+      }),
+    ])
+  })
+
   it.each([
     [
       'admits a request whose parent holds the Issue claim',
