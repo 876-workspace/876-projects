@@ -228,6 +228,10 @@ export async function runDaemon(
               { credential: credentials.credential, fetch: fetcher }
             ),
             tokens: observerTokens,
+            onHeartbeatDowngrade: (dropped, refusal) =>
+              void log(
+                `machine heartbeat: the server does not accept ${dropped.join(', ')} yet, so the heartbeat was sent without it (${refusal}). Update Projects to restore these facts.`
+              ),
           }
         )
       : null
