@@ -565,11 +565,23 @@ export async function plansImportCommand(
       dryRun,
       lastImportedAt,
     } satisfies Parameters<typeof api.projects.delivery.planImports.create>[2]
-    let res = await api.projects.delivery.planImports.create(
-      api.organizationId,
-      projectId,
-      request
-    )
+    const sendGroup = async () => {
+      const progress = setInterval(() => {
+        deps.print(
+          `Importing ${folderName}: waiting for group ${index + 1} of ${batches.length} to finish…`
+        )
+      }, 10_000)
+      try {
+        return await api.projects.delivery.planImports.create(
+          api.organizationId,
+          projectId,
+          request
+        )
+      } finally {
+        clearInterval(progress)
+      }
+    }
+    let res = await sendGroup()
     // A group is idempotent, so a transient server failure (a slow database
     // transaction, a function timeout) is retried before the import stops.
     for (
@@ -577,12 +589,11 @@ export async function plansImportCommand(
       res.error && isTransientImportError(res.error.code) && attempt < 4;
       attempt++
     ) {
-      await new Promise((resolve) => setTimeout(resolve, attempt * 3000))
-      res = await api.projects.delivery.planImports.create(
-        api.organizationId,
-        projectId,
-        request
+      deps.print(
+        `Importing ${folderName}: retrying group ${index + 1} of ${batches.length} (attempt ${attempt + 1} of 4).`
       )
+      await new Promise((resolve) => setTimeout(resolve, attempt * 3000))
+      res = await sendGroup()
     }
     if (res.error) {
       deps.print(`Could not import ${folderName}: ${res.error.message}`)
@@ -600,6 +611,19 @@ export async function plansImportCommand(
       if (index > 0) {
         deps.print(
           `Groups 1 to ${index} were imported; run the command again to continue.`
+        )
+      }
+      if (res.error.code === 'network/timeout') {
+        deps.print(
+          'The server may still be importing this group. Wait for it to finish before retrying. Imported records are matched by source reference.'
+        )
+        if (!effectiveIssue) {
+          deps.print(
+            'Check whether the first import created an Issue. If it did, use its key with --issue when retrying to avoid creating a duplicate.'
+          )
+        }
+        deps.print(
+          'You can safely rerun the import with the same folder and Issue.'
         )
       }
       importFailed = true
