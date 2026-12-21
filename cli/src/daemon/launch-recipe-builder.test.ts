@@ -171,6 +171,10 @@ describe('build launch recipe', () => {
       expect(recipe.cwd).toBe(home)
       expect(recipe.command).toContain('MemoryMax=2048M')
       expect(JSON.stringify(recipe)).not.toContain('fixture-secret')
+      expect(recipe.command.join(' ')).not.toContain('Read the Brief.')
+      const promptFile = recipe.command.find((arg) => arg.endsWith('.txt'))!
+      expect(await readFile(promptFile, 'utf8')).toBe('Read the Brief.')
+      expect((await stat(promptFile)).mode & 0o777).toBe(0o600)
       expect((await stat(recipe.envFile)).mode & 0o777).toBe(0o600)
       expect(
         JSON.parse(await readFile(recipe.envFile, 'utf8'))

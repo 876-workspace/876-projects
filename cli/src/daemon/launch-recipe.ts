@@ -20,6 +20,7 @@ import {
   forwardCodexMcpEnv,
   headlessAccessFor,
 } from '../harnesses/command.js'
+import { workerPromptInput } from '../harnesses/worker-prompt-input.js'
 import type { DelegationApi } from './delegations.js'
 import { buildWorkerPreamble } from './launch/worker-prompt.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
@@ -432,21 +433,25 @@ export async function buildLaunchRecipe(input: {
       harness: route.harness,
     })
     const command = scopedWorkerCommand(
-      forwardCodexMcpEnv(
-        buildDelegatedHarnessCommand(
-          {
-            taskId: execution.taskId ?? executionId,
-            briefId: execution.briefId,
-            harness: route.harness,
-            model: model.rawModelIdentifier,
-            effort: route.effort,
-            access: 'trusted',
-            cwd,
-          },
-          prompt,
-          { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+      await workerPromptInput(
+        forwardCodexMcpEnv(
+          buildDelegatedHarnessCommand(
+            {
+              taskId: execution.taskId ?? executionId,
+              briefId: execution.briefId,
+              harness: route.harness,
+              model: model.rawModelIdentifier,
+              effort: route.effort,
+              access: 'trusted',
+              cwd,
+            },
+            prompt,
+            { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+          ),
+          Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
         ),
-        Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
+        route.harness,
+        host.homeDir
       ),
       executionId,
       undefined,

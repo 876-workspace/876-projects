@@ -115,6 +115,7 @@ import {
   guardWorkerPrompt,
   loadLaunchBrief,
 } from './launch/worker-prompt.js'
+import { workerPromptInput } from '../harnesses/worker-prompt-input.js'
 import { buildWorkerEnv, forwardInjectedEnv } from './launch/worker-env.js'
 import { prepareWorkspace } from './launch/workspace.js'
 import {
@@ -999,7 +1000,11 @@ export async function startDelegation(
       const memoryMaxMb =
         options.workerMemoryMaxMb ??
         (await machineConfig(options.homeDir)).workerMemoryMaxMb
-      const workerCommand = forwardInjectedEnv(command, injection)
+      const workerCommand = await workerPromptInput(
+        forwardInjectedEnv(command, injection),
+        route.harness,
+        options.homeDir
+      )
       const worker = memoryMaxMb
         ? scopedWorkerCommand(workerCommand, executionId, undefined, {
             memoryMaxMb,
@@ -1155,7 +1160,11 @@ export async function startDelegation(
         executionId,
         parentExecutionId: execution.parentExecutionId ?? undefined,
         briefId: brief.id,
-        command: forwardInjectedEnv(command, injection),
+        command: await workerPromptInput(
+          forwardInjectedEnv(command, injection),
+          route.harness,
+          options.homeDir
+        ),
         env: childEnv.env,
         cwd,
         maxRuntimeMs,

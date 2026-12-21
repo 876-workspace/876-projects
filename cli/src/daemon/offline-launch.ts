@@ -6,6 +6,7 @@ import { daemonPaths } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
+import { workerPromptInput } from '../harnesses/worker-prompt-input.js'
 import type { HostEnvironment } from '../env.js'
 import {
   buildDelegatedHarnessCommand,
@@ -299,7 +300,11 @@ export async function launchOffline(
         )
     if (!options.attach) {
       command[0] = binary
-      command = forwardCodexMcpEnv(command, Object.keys(injection))
+      command = await workerPromptInput(
+        forwardCodexMcpEnv(command, Object.keys(injection)),
+        route.harness,
+        env.homeDir
+      )
     }
     await mkdir(paths.runs, { recursive: true, mode: 0o700 })
     const startedAt = Date.now()

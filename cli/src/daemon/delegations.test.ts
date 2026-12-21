@@ -336,7 +336,7 @@ describe('managed delegations through the daemon', () => {
       `const args = process.argv.slice(2)
 require('node:fs').writeFileSync(
   ${JSON.stringify(join(work, 'launch.json'))},
-  JSON.stringify({ args, env: process.env })
+  JSON.stringify({ args, prompt: require('node:fs').readFileSync(0, 'utf8'), env: process.env })
 )
 if (process.env.TEST_QUOTA === '1') {
   console.error('RESOURCE_EXHAUSTED (429): Individual quota reached for model gpt-5.4. Resets in 160h28m')
@@ -1103,8 +1103,9 @@ if (process.env.TEST_QUOTA === '1') {
 
     const launched = JSON.parse(
       await readFile(join(work, 'launch.json'), 'utf8')
-    ) as { args: string[] }
-    const prompt = launched.args.at(-1)!
+    ) as { args: string[]; prompt: string }
+    expect(launched.args.join(' ')).not.toContain('Objective:')
+    const prompt = launched.prompt
     expect(prompt).toContain('Objective: Ship the feature using [removed] now.')
     expect(prompt).not.toContain(triggerWord)
     expect(prompt).not.toContain('call create_goal')
@@ -1159,8 +1160,8 @@ if (process.env.TEST_QUOTA === '1') {
       await nextEvent(client, 'exec_initial')
       const launched = JSON.parse(
         await readFile(join(work, 'launch.json'), 'utf8')
-      ) as { args: string[] }
-      expect(launched.args.at(-1)).not.toContain('call create_goal')
+      ) as { args: string[]; prompt: string }
+      expect(launched.prompt).not.toContain('call create_goal')
       expect(goalWarning(result.warnings ?? [])).toBe(false)
     }, 20_000)
 
@@ -1676,7 +1677,9 @@ if (process.env.TEST_QUOTA === '1') {
           INIT_CWD: work,
         })
         // Prompt and Codex MCP env forwarding in the worker command.
-        expect(launched.command.join(' ')).toContain('You are a delegated worker')
+        expect(launched.command.join(' ')).not.toContain('You are a delegated worker')
+        const promptFile = launched.command.find((arg) => arg.endsWith('.txt'))!
+        expect(await readFile(promptFile, 'utf8')).toContain('You are a delegated worker')
         expect(launched.command.join(' ')).toContain('PROJECTS_DELEGATION_TOKEN')
         expect(launched.command).toContain('-c')
       } finally {
@@ -2156,7 +2159,7 @@ if (process.env.TEST_QUOTA === '1') {
 
       const launched = JSON.parse(
         await readFile(join(work, 'launch.json'), 'utf8')
-      ) as { args: string[]; env: Record<string, string> }
+      ) as { args: string[]; prompt: string; env: Record<string, string> }
       expect(launched.env.HOME).toBe(agyHome)
       expect(launched.env.PROJECTS_API_URL).toBe(
         'https://projects.example.test'
@@ -2167,7 +2170,7 @@ if (process.env.TEST_QUOTA === '1') {
       expect(launched.env.GIT_TERMINAL_PROMPT).toBe('0')
       expect(launched.env.GIT_SSH_COMMAND).toContain('BatchMode=yes')
 
-      const prompt = launched.args.at(-1)!
+      const prompt = launched.prompt
       expect(prompt).toContain(
         'Detailed brief instructions for offline/no-MCP workers.'
       )
