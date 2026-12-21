@@ -42,7 +42,7 @@ function createHarness(options?: {
             userId: null,
             externalReference: null,
             name: 'Acme Corporation',
-            companyName: 'Acme Corporation',
+            organizationName: 'Acme Corporation',
             email: 'ops@acme.test',
             phone: null,
             workPhone: null,

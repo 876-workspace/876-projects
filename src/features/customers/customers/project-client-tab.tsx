@@ -114,10 +114,10 @@ export function ProjectClientTab({
                       >
                         {recordDisplayName(link.customer?.name, 'Customer unavailable', link.billingCustomerId)}
                       </a>
-                      {link.customer?.companyName &&
-                      link.customer.companyName !== link.customer.name ? (
+                      {link.customer?.organizationName &&
+                      link.customer.organizationName !== link.customer.name ? (
                         <div className="text-muted-foreground text-xs">
-                          {link.customer.companyName}
+                          {link.customer.organizationName}
                         </div>
                       ) : null}
                     </td>

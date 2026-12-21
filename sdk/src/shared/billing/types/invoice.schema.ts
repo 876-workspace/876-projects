@@ -148,7 +148,7 @@ export const InvoiceDetailSchema = InvoiceSchema.extend({
   customer: z.object({
     id: z.string(),
     name: z.string(),
-    companyName: z.string().nullable(),
+    organizationName: z.string().nullable(),
     email: z.string().nullable(),
     phone: z.string().nullable(),
     addresses: z.array(

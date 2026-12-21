@@ -546,7 +546,7 @@ export interface InvoiceDetail {
   customer: {
     id: string
     name: string
-    companyName: string | null
+    organizationName: string | null
     email: string | null
     phone: string | null
     addresses: InvoiceAddress[]

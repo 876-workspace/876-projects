@@ -38,10 +38,10 @@ export function CustomersListTable({
               >
                 {customer.name}
               </a>
-              {customer.companyName &&
-              customer.companyName !== customer.name ? (
+              {customer.organizationName &&
+              customer.organizationName !== customer.name ? (
                 <div className="text-muted-foreground text-xs">
-                  {customer.companyName}
+                  {customer.organizationName}
                 </div>
               ) : null}
             </>

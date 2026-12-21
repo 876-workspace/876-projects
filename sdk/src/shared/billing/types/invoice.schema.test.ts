@@ -43,7 +43,7 @@ function invoice() {
     customer: {
       id: 'cus_1',
       name: 'Ada Lovelace',
-      companyName: null,
+      organizationName: null,
       email: null,
       phone: null,
       addresses: [],

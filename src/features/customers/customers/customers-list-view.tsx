@@ -69,7 +69,7 @@ export function CustomersListView({
             type="search"
             name="q"
             defaultValue={query}
-            placeholder="Name, company, or email"
+            placeholder="Name, organization, or email"
             className={INPUT_CLASS}
           />
         </label>

@@ -1403,7 +1403,7 @@ export function createFakeBilling(initial?: {
               items = items.filter(
                 (c) =>
                   c.name.toLowerCase().includes(needle) ||
-                  (c.companyName?.toLowerCase().includes(needle) ?? false) ||
+                  (c.organizationName?.toLowerCase().includes(needle) ?? false) ||
                   (c.email?.toLowerCase().includes(needle) ?? false)
               )
             }

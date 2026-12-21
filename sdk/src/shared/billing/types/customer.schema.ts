@@ -122,7 +122,7 @@ export const CustomerSchema = z.object({
   salutation: z.string().nullable(),
   firstName: z.string().nullable(),
   lastName: z.string().nullable(),
-  companyName: z.string().nullable(),
+  organizationName: z.string().nullable(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
   workPhone: z.string().nullable(),

@@ -33,9 +33,9 @@ export interface CustomerCreateParams {
   lastName?: string | null
 
   /**
-   * The customer's company name when they are a business.
+   * The customer's organization name when they are a business.
    */
-  companyName?: string | null
+  organizationName?: string | null
 
   /**
    * The customer's email address.
@@ -458,9 +458,9 @@ export interface Customer {
   lastName: string | null
 
   /**
-   * The customer's company name when they are a business.
+   * The customer's organization name when they are a business.
    */
-  companyName: string | null
+  organizationName: string | null
 
   /**
    * The customer's email address.
@@ -542,7 +542,7 @@ export type CustomerList = import('./common.js').List<Customer>
  * Parameters for listing customers.
  */
 export interface CustomerListParams {
-  /** Case-insensitive match on customer name, company, email, or reference. */
+  /** Case-insensitive match on customer name, organization name, email, or reference. */
   q?: string
   /**
    * Filter by lifecycle status. One of `ACTIVE` or `ARCHIVED`.

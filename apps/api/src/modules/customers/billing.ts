@@ -35,7 +35,7 @@ export type CustomersBillingCustomer = {
   name: string
   firstName?: string | null
   lastName?: string | null
-  companyName: string | null
+  organizationName: string | null
   email: string | null
   phone: string | null
   workPhone?: string | null
