@@ -2714,13 +2714,16 @@ export async function list(
     const tree = await treeWithReports(
       tx,
       tenantId,
-      await repository.list(
-        tx,
-        tenantId,
-        query.state === 'all' || query.state === 'ended'
-          ? undefined
-          : now() - ENDED_SESSION_WINDOW_SECONDS,
-        readableProjectIds ? [...readableProjectIds] : undefined
+      await repository.withAncestors(
+        await repository.list(
+          tx,
+          tenantId,
+          query.state === 'all' || query.state === 'ended'
+            ? undefined
+            : now() - ENDED_SESSION_WINDOW_SECONDS,
+          readableProjectIds ? [...readableProjectIds] : undefined
+        ),
+        (ids) => repository.byIds(tx, tenantId, ids)
       )
     )
     const roots = readableProjectIds

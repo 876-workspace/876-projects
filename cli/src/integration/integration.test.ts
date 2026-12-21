@@ -1725,6 +1725,8 @@ describe('automatic harness lifecycle', () => {
               harnessVersion: '1.0.0',
               model: 'own-model',
               reasoningEffort: 'high',
+              // A conversation the hook starts on its own is an orchestrator.
+              role: 'orchestrator',
               source: 'observed',
             },
           },

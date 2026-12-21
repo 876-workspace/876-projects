@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
+  byIds: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []),
   issue: vi.fn(),
   run: vi.fn(),
   execution: vi.fn(),
@@ -69,7 +70,11 @@ const logged = vi.hoisted(() => ({ error: vi.fn() }))
 vi.mock('../../platform/logger.js', () => ({
   getLogger: () => ({ error: logged.error, warn: vi.fn(), info: vi.fn() }),
 }))
-vi.mock('./agent-session.repository.js', () => ({
+vi.mock('./agent-session.repository.js', async (importOriginal) => ({
+  withAncestors: (
+    await importOriginal<typeof import('./agent-session.repository.js')>()
+  ).withAncestors,
+  byIds: mocks.byIds,
   transaction: mocks.transaction,
   retrieve: mocks.retrieve,
   list: mocks.list,
@@ -1613,6 +1618,29 @@ Without Projects access, return report for orchestrator to save, then:
     expect(
       (await service.list('org', { state: 'all' })).data?.sessions
     ).toHaveLength(2)
+  })
+  it('nests a live worker under an orchestrator that ended before the listing window', async () => {
+    rows.push(
+      row('worker', {
+        runId: 'run-2',
+        parentExecutionId: 'orchestrator',
+        delegationDepth: 1,
+      })
+    )
+    mocks.byIds.mockImplementationOnce(async (...args: unknown[]) =>
+      (args[2] as string[]).includes('orchestrator')
+        ? [
+            row('orchestrator', {
+              finishedAt: timestamp - 100_000n,
+              sessionOutcome: 'completed',
+              role: 'orchestrator',
+            }),
+          ]
+        : []
+    )
+    const sessions = (await service.list('org')).data?.sessions ?? []
+    expect(sessions.map((session) => session.id)).toEqual(['orchestrator'])
+    expect(sessions[0]?.children?.map((child) => child.id)).toEqual(['worker'])
   })
   it('reads never reconcile inside their read transaction', async () => {
     rows.push(row('a'))
