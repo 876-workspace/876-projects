@@ -8,7 +8,7 @@ import {
 } from '@876/projects/route-health'
 import type { CreateExecutionReportInput } from '@876/projects'
 
-import { clearAccountRefusal } from '../account-refusal.js'
+import { authRefusalDetail, clearAccountRefusal } from '../account-refusal.js'
 import { resolveRouteAccount } from '../accounts.js'
 import { createBucketMap, readBucketOverrides } from '../buckets.js'
 import { classifyExit, type ExitClassification } from '../classify.js'
@@ -234,7 +234,13 @@ export async function handleDelegationExit(
         reason,
         resetAt: reason === 'auth' ? null : resetAt,
         detail: sanitizeRouteHealthDetail(
-          classification.endDetail ?? options.outputTail
+          reason === 'auth'
+            ? await authRefusalDetail(
+                route.harness,
+                classification.endDetail ?? options.outputTail,
+                options.homeDir
+              )
+            : (classification.endDetail ?? options.outputTail)
         ),
         observedByExecutionId: executionId,
         observedAt,

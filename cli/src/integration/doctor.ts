@@ -1,6 +1,6 @@
 import { projectsFetch } from '@876/projects/request-timeout'
-import { readFile, stat } from 'node:fs/promises'
-import { join } from 'node:path'
+import { readFile, realpath, stat } from 'node:fs/promises'
+import { join, resolve } from 'node:path'
 import {
   createProjectsClient,
   createProjectsServiceCredential,
@@ -43,6 +43,9 @@ import {
   readAccountsConfig,
 } from '../daemon/accounts.js'
 import { rootSandboxFailure } from '../daemon/root-sandbox.js'
+import { readMachineId } from '../daemon/machine.js'
+import { resolveDelegationApi } from '../daemon/delegations.js'
+import { readFleetStatus } from '../daemon/fleet-read.js'
 import { probeMcpLoading } from './mcp-loading.js'
 import { findMcpRepoRoot, mcpDotEnvMismatches } from './mcp-connection.js'
 import {
@@ -161,7 +164,8 @@ export async function runDoctor(
     checks.push({
       name: 'mcp organization',
       ok: false,
-      detail: 'PROJECTS_ORGANIZATION_ID differs from the active saved credentials. Remove the stale environment override or sign in to the intended organization.',
+      detail:
+        'PROJECTS_ORGANIZATION_ID differs from the active saved credentials. Remove the stale environment override or sign in to the intended organization.',
     })
   }
   const savedKey = file?.legacy?.apiKey
@@ -296,6 +300,59 @@ export async function runDoctor(
       })
   }
   const detected = await detectTargets(env)
+  const codexHomes = new Set([
+    resolve(
+      expandConfigLocation(
+        processEnv.CODEX_HOME || join(env.homeDir, '.codex'),
+        env.homeDir
+      )
+    ),
+  ])
+  for (const instance of Object.values(accountsConfig?.instances ?? {})) {
+    if (instance.harness === 'codex' && instance.runtime !== 't3') {
+      const location = instance.configDir ?? instance.env?.CODEX_HOME
+      if (location)
+        codexHomes.add(resolve(expandConfigLocation(location, env.homeDir)))
+    }
+  }
+  const machine = await readMachineId(env.homeDir)
+  const authFiles = await Promise.all(
+    [...codexHomes].map(async (codexHome) => {
+      const auth = join(codexHome, 'auth.json')
+      const info = await stat(auth).catch(() => null)
+      return { auth, info }
+    })
+  )
+  const api =
+    machine && authFiles.some(({ info }) => info?.isFile())
+      ? await resolveDelegationApi(env.homeDir).catch(() => null)
+      : null
+  const fleet = api ? await readFleetStatus(api) : null
+  for (const { auth, info } of authFiles) {
+    if (!info?.isFile()) continue
+    const resolved = await realpath(auth).catch(() => auth)
+    const matching = fleet?.ok
+      ? fleet.fleet.machines.filter(
+          (entry) =>
+            entry.id !== machine &&
+            entry.inventories?.credentials.some(
+              (file) =>
+                file.exists &&
+                file.path.replaceAll('\\', '/').endsWith('/.codex/auth.json') &&
+                file.mtime === Math.floor(info.mtimeMs / 1000)
+            )
+        )
+      : []
+    const suspected = resolved !== auth || info.nlink > 1 || matching.length > 0
+    checks.push({
+      name: 'codex device sign-in',
+      ok: !suspected,
+      warning: suspected || !fleet?.ok,
+      detail: suspected
+        ? `Possible shared or copied auth.json${matching.length ? ` on ${matching.map((entry) => entry.label).join(', ')}` : ''}. Sign in separately with codex login --device-auth.`
+        : `No local link or matching fleet file metadata detected. Confirm this machine was signed in separately with codex login --device-auth; never copy auth.json.${fleet?.ok ? '' : ' Fleet comparison unavailable.'}`,
+    })
+  }
   if (detected.length === 0)
     checks.push({ name: 'harnesses', ok: false, detail: 'none detected' })
   // Harness listings are slow and independent: start them together so doctor

@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
+import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 
 import {
   accountRefusal,
+  authRefusalDetail,
   clearAccountRefusal,
   refusalMessage,
 } from './account-refusal.js'
@@ -56,6 +60,41 @@ describe('classifying a billing refusal', () => {
 })
 
 describe('account refusal', () => {
+  it('names the machine and recovery command for a revoked Codex refresh token', async () => {
+    const home = await mkdtemp(join(tmpdir(), 'codex-auth-refusal-'))
+    try {
+      await mkdir(join(home, '.876'))
+      await writeFile(
+        join(home, '.876', 'machine.json'),
+        JSON.stringify({ label: 'test-machine' })
+      )
+      const end = classifyExit({
+        exitCode: 1,
+        signal: null,
+        exitKnown: true,
+        connected: false,
+        managed: true,
+        outputTail: 'Your access token could not be refreshed because your refresh token was revoked. Please log out and sign in again.',
+        reportResult: null,
+        maxRuntimeMs: null,
+        cause: 'exit',
+        detail: null,
+        launch: { harness: 'codex', model: 'gpt' },
+      })
+      expect(end.endReason).toBe('auth')
+      expect(
+        await authRefusalDetail(
+          'codex',
+          end.endDetail!,
+          home
+        )
+      ).toBe(
+        'Codex refresh token revoked on test-machine. Sign in separately on that machine with codex login --device-auth.'
+      )
+    } finally {
+      await rm(home, { recursive: true, force: true })
+    }
+  })
   it('marks: a suspended auth record names the refused account', () => {
     expect(accountRefusal([record()], 'claude', 'acct_1')?.detail).toBe(
       'Account subscription refused (billing)'
@@ -73,16 +112,24 @@ describe('account refusal', () => {
   it('clears after a success and then no longer refuses', async () => {
     const routes = [record()]
     const ledger = ledgerOf(routes)
-    expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 200)).toBe(true)
+    expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 200)).toBe(
+      true
+    )
     expect(accountRefusal(routes, 'claude', 'acct_1')).toBeNull()
-    expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 300)).toBe(false)
+    expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 300)).toBe(
+      false
+    )
   })
 
   it('never clears a refusal with an older or same-second observation', async () => {
     const routes = [record({ observedAt: 200 })]
     const ledger = ledgerOf(routes)
-    expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 199)).toBe(false)
-    expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 200)).toBe(false)
+    expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 199)).toBe(
+      false
+    )
+    expect(await clearAccountRefusal(ledger, 'claude', 'acct_1', 200)).toBe(
+      false
+    )
     expect(accountRefusal(routes, 'claude', 'acct_1')).not.toBeNull()
   })
 

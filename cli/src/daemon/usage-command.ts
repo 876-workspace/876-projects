@@ -1,4 +1,5 @@
 import { machineId } from './machine.js'
+import { authRefusalDetail } from './account-refusal.js'
 import type { InstallRoute } from './launch-target.js'
 import { resolveDelegationApi } from './delegations.js'
 import {
@@ -146,7 +147,7 @@ export async function commandUsage(
         const scopeKey = buildRouteHealthScopeKey({ harnessKey: harness, accountRef: resolvedAccountRef, model: null })
         await usage.ledger.recordRoute({ id: `local:${scopeKey}`, scopeKey, harnessKey: harness, accountRef: resolvedAccountRef,
           model: null, bucket: null, status: 'suspended', reason: 'auth', resetAt: null,
-          detail: parsed.evidence, observedAt: now, observedByExecutionId: null, createdAt: now, updatedAt: now })
+          detail: await authRefusalDetail(harness, parsed.evidence, host.homeDir), observedAt: now, observedByExecutionId: null, createdAt: now, updatedAt: now })
       }
     }
     out.log(JSON.stringify(parsed))
