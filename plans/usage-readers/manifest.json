@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797891106,
+  "project": "PROJ",
+  "planId": "wpg_01a29aa91dd174b2aa903c80b3f7fecc",
+  "runId": "imprun_01a29aa920f0701cb5e6a175471f1ab8",
+  "issueId": "iss_01a29aa568f97725b002b71b3b03b51a",
+  "issue": "PROJ-1134",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a29aa91dd174b2aa903c80b3f7fecc",
+      "action": "created",
+      "base": {
+        "title": "Usage readers and fresh usage readings",
+        "body": "# Usage readers and fresh usage readings\n\nIssue PROJ-1134 · Project PROJ\n\n`eight76 usage` shows usage that is up to a day old. Two causes: the per-account readers for most Claude and agy accounts have failed since 2026-12-20 22:35 UTC (only claude4 and codex read), and the default command prints the server's stored fleet record without reading anything. Failed collectors also stop retrying (\"no retry scheduled\").\n\n| Phase | Brief | Scope |\n| --- | --- | --- |\n| Phase 1 | briefs/01-readers-and-fresh-readings.md | Fix the failing readers, read locally by default, show failures, keep retrying |\n"
+      }
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a29aa568f97725b002b71b3b03b51a",
+      "action": "unchanged"
+    },
+    "briefs/01-readers-and-fresh-readings.md": {
+      "kind": "brief",
+      "id": "impbrf_01a29aa9249b77efada08a2cc4da216f",
+      "action": "created",
+      "base": {
+        "title": "Fix the usage readers and read fresh by default",
+        "objective": null,
+        "body": "Phase 1 · Issue PROJ-1134 · Worktree `/root/wt/projects-usage` (branch `fix/usage-readers`). Edit and report; do not commit.\n\n## Facts established by the orchestrator (2026-12-21 22:10 UTC, hz-main)\n\n- `eight76 usage snapshot --local --refresh`: claude, claude2, claude3, agy, agy2, agy3, agy4 all `reader-failed`, last success 2026-12-20 22:35 UTC, \"no retry scheduled\". claude4 and codex read fine.\n- Running the reader's own command by hand works: `CLAUDE_CONFIG_DIR=/root/.claude-account2 claude -p /usage` exits 0 in about 9 s and prints:\n  ```\n  Current session: 71% used · 1h 50m of 5h · resets Dec 22, 1:20am (UTC)\n  Current week (all models): 6% used · day 4 of 7 · resets Dec 25, 12am (UTC)\n  ```\n- `readClaudeUsage` (`cli/src/daemon/usage-readers.ts:490`) parses that text correctly (71% and 6% with resets).\n- So the failure is in how the collector invokes the reader per account: the subject's `env` (config dir), the binary (`binaryOf` in `cli/src/daemon/usage-collector.ts:203`), the working directory, the runtime that runs it (the daemon moved to the `rex` runtime around then), the lock in `usage-snapshot.ts` (`usage-reader.lock`), or install discovery (`usage-installs.ts`; the fleet view says \"3 installs not linked\"). claude4 works, so compare its subject with claude2's.\n\n## Work\n\n1. **Find the real cause.** Add a debug path (e.g. `eight76 usage check --harness claude --account claude2 --verbose` or an env flag) that prints the exact argv, env keys (not values), cwd, exit code, timing and the first lines of output for one reader. Use it to find why claude2/claude3/agy fail, then fix the cause. Record the cause in the report.\n2. **Keep the failure reason.** `readerState` (`usage-snapshot.ts:95`) records only `reader-failed`. Store a short reason (timed out, exit code N, no rows parsed, spawn error) and show it in `formatUsageSnapshot` and the fleet text.\n3. **Never stop retrying.** \"no retry scheduled\" must not happen for a `failing` collector: retry with the existing backoff (capped at `MAX_BACKOFF_SECONDS`).\n4. **Fresh by default.** Plain `eight76 usage` (and `usage snapshot` without flags) refreshes this machine's readings when they are older than `REFRESH_SECONDS`, records them, then shows the merged fleet view. `--local` stays offline-only. A reading that failed shows as an error beside the account, not as the old number presented as current; the old number may follow, clearly labelled with its age.\n5. **Stale identity.** claude2 now holds a different account; it still shows the old account's 100% exhausted. When a reading comes from a different signed-in identity than the stored rows, replace the rows instead of keeping them.\n\n## Tests\n\nUnit tests for each item next to the code (`usage-snapshot.test.ts`, `usage-command` tests, collector tests with a fake `run`). Run changed test files with vitest and `pnpm exec tsc --noEmit` in `cli` and `sdk`. Then rebuild nothing; the orchestrator rebuilds the installed CLI.\n\n## Report\n\nWrite `plans/usage-readers/reports/01-readers-and-fresh-readings.md`: root cause with evidence, each fix, tests with results, and the output of the debug path for claude2 after the fix.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a29aa91e8d7308b6963d7b30862134",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n| Phase | Brief | Worker | Status |\n| --- | --- | --- | --- |\n| Phase 1 | 01-readers-and-fresh-readings | claude4 Sonnet 5.6 | running |\n"
+      }
+    }
+  }
+}

@@ -18,8 +18,29 @@ import { createBucketMap } from './buckets.js'
 import type { HostEnvironment } from '../env.js'
 import type { HarnessId } from '../harness.js'
 import { collectUsageSnapshot, formatUsageSnapshot } from './usage-snapshot.js'
+import { diagnoseUsageReader } from './usage-debug.js'
 
-export const USAGE_HELP = 'Usage: eight76 usage [snapshot [--local|--refresh] [--json]] | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
+export const USAGE_HELP = 'Usage: eight76 usage [snapshot [--local|--refresh] [--json]] | check --harness <h> --account <a> --verbose | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
+
+/** Shows this machine's failed reads beside the accounts of the merged view. */
+function withLocalErrors(
+  context: FleetContext,
+  snapshot: Awaited<ReturnType<typeof collectUsageSnapshot>>['snapshot'] | null
+): FleetContext {
+  return {
+    ...context,
+    accounts: context.accounts.map((account) => {
+      const failed = snapshot?.accounts.find((local) => local.accountRef === account.accountRef && local.lastError)?.lastError
+      return failed
+        ? {
+            ...account,
+            collectorHealth: 'failing' as const,
+            error: `${failed.reason} on this machine${failed.cause ? ` (${failed.cause})` : ''}${failed.message ? `: ${failed.message}` : ''}`,
+          }
+        : account
+    }),
+  }
+}
 
 /** The same preflight used by managed launches, or a classifier for an exit tail on stdin. */
 export async function commandUsage(
@@ -40,35 +61,50 @@ export async function commandUsage(
     const api = (refresh && !deps.usage) || (!local && !deps.readFleet)
       ? await resolveDelegationApi(host.homeDir)
       : null
-    const remote = refresh || !local
-      ? await (deps.readFleet
-          ? deps.readFleet()
-          : api
-            ? api.projects.delivery.fleet
-                .retrieve(api.organizationId, { signal: AbortSignal.timeout(5000) })
-                .then((result) => result.data ?? null)
-            : Promise.resolve(null)
-        ).catch(() => null)
-      : null
-    if (!refresh && !local && remote) {
-      const fleetContext = buildFleetContext(remote, deps.now)
-      out.log(json ? JSON.stringify({ ...quotaCheckIn(remote.accounts ?? [], deps.now, remote.suspendedRoutes ?? []), fleetContext }, null, 2) : formatFleetContext(fleetContext))
-      return 0
-    }
+    const readFleet = () => (deps.readFleet
+      ? deps.readFleet()
+      : api
+        ? api.projects.delivery.fleet
+            .retrieve(api.organizationId, { signal: AbortSignal.timeout(5000) })
+            .then((result) => result.data ?? null)
+        : Promise.resolve(null)
+    ).catch(() => null)
+    const remote = refresh || !local ? await readFleet() : null
     if (!refresh && !local && !remote)
       out.log('The server is unreachable; reading this machine only.')
+    // Everything but `--local` records what it reads; a plain view reads only what is out of date.
+    const record = refresh || !local
+    const collect = async () => {
+      const usage = deps.usage ?? createUsageDependencies({
+        host,
+        machineId: record ? await machineId(host.homeDir) : 'local',
+        projects: record ? api?.projects : undefined,
+        organizationId: record ? api?.organizationId : undefined,
+      })
+      return (await collectUsageSnapshot(usage, {
+        now: deps.now === undefined ? undefined : () => deps.now!,
+        record,
+        reuseFresh: !refresh && !local,
+        onDemand: true,
+        serverRoutes: record ? remote?.suspendedRoutes : undefined,
+      })).snapshot
+    }
+    if (!refresh && !local && remote) {
+      // A failed local refresh never hides what the server holds.
+      let failure: string | null = null
+      const snapshot = await collect().catch((error: unknown) => {
+        failure = error instanceof Error ? error.message : String(error)
+        return null
+      })
+      // Read again, so the view includes what was just recorded.
+      const view = (await readFleet()) ?? remote
+      const context = withLocalErrors(buildFleetContext(view, deps.now), snapshot)
+      if (failure) context.error = `This machine could not be read: ${failure}`
+      out.log(json ? JSON.stringify({ ...quotaCheckIn(view.accounts ?? [], deps.now, view.suspendedRoutes ?? []), fleetContext: context }, null, 2) : formatFleetContext(context))
+      return 0
+    }
 
-    const usage = deps.usage ?? createUsageDependencies({
-      host,
-      machineId: refresh ? await machineId(host.homeDir) : 'local',
-      projects: refresh ? api?.projects : undefined,
-      organizationId: refresh ? api?.organizationId : undefined,
-    })
-    const { snapshot } = await collectUsageSnapshot(usage, {
-      now: deps.now === undefined ? undefined : () => deps.now!,
-      record: refresh,
-      serverRoutes: refresh ? remote?.suspendedRoutes : undefined,
-    })
+    const snapshot = await collect()
     if (refresh && !remote && !json)
       out.log('The server is unreachable; this refresh can only confirm local readings.')
     const fleetContext: FleetContext = {
@@ -84,6 +120,9 @@ export async function commandUsage(
           state: window.quota, usedPercent: window.quota === 'unknown' ? null : window.usedPercent,
           ageSeconds: window.ageSeconds, resetsAt: window.resetsAt,
           collectorHealth: account.collectorHealth, error: window.reason ?? account.lastError?.message ?? account.lastError?.reason ?? (window.freshness !== 'fresh' ? 'stale reading' : null),
+          ...(window.status === 'unreadable' && window.state !== 'needs-verification'
+            ? { lastReading: { usedPercent: window.usedPercent } }
+            : {}),
           errorAt: window.reason ? window.unreadableAt ?? window.observedAt : account.lastError?.at ?? null,
         })),
         failures: account.quotaRefusals,
@@ -92,10 +131,12 @@ export async function commandUsage(
     out.log(json ? JSON.stringify({ ...snapshot, fleetContext }, null, 2) : `${formatUsageSnapshot(snapshot)}\n${formatFleetContext(fleetContext)}`)
     return 0
   }
+  const verbose = command === 'check' && flags.includes('--verbose')
+  const pairs = verbose ? flags.filter((flag) => flag !== '--verbose') : flags
   const values: Record<string, string> = {}
-  for (let i = 0; i < flags.length; i += 2) {
-    const flag = flags[i]!
-    const value = flags[i + 1]
+  for (let i = 0; i < pairs.length; i += 2) {
+    const flag = pairs[i]!
+    const value = pairs[i + 1]
     if (!['--harness', '--account', '--model', '--exit-code', '--signal', '--observed-at'].includes(flag) || !value || value.startsWith('--')) {
       out.log(USAGE_HELP)
       return 2
@@ -156,7 +197,7 @@ export async function commandUsage(
     out.log(USAGE_HELP)
     return 2
   }
-  const api = deps.usage ? null : await resolveDelegationApi(host.homeDir)
+  const api = deps.usage || verbose ? null : await resolveDelegationApi(host.homeDir)
   const usage = deps.usage ?? createUsageDependencies({
     host, machineId: await machineId(host.homeDir),
     projects: api?.projects, organizationId: api?.organizationId,
@@ -167,15 +208,17 @@ export async function commandUsage(
     })), null, 2))
     return 0
   }
-  if (!harness || !account || !model) { out.log(USAGE_HELP); return 2 }
+  if (!harness || !account || (!model && !verbose)) { out.log(USAGE_HELP); return 2 }
   const routes = await readInstallRoutes(host.homeDir)
   const matching = Object.entries(routes).find(([name, p]) => p.harness === harness && (p.account === account || name === account))
   if (!deps.route && !matching && account !== harness) {
     out.log(`No install maps account ${account} to ${harness} on this machine. Detect installs with eight76 accounts detect.`)
     return 2
   }
-  const route: InstallRoute = { ...(deps.route ?? matching?.[1]), harness: harness as HarnessId, account, model }
+  const route: InstallRoute = { ...(deps.route ?? matching?.[1]), harness: harness as HarnessId, account, model: model ?? '' }
   const name = matching?.[0] ?? account
+  if (verbose)
+    return diagnoseUsageReader({ host, out, run: usage.run, name, route, now })
   await collectUsageSnapshot(usage, {
     now: () => now, routes: { [name]: route }, record: true, reuseFresh: true,
   })

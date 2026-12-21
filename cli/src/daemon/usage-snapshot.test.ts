@@ -97,6 +97,8 @@ describe('usage snapshots', () => {
   })
 
   it('reads an account only when the server grants this machine its lease', async () => {
+    // Another machine delivers: the ledger holds its recent reading.
+    await deps.ledger.record([{ ...row, state: 'available', resetsAt: 90_000, observedAt: 1400 }])
     reader.mockResolvedValue({ status: 'read', rows: [{ ...row, state: 'available', observedAt: 1500 }] })
     const lease = vi.fn<NonNullable<UsageReaderDeps['lease']>>()
     deps.lease = lease
@@ -119,6 +121,92 @@ describe('usage snapshots', () => {
     lease.mockClear()
     await collectUsageSnapshot(deps, { routes, now: () => 1600 })
     expect(lease).not.toHaveBeenCalled()
+  })
+
+  const held = () => vi.fn<NonNullable<UsageReaderDeps['lease']>>().mockResolvedValue(new Set())
+  const current = { ...row, state: 'available' as const, usedPercent: 20, resetsAt: 90_000 }
+
+  it.each([
+    ['marked unreadable', { observedAt: 1400, unreadableReason: 'reader-failed' as const, unreadableAt: 1450 }],
+    ['out of date', { observedAt: 800 }],
+  ])('reads despite another machine holding the lease when its reading is %s', async (_label, change) => {
+    await deps.ledger.record([{ ...current, ...change }])
+    deps.lease = held()
+    reader.mockResolvedValue({ status: 'read', rows: [{ ...current, observedAt: 1500 }] })
+    const { snapshot } = await collectUsageSnapshot(deps, { routes, now: () => 1500, record: true })
+    expect(reader).toHaveBeenCalledOnce()
+    expect(snapshot.accounts[0]).toMatchObject({ collectorHealth: 'healthy', quota: 'available', lastError: null })
+  })
+
+  it('reads on demand without asking for a lease', async () => {
+    await deps.ledger.record([{ ...current, observedAt: 1400 }])
+    const lease = held()
+    deps.lease = lease
+    reader.mockResolvedValue({ status: 'read', rows: [{ ...current, observedAt: 1500 }] })
+    await collectUsageSnapshot(deps, { routes, now: () => 1500, record: true, onDemand: true })
+    expect(lease).not.toHaveBeenCalled()
+    expect(reader).toHaveBeenCalledOnce()
+  })
+
+  it('stops holding the lease for an account its reader failed, and yields once another machine delivers', async () => {
+    const lease = vi.fn<NonNullable<UsageReaderDeps['lease']>>(async (refs) => new Set(refs))
+    deps.lease = lease
+    reader.mockResolvedValue({ status: 'failed' })
+    const at = (now: number) => collectUsageSnapshot(deps, { routes, readerState: state, now: () => now, record: true })
+    await at(1000)
+    expect(lease).toHaveBeenLastCalledWith(['agy1'], undefined)
+    // Nobody else delivers, so it keeps retrying on its backoff without the lease.
+    await at(1300)
+    expect(lease).toHaveBeenCalledOnce()
+    expect(reader).toHaveBeenCalledTimes(2)
+    await deps.ledger.record([{ ...current, observedAt: 1900 }])
+    const yielded = await at(2000)
+    expect(reader).toHaveBeenCalledTimes(2)
+    expect(yielded.snapshot.accounts[0]).toMatchObject({ collectorHealth: 'paused', lastError: null })
+  })
+
+  it('records why a reader failed and shows it, with the retry, to a later one-shot view', async () => {
+    reader.mockImplementation(async (_subject, readerDeps) => {
+      await readerDeps.run(['agy'], { env: {}, timeoutMs: 1 })
+      return { status: 'failed' }
+    })
+    vi.mocked(deps.run).mockResolvedValue({ exitCode: null, stdout: '', stderr: '', timedOut: true })
+    await collectUsageSnapshot(deps, { routes, readerState: state, now: () => 1000 })
+    const later = await collectUsageSnapshot(deps, { routes, now: () => 1100, signal: AbortSignal.abort() })
+    expect(later.snapshot.accounts[0]).toMatchObject({
+      collectorHealth: 'failing', nextRetryAt: 1300,
+      lastError: { reason: 'reader-failed', at: 1000, cause: 'timed out' },
+    })
+    expect(formatUsageSnapshot(later.snapshot)).toContain('last error reader-failed (timed out) (1970-01-01T00:16:40.000Z)')
+    expect(formatUsageSnapshot(later.snapshot)).toContain('next retry 1970-01-01T00:21:40.000Z')
+    // A one-shot read does not wait out the collector's backoff.
+    await collectUsageSnapshot(deps, { routes, now: () => 1100 })
+    expect(reader).toHaveBeenCalledTimes(2)
+  })
+
+  it('always says when a failing account is read again', async () => {
+    await deps.ledger.record([{ ...current, unreadableReason: 'reader-failed', unreadableAt: 1100 }])
+    const { snapshot } = await collectUsageSnapshot(deps, { routes, now: () => 1200, signal: AbortSignal.abort() })
+    expect(formatUsageSnapshot(snapshot)).toContain('retries at the next collection')
+    expect(formatUsageSnapshot(snapshot)).toContain('error reader-failed · old reading 20% used, 4m old')
+  })
+
+  it('replaces the stored readings when the install signed in as someone else', async () => {
+    const config = join(home, '.claude-account2')
+    await mkdir(config)
+    const signIn = (accountUuid: string) => writeFile(join(config, '.claude.json'), JSON.stringify({ oauthAccount: { accountUuid } }))
+    routes = { claude2: { harness: 'claude', account: 'claude2', model: 'sonnet', env: { HOME: home, CLAUDE_CONFIG_DIR: config } } }
+    const spent = { ...row, harnessKey: 'claude', accountRef: 'claude2', bucket: 'claude', resetsAt: 90_000 }
+    const view = (now: number) => collectUsageSnapshot(deps, { routes, now: () => now, record: true })
+    await signIn('old-person')
+    reader.mockResolvedValue({ status: 'read', rows: [spent] })
+    expect((await view(1000)).snapshot.accounts[0]).toMatchObject({ quota: 'exhausted' })
+
+    await signIn('new-person')
+    reader.mockResolvedValue({ status: 'failed' })
+    const { snapshot } = await view(1400)
+    expect(snapshot.accounts[0]).toMatchObject({ quota: 'unknown', windows: [], lastSuccessAt: null })
+    expect((await deps.ledger.cached())[0]).toMatchObject({ cleared: true, observedAt: 1400 })
   })
 
   it('keeps a learned quota refusal through reset despite a low reader percentage', async () => {

@@ -204,7 +204,7 @@ describe('usage commands', () => {
       [
         ['claude', '-p', '/usage', '--output-format', 'json'],
         expect.objectContaining({
-          timeoutMs: 15000,
+          timeoutMs: 45000,
           env: { CLAUDE_CONFIG_DIR: '/claude2', HOME: deps.host.homeDir },
         }),
       ],
@@ -246,7 +246,70 @@ describe('usage commands', () => {
         },
       ],
     })
-    expect(await deps.ledger.cached()).toEqual([cached])
+    // A plain view records what it read and marks what it could not.
+    expect(await deps.ledger.cached()).toEqual(expect.arrayContaining([
+      expect.objectContaining({ accountRef: 'claude2', observedAt: 99, unreadableReason: 'reader-failed' }),
+      expect.objectContaining({ accountRef: 'agy2', observedAt: 1000 }),
+      expect.objectContaining({ accountRef: 'codex2', observedAt: 1000 }),
+    ]))
+  })
+
+  it('reads out-of-date accounts before the merged view and shows a failure beside the account', async () => {
+    await writeInstalls(deps.host, {
+      profiles: {
+        fresh: { harness: 'agy', account: 'agy1', model: 'gemini', env: { HOME: join(home, 'one') } },
+        broken: { harness: 'claude', account: 'claude2', model: 'sonnet', env: { CLAUDE_CONFIG_DIR: '/claude2' } },
+      },
+    })
+    const reading = normalizeLedgerRow({
+      harnessKey: 'agy', accountRef: 'agy1', bucket: 'gemini', windowKind: 'weekly', windowMinutes: 10080,
+      scopeModel: null, state: 'available', provenance: 'reported', usedPercent: 10, resetsAt: 90_000, observedAt: 900,
+    })
+    const spent = { ...reading, harnessKey: 'claude', accountRef: 'claude2', bucket: 'claude', state: 'exhausted' as const, usedPercent: 100, observedAt: 10 }
+    await deps.ledger.record([reading, spent])
+    const reader = vi.fn(async () => ({ status: 'failed' as const, message: 'boom' }))
+    const account = (label: string, harnessKey: string, row: typeof reading) => ({
+      accountRef: label, label, providerKey: harnessKey, status: 'active', stale: false,
+      installs: [{ harnessKey }], machines: [], windows: [row], readiness: null,
+    })
+    const readFleet = vi.fn(async () => ({
+      object: 'fleet', machines: [], suspendedRoutes: [], protectedRules: [],
+      accounts: [
+        account('agy1', 'agy', reading),
+        account('claude2', 'claude', { ...spent, unreadableReason: 'reader-failed', unreadableAt: 1000 } as typeof reading),
+      ],
+    }) as unknown as FleetStatus)
+
+    expect(await commandUsage(deps.host, out, [], { usage: { ...deps, reader }, readFleet, now: 1000 })).toBe(0)
+
+    expect(reader.mock.calls).toEqual([[expect.objectContaining({ accountRef: 'claude2' }), expect.anything()]])
+    expect(readFleet).toHaveBeenCalledTimes(2)
+    const text = out.log.mock.lastCall![0] as string
+    expect(text).toContain('claude2 (claude): exhausted, collector failing, reader-failed on this machine: boom')
+    expect(text).toContain('error reader-failed (1970-01-01T00:16:40.000Z); old reading 100% used, 17m old, spent until its reset')
+  })
+
+  it('shows how one reader runs, with environment names and no values', async () => {
+    await writeInstalls(deps.host, {
+      profiles: { claude2: { harness: 'claude', account: 'claude2', model: 'sonnet', env: { CLAUDE_CONFIG_DIR: '/secret/claude2' } } },
+    })
+    const run = vi.fn<typeof deps.run>(async () => ({
+      exitCode: 1, stdout: '', stderr: 'API Error: token=abcdef123456 failed', timedOut: false,
+    }))
+
+    expect(await commandUsage(deps.host, out, ['check', '--harness', 'claude', '--account', 'claude2', '--verbose'], {
+      usage: { ...deps, run }, now: 1000,
+    })).toBe(1)
+
+    const text = out.log.mock.calls.map(([line]) => line).join('\n')
+    expect(text).toContain('argv: ["claude","-p","/usage","--output-format","json"]')
+    expect(text).toContain(`cwd: ${process.cwd()}`)
+    expect(text).toContain('env set by the install: CLAUDE_CONFIG_DIR, HOME')
+    expect(text).toMatch(/exit: 1 · \d+ ms · timed out: no · spawn error: none/)
+    expect(text).toContain('result: failed (exit code 1)')
+    expect(text).not.toContain('/secret/claude2')
+    expect(text).not.toContain('abcdef123456')
+    expect(await deps.ledger.cached()).toEqual([])
   })
 
   it('classifies a captured Codex exit tail on stdin', async () => {
