@@ -101,19 +101,24 @@ async function runStatusCommand(
   }
 }
 
+/** The whole environment a reader command runs with. */
+export function runnerEnvironment(host: HostEnvironment, env: Record<string, string>): NodeJS.ProcessEnv {
+  const path = [
+    ...host.pathDirs,
+    ...(process.env.PATH?.split(host.pathSeparator) ?? []),
+  ].filter(Boolean).join(host.pathSeparator)
+  const baseEnv = { ...process.env }
+  delete baseEnv.CLAUDECODE
+  delete baseEnv.CLAUDE_CODE_ENTRYPOINT
+  delete baseEnv.CLAUDE_CODE_SSE_PORT
+  return { ...baseEnv, PATH: path, ...env }
+}
+
 /** Runs a harness command to completion; the real one spawns it with the profile's environment. */
 export function spawnRunner(host: HostEnvironment): RunCommand {
   return (command, options) => {
     const { env, timeoutMs, stdin, signal } = options
-    const path = [
-      ...host.pathDirs,
-      ...(process.env.PATH?.split(host.pathSeparator) ?? []),
-    ].filter(Boolean).join(host.pathSeparator)
-    const baseEnv = { ...process.env }
-    delete baseEnv.CLAUDECODE
-    delete baseEnv.CLAUDE_CODE_ENTRYPOINT
-    delete baseEnv.CLAUDE_CODE_SSE_PORT
-    const childEnv = { ...baseEnv, PATH: path, ...env }
+    const childEnv = runnerEnvironment(host, env)
     if (!stdin) return runStatusCommand(host, command, options, childEnv)
     return new Promise((resolve) => {
       let stdout = ''
@@ -221,6 +226,23 @@ export type UsageRead =
   | { status: 'failed'; rows?: LedgerRow[]; message?: string }
 
 export const USAGE_ERROR_MESSAGE_MAX = 200
+
+/**
+ * `claude -p /usage` scans the account's transcripts and takes 5-11 s on a busy
+ * machine, past 15 s under heavy load.
+ */
+const READER_TIMEOUT_MS: Record<string, number> = {
+  agy: 15_000, claude: 45_000, codex: 20_000, openrouter: 10_000,
+}
+export const readerTimeoutMs = (harness: string): number => READER_TIMEOUT_MS[harness] ?? 15_000
+
+/** Why a reader command gave no usage: timed out, its exit code, unreadable output or a spawn error. */
+export function readerFailureCause(result: RunResult): string {
+  if (result.spawnError) return 'spawn error'
+  if (result.timedOut) return 'timed out'
+  if (result.exitCode === null) return 'spawn error'
+  return result.exitCode === 0 ? 'no rows parsed' : `exit code ${result.exitCode}`
+}
 
 /** What a failed reader said, as one line without URLs or secrets; null when it said nothing. */
 export function usageErrorMessage(...texts: string[]): string | null {

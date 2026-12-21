@@ -8,6 +8,7 @@ import {
 } from '@876/projects/agent-daemon'
 import type { HostEnvironment } from '../env.js'
 import {
+  installRouteOf,
   applyDetectedAccounts,
   assertSafeEnvVarName,
   attachDetectedInstances,
@@ -1007,5 +1008,16 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       accountKey: 'personal',
       configDir: '~/.claude-account3',
     })
+  })
+})
+
+describe('installRouteOf', () => {
+  it.each([
+    ['/root/.gemini', '/root'],
+    ['/root/agy2-home/.gemini', '/root/agy2-home'],
+    ['/root/agy3-home', '/root/agy3-home'],
+  ])('runs agy mapped to %s with HOME %s', (configDir, home) => {
+    expect(installRouteOf({ id: 'agy', harness: 'agy', accountKey: 'agy', configDir, confidence: 'low' }).env)
+      .toEqual({ HOME: home })
   })
 })

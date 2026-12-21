@@ -1,4 +1,5 @@
 import {
+  formatResetDuration,
   usageReadingAge,
   usageLimitStatus,
   USAGE_COLLECTION_INTERVAL_SECONDS,
@@ -73,6 +74,10 @@ export function buildFleetContext(
               ? 'unknown'
               : row.state
           return {
+            // The number a failed read could not renew, to be shown as old.
+            ...(status === 'unreadable' && !resetPassed
+              ? { lastReading: { usedPercent: row.usedPercent } }
+              : {}),
             harness: row.harnessKey,
             bucket: row.bucket,
             window: row.windowKind,
@@ -189,16 +194,26 @@ export async function readFleetContext(
   return result && !result.ok ? { ...context, error: result.reason } : context
 }
 
+function formatFleetWindow(window: FleetContext['accounts'][number]['windows'][number]): string {
+  const name = `  ${window.bucket}/${window.window}${window.model ? ` (${window.model})` : ''}`
+  const error = window.error
+    ? `${window.error}${window.errorAt === null ? '' : ` (${new Date(window.errorAt * 1000).toISOString()})`}`
+    : null
+  const resets = window.resetsAt === null ? '' : `, resets ${new Date(window.resetsAt * 1000).toISOString()}`
+  if (window.lastReading) {
+    const used = window.lastReading.usedPercent
+    return `${name}: error ${error}; old reading ${used === null ? 'without a percentage' : `${used}% used`}, ${formatResetDuration(window.ageSeconds)} old${window.state === 'exhausted' ? ', spent until its reset' : ''}${resets}`
+  }
+  return `${name}: ${window.state}${window.usedPercent === null ? '' : `, ${window.usedPercent}% used`}, read ${window.ageSeconds}s ago${error ? `, ${error}` : ''}${resets}`
+}
+
 export function formatFleetContext(context: FleetContext): string {
   return [
     `Fleet context (${context.generatedAt})`,
     ...(context.error ? [context.error] : []),
     ...context.accounts.flatMap((account) => [
       `${account.account} (${account.harness}): ${account.state}, collector ${account.collectorHealth}${account.error ? `, ${account.error}` : ''}`,
-      ...account.windows.map(
-        (window) =>
-          `  ${window.bucket}/${window.window}${window.model ? ` (${window.model})` : ''}: ${window.state}${window.usedPercent === null ? '' : `, ${window.usedPercent}% used`}, read ${window.ageSeconds}s ago${window.error ? `, ${window.error}${window.errorAt === null ? '' : ` (${new Date(window.errorAt * 1000).toISOString()})`}` : ''}${window.resetsAt === null ? '' : `, resets ${new Date(window.resetsAt * 1000).toISOString()}`}`
-      ),
+      ...account.windows.map(formatFleetWindow),
       ...account.failures.map(
         (failure) =>
           `  Quota refusal ${failure.bucket ?? failure.harness}: ${failure.error ?? 'quota exhausted'}${failure.resetsAt === null ? '' : `, resets ${new Date(failure.resetsAt * 1000).toISOString()}`}`

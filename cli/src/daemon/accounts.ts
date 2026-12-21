@@ -1302,6 +1302,10 @@ export const ACCOUNT_CONFIG_VARIABLES: Readonly<Record<string, string>> = {
   codex: 'CODEX_HOME',
 }
 
+/** `agy` reads `$HOME/.gemini`, so an install mapped to that directory runs with its parent as HOME. */
+export const agyHomeOf = (dir: string): string =>
+  basename(dir) === '.gemini' ? dirname(dir) : dir
+
 /**
  * The route an install gives a launch: its harness, account, environment and
  * per-install settings. Model and effort come from the request, so none is set.
@@ -1310,7 +1314,10 @@ export function installRouteOf(instance: LocalInstanceEntry): InstallRoute {
   const variable = ACCOUNT_CONFIG_VARIABLES[instance.harness]
   const env = { ...(instance.env ?? {}) }
   if (variable && instance.configDir && !env[variable])
-    env[variable] = instance.configDir
+    env[variable] =
+      instance.harness === 'agy'
+        ? agyHomeOf(instance.configDir)
+        : instance.configDir
   return {
     harness: instance.harness as InstallRoute['harness'],
     account: instance.accountKey,

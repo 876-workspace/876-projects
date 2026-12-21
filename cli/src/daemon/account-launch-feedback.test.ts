@@ -1,3 +1,6 @@
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 import type { FleetAccount, FleetStatus } from '@876/projects'
 import { busyAccountWarning } from './account-launch-feedback.js'
@@ -90,12 +93,20 @@ it('defaults bare usage to quota across every account and reported bucket', asyn
     }),
     account('agy2'),
   ])
+  // A plain view reads this machine first, so it gets a home of its own.
+  const home = await mkdtemp(join(tmpdir(), '876-bare-usage-'))
   expect(
-    await commandUsage({ homeDir: '/home/test' } as never, { log }, [], {
-      readFleet: async () => data,
-      now: 1050,
-    })
+    await commandUsage(
+      { homeDir: home, platform: 'linux', pathDirs: [], pathSeparator: ':' },
+      { log },
+      [],
+      {
+        readFleet: async () => data,
+        now: 1050,
+      }
+    )
   ).toBe(0)
+  await rm(home, { recursive: true, force: true })
   expect(log).toHaveBeenCalledWith(
     expect.stringMatching(/agy1[\s\S]*80% left in neon\/rolling[\s\S]*agy2/)
   )

@@ -1,8 +1,14 @@
-import { stat } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import { readFile, stat } from 'node:fs/promises'
 import { basename, dirname, join } from 'node:path'
 
 import type { HostEnvironment } from '../env.js'
-import { detectAccounts, expandConfigLocation } from './accounts.js'
+import {
+  agyHomeOf,
+  detectAccounts,
+  expandConfigLocation,
+  readProviderAccountMetadata,
+} from './accounts.js'
 import type { InstallRoute } from './launch-target.js'
 
 /** Harnesses with a usage reader that needs only the install's directory. */
@@ -40,6 +46,52 @@ export async function signInStamp(files: readonly string[]): Promise<string> {
   return times.join('|')
 }
 
+async function claudeIdentity(dir: string): Promise<string | null> {
+  const files = [join(dir, '.claude.json')]
+  if (basename(dir) === '.claude')
+    files.push(join(dirname(dir), '.claude.json'))
+  for (const file of files) {
+    const oauth = await readFile(file, 'utf8')
+      .then(
+        (text) =>
+          (
+            JSON.parse(text) as {
+              oauthAccount?: { accountUuid?: string; organizationUuid?: string }
+            }
+          ).oauthAccount
+      )
+      .catch(() => undefined)
+    // Limits belong to the organization, so the same user in another one differs.
+    if (oauth?.accountUuid)
+      return `${oauth.accountUuid}:${oauth.organizationUuid ?? ''}`
+  }
+  return null
+}
+
+/**
+ * A digest of who the install is signed in as, or null when that cannot be told
+ * without opening a token file (Codex).
+ */
+export async function signedInIdentity(
+  harness: string,
+  env: Record<string, string>,
+  homeDir: string
+): Promise<string | null> {
+  const identity =
+    harness === 'claude' && env.CLAUDE_CONFIG_DIR
+      ? await claudeIdentity(env.CLAUDE_CONFIG_DIR)
+      : harness === 'agy' && env.HOME
+        ? ((
+            await readProviderAccountMetadata({
+              harness,
+              configDir: join(env.HOME, '.gemini'),
+              homeDir,
+            }).catch(() => null)
+          )?.hashIdentity ?? null)
+        : null
+  return identity ? createHash('sha256').update(identity).digest('hex') : null
+}
+
 /**
  * A read-only launch environment for each install found on this machine that
  * shows a sign-in: a sign-in file, or a recorded Claude or Antigravity identity.
@@ -56,7 +108,7 @@ export async function discoveredInstalls(
         ? { CLAUDE_CONFIG_DIR: dir }
         : install.harness === 'codex'
           ? { CODEX_HOME: dir }
-          : { HOME: basename(dir) === '.gemini' ? dirname(dir) : dir }
+          : { HOME: agyHomeOf(dir) }
     const files = signInFiles(install.harness, { HOME: host.homeDir, ...env })
     // A Codex identity is minted here, so it proves no sign-in.
     const identified =
