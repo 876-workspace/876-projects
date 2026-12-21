@@ -45,6 +45,7 @@ function setup(options: { confirm?: boolean } = {}) {
         })
   )
   const api: Partial<DaemonApi> = {
+    retireMachine: vi.fn(async () => true),
     machineCommand: vi.fn(async (_machine, request) => ({
       id: 'cmd_1',
       kind: request.kind,
@@ -76,6 +77,22 @@ function setup(options: { confirm?: boolean } = {}) {
     })
   return { logs, call, api, confirm, run }
 }
+
+describe('eight76 fleet retire', () => {
+  it('retires the requested machine through Projects', async () => {
+    const { run, api, logs } = setup()
+    expect(await run('retire', 'worker-1')).toBe(0)
+    expect(api.retireMachine).toHaveBeenCalledWith('worker-1')
+    expect(logs).toContain('worker-1: retired.')
+  })
+
+  it('rejects invalid arguments', async () => {
+    const { run, api } = setup()
+    expect(await run('retire')).toBe(1)
+    expect(await run('retire', 'worker-1', '--off')).toBe(1)
+    expect(api.retireMachine).not.toHaveBeenCalled()
+  })
+})
 
 describe('eight76 fleet stop', () => {
   it('asks, then has the local daemon recheck and stop', async () => {

@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => {
     },
     machine: {
       findMany: vi.fn(),
+      findUnique: vi.fn(),
     },
     execution: {
       findMany: vi.fn(),
@@ -77,6 +78,7 @@ describe('execution-request.service (PROJ-246)', () => {
     mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
     mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
     mocks.tx.machine.findMany.mockResolvedValue([])
+    mocks.tx.machine.findUnique.mockResolvedValue(null)
     mocks.tx.execution.findMany.mockResolvedValue([])
     mocks.tx.executionRuntimeBinding.findMany.mockResolvedValue([])
     mocks.tx.issueClaim.findFirst.mockResolvedValue(null)
@@ -89,6 +91,24 @@ describe('execution-request.service (PROJ-246)', () => {
     mocks.prisma.runtimeSessionBinding.findMany.mockResolvedValue([])
     mocks.prisma.issueClaim.findMany.mockResolvedValue([])
     mocks.prisma.runDispatchItem.findMany.mockResolvedValue([])
+  })
+
+  it('cannot claim work after retirement even if authorization preceded retirement', async () => {
+    mocks.tx.machine.findUnique.mockResolvedValueOnce({ retiredAt: BigInt(now) })
+    expect(await claimExecutionRequest(tenantId, 'mch_retired', {
+      capacity: { maxWorkers: 2, availableMb: 4000, pressure: 0 },
+      live: [],
+      holds: [],
+    }, now)).toEqual({ claimed: null, waiting: [], ended: [] })
+    expect(mocks.tx.runDispatchItem.findMany).not.toHaveBeenCalled()
+  })
+
+  it('restricts the live board to machines that have not been retired', async () => {
+    const board = await executionBoard(tenantId, undefined, now)
+    expect(mocks.prisma.machine.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tenantId, retiredAt: null },
+    }))
+    expect(board.machines).toEqual([])
   })
 
   it('lists a Rex admission row with runtime, harness, model, block ref and memory', async () => {

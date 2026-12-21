@@ -132,6 +132,7 @@ export type DaemonApi = {
   ): Promise<PathCheckResult | null>
   /** Every claim and uncommitted checkout this user may see, redacted for them. */
   pathIndex?(): Promise<PathIndex | null>
+  retireMachine?(machine: string): Promise<boolean>
   drainMachine?(machine: string, draining: boolean): Promise<boolean>
   /** Every open execution request by machine, as this user may see them; null when unreachable. */
   executionBoard?(): Promise<ExecutionBoard | null>
@@ -490,6 +491,15 @@ export function createDaemonApi(
           throw new Error(`Execution request finish: ${result.error.message}`)
         return result.data.finished
       },
+    },
+    async retireMachine(machine) {
+      const result = await http.post<{ retired: boolean }>(
+        `/delivery/machines/${encodeURIComponent(machine)}/retire`,
+        {},
+        AbortSignal.timeout(WRITE_TIMEOUT_MS)
+      )
+      if (result.error) throw new Error(`Machine retirement: ${result.error.message}`)
+      return result.data.retired
     },
     async drainMachine(machine, draining) {
       const result = await http.post(
