@@ -13,7 +13,11 @@ const machine = (extra: Record<string, unknown> = {}) =>
     draining: false,
     agents: [],
     facts: { totalMemoryBytes: 8 * 1024 ** 3, cpuCount: 4 },
-    snapshot: { availableMemoryBytes: 4 * 1024 ** 3, memoryPressure: 1 },
+    snapshot: {
+      availableMemoryBytes: 4 * 1024 ** 3,
+      memoryPressure: 1,
+      workerHeadroom: { workers: 0, maxWorkers: 3 },
+    },
     ...extra,
   }) as never
 
@@ -21,6 +25,32 @@ const board = (requests: Record<string, unknown>[]) =>
   ({ machines: [{ machineId: 'm1', label: 'box', requests }] }) as never
 
 describe('machine admission', () => {
+  it('uses the daemon headroom even when the CPU-derived limit differs', () => {
+    expect(evaluateMachineAdmission(machine(), null).numbers).toMatchObject({
+      workers: 0,
+      maxWorkers: 3,
+    })
+    expect(
+      evaluateMachineAdmission(machine(), {
+        machines: [
+          {
+            machineId: 'm2',
+            label: 'box',
+            workerHeadroom: { workers: 4, maxWorkers: 4 },
+            requests: [],
+          },
+          {
+            machineId: 'm1',
+            workerHeadroom: { workers: 2, maxWorkers: 5 },
+            requests: [],
+          },
+        ],
+      } as never).numbers
+    ).toMatchObject({ workers: 2, maxWorkers: 5 })
+    expect(
+      evaluateMachineAdmission(machine({ snapshot: null }), null).numbers
+    ).toMatchObject({ maxWorkers: null })
+  })
   it('rejects an offline or draining machine', () => {
     expect(
       evaluateMachineAdmission(machine({ online: false }), null)
@@ -55,7 +85,7 @@ describe('machine admission', () => {
   })
 
   it('admits at the worker limit with a capacity warning', () => {
-    const running = Array.from({ length: 2 }, (_, i) => ({
+    const running = Array.from({ length: 3 }, (_, i) => ({
       id: `r${i}`,
       state: 'running',
       orchestratorId: 'other',
@@ -64,7 +94,7 @@ describe('machine admission', () => {
     expect(result).toMatchObject({
       decision: 'admitted',
       reasonCode: null,
-      numbers: { workers: 2, maxWorkers: 2 },
+      numbers: { workers: 3, maxWorkers: 3 },
       warnings: [expect.objectContaining({ code: 'MACHINE_AT_CAPACITY' })],
     })
   })

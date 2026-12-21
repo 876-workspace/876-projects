@@ -223,9 +223,14 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
         ? `, ${observed.length} observed${observedMemoryMb > 0 ? ` (${observedMemoryMb} MB)` : ''}`
         : ''
     const capacity = [
-      machine.freeMemoryMb != null ? `${machine.freeMemoryMb} MB free` : null,
+      machine.freeMemoryMb != null
+        ? `${machine.freeMemoryMb} MB free (machine snapshot${machine.memorySampledAt == null ? ', time unknown' : ` at ${new Date(machine.memorySampledAt * 1000).toISOString()}`})`
+        : null,
       machine.slotsFree != null
         ? `${machine.slotsFree} slot${machine.slotsFree === 1 ? '' : 's'} free`
+        : null,
+      machine.workerHeadroom
+        ? `workers ${machine.workerHeadroom.workers}${machine.workerHeadroom.maxWorkers == null ? '' : ` of ${machine.workerHeadroom.maxWorkers}`}`
         : null,
       machine.acceptingWork === false ? 'not accepting work' : null,
     ]
