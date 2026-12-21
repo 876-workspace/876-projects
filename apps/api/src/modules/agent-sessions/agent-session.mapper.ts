@@ -593,6 +593,54 @@ export function titleCandidates(
     reserved: [row.harnessKey, row.modelKey, row.rawModelIdentifier],
   })
 }
+/** Work this long after a "waiting" line means the line no longer holds. */
+const WAITING_CONTRADICTED_AFTER_MS = 60_000
+
+const TOOL_ACTIVITY: [RegExp, AgentActivityKind, string][] = [
+  [/^(edit|write|multiedit|notebookedit|apply_patch|patch)/i, 'editing', 'Editing files'],
+  [/^(read|view|cat)/i, 'reading', 'Reading files'],
+  [/^(grep|glob|search|find|ls|websearch|webfetch)/i, 'searching', 'Searching'],
+  [/^(task|agent|delegate)/i, 'delegating', 'Delegating to a sub-agent'],
+]
+
+/**
+ * The "doing now" line a session shows. An ended session shows none. A tool
+ * the runtime saw start after the stored line wins over it, so stream-json
+ * workers that fire no prompt hooks still show their tool. A stored "waiting"
+ * line older than the runtime's last activity is a contradiction and reads as
+ * unknown (no line), never as waiting.
+ */
+export function liveActivity(
+  stored: NonNullable<AgentSession['activity']> | null,
+  state: AgentSession['state'],
+  runtime: {
+    currentTool: AgentSessionRuntime['currentTool']
+    /** Newest sign of work: runtime events, MCP calls, server writes (not process heartbeats). */
+    workSignalAt: string | null
+  }
+): NonNullable<AgentSession['activity']> | null {
+  if (state === 'ended') return null
+  const storedAt = stored ? Date.parse(stored.at) : Number.NEGATIVE_INFINITY
+  const tool = runtime.currentTool
+  if (tool && Date.parse(tool.startedAt) > storedAt) {
+    const match = TOOL_ACTIVITY.find(([pattern]) => pattern.test(tool.name))
+    return {
+      text: match?.[2] ?? `Running ${tool.name}`.slice(0, 120),
+      kind: match?.[1] ?? 'running',
+      source: 'tool',
+      at: tool.startedAt,
+      title: null,
+    }
+  }
+  if (
+    stored?.kind === 'waiting' &&
+    runtime.workSignalAt &&
+    Date.parse(runtime.workSignalAt) > storedAt + WAITING_CONTRADICTED_AFTER_MS
+  )
+    return null
+  return stored
+}
+
 export function mapSession(
   row: SessionRow,
   rootId: string,
@@ -751,20 +799,37 @@ export function mapSession(
     }),
     summary: row.reportSummary,
     note: row.sessionNote,
-    ...(row.sessionActivityText &&
-    row.sessionActivityKind &&
-    row.sessionActivitySource &&
-    row.sessionActivityAt !== null
-      ? {
-          activity: {
-            text: row.sessionActivityText,
-            kind: row.sessionActivityKind as AgentActivityKind,
-            source: row.sessionActivitySource as AgentActivitySource,
-            at: iso(row.sessionActivityAt)!,
-            title: row.sessionActivityTitle,
-          },
+    ...(() => {
+      const activity = liveActivity(
+        row.sessionActivityText &&
+          row.sessionActivityKind &&
+          row.sessionActivitySource &&
+          row.sessionActivityAt !== null
+          ? {
+              text: row.sessionActivityText,
+              kind: row.sessionActivityKind as AgentActivityKind,
+              source: row.sessionActivitySource as AgentActivitySource,
+              at: iso(row.sessionActivityAt)!,
+              title: row.sessionActivityTitle,
+            }
+          : null,
+        state,
+        {
+          currentTool: runtimeSummary.currentTool,
+          workSignalAt: iso(
+            [
+              runtimeInputs?.projection?.lastRuntimeEventAt ?? null,
+              latestServerActivity,
+            ].reduce<bigint | null>(
+              (max, cur) =>
+                cur == null ? max : max == null || cur > max ? cur : max,
+              null
+            )
+          ),
         }
-      : {}),
+      )
+      return activity ? { activity } : {}
+    })(),
     identity: {
       harness: boundField(
         'harness',
