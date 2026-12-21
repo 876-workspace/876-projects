@@ -46,6 +46,8 @@ const HARNESS_PATTERNS: readonly [RegExp, string][] = [
 ]
 
 const ACRONYMS = new Set(['gpt', 'glm', 'xai', 'ai'])
+/** Brand names whose capitalisation is not a plain first-letter capital. */
+const BRAND_NAMES: Record<string, string> = { deepseek: 'DeepSeek' }
 const GENERIC =
   /^(general[-\s]?purpose|default|unknown|agent|subagent|orchestrator|explore|worker|agent session|.* session)$/i
 const UNAMBIGUOUS_EFFORT_SUFFIX =
@@ -112,7 +114,7 @@ export function prettifyModelName(
   )
   const stem = withoutEffort
     .trim()
-    .replace(/^(anthropic|openai|opencode|google)\//i, '')
+    .replace(/^(anthropic|openai|opencode|google|deepseek)\//i, '')
   const tokens = stem
     .split(/[-_\s]+/)
     .filter((token) => token && !/^\d{8}$/.test(token))
@@ -127,9 +129,11 @@ export function prettifyModelName(
     .map((token) =>
       ACRONYMS.has(token.toLowerCase())
         ? token.toUpperCase()
-        : /^\d/.test(token)
-          ? token
-          : token.charAt(0).toUpperCase() + token.slice(1)
+        : BRAND_NAMES[token.toLowerCase()]
+          ? BRAND_NAMES[token.toLowerCase()]!
+          : /^\d/.test(token)
+            ? token
+            : token.charAt(0).toUpperCase() + token.slice(1)
     )
     .join(' ')
 }
@@ -178,9 +182,7 @@ export function resolvePresenceIdentity({
   return {
     harnessName,
     harnessIconKey,
-    modelName: hasModel
-      ? prettifyModelName(cleanModel, reasoningEffort)
-      : null,
+    modelName: hasModel ? prettifyModelName(cleanModel, reasoningEffort) : null,
     modelIconKey: iconKey && resolveBrandIcon(iconKey) ? iconKey : null,
   }
 }

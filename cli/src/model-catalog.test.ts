@@ -21,7 +21,7 @@ function binding(
     id: `hm_${harnessKey}_${modelKey}`,
     harnessKey,
     modelKey,
-    routeKey: null,
+    routeKey: null as string | null,
     rawModelIdentifier: modelKey,
     displayName: null,
     status,
@@ -120,6 +120,27 @@ describe('model catalog', () => {
     expect(
       await resolveLaunchModel(home, api, { harness: 'codex', model: 'sol' })
     ).toMatchObject({ ok: true, model: 'gpt-6.2-sol' })
+  })
+
+  it('resolves a gateway raw identifier to the catalog model key', async () => {
+    const { api } = fakeApi([
+      ...CODEX,
+      {
+        ...binding('codex', 'deepseek-v4.1-flash'),
+        routeKey: 'vercel-ai-gateway',
+        rawModelIdentifier: 'deepseek/deepseek-v4.1-flash',
+      },
+    ])
+    expect(
+      await resolveLaunchModel(home, api, {
+        harness: 'codex',
+        model: 'deepseek/deepseek-v4.1-flash',
+      })
+    ).toMatchObject({
+      ok: true,
+      model: 'deepseek-v4.1-flash',
+      note: 'Model deepseek/deepseek-v4.1-flash resolved to deepseek-v4.1-flash.',
+    })
   })
 
   it('rejects a retired id and lists the valid models', async () => {

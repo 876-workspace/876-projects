@@ -25,6 +25,13 @@ export const SEED_ROUTES: SeedRoute[] = [
     status: 'active',
   },
   {
+    key: 'vercel-ai-gateway',
+    name: 'Vercel AI Gateway',
+    gatewayProviderKey: null,
+    kind: 'gateway',
+    status: 'active',
+  },
+  {
     key: 'cline-free',
     name: 'Cline Free',
     gatewayProviderKey: null,
@@ -51,6 +58,11 @@ export const SEED_HARNESS_ROUTES: SeedHarnessRoute[] = [
   { harnessKey: 'codex-cli', routeKey: 'native', providerKey: 'openai' },
   { harnessKey: 'codex-cli', routeKey: 'muse', providerKey: 'meta' },
   { harnessKey: 'codex-cli', routeKey: 'openrouter', providerKey: null },
+  {
+    harnessKey: 'codex-cli',
+    routeKey: 'vercel-ai-gateway',
+    providerKey: null,
+  },
   { harnessKey: 'codex-app', routeKey: 'native', providerKey: 'openai' },
   { harnessKey: 'cline', routeKey: 'cline-free', providerKey: null },
   { harnessKey: 'cline', routeKey: 'openrouter', providerKey: null },

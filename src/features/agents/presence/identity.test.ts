@@ -138,6 +138,25 @@ describe('prettifyModelName', () => {
     )
   })
 
+  it('names a gateway-routed DeepSeek model without its vendor prefix', () => {
+    expect(prettifyModelName('deepseek/deepseek-v4.1-flash')).toBe(
+      'DeepSeek V4.1 Flash'
+    )
+    expect(prettifyModelName('deepseek-v4.1-flash', 'high')).toBe(
+      'DeepSeek V4.1 Flash'
+    )
+    expect(
+      resolvePresenceIdentity({
+        harness: 'codex-cli',
+        model: 'deepseek/deepseek-v4.1-flash',
+      })
+    ).toMatchObject({
+      harnessName: 'Codex',
+      modelName: 'DeepSeek V4.1 Flash',
+      modelIconKey: 'providers/deepseek',
+    })
+  })
+
   it('strips trailing reasoning effort levels without dropping model tiers like qwen4-max', () => {
     expect(prettifyModelName('gemini-4-neon-high', 'high')).toBe(
       'Gemini 4 Neon'
