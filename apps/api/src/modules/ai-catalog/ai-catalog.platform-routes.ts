@@ -15,7 +15,7 @@ import {
   AI_CATALOG_SYNC_ADVISORY_LOCK_KEY,
   withSessionAdvisoryLock,
   type AdvisoryLockRunner,
-} from './ai-catalog.internal-routes.js'
+} from './ai-catalog.sync-job.js'
 import type { ExactReconciliationTotals } from './ai-catalog.reconciliation.js'
 import {
   platformCatalogEntryParamsSchema,

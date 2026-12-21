@@ -311,7 +311,7 @@ export const guidanceResolveInputSchema = z
       .max(200)
       .optional()
       .describe(
-        'Your model identifier when no Execution is known, for example claude-sonnet-5-5; ignored when the Execution has a model.'
+        'Your model identifier when no Execution is known, for example claude-sonnet-5-6; ignored when the Execution has a model.'
       ),
     targets: z
       .array(

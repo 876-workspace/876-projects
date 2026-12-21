@@ -109,6 +109,30 @@ describe('model catalog', () => {
     ).toMatchObject({ ok: true, model: 'gpt-6.2-terra' })
   })
 
+  it('points a Claude family alias at the newest version and keeps the older one launchable', async () => {
+    const { api } = fakeApi([
+      binding('claude', 'claude-sonnet-5-5'),
+      binding('claude', 'claude-sonnet-5-6'),
+      binding('claude', 'claude-sonnet-5-10'),
+      binding('claude', 'claude-opus-5-5'),
+    ])
+    expect(
+      await resolveLaunchModel(home, api, {
+        harness: 'claude',
+        model: 'sonnet',
+      })
+    ).toMatchObject({ ok: true, model: 'claude-sonnet-5-10' })
+    expect(
+      await resolveLaunchModel(home, api, { harness: 'claude', model: 'opus' })
+    ).toMatchObject({ ok: true, model: 'claude-opus-5-5' })
+    expect(
+      await resolveLaunchModel(home, api, {
+        harness: 'claude',
+        model: 'claude-sonnet-5-5',
+      })
+    ).toMatchObject({ ok: true, model: 'claude-sonnet-5-5' })
+  })
+
   it('accepts an exact id and a profile alias', async () => {
     const { api } = fakeApi(CODEX)
     expect(

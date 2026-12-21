@@ -74,7 +74,7 @@ export type LaunchParams = {
   after?: string[]
   join?: boolean
   minMemoryMb?: number
-  /** Display label of the route this launch uses, such as `claude2·claude-sonnet-5-5·high`. */
+  /** Display label of the route this launch uses, such as `claude2·claude-sonnet-5-6·high`. */
   route?: string
   /** What the binding records about the launched process. */
   harness?: string

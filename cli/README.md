@@ -207,7 +207,7 @@ eight76 accounts list [--json]
 
 # Launch with explicit model, effort, harness, or account
 eight76 delegate --task "Run tests" --model gpt-6.2-sol --effort medium --harness codex
-eight76 delegate --task "Review diff" --model claude-sonnet-5-5 --effort high --account claude2
+eight76 delegate --task "Review diff" --model claude-sonnet-5-6 --effort high --account claude2
 ```
 
 ### Preflight checks

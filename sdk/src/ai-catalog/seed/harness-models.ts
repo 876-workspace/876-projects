@@ -309,6 +309,14 @@ export const SEED_HARNESS_MODELS: SeedHarnessModel[] = [
   ),
 
   // Claude Code (Anthropic) — code.claude.com/docs/en/model-config
+  claudeCodeBinding('claude-sonnet-5-6', {
+    options: STANDARD_FIVE_EFFORTS,
+    defaultValue: 'medium',
+  }),
+  claudeCodeBinding('claude-opus-5-6', {
+    options: STANDARD_FIVE_EFFORTS,
+    defaultValue: 'medium',
+  }),
   claudeCodeBinding('claude-sonnet-5-5', {
     options: STANDARD_FIVE_EFFORTS,
     defaultValue: 'medium',
@@ -368,6 +376,8 @@ export const SEED_HARNESS_MODELS: SeedHarnessModel[] = [
   ...antigravityBindings('gemini-3.7-flash', THREE_EFFORTS),
   ...antigravityBindings('gemini-3.6-flash', THREE_EFFORTS),
   ...antigravityBindings('gemini-3.1-pro-preview', ['low', 'high']),
+  ...antigravityBindings('claude-opus-5-6', THREE_EFFORTS),
+  ...antigravityBindings('claude-sonnet-5-6', THREE_EFFORTS),
   ...antigravityBindings('claude-opus-5-5', THREE_EFFORTS),
   ...antigravityBindings('claude-sonnet-5-5', THREE_EFFORTS),
 

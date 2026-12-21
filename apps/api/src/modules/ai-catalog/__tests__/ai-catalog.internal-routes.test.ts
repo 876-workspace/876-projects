@@ -24,10 +24,9 @@ vi.mock('../../../db/index.js', () => ({
   prisma: {},
 }))
 
-import {
-  AI_CATALOG_SYNC_ADVISORY_LOCK_KEY,
-  createAiCatalogInternalRouter,
-} from '../ai-catalog.internal-routes.js'
+import { createAiCatalogInternalRouter } from '../ai-catalog.internal-routes.js'
+import { AI_CATALOG_SYNC_ADVISORY_LOCK_KEY } from '../ai-catalog.sync-job.js'
+import type { ClaudeBindingSummary } from '../ai-catalog.claude-bindings.js'
 import type { BackfillCatalogLogosSummary } from '../ai-catalog.logo-backfill.js'
 import type { AiCatalogPlanSeedSummary } from '../ai-catalog.seed.js'
 import type { ModelsDevSyncSummary } from '../sources/models-dev.sync.js'
@@ -156,6 +155,7 @@ function buildApp(deps: {
   runOpenRouterSync?: () => Promise<OpenRouterSyncSummary>
   runSeedPlans?: () => Promise<AiCatalogPlanSeedSummary>
   runLogoBackfill?: () => Promise<BackfillCatalogLogosSummary>
+  runClaudeBindings?: () => Promise<ClaudeBindingSummary>
   runBackfill?: () => Promise<ReturnType<typeof fakeExecutionBackfillSummary>>
 }) {
   const app = express()
@@ -166,6 +166,8 @@ function buildApp(deps: {
       runOpenRouterSync:
         deps.runOpenRouterSync ?? (async () => fakeOpenRouterSummary()),
       runSeedPlans: deps.runSeedPlans ?? (async () => fakePlanSeedSummary()),
+      runClaudeBindings:
+        deps.runClaudeBindings ?? (async () => ({ created: [] })),
       runLogoBackfill:
         deps.runLogoBackfill ?? (async () => fakeLogoBackfillSummary()),
       runBackfill:
@@ -242,6 +244,15 @@ describe('GET /internal/ai-catalog/sync', () => {
       order.push('openrouter')
       return openRouterSummary
     })
+    const claudeSummary: ClaudeBindingSummary = {
+      created: [
+        { harnessKey: 'claude-code', rawModelIdentifier: 'claude-sonnet-5-6' },
+      ],
+    }
+    const runClaudeBindings = vi.fn(async () => {
+      order.push('claude-bindings')
+      return claudeSummary
+    })
     const runSeedPlans = vi.fn(async () => {
       order.push('plans')
       return planSummary
@@ -257,6 +268,7 @@ describe('GET /internal/ai-catalog/sync', () => {
     const app = buildApp({
       runModelsDevSync,
       runOpenRouterSync,
+      runClaudeBindings,
       runSeedPlans,
       runLogoBackfill,
       runBackfill,
@@ -270,6 +282,7 @@ describe('GET /internal/ai-catalog/sync', () => {
     expect(order).toEqual([
       'models-dev',
       'openrouter',
+      'claude-bindings',
       'plans',
       'logos',
       'backfill',
@@ -281,6 +294,11 @@ describe('GET /internal/ai-catalog/sync', () => {
         examined: 7,
         resolved: 3,
         executionsUpdated: 8,
+      },
+      claudeBindings: {
+        status: 'succeeded',
+        summary: claudeSummary,
+        error: null,
       },
       plans: {
         status: 'succeeded',
@@ -296,6 +314,7 @@ describe('GET /internal/ai-catalog/sync', () => {
     })
     expect(runModelsDevSync).toHaveBeenCalledOnce()
     expect(runOpenRouterSync).toHaveBeenCalledOnce()
+    expect(runClaudeBindings).toHaveBeenCalledOnce()
     expect(runSeedPlans).toHaveBeenCalledOnce()
     expect(runLogoBackfill).toHaveBeenCalledOnce()
     expect(runBackfill).toHaveBeenCalledOnce()
@@ -348,6 +367,32 @@ describe('GET /internal/ai-catalog/sync', () => {
     })
     expect(runLogoBackfill).toHaveBeenCalledOnce()
     expect(mockClient.release).toHaveBeenCalledOnce()
+  })
+
+  it('reports a failure in Claude binding without discarding sync results or skipping later steps', async () => {
+    mockClient.query
+      .mockResolvedValueOnce({ rows: [{ locked: true }] })
+      .mockResolvedValueOnce({ rows: [{ pg_advisory_unlock: true }] })
+    const runSeedPlans = vi.fn(async () => fakePlanSeedSummary())
+    const app = buildApp({
+      runModelsDevSync: async () => fakeModelsDevSummary(),
+      runClaudeBindings: async () => {
+        throw new Error('Conflicting harness model identity: harness x')
+      },
+      runSeedPlans,
+    })
+
+    const res = await request(app)
+      .get('/internal/ai-catalog/sync')
+      .set('Authorization', `Bearer ${CRON_SECRET}`)
+
+    expect(res.status).toBe(200)
+    expect(res.body.claudeBindings).toEqual({
+      status: 'failed',
+      summary: null,
+      error: 'Conflicting harness model identity: harness x',
+    })
+    expect(runSeedPlans).toHaveBeenCalledOnce()
   })
 
   it('returns a safe non-success response when both catalog sources fail', async () => {

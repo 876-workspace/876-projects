@@ -2,7 +2,10 @@ import { Prisma } from '../../db/generated/prisma/client.js'
 import { resolveHarnessKey } from '@876/projects/shared/ai-branding/index'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
-import { mergeCatalogEntity } from './ai-catalog.merge.js'
+import {
+  mayRetargetHarnessRow,
+  mergeCatalogEntity,
+} from './ai-catalog.merge.js'
 import {
   db,
   withCatalogTransaction,
@@ -419,6 +422,26 @@ export async function listRoutesFiltered(filters: CatalogListFilters = {}) {
   })
 }
 
+export async function listActiveClaudeModelKeys(): Promise<string[]> {
+  const rows = await db().aiModel.findMany({
+    where: { key: { startsWith: 'claude-' }, lifecycle: 'active' },
+    select: { key: true },
+  })
+  return rows.map((row) => row.key)
+}
+
+export async function listHarnessModelBindings(harnessKeys: string[]) {
+  return db().aiHarnessModel.findMany({
+    where: { harnessKey: { in: harnessKeys } },
+    select: {
+      harnessKey: true,
+      modelKey: true,
+      rawModelIdentifier: true,
+      optionDescriptors: true,
+    },
+  })
+}
+
 export async function listHarnessModelsFiltered(
   filters: CatalogListFilters = {}
 ) {
@@ -799,6 +822,18 @@ export async function upsertHarnessRouteLink(data: {
   })
 }
 
+function harnessModelConflictMessage(
+  identity: {
+    harnessKey: string
+    routeIdentity: string
+    rawModelIdentifier: string
+  },
+  existingModelKey: string | undefined,
+  incomingModelKey: string
+): string {
+  return `Conflicting harness model identity: harness ${identity.harnessKey}, route ${identity.routeIdentity || '(none)'}, raw model identifier ${identity.rawModelIdentifier} is bound to ${existingModelKey ?? '(none)'}, not ${incomingModelKey}`
+}
+
 export async function upsertHarnessModelBinding(data: {
   id: string
   harnessKey: string
@@ -836,10 +871,19 @@ export async function upsertHarnessModelBinding(data: {
     existingSourcePriority: source?.priority,
     incomingSource: data.sourceKey,
     incomingSourcePriority: incomingSource?.priority,
-    identityFields: ['modelKey'],
+    identityFields: mayRetargetHarnessRow({
+      incomingSource: data.sourceKey,
+      incomingSourcePriority: incomingSource?.priority,
+      existingSource: existing?.sourceKey,
+      existingSourcePriority: source?.priority,
+    })
+      ? []
+      : ['modelKey'],
   })
   if (merged.result === 'conflicted')
-    throw new Error('Conflicting harness model identity')
+    throw new Error(
+      harnessModelConflictMessage(identity, existing?.modelKey, data.modelKey)
+    )
   data = merged.data
   const row = await db().aiHarnessModel.upsert({
     where: {
@@ -856,6 +900,7 @@ export async function upsertHarnessModelBinding(data: {
       impliedOptions: data.impliedOptions ?? {},
     },
     update: {
+      modelKey: data.modelKey,
       displayName: data.displayName,
       status: data.status,
       optionDescriptors: data.optionDescriptors ?? [],
@@ -868,8 +913,23 @@ export async function upsertHarnessModelBinding(data: {
     },
   })
   if (row.modelKey !== data.modelKey)
-    throw new Error('Conflicting harness model identity')
+    throw new Error(
+      harnessModelConflictMessage(identity, row.modelKey, data.modelKey)
+    )
   return row
+}
+
+function aliasConflictMessage(
+  identity: {
+    scope: string
+    harnessIdentity: string
+    routeIdentity: string
+    alias: string
+  },
+  existingModelKey: string | undefined,
+  incomingModelKey: string
+): string {
+  return `Conflicting catalogue alias target: ${identity.scope} alias ${identity.alias} (harness ${identity.harnessIdentity || '(none)'}, route ${identity.routeIdentity || '(none)'}) points to ${existingModelKey ?? '(none)'}, not ${incomingModelKey}`
 }
 
 export async function upsertModelAliasRecord(data: {
@@ -920,19 +980,34 @@ export async function upsertModelAliasRecord(data: {
     incomingSource: data.sourceKey,
     existingSourcePriority: source?.priority,
     incomingSourcePriority: incomingSource?.priority,
-    identityFields: ['modelKey'],
+    identityFields:
+      data.scope === 'harness' &&
+      mayRetargetHarnessRow({
+        incomingSource: data.sourceKey,
+        incomingSourcePriority: incomingSource?.priority,
+        existingSource: existing?.sourceKey,
+        existingSourcePriority: source?.priority,
+      })
+        ? []
+        : ['modelKey'],
   })
   if (merged.result === 'conflicted')
-    throw new Error('Conflicting catalogue alias target')
+    throw new Error(
+      aliasConflictMessage(identity, existing?.modelKey, data.modelKey)
+    )
   const row = await db().aiModelAlias.upsert({
     where: {
       scope_tenantIdentity_harnessIdentity_routeIdentity_alias: identity,
     },
     create: { ...data, tenantId, ...identity },
-    update: { sourceKey: merged.data.sourceKey, lastSeenAt: data.lastSeenAt },
+    update: {
+      modelKey: merged.data.modelKey,
+      sourceKey: merged.data.sourceKey,
+      lastSeenAt: data.lastSeenAt,
+    },
   })
   if (row.modelKey !== data.modelKey)
-    throw new Error('Conflicting catalogue alias target')
+    throw new Error(aliasConflictMessage(identity, row.modelKey, data.modelKey))
   return row
 }
 

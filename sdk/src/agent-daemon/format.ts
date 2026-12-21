@@ -157,7 +157,7 @@ export const formatHeadroom = (headroom: {
 
 /**
  * The route a started worker runs on, for launch summaries: harness, model
- * and effort as the daemon launched them, e.g. `claude, claude-sonnet-5-5, high`.
+ * and effort as the daemon launched them, e.g. `claude, claude-sonnet-5-6, high`.
  */
 export function formatLaunchRoute(route: {
   harness?: string | null

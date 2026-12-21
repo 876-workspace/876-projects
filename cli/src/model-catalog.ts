@@ -56,7 +56,7 @@ export type CatalogApi = {
 
 /**
  * Family alias and version from a model key: the last non-numeric word is the
- * family (`gpt-6.2-sol` → `sol`, `claude-sonnet-5-5` → `sonnet`); keys with a
+ * family (`gpt-6.2-sol` → `sol`, `claude-sonnet-5-6` → `sonnet`); keys with a
  * single word (`gemini`) have none.
  */
 export function parseModelKey(key: string): {
