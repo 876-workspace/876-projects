@@ -6,6 +6,8 @@ import {
 } from '@876/projects/agent-session-state'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
 import { withPhaseDeadline } from './daemon/phase-deadline.js'
+import type { PreparedLaunchRecipe } from './daemon/launch-recipe.js'
+import type { LaunchRexRecipeResult } from './daemon/rex-recipe-launcher.js'
 import {
   confirmLaunch,
   DEFAULT_CONFIRM_TIMEOUT_MS,
@@ -652,7 +654,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--usage] [--json]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
@@ -688,6 +690,8 @@ type ParsedDelegateArgs = {
   inactivityRaw?: string
   confirmTimeoutMs: number
   install: boolean
+  /** Include the fleet usage detail in the result; otherwise only a short warning. */
+  usage: boolean
   json: boolean
   dryRun: boolean
 }
@@ -714,6 +718,7 @@ function parseDelegateArgs(
         timeoutMs: 600000,
         confirmTimeoutMs: DEFAULT_CONFIRM_TIMEOUT_MS,
         install: false,
+        usage: false,
         json,
         dryRun: false,
       },
@@ -749,6 +754,7 @@ function parseDelegateArgs(
   let inactivityRaw: string | undefined
   let confirmTimeoutMs = DEFAULT_CONFIRM_TIMEOUT_MS
   let install = false
+  let withUsage = false
   let dryRun = false
 
   const fail = (error: string, code = 2) =>
@@ -991,6 +997,9 @@ function parseDelegateArgs(
         break
       case '--json':
         break
+      case '--usage':
+        withUsage = true
+        break
       case '--dry-run':
         dryRun = true
         break
@@ -1038,6 +1047,7 @@ function parseDelegateArgs(
       inactivityRaw,
       confirmTimeoutMs,
       install,
+      usage: withUsage,
       json,
       dryRun,
     },
@@ -1052,9 +1062,12 @@ function failDelegate(
   extra: {
     errorCode?: string
     quota?: ReturnType<typeof quotaCheckIn>
+    /** Print the whole quota reading, not only the low-quota warning. */
+    usage?: boolean
     admission?: LaunchAdmission
   } = {}
 ): number {
+  const quotaWarning = extra.quota ? lowQuotaWarning(extra.quota) : null
   const formatted = extra.errorCode
     ? `Error [${extra.errorCode}]: ${message}`
     : message
@@ -1066,7 +1079,8 @@ function failDelegate(
           ...(extra.errorCode ? { code: extra.errorCode } : {}),
           error: message,
           ...(extra.admission ? { admission: extra.admission } : {}),
-          ...(extra.quota ? { quota: extra.quota } : {}),
+          ...(extra.quota && extra.usage ? { quota: extra.quota } : {}),
+          ...(quotaWarning ? { warnings: [quotaWarning] } : {}),
         },
         null,
         2
@@ -1078,6 +1092,16 @@ function failDelegate(
     if (extra.quota) out.log(extra.quota.text)
   }
   return code
+}
+
+/** One line naming the accounts under ten percent, or null. */
+function lowQuotaWarning(quota: ReturnType<typeof quotaCheckIn>): string | null {
+  const labels = quota.accounts
+    .filter((account) => quota.underTenPercent.includes(account.accountRef))
+    .map((account) => account.label)
+  return labels.length
+    ? `Low quota on ${labels.join(', ')}; launching anyway.`
+    : null
 }
 
 function realpathSafe(path: string): string {
@@ -1094,7 +1118,17 @@ function realpathSafe(path: string): string {
  * non-zero exit that printed nothing, becomes an error line (stderr as well in
  * --json mode) with a non-zero exit.
  */
-export async function commandDelegate(
+export function commandDelegate(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[]
+): Promise<number> {
+  return args.includes('--json')
+    ? withOneJsonDocument(out, (single) => delegateNeverSilent(env, single, args))
+    : delegateNeverSilent(env, out, args)
+}
+
+async function delegateNeverSilent(
   env: HostEnvironment,
   out: CliOutput,
   args: string[]
@@ -1151,7 +1185,87 @@ export async function commandDelegate(
   return code
 }
 
-async function commandRecipe(
+/**
+ * The launch result `eight76 delegate` prints: what a caller acts on. The
+ * fleet usage readings and checks behind the recipe come only with --usage; a
+ * failed quota check is a one-line warning.
+ */
+export function delegateLaunchResult(
+  recipe: PreparedLaunchRecipe,
+  started: Pick<
+    LaunchRexRecipeResult,
+    'blockRef' | 'pid' | 'machineId' | 'bindingRecorded'
+  >,
+  usage: boolean
+) {
+  const quota = recipe.checks.find(
+    (check) => check.name === 'quota' && !check.ok
+  )?.message
+  return {
+    ok: true,
+    state: 'running' as const,
+    executionId: recipe.executionId,
+    label: recipe.label,
+    machine: recipe.machine,
+    machineId: started.machineId,
+    route: recipe.route,
+    cwd: recipe.cwd,
+    ...(recipe.after.length ? { after: recipe.after } : {}),
+    blockRef: started.blockRef,
+    pid: started.pid,
+    bindingPending: !started.bindingRecorded,
+    warnings: [
+      ...recipe.warnings,
+      ...(quota && !recipe.warnings.includes(quota) ? [quota] : []),
+    ],
+    ...(usage ? { checks: recipe.checks, advice: recipe.advice } : {}),
+  }
+}
+
+/**
+ * Runs a command whose stdout must be one JSON document: only the last JSON
+ * document it logs is printed, and any other line goes to stderr.
+ */
+export async function withOneJsonDocument(
+  out: CliOutput,
+  run: (out: CliOutput) => Promise<number>
+): Promise<number> {
+  const lines: string[] = []
+  const toStderr = (message: string) =>
+    out.error ? out.error(message) : console.error(message)
+  const code = await run({ log: (message) => lines.push(message), error: toStderr })
+  const isDocument = (line: string) => {
+    try {
+      JSON.parse(line)
+      return true
+    } catch {
+      return false
+    }
+  }
+  const last = lines.map(isDocument).lastIndexOf(true)
+  if (last < 0) {
+    for (const line of lines) out.log(line)
+    return code
+  }
+  lines.forEach((line, index) => {
+    if (index === last) out.log(line)
+    else if (!isDocument(line)) toStderr(line)
+  })
+  return code
+}
+
+function commandRecipe(
+  env: HostEnvironment,
+  out: CliOutput,
+  args: string[],
+  launch = false
+): Promise<number> {
+  return withOneJsonDocument(out, (single) =>
+    commandRecipeInner(env, single, args, launch)
+  )
+}
+
+async function commandRecipeInner(
   env: HostEnvironment,
   out: CliOutput,
   args: string[],
@@ -1311,14 +1425,7 @@ async function commandRecipe(
         })
         out.log(
           JSON.stringify(
-            {
-              ...recipe,
-              state: 'running',
-              blockRef: started.blockRef,
-              pid: started.pid,
-              machineId: started.machineId,
-              bindingPending: !started.bindingRecorded,
-            },
+            delegateLaunchResult(recipe, started, options.usage),
             null,
             2
           )
@@ -1412,6 +1519,7 @@ async function commandDelegateInner(
     inactivityRaw,
     confirmTimeoutMs,
     install,
+    usage: withUsage,
     json,
     dryRun,
   } = parsedArgs.value
@@ -1639,14 +1747,7 @@ async function commandDelegateInner(
   }
   const parentLine = () =>
     parentExecutionId ? `Parent: ${parentExecutionId} (${parentSource}).` : null
-  const lowQuotaNote = (quota: ReturnType<typeof quotaCheckIn>) => {
-    const labels = quota.accounts
-      .filter((account) => quota.underTenPercent.includes(account.accountRef))
-      .map((account) => account.label)
-    return labels.length
-      ? `Low quota on ${labels.join(', ')}; launching anyway.`
-      : null
-  }
+  const lowQuotaNote = lowQuotaWarning
   const readQuota = async () => {
     const fleet = await readFleet()
     return quotaCheckIn(fleet?.accounts ?? [], undefined, fleet?.suspendedRoutes ?? [])
@@ -2214,8 +2315,10 @@ async function commandDelegateInner(
                 reason: 'local 876 daemon could not be reached',
               },
               summary,
-              ...(warnings.length ? { warnings } : {}),
-              quota,
+              ...(warnings.length || lowQuotaNote(quota)
+                ? { warnings: [...warnings, lowQuotaNote(quota)].filter(Boolean) }
+                : {}),
+              ...(withUsage ? { quota } : {}),
             },
             null,
             2
@@ -2270,7 +2373,7 @@ async function commandDelegateInner(
       json,
       startResult.error || 'Preflight failed.',
       1,
-      { errorCode: code, quota }
+      { errorCode: code, quota, usage: withUsage }
     )
   }
 
@@ -2600,7 +2703,7 @@ async function commandDelegateInner(
           ...(holdText ? { queuedReason: holdText } : {}),
           ...(remoteCommandId ? { commandId: remoteCommandId } : {}),
           ...(allWarnings.length ? { warnings: allWarnings } : {}),
-          quota,
+          ...(withUsage ? { quota } : {}),
         },
         null,
         2
