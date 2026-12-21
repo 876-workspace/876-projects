@@ -266,8 +266,7 @@ describe('ai catalog seed validity', () => {
       expect(seen.has(identity), `duplicate binding ${identity}`).toBe(false)
       seen.add(identity)
       for (const option of binding.optionDescriptors ?? []) {
-        if (option.type !== 'select' || option.defaultValue == null)
-          continue
+        if (option.type !== 'select' || option.defaultValue == null) continue
         const values = normalizeSelectOptions(option.options).map(
           (entry) => entry.value
         )
@@ -294,7 +293,22 @@ describe('ai catalog seed validity', () => {
       'gpt-6.1-terra',
       'gpt-6-sol',
       'gpt-6-luna',
+      'deepseek-v4.1-flash',
     ])
+    const codexDeepseek = codex.find(
+      (b) => b.modelKey === 'deepseek-v4.1-flash'
+    )
+    expect(codexDeepseek).toMatchObject({
+      routeKey: 'vercel-ai-gateway',
+      rawModelIdentifier: 'deepseek/deepseek-v4.1-flash',
+      sourceKey: 'vercel-ai-gateway',
+      displayName: 'DeepSeek V4.1 Flash',
+    })
+    expect(codexDeepseek?.optionDescriptors).toHaveLength(1)
+    expect(codexDeepseek?.optionDescriptors[0]).toMatchObject({
+      rawKey: 'reasoning_effort',
+      options: ['none', 'low', 'high', 'max'],
+    })
     const codexAstra = codex.find((b) => b.modelKey === 'gpt-6.2-astra')
     expect(
       codexAstra?.optionDescriptors.some((d) => d.rawKey === 'reasoning_mode')

@@ -88,6 +88,33 @@ function codexBinding(
   }
 }
 
+// A Codex model served through the Vercel AI Gateway rather than OpenAI. The
+// gateway takes no Codex service tier, so only reasoning effort is offered.
+function codexGatewayBinding(
+  modelKey: string,
+  rawModelIdentifier: string,
+  displayName: string,
+  efforts: readonly string[]
+): SeedHarnessModel {
+  return {
+    harnessKey: 'codex-cli',
+    modelKey,
+    routeKey: 'vercel-ai-gateway',
+    rawModelIdentifier,
+    displayName,
+    sourceKey: 'vercel-ai-gateway',
+    lastVerifiedAt: V,
+    optionDescriptors: [
+      effortDescriptor(
+        'reasoning_effort',
+        efforts,
+        undefined,
+        'Reasoning effort'
+      ),
+    ],
+  }
+}
+
 function claudeCodeBinding(
   modelKey: string,
   efforts?: { options: readonly string[]; defaultValue?: string }
@@ -274,6 +301,12 @@ export const SEED_HARNESS_MODELS: SeedHarnessModel[] = [
   codexBinding('gpt-6.1-terra', STANDARD_FIVE_EFFORTS, CODEX_FAST_SERVICE_TIER),
   codexBinding('gpt-6-sol', STANDARD_FIVE_EFFORTS, CODEX_FAST_SERVICE_TIER),
   codexBinding('gpt-6-luna', SIX_EFFORTS_WITH_NONE, CODEX_FAST_SERVICE_TIER),
+  codexGatewayBinding(
+    'deepseek-v4.1-flash',
+    'deepseek/deepseek-v4.1-flash',
+    'DeepSeek V4.1 Flash',
+    ['none', 'low', 'high', 'max']
+  ),
 
   // Claude Code (Anthropic) — code.claude.com/docs/en/model-config
   claudeCodeBinding('claude-sonnet-5-5', {
