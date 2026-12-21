@@ -306,8 +306,50 @@ export async function releaseLapsed(
   tenantId: string,
   timestamp: bigint
 ): Promise<{ released: number; restored: number }> {
+  const cutoff = timestamp - CLAIM_LAPSE_SECONDS
+  // Select cleanup candidates before applying the batch limit, so healthy
+  // claims cannot indefinitely hide ended executions from reconciliation.
   const open = await tx.issueClaim.findMany({
-    where: { tenantId, releasedAt: null },
+    where: {
+      tenantId,
+      releasedAt: null,
+      OR: [
+        {
+          execution: {
+            OR: [
+              { finishedAt: { not: null } },
+              { sessionOutcome: { not: null } },
+              { status: { notIn: LIVE_EXECUTION_STATUSES } },
+            ],
+          },
+        },
+        {
+          lastHeartbeatAt: { lte: cutoff },
+          execution: {
+            AND: [
+              {
+                OR: [
+                  { lastServerActivityAt: null },
+                  { lastServerActivityAt: { lte: cutoff } },
+                ],
+              },
+              {
+                OR: [
+                  { runtimeBinding: null },
+                  { runtimeBinding: { heartbeatAt: { lte: cutoff } } },
+                  {
+                    runtimeBinding: {
+                      heartbeatAt: null,
+                      runtimeStatus: { in: DEAD_RUNTIME_STATUSES },
+                    },
+                  },
+                ],
+              },
+            ],
+          },
+        },
+      ],
+    },
     include: {
       execution: {
         select: {
@@ -322,7 +364,6 @@ export async function releaseLapsed(
     take: 200,
   })
   if (open.length === 0) return { released: 0, restored: 0 }
-  const cutoff = timestamp - CLAIM_LAPSE_SECONDS
   const ended: string[] = []
   const lapsed: typeof open = []
   for (const claim of open) {

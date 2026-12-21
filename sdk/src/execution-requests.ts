@@ -253,6 +253,8 @@ export const executionBoardClaimSchema = z.object({
   executionId: z.string(),
   ownerUserId: z.string().nullable(),
   ownerName: z.string().nullable(),
+  state: z.enum(['running', 'idle', 'stalled', 'ended']),
+  ageSeconds: z.number().nonnegative(),
   claimedAt: z.number(),
   expiresAt: z.number().nullable(),
 })

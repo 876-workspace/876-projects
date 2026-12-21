@@ -268,9 +268,9 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
     }
   }
   for (const claim of board.claims ?? []) {
-    const holder = claim.ownerName ?? claim.ownerUserId ?? 'unknown'
+    const holder = claim.ownerName ?? claim.ownerUserId
     lines.push(
-      `claim ${(claim.issueIdentifier ?? 'no Issue yet').padEnd(10)} ${claim.executionId}  ${holder}`
+      `claim ${(claim.issueIdentifier ?? 'no Issue yet').padEnd(10)} ${claim.executionId}  ${claim.state} ${formatAge(claim.ageSeconds)}${holder ? `  ${holder}` : ''}`
     )
   }
   const display = (value: string) => value.replace(/[\u0000-\u001f\u007f-\u009f]/g, ' ')

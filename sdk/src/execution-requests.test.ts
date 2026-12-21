@@ -110,6 +110,8 @@ describe('execution request contracts', () => {
           executionId: 'o',
           ownerUserId: 'usr_b',
           ownerName: 'Bob',
+          state: 'running',
+          ageSeconds: 30,
           claimedAt: 1,
           expiresAt: null,
         },
@@ -152,6 +154,10 @@ describe('execution request contracts', () => {
       'generatedAt',
       'machines',
     ])
+    expect(board.claims?.[0]).toMatchObject({
+      state: 'running',
+      ageSeconds: 30,
+    })
     expect(Object.keys(board.machines[0]!.requests[0]!).sort()).toEqual(
       [
         'accountRef',

@@ -60,6 +60,8 @@ const executionRequests = vi.hoisted(() => ({
   listExecutionRequests: vi.fn(),
 }))
 vi.mock('../execution-requests/index.js', () => executionRequests)
+const reconcileTenantIfDue = vi.hoisted(() => vi.fn(async () => []))
+vi.mock('../agent-sessions/index.js', () => ({ reconcileTenantIfDue }))
 vi.mock('../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({ id: 'tenant_1', organizationId: 'org_1' })),
 }))
@@ -308,6 +310,23 @@ describe('fleet status and personal queue access with two owners', () => {
         .map((a: { accountRef: string }) => a.accountRef)
         .sort()
     ).toEqual(['ref_alice', 'ref_shared'])
+  })
+
+  it('reconciles ended sessions and claims before reading the Fleet board', async () => {
+    executionRequests.executionBoard.mockResolvedValueOnce({
+      machines: [],
+      claims: [],
+    })
+    const res = await request(app())
+      .get('/v1/organizations/org_1/delivery/execution-requests')
+      .set('x-876-service-token', 'platform')
+      .set('x-actor-user-id', 'usr_alice')
+    expect(res.status).toBe(200)
+    expect(reconcileTenantIfDue).toHaveBeenCalledWith('tenant_1')
+    expect(executionRequests.executionBoard).toHaveBeenCalledOnce()
+    expect(reconcileTenantIfDue.mock.invocationCallOrder[0]).toBeLessThan(
+      executionRequests.executionBoard.mock.invocationCallOrder[0]
+    )
   })
 
   it('GET /delivery/execution-requests/queue passes the viewer to listExecutionRequests', async () => {

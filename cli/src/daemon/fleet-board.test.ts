@@ -115,6 +115,18 @@ describe('eight76 fleet board', () => {
           executionId: 'agex_bob',
           ownerUserId: 'usr_b',
           ownerName: 'Bob',
+          state: 'running',
+          ageSeconds: 600,
+          claimedAt: 1,
+          expiresAt: null,
+        },
+        {
+          issueIdentifier: 'PROJ-301',
+          executionId: 'agex_idle',
+          ownerUserId: null,
+          ownerName: null,
+          state: 'idle',
+          ageSeconds: 120,
           claimedAt: 1,
           expiresAt: null,
         },
@@ -158,7 +170,8 @@ describe('eight76 fleet board', () => {
     )
     expect(text).toMatch(/orchestrator\s+PROJ-300\s+agex_bob 60s.*Bob$/m)
     expect(text).toContain('Private machine mch_priv (online): 2 running')
-    expect(text).toMatch(/claim PROJ-300\s+agex_bob\s+Bob/)
+    expect(text).toMatch(/claim PROJ-300\s+agex_bob\s+running 10m\s+Bob/)
+    expect(text).toMatch(/claim PROJ-301\s+agex_idle\s+idle 2m$/m)
   })
 
   it('prints the board through the command, and says so when the server is unreachable', async () => {

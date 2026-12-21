@@ -91,6 +91,69 @@ describe('execution-request.service (PROJ-246)', () => {
     mocks.prisma.runDispatchItem.findMany.mockResolvedValue([])
   })
 
+  it('derives claim holder state and age even without a machine or an owner name', async () => {
+    const claim = {
+      executionId: 'agex_holder',
+      ownerUserId: null,
+      ownerName: null,
+      startedAt: BigInt(now - 600),
+      issue: { identifier: 'PROJ-300', creatorActorId: null },
+      execution: {
+        startedAt: BigInt(now - 600),
+        createdAt: BigInt(now - 600),
+        lastServerActivityAt: BigInt(now - 300),
+        run: { status: 'implementing' },
+        runtimeBinding: null,
+      },
+    }
+    mocks.prisma.issueClaim.findMany.mockResolvedValue([
+      claim,
+      {
+        ...claim,
+        executionId: 'agex_active',
+        execution: {
+          ...claim.execution,
+          lastServerActivityAt: BigInt(now - 5),
+          runtimeBinding: {
+            runtimeStatus: 'running',
+            heartbeatAt: BigInt(now - 600),
+            authority: 'observed',
+          },
+        },
+      },
+      {
+        ...claim,
+        executionId: 'agex_stale',
+        execution: {
+          ...claim.execution,
+          runtimeBinding: {
+            runtimeStatus: 'exited',
+            heartbeatAt: BigInt(now - 5),
+            authority: 'projects',
+          },
+        },
+      },
+    ])
+    const board = await executionBoard(tenantId, undefined, now)
+    expect(board.claims).toEqual([
+      expect.objectContaining({
+        executionId: 'agex_holder',
+        state: 'idle',
+        ageSeconds: 600,
+      }),
+      expect.objectContaining({
+        executionId: 'agex_active',
+        state: 'running',
+        ageSeconds: 600,
+      }),
+      expect.objectContaining({
+        executionId: 'agex_stale',
+        state: 'ended',
+        ageSeconds: 600,
+      }),
+    ])
+  })
+
   it('lists a Rex admission row with runtime, harness, model, block ref and memory', async () => {
     mocks.prisma.machine.findMany.mockResolvedValueOnce([
       {
@@ -1687,6 +1750,13 @@ describe('execution-request.service (PROJ-246)', () => {
         startedAt: BigInt(now - 600),
         lastHeartbeatAt: BigInt(now - 5),
         issue: { identifier: 'PROJ-300', creatorActorId: 'usr_b' },
+        execution: {
+          startedAt: BigInt(now - 600),
+          createdAt: BigInt(now - 600),
+          lastServerActivityAt: BigInt(now - 5),
+          run: { status: 'implementing' },
+          runtimeBinding: null,
+        },
       },
     ])
     mocks.prisma.execution.findMany.mockImplementation(
@@ -1748,6 +1818,8 @@ describe('execution-request.service (PROJ-246)', () => {
         executionId: 'agex_orch_bob',
         ownerUserId: 'usr_b',
         ownerName: 'Bob',
+        state: 'running',
+        ageSeconds: 600,
         claimedAt: now - 600,
         expiresAt: null,
       },
