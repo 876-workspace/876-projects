@@ -19,6 +19,7 @@ import { expandConfigLocation, missingAccountConfig, readInstallRoutes, resolveR
 import { accountRefusal, clearAccountRefusal } from './account-refusal.js'
 import { mergeDetectedPlans } from './account-state.js'
 import { acquireLock } from './lock.js'
+import { installEnvFileValues } from './install-env-file.js'
 import { accountInstance } from './observer.js'
 import type { InstallRoute } from './launch-target.js'
 import type { DetectedPlan } from './plan-label.js'
@@ -84,7 +85,15 @@ export async function wakeChangedSignIns(states: UsageReaderState): Promise<bool
 }
 
 export function profileEnvironment(route: InstallRoute, home: string): Record<string, string> {
-  const env = { ...route.env }
+  // An unsafe or missing env file leaves the reader without the key; the launch path reports it.
+  const fromFile = (() => {
+    try {
+      return installEnvFileValues(route, home)
+    } catch {
+      return {}
+    }
+  })()
+  const env = { ...fromFile, ...route.env }
   env.HOME = expandConfigLocation(env.HOME?.trim() || home, home)
   if (route.harness === 'claude') {
     env.CLAUDE_CONFIG_DIR = expandConfigLocation(env.CLAUDE_CONFIG_DIR?.trim() || join(env.HOME, '.claude'), home)
