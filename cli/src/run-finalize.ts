@@ -3,6 +3,7 @@ import { lstat, readdir, realpath, rm, unlink } from 'node:fs/promises'
 import path from 'node:path'
 
 import {
+  isProjectsApiUnavailable,
   type CleanupReceipt,
   type CleanupReceiptStep,
   type Result,
@@ -183,7 +184,7 @@ export type ParsedRunFinalizeArgs = {
 }
 
 export const RUN_FINALIZE_USAGE =
-  "Usage: eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run] (pass --run, --pr or both; without --run the calling session's Run is used)"
+  "Usage: eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run] (pass --run, --pr or both; without --run the calling session's Run is used). Waits up to 5 minutes for the server; rerunning is safe"
 
 const STEP_ORDER = [
   'plan-import',
@@ -1372,6 +1373,16 @@ async function isPullRequestRepository(
     : mergeCommitFound
 }
 
+/** Shown when the server's answer was lost, so its progress is unknown. */
+function rerunAdvice(runId: string, args: string[]): string {
+  const rerun = [
+    'eight76 run finalize',
+    ...(args.includes('--run') ? [] : ['--run', runId]),
+    ...args,
+  ].join(' ')
+  return `The server may have stopped partway through Run ${runId}. Rerun: ${rerun}\nRerunning is safe: finalize resumes where it stopped. Do not close Issues, Runs or sessions by hand.`
+}
+
 export async function runFinalizeCommand(
   args: string[],
   deps: RunFinalizeCommandDeps
@@ -1524,6 +1535,8 @@ export async function runFinalizeCommand(
   )
   if (firstRes.error) {
     deps.print(`Error [${firstRes.error.code}]: ${firstRes.error.message}`)
+    if (isProjectsApiUnavailable(firstRes.error))
+      deps.print(rerunAdvice(runId, args))
     return 1
   }
 

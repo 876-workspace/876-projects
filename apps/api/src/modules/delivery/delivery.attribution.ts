@@ -14,6 +14,7 @@ import {
   findTransactionRepositoryChange,
   confirmRepositoryChangeObservation,
   createRepositoryChangeWithPaths,
+  listRepositoryChangesBySourceRefs,
   replaceRepositoryChangePaths,
   runInTransaction,
 } from '../software/index.js'
@@ -253,6 +254,70 @@ export async function recordExecutionChange(
   return { data: { recorded: true, changeId: changeId! }, error: null }
 }
 
+/** Stores one commit, or confirms the stored observation of it. */
+async function writeCommit(
+  tenantId: string,
+  runId: string,
+  repository: { id: string },
+  body: RecordCommitBody
+) {
+  const sourceRef = `commit:${repository.id}:${body.sha}`
+  const committedAtBigInt = BigInt(body.committedAt)
+  const pathsToInsert = body.paths.slice(0, 2000).map((p) => ({
+    id: generateId('repositoryChangedPath'),
+    tenantId,
+    repositoryId: repository.id,
+    path: p.path,
+    oldPath: p.oldPath ?? null,
+    status: p.status,
+    observedAt: committedAtBigInt,
+  }))
+
+  let record: {
+    id: string
+    repositoryId: string
+    runId: string | null
+    headRevision: string | null
+    baseRevision: string | null
+    observedAt: bigint
+  }
+
+  await runInTransaction(async (tx) => {
+    const existing = await findTransactionRepositoryChange(
+      tx,
+      tenantId,
+      sourceRef
+    )
+    if (existing) {
+      record = await confirmRepositoryChangeObservation(
+        tx,
+        existing.id,
+        committedAtBigInt
+      )
+    } else {
+      record = await createRepositoryChangeWithPaths(
+        tx,
+        {
+          id: generateId('repositoryChange'),
+          tenantId,
+          repositoryId: repository.id,
+          source: 'commit',
+          runId,
+          executionId: null,
+          headRevision: body.sha,
+          baseRevision: body.parentSha ?? null,
+          sourceRef,
+          truncated: body.paths.length > 2000,
+          observedAt: committedAtBigInt,
+        },
+        pathsToInsert
+      )
+    }
+  })
+
+  return record!
+}
+
 export async function recordCommit(
   organizationId: string,
   runId: string,
@@ -277,74 +342,96 @@ export async function recordCommit(
     return { data: null, error: getError('projects/repository-not-found') }
   }
 
-  const sourceRef = `commit:${repository.id}:${body.sha}`
-  const committedAtBigInt = BigInt(body.committedAt)
-  const pathsToInsert = body.paths.slice(0, 2000).map((p) => ({
-    id: generateId('repositoryChangedPath'),
-    tenantId: tenant.data.id,
-    repositoryId: repository.id,
-    path: p.path,
-    oldPath: p.oldPath ?? null,
-    status: p.status,
-    observedAt: committedAtBigInt,
-  }))
-
-  let record: {
-    id: string
-    repositoryId: string
-    runId: string | null
-    headRevision: string | null
-    baseRevision: string | null
-    observedAt: bigint
-  }
-
-  await runInTransaction(async (tx) => {
-    const existing = await findTransactionRepositoryChange(
-      tx,
-      tenant.data.id,
-      sourceRef
-    )
-    if (existing) {
-      record = await confirmRepositoryChangeObservation(
-        tx,
-        existing.id,
-        committedAtBigInt
-      )
-    } else {
-      record = await createRepositoryChangeWithPaths(
-        tx,
-        {
-          id: generateId('repositoryChange'),
-          tenantId: tenant.data.id,
-          repositoryId: repository.id,
-          source: 'commit',
-          runId: run.id,
-          executionId: null,
-          headRevision: body.sha,
-          baseRevision: body.parentSha ?? null,
-          sourceRef,
-          truncated: body.paths.length > 2000,
-          observedAt: committedAtBigInt,
-        },
-        pathsToInsert
-      )
-    }
-  })
+  const record = await writeCommit(tenant.data.id, run.id, repository, body)
 
   return {
     data: {
-      id: record!.id,
-      repositoryId: record!.repositoryId,
-      runId: record!.runId,
-      sha: record!.headRevision ?? body.sha,
-      headRevision: record!.headRevision ?? body.sha,
-      parentSha: record!.baseRevision,
-      baseRevision: record!.baseRevision,
-      committedAt: fromDbUnixSeconds(record!.observedAt),
-      observedAt: fromDbUnixSeconds(record!.observedAt),
+      id: record.id,
+      repositoryId: record.repositoryId,
+      runId: record.runId,
+      sha: record.headRevision ?? body.sha,
+      headRevision: record.headRevision ?? body.sha,
+      parentSha: record.baseRevision,
+      baseRevision: record.baseRevision,
+      committedAt: fromDbUnixSeconds(record.observedAt),
+      observedAt: fromDbUnixSeconds(record.observedAt),
       pathCount: body.paths.length,
     },
     error: null,
+  }
+}
+
+/**
+ * Records a Run's commits in order, stopping at the first one with no
+ * registered repository. Tenant, Run, repositories and stored commits are read
+ * once, so a repeat of an interrupted finalize writes only what is missing.
+ */
+export async function recordCommits(
+  organizationId: string,
+  runId: string,
+  bodies: readonly RecordCommitBody[]
+) {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error !== null) return { recorded: 0, error: tenant.error }
+  const tenantId = tenant.data.id
+
+  const runResult = await resolveRun(tenantId, runId)
+  if (runResult.error !== null) return { recorded: 0, error: runResult.error }
+  const run = runResult.data
+
+  const repositories = new Map<
+    string,
+    Awaited<ReturnType<typeof resolveChangeRepository>>
+  >()
+  const commits: {
+    body: RecordCommitBody
+    repository: { id: string }
+    sourceRef: string
+  }[] = []
+  for (const body of bodies) {
+    const { repositoryId, remoteUrl } = body
+    const key = JSON.stringify([repositoryId, remoteUrl])
+    if (!repositories.has(key))
+      repositories.set(
+        key,
+        await resolveChangeRepository(tenantId, run.projectId, {
+          repositoryId,
+          remoteUrl,
+        })
+      )
+    const repository = repositories.get(key)
+    if (!repository) break
+    commits.push({
+      body,
+      repository,
+      sourceRef: `commit:${repository.id}:${body.sha}`,
+    })
+  }
+
+  const stored = new Map(
+    (
+      await listRepositoryChangesBySourceRefs(
+        tenantId,
+        commits.map((commit) => commit.sourceRef)
+      )
+    ).map((change) => [change.sourceRef, change])
+  )
+  for (const { body, repository, sourceRef } of commits) {
+    const change = stored.get(sourceRef)
+    if (
+      change?.invalidatedAt === null &&
+      change.observedAt === BigInt(body.committedAt)
+    )
+      continue
+    await writeCommit(tenantId, run.id, repository, body)
+  }
+
+  return {
+    recorded: commits.length,
+    error:
+      commits.length < bodies.length
+        ? getError('projects/repository-not-found')
+        : null,
   }
 }
 

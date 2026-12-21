@@ -1,3 +1,7 @@
+import {
+  PROJECTS_API_RUN_FINALIZE_TIMEOUT_MS,
+  projectsApiLongTimeoutMs,
+} from '../request-timeout.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
 import {
@@ -74,6 +78,9 @@ export function createWorkflowsResource(runtime: Runtime) {
           path: `/v1/organizations/${encodeURIComponent(organizationId)}/workflows/run.finalize`,
           body: input,
           signal: options.signal,
+          timeoutMs: projectsApiLongTimeoutMs(
+            PROJECTS_API_RUN_FINALIZE_TIMEOUT_MS
+          ),
         },
         runFinalizeResultSchema
       )

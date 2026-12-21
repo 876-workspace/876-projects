@@ -254,6 +254,13 @@ export function findTransactionRepositoryChange(
   return repository.findTransactionRepositoryChange(tx, tenantId, sourceRef)
 }
 
+export function listRepositoryChangesBySourceRefs(
+  tenantId: string,
+  sourceRefs: string[]
+) {
+  return repository.listRepositoryChangesBySourceRefs(tenantId, sourceRefs)
+}
+
 export function confirmRepositoryChangeObservation(
   tx: Prisma.TransactionClient,
   id: string,

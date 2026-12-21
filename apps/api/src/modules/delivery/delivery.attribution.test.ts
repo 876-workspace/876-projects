@@ -4,8 +4,10 @@ import {
   resolveChangeRepository,
   recordExecutionChange,
   recordCommit,
+  recordCommits,
   getAttribution,
 } from './delivery.attribution.js'
+import { prisma } from '../../db/index.js'
 
 type RepoRow = {
   id: string
@@ -165,6 +167,18 @@ vi.mock('../../db/index.js', () => {
       ),
     },
     repositoryChange: {
+      findMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where: { tenantId: string; sourceRef: { in: string[] } }
+        }) =>
+          store.changes.filter(
+            (c) =>
+              c.tenantId === where.tenantId &&
+              where.sourceRef.in.includes(c.sourceRef)
+          )
+      ),
       findFirst: vi.fn(
         async ({
           where,
@@ -547,6 +561,53 @@ describe('attribution API', () => {
       expect(res2.data?.id).toBe(res1.data?.id)
       expect(res2.data?.committedAt).toBe(1700000600)
 
+      expect(store.changes).toHaveLength(1)
+    })
+  })
+
+  describe('recordCommits', () => {
+    const commit = (sha: string) => ({
+      repositoryId,
+      sha,
+      committedAt: 1700000500,
+      paths: [{ path: `src/${sha}.ts`, status: 'modified' as const }],
+    })
+
+    it('writes only the commits a repeat is missing', async () => {
+      const first = await recordCommits(organizationId, runId, [
+        commit('aaaaaaa1'),
+      ])
+      expect(first).toEqual({ recorded: 1, error: null })
+      store.changes[0]!.invalidatedAt = null
+
+      vi.mocked(prisma.repositoryChange.findUnique).mockClear()
+      const second = await recordCommits(organizationId, runId, [
+        commit('aaaaaaa1'),
+        commit('bbbbbbb2'),
+      ])
+
+      expect(second).toEqual({ recorded: 2, error: null })
+      expect(store.changes.map((change) => change.headRevision)).toEqual([
+        'aaaaaaa1',
+        'bbbbbbb2',
+      ])
+      // The stored commit opens no transaction.
+      expect(prisma.repositoryChange.findUnique).toHaveBeenCalledTimes(1)
+    })
+
+    it('stops at the first commit with no registered repository', async () => {
+      const result = await recordCommits(organizationId, runId, [
+        commit('aaaaaaa1'),
+        {
+          ...commit('bbbbbbb2'),
+          repositoryId: undefined,
+          remoteUrl: 'https://github.com/other/unregistered.git',
+        },
+        commit('ccccccc3'),
+      ])
+
+      expect(result.recorded).toBe(1)
+      expect(result.error?.code).toBe('projects/repository-not-found')
       expect(store.changes).toHaveLength(1)
     })
   })

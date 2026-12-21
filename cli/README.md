@@ -55,6 +55,15 @@ into each harness's native config, back up before the first write, refuse
 unparseable configs, and support `--dry-run` and `--force` (rewrite
 mismatched entries).
 
+## Request deadlines
+
+A Projects API request gives up after 15 s. `eight76 run finalize` waits up to
+5 minutes and plan import waits according to its size.
+`PROJECTS_API_TIMEOUT_MS` sets the ordinary deadline in milliseconds; for the
+long operations it can only raise it. Node's `fetch` itself stops waiting at 5
+minutes. If finalize loses the server's answer, rerun the same command: it
+resumes where it stopped.
+
 ## Agent daemon
 
 For automatic software catalog sync in a local tools checkout without

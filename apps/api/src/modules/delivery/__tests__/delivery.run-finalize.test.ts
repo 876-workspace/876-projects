@@ -106,6 +106,20 @@ vi.mock('../delivery.status-cascade.js', () => ({
 
 vi.mock('../delivery.attribution.js', () => ({
   recordCommit: mocks.recordCommit,
+  // Records one at a time through the same mock, as the batch does in order.
+  recordCommits: async (
+    organizationId: string,
+    runId: string,
+    bodies: unknown[]
+  ) => {
+    let recorded = 0
+    for (const body of bodies) {
+      const res = await mocks.recordCommit(organizationId, runId, body)
+      if (res.error) return { recorded, error: res.error }
+      recorded++
+    }
+    return { recorded, error: null }
+  },
   resolveChangeRepository: mocks.resolveChangeRepository,
 }))
 

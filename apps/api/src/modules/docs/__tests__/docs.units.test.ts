@@ -42,6 +42,9 @@ vi.mock('../../delivery/delivery.attribution.js', () => ({
 }))
 vi.mock('../../delivery/delivery.decision-references.js', () => ({
   listForTarget: vi.fn(async () => ({ data: [], error: null })),
+  listPathsWithCodeReferences: vi.fn(
+    async (_org: string, _repo: string, paths: string[]) => paths
+  ),
 }))
 import { DOCS_MESSAGES } from '@876/projects/contracts'
 import { effectiveDocsPolicy } from './docs.policy.fixture.js'

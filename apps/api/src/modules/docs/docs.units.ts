@@ -25,7 +25,10 @@ import * as requirementsRepository from './docs.requirements.repository.js'
 import { evaluateRequirements } from './docs.requirements.js'
 import { prisma } from '../../db/index.js'
 import { resolveChangeRepository } from '../delivery/delivery.attribution.js'
-import { listForTarget } from '../delivery/delivery.decision-references.js'
+import {
+  listForTarget,
+  listPathsWithCodeReferences,
+} from '../delivery/delivery.decision-references.js'
 import { findEntityById, findEntityByKey } from '../software/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { computeDocsGaps } from './docs.gaps.js'
@@ -315,11 +318,15 @@ export async function checkUnits(
     })
     if (repo) {
       resolvedRepositoryId = repo.id
-      for (const p of input.paths) {
+      for (const path of await listPathsWithCodeReferences(
+        organizationId,
+        repo.id,
+        pathStrings
+      )) {
         if (decisions.length >= 20) break
         const targetRes = await listForTarget(organizationId, {
           targetType: 'code-path',
-          targetId: `${repo.id}:${p.path}`,
+          targetId: `${repo.id}:${path}`,
         })
         if (targetRes.data && targetRes.data.length > 0) {
           const uniqueDecisions: Array<{
@@ -345,7 +352,7 @@ export async function checkUnits(
           }
           if (uniqueDecisions.length > 0) {
             decisions.push({
-              path: p.path,
+              path,
               decisions: uniqueDecisions,
             })
           }

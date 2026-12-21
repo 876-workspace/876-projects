@@ -1,6 +1,7 @@
 import {
   ProjectsApiTimeoutError,
   PROJECTS_API_TOTAL_TIMEOUT_MS,
+  projectsApiLongTimeoutMs,
   withProjectsDeadline,
 } from './request-timeout.js'
 
@@ -279,7 +280,7 @@ export async function sendClientRequest(
         }
         return offline
       },
-      init.timeoutMs ?? PROJECTS_API_TOTAL_TIMEOUT_MS
+      init.timeoutMs ?? projectsApiLongTimeoutMs(PROJECTS_API_TOTAL_TIMEOUT_MS)
     )
   } catch (error) {
     return error instanceof ProjectsApiTimeoutError
