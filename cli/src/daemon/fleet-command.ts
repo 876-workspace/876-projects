@@ -26,6 +26,7 @@ import { machineConfig, machineId } from './machine.js'
 const USAGE = [
   'Usage: eight76 fleet status [--local] [--json]',
   '       eight76 fleet board [--local] [--json]',
+  '       eight76 fleet retire <machine>',
   '       eight76 fleet drain <machine> [--off]',
   '       eight76 fleet stop <machine> <pid>:<startTime> [--yes]',
   '       eight76 fleet cleanup [--run <runId>] [--on <machine> | --all]',
@@ -413,6 +414,30 @@ export async function commandFleet(
       return 0
     } catch {
       out.log(`${self.label}: daemon is not running`)
+      return 1
+    }
+  }
+
+  if (action === 'retire') {
+    const [machine, ...flags] = rest
+    if (!machine || machine.startsWith('-') || flags.length) {
+      out.log(USAGE)
+      return 1
+    }
+    const api = await resolveApi(homeDir)
+    if (!api?.retireMachine) {
+      out.log('No Projects credentials.')
+      return 1
+    }
+    try {
+      if (!(await api.retireMachine(machine))) {
+        out.log(`${machine}: retirement failed.`)
+        return 1
+      }
+      out.log(`${machine}: retired.`)
+      return 0
+    } catch (error) {
+      out.log(error instanceof Error ? error.message : 'Machine retirement failed.')
       return 1
     }
   }
