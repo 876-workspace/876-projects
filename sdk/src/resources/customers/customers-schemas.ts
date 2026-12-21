@@ -91,7 +91,7 @@ export type BillingContactRefDto = z.infer<typeof billingContactRefSchema>
 export const customerBillingRefSchema = z.object({
   id: z.string(),
   name: z.string(),
-  companyName: z.string().nullable(),
+  organizationName: z.string().nullable(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
   status: z.string(),
@@ -109,7 +109,7 @@ export const customerSummarySchema = z.object({
   customerType: z.string(),
   customerKind: z.string().nullable(),
   name: z.string(),
-  companyName: z.string().nullable(),
+  organizationName: z.string().nullable(),
   email: z.string().nullable(),
   phone: z.string().nullable(),
   workPhone: z.string().nullable(),

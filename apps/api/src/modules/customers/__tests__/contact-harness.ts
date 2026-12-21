@@ -500,7 +500,7 @@ export function createHarness() {
                   userId: null,
                   externalReference: null,
                   name: id,
-                  companyName: null,
+                  organizationName: null,
                   email: null,
                   phone: null,
                   status: 'ACTIVE',

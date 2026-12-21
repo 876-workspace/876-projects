@@ -41,7 +41,7 @@ export type BillingContactRefDto = {
 export type CustomerBillingRefDto = {
   id: string
   name: string
-  companyName: string | null
+  organizationName: string | null
   email: string | null
   phone: string | null
   status: string
@@ -57,7 +57,7 @@ export type CustomerSummaryDto = {
   customerType: string
   customerKind: string | null
   name: string
-  companyName: string | null
+  organizationName: string | null
   email: string | null
   phone: string | null
   workPhone: string | null
@@ -151,7 +151,7 @@ export function serializeCustomerRef(
   return {
     id: customer.id,
     name: customer.name,
-    companyName: customer.companyName ?? null,
+    organizationName: customer.organizationName ?? null,
     email: customer.email ?? null,
     phone: customer.phone ?? null,
     status: customer.status,
@@ -176,7 +176,7 @@ export function serializeCustomerSummary(
     customerType: customer.customerType,
     customerKind: customer.customerKind ?? null,
     name: customer.name,
-    companyName: customer.companyName ?? null,
+    organizationName: customer.organizationName ?? null,
     email: customer.email ?? null,
     phone: customer.phone ?? null,
     workPhone: customer.workPhone ?? null,

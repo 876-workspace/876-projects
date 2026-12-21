@@ -224,7 +224,7 @@ function createFakeBillingCustomer(): CustomersBillingCustomer {
     userId: null,
     externalReference: null,
     name: 'Acme Corporation',
-    companyName: 'Acme Corporation',
+    organizationName: 'Acme Corporation',
     email: 'ops@acme.test',
     phone: null,
     workPhone: null,

@@ -23,7 +23,7 @@ export type DeliveryLibraryResourceClient = ReturnType<
 export type DeliveryLibraryCustomerOption = {
   id: string
   name: string
-  companyName?: string | null
+  organizationName?: string | null
   status?: string
 }
 

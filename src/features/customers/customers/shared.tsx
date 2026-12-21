@@ -317,7 +317,7 @@ export function CustomerSelectField({
       {customers.map((customer) => (
         <option key={customer.id} value={customer.id}>
           {customer.name}
-          {customer.companyName ? ` (${customer.companyName})` : ''}
+          {customer.organizationName ? ` (${customer.organizationName})` : ''}
         </option>
       ))}
     </select>

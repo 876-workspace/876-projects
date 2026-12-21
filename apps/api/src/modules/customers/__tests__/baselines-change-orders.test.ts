@@ -470,7 +470,7 @@ function createFakeQuoteBilling(options?: { omitQuotes?: boolean }) {
               userId: null,
               externalReference: null,
               name: 'Acme',
-              companyName: 'Acme Corp',
+              organizationName: 'Acme Corp',
               email: 'billing@acme.example',
               phone: null,
               status: 'ACTIVE',

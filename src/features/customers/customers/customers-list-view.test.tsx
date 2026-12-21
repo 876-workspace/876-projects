@@ -17,7 +17,7 @@ afterEach(cleanup)
 const CUSTOMER = {
   id: 'cust_1',
   name: 'Acme Holdings',
-  companyName: 'Acme Corp',
+  organizationName: 'Acme Corp',
   email: 'ops@acme.test',
   customerType: 'BUSINESS',
   customerKind: 'ENTERPRISE',

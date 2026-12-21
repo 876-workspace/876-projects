@@ -81,8 +81,8 @@ export function CustomerDetailView({
 
       <dl className="grid gap-3 rounded border p-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
         <div>
-          <dt className="text-muted-foreground text-xs">Company</dt>
-          <dd className="font-medium">{customer.companyName ?? '—'}</dd>
+          <dt className="text-muted-foreground text-xs">Organization name</dt>
+          <dd className="font-medium">{customer.organizationName ?? '—'}</dd>
         </div>
         <div>
           <dt className="text-muted-foreground text-xs">Type / Kind</dt>

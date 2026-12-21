@@ -80,8 +80,8 @@ function formatCustomerName(
   if (!customer) return null
   const primary = customer.name?.trim()
   if (primary) return primary
-  const company = customer.companyName?.trim()
-  return company || null
+  const organization = customer.organizationName?.trim()
+  return organization || null
 }
 
 function formatContactName(
