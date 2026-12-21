@@ -1,6 +1,5 @@
 import express from 'express'
-import { IncomingMessage, ServerResponse } from 'node:http'
-import { Socket } from 'node:net'
+import supertest from 'supertest'
 import { beforeEach, expect, it, vi } from 'vitest'
 import {
   compactDocsTemplate,
@@ -54,7 +53,12 @@ vi.mock('../../../db/index.js', () => ({
         visibility: 'organization',
       })),
     },
-    projectMember: { findFirst: mocks.projectMember },
+    projectMember: {
+      findMany: async () => {
+        const row: unknown = await mocks.projectMember()
+        return row ? [row] : []
+      },
+    },
     projectTeam: { findMany: mocks.teams, count: vi.fn(async () => 1) },
   },
 }))
@@ -99,7 +103,7 @@ const result: DocsGapsResult = {
   nextCursor: 'next',
 }
 
-function request(path = 'gaps', query = '', authenticated = true) {
+async function request(path = 'gaps', query = '', authenticated = true) {
   const app = express()
   app.use(express.json())
   app.use(
@@ -107,29 +111,21 @@ function request(path = 'gaps', query = '', authenticated = true) {
     createDocsRouter()
   )
   app.use(errorHandler)
-  return new Promise<{
-    status: number
-    body: { data: unknown; error: { code: string } | null }
-  }>((resolve, reject) => {
-    const req = new IncomingMessage(new Socket())
-    req.method = path === 'check' ? 'POST' : 'GET'
-    req.url = `/v1/organizations/org/projects/project/docs/${path}${query}`
-    req.headers = authenticated
+  const url = `/v1/organizations/org/projects/project/docs/${path}${query}`
+  const agent = supertest(app)
+  const call = path === 'check' ? agent.post(url) : agent.get(url)
+  const response = await call.set(
+    authenticated
       ? {
           'x-876-service-token': 'scoped-test-token',
           'x-actor-membership-id': 'mem_human',
         }
       : {}
-    const res = new ServerResponse(req)
-    vi.spyOn(res, 'end').mockImplementation((chunk?: unknown) => {
-      resolve({
-        status: res.statusCode,
-        body: JSON.parse(String(chunk ?? '{}')),
-      })
-      return res
-    })
-    app(req, res, reject)
-  })
+  )
+  return {
+    status: response.status,
+    body: response.body as { data: unknown; error: { code: string } | null },
+  }
 }
 
 beforeEach(() => {
@@ -196,7 +192,9 @@ it('accepts an entity ID without a key lookup', async () => {
 })
 
 it('reads the whole project with a bounded default page and standard default depth', async () => {
-  mocks.preferences.mockResolvedValue([])
+  mocks.preferences.mockResolvedValue(
+    effectiveDocsPolicy({ depth: 'standard' })
+  )
   mocks.compute.mockResolvedValue({
     ...result,
     depth: 'standard',

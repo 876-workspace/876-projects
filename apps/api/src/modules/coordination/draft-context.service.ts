@@ -490,7 +490,11 @@ export async function getDraftContext(
             updatedAt: true,
             releaseUnit: { select: { tagPrefix: true } },
           },
-          orderBy: [{ releasedAt: 'desc' }, { updatedAt: 'desc' }, { id: 'desc' }],
+          orderBy: [
+            { releasedAt: 'desc' },
+            { updatedAt: 'desc' },
+            { id: 'desc' },
+          ],
           take: MAX_EVIDENCE_ITEMS,
         })
       : Promise.resolve([]),
@@ -701,18 +705,25 @@ export async function getDraftContext(
   }))
 
   const verifications: UpdateDraftContext['verifications'] = [
-    ...checks.map((row): UpdateDraftContext['verifications'][number] => ({
-      id: row.id,
-      recordId: row.id,
-      kind: 'check',
-      projectId: row.run.projectId,
-      issueId: row.run.issueId,
-      runId: row.runId,
-      name: row.name,
-      status: row.status,
-      occurredAt: Number(row.verifiedAt ?? row.updatedAt),
-      link: `/v1/organizations/${organizationId}/runs/${row.runId}/verifications/${row.id}`,
-    })),
+    // The query only matches Verifications on a Run, so the guard never drops a row.
+    ...checks.flatMap((row): UpdateDraftContext['verifications'] =>
+      row.run
+        ? [
+            {
+              id: row.id,
+              recordId: row.id,
+              kind: 'check',
+              projectId: row.run.projectId,
+              issueId: row.run.issueId,
+              runId: row.runId,
+              name: row.name,
+              status: row.status,
+              occurredAt: Number(row.verifiedAt ?? row.updatedAt),
+              link: `/v1/organizations/${organizationId}/runs/${row.runId}/verifications/${row.id}`,
+            },
+          ]
+        : []
+    ),
     ...criteria.map((row): UpdateDraftContext['verifications'][number] => ({
       id: row.id,
       recordId: row.id,

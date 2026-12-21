@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
-import { nowUnixSeconds } from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
   resolveEnabledTenant,
   type ServiceResult,
@@ -215,7 +215,7 @@ async function persistReview(
     }
   }
 
-  const nowSec = nowUnixSeconds()
+  const nowSec = toDbUnixSeconds(nowUnixSeconds())
   const reviewId = generateId('executionReview')
 
   const findingsData: repository.ReviewFindingRow[] = []
@@ -669,7 +669,7 @@ export async function createCorrection(
   })
   if (taskResult.error !== null) return taskResult
 
-  const nowSec = nowUnixSeconds()
+  const nowSec = toDbUnixSeconds(nowUnixSeconds())
   const remediationRows: repository.FindingRemediationRow[] = findings.map(
     (finding) => ({
       id: generateId('findingRemediation'),
@@ -814,7 +814,7 @@ export async function updateFinding(
     }
   }
 
-  const nowSec = nowUnixSeconds()
+  const nowSec = toDbUnixSeconds(nowUnixSeconds())
   const remediationRow: repository.FindingRemediationRow = {
     id: generateId('findingRemediation'),
     tenantId,
@@ -927,7 +927,7 @@ export async function bindExecutionToCorrection(
     }
   }
 
-  const nowSec = nowUnixSeconds()
+  const nowSec = toDbUnixSeconds(nowUnixSeconds())
   const activeFindings = correctionFindings.filter(
     (f) => f.status === 'open' || f.status === 'addressed'
   )

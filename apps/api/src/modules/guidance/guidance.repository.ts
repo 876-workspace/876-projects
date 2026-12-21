@@ -721,6 +721,27 @@ export async function entriesForRevisionIds(
   }))
 }
 
+const repositoryMetaSelect = {
+  id: true,
+  name: true,
+  url: true,
+  githubConnection: { select: { fullName: true } },
+} as const
+
+function repositoryMeta(row: {
+  id: string
+  name: string
+  url: string | null
+  githubConnection: { fullName: string } | null
+}) {
+  return {
+    id: row.id,
+    name: row.name,
+    fullName: row.githubConnection?.fullName ?? null,
+    url: row.url,
+  }
+}
+
 export async function findRepositoryMeta(
   tenantId: string,
   repositoryRef: string
@@ -732,20 +753,20 @@ export async function findRepositoryMeta(
 } | null> {
   const byId = await prisma.repository.findFirst({
     where: { tenantId, id: repositoryRef },
-    select: { id: true, name: true, fullName: true, url: true },
+    select: repositoryMetaSelect,
   })
-  if (byId) return byId
+  if (byId) return repositoryMeta(byId)
 
   const normalized = normalizeRemoteUrl(repositoryRef)
   if (!normalized) return null
   const repos = await prisma.repository.findMany({
     where: { tenantId, url: { not: null } },
-    select: { id: true, name: true, fullName: true, url: true },
+    select: repositoryMetaSelect,
   })
-  return (
-    repos.find((repo) => repo.url && normalizeRemoteUrl(repo.url) === normalized) ??
-    null
+  const match = repos.find(
+    (repo) => repo.url && normalizeRemoteUrl(repo.url) === normalized
   )
+  return match ? repositoryMeta(match) : null
 }
 
 /** Resolve repository ID, its projects (registered or software-bound), and their teams. */

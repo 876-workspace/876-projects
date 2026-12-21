@@ -301,8 +301,8 @@ it('chooses the most specific manifest container', () => {
 it('publishes and forwards replay status', async () => {
   const input = { batchId: 'batch', units: [] }
   vi.mocked(repository.writeBatch)
-    .mockResolvedValueOnce({ published: [], replayed: false })
-    .mockResolvedValueOnce({ published: [], replayed: true })
+    .mockResolvedValueOnce({ published: [], errors: [], replayed: false })
+    .mockResolvedValueOnce({ published: [], errors: [], replayed: true })
   expect((await writeUnits('o', 'p', input)).data?.replayed).toBe(false)
   expect((await writeUnits('o', 'p', input)).data?.replayed).toBe(true)
 })

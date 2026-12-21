@@ -69,9 +69,11 @@ async function canReadIssue(
 ): Promise<boolean> {
   const target = await retrieveIssue(organizationId, issueRef)
   if (target.error) return false
+  // An Issue with no Project is outside every Project reach.
   return (
     target.data.projectId === grant.projectId ||
-    (await reach(target.data.projectId, 'read'))
+    (target.data.projectId !== null &&
+      (await reach(target.data.projectId, 'read')))
   )
 }
 
@@ -90,7 +92,9 @@ async function canWriteIssue(
     if (issue.data.projectId !== grant.projectId) {
       // A credential holding a capability beyond its role set reaches every
       // project its launcher can reach; plain workers stay in the Run project.
-      return reach(issue.data.projectId, 'write')
+      return issue.data.projectId !== null
+        ? reach(issue.data.projectId, 'write')
+        : false
     }
     if (grant.issueIds.includes(issue.data.id)) return true
     if (grant.scopeRole !== 'orchestrator')
@@ -239,7 +243,9 @@ async function authorizeGrantedWorkerRequest(
     if (issue.error) return false
     if (issue.data.projectId !== grant.projectId)
       return (
-        allowed('issue.read') && (await reach(issue.data.projectId, 'read'))
+        allowed('issue.read') &&
+        issue.data.projectId !== null &&
+        (await reach(issue.data.projectId, 'read'))
       )
     return (
       allowed('issue.read') ||
@@ -399,7 +405,10 @@ async function authorizeGrantedWorkerRequest(
       input.body?.parentExecutionId === grant.executionId
     )
   if (route === 'POST /delivery/executions/:executionId/launch-recipes')
-    return allowed('execution.delegate') && input.params.executionId === grant.executionId
+    return (
+      allowed('execution.delegate') &&
+      input.params.executionId === grant.executionId
+    )
   if (route === 'GET /delivery/executions/:executionId/delegations')
     return (
       (orchestrator ||

@@ -155,11 +155,17 @@ vi.mock('../../db/index.js', () => ({
     repositoryChangedPath: { findMany: mocks.repositoryChangedPathFindMany },
     usageObservation: { findMany: mocks.usageObservationFindMany },
     agentLimitSnapshot: { findMany: mocks.agentLimitSnapshotFindMany },
-    delegationAccessRequest: { findFirst: mocks.delegationAccessRequestFindFirst },
+    delegationAccessRequest: {
+      findFirst: mocks.delegationAccessRequestFindFirst,
+    },
     delegationToken: { findFirst: mocks.delegationTokenFindFirst },
     projectRepository: { findMany: mocks.projectRepositoryFindMany },
-    gitHubWorkspaceInstallation: { findMany: mocks.gitHubWorkspaceInstallationFindMany },
-    gitHubRepositoryConnection: { findMany: mocks.gitHubRepositoryConnectionFindMany },
+    gitHubWorkspaceInstallation: {
+      findMany: mocks.gitHubWorkspaceInstallationFindMany,
+    },
+    gitHubRepositoryConnection: {
+      findMany: mocks.gitHubRepositoryConnectionFindMany,
+    },
     gitHubProjectConfig: { findMany: mocks.gitHubProjectConfigFindMany },
     codePullRequest: { aggregate: mocks.codePullRequestAggregate },
     customModule: {
@@ -239,16 +245,22 @@ vi.mock('../../modules/delivery/delivery.decision-references.js', () => ({
   updateDecisionReferences: vi.fn(),
 }))
 
-vi.mock('../../modules/delivery/delivery.service.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../modules/delivery/delivery.service.js')>()
-  return {
-    ...actual,
-    resolveEnabledTenant: vi.fn(async () => ({
-      data: { id: 'ten_1', organizationId: 'org_1' },
-      error: null,
-    })),
+vi.mock(
+  '../../modules/delivery/delivery.service.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../modules/delivery/delivery.service.js')
+      >()
+    return {
+      ...actual,
+      resolveEnabledTenant: vi.fn(async () => ({
+        data: { id: 'ten_1', organizationId: 'org_1' },
+        error: null,
+      })),
+    }
   }
-})
+)
 
 vi.mock('../../modules/issues/index.js', () => ({
   list: mocks.issuesList,
@@ -265,14 +277,18 @@ vi.mock('../../modules/work-structure/index.js', () => ({
   listWorkflowStates: mocks.listWorkflowStates,
 }))
 
-vi.mock('../../modules/delivery/delivery.report-service.js', async (importOriginal) => {
-  const actual = await importOriginal<
-    typeof import('../../modules/delivery/delivery.report-service.js')
-  >()
-  return {
-    ...actual,
+vi.mock(
+  '../../modules/delivery/delivery.report-service.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../modules/delivery/delivery.report-service.js')
+      >()
+    return {
+      ...actual,
+    }
   }
-})
+)
 
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import * as reactionsController from '../../modules/reactions/reactions.controller.js'
@@ -290,8 +306,20 @@ import { attachOrganizationProjectScope } from '../../modules/software/project-a
 
 const ORG = 'org_1'
 const TENANT = 'ten_1'
-const PUB = { id: 'prj_pub', tenantId: TENANT, key: 'PUB', name: 'Public', visibility: 'organization' }
-const PRV = { id: 'prj_prv', tenantId: TENANT, key: 'PRV', name: 'Top Secret Private', visibility: 'private' }
+const PUB = {
+  id: 'prj_pub',
+  tenantId: TENANT,
+  key: 'PUB',
+  name: 'Public',
+  visibility: 'organization',
+}
+const PRV = {
+  id: 'prj_prv',
+  tenantId: TENANT,
+  key: 'PRV',
+  name: 'Top Secret Private',
+  visibility: 'private',
+}
 
 const MEMBER_PERSON = {
   membershipId: 'mem_member',
@@ -312,7 +340,11 @@ const GUEST_PERSON = {
   permissions: ['projects.view'],
 }
 
-function withMemberSession(req: express.Request, res: express.Response, next: express.NextFunction) {
+function withMemberSession(
+  req: express.Request,
+  res: express.Response,
+  next: express.NextFunction
+) {
   res.locals.session = {
     userId: MEMBER_PERSON.userId,
     organizationId: ORG,
@@ -320,7 +352,15 @@ function withMemberSession(req: express.Request, res: express.Response, next: ex
     organizationRole: 'staff',
     memberType: 'member',
     permissions: ['projects.view', 'projects.edit', 'issues.view'],
-    modules: ['projects', 'issues', 'delivery', 'calendar', 'time-tracking', 'automation', 'integrations'],
+    modules: [
+      'projects',
+      'issues',
+      'delivery',
+      'calendar',
+      'time-tracking',
+      'automation',
+      'integrations',
+    ],
   }
   next()
 }
@@ -332,14 +372,20 @@ beforeEach(() => {
   mocks.loadCoreTeamPeople.mockResolvedValue([MEMBER_PERSON, GUEST_PERSON])
   mocks.resolveTeamFlags.mockResolvedValue(new Set())
   mocks.projectFindMany.mockResolvedValue([PUB, PRV])
-  mocks.projectFindFirst.mockImplementation(async ({ where }: { where: { id?: string } }) =>
-    where?.id === PRV.id ? PRV : where?.id === PUB.id ? PUB : null
+  mocks.projectFindFirst.mockImplementation(
+    async ({ where }: { where: { id?: string } }) =>
+      where?.id === PRV.id ? PRV : where?.id === PUB.id ? PUB : null
   )
   mocks.resolveProject.mockImplementation(async (_t: string, ref: string) =>
-    ref === PRV.id || ref === 'PRV' ? PRV : ref === PUB.id || ref === 'PUB' ? PUB : null
+    ref === PRV.id || ref === 'PRV'
+      ? PRV
+      : ref === PUB.id || ref === 'PUB'
+        ? PUB
+        : null
   )
-  mocks.retrieveProjectRepo.mockImplementation(async (_t: string, ref: string) =>
-    ref === PRV.id ? PRV : ref === PUB.id ? PUB : null
+  mocks.retrieveProjectRepo.mockImplementation(
+    async (_t: string, ref: string) =>
+      ref === PRV.id ? PRV : ref === PUB.id ? PUB : null
   )
   mocks.projectMemberFindFirst.mockResolvedValue(null)
   mocks.projectMemberFindMany.mockResolvedValue([])
@@ -362,7 +408,9 @@ beforeEach(() => {
   mocks.gitHubWorkspaceInstallationFindMany.mockResolvedValue([])
   mocks.gitHubRepositoryConnectionFindMany.mockResolvedValue([])
   mocks.gitHubProjectConfigFindMany.mockResolvedValue([])
-  mocks.codePullRequestAggregate.mockResolvedValue({ _max: { lastSyncedAt: null } })
+  mocks.codePullRequestAggregate.mockResolvedValue({
+    _max: { lastSyncedAt: null },
+  })
   mocks.projectRepositoryFindMany.mockResolvedValue([])
   mocks.automationRuleFindMany.mockResolvedValue([])
   mocks.automationRunFindMany.mockResolvedValue([])
@@ -398,8 +446,14 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
     const app = express()
     app.use(express.json())
     app.use(withMemberSession)
-    app.get('/v1/organizations/:organizationId/reactions', reactionsController.list)
-    app.post('/v1/organizations/:organizationId/reactions/toggle', reactionsController.toggle)
+    app.get(
+      '/v1/organizations/:organizationId/reactions',
+      reactionsController.list
+    )
+    app.post(
+      '/v1/organizations/:organizationId/reactions/toggle',
+      reactionsController.toggle
+    )
 
     const getUpdate = await request(app).get(
       `/v1/organizations/${ORG}/reactions?subjectType=status_update&subjectId=sup_prv`
@@ -408,7 +462,11 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
 
     const togglePost = await request(app)
       .post(`/v1/organizations/${ORG}/reactions/toggle`)
-      .send({ subjectType: 'discussion_post', subjectId: 'post_prv', emoji: '👍' })
+      .send({
+        subjectType: 'discussion_post',
+        subjectId: 'post_prv',
+        emoji: '👍',
+      })
     expect(togglePost.status).toBe(404)
   })
 
@@ -417,11 +475,19 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
     mocks.listDecisionRefsForTarget.mockResolvedValue({
       data: [
         {
-          decision: { id: 'dec_pub', projectId: PUB.id, title: 'Public decision' },
+          decision: {
+            id: 'dec_pub',
+            projectId: PUB.id,
+            title: 'Public decision',
+          },
           reference: { id: 'ref_1' },
         },
         {
-          decision: { id: 'dec_prv', projectId: PRV.id, title: 'Private secret decision' },
+          decision: {
+            id: 'dec_prv',
+            projectId: PRV.id,
+            title: 'Private secret decision',
+          },
           reference: { id: 'ref_2' },
         },
       ],
@@ -474,7 +540,11 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
       delegatedProjectId: null,
       organizationId: ORG,
     }
-    const listRes = await projectDepsService.listDependencies(ORG, PUB.id, memberActor)
+    const listRes = await projectDepsService.listDependencies(
+      ORG,
+      PUB.id,
+      memberActor
+    )
     expect(listRes.error).toBeNull()
     expect(listRes.data?.blockers).toEqual([])
 
@@ -486,7 +556,11 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
       delegatedProjectId: null,
       organizationId: ORG,
     }
-    const guestRes = await projectDepsService.listDependencies(ORG, PUB.id, guestActor)
+    const guestRes = await projectDepsService.listDependencies(
+      ORG,
+      PUB.id,
+      guestActor
+    )
     expect(guestRes.error?.httpStatus).toBe(404)
 
     // Attested service caller (guest) cannot read PUB dependencies either
@@ -570,8 +644,14 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
 
   it('B17c: code/overview and shadow-results omit private projects when scoped', async () => {
     mocks.projectRepositoryFindMany.mockResolvedValue([
-      { repositoryId: 'repo_1', project: { id: PRV.id, name: PRV.name, teams: [] } },
-      { repositoryId: 'repo_1', project: { id: PUB.id, name: PUB.name, teams: [] } },
+      {
+        repositoryId: 'repo_1',
+        project: { id: PRV.id, name: PRV.name, teams: [] },
+      },
+      {
+        repositoryId: 'repo_1',
+        project: { id: PUB.id, name: PUB.name, teams: [] },
+      },
     ])
     mocks.gitHubProjectConfigFindMany.mockResolvedValue([
       { id: 'cfg_prv', tenantId: TENANT, projectId: PRV.id, mode: 'active' },
@@ -599,10 +679,16 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
         selectedReason: 'match',
         skipReason: null,
         createdAt: 1n,
-        rule: { name: 'Private rule', trigger: 'development.pull-request.opened', projectId: PRV.id },
+        rule: {
+          name: 'Private rule',
+          trigger: 'development.pull-request.opened',
+          projectId: PRV.id,
+        },
       },
     ])
-    mocks.issueFindMany.mockResolvedValue([{ id: 'iss_prv', projectId: PRV.id }])
+    mocks.issueFindMany.mockResolvedValue([
+      { id: 'iss_prv', projectId: PRV.id },
+    ])
 
     const scope = {
       unrestricted: false,
@@ -672,7 +758,11 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
       },
     }
 
-    await exportsService.buildWorkItemsCsv(ORG, {}, { scope, actor: guestAgent })
+    await exportsService.buildWorkItemsCsv(
+      ORG,
+      {},
+      { scope, actor: guestAgent }
+    )
     const [, , teamIds, idScope] = mocks.issuesList.mock.calls[0] ?? []
     expect(teamIds).toEqual(['team_open'])
     expect(idScope).toMatchObject({
@@ -688,7 +778,7 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
     })
     await retrieveHomeDashboard(
       ORG,
-      { assigneeUserId: GUEST_PERSON.userId, includeDelivery: false },
+      { assigneeUserId: GUEST_PERSON.userId },
       ['issues'],
       { scope, actor: guestAgent }
     )
@@ -717,8 +807,14 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
       }
       next()
     })
-    app.post('/v1/organizations/:organizationId/events', calendarController.createEvent)
-    app.post('/v1/organizations/:organizationId/time-entries', timeController.createTimeEntry)
+    app.post(
+      '/v1/organizations/:organizationId/events',
+      calendarController.createEvent
+    )
+    app.post(
+      '/v1/organizations/:organizationId/time-entries',
+      timeController.createTimeEntry
+    )
     app.post(
       '/v1/organizations/:organizationId/initiatives/:initiativeId/projects',
       initiativesController.attachProject

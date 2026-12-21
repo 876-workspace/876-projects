@@ -10,6 +10,7 @@ import {
   type DailyReviewQuestion,
   type DailyReviewUnreadKind,
 } from '@876/projects/contracts'
+import type { TeamFlag } from '@876/projects/teams'
 import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 
 import { prisma } from '../../db/index.js'
@@ -35,7 +36,9 @@ import {
 import { verifiedStatementIds } from '../software/index.js'
 import { listOpenMergeCloseout } from '../development-links/development-links.closeout.js'
 import {
-  ensureDirectoryIdentity, isEffectiveAdmin, readableTeamIdsFor,
+  ensureDirectoryIdentity,
+  isEffectiveAdmin,
+  readableTeamIdsFor,
 } from '../software/project-access.js'
 import { resolveTeamFlags } from '../../platform/team-identity.js'
 import {
@@ -70,7 +73,9 @@ export function formatUtcDate(unixSeconds: number): string {
 export function parseUtcDateWindow(
   dateInput?: string,
   fallbackUnixSeconds: number = nowUnixSeconds()
-): { window: UtcDateWindow; error: null } | { window: null; error: ProjectsError } {
+):
+  | { window: UtcDateWindow; error: null }
+  | { window: null; error: ProjectsError } {
   const date = dateInput?.trim() || formatUtcDate(fallbackUnixSeconds)
   const match = date.match(/^(\d{4})-(\d{2})-(\d{2})$/)
   if (!match) {
@@ -207,16 +212,26 @@ async function reviewMergeCloseout(
 ) {
   if (!isPerson(actor) || actor.denied) return undefined
   try {
-    const viewer = await ensureDirectoryIdentity(tenantId, { ...actor, organizationId })
+    const viewer = await ensureDirectoryIdentity(tenantId, {
+      ...actor,
+      organizationId,
+    })
     if (viewer.denied) return undefined
     const [readableTeamIds, flags] = await Promise.all([
       readableTeamIdsFor(viewer),
-      isEffectiveAdmin(viewer) ? new Set<never>() : resolveTeamFlags(organizationId),
+      isEffectiveAdmin(viewer)
+        ? new Set<TeamFlag>()
+        : resolveTeamFlags(organizationId),
     ])
-    const result = await listOpenMergeCloseout(tenantId, {
-      readableProjectIds, readableTeamIds,
-      requireTeam: flags.has('projects_issue_team_required'),
-    }, through)
+    const result = await listOpenMergeCloseout(
+      tenantId,
+      {
+        readableProjectIds,
+        readableTeamIds,
+        requireTeam: flags.has('projects_issue_team_required'),
+      },
+      through
+    )
     return { ...result, available: true as const }
   } catch {
     log.warn({ msg: 'Merge closeout evidence unavailable for daily review' })
@@ -371,9 +386,15 @@ export async function getDailyReview(
       orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       take: 10,
     }) ?? [],
-    listRecentInternalDocsPages(tenantId, projectIds, startBigInt, endBigInt, 10),
+    listRecentInternalDocsPages(
+      tenantId,
+      projectIds,
+      startBigInt,
+      endBigInt,
+      10
+    ),
     actor.userId
-      ? prisma.activityEvent?.findMany?.({
+      ? (prisma.activityEvent?.findMany?.({
           where: {
             tenantId,
             actorId: actor.userId,
@@ -382,9 +403,15 @@ export async function getDailyReview(
           },
           select: { entityId: true, metadata: true },
           take: 200,
-        }) ?? []
+        }) ?? [])
       : [],
-    reviewMergeCloseout(actor, organizationId, tenantId, projectIds, window.endAt),
+    reviewMergeCloseout(
+      actor,
+      organizationId,
+      tenantId,
+      projectIds,
+      window.endAt
+    ),
   ])
 
   const allEntityIds = [
@@ -450,17 +477,17 @@ export async function getDailyReview(
           })
         : [],
       allIssueIds.length > 0
-        ? prisma.issue?.findMany?.({
+        ? (prisma.issue?.findMany?.({
             where: {
               tenantId,
               projectId: { in: projectIds },
               id: { in: allIssueIds },
             },
             select: { id: true, identifier: true },
-          }) ?? []
+          }) ?? [])
         : [],
       changeStatementIds.length > 0
-        ? prisma.verification?.findMany?.({
+        ? (prisma.verification?.findMany?.({
             where: {
               tenantId,
               subjectType: 'statement',
@@ -473,10 +500,10 @@ export async function getDailyReview(
               verifiedAt: true,
               createdAt: true,
             },
-          }) ?? []
+          }) ?? [])
         : [],
       allEntityIds.length > 0
-        ? prisma.softwareBindingLink?.findMany?.({
+        ? (prisma.softwareBindingLink?.findMany?.({
             where: {
               tenantId,
               projectId: { in: projectIds },
@@ -485,14 +512,12 @@ export async function getDailyReview(
             },
             include: { binding: { select: { locator: true } } },
             take: 500,
-          }) ?? []
+          }) ?? [])
         : [],
     ])
 
   const entityById = new Map(entities.map((entity) => [entity.id, entity]))
-  const statementById = new Map(
-    changeStatements.map((stmt) => [stmt.id, stmt])
-  )
+  const statementById = new Map(changeStatements.map((stmt) => [stmt.id, stmt]))
   const issueIdentifierById = new Map(
     issueRows.map((issue) => [issue.id, issue.identifier])
   )
@@ -516,17 +541,18 @@ export async function getDailyReview(
     const at = proof.verifiedAt ?? proof.createdAt
     const status = proof.status === 'passed' ? 'passed' : 'failed'
     const current = latestProofByStatement.get(proof.subjectId)
-    if (!current || at > current.at || (at === current.at && status === 'failed')) {
+    if (
+      !current ||
+      at > current.at ||
+      (at === current.at && status === 'failed')
+    ) {
       latestProofByStatement.set(proof.subjectId, { at, status })
     }
   }
 
   // Item 0: detect unexpected changes against any Run's plan Behaviour change list.
   const unexpectedChangeIds = new Set<string>()
-  const runByIssueId = new Map<
-    string,
-    (typeof completedRuns)[number]
-  >()
+  const runByIssueId = new Map<string, (typeof completedRuns)[number]>()
   for (const run of completedRuns) {
     if (!runByIssueId.has(run.issueId)) runByIssueId.set(run.issueId, run)
   }
@@ -581,16 +607,18 @@ export async function getDailyReview(
   for (const row of changeRows) {
     const proj = projectById.get(row.projectId)
     if (!proj) continue
-    const entity = row.entityId ? entityById.get(row.entityId) ?? null : null
-    const stmt = row.statementId ? statementById.get(row.statementId) ?? null : null
+    const entity = row.entityId ? (entityById.get(row.entityId) ?? null) : null
+    const stmt = row.statementId
+      ? (statementById.get(row.statementId) ?? null)
+      : null
     const issueIdentifier = row.issueId
-      ? issueIdentifierById.get(row.issueId) ??
+      ? (issueIdentifierById.get(row.issueId) ??
         runByIssueId.get(row.issueId)?.issue?.identifier ??
-        null
+        null)
       : null
     const floor = evaluateBehaviourRiskFloor({
       entity,
-      entityPaths: entity ? bindingPathsByEntity.get(entity.id) ?? [] : [],
+      entityPaths: entity ? (bindingPathsByEntity.get(entity.id) ?? []) : [],
       statement: stmt,
       category: row.category as DailyReviewChange['category'],
       summary: row.summary,
@@ -623,7 +651,8 @@ export async function getDailyReview(
       entityName: entity?.name ?? null,
       statementId: row.statementId,
       statementTitle: stmt?.title ?? null,
-      statementIntent: (stmt?.intent as DailyReviewChange['statementIntent']) ?? null,
+      statementIntent:
+        (stmt?.intent as DailyReviewChange['statementIntent']) ?? null,
       statementRevision: stmt?.revision ?? null,
       category: row.category as DailyReviewChange['category'],
       summary: row.summary,
@@ -686,7 +715,8 @@ export async function getDailyReview(
       const topB = b.changes[0]
       return (
         RISK_RANK[topB?.risk ?? 'low'] - RISK_RANK[topA?.risk ?? 'low'] ||
-        Number(topB?.needsReview ?? false) - Number(topA?.needsReview ?? false) ||
+        Number(topB?.needsReview ?? false) -
+          Number(topA?.needsReview ?? false) ||
         a.moduleName.localeCompare(b.moduleName)
       )
     })
@@ -777,7 +807,10 @@ export async function getDailyReview(
   const needsYou = rankedQuestions
     .slice(0, MAX_DAILY_QUESTIONS)
     .map((entry) => entry.item)
-  const extraQuestions = Math.max(0, rankedQuestions.length - MAX_DAILY_QUESTIONS)
+  const extraQuestions = Math.max(
+    0,
+    rankedQuestions.length - MAX_DAILY_QUESTIONS
+  )
 
   // Build Section 3: Differs from what was agreed.
   const differs: DailyReviewDiffers[] = differsStatements
@@ -801,7 +834,7 @@ export async function getDailyReview(
           risk: parseRisk(stmt.risk),
           issueId: stmt.issueId,
           issueIdentifier: stmt.issueId
-            ? issueIdentifierById.get(stmt.issueId) ?? null
+            ? (issueIdentifierById.get(stmt.issueId) ?? null)
             : null,
           moduleHref: `/projects/${encodeURIComponent(proj.id)}/software/${encodeURIComponent(entity.key)}?tab=rules`,
         },
@@ -809,8 +842,7 @@ export async function getDailyReview(
     })
     .sort(
       (a, b) =>
-        RISK_RANK[b.risk] - RISK_RANK[a.risk] ||
-        a.title.localeCompare(b.title)
+        RISK_RANK[b.risk] - RISK_RANK[a.risk] || a.title.localeCompare(b.title)
     )
     .slice(0, 50)
 

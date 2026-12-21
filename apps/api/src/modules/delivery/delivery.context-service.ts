@@ -825,11 +825,9 @@ export async function formatModelGuidance(
   for (const item of mandatory) {
     let body = await readModelGuidanceBody(item.guidanceId, item.revisionId)
     if (!body) {
+      // Seed entries carry no stored IDs, so the slug is the only key.
       const seedEntry = systemGuidanceSeed.find(
-        (s) =>
-          s.artifact.id === item.guidanceId ||
-          s.revision.id === item.revisionId ||
-          s.artifact.slug === item.slug
+        (s) => s.artifact.slug === item.slug
       )
       if (seedEntry) body = seedEntry.revision.bodyMarkdown
     }
@@ -1292,13 +1290,7 @@ export async function getBriefContext(
               const requirement =
                 (finding as { requirement?: string | null }).requirement ??
                 (criterion ? String(criterion.text) : undefined)
-              const description =
-                typeof finding.descriptionMarkdown === 'string'
-                  ? finding.descriptionMarkdown
-                  : typeof (finding as { description?: string }).description ===
-                      'string'
-                    ? (finding as { description: string }).description
-                    : ''
+              const description = finding.descriptionMarkdown
               return {
                 id: finding.id,
                 label: `F${String(finding.position + 1).padStart(2, '0')}`,
@@ -1666,9 +1658,10 @@ export async function getBriefContext(
           .filter(Boolean)
           .join('\n\n')
 
-  const snapshot = effectiveBriefRow.snapshot
-    ? briefSnapshotSchema.catch(null).parse(effectiveBriefRow.snapshot)
+  const parsedSnapshot = effectiveBriefRow.snapshot
+    ? briefSnapshotSchema.safeParse(effectiveBriefRow.snapshot)
     : null
+  const snapshot = parsedSnapshot?.success ? parsedSnapshot.data : null
   const size =
     (briefRow.size as 'small' | 'medium' | 'large' | null | undefined) ?? null
   const parentRow = briefRow.parentBriefId
@@ -2008,13 +2001,13 @@ export async function getBriefContext(
           await recordBriefGuidanceExposure(
             options.executionId,
             formatted.deliveredRevisionIds,
-            runData?.harnessKey ?? undefined
+            executionRow?.harnessKey ?? undefined
           )
         } catch (err) {
-          log.warn('Failed to record guidance exposure for brief context', {
-            executionId: options.executionId,
-            error: err,
-          })
+          log.warn(
+            { executionId: options.executionId, error: err },
+            'Failed to record guidance exposure for brief context'
+          )
         }
       }
     } else if (

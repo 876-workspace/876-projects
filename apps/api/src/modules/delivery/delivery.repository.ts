@@ -27,7 +27,10 @@ import { prisma } from '../../db/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
 import { releaseForExecutions } from '../issue-claims/index.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
-import { deliveryEventData } from './delivery.event-repository.js'
+import {
+  deliveryEventCreateInput,
+  deliveryEventData,
+} from './delivery.event-repository.js'
 import { EXECUTION_STATUS_EVENTS } from './delivery.lifecycle.js'
 import { allocateDecisionNumber } from './delivery.decision-number.repository.js'
 import { flagDecisionDependentsForReview } from './delivery.decision-dependents.repository.js'
@@ -2888,7 +2891,11 @@ export async function updateProcessRuntime(params: {
             acknowledgedAt: null,
             expiresAt: { lte: params.updatedAt },
           },
-          data: { status: 'expired', finishedAt: params.updatedAt, updatedAt: params.updatedAt },
+          data: {
+            status: 'expired',
+            finishedAt: params.updatedAt,
+            updatedAt: params.updatedAt,
+          },
         })
         if (!expired.count) return { kind: 'unchanged' as const }
       }
@@ -3336,7 +3343,8 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
         })
       }
       const endedStatus =
-        rexMaxRuntime && (execution.status === 'queued' || execution.status === 'running')
+        rexMaxRuntime &&
+        (execution.status === 'queued' || execution.status === 'running')
           ? 'failed'
           : executionStatusForEndedRuntime(
               rexCancellation ? 'cancelled' : nextStatus,
@@ -3360,7 +3368,9 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
                 ? { sessionOutcome: 'failed' }
                 : {}),
             ...(endedReason != null ? { terminationReason: endedReason } : {}),
-            ...(params.exitCode !== undefined ? { exitCode: params.exitCode } : {}),
+            ...(params.exitCode !== undefined
+              ? { exitCode: params.exitCode }
+              : {}),
             finishedAt: params.updatedAt,
             updatedAt: params.updatedAt,
           },
@@ -3384,7 +3394,9 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
             ),
             metadata: {
               runtimeStatus: nextStatus,
-              ...(endedReason != null ? { terminationReason: endedReason } : {}),
+              ...(endedReason != null
+                ? { terminationReason: endedReason }
+                : {}),
             },
           },
         })
@@ -3491,14 +3503,19 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
 }
 
 /** Reconcile remote launches whose daemon never accepted the latest command. */
-export async function reconcileExpiredDelegateCommands(tenantId: string, timestamp: bigint) {
-  const commands = await prisma.$queryRaw<{
-    id: string
-    executionId: string
-    runId: string
-    machineLabel: string
-    waited: bigint
-  }[]>(Prisma.sql`
+export async function reconcileExpiredDelegateCommands(
+  tenantId: string,
+  timestamp: bigint
+) {
+  const commands = await prisma.$queryRaw<
+    {
+      id: string
+      executionId: string
+      runId: string
+      machineLabel: string
+      waited: bigint
+    }[]
+  >(Prisma.sql`
     SELECT c.id, e.id AS "executionId", e.run_id AS "runId",
       COALESCE(c.machine_label, c.machine_id) AS "machineLabel",
       c.expires_at - c.created_at AS waited
@@ -3518,12 +3535,18 @@ export async function reconcileExpiredDelegateCommands(tenantId: string, timesta
   `)
   const ended: string[] = []
   for (const command of commands) {
-    const terminationReason = formatEndReason('command-not-accepted',
-      `${command.machineLabel} did not accept launch command ${command.id} within ${command.waited}s`)
+    const terminationReason = formatEndReason(
+      'command-not-accepted',
+      `${command.machineLabel} did not accept launch command ${command.id} within ${command.waited}s`
+    )
     const result = await updateProcessRuntime({
-      tenantId, runId: command.runId, executionId: command.executionId,
-      runtimeStatus: 'startup_failed', unacceptedCommandId: command.id,
-      terminationReason, updatedAt: timestamp,
+      tenantId,
+      runId: command.runId,
+      executionId: command.executionId,
+      runtimeStatus: 'startup_failed',
+      unacceptedCommandId: command.id,
+      terminationReason,
+      updatedAt: timestamp,
     })
     if (result.kind === 'updated') ended.push(command.executionId)
   }
@@ -4503,7 +4526,9 @@ export async function restartExecutionRuntime(params: {
           tenantId: params.tenantId,
           id: execution.id,
           status: execution.status,
-          ...(execution.finishedAt !== null ? { finishedAt: execution.finishedAt } : {}),
+          ...(execution.finishedAt !== null
+            ? { finishedAt: execution.finishedAt }
+            : {}),
         },
         data: {
           status: nextStatus,
@@ -5491,26 +5516,28 @@ export async function createManagedDelegation(params: {
         ),
       })
       await tx.deliveryEvent.create({
-        data: deliveryEventData(
-          params.tenantId,
-          run.projectId,
-          params.execution.assignedIssueId ?? run.issueId,
-          run.id,
-          params.newBrief.eventId,
-          {
-            subjectType: 'brief',
-            subjectId: params.newBrief.id,
-            briefId: params.newBrief.id,
-            executionId: params.newBrief.authorExecutionId,
-            eventType: 'brief.created',
-            actorType: 'execution',
-            actorExecutionId: params.newBrief.authorExecutionId,
-            metadata: {
-              key: params.newBrief.key,
-              status: 'ready',
-            },
-            occurredAt: params.newBrief.createdAt,
-          }
+        data: deliveryEventCreateInput(
+          deliveryEventData(
+            params.tenantId,
+            run.projectId,
+            params.execution.assignedIssueId ?? run.issueId,
+            run.id,
+            params.newBrief.eventId,
+            {
+              subjectType: 'brief',
+              subjectId: params.newBrief.id,
+              briefId: params.newBrief.id,
+              executionId: params.newBrief.authorExecutionId,
+              eventType: 'brief.created',
+              actorType: 'execution',
+              actorExecutionId: params.newBrief.authorExecutionId,
+              metadata: {
+                key: params.newBrief.key,
+                status: 'ready',
+              },
+              occurredAt: params.newBrief.createdAt,
+            }
+          )
         ),
       })
     } else {
@@ -5607,29 +5634,31 @@ export async function createManagedDelegation(params: {
     })
 
     await tx.deliveryEvent.create({
-      data: deliveryEventData(
-        params.tenantId,
-        run.projectId,
-        params.execution.assignedIssueId ?? run.issueId,
-        run.id,
-        params.eventId,
-        {
-          subjectType: 'execution',
-          subjectId: params.execution.id,
-          stepId: params.execution.stepId,
-          briefId: params.execution.briefId,
-          executionId: params.execution.id,
-          eventType: 'execution.created',
-          actorType: 'execution',
-          actorExecutionId: params.execution.parentExecutionId,
-          metadata: {
-            role: params.execution.role,
-            parentExecutionId: params.execution.parentExecutionId,
-            delegationDepth: params.execution.delegationDepth,
-            launchSource: 'delegation',
-          },
-          occurredAt: params.execution.createdAt,
-        }
+      data: deliveryEventCreateInput(
+        deliveryEventData(
+          params.tenantId,
+          run.projectId,
+          params.execution.assignedIssueId ?? run.issueId,
+          run.id,
+          params.eventId,
+          {
+            subjectType: 'execution',
+            subjectId: params.execution.id,
+            stepId: params.execution.stepId,
+            briefId: params.execution.briefId,
+            executionId: params.execution.id,
+            eventType: 'execution.created',
+            actorType: 'execution',
+            actorExecutionId: params.execution.parentExecutionId,
+            metadata: {
+              role: params.execution.role,
+              parentExecutionId: params.execution.parentExecutionId,
+              delegationDepth: params.execution.delegationDepth,
+              launchSource: 'delegation',
+            },
+            occurredAt: params.execution.createdAt,
+          }
+        )
       ),
     })
 

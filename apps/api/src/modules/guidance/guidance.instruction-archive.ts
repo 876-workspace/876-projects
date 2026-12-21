@@ -163,6 +163,8 @@ export async function archiveInstructions(
           sourceRevision: body.revision,
           sourceChecksum: checksum,
           sourceSyncedAt: now,
+          locked: false,
+          protected: false,
         },
         actor
       )

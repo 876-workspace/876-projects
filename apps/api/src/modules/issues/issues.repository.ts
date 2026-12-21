@@ -1,4 +1,7 @@
-import { completedIssueCursorWhere, completedIssueOrder } from './issues.completed-order.js'
+import {
+  completedIssueCursorWhere,
+  completedIssueOrder,
+} from './issues.completed-order.js'
 import type { IssueOrder } from './issues.schemas.js'
 import { issueLabelTermWhere } from './label-term-where.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
@@ -24,7 +27,11 @@ export function getTriageSettings(tenantId: string, teamId: string) {
   })
 }
 
-export function findTriageMember(tenantId: string, teamId: string, membershipId: string) {
+export function findTriageMember(
+  tenantId: string,
+  teamId: string,
+  membershipId: string
+) {
   return prisma.teamMembership.findFirst({
     where: { tenantId, teamId, membershipId, status: 'active' },
     select: { id: true },
@@ -206,10 +213,7 @@ export type IssueNumberAllocation = {
   number: number
 }
 
-export type IssueTransactionClient = Omit<
-  typeof prisma,
-  '$connect' | '$disconnect' | '$extends' | '$on' | '$transaction' | '$use'
->
+export type IssueTransactionClient = Prisma.TransactionClient
 
 export type IssueOrderScopeRow = {
   id: string
@@ -319,7 +323,9 @@ export function buildWhereClause(
   if (options.issueIds || options.excludeIssueIds)
     where.id = {
       ...(options.issueIds ? { in: [...options.issueIds] } : {}),
-      ...(options.excludeIssueIds ? { notIn: [...options.excludeIssueIds] } : {}),
+      ...(options.excludeIssueIds
+        ? { notIn: [...options.excludeIssueIds] }
+        : {}),
     }
 
   if (!options.includeDeleted) where.deletedAt = null
@@ -425,7 +431,10 @@ export function buildWhereClause(
       andConditions.push({ teamId: { in: [...options.readableTeamIds] } })
     } else {
       andConditions.push({
-        OR: [{ teamId: null }, { teamId: { in: [...options.readableTeamIds] } }],
+        OR: [
+          { teamId: null },
+          { teamId: { in: [...options.readableTeamIds] } },
+        ],
       })
     }
   }
@@ -784,7 +793,10 @@ export async function readDependencyDateChecks(
   `
   if (locked?.mode !== 'strict' && locked?.mode !== 'advisory') return null
   const scope = { tenantId, projectId, teamId, deletedAt: null }
-  const selectDates = { plannedStartDate: true, plannedFinishDate: true } as const
+  const selectDates = {
+    plannedStartDate: true,
+    plannedFinishDate: true,
+  } as const
   const edges = await tx.issueDependency.findMany({
     where: {
       tenantId,
@@ -1643,7 +1655,11 @@ export function replaceLabelsForTenant(
   return prisma.$transaction(async (tx) => {
     if (removeLabelIds.length > 0)
       await tx.issueLabel.deleteMany({
-        where: { issueId, labelId: { in: removeLabelIds }, issue: { tenantId } },
+        where: {
+          issueId,
+          labelId: { in: removeLabelIds },
+          issue: { tenantId },
+        },
       })
     return tx.issueLabel.create({
       data: {

@@ -103,7 +103,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
       const parentRes = await createExecution(organizationId, runAId, {
         role: 'orchestrator',
-        status: 'running',
       })
       expect(parentRes.error).toBeNull()
       parentExecutionId = parentRes.data!.id
@@ -258,7 +257,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         }
       )
       expect(first.error).toBeNull()
-      const briefId = first.data!.briefId
+      const briefId = first.data!.briefId!
       const attempt1Id = first.data!.executionId
 
       // Re-attempt 2 on the same Brief
@@ -499,7 +498,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const before = await countOpenChildren(tenantId, parentExecutionId)
       const child = await createExecution(organizationId, runAId, {
         role: 'implementer',
-        status: 'running',
         parentExecutionId,
       })
       expect(child.error).toBeNull()

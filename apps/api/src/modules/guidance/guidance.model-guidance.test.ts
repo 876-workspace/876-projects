@@ -1,3 +1,4 @@
+import { isProjectsError } from '../../http/errors.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   guidanceResolveInputSchema,
@@ -22,15 +23,22 @@ const repository = vi.hoisted(() => ({
 }))
 vi.mock('./guidance.repository.js', () => repository)
 const delivery = vi.hoisted(() => ({
-  resolveEnabledTenant: vi.fn(async () => ({
-    data: { id: 'ten_a' },
-    error: null,
-  })),
+  resolveEnabledTenant: vi.fn(
+    async (
+      _organizationId: string
+    ): Promise<{
+      data: { id: string } | null
+      error: { code: string; message: string } | null
+    }> => ({
+      data: { id: 'ten_a' },
+      error: null,
+    })
+  ),
   retrieveExecution: vi.fn(),
 }))
 vi.mock('../delivery/index.js', () => ({
-  resolveEnabledTenant: (...args: unknown[]) =>
-    delivery.resolveEnabledTenant(...args),
+  resolveEnabledTenant: (organizationId: string) =>
+    delivery.resolveEnabledTenant(organizationId),
   retrieveExecution: delivery.retrieveExecution,
   getCompactRunContext: vi.fn(),
   listReportsByExecution: vi.fn(),
@@ -45,6 +53,13 @@ vi.mock('../ai-catalog/index.js', () => catalog)
 
 const { setProvidersForTest } = await import('../../providers/index.js')
 const service = await import('./guidance.service.js')
+
+async function resolveOk(...args: Parameters<typeof service.resolve>) {
+  const result = await service.resolve(...args)
+  if (isProjectsError(result))
+    throw new Error(`resolve failed: ${result.code} ${result.message}`)
+  return result
+}
 
 const capabilities = (modelGuidance: boolean) => ({
   getCapabilities: async () => ({ modelGuidance }),
@@ -173,7 +188,7 @@ describe('Model guidance in Community', () => {
     expect(repository.draft).not.toHaveBeenCalled()
   })
   it('returns no model guide and no unresolved warning', async () => {
-    const result = await service.resolve(
+    const result = await resolveOk(
       'org_a',
       parse({
         model: 'gemini-3.8-flash-high',
@@ -239,10 +254,7 @@ describe('Model guidance in Cloud', () => {
       },
       error: null,
     })
-    const result = await service.resolve(
-      'org_a',
-      parse({ executionId: 'exe_1' })
-    )
+    const result = await resolveOk('org_a', parse({ executionId: 'exe_1' }))
     if ('code' in result) throw new Error('unexpected error')
     const found = all(result)
     expect(found.find((i) => i.slug === 'models/google')?.modelMatch).toBe(
@@ -256,7 +268,7 @@ describe('Model guidance in Cloud', () => {
     )
   })
   it('matches input.model without an execution, exposes identity, and does not record exposure', async () => {
-    const result = await service.resolve(
+    const result = await resolveOk(
       'org_a',
       parse({ model: 'gemini-3.8-flash-high' })
     )
@@ -275,7 +287,7 @@ describe('Model guidance in Cloud', () => {
     expect(repository.recordExposure).not.toHaveBeenCalled()
   })
   it('warns with MODEL_UNRESOLVED and exposes unresolved identity when input.model is unknown', async () => {
-    const result = await service.resolve('org_a', parse({ model: 'unknown-x' }))
+    const result = await resolveOk('org_a', parse({ model: 'unknown-x' }))
     if ('code' in result) throw new Error('unexpected error')
     expect(result.model).toEqual({
       requested: 'unknown-x',
@@ -292,7 +304,7 @@ describe('Model guidance in Cloud', () => {
     expect(repository.recordExposure).not.toHaveBeenCalled()
   })
   it('resolves targets and warns once for an unknown model', async () => {
-    const result = await service.resolve(
+    const result = await resolveOk(
       'org_a',
       parse({
         targets: [
@@ -336,7 +348,7 @@ describe('Model guidance in Cloud', () => {
       }
       return unknown
     })
-    const result = await service.resolve(
+    const result = await resolveOk(
       'org_a',
       parse({ model: 'openrouter/anthropic/claude-3-7-sonnet' })
     )
@@ -368,7 +380,7 @@ describe('Model guidance in Cloud', () => {
       }
       return unknown
     })
-    const result = await service.resolve(
+    const result = await resolveOk(
       'org_a',
       parse({
         executionId: 'exe_1',
@@ -389,7 +401,7 @@ describe('Model guidance in Cloud', () => {
     expect(targetSlugs).not.toContain('models/gemini-flash')
   })
   it('never records catalog observations', async () => {
-    await service.resolve(
+    await resolveOk(
       'org_a',
       parse({ model: 'gemini-3.8-flash-high', targets: [{ model: 'x' }] })
     )

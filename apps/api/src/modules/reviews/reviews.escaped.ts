@@ -1,12 +1,15 @@
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
-import { nowUnixSeconds } from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
   resolveEnabledTenant,
   retrieveQualityExecution,
 } from '../delivery/index.js'
 import type { ServiceResult } from '../delivery/index.js'
-import { retrieve as retrieveIssue, update as updateIssue } from '../issues/index.js'
+import {
+  retrieve as retrieveIssue,
+  update as updateIssue,
+} from '../issues/index.js'
 import type {
   EscapedDefectRecordInput,
   ExecutionReviewSubmitResult,
@@ -89,7 +92,8 @@ export async function recordEscapedDefect(
       { introducedInReleaseId: input.introducedInReleaseId },
       { actor: actorRef }
     )
-    if (issueUpdate.error !== null) return { data: null, error: issueUpdate.error }
+    if (issueUpdate.error !== null)
+      return { data: null, error: issueUpdate.error }
   }
 
   const sourceRef = `${ESCAPED_SOURCE_PREFIX}${issue.data.id}:${execution.id}`
@@ -107,7 +111,7 @@ export async function recordEscapedDefect(
     }
   }
 
-  const nowSec = nowUnixSeconds()
+  const nowSec = toDbUnixSeconds(nowUnixSeconds())
   const reviewId = generateId('executionReview')
   const finding: repository.ReviewFindingRow = {
     id: generateId('reviewFinding'),

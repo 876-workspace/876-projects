@@ -1,4 +1,4 @@
-import type { Prisma } from '../../db/generated/prisma/index.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
@@ -13,7 +13,10 @@ import {
   delegationRulesFromPreferences,
 } from '@876/projects/delegation-policy'
 import type { EndClass } from '@876/projects/agent-end-reason'
-import { sanitizeActivityText, sanitizeHarnessRefusal } from '@876/projects/agent-activity'
+import {
+  sanitizeActivityText,
+  sanitizeHarnessRefusal,
+} from '@876/projects/agent-activity'
 import type { ExecutionNotice, ListNoticesQuery } from '@876/projects/notices'
 import { resolveCatalogModel } from '../ai-catalog/index.js'
 import { resolveForProject } from '../preferences/index.js'
@@ -284,11 +287,16 @@ export async function produceChildExitedNotice(params: {
   }
 
   const summary = params.endNotice
-    ? params.endNotice.split('\n').map((line) =>
-      line.startsWith('evidence: ') && (params.endClass === 'quota' || params.endClass === 'auth')
-        ? `evidence: ${sanitizeHarnessRefusal(line.slice('evidence: '.length))}`
-        : sanitizeActivityText(line, 600)
-    ).join('\n').slice(0, 2000)
+    ? params.endNotice
+        .split('\n')
+        .map((line) =>
+          line.startsWith('evidence: ') &&
+          (params.endClass === 'quota' || params.endClass === 'auth')
+            ? `evidence: ${sanitizeHarnessRefusal(line.slice('evidence: '.length))}`
+            : sanitizeActivityText(line, 600)
+        )
+        .join('\n')
+        .slice(0, 2000)
     : `${subject}: ${text}`.slice(0, 300)
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 
@@ -318,8 +326,8 @@ export async function produceChildReportReadyNotice(params: {
   tenantId: string
   execution: {
     id: string
-    parentExecutionId: string | null
-    taskId: string | null
+    parentExecutionId?: string | null
+    taskId?: string | null
     briefId?: string | null
     harnessKey?: string | null
     modelKey?: string | null
@@ -368,8 +376,8 @@ export async function produceChildLostNotice(params: {
   tenantId: string
   execution: {
     id: string
-    parentExecutionId: string | null
-    taskId: string | null
+    parentExecutionId?: string | null
+    taskId?: string | null
     briefId?: string | null
     harnessKey?: string | null
     modelKey?: string | null
@@ -426,8 +434,8 @@ export async function produceChildReportNotice(params: {
   tenantId: string
   execution: {
     id: string
-    parentExecutionId: string | null
-    taskId: string | null
+    parentExecutionId?: string | null
+    taskId?: string | null
     briefId?: string | null
     harnessKey?: string | null
     modelKey?: string | null
@@ -488,8 +496,8 @@ export async function produceChildQuestionNotice(params: {
   tenantId: string
   execution: {
     id: string
-    parentExecutionId: string | null
-    taskId: string | null
+    parentExecutionId?: string | null
+    taskId?: string | null
     briefId?: string | null
     harnessKey?: string | null
     modelKey?: string | null
@@ -547,8 +555,8 @@ export async function produceChildUnconfirmedNotice(params: {
   tenantId: string
   execution: {
     id: string
-    parentExecutionId: string | null
-    taskId: string | null
+    parentExecutionId?: string | null
+    taskId?: string | null
     briefId?: string | null
     harnessKey?: string | null
     modelKey?: string | null
@@ -599,8 +607,8 @@ export async function produceScopeViolationNotice(params: {
   tenantId: string
   execution: {
     id: string
-    parentExecutionId: string | null
-    taskId: string | null
+    parentExecutionId?: string | null
+    taskId?: string | null
     briefId?: string | null
     harnessKey?: string | null
     modelKey?: string | null

@@ -188,8 +188,6 @@ export const CRITERION_STATUSES = [
 ] as const
 export const criterionStatusSchema = z.enum(CRITERION_STATUSES)
 
-export const TERMINAL_RUN_STATUSES = ['completed', 'canceled'] as const
-
 const optionalText = (max: number) =>
   z.string().trim().min(1).max(max).nullable().optional()
 const requiredText = (max: number) => z.string().trim().min(1).max(max)

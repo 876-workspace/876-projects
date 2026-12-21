@@ -186,7 +186,7 @@ async function lockedSession(
 export function activityColumns(
   input: NonNullable<UpdateAgentSessionInput['activity']>,
   timestamp: bigint
-): Prisma.ExecutionUpdateInput {
+): Prisma.ExecutionUncheckedUpdateInput {
   const text = sanitizeActivityText(input.text)
   if (!text) return {}
   const observed =
@@ -206,12 +206,12 @@ export function activityColumns(
 function identityPatch(
   identity: StartAgentSessionInput['identity'],
   existing?: SessionRow
-): Prisma.ExecutionUpdateInput {
+): Prisma.ExecutionUncheckedUpdateInput {
   if (!identity) return {}
   const sources = {
     ...((existing?.identitySources ?? {}) as Record<string, string>),
   }
-  const data: Prisma.ExecutionUpdateInput = {}
+  const data: Prisma.ExecutionUncheckedUpdateInput = {}
   const source = identity.source ?? 'reported'
   const columns = {
     harness: 'harnessKey',
@@ -608,7 +608,10 @@ async function loadRuntimeInputs(
     const { archivedPayload, ...details } = event
     ensure(event.executionId).events.push({
       ...details,
-      safeAttributesJson: details.safeAttributesJson ?? archivedPayload?.safeAttributesJson ?? null,
+      safeAttributesJson:
+        details.safeAttributesJson ??
+        archivedPayload?.safeAttributesJson ??
+        null,
     })
   }
   return byExecution
@@ -2111,7 +2114,8 @@ export async function update(
       nativeRef &&
       (row.nativeRef
         ? row.nativeRef !== nativeRef
-        : row.runtimeBinding?.pid != null && row.runtimeBinding.pid !== input.identityNativePid)
+        : row.runtimeBinding?.pid != null &&
+          row.runtimeBinding.pid !== input.identityNativePid)
     )
       fail('projects/invalid-request', {
         param: 'identityNativeRef',
@@ -2537,7 +2541,9 @@ export async function end(
       const handingOff = outcome === 'handed_off'
       const standing = !handingOff && (await onStandingIssue(tx, tenantId, row))
       const otherLiveRoot =
-        !handingOff && !standing && typeof tx.execution?.findFirst === 'function'
+        !handingOff &&
+        !standing &&
+        typeof tx.execution?.findFirst === 'function'
           ? await tx.execution.findFirst({
               where: {
                 tenantId,
@@ -2717,7 +2723,10 @@ export async function reconcileTenantIfDue(tenantId: string) {
   if (last !== undefined && at - last < RECONCILE_INTERVAL_MS) return []
   lastReconcileAt.set(tenantId, at)
   try {
-    const expiredCommands = await reconcileExpiredDelegateCommands(tenantId, now())
+    const expiredCommands = await reconcileExpiredDelegateCommands(
+      tenantId,
+      now()
+    )
     const endedIds = await repository.transaction(async (tx) => {
       const [{ locked }] = await tx.$queryRaw<
         { locked: boolean }[]

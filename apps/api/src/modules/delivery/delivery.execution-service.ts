@@ -1,6 +1,10 @@
 import {
-  canonicalExternalPullRequest, EXTERNAL_WORK_SOURCE_PREFIX, EXTERNAL_WORKER_LABELS,
-  readExternalExecutionEvidence, type RecordExternalExecutionBody, type ExternalExecutionEvidence,
+  canonicalExternalPullRequest,
+  EXTERNAL_WORK_SOURCE_PREFIX,
+  EXTERNAL_WORKER_LABELS,
+  readExternalExecutionEvidence,
+  type RecordExternalExecutionBody,
+  type ExternalExecutionEvidence,
 } from '@876/projects/contracts'
 import type { AcceptExecutionInput } from '@876/projects/contracts'
 import {
@@ -479,25 +483,42 @@ export async function listRunAssignedIssueIds(
 
 /** Records evidence supplied by a trusted Projects caller; never registers a live process. */
 export async function recordExternalExecution(
-  organizationId: string, runId: string, input: RecordExternalExecutionBody,
-  options: { recordedByUserId: string | null; canReadIssue: (id: string) => Promise<boolean> }
+  organizationId: string,
+  runId: string,
+  input: RecordExternalExecutionBody,
+  options: {
+    recordedByUserId: string | null
+    canReadIssue: (id: string) => Promise<boolean>
+  }
 ) {
   const pullRequestUrl = canonicalExternalPullRequest(input.pullRequestUrl)
   if (!pullRequestUrl || (!input.issueId && !input.briefId))
     return { data: null, error: getError('projects/invalid-request') }
-  return createExecution(organizationId, runId, {
-    role: 'implementer',
-    ...(input.issueId ? { issueId: input.issueId } : {}),
-    briefId: input.briefId,
-    parentExecutionId: input.parentExecutionId,
-    sourceRef: EXTERNAL_WORK_SOURCE_PREFIX + pullRequestUrl,
-    harnessKey: input.harness,
-    rawModelIdentifier: input.model,
-  }, { externalWork: {
-    evidence: { harness: input.harness, pullRequestUrl, model: input.model, recordedByUserId: options.recordedByUserId },
-    reportMarkdown: input.reportMarkdown,
-    canReadIssue: options.canReadIssue,
-  } })
+  return createExecution(
+    organizationId,
+    runId,
+    {
+      role: 'implementer',
+      ...(input.issueId ? { issueId: input.issueId } : {}),
+      briefId: input.briefId,
+      parentExecutionId: input.parentExecutionId,
+      sourceRef: EXTERNAL_WORK_SOURCE_PREFIX + pullRequestUrl,
+      harnessKey: input.harness,
+      rawModelIdentifier: input.model,
+    },
+    {
+      externalWork: {
+        evidence: {
+          harness: input.harness,
+          pullRequestUrl,
+          model: input.model,
+          recordedByUserId: options.recordedByUserId,
+        },
+        reportMarkdown: input.reportMarkdown,
+        canReadIssue: options.canReadIssue,
+      },
+    }
+  )
 }
 
 export async function createExecution(
@@ -521,7 +542,10 @@ export async function createExecution(
 ): Promise<ServiceResult<SerializedExecution>> {
   const external = options.externalWork
   if (body.sourceRef?.startsWith(EXTERNAL_WORK_SOURCE_PREFIX) && !external)
-    return { data: null, error: getError('projects/invalid-request', { param: 'sourceRef' }) }
+    return {
+      data: null,
+      error: getError('projects/invalid-request', { param: 'sourceRef' }),
+    }
   const selection = effectiveRuntimeSelection(body)
   const tenantResolution = await resolveEnabledTenant(organizationId)
   if (tenantResolution.error !== null)
@@ -555,7 +579,13 @@ export async function createExecution(
           'taskId must belong to the parent orchestrator in this Run.',
       }),
     }
-  body = { ...body, issueId: body.issueId ?? task?.issueId ?? (external ? run.data.issueId : undefined) }
+  body = {
+    ...body,
+    issueId:
+      body.issueId ??
+      task?.issueId ??
+      (external ? run.data.issueId : undefined),
+  }
   if (external && body.issueId && !(await external.canReadIssue(body.issueId)))
     return { data: null, error: getError('projects/issue-not-found') }
 
@@ -605,7 +635,10 @@ export async function createExecution(
     if (placementError !== null) return { data: null, error: placementError }
   }
   const sessionTitle = fallbackSessionTitle(
-    body.sessionTitle ?? (external ? EXTERNAL_WORKER_LABELS[external.evidence.harness] + ' · Outside work' : undefined),
+    body.sessionTitle ??
+      (external
+        ? EXTERNAL_WORKER_LABELS[external.evidence.harness] + ' · Outside work'
+        : undefined),
     targetBrief?.title,
     task?.title,
     assignedIssue?.title
@@ -648,13 +681,23 @@ export async function createExecution(
       body.sourceRef
     )
     if (existing) {
-      if (!(external ? sameExternalPlacement(existing, run.data.id, body) : sameExecutionIntent(existing, run.data.id, body)))
+      if (
+        !(external
+          ? sameExternalPlacement(existing, run.data.id, body)
+          : sameExecutionIntent(existing, run.data.id, body))
+      )
         return {
           data: null,
           error: getError('projects/execution-source-conflict'),
         }
-      if (external && !(await matchesExternalSubmission(tenantId, existing, external)))
-        return { data: null, error: getError('projects/execution-source-conflict') }
+      if (
+        external &&
+        !(await matchesExternalSubmission(tenantId, existing, external))
+      )
+        return {
+          data: null,
+          error: getError('projects/execution-source-conflict'),
+        }
       if (!external) await reconcileExecutionArtifacts(tenantId, existing)
       await applyUsage(tenantId, existing.id, body.usage)
       return { data: serializeExecution(existing), error: null }
@@ -691,10 +734,17 @@ export async function createExecution(
     id: generateId('deliveryEvent'),
     eventType: 'execution.created',
     actorType: external?.evidence.recordedByUserId ? 'user' : 'system',
-    ...(external?.evidence.recordedByUserId ? { actorUserId: external.evidence.recordedByUserId } : {}),
+    ...(external?.evidence.recordedByUserId
+      ? { actorUserId: external.evidence.recordedByUserId }
+      : {}),
     metadata: {
       role: body.role,
-      ...(external ? { origin: 'external-work', pullRequestUrl: external.evidence.pullRequestUrl } : {}),
+      ...(external
+        ? {
+            origin: 'external-work',
+            pullRequestUrl: external.evidence.pullRequestUrl,
+          }
+        : {}),
       ...(parentExecutionId ? { parentExecutionId, delegationDepth } : {}),
     },
     occurredAt: timestamp,
@@ -759,22 +809,44 @@ export async function createExecution(
             reportSummary: 'External report, recorded for review',
             reportResult: 'partial',
             afterCreate: async (tx: Prisma.TransactionClient) => {
-              if (targetBrief && !(await tx.brief.findFirst({
-                where: { id: targetBrief.id, tenantId, runId: run.data.id },
-                select: { id: true },
-              }))) throw new BriefAttemptRunConflictError(targetBrief.key, run.data.id, null)
-              await tx.executionReport.create({ data: {
-                id: generateId('executionReport'), tenantId, executionId, sequence: 1,
-                kind: 'implementation', status: 'final', result: 'partial',
-                title: 'External report', summary: 'Recorded outside Projects; not verified.',
-                bodyMarkdown: external.reportMarkdown, sourceRef: body.sourceRef,
-                artifactType: 'external-work',
-                artifactMetadata: external.evidence,
-                submittedAt: timestamp, finalizedAt: timestamp, createdAt: timestamp, updatedAt: timestamp,
-              } })
+              if (
+                targetBrief &&
+                !(await tx.brief.findFirst({
+                  where: { id: targetBrief.id, tenantId, runId: run.data.id },
+                  select: { id: true },
+                }))
+              )
+                throw new BriefAttemptRunConflictError(
+                  targetBrief.key,
+                  run.data.id,
+                  null
+                )
+              await tx.executionReport.create({
+                data: {
+                  id: generateId('executionReport'),
+                  tenantId,
+                  executionId,
+                  sequence: 1,
+                  kind: 'implementation',
+                  status: 'final',
+                  result: 'partial',
+                  title: 'External report',
+                  summary: 'Recorded outside Projects; not verified.',
+                  bodyMarkdown: external.reportMarkdown,
+                  sourceRef: body.sourceRef,
+                  artifactType: 'external-work',
+                  artifactMetadata: external.evidence,
+                  submittedAt: timestamp,
+                  finalizedAt: timestamp,
+                  createdAt: timestamp,
+                  updatedAt: timestamp,
+                },
+              })
             },
           }
-        : options.identitySources ? { identitySources: options.identitySources } : {}),
+        : options.identitySources
+          ? { identitySources: options.identitySources }
+          : {}),
       status: external ? 'completed' : 'queued',
       startedAt: nullableToDbUnixSeconds(body.startedAt),
       createdAt: timestamp,
@@ -801,13 +873,24 @@ export async function createExecution(
       tenantId,
       body.sourceRef
     )
-    if (!raced || !(external ? sameExternalPlacement(raced, run.data.id, body) : sameExecutionIntent(raced, run.data.id, body)))
+    if (
+      !raced ||
+      !(external
+        ? sameExternalPlacement(raced, run.data.id, body)
+        : sameExecutionIntent(raced, run.data.id, body))
+    )
       return {
         data: null,
         error: getError('projects/execution-source-conflict'),
       }
-    if (external && !(await matchesExternalSubmission(tenantId, raced, external)))
-      return { data: null, error: getError('projects/execution-source-conflict') }
+    if (
+      external &&
+      !(await matchesExternalSubmission(tenantId, raced, external))
+    )
+      return {
+        data: null,
+        error: getError('projects/execution-source-conflict'),
+      }
     if (!external) await reconcileExecutionArtifacts(tenantId, raced)
     await applyUsage(tenantId, raced.id, body.usage)
     return { data: serializeExecution(raced), error: null }
@@ -839,21 +922,39 @@ export async function createExecution(
   return { data: serializeExecution(row), error: null }
 }
 
-function sameExternalPlacement(execution: ExecutionRow, runId: string, input: CreateExecutionBody) {
-  return execution.runId === runId &&
+function sameExternalPlacement(
+  execution: ExecutionRow,
+  runId: string,
+  input: CreateExecutionBody
+) {
+  return (
+    execution.runId === runId &&
     (execution.assignedIssueId ?? null) === (input.issueId ?? null) &&
     execution.briefId === (input.briefId ?? null) &&
     execution.parentExecutionId === (input.parentExecutionId ?? null)
+  )
 }
 
 async function matchesExternalSubmission(
-  tenantId: string, execution: ExecutionRow,
+  tenantId: string,
+  execution: ExecutionRow,
   input: { evidence: ExternalExecutionEvidence; reportMarkdown: string }
 ) {
-  const evidence = readExternalExecutionEvidence(execution.sourceRef, execution.identitySources)
-  if (!evidence || evidence.harness !== input.evidence.harness || evidence.model !== input.evidence.model)
+  const evidence = readExternalExecutionEvidence(
+    execution.sourceRef,
+    execution.identitySources
+  )
+  if (
+    !evidence ||
+    evidence.harness !== input.evidence.harness ||
+    evidence.model !== input.evidence.model
+  )
     return false
-  const report = await repository.findExternalExecutionReport(tenantId, execution.id, execution.sourceRef)
+  const report = await repository.findExternalExecutionReport(
+    tenantId,
+    execution.id,
+    execution.sourceRef
+  )
   return report?.bodyMarkdown === input.reportMarkdown
 }
 
@@ -1456,9 +1557,11 @@ export async function retrieveCheck(
   const fingerprint = query?.fingerprint
   if (fingerprint === undefined)
     return { data: serializeVerification(row), error: null }
-  const run = await resolveRun(tenantId, row.runId)
+  // A Verification on another subject, such as a Repository standards check,
+  // has no Run to read the Project's reuse setting from.
+  const run = row.runId === null ? null : await resolveRun(tenantId, row.runId)
   const verificationReuse =
-    run.error === null
+    run !== null && run.error === null
       ? await resolveVerificationReuse(run.data.projectId)
       : 'allowed'
   return {
@@ -1487,6 +1590,9 @@ export async function updateCheck(
       data: null,
       error: getError('projects/verification-not-found'),
     }
+  // Only a Run's own Verification can be updated here.
+  if (existing.runId === null)
+    return { data: null, error: getError('projects/run-not-found') }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
   if (body.executionId !== null && body.executionId !== undefined) {
@@ -1874,7 +1980,9 @@ export async function joinBriefAttempt(
         briefStatusUpdate,
         ...(body.requireBriefRun ? { requireBriefRun: true } : {}),
         updatedAt: timestamp,
-        afterAttach: (tx) => claimForBrief(tx, caller!.id),
+        afterAttach: async (tx) => {
+          await claimForBrief(tx, caller!.id)
+        },
       })
     } catch (error) {
       const claimRefused = claimRefusal(error)
@@ -2115,7 +2223,12 @@ export async function joinBriefAttempt(
   }
 
   if (created)
-    await cascadeBriefExecutionBoundSafely(tenantId, run.data.id, createdRow.id, { organizationId })
+    await cascadeBriefExecutionBoundSafely(
+      tenantId,
+      run.data.id,
+      createdRow.id,
+      { organizationId }
+    )
   const updatedBrief =
     (await repository.retrieveBrief(tenantId, storedBrief.id)) ?? storedBrief
   const allAttempts = await repository.listBriefExecutions(

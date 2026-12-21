@@ -73,7 +73,10 @@ beforeEach(() => {
   repository.listSystemMapChildren.mockImplementation(
     async (_t: string, ids: string[], parents: string[]) =>
       [svcA].filter(
-        (c) => ids.includes(c.projectId) && parents.includes(c.parentEntityId)
+        (c) =>
+          ids.includes(c.projectId) &&
+          c.parentEntityId !== null &&
+          parents.includes(c.parentEntityId)
       )
   )
   repository.listSystemMapRelations.mockResolvedValue([

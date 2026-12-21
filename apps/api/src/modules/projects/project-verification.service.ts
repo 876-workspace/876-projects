@@ -243,19 +243,21 @@ export async function getProjectVerificationRollup(
       isGitHubEvidence: isGitHub,
       externalUrl: chk.externalUrl,
       criterion: null,
-      issue: chk.run.issue
+      issue: chk.run?.issue
         ? {
             id: chk.run.issue.id,
             identifier: chk.run.issue.identifier,
             title: chk.run.issue.title,
           }
         : null,
-      run: {
-        id: chk.run.id,
-        number: chk.run.number,
-        title: chk.run.title,
-        status: chk.run.status,
-      },
+      run: chk.run
+        ? {
+            id: chk.run.id,
+            number: chk.run.number,
+            title: chk.run.title,
+            status: chk.run.status,
+          }
+        : null,
       check: {
         id: chk.id,
         name: chk.name,

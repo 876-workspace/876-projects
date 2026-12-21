@@ -93,7 +93,7 @@ export async function loadVerificationStates(
           .filter((c) => c.issueId === issue.id)
           .map((c) => c.status),
         verifications: verifications
-          .filter((v) => v.run.issueId === issue.id)
+          .filter((v) => v.run?.issueId === issue.id)
           .map((v) => ({
             status: v.status,
             provenance: v.evidenceProvenance,

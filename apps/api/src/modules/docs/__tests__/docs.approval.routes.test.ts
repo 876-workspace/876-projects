@@ -1,6 +1,5 @@
 import express from 'express'
-import { IncomingMessage, ServerResponse } from 'node:http'
-import { Socket } from 'node:net'
+import supertest from 'supertest'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { providers, setProvidersForTest } from '../../../providers/index.js'
 import { SessionIdentityUnavailable } from '../../../platform/identity-unavailable.js'
@@ -15,7 +14,15 @@ const mocks = vi.hoisted(() => ({
   projectMember: vi.fn(),
 }))
 vi.mock('../../../db/index.js', () => ({
-  prisma: { projectMember: { findFirst: mocks.projectMember } },
+  prisma: {
+    projectMember: {
+      findMany: async () => {
+        const row: unknown = await mocks.projectMember()
+        return row ? [row] : []
+      },
+    },
+    projectTeam: { findMany: async () => [] },
+  },
 }))
 vi.mock('../../../platform/team-identity.js', () => ({
   loadCoreTeamPeople: mocks.people,
@@ -41,31 +48,20 @@ vi.mock('../docs-team-authorization.js', () => ({
 import { createDocsRouter } from '../docs.routes.js'
 import { errorHandler } from '../../../http/error-handler.js'
 
-function post(headers: Record<string, string>) {
+async function post(headers: Record<string, string>) {
   const app = express()
   app.use(
     '/v1/organizations/:organizationId/projects/:projectId/docs',
     createDocsRouter()
   )
   app.use(errorHandler)
-  return new Promise<{
-    status: number
-    body: { data: unknown; error: { code: string } | null }
-  }>((resolve, reject) => {
-    const req = new IncomingMessage(new Socket())
-    req.method = 'POST'
-    req.url = '/v1/organizations/org/projects/project/docs/pages/page/approve'
-    req.headers = headers
-    const res = new ServerResponse(req)
-    vi.spyOn(res, 'end').mockImplementation((chunk?: unknown) => {
-      resolve({
-        status: res.statusCode,
-        body: JSON.parse(String(chunk ?? '{}')),
-      })
-      return res
-    })
-    app(req, res, reject)
-  })
+  const response = await supertest(app)
+    .post('/v1/organizations/org/projects/project/docs/pages/page/approve')
+    .set(headers)
+  return {
+    status: response.status,
+    body: response.body as { data: unknown; error: { code: string } | null },
+  }
 }
 
 beforeEach(() => {

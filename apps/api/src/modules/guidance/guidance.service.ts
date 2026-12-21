@@ -496,7 +496,11 @@ export async function resolve(
     )
   }
   if (projectId) {
-    const line = await releaseStateLine(organizationId, tenant.data.id, projectId)
+    const line = await releaseStateLine(
+      organizationId,
+      tenant.data.id,
+      projectId
+    )
     if (line) result.releaseState = line
   }
   return result
@@ -548,11 +552,14 @@ export async function modelGuidanceForExecution(
   try {
     const tenant = await resolveEnabledTenant(organizationId)
     if (tenant.error) {
-      log.error('Failed to resolve tenant for model guidance', {
-        organizationId,
-        executionId: input.executionId,
-        error: tenant.error,
-      })
+      log.error(
+        {
+          organizationId,
+          executionId: input.executionId,
+          error: tenant.error,
+        },
+        'Failed to resolve tenant for model guidance'
+      )
       return { model: null, guidance: [], status: 'failed' }
     }
     if (!(await modelGuidanceEnabled(organizationId))) {
@@ -560,11 +567,14 @@ export async function modelGuidanceForExecution(
     }
     const execution = await retrieveExecution(organizationId, input.executionId)
     if (execution.error) {
-      log.error('Failed to retrieve execution for model guidance', {
-        organizationId,
-        executionId: input.executionId,
-        error: execution.error,
-      })
+      log.error(
+        {
+          organizationId,
+          executionId: input.executionId,
+          error: execution.error,
+        },
+        'Failed to retrieve execution for model guidance'
+      )
       return { model: null, guidance: [], status: 'failed' }
     }
     const identity = await modelIdentity(tenant.data.id, execution.data, true)
@@ -630,11 +640,10 @@ export async function modelGuidanceForExecution(
       status: sortedGuides.length > 0 ? 'delivered' : 'none',
     }
   } catch (error) {
-    log.error('Failed to resolve model guidance for execution', {
-      error,
-      organizationId,
-      executionId: input.executionId,
-    })
+    log.error(
+      { error, organizationId, executionId: input.executionId },
+      'Failed to resolve model guidance for execution'
+    )
     return { model: null, guidance: [], status: 'failed' }
   }
 }
@@ -1262,10 +1271,8 @@ export async function proposeUpstream(
     'local repository'
   const actorLabel =
     actor.operatorName?.trim() || actor.operatorId?.trim() || actor.actorId
-  const changeSummary = `Proposed from ${repositoryLabel} by ${actorLabel}`.slice(
-    0,
-    1000
-  )
+  const changeSummary =
+    `Proposed from ${repositoryLabel} by ${actorLabel}`.slice(0, 1000)
 
   const drafted = await repository.draft(
     artifact.id,
@@ -1302,7 +1309,8 @@ export async function recordStandardsCheck(
     return getError('projects/repository-not-found')
   }
 
-  const status = input.result === 'clean' ? ('passed' as const) : ('failed' as const)
+  const status =
+    input.result === 'clean' ? ('passed' as const) : ('failed' as const)
   const summary =
     input.summary ??
     (input.result === 'clean'

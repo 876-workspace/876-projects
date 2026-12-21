@@ -36,7 +36,9 @@ function matchLength(sourcePath: string, changedPath: string): number | null {
   return null
 }
 
-function unitLabel(unit: Pick<ReleaseUnitRow, 'packageName' | 'tagPrefix'>): string {
+function unitLabel(
+  unit: Pick<ReleaseUnitRow, 'packageName' | 'tagPrefix'>
+): string {
   return unit.packageName || unit.tagPrefix
 }
 
@@ -90,7 +92,10 @@ export async function missingChangesetNotices(input: {
   )
   if (eligible.length === 0) return { notices: [], required: false }
 
-  const filesByUnit = new Map<string, { unit: (typeof eligible)[number]; paths: Set<string> }>()
+  const filesByUnit = new Map<
+    string,
+    { unit: (typeof eligible)[number]; paths: Set<string> }
+  >()
   for (const rawPath of input.changedPaths) {
     const normPath = normalizePath(rawPath)
     if (!normPath) continue
@@ -107,7 +112,10 @@ export async function missingChangesetNotices(input: {
       }
     }
     for (const winner of winners) {
-      const bucket = filesByUnit.get(winner.id) ?? { unit: winner, paths: new Set<string>() }
+      const bucket = filesByUnit.get(winner.id) ?? {
+        unit: winner,
+        paths: new Set<string>(),
+      }
       bucket.paths.add(normPath)
       filesByUnit.set(winner.id, bucket)
     }
@@ -120,7 +128,6 @@ export async function missingChangesetNotices(input: {
       const existing = await prisma.changeEntry.findMany({
         where: {
           tenantId: input.tenantId,
-          projectId: input.projectId,
           executionId: input.executionId,
           releaseUnitId: { in: [...filesByUnit.keys()] },
         },
@@ -152,17 +159,19 @@ export async function missingChangesetNotices(input: {
     required = false
   }
 
-  const notices: ReleaseChangesetNotice[] = missingUnits.map(({ unit, paths }) => {
-    const label = unitLabel(unit)
-    const n = paths.size
-    return {
-      releaseUnitId: unit.id,
-      unit: label,
-      fileCount: n,
-      required,
-      message: `Release note missing: you changed ${label} (${n} files) without a changeset. Add one with \`pnpm changeset\`, or call projects_write resource change_entry action create. Skip this for tests, docs or refactors with no visible effect.`,
+  const notices: ReleaseChangesetNotice[] = missingUnits.map(
+    ({ unit, paths }) => {
+      const label = unitLabel(unit)
+      const n = paths.size
+      return {
+        releaseUnitId: unit.id,
+        unit: label,
+        fileCount: n,
+        required,
+        message: `Release note missing: you changed ${label} (${n} files) without a changeset. Add one with \`pnpm changeset\`, or call projects_write resource change_entry action create. Skip this for tests, docs or refactors with no visible effect.`,
+      }
     }
-  })
+  )
 
   return { notices, required }
 }
@@ -189,7 +198,9 @@ export async function releaseStateLine(
         where: { tenantId, projectId, status: 'candidate' },
         orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
         take: 5,
-        include: { releaseUnit: { select: { tagPrefix: true, packageName: true } } },
+        include: {
+          releaseUnit: { select: { tagPrefix: true, packageName: true } },
+        },
       })
       if (candidates.length === 1) {
         const c = candidates[0]!

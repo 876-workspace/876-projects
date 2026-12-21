@@ -1,6 +1,10 @@
+import { isProjectsError } from '../../http/errors.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
-import type { GuidanceArtifact } from '@876/projects/guidance'
+import {
+  guidanceResolveInputSchema,
+  type GuidanceArtifact,
+} from '@876/projects/guidance'
 
 const mocks = vi.hoisted(() => ({
   projectFindFirst: vi.fn(),
@@ -71,6 +75,13 @@ const {
 } = await import('./guidance.instruction-archive.js')
 
 const service = await import('./guidance.service.js')
+
+async function resolveOk(...args: Parameters<typeof service.resolve>) {
+  const result = await service.resolve(...args)
+  if (isProjectsError(result))
+    throw new Error(`resolve failed: ${result.code} ${result.message}`)
+  return result
+}
 
 const makeArtifact = (
   slug: string,
@@ -404,10 +415,13 @@ describe('guidance instruction archive API', () => {
       },
     ])
 
-    const resolved = await service.resolve('org_1', {
-      projectId: 'prj_1',
-      workIntent: 'implementation',
-    })
+    const resolved = await resolveOk(
+      'org_1',
+      guidanceResolveInputSchema.parse({
+        projectId: 'prj_1',
+        workIntent: 'implementation',
+      })
+    )
 
     const allResolvedSlugs = [
       ...resolved.required.map((g) => g.slug),

@@ -96,13 +96,11 @@ export async function updateDecisionReferences(
         tenantId,
         item.targetType,
         item.targetId,
-        ...(
-          item.targetType === 'doc' ||
-          item.targetType === 'software-setting' ||
-          item.targetType === 'software-setting-default'
-            ? [decision.projectId ?? null] as const
-            : [] as const
-        )
+        ...(item.targetType === 'doc' ||
+        item.targetType === 'software-setting' ||
+        item.targetType === 'software-setting-default'
+          ? ([decision.projectId ?? null] as const)
+          : ([] as const))
       )
       if (!exists) {
         return {
@@ -377,7 +375,7 @@ export async function syncDecisionMentions(
       relation
     )
   } catch (error) {
-    log.warn('Failed to sync decision mentions', { error })
+    log.warn({ error }, 'Failed to sync decision mentions')
   }
 }
 
@@ -401,7 +399,7 @@ export async function markDecisionDocsStale(
     }
     return total
   } catch (error) {
-    log.warn('Failed to mark decision docs stale', { error, decisionId })
+    log.warn({ error, decisionId }, 'Failed to mark decision docs stale')
     return 0
   }
 }

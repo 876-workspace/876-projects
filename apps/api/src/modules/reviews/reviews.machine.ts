@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto'
 import { matchesGuidancePath } from '@876/projects/guidance'
 import { generateId } from '../../platform/ids.js'
-import { nowUnixSeconds } from '../../platform/timestamps.js'
+import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
   readMachineScanFacts,
   resolveEnabledTenant,
@@ -106,7 +106,7 @@ export async function runMachineScan(
     return { data: { created: 0, skipped, reviewId: null }, error: null }
   }
 
-  const nowSec = nowUnixSeconds()
+  const nowSec = toDbUnixSeconds(nowUnixSeconds())
   const reviewId = generateId('executionReview')
   const created = await repository.createReviewWithFindings(
     {

@@ -4,7 +4,11 @@ const prefs = vi.hoisted(() => ({ values: {} as Record<string, unknown> }))
 
 vi.mock('../../preferences/index.js', () => ({
   agentPreferences: vi.fn(async () => []),
-  resolveForProject: async (_org: string, _project: string, keys?: readonly string[]) => {
+  resolveForProject: async (
+    _org: string,
+    _project: string,
+    keys?: readonly string[]
+  ) => {
     const requested =
       keys && keys.length > 0
         ? keys
@@ -231,9 +235,14 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
         'feature',
         { clientVisible: true, summary: 'Card checkout and receipts' }
       )
-      await createEntity('secret-internal-worker', 'Secret Worker', 'subsystem', {
-        clientVisible: false,
-      })
+      await createEntity(
+        'secret-internal-worker',
+        'Secret Worker',
+        'subsystem',
+        {
+          clientVisible: false,
+        }
+      )
 
       const issue = await createIssue({
         title: 'Add card payment form',
@@ -334,12 +343,7 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
       )
 
       const v1Draft = await ok(
-        releases.prepare(
-          ORG,
-          projectId,
-          { unit: unit.id, version: '0.1.0' },
-          ACTOR
-        )
+        releases.prepare(ORG, projectId, { unit: unit.id }, ACTOR)
       )
       await prisma.release.update({
         where: { id: v1Draft.id },
@@ -467,9 +471,9 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
           ACTOR
         )
       )
-      expect(warnedEntry.warnings?.some((w) => w.code === 'notes/vague-entry')).toBe(
-        true
-      )
+      expect(
+        warnedEntry.warnings?.some((w) => w.code === 'notes/vague-entry')
+      ).toBe(true)
 
       prefs.values = { 'releases.notes.lintMode': 'block' }
       const blockedEntry = await changes.create(
@@ -511,12 +515,7 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
         )
       )
       const draft = await ok(
-        releases.prepare(
-          ORG,
-          projectId,
-          { unit: unit.id, version: '0.2.0' },
-          ACTOR
-        )
+        releases.prepare(ORG, projectId, { unit: unit.id }, ACTOR)
       )
 
       // Store character limit (Google > 500, Apple > 4000)
@@ -639,16 +638,22 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
         releaseNotes.approveNotes(ORG, projectId, cand.id, 'public', ACTOR)
       )
       expect(
-        (pubApproved.notes as { public?: { state?: string; approvedBy?: string } })
-          ?.public
+        (
+          pubApproved.notes as {
+            public?: { state?: string; approvedBy?: string }
+          }
+        )?.public
       ).toMatchObject({ state: 'approved', approvedBy: ACTOR.id })
 
       const storeApproved = await ok(
         releaseNotes.approveNotes(ORG, projectId, cand.id, 'store', ACTOR)
       )
       expect(
-        (storeApproved.notes as { store?: { state?: string; approvedBy?: string } })
-          ?.store
+        (
+          storeApproved.notes as {
+            store?: { state?: string; approvedBy?: string }
+          }
+        )?.store
       ).toMatchObject({ state: 'approved', approvedBy: ACTOR.id })
 
       const released = await ok(
@@ -686,7 +691,10 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
     })
 
     it('surfaces bounded producer upgradeNotes in delivery.getBriefContext for an adoption Issue', async () => {
-      prefs.values = { 'releases.notes.lintMode': 'off', 'releases.notes.approval': 'none' }
+      prefs.values = {
+        'releases.notes.lintMode': 'off',
+        'releases.notes.approval': 'none',
+      }
       const producerUnit = await createUnit('producer-sdk')
       await ok(
         changes.create(
@@ -706,12 +714,7 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
         )
       )
       const producerDraft = await ok(
-        releases.prepare(
-          ORG,
-          projectId,
-          { unit: producerUnit.id, version: '2.0.0' },
-          ACTOR
-        )
+        releases.prepare(ORG, projectId, { unit: producerUnit.id }, ACTOR)
       )
       const withUpgrade = await ok(
         releaseNotes.updateNotes(

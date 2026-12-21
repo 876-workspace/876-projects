@@ -122,7 +122,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('allows a child execution in Run B to have a parent in Run A and validates brief Run matching', async () => {
       const parentRes = await createExecution(organizationId, runAId, {
         role: 'orchestrator',
-        status: 'running',
       })
       expect(parentRes.error).toBeNull()
       const parent = parentRes.data!
@@ -131,7 +130,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       const childRes = await createExecution(organizationId, runBId, {
         role: 'implementer',
         parentExecutionId: parent.id,
-        status: 'running',
       })
       expect(childRes.error).toBeNull()
       expect(childRes.data).toMatchObject({
@@ -421,7 +419,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
       const lostExecRes = await createExecution(organizationId, runAId, {
         role: 'implementer',
-        status: 'running',
         startedAt: Number(nowSec - 700n),
       })
       expect(lostExecRes.error).toBeNull()
@@ -457,7 +454,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       // Also create an execution whose binding has been terminal (exited) for >= 120s
       const termExecRes = await createExecution(organizationId, runAId, {
         role: 'implementer',
-        status: 'running',
         startedAt: Number(nowSec - 300n),
       })
       expect(termExecRes.error).toBeNull()
@@ -538,7 +534,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('accepts a recovery report from non-worker credentials idempotently by sourceRef', async () => {
       const execRes = await createExecution(organizationId, runAId, {
         role: 'implementer',
-        status: 'running',
       })
       expect(execRes.error).toBeNull()
       const execId = execRes.data!.id

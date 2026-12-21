@@ -100,7 +100,9 @@ export async function listExecutionReports(
         (
           await prisma.executionReport.findFirst({
             where: { tenantId: tenant.data.id, id: query.starting_after },
-            select: { execution: { select: { run: { select: { projectId: true } } } } },
+            select: {
+              execution: { select: { run: { select: { projectId: true } } } },
+            },
           })
         )?.execution?.run?.projectId ??
         null
@@ -133,9 +135,7 @@ export async function listRecentFinishedWork(
   options: { limit: number }
 ): Promise<
   ServiceResult<
-    Array<
-      repository.FinishedExecutionRow & { changedPaths: string[] }
-    >
+    Array<repository.FinishedExecutionRow & { changedPaths: string[] }>
   >
 > {
   const tenant = await resolveEnabledTenant(organizationId)
@@ -149,7 +149,10 @@ export async function listRecentFinishedWork(
     rows.map((row) => row.id)
   )
   return {
-    data: rows.map((row) => ({ ...row, changedPaths: paths.get(row.id) ?? [] })),
+    data: rows.map((row) => ({
+      ...row,
+      changedPaths: paths.get(row.id) ?? [],
+    })),
     error: null,
   }
 }
@@ -815,7 +818,11 @@ export async function readMachineScanFacts(
           status: check.status,
           summary: check.summary,
         })),
-      changedPaths: attribution.data.paths.map((p) => p.path),
+      // An Execution query returns the Execution shape, which lists `paths`.
+      changedPaths:
+        'paths' in attribution.data
+          ? attribution.data.paths.map((p) => p.path)
+          : [],
     },
     error: null,
   }

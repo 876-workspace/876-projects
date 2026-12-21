@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import type { Prisma } from '../../db/generated/prisma/client.js'
+import type { PlanDocumentKind } from '@876/projects'
 import { upsertPlanDocument } from './plan-documents.repository.js'
 
 describe('upsertPlanDocument', () => {
@@ -171,7 +172,7 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
         const input = {
           tenantId,
           planId,
-          kind: 'runbook' as const,
+          kind: 'runbook' as PlanDocumentKind,
           path: 'runbook.md',
           title: 'Runbook',
           body: 'hello',
