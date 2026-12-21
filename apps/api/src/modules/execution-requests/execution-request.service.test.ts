@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { RUNNING_LEASE_SECONDS } from './execution-request.policy.js'
 
 const mocks = vi.hoisted(() => {
@@ -285,6 +285,74 @@ describe('execution-request.service (PROJ-246)', () => {
         where: expect.objectContaining({ id: 'rdi_child' }),
         data: expect.objectContaining(expectedUpdate),
       })
+    )
+  })
+
+  describe('claim enforcement switch (PROJ-1123)', () => {
+    const originalEnforcement = process.env.ISSUE_CLAIMS_ENFORCEMENT
+    afterEach(() => {
+      if (originalEnforcement === undefined)
+        delete process.env.ISSUE_CLAIMS_ENFORCEMENT
+      else process.env.ISSUE_CLAIMS_ENFORCEMENT = originalEnforcement
+    })
+
+    it.each([
+      ['off', 'off', { state: 'reserved', reasonCode: null }],
+      ['on', 'on', { state: 'blocked', reasonCode: 'ISSUE_CLAIMED' }],
+      ['unset', undefined, { state: 'blocked', reasonCode: 'ISSUE_CLAIMED' }],
+    ])(
+      'with enforcement %s, a request on an Issue another Run holds is handled accordingly',
+      async (_title, value, expectedUpdate) => {
+        if (value === undefined) delete process.env.ISSUE_CLAIMS_ENFORCEMENT
+        else process.env.ISSUE_CLAIMS_ENFORCEMENT = value
+        const waitingRow = {
+          id: 'rdi_child',
+          tenantId,
+          runId: 'run_child',
+          parentExecutionId: 'agex_parent',
+          issueId: 'iss_1',
+          taskId: 'agex_child',
+          spec: { join: false },
+          state: 'requested',
+          memoryMb: 1500,
+          attemptCount: 0,
+          createdAt: BigInt(now - 30),
+        }
+        mocks.tx.runDispatchItem.findMany
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([])
+          .mockResolvedValueOnce([waitingRow])
+        mocks.tx.issueClaim.findMany.mockResolvedValue([
+          {
+            issueId: 'iss_1',
+            runId: 'run_other',
+            executionId: 'agex_unrelated',
+            harnessKey: 'codex',
+            machineId: 'mch_other',
+          },
+        ])
+        mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 1 })
+
+        await claimExecutionRequest(
+          tenantId,
+          'mch_1',
+          {
+            capacity: { maxWorkers: 2, availableMb: 4000, pressure: 0 },
+            live: [],
+            holds: [],
+            keys: ['agex_child'],
+          },
+          now
+        )
+
+        expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith(
+          expect.objectContaining({
+            where: expect.objectContaining({ id: 'rdi_child' }),
+            data: expect.objectContaining(expectedUpdate),
+          })
+        )
+      }
     )
   })
 

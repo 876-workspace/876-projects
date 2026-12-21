@@ -39,6 +39,7 @@ import {
   observedProcessIds,
 } from '../delivery/delivery.machine-identity.js'
 import { liveClaimWhere } from '../issue-claims/issue-claim.reads.js'
+import { claimRefusalsEnabled } from '../issue-claims/issue-claim.enforcement.js'
 import type { ServiceResult } from '../delivery/delivery.service.js'
 import {
   decideClaim,
@@ -859,7 +860,8 @@ async function serverGates(
       })
     return open === 0 && !spec.join
   })
-  if (!eligible.length) return result
+  // PROJ-1123: with enforcement off, claims never hold a request.
+  if (!eligible.length || !claimRefusalsEnabled()) return result
   const executions = await tx.execution.findMany({
     where: { tenantId, id: { in: eligible.map(({ row }) => row.taskId) } },
     select: {
