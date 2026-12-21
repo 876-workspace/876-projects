@@ -1,12 +1,11 @@
 import {
   formatEndReason,
+  parseEndReason,
   sanitizeTerminationReason,
 } from '@876/projects/agent-end-reason'
 import { getError } from '../../http/errors.js'
 import { tenantFieldError } from '../../http/result.js'
 import { attributeExecutionRuntime } from '../ai-catalog/index.js'
-import { generateId } from '../../platform/ids.js'
-import { EXECUTION_STATUS_EVENTS } from './delivery.lifecycle.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -24,8 +23,18 @@ import type {
   UpdateDelegationRuntimeBody,
 } from './delivery.schemas.js'
 
-export const STARTUP_FAILED_WITHOUT_REASON =
-  'the launcher reported no reason'
+const STARTUP_FAILED_WITHOUT_REASON = 'The launcher reported no reason.'
+
+function startupFailureReason(input: UpdateDelegationRuntimeBody): string {
+  const legacy = parseEndReason(sanitizeTerminationReason(input.terminationReason))
+  const reason = input.endReason ?? legacy?.reason ?? 'startup-failed'
+  const detail = input.endDetail ?? legacy?.detail ??
+    (legacy ? null : input.terminationReason)
+  const formatted = formatEndReason(reason, detail)
+  return parseEndReason(formatted)?.detail
+    ? formatted
+    : formatEndReason(reason, STARTUP_FAILED_WITHOUT_REASON)
+}
 
 export const VALID_RUNTIME_STATUS_TRANSITIONS: Record<
   string,
@@ -489,17 +498,10 @@ export async function updateDelegationRuntime(
       }
     return { data: { updated: result === 'updated' }, error: null }
   }
-  // A startup failure always records a reason: a launcher that sent only
-  // free text, or nothing, is stored as startup-failed with that text.
-  const terminationReason = input.endReason
-    ? formatEndReason(input.endReason, input.endDetail)
-    : input.runtimeStatus === 'startup_failed'
-      ? formatEndReason(
-          'startup-failed',
-          input.terminationReason ??
-            input.endDetail ??
-            STARTUP_FAILED_WITHOUT_REASON
-        )
+  const terminationReason = input.runtimeStatus === 'startup_failed'
+    ? startupFailureReason(input)
+    : input.endReason
+      ? formatEndReason(input.endReason, input.endDetail)
       : input.terminationReason !== undefined
         ? sanitizeTerminationReason(input.terminationReason)
         : undefined
@@ -606,33 +608,6 @@ export async function updateDelegationRuntime(
   // checkpoints or notify a parent again using the caller's end classification.
   if (result.kind === 'late-exit')
     return { data: { updated: true }, error: null }
-  if (
-    (input.runtimeStatus === 'startup_failed' ||
-      input.runtimeStatus === 'lost') &&
-    execution.status === 'queued' &&
-    repository.updateExecutionIfStatus
-  ) {
-    const terminalStatus =
-      input.runtimeStatus === 'startup_failed' ? 'failed' : 'interrupted'
-    await repository.updateExecutionIfStatus(
-      tenant.data.id,
-      executionId,
-      'queued',
-      {
-        status: terminalStatus,
-        finishedAt: timestamp,
-        ...(terminationReason !== undefined ? { terminationReason } : {}),
-        ...(input.exitCode !== undefined ? { exitCode: input.exitCode } : {}),
-        updatedAt: timestamp,
-      },
-      {
-        id: generateId('deliveryEvent'),
-        eventType: EXECUTION_STATUS_EVENTS[terminalStatus],
-        actorType: 'system',
-        occurredAt: timestamp,
-      }
-    )
-  }
   if (execution.parentExecutionId) {
     const execContext =
       (await repository.retrieveExecutionWithContext(

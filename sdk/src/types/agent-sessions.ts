@@ -207,6 +207,8 @@ export interface AgentSessionReport {
 /** End reasons that mean the harness never got going. */
 const STARTUP_END_REASONS: readonly StoredEndReason[] = [
   'startup-timeout',
+  'command-not-accepted',
+  'startup-failed',
   'usage-limit',
   'auth',
   'permission-denied',

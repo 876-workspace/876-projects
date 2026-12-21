@@ -36,6 +36,7 @@ import {
   readRunAttempts,
   expirePendingAccessRequests,
   isTerminalExecutionStatus,
+  reconcileExpiredDelegateCommands,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
 import { setIssueGoalIfMissing } from '../issues/issues.repository.js'
@@ -2669,6 +2670,7 @@ export async function reconcileTenantIfDue(tenantId: string) {
   if (last !== undefined && at - last < RECONCILE_INTERVAL_MS) return []
   lastReconcileAt.set(tenantId, at)
   try {
+    const expiredCommands = await reconcileExpiredDelegateCommands(tenantId, now())
     const endedIds = await repository.transaction(async (tx) => {
       const [{ locked }] = await tx.$queryRaw<
         { locked: boolean }[]
@@ -2676,8 +2678,9 @@ export async function reconcileTenantIfDue(tenantId: string) {
       if (!locked) return []
       return reconcileSessions(tx, tenantId, now())
     })
-    await checkpointEnded(tenantId, endedIds)
-    return endedIds
+    const allEnded = [...expiredCommands, ...endedIds]
+    await checkpointEnded(tenantId, allEnded)
+    return allEnded
   } catch (error) {
     lastReconcileAt.delete(tenantId)
     // Name and message only: a stack or the error object could carry query data.

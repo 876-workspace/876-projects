@@ -80,6 +80,7 @@ describe('eight76 delegate launch recipe', () => {
   let home: string
   let env: HostEnvironment
   let create: ReturnType<typeof vi.fn>
+  let runtimeUpdate: ReturnType<typeof vi.fn>
 
   beforeEach(async () => {
     vi.clearAllMocks()
@@ -105,12 +106,14 @@ describe('eight76 delegate launch recipe', () => {
       },
       error: null,
     })
+    runtimeUpdate = vi.fn(async () => ({ data: { updated: true }, error: null }))
     apiMock.resolveDelegationApi.mockResolvedValue({
       organizationId: 'org_test',
       projects: {
         agentSessions: { retrieve: vi.fn() },
         delivery: {
           delegations: { create },
+          delegation: { runtimeUpdate },
           briefs: { retrieve: vi.fn() },
         },
       },
@@ -192,6 +195,16 @@ describe('eight76 delegate launch recipe', () => {
     expect(code).toBe(0)
     expect(out.lines).toHaveLength(1)
     expect(JSON.parse(out.lines[0]!)).toMatchObject({ state: 'running', bindingPending: true })
+  })
+
+  it('records preflight failure after creating the execution', async () => {
+    recipeMock.buildLaunchRecipe.mockRejectedValueOnce(new Error('Route refused'))
+    const out = collector()
+    expect(await runCli(['delegate', '--task', 'Start in Rex', '--cwd', home], env, out)).toBe(1)
+    expect(runtimeUpdate).toHaveBeenCalledWith('org_test', 'agex_child_rex', {
+      runtimeStatus: 'startup_failed', endReason: 'startup-failed', endDetail: 'Recipe preflight failed: Route refused', endClass: 'crash',
+    })
+    expect(rexLauncherMock.launchRexRecipe).not.toHaveBeenCalled()
   })
 
   it('prints the recipe as prepared without launching', async () => {

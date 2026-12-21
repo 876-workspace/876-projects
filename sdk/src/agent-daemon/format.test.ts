@@ -115,6 +115,11 @@ describe('status lines', () => {
   })
 
   it('prints the wait line and the timeout line', () => {
+    expect(formatWaitLine({
+      executionId: 'agex_1', runtimeStatus: 'startup_failed',
+      endReason: 'command-not-accepted',
+      endDetail: 'powerhouse did not accept the command within 90s', reportId: null,
+    })).toBe('agex_1 startup_failed reason=command-not-accepted report=none\npowerhouse did not accept the command within 90s')
     expect(
       formatWaitLine({
         executionId: 'agex_1',

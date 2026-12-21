@@ -160,6 +160,8 @@ const END_REASON_TO_END_CLASS: Partial<Record<StoredEndReason, EndClass>> = {
   canceled: 'killed',
   crashed: 'crash',
   'startup-timeout': 'crash',
+  'command-not-accepted': 'crash',
+  'startup-failed': 'crash',
   'timed-out': 'crash',
   'max-runtime': 'crash',
   lost: 'crash',

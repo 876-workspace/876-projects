@@ -1286,6 +1286,17 @@ async function commandRecipe(
       maxRuntimeMs: options.maxRuntimeMs,
       grants: options.grants,
       capabilities: authority.capabilities,
+    }).catch(async (error: unknown) => {
+      const detail = error instanceof Error ? error.message : String(error)
+      await api.projects.delivery.delegation.runtimeUpdate(
+        api.organizationId, created.data.executionId, {
+          runtimeStatus: 'startup_failed',
+          endReason: 'startup-failed',
+          endDetail: `Recipe preflight failed: ${detail}`.slice(0, 900),
+          endClass: 'crash',
+        }
+      ).catch(() => undefined)
+      throw error
     })
     if (!launch) {
       out.log(JSON.stringify({ ...recipe, state: 'prepared' }, null, 2))
@@ -1294,6 +1305,14 @@ async function commandRecipe(
     const { unlink } = await import('node:fs/promises')
     const refuse = async (message: string) => {
       await unlink(recipe.envFile).catch(() => undefined)
+      await api.projects.delivery.delegation.runtimeUpdate(
+        api.organizationId, recipe.executionId, {
+          runtimeStatus: 'startup_failed',
+          endReason: 'startup-failed',
+          endDetail: message,
+          endClass: 'crash',
+        }
+      ).catch(() => undefined)
       return failRecipe(out, 'runtime-not-launchable', message)
     }
     switch (recipe.runtime) {

@@ -43,6 +43,7 @@ vi.mock('../delivery/index.js', async (importOriginal) => {
     ),
     recordDeliveryEvent: mocks.recordStage,
     isTerminalExecutionStatus: actual.isTerminalExecutionStatus,
+    reconcileExpiredDelegateCommands: vi.fn(async () => []),
     expirePendingAccessRequests: actual.expirePendingAccessRequests,
   }
 })
