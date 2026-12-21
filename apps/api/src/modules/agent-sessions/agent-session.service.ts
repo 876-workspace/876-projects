@@ -774,14 +774,10 @@ async function treeWithReports(
         )
       session.milestones = milestones.get(session.runId) ?? []
       const runAttempts = attempts.get(session.runId) ?? []
-      session.attempts =
-        session.parentId === null
-          ? runAttempts
-          : runAttempts.filter((attempt) =>
-              session.briefId != null
-                ? attempt.briefId === session.briefId
-                : attempt.executionId === session.id
-            )
+      session.attempts = executionAttempts(session, runAttempts)
+      // The Run's attempts across Executions (which relaunch replaced which)
+      // stay on the root, apart from any one session's own attempts.
+      if (session.parentId === null) session.runAttempts = runAttempts
       // Progress is only a live signal: ended sessions have outcome, and a
       // quiet execution needs fresh server activity to tell "No progress
       // reported" apart from "No recent activity".
@@ -795,6 +791,39 @@ async function treeWithReports(
   attach(tree)
   return tree
 }
+type SessionAttempt = NonNullable<AgentSession['attempts']>[number]
+
+/**
+ * A session's attempts: one per start of its own Execution, numbered from 1
+ * by its runtime binding's restart count. Run attempts of other Executions
+ * (siblings on the same Brief, workers under a root) never appear here.
+ */
+export function executionAttempts(
+  session: Pick<AgentSession, 'id' | 'issueId' | 'briefId' | 'runtime'>,
+  runAttempts: readonly SessionAttempt[]
+): SessionAttempt[] {
+  const own = runAttempts.find((attempt) => attempt.executionId === session.id)
+  const restarts = session.runtime?.attemptNumber
+  const count =
+    typeof restarts === 'number' && restarts >= 1
+      ? Math.floor(restarts)
+      : own
+        ? 1
+        : 0
+  return Array.from({ length: count }, (_, index) => {
+    const number = index + 1
+    const latest = number === count
+    return {
+      issueId: own?.issueId ?? session.issueId,
+      executionId: session.id,
+      number,
+      outcome: latest ? (own?.outcome ?? null) : null,
+      briefId: own?.briefId ?? session.briefId ?? null,
+      briefRevision: own?.briefRevision ?? null,
+    }
+  })
+}
+
 function workerBrief(id: string, parentId: string): string {
   return `876 tracking — your session: ${id} (parent ${parentId}).
 Use projects_session update. Save the report with the execution.report workflow (execution="${id}", bodyMarkdown, status="final", result), then projects_session end (session="${id}", outcome, summary, changedPaths). No new Issue or session. Docs if assigned.
