@@ -456,27 +456,23 @@ export async function finalizeRun(
         recordedShas.add(commit.sha.toLowerCase())
       }
     } else {
-      for (const commit of input.commits) {
-        const commitBody =
+      const res = await attribution.recordCommits(
+        organizationId,
+        run.id,
+        input.commits.map((commit) =>
           !commit.repositoryId && !commit.remoteUrl && linkedRepoId
             ? { ...commit, repositoryId: linkedRepoId }
             : commit
-        const res = await attribution.recordCommit(
-          organizationId,
-          run.id,
-          commitBody
         )
-        if (res.error) {
-          if (
-            mergeEvidence &&
-            res.error.code === 'projects/repository-not-found'
-          )
-            commitsNote = 'commits not linked: no registered repository'
-          else
-            linksFailed = `recordCommit (${res.error.code}): ${res.error.message}`
-          break
-        }
-        linkedCommits++
+      )
+      if (res.error) {
+        if (mergeEvidence && res.error.code === 'projects/repository-not-found')
+          commitsNote = 'commits not linked: no registered repository'
+        else
+          linksFailed = `recordCommit (${res.error.code}): ${res.error.message}`
+      }
+      linkedCommits = res.recorded
+      for (const commit of input.commits.slice(0, res.recorded)) {
         recordedShas.add(commit.sha.toLowerCase())
       }
     }

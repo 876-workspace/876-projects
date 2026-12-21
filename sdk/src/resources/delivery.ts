@@ -16,6 +16,10 @@ import {
   type ListNoticesQuery,
   type MarkNoticesSeenInput,
 } from '../notices.js'
+import {
+  PROJECTS_API_RUN_FINALIZE_TIMEOUT_MS,
+  projectsApiLongTimeoutMs,
+} from '../request-timeout.js'
 import { request } from '../request.js'
 import {
   createAccountSubscriptionsResource,
@@ -625,6 +629,9 @@ export function createDeliveryResource(
           path: `${base(organizationId)}/runs/${encodeURIComponent(runId)}/finalize`,
           body: input,
           signal: options.signal,
+          timeoutMs: projectsApiLongTimeoutMs(
+            PROJECTS_API_RUN_FINALIZE_TIMEOUT_MS
+          ),
         },
         runFinalizeResultSchema
       )
@@ -3444,7 +3451,9 @@ export function createDeliveryResource(
             body,
             signal: options.signal,
             // Importing files performs multiple database writes and may include a cold start.
-            timeoutMs: Math.min(300_000, 60_000 + body.files.length * 5_000),
+            timeoutMs: projectsApiLongTimeoutMs(
+              Math.min(300_000, 60_000 + body.files.length * 5_000)
+            ),
           },
           planImportResultSchema
         )

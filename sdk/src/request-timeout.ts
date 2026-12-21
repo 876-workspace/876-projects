@@ -1,6 +1,8 @@
 /** Projects HTTP deadlines, shared by SDK and native adapters. */
 export const DEFAULT_PROJECTS_API_TIMEOUT_MS = 15_000
 export const PROJECTS_API_TOTAL_TIMEOUT_MS = 45_000
+/** Run finalize imports the plan folder and records commits and docs checks. */
+export const PROJECTS_API_RUN_FINALIZE_TIMEOUT_MS = 300_000
 
 let warned = false
 
@@ -17,6 +19,14 @@ export function projectsApiTimeoutMs(): number {
     console.warn('Invalid PROJECTS_API_TIMEOUT_MS; using 15000 ms.')
   }
   return DEFAULT_PROJECTS_API_TIMEOUT_MS
+}
+
+/**
+ * The deadline of a long operation or of a whole retried request.
+ * `PROJECTS_API_TIMEOUT_MS` can raise it, never shorten it.
+ */
+export function projectsApiLongTimeoutMs(operationMs: number): number {
+  return Math.max(operationMs, projectsApiTimeoutMs())
 }
 
 export class ProjectsApiTimeoutError extends Error {
@@ -74,7 +84,7 @@ export async function withProjectsDeadline<T>(
 /** For direct fetches whose response body is consumed by the caller. */
 export function projectsFetch(fetchImpl: typeof fetch): typeof fetch {
   return (input, init) => {
-    const ms = Math.min(projectsApiTimeoutMs(), PROJECTS_API_TOTAL_TIMEOUT_MS)
+    const ms = projectsApiTimeoutMs()
     const deadline = AbortSignal.timeout(ms)
     const caller =
       init?.signal ?? (input instanceof Request ? input.signal : undefined)

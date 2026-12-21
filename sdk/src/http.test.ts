@@ -2,7 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { sendClientRequest } from './http.js'
 import { isProjectsApiUnavailable } from './api-availability.js'
-import { projectsApiTimeoutMs, projectsFetch } from './request-timeout.js'
+import {
+  projectsApiLongTimeoutMs,
+  projectsApiTimeoutMs,
+  projectsFetch,
+} from './request-timeout.js'
 import { createProjectsClient } from './client.js'
 import { testCredential } from './test-credential.js'
 
@@ -152,6 +156,56 @@ describe('Projects HTTP deadline', () => {
     await check
     expect(fetch).toHaveBeenCalledTimes(1)
   })
+
+  it('lets the override raise, but not shorten, a long operation', () => {
+    expect(projectsApiLongTimeoutMs(300_000)).toBe(300_000)
+    vi.stubEnv('PROJECTS_API_TIMEOUT_MS', '100')
+    expect(projectsApiLongTimeoutMs(300_000)).toBe(300_000)
+    vi.stubEnv('PROJECTS_API_TIMEOUT_MS', '600000')
+    expect(projectsApiLongTimeoutMs(300_000)).toBe(600_000)
+  })
+
+  it('waits for the override past the retry budget', async () => {
+    vi.useFakeTimers()
+    vi.stubEnv('PROJECTS_API_TIMEOUT_MS', '60000')
+    const fetch = vi.fn(never)
+    const result = sendClientRequest(
+      { baseUrl, fetch },
+      { method: 'POST', path }
+    )
+    await vi.advanceTimersByTimeAsync(60_000)
+    const response = await result
+    expect(response.networkError && response.timeout?.message).toContain(
+      'within 60 s'
+    )
+  })
+
+  it.each(['workflows', 'delivery'] as const)(
+    'waits five minutes for run finalize through %s',
+    async (resource) => {
+      vi.useFakeTimers()
+      const fetch = vi.fn(never)
+      const client = createProjectsClient({
+        baseUrl,
+        credential: testCredential().credential,
+        fetch,
+      })
+      const settled = vi.fn()
+      const result = (
+        resource === 'workflows'
+          ? client.workflows.runFinalize('org_1', { runId: 'imprun_1' })
+          : client.delivery.runs.finalize('org_1', 'imprun_1')
+      ).then((value) => {
+        settled()
+        return value
+      })
+      await vi.advanceTimersByTimeAsync(299_999)
+      expect(settled).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1)
+      expect((await result).error?.code).toBe('network/timeout')
+      expect(fetch).toHaveBeenCalledTimes(1)
+    }
+  )
 
   it('ignores invalid timeout overrides with one warning', () => {
     vi.stubEnv('PROJECTS_API_TIMEOUT_MS', '-1')

@@ -702,6 +702,65 @@ describe('real git worktrees safety', () => {
   })
 })
 
+describe('runFinalizeCommand with no answer from the server', () => {
+  it.each(['network/timeout', 'network/offline', 'projects/api-unavailable'])(
+    'tells the operator to rerun on %s',
+    async (code) => {
+      const { api, receiptUpserts } = createFakeApi()
+      const lines: string[] = []
+      const exit = await runFinalizeCommand(
+        ['--pr', 'https://github.com/876/repo/pull/42'],
+        {
+          api: {
+            ...api,
+            finalize: async () => ({
+              data: null,
+              error: { code, message: 'gone' },
+            }),
+            getExecution: async () => ({
+              data: { id: 'agex_root', runId: 'imprun_1' } as never,
+              error: null,
+            }),
+          },
+          runGh: noGh,
+          cwd: makeTempDir('eight76-rerun-'),
+          selfExecutionId: 'agex_root',
+          print: (line) => lines.push(line),
+          collectBranchCommits: () => [],
+        }
+      )
+
+      expect(exit).toBe(1)
+      expect(lines.at(-1)).toContain(
+        'Rerun: eight76 run finalize --run imprun_1 --pr https://github.com/876/repo/pull/42\n'
+      )
+      expect(lines.at(-1)).toContain('by hand')
+      expect(receiptUpserts).toHaveLength(0)
+    }
+  )
+
+  it('gives no rerun advice for a refusal', async () => {
+    const { api } = createFakeApi()
+    const lines: string[] = []
+    await runFinalizeCommand(['--run', 'imprun_1'], {
+      api: {
+        ...api,
+        finalize: async () => ({
+          data: null,
+          error: { code: 'projects/run-not-found', message: 'No such Run.' },
+        }),
+      },
+      runGh: noGh,
+      cwd: makeTempDir('eight76-rerun-'),
+      selfExecutionId: 'agex_root',
+      print: (line) => lines.push(line),
+      collectBranchCommits: () => [],
+    })
+
+    expect(lines.at(-1)).toBe('Error [projects/run-not-found]: No such Run.')
+  })
+})
+
 describe('runFinalizeCommand end-to-end with fake API', () => {
   it('calls workflow once, performs steps 5-8 locally, posts receipt back, prints one line per step, and is safe to run twice', async () => {
     const sandbox = makeTempDir('eight76-e2e-')

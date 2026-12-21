@@ -216,6 +216,27 @@ async function resolveReferenceTarget(
   return { ...reference, label: 'A document of a plan you cannot open' }
 }
 
+/**
+ * The paths some code-path reference of the repository covers, found with one
+ * read, so callers skip `listForTarget` for every other path.
+ */
+export async function listPathsWithCodeReferences(
+  organizationId: string,
+  repositoryId: string,
+  paths: readonly string[]
+): Promise<string[]> {
+  const tenantResolution = await resolveEnabledTenant(organizationId)
+  if (tenantResolution.error !== null) return []
+  const globs = (
+    await repository.listCodePathReferences(
+      tenantResolution.data.id,
+      repositoryId
+    )
+  ).map(({ targetId }) => targetId.slice(targetId.indexOf(':') + 1))
+  if (globs.length === 0) return []
+  return paths.filter((path) => matchesGuidancePath(globs, [path]))
+}
+
 export async function listForTarget(
   organizationId: string,
   query: {

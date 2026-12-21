@@ -54,6 +54,7 @@ export {
   linkBindingToEntity,
   listEntities,
   listEntityRunIds,
+  listRepositoryChangesBySourceRefs,
   listRunChanges,
   recordObservedRunChange,
   lockRunForReconcile,

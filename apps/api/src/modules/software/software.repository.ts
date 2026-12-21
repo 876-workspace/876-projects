@@ -946,6 +946,16 @@ export function findTransactionRepositoryChange(
   })
 }
 
+export function listRepositoryChangesBySourceRefs(
+  tenantId: string,
+  sourceRefs: string[]
+) {
+  return prisma.repositoryChange.findMany({
+    where: { tenantId, sourceRef: { in: sourceRefs } },
+    select: { sourceRef: true, observedAt: true, invalidatedAt: true },
+  })
+}
+
 export function listRunRepositoryChangesForTransaction(
   tx: Prisma.TransactionClient,
   tenantId: string,
