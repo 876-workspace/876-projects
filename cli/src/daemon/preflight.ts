@@ -9,6 +9,7 @@ import {
   HARNESS_LAUNCH_PROFILES,
   SEED_HARNESS_MODELS,
   deriveHarnessAliases,
+  newestClaudeModelKeys,
   type HarnessModelProbeParser,
 } from '@876/projects/ai-catalog/seed'
 import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
@@ -361,12 +362,13 @@ export interface PreflightResult {
 export const HARNESS_MODEL_ALIASES: Partial<
   Record<HarnessId, Readonly<Record<string, string>>>
 > = {
-  claude: {
-    sonnet: 'claude-sonnet-5-5',
-    opus: 'claude-opus-5-5',
-    haiku: 'claude-haiku-5-5',
-    fable: 'claude-fable-5-2',
-  },
+  // Each family alias is the highest version the seed binds to Claude Code,
+  // so binding a new release moves the alias with it.
+  claude: newestClaudeModelKeys(
+    SEED_HARNESS_MODELS.filter(
+      (binding) => binding.harnessKey === 'claude-code'
+    ).map((binding) => binding.modelKey)
+  ),
 }
 
 const CATALOG_ALIASES_BY_HARNESS: ReadonlyMap<

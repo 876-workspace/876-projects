@@ -3,6 +3,7 @@ import worker from './worker.js'
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(async () => new Response('ok')),
+  runAiCatalogSync: vi.fn(),
   initialize: vi.fn(),
   captureMessage: vi.fn(),
 }))
@@ -11,11 +12,18 @@ vi.mock('cloudflare:node', () => ({
   httpServerHandler: () => ({ fetch: mocks.fetch }),
 }))
 vi.mock('./index.js', () => ({ default: { listen: vi.fn() } }))
+vi.mock('./modules/ai-catalog/ai-catalog.sync-job.js', () => ({
+  runAiCatalogSync: mocks.runAiCatalogSync,
+}))
 vi.mock('@sentry/cloudflare', () => ({
   withSentry: (options: (env: unknown) => unknown, handler: typeof worker) => ({
     fetch: (...args: Parameters<typeof handler.fetch>) => {
       mocks.initialize(options(args[1]))
       return handler.fetch(...args)
+    },
+    scheduled: (...args: Parameters<typeof handler.scheduled>) => {
+      mocks.initialize(options(args[1]))
+      return handler.scheduled(...args)
     },
   }),
   httpServerIntegration: vi.fn(),
@@ -56,5 +64,46 @@ describe('API worker instrumentation', () => {
         sendDefaultPii: false,
       })
     )
+  })
+
+  describe('scheduled catalog sync', () => {
+    const controller = {
+      cron: '0 * * * *',
+      scheduledTime: 0,
+    } as unknown as Parameters<typeof worker.scheduled>[0]
+    const scheduledContext = () => {
+      const pending: Promise<unknown>[] = []
+      return {
+        pending,
+        context: {
+          waitUntil: (promise: Promise<unknown>) => pending.push(promise),
+          passThroughOnException: vi.fn(),
+        } as unknown as Parameters<typeof worker.scheduled>[2],
+      }
+    }
+
+    it('runs the catalog sync once, which holds the advisory lock', async () => {
+      mocks.runAiCatalogSync.mockReset()
+      mocks.runAiCatalogSync.mockResolvedValue({ acquired: false })
+      const { pending, context } = scheduledContext()
+      await worker.scheduled(controller, {}, context)
+      await Promise.all(pending)
+      expect(pending).toHaveLength(1)
+      expect(mocks.runAiCatalogSync).toHaveBeenCalledOnce()
+      expect(mocks.runAiCatalogSync).toHaveBeenCalledWith()
+    })
+
+    it('fails the run when every source failed', async () => {
+      mocks.runAiCatalogSync.mockReset()
+      mocks.runAiCatalogSync.mockResolvedValue({
+        acquired: true,
+        value: { runs: [{ status: 'failed' }, { status: 'failed' }] },
+      })
+      const { pending, context } = scheduledContext()
+      await worker.scheduled(controller, {}, context)
+      await expect(Promise.all(pending)).rejects.toThrow(
+        'AI catalog sync failed for every source'
+      )
+    })
   })
 })

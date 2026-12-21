@@ -512,8 +512,8 @@ describe('runPreflight', () => {
   })
 
   it.each([
-    ['sonnet', 'claude-sonnet-5-5'],
-    ['opus', 'claude-opus-5-5'],
+    ['sonnet', 'claude-sonnet-5-6'],
+    ['opus', 'claude-opus-5-6'],
     ['haiku', 'claude-haiku-5-5'],
     ['fable', 'claude-fable-5-2'],
   ])(
@@ -599,9 +599,13 @@ describe('runPreflight', () => {
 
   it('resolves only documented exact aliases and never substitutes a similar model', async () => {
     expect(resolveHarnessModelAlias('claude', 'sonnet')).toBe(
+      'claude-sonnet-5-6'
+    )
+    expect(resolveHarnessModelAlias('claude', 'opus')).toBe('claude-opus-5-6')
+    // 5.5 stays launchable by its full id.
+    expect(resolveHarnessModelAlias('claude', 'claude-sonnet-5-5')).toBe(
       'claude-sonnet-5-5'
     )
-    expect(resolveHarnessModelAlias('claude', 'opus')).toBe('claude-opus-5-5')
     expect(resolveHarnessModelAlias('claude', 'claude-sonnet-9-9')).toBe(
       'claude-sonnet-9-9'
     )

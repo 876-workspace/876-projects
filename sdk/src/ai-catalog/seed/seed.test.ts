@@ -319,6 +319,15 @@ describe('ai catalog seed validity', () => {
 
     // Claude Code: verified defaults (Sonnet 5.5 -> medium, Opus 4.7 -> xhigh, 4.6 lacks xhigh, Haiku 4.5 has no effort)
     const claude = byHarness('claude-code')
+    for (const key of ['claude-sonnet-5-6', 'claude-opus-5-6'])
+      expect(
+        claude
+          .find((b) => b.modelKey === key)
+          ?.optionDescriptors.find((d) => d.rawKey === 'effort')
+      ).toMatchObject({
+        options: ['low', 'medium', 'high', 'xhigh', 'max'],
+        defaultValue: 'medium',
+      })
     expect(
       claude
         .find((b) => b.modelKey === 'claude-sonnet-5-5')
@@ -403,7 +412,7 @@ describe('ai catalog seed validity', () => {
     const agyBindings = harnessModels.filter(
       (b) => b.harnessKey === 'antigravity'
     )
-    expect(agyBindings).toHaveLength(31)
+    expect(agyBindings).toHaveLength(37)
     expect(
       agyBindings.some((b) => b.rawModelIdentifier === 'gemini-4-argon-xhigh')
     ).toBe(false)

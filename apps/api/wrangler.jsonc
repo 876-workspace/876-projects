@@ -30,6 +30,9 @@
   "minify": true,
   "upload_source_maps": false,
   "observability": { "enabled": true },
+  // Hourly AI catalog sync: models.dev, OpenRouter, then Claude harness
+  // bindings for new models. See the scheduled handler in src/worker.ts.
+  "triggers": { "crons": ["0 * * * *"] },
   // Temporary (PROJ-1123, owner 2026-12-21): claims are recorded but never refused. Remove to restore enforcement.
   "vars": { "ISSUE_CLAIMS_ENFORCEMENT": "off" }
 }

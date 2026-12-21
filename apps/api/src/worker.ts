@@ -17,7 +17,7 @@ let handler: Handler | undefined
  */
 async function load(env: Env): Promise<Handler> {
   if (handler) return handler
-  useHyperdrive(env)
+  routeThroughHyperdrive(env)
   const { default: app } = await import('./index.js')
   app.listen(8080)
   handler = httpServerHandler({ port: 8080 })
@@ -29,7 +29,7 @@ async function load(env: Env): Promise<Handler> {
  * present. Hyperdrive drops the URL's query, so the schema parameter from the
  * configured URL is carried over.
  */
-function useHyperdrive(env: Env) {
+function routeThroughHyperdrive(env: Env) {
   const hyperdrive = env.PROJECTS_DB?.connectionString
   if (!hyperdrive) return
   const url = new URL(hyperdrive)
@@ -39,7 +39,27 @@ function useHyperdrive(env: Env) {
   process.env.PROJECTS_DATABASE_URL = url.toString()
 }
 
+/**
+ * The hourly catalog sync (the cron trigger in wrangler.jsonc). It runs the
+ * same work as GET /internal/ai-catalog/sync, under the same advisory lock,
+ * without starting the Express application.
+ */
+async function syncAiCatalog(env: Env) {
+  routeThroughHyperdrive(env)
+  const { runAiCatalogSync } =
+    await import('./modules/ai-catalog/ai-catalog.sync-job.js')
+  const outcome = await runAiCatalogSync()
+  if (
+    outcome.acquired &&
+    outcome.value.runs.every((run) => run.status === 'failed')
+  )
+    throw new Error('AI catalog sync failed for every source')
+}
+
 const worker = {
+  async scheduled(_controller, env, context) {
+    context.waitUntil(syncAiCatalog(env))
+  },
   async fetch(request, env, context) {
     const started = Date.now()
     let status = 500
@@ -86,6 +106,10 @@ const wrapWorkerRequest = wrapRequestHandler as unknown as (
 ) => ReturnType<typeof worker.fetch>
 
 export default {
+  scheduled(controller, env, context) {
+    if (!env.SENTRY_DSN) return worker.scheduled(controller, env, context)
+    return instrumented.scheduled!(controller, env, context)
+  },
   fetch(request, env, context) {
     if (!env.SENTRY_DSN) return worker.fetch(request, env, context)
     // withSentry skips HEAD and OPTIONS by default. These requests still need

@@ -27,6 +27,31 @@ export function catalogSourcePriority(
   return CATALOG_SOURCE_PRIORITIES.aggregator
 }
 
+/**
+ * Whether an incoming harness-scoped row may repoint an existing row to a
+ * different model. The seed owns the harness bindings and harness aliases it
+ * declares, so it repoints rows stored by itself or by a lower source; a row
+ * a higher source stored keeps its target and the write is a conflict.
+ */
+export function mayRetargetHarnessRow(input: {
+  incomingSource: string | null | undefined
+  incomingSourcePriority?: number
+  existingSource: string | null | undefined
+  existingSourcePriority?: number
+}): boolean {
+  if (
+    catalogSourcePriority(input.incomingSource) !==
+    CATALOG_SOURCE_PRIORITIES.seed
+  )
+    return false
+  return (
+    (input.incomingSourcePriority ??
+      catalogSourcePriority(input.incomingSource)) >=
+    (input.existingSourcePriority ??
+      catalogSourcePriority(input.existingSource))
+  )
+}
+
 export type CatalogMergeResult =
   'created' | 'updated' | 'unchanged' | 'conflicted' | 'skipped-by-precedence'
 

@@ -102,6 +102,7 @@ export {
   SEED_HARNESS_MODELS,
 }
 export * from './types.js'
+export * from './claude-family.js'
 export * from './harnesses/launch-profile.js'
 export * from './harnesses/launch-profiles.js'
 export * from './harnesses/failure-messages.js'

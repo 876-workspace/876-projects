@@ -11,3 +11,16 @@ describe('Worker redirect error compatibility', () => {
     expect(flags?.[1]).toContain('"fetch_redirect_error"')
   })
 })
+
+describe('API Worker catalog sync schedule', () => {
+  it('has an hourly cron trigger for the scheduled handler', () => {
+    const config = readFileSync(
+      new URL('../../../../wrangler.jsonc', import.meta.url),
+      'utf8'
+    )
+    const triggers = config.match(
+      /"triggers"\s*:\s*\{\s*"crons"\s*:\s*(\[[^\]]*\])/
+    )
+    expect(JSON.parse(triggers![1]!)).toEqual(['0 * * * *'])
+  })
+})

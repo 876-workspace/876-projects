@@ -1,0 +1,63 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797883470,
+  "project": "PROJ",
+  "planId": "wpg_01a29a3489217252bce399486444ddf6",
+  "runId": "imprun_01a29a348e3b7322926c76eb18e75384",
+  "issueId": "iss_01a29a2a00687677b101b8e5db6cd05f",
+  "issue": "PROJ-1131",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a29a3489217252bce399486444ddf6",
+      "action": "created",
+      "base": {
+        "title": "AI catalog picks up new provider models",
+        "body": "## Summary\n\nAnthropic released Sonnet 5.6 and Opus 5.6 on 2026-12-21. Within 15 minutes the API, models.dev and OpenRouter all served them, but 876 refused to launch either: `invalid-model ... not in the AI catalog for harness claude`. The orchestrator ran `pnpm ai-catalog:sync --source=all --apply` by hand against the production Projects database: both models entered the catalog, but the seed step failed with `Conflicting harness model identity`, and the Claude Code harness only offers models hard-coded in `sdk/src/ai-catalog/seed/harness-models.ts`.\n\nThree causes:\n1. No scheduled sync runs. `GET /internal/ai-catalog/sync` exists (it accepts `CRON_SECRET`, a Vercel cron leftover), but `apps/api/wrangler.jsonc` has no cron trigger and the Worker has no `scheduled` handler.\n2. Harness bindings are a static list, so every release needs a code change and a seed run.\n3. The seed run fails on a conflicting harness model row, so even a code change cannot apply.\n\n## Phases\n\n- Phase 1: fix the seed conflict, bind Claude Code to the 5.6 models with `sonnet` and `opus` pointing at them, add the scheduled sync and automatic Claude Code bindings for newly synced Anthropic models. Brief `briefs/01-new-models-reach-harnesses.md`.\n- Phase 2: documentation (catalog sync and harness bindings), after merge.\n"
+      }
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a29a2a00687677b101b8e5db6cd05f",
+      "action": "unchanged"
+    },
+    "briefs/01-new-models-reach-harnesses.md": {
+      "kind": "brief",
+      "id": "impbrf_01a29a349719771bb22df6623a785255",
+      "action": "created",
+      "base": {
+        "title": "New models reach the harnesses",
+        "objective": null,
+        "body": "Phase 1 · Issue PROJ-1131 · Worktree `/root/wt/projects-catalog`, branch `fix/ai-catalog-new-models`. Read `plans/ai-catalog-new-models/plan.md` first.\n\n## 1. Seed conflict\n`pnpm ai-catalog:seed` fails: `Conflicting harness model identity`, thrown in `apps/api/src/modules/ai-catalog/ai-catalog.repository.ts` (around lines 842 and 871) when an existing `aiHarnessModel` row keyed by `(harnessKey, routeIdentity, rawModelIdentifier)` has a different `modelKey` from the seed, or `mergeCatalogEntity` reports `conflicted`.\n- Find which binding(s) conflict. Add the harness key, raw identifier and both model keys to the thrown error so the next failure names itself.\n- Fix the cause: the seed data, the merge rule (a seed entry should win over a lower-priority source for harness bindings it owns), or a migration that repairs the row. Explain the choice in the report.\n- Read-only queries against the production Projects database are allowed to diagnose (`apps/api/.env`, `PROJECTS_DATABASE_URL`; self-signed certificate, so `NODE_TLS_REJECT_UNAUTHORIZED=0` for that process). No writes; the orchestrator runs the seed after review.\n\n## 2. Sonnet 5.6 and Opus 5.6 on Claude Code\n- In `sdk/src/ai-catalog/seed/harness-models.ts` add `claudeCodeBinding('claude-sonnet-5-6', …)` and `claudeCodeBinding('claude-opus-5-6', …)` with `STANDARD_FIVE_EFFORTS`, ahead of the 5.5 entries. Add the same to `antigravityBindings` where 5.5 is bound.\n- The `sonnet` and `opus` family aliases resolve to 5.6. 5.5 stays launchable by its full id.\n- Update other static Claude lists that drive defaults: `sdk/src/agent-daemon/format.ts`, `protocol.ts`, `sdk/src/types/guidance.ts`, and any launch-profile defaults in `agent-tools` that name `claude-sonnet-5-5` as the default.\n\n## 3. Never again\n- Scheduled sync: add a Cloudflare cron trigger to `apps/api/wrangler.jsonc` (hourly) and a `scheduled` handler in the Worker entry that runs the same work as `GET /internal/ai-catalog/sync` (models.dev, OpenRouter, then seed) under the existing advisory lock. Delete the Vercel `CRON_SECRET` path if nothing else uses it (pre-launch: no compatibility).\n- Automatic Claude Code bindings: when a sync adds an Anthropic model whose key matches `claude-(sonnet|opus|haiku|fable)-<version>` and is not yet bound, create the Claude Code harness binding with the family's standard efforts, and move the family alias to the highest version. Same pattern for the agy (antigravity) Claude bindings. No hard-coded list needed for a new release.\n- Tests for each: conflict error message, alias resolution to the newest version, automatic binding on sync, scheduled handler calling the sync once under the lock.\n\n## Checks\n`tsc --noEmit` in `sdk`, `apps/api` and `agent-tools` (use `NODE_OPTIONS=--max-old-space-size=8192`; if the machine kills it, say so and the orchestrator runs it elsewhere), vitest on changed and added test files, prettier and eslint on changed files.\n\nDon't commit, push, deploy, run migrations, or write to any database.\n\n## Report\n`plans/ai-catalog-new-models/reports/01-new-models-reach-harnesses.md`: the conflicting row and fix, files changed, checks with observed results, what is left.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-documentation.md": {
+      "kind": "brief",
+      "id": "impbrf_01a29a349bda778d92f0380224685de2",
+      "action": "created",
+      "base": {
+        "title": "AI catalog sync and harness bindings documentation",
+        "objective": null,
+        "body": "# AI catalog sync and harness bindings documentation\n\nPhase 2 · Issue PROJ-1131 · After Phase 1 merges. Read the merged code in `apps/api/src/modules/ai-catalog/` and `sdk/src/ai-catalog/seed/`. Publish one page with the `docs.write` workflow to the PROJ project: how the catalog learns new models (sources, hourly sync, automatic harness bindings, family aliases), how to sync by hand, and how to read a seed conflict. No repository files.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a29a348ab9743b813d73cc97b9bebb",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n| Phase | Brief | Worker | Status |\n| --- | --- | --- | --- |\n| Phase 1 | 01-new-models-reach-harnesses | claude4 Sonnet 5.5 high (5.6 not launchable until this lands) | launching |\n| Phase 2 | 02-documentation | Codex Luna | after merge |\n"
+      }
+    }
+  }
+}

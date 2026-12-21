@@ -50,7 +50,7 @@ export type InstallRoute = Omit<
   'instanceId' | 'accountKey' | 'rawModelIdentifier'
 > & { account?: string }
 export type ResolvedRoute = {
-  /** Display label of the resolved route, such as `claude2·claude-sonnet-5-5·high`. */
+  /** Display label of the resolved route, such as `claude2·claude-sonnet-5-6·high`. */
   routeName: string
   route: InstallRoute
   /** True when no install matched, so the launch uses the machine's own login. */
