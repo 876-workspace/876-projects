@@ -1,3 +1,4 @@
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
 export type GoalCollectionQuery = {
@@ -50,7 +51,10 @@ export async function listOrganizationGoals(
     : null
   if (query.after && !anchor) return []
 
-  const pageConditions = [...scope, ...(matches ? [matches] : [])]
+  const pageConditions: Prisma.GoalWhereInput[] = [
+    ...scope,
+    ...(matches ? [matches] : []),
+  ]
   if (anchor) {
     pageConditions.push({
       OR: query.projectId

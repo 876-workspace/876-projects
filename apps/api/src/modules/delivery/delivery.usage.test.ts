@@ -1,7 +1,10 @@
 import { usageWindowStatus } from '@876/projects/usage-ledger'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { usageSummaryQuerySchema, limitSnapshotInputSchema } from '@876/projects'
+import {
+  usageSummaryQuerySchema,
+  limitSnapshotInputSchema,
+} from '@876/projects'
 
 const m = vi.hoisted(() => ({
   createMany: vi.fn(),
@@ -397,9 +400,7 @@ describe('recordClientUsage', () => {
       reportedCost: previousCost,
     })
     m.findFirst.mockResolvedValueOnce(existingRow)
-    m.findMany.mockResolvedValueOnce([
-      { ...existingRow, outputTokens: 350 },
-    ])
+    m.findMany.mockResolvedValueOnce([{ ...existingRow, outputTokens: 350 }])
     m.executionUsageFind.mockResolvedValueOnce({ reportedCurrency: 'EUR' })
     await recordClientUsage('t1', 'ex1', { outputTokens: 350 })
     expect(m.queryRaw).toHaveBeenCalledOnce()
@@ -509,7 +510,8 @@ describe('recordLimitSnapshots', () => {
     })
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
       where: {
-        id: 'lmtsnap_1', tenantId: 't1',
+        id: 'lmtsnap_1',
+        tenantId: 't1',
         OR: [{ observedAt: { lt: 5n } }, { observedAt: 5n, cleared: false }],
       },
       data: expect.objectContaining({ usedPercent: 40 }),
@@ -518,8 +520,14 @@ describe('recordLimitSnapshots', () => {
 
   it('refreshes only the time when the same reading is read again', async () => {
     const stored = {
-      id: 'lmtsnap_1', observedAt: 5n, cleared: false, state: 'available',
-      usedPercent: 10, used: null, limit: null, resetsAt: null,
+      id: 'lmtsnap_1',
+      observedAt: 5n,
+      cleared: false,
+      state: 'available',
+      usedPercent: 10,
+      used: null,
+      limit: null,
+      resetsAt: null,
       observedOnMachineId: 'h',
     }
     m.snapshotFind.mockResolvedValueOnce(stored)
@@ -529,8 +537,11 @@ describe('recordLimitSnapshots', () => {
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
       where: expect.objectContaining({ id: 'lmtsnap_1' }),
       data: {
-        observedAt: 9n, observedOnMachineId: 'other', receivedAt: expect.any(BigInt),
-        unreadableReason: null, unreadableAt: null,
+        observedAt: 9n,
+        observedOnMachineId: 'other',
+        receivedAt: expect.any(BigInt),
+        unreadableReason: null,
+        unreadableAt: null,
       },
     })
     expect(m.recordReading).not.toHaveBeenCalled()
@@ -538,8 +549,14 @@ describe('recordLimitSnapshots', () => {
 
   it('treats redelivery of the same reading as a no-op', async () => {
     m.snapshotFind.mockResolvedValueOnce({
-      id: 'lmtsnap_1', observedAt: 5n, cleared: false, state: 'available',
-      usedPercent: 10, used: null, limit: null, resetsAt: null,
+      id: 'lmtsnap_1',
+      observedAt: 5n,
+      cleared: false,
+      state: 'available',
+      usedPercent: 10,
+      used: null,
+      limit: null,
+      resetsAt: null,
       observedOnMachineId: 'h',
     })
     await recordLimitSnapshots('org', { snapshots: [snapshot] })
@@ -560,15 +577,25 @@ describe('recordLimitSnapshots', () => {
       })
     )
     expect(m.recordReading).toHaveBeenCalledWith(
-      expect.objectContaining({ scopeModel: null, accountRef: snapshot.accountRef }),
+      expect.objectContaining({
+        scopeModel: null,
+        accountRef: snapshot.accountRef,
+      }),
       expect.objectContaining({ usedPercent: 10, observedAt: 5n })
     )
   })
 
   it('marks the stored reading unreadable without making it look newer', async () => {
-    m.snapshotFind.mockResolvedValueOnce({ id: 'lmtsnap_1', observedAt: 5n, cleared: false, unreadableAt: null })
+    m.snapshotFind.mockResolvedValueOnce({
+      id: 'lmtsnap_1',
+      observedAt: 5n,
+      cleared: false,
+      unreadableAt: null,
+    })
     await recordLimitSnapshots('org', {
-      snapshots: [{ ...snapshot, unreadableReason: 'auth-required', unreadableAt: 800 }],
+      snapshots: [
+        { ...snapshot, unreadableReason: 'auth-required', unreadableAt: 800 },
+      ],
     })
     expect(m.snapshotUpdate).toHaveBeenCalledExactlyOnceWith({
       where: { id: 'lmtsnap_1', tenantId: 't1', observedAt: 5n },
@@ -579,10 +606,14 @@ describe('recordLimitSnapshots', () => {
 
   it('reports a window by when the provider produced it, whenever it was stored', () => {
     const [account] = buildUsageAccountLimits({
-      accounts: [], now: 5000,
+      accounts: [],
+      now: 5000,
       snapshots: [{ ...snapshot, observedAt: 5, receivedAt: 4999n }],
     })
-    expect(account?.windows[0]).toMatchObject({ observedAt: 5, receivedAt: 4999 })
+    expect(account?.windows[0]).toMatchObject({
+      observedAt: 5,
+      receivedAt: 4999,
+    })
     expect(usageWindowStatus(account!.windows[0]!, 5000).status).toBe('stale')
   })
 
@@ -599,13 +630,29 @@ describe('recordLimitSnapshots', () => {
     m.snapshotFind.mockResolvedValueOnce(null)
     await recordLimitSnapshots('org', { snapshots: [cleared] })
     expect(m.snapshotCreate).toHaveBeenCalledWith({
-      data: expect.objectContaining({ cleared: true, usedPercent: null, used: null, limit: null, resetsAt: null }),
+      data: expect.objectContaining({
+        cleared: true,
+        usedPercent: null,
+        used: null,
+        limit: null,
+        resetsAt: null,
+      }),
     })
-    m.snapshotFind.mockResolvedValueOnce({ id: 'lmtsnap_1', observedAt: 5n, cleared: true })
+    m.snapshotFind.mockResolvedValueOnce({
+      id: 'lmtsnap_1',
+      observedAt: 5n,
+      cleared: true,
+    })
     await recordLimitSnapshots('org', { snapshots: [snapshot] })
     expect(m.snapshotUpdate).not.toHaveBeenCalled()
     expect(m.clearBucketRouteSuspensions).not.toHaveBeenCalled()
-    expect(buildUsageAccountLimits({ accounts: [], snapshots: [snapshot, cleared], now: 6 })).toEqual([])
+    expect(
+      buildUsageAccountLimits({
+        accounts: [],
+        snapshots: [snapshot, cleared],
+        now: 6,
+      })
+    ).toEqual([])
   })
 
   it('uses an account/bucket/window key across machines and accepts open windows without percentages', async () => {
@@ -637,11 +684,16 @@ describe('recordLimitSnapshots', () => {
         windowKind: '90m',
         scopeModel: null,
       },
-      select: expect.objectContaining({ id: true, observedAt: true, cleared: true }),
+      select: expect.objectContaining({
+        id: true,
+        observedAt: true,
+        cleared: true,
+      }),
     })
     expect(m.snapshotUpdate).toHaveBeenCalledWith({
       where: {
-        id: 'lmtsnap_1', tenantId: 't1',
+        id: 'lmtsnap_1',
+        tenantId: 't1',
         OR: [{ observedAt: { lt: 5n } }, { observedAt: 5n, cleared: false }],
       },
       data: expect.objectContaining({
@@ -687,30 +739,58 @@ describe('recordLimitSnapshots', () => {
 })
 
 describe('buildFleetAccounts', () => {
-  const account = (accountRef: string, status: string) =>
-    ({
-      accountRef, status, label: accountRef, providerKey: 'google', kind: 'subscription', planLabel: 'Pro', displayName: 're…@example.com',
-      instances: [
-        { machineId: 'm1', harnessKey: 'agy', configLocation: '~/.gemini' },
-        { machineId: 'm2', harnessKey: 'agy', configLocation: '~/.gemini' },
-      ],
-    }) as never
+  const account = (accountRef: string, status: string) => ({
+    accountRef,
+    status,
+    label: accountRef,
+    providerKey: 'google',
+    kind: 'subscription',
+    planLabel: 'Pro',
+    displayName: 're…@example.com',
+    instances: [
+      { machineId: 'm1', harnessKey: 'agy', configLocation: '~/.gemini' },
+      { machineId: 'm2', harnessKey: 'agy', configLocation: '~/.gemini' },
+    ],
+  })
   const reading = (accountRef: string, observedAt: number) => ({
-    harnessKey: 'agy', accountRef, bucket: 'gemini', windowKind: 'weekly', windowMinutes: null,
-    scopeModel: null, usedPercent: 10, state: 'available', provenance: 'reported',
-    resetsAt: null, observedAt, observedOnMachineId: 'm1',
+    harnessKey: 'agy',
+    accountRef,
+    bucket: 'gemini',
+    windowKind: 'weekly',
+    windowMinutes: null,
+    scopeModel: null,
+    usedPercent: 10,
+    state: 'available',
+    provenance: 'reported',
+    resetsAt: null,
+    observedAt,
+    observedOnMachineId: 'm1',
   })
   const params = {
-    accounts: [account('live', 'active'), account('lapsed', 'disabled')],
-    snapshots: [reading('lapsed', 200_000), reading('orphan-old', 100_000), reading('orphan-new', 199_000)],
+    accounts: [
+      account('live', 'active'),
+      account('lapsed', 'disabled'),
+    ] as never,
+    snapshots: [
+      reading('lapsed', 200_000),
+      reading('orphan-old', 100_000),
+      reading('orphan-new', 199_000),
+    ],
     suspendedRoutes: [],
     now: 200_000,
   }
 
   it('leaves out disabled accounts and day-old readings with no account', () => {
     const accounts = buildFleetAccounts(params)
-    expect(accounts.map((row) => row.accountRef)).toEqual(['live', 'orphan-new'])
-    expect(accounts[0]).toMatchObject({ machines: ['m1', 'm2'], displayName: 're…@example.com', planLabel: 'Pro' })
+    expect(accounts.map((row) => row.accountRef)).toEqual([
+      'live',
+      'orphan-new',
+    ])
+    expect(accounts[0]).toMatchObject({
+      machines: ['m1', 'm2'],
+      displayName: 're…@example.com',
+      planLabel: 'Pro',
+    })
     expect(accounts[0]?.installs).toHaveLength(2)
   })
 
@@ -721,12 +801,18 @@ describe('buildFleetAccounts', () => {
     ]
     const [account] = buildFleetAccounts({ ...params, snapshots })
     expect(account?.windows).toHaveLength(1)
-    expect(account?.windows[0]).toMatchObject({ bucket: 'gemini', observedAt: 199_001 })
+    expect(account?.windows[0]).toMatchObject({
+      bucket: 'gemini',
+      observedAt: 199_001,
+    })
   })
 
   it('lists disabled accounts on request', () => {
     expect(
-      buildFleetAccounts({ ...params, includeDisabled: true }).map((row) => [row.accountRef, row.status])
+      buildFleetAccounts({ ...params, includeDisabled: true }).map((row) => [
+        row.accountRef,
+        row.status,
+      ])
     ).toContainEqual(['lapsed', 'disabled'])
   })
 
@@ -736,15 +822,27 @@ describe('buildFleetAccounts', () => {
       key: 'google-ai-pro',
       name: 'Google AI Pro',
       prices: [{ amount: '19.99', currency: 'USD', period: 'month' }],
-      buckets: [{ key: 'gemini_five_hour', windowMinutes: 300, notes: 'Rolling 5-hour window' }],
+      buckets: [
+        {
+          key: 'gemini_five_hour',
+          windowMinutes: 300,
+          notes: 'Rolling 5-hour window',
+        },
+      ],
     }
     const accounts = buildFleetAccounts({
       ...params,
-      accounts: [{ ...account('live', 'active'), planId: 'aipl_google_pro' } as never],
+      accounts: [
+        { ...account('live', 'active'), planId: 'aipl_google_pro' } as never,
+      ],
       plansById: new Map([['aipl_google_pro', googlePro]]),
     })
-    expect(accounts.find((row) => row.accountRef === 'live')?.plan).toEqual(googlePro)
-    expect(accounts.find((row) => row.accountRef === 'orphan-new')?.plan).toBeNull()
+    expect(accounts.find((row) => row.accountRef === 'live')?.plan).toEqual(
+      googlePro
+    )
+    expect(
+      accounts.find((row) => row.accountRef === 'orphan-new')?.plan
+    ).toBeNull()
   })
 
   it('derives machines strictly from installs with no window fallback and includes configLocation on every install', () => {
@@ -797,7 +895,11 @@ describe('buildFleetAccounts', () => {
       ...account('shared-ref', 'active'),
       label: 'claude-alt',
       instances: [
-        { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude-account2' },
+        {
+          machineId: 'm1',
+          harnessKey: 'claude',
+          configLocation: '~/.claude-account2',
+        },
       ],
     } as never
     const sameMachineDup = {
@@ -805,7 +907,11 @@ describe('buildFleetAccounts', () => {
       label: 'claude-main',
       instances: [
         { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude' },
-        { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude-account3' },
+        {
+          machineId: 'm1',
+          harnessKey: 'claude',
+          configLocation: '~/.claude-account3',
+        },
       ],
     } as never
 
@@ -820,12 +926,21 @@ describe('buildFleetAccounts', () => {
     expect(merged?.machines).toEqual(['m1'])
     expect(merged?.installs).toEqual([
       { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude' },
-      { machineId: 'm1', harnessKey: 'claude', configLocation: '~/.claude-account2' },
+      {
+        machineId: 'm1',
+        harnessKey: 'claude',
+        configLocation: '~/.claude-account2',
+      },
     ])
     expect(merged?.duplicateLabels).toEqual(['claude', 'claude-alt'])
 
-    const singleRow = accounts.find((row) => row.accountRef === 'single-row-dup')
-    expect(singleRow?.duplicateLabels).toEqual(['~/.claude', '~/.claude-account3'])
+    const singleRow = accounts.find(
+      (row) => row.accountRef === 'single-row-dup'
+    )
+    expect(singleRow?.duplicateLabels).toEqual([
+      '~/.claude',
+      '~/.claude-account3',
+    ])
   })
 })
 

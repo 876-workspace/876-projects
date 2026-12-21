@@ -225,12 +225,30 @@ describe('immutable status update change facts', () => {
     expect(changes.facts).toHaveLength(15)
     expect(changes.incomplete).toBe(true)
     const row = serializeStatusUpdate({
+      ordinal: 1n,
+      id: 'upd_2',
+      tenantId: 'ten_a',
+      subjectType: 'project',
+      subjectId: 'prj_a',
+      health: 'on-track',
+      body: '',
+      contentFormat: 'markdown',
+      contentJson: null,
+      contentSchemaVersion: null,
+      source: 'manual',
+      actor: null,
+      authorUserId: null,
+      authorExecutionId: null,
       progress: { ...scope(2), _changeFacts: changes, _changeCursor: cursor },
+      requestKey: null,
+      revision: 1,
       publishedAt: 221n,
+      publishedByUserId: null,
+      editedAt: 222n,
+      deletedAt: null,
       createdAt: 221n,
       updatedAt: 222n,
-      editedAt: 222n,
-    } as Parameters<typeof serializeStatusUpdate>[0])
+    })
     expect(row.progress).toEqual(scope(2))
     expect(row.changeFacts).toEqual(changes)
     expect(JSON.stringify(row)).not.toContain('_changeCursor')

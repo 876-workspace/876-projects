@@ -77,6 +77,7 @@ describe('reviews.repository', () => {
       verificationIds: [],
       briefContentHash: null,
       provenance: 'manual',
+      escaped: false,
       sourceRef: null,
       createdAt: 1000n,
     }
@@ -99,6 +100,9 @@ describe('reviews.repository', () => {
         criterionId: null,
         provenance: 'manual',
         escaped: false,
+        machineKey: null,
+        updatedByUserId: null,
+        updatedByExecutionId: null,
         linkedIssueId: null,
         dismissReason: null,
         createdAt: 1000n,
@@ -122,6 +126,9 @@ describe('reviews.repository', () => {
         criterionId: null,
         provenance: 'manual',
         escaped: false,
+        machineKey: null,
+        updatedByUserId: null,
+        updatedByExecutionId: null,
         linkedIssueId: null,
         dismissReason: null,
         createdAt: 1000n,
@@ -164,6 +171,7 @@ describe('reviews.repository', () => {
       verificationIds: [],
       briefContentHash: null,
       provenance: 'manual',
+      escaped: false,
       sourceRef: null,
       createdAt: 1000n,
     }
@@ -186,6 +194,9 @@ describe('reviews.repository', () => {
         criterionId: null,
         provenance: 'manual',
         escaped: false,
+        machineKey: null,
+        updatedByUserId: null,
+        updatedByExecutionId: null,
         linkedIssueId: null,
         dismissReason: null,
         createdAt: 1000n,
@@ -209,6 +220,9 @@ describe('reviews.repository', () => {
         criterionId: null,
         provenance: 'manual',
         escaped: false,
+        machineKey: null,
+        updatedByUserId: null,
+        updatedByExecutionId: null,
         linkedIssueId: null,
         dismissReason: null,
         createdAt: 1000n,
@@ -399,7 +413,12 @@ describe('reviews.repository', () => {
     const updated = await repository.updateFindingWithRemediation(
       'tenant_1',
       'rfind_1',
-      { status: 'addressed', updatedAt: 2000n },
+      {
+        status: 'addressed',
+        updatedAt: 2000n,
+        updatedByUserId: null,
+        updatedByExecutionId: null,
+      },
       remediation
     )
     expect(mocks.transaction).toHaveBeenCalledTimes(1)
@@ -408,7 +427,12 @@ describe('reviews.repository', () => {
     })
     expect(mocks.reviewFinding.update).toHaveBeenCalledWith({
       where: { id: 'rfind_1' },
-      data: { status: 'addressed', updatedAt: 2000n },
+      data: {
+        status: 'addressed',
+        updatedAt: 2000n,
+        updatedByUserId: null,
+        updatedByExecutionId: null,
+      },
       include: {
         remediations: {
           where: { tenantId: 'tenant_1' },

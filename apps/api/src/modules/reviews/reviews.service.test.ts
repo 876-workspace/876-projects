@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RunTask } from '@876/projects/contracts'
+import { executionReviewSubmitSchema } from '@876/projects/reviews'
 import type {
   ExecutionReviewRow,
   FindingRemediationRow,
@@ -426,7 +427,7 @@ describe('reviews.service', () => {
     const result = await service.submitExecutionReview(
       'org_1',
       { userId: 'usr_1', executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_123',
         verdict: 'changes_requested',
         summary: 'Issues found',
@@ -444,7 +445,7 @@ describe('reviews.service', () => {
             severity: 'suggestion',
           },
         ],
-      }
+      })
     )
 
     expect(result.error).toBeNull()
@@ -470,12 +471,12 @@ describe('reviews.service', () => {
     const result = await service.submitExecutionReview(
       'org_1',
       { userId: 'usr_1', executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_123',
         verdict: 'accepted',
         summary: 'All good',
         findings: [],
-      }
+      })
     )
 
     expect(result.error).toBeNull()
@@ -509,7 +510,7 @@ describe('reviews.service', () => {
     const first = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      payload
+      executionReviewSubmitSchema.parse(payload)
     )
     expect(first.error).toBeNull()
     expect(reviewsStore).toHaveLength(1)
@@ -518,7 +519,7 @@ describe('reviews.service', () => {
     const second = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      payload
+      executionReviewSubmitSchema.parse(payload)
     )
     expect(second.error).toBeNull()
     expect(second.data?.review.id).toBe(first.data?.review.id)
@@ -531,7 +532,7 @@ describe('reviews.service', () => {
     const blocked = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_123',
         verdict: 'accepted',
         findings: [
@@ -541,7 +542,7 @@ describe('reviews.service', () => {
             severity: 'major',
           },
         ],
-      }
+      })
     )
     expect(blocked.data).toBeNull()
     expect(blocked.error?.code).toBe('projects/review-open-blocking-findings')
@@ -550,7 +551,7 @@ describe('reviews.service', () => {
     const success = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_123',
         verdict: 'accepted',
         findings: [
@@ -560,7 +561,7 @@ describe('reviews.service', () => {
             severity: 'minor',
           },
         ],
-      }
+      })
     )
     expect(success.error).toBeNull()
     expect(success.data?.review.verdict).toBe('accepted')
@@ -572,10 +573,10 @@ describe('reviews.service', () => {
     const result = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_123' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_123',
         verdict: 'accepted',
-      }
+      })
     )
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/review-self-review')
@@ -587,15 +588,16 @@ describe('reviews.service', () => {
     mockExecution = {
       id: 'agex_other',
       tenantId: 'other_tenant',
+      briefId: null,
     }
 
     const result = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_other',
         verdict: 'accepted',
-      }
+      })
     )
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/execution-not-found')
@@ -612,7 +614,7 @@ describe('reviews.service', () => {
       service.submitExecutionReview(
         'org_1',
         { executionId: 'agex_reviewer' },
-        {
+        executionReviewSubmitSchema.parse({
           execution: 'agex_123',
           verdict: 'changes_requested',
           findings: [
@@ -627,7 +629,7 @@ describe('reviews.service', () => {
               severity: 'minor',
             },
           ],
-        }
+        })
       )
     ).rejects.toThrow('Unique constraint violation or foreign key error')
 
@@ -658,7 +660,7 @@ describe('reviews.service', () => {
     const result = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_123',
         verdict: 'changes_requested',
         findings: [
@@ -676,7 +678,7 @@ describe('reviews.service', () => {
             evidence: [fileWithoutRev],
           },
         ],
-      }
+      })
     )
 
     expect(result.error).toBeNull()
@@ -707,10 +709,10 @@ describe('reviews.service', () => {
     const result = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_123',
         verdict: 'accepted',
-      }
+      })
     )
     expect(result.error).toBeNull()
     expect(result.data?.review.reviewedRevision).toBeNull()
@@ -723,7 +725,7 @@ describe('reviews.service', () => {
     const result = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_123',
         verdict: 'changes_requested',
         findings: [
@@ -734,7 +736,7 @@ describe('reviews.service', () => {
             severity: 'critical',
           },
         ],
-      }
+      })
     )
 
     expect(result.data).toBeNull()
@@ -748,7 +750,7 @@ describe('reviews.service', () => {
     const result = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_123',
         verdict: 'changes_requested',
         findings: [
@@ -760,7 +762,7 @@ describe('reviews.service', () => {
             severity: 'minor',
           },
         ],
-      }
+      })
     )
     expect(result.error).toBeNull()
     expect(reviewsStore).toHaveLength(1)
@@ -770,7 +772,11 @@ describe('reviews.service', () => {
     const first = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      { execution: 'agex_123', verdict: 'accepted', sourceRef: 'race-1' }
+      executionReviewSubmitSchema.parse({
+        execution: 'agex_123',
+        verdict: 'accepted',
+        sourceRef: 'race-1',
+      })
     )
     expect(first.error).toBeNull()
     vi.mocked(repository.retrieveReviewBySourceRef)
@@ -785,7 +791,11 @@ describe('reviews.service', () => {
     const second = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      { execution: 'agex_123', verdict: 'accepted', sourceRef: 'race-1' }
+      executionReviewSubmitSchema.parse({
+        execution: 'agex_123',
+        verdict: 'accepted',
+        sourceRef: 'race-1',
+      })
     )
     expect(second.error).toBeNull()
     expect(second.data?.review.id).toBe(first.data?.review.id)
@@ -795,16 +805,16 @@ describe('reviews.service', () => {
   // 12. briefContentHash equals the sha256 of the Brief body; a Brief-less Execution stores null.
   it('12. briefContentHash equals the sha256 of the Brief body; Brief-less Execution stores null', async () => {
     const expectedHash = createHash('sha256')
-      .update(mockBrief.bodyMarkdown)
+      .update(mockBrief!.bodyMarkdown)
       .digest('hex')
 
     const withBrief = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_123',
         verdict: 'accepted',
-      }
+      })
     )
     expect(withBrief.error).toBeNull()
     expect(withBrief.data?.review.briefContentHash).toBe(expectedHash)
@@ -818,10 +828,10 @@ describe('reviews.service', () => {
     const noBrief = await service.submitExecutionReview(
       'org_1',
       { executionId: 'agex_reviewer' },
-      {
+      executionReviewSubmitSchema.parse({
         execution: 'agex_nobrief',
         verdict: 'accepted',
-      }
+      })
     )
     expect(noBrief.error).toBeNull()
     expect(noBrief.data?.review.briefContentHash).toBeNull()
@@ -842,7 +852,7 @@ describe('reviews.service', () => {
       const submitted = await service.submitExecutionReview(
         'org_1',
         { executionId: 'agex_reviewer' },
-        {
+        executionReviewSubmitSchema.parse({
           execution: 'agex_123',
           verdict: 'changes_requested',
           summary: 'Two findings to fix',
@@ -860,7 +870,7 @@ describe('reviews.service', () => {
               severity: 'minor',
             },
           ],
-        }
+        })
       )
       expect(submitted.error).toBeNull()
       return submitted.data!.findings
@@ -1622,7 +1632,7 @@ describe('reviews.service', () => {
       const submitted = await service.submitExecutionReview(
         'org_1',
         { executionId: 'agex_reviewer' },
-        {
+        executionReviewSubmitSchema.parse({
           execution: 'agex_123',
           verdict: 'changes_requested',
           summary: 'One finding',
@@ -1634,7 +1644,7 @@ describe('reviews.service', () => {
               severity: 'major',
             },
           ],
-        }
+        })
       )
       return submitted.data!.findings[0]
     }
@@ -1844,7 +1854,7 @@ describe('reviews.service', () => {
         ],
       })
       expect(repository.createReviewWithFindings).toHaveBeenCalledTimes(1)
-      const [, findings, remediations] = vi.mocked(
+      const [, findings, remediations = []] = vi.mocked(
         repository.createReviewWithFindings
       ).mock.calls[0]
       expect(findings.map((f) => f.status)).toEqual(['addressed', 'verified'])
@@ -1856,7 +1866,7 @@ describe('reviews.service', () => {
         [findings[1].id, 'verified', 'agex_123'],
       ])
       expect(result.data?.problems).toHaveLength(1)
-      expect(result.data?.findings[0].remediations).toHaveLength(1)
+      expect(result.data?.findings[0].remediations ?? []).toHaveLength(1)
     })
   })
 })

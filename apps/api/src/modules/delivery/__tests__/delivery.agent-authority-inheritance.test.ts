@@ -12,7 +12,9 @@ const {
 } = vi.hoisted(() => ({
   prisma: {
     project: { findFirst: vi.fn() },
-    projectMember: { findMany: vi.fn(async () => []) },
+    projectMember: {
+      findMany: vi.fn(async (): Promise<Array<{ role: string }>> => []),
+    },
     projectTeam: { findMany: vi.fn(async () => []) },
   },
   repository: {

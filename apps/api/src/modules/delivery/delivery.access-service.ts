@@ -88,7 +88,7 @@ export async function createAccessRequest(
       capability: input.capability,
       reason: input.reason,
     },
-    issueKey: issue.data.key ?? input.issueId,
+    issueKey: issue.data.identifier,
   })
   return { data: { id: request.id, status: request.status }, error: null }
 }

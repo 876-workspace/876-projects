@@ -621,13 +621,34 @@ describe('agent sessions', () => {
   it("lists only the session's own attempt from the Run's attempts", async () => {
     rows.push(row('root'))
     const attempts = [
-      { issueId: 'issue', executionId: 'worker', number: 1, outcome: 'failed' as const, briefRevision: null, briefId: null },
-      { issueId: 'issue', executionId: 'root', number: 2, outcome: 'completed' as const, briefRevision: null, briefId: null },
+      {
+        issueId: 'issue',
+        executionId: 'worker',
+        number: 1,
+        outcome: 'failed' as const,
+        briefRevision: null,
+        briefId: null,
+      },
+      {
+        issueId: 'issue',
+        executionId: 'root',
+        number: 2,
+        outcome: 'completed' as const,
+        briefRevision: null,
+        briefId: null,
+      },
     ]
     mocks.attempts.mockResolvedValueOnce(new Map([['run', attempts]]))
     const result = await service.list('org', { state: 'all' })
     expect(result.data?.sessions[0]?.attempts).toEqual([
-      { issueId: 'issue', executionId: 'root', number: 1, outcome: 'completed' as const, briefRevision: null, briefId: null },
+      {
+        issueId: 'issue',
+        executionId: 'root',
+        number: 1,
+        outcome: 'completed' as const,
+        briefRevision: null,
+        briefId: null,
+      },
     ])
     expect(mocks.attempts).toHaveBeenCalledWith('tenant', ['run'], tx)
   })
@@ -638,8 +659,22 @@ describe('agent sessions', () => {
       row('second', { parentExecutionId: 'root', briefId: 'brief-a' })
     )
     const attempts = [
-      { issueId: 'issue', number: 1, outcome: 'failed' as const, executionId: 'first', briefId: 'brief-a', briefRevision: null },
-      { issueId: 'issue', number: 2, outcome: 'completed' as const, executionId: 'second', briefId: 'brief-a', briefRevision: null },
+      {
+        issueId: 'issue',
+        number: 1,
+        outcome: 'failed' as const,
+        executionId: 'first',
+        briefId: 'brief-a',
+        briefRevision: null,
+      },
+      {
+        issueId: 'issue',
+        number: 2,
+        outcome: 'completed' as const,
+        executionId: 'second',
+        briefId: 'brief-a',
+        briefRevision: null,
+      },
     ]
     mocks.attempts.mockResolvedValueOnce(new Map([['run', attempts]]))
     const result = await service.list('org', { state: 'all' })
@@ -648,20 +683,65 @@ describe('agent sessions', () => {
     const second = children.find((child) => child.id === 'second')!
     expect(result.data?.sessions[0]?.attempts).toEqual([])
     expect(
-      service.executionAttempts({ ...first, runtime: { ...first.runtime!, attemptNumber: 3 } }, attempts)
+      service.executionAttempts(
+        { ...first, runtime: { ...first.runtime!, attemptNumber: 3 } },
+        attempts
+      )
     ).toEqual([
-      { issueId: 'issue', executionId: 'first', number: 1, outcome: null, briefRevision: null, briefId: 'brief-a' },
-      { issueId: 'issue', executionId: 'first', number: 2, outcome: null, briefRevision: null, briefId: 'brief-a' },
-      { issueId: 'issue', executionId: 'first', number: 3, outcome: 'failed' as const, briefRevision: null, briefId: 'brief-a' },
+      {
+        issueId: 'issue',
+        executionId: 'first',
+        number: 1,
+        outcome: null,
+        briefRevision: null,
+        briefId: 'brief-a',
+      },
+      {
+        issueId: 'issue',
+        executionId: 'first',
+        number: 2,
+        outcome: null,
+        briefRevision: null,
+        briefId: 'brief-a',
+      },
+      {
+        issueId: 'issue',
+        executionId: 'first',
+        number: 3,
+        outcome: 'failed' as const,
+        briefRevision: null,
+        briefId: 'brief-a',
+      },
     ])
     expect(
-      service.executionAttempts({ ...second, runtime: { ...second.runtime!, attemptNumber: 2 } }, attempts)
+      service.executionAttempts(
+        { ...second, runtime: { ...second.runtime!, attemptNumber: 2 } },
+        attempts
+      )
     ).toEqual([
-      { issueId: 'issue', executionId: 'second', number: 1, outcome: null, briefRevision: null, briefId: 'brief-a' },
-      { issueId: 'issue', executionId: 'second', number: 2, outcome: 'completed' as const, briefRevision: null, briefId: 'brief-a' },
+      {
+        issueId: 'issue',
+        executionId: 'second',
+        number: 1,
+        outcome: null,
+        briefRevision: null,
+        briefId: 'brief-a',
+      },
+      {
+        issueId: 'issue',
+        executionId: 'second',
+        number: 2,
+        outcome: 'completed' as const,
+        briefRevision: null,
+        briefId: 'brief-a',
+      },
     ])
-    expect(first.attempts?.map((attempt) => attempt.executionId)).toEqual(['first'])
-    expect(second.attempts?.map((attempt) => attempt.executionId)).toEqual(['second'])
+    expect(first.attempts?.map((attempt) => attempt.executionId)).toEqual([
+      'first',
+    ])
+    expect(second.attempts?.map((attempt) => attempt.executionId)).toEqual([
+      'second',
+    ])
   })
 
   it('marks a silent telemetry observer as telemetry lost while server activity stays live', async () => {
@@ -1365,7 +1445,12 @@ Without Projects access, return report for orchestrator to save, then:
     })
   })
   it('refuses an identity write from a different native conversation on the same open execution', async () => {
-    rows.push(row('root', { nativeRef: 'claude-code:primary', rawModelIdentifier: 'primary-model' }))
+    rows.push(
+      row('root', {
+        nativeRef: 'claude-code:primary',
+        rawModelIdentifier: 'primary-model',
+      })
+    )
     const rejected = await service.update('org', 'root', {
       identity: { model: 'other-model', source: 'observed' },
       identityNativeRef: 'claude-code:secondary',
@@ -1375,7 +1460,11 @@ Without Projects access, return report for orchestrator to save, then:
     expect(rows[0]?.rawModelIdentifier).toBe('primary-model')
 
     const allowed = await service.update('org', 'root', {
-      identity: { model: 'primary-model', reasoningEffort: 'high', source: 'observed' },
+      identity: {
+        model: 'primary-model',
+        reasoningEffort: 'high',
+        source: 'observed',
+      },
       identityNativeRef: 'claude-code:primary',
     })
     expect(allowed.error).toBeNull()
@@ -1434,18 +1523,30 @@ Without Projects access, return report for orchestrator to save, then:
   )
 
   it('leaves the planning Run open for a new orchestrator after a handoff', async () => {
-    rows.push(row('planner', { role: 'orchestrator', sessionStage: 'planning' }))
+    rows.push(
+      row('planner', { role: 'orchestrator', sessionStage: 'planning' })
+    )
     mocks.endSessionDescendants.mockResolvedValueOnce(['planner-child'])
     const handedOff = await service.end('org', 'planner', {
       outcome: 'handed_off',
       summary: 'Ready for the new orchestrator',
     })
-    expect(handedOff.data).toMatchObject({ outcome: 'handed_off', state: 'ended' })
+    expect(handedOff.data).toMatchObject({
+      outcome: 'handed_off',
+      state: 'ended',
+    })
     expect(tx.run.update).not.toHaveBeenCalled()
     expect(mocks.endClosedRunExecutions).not.toHaveBeenCalled()
-    expect(mocks.endSessionDescendants).toHaveBeenCalledWith(tx, 'tenant', timestamp, 'planner')
+    expect(mocks.endSessionDescendants).toHaveBeenCalledWith(
+      tx,
+      'tenant',
+      timestamp,
+      'planner'
+    )
     mocks.findOpenRunByIssue.mockResolvedValueOnce({
-      id: 'run', status: 'planning', startedAt: timestamp,
+      id: 'run',
+      status: 'planning',
+      startedAt: timestamp,
     })
     const resumed = await service.start('org', {
       title: 'Continue the existing plan',
@@ -1492,7 +1593,11 @@ Without Projects access, return report for orchestrator to save, then:
 
     expect(result.error?.code).toBe('agent-sessions/runtime-owned')
     expect(tx.machine.findMany).toHaveBeenCalledWith({
-      where: { tenantId: 'tenant', lastHeartbeatAt: { gt: timestamp - 900n } },
+      where: {
+        tenantId: 'tenant',
+        retiredAt: null,
+        lastHeartbeatAt: { gt: timestamp - 900n },
+      },
       select: { id: true, observedProcesses: true },
     })
     expect(tx.execution.update).not.toHaveBeenCalled()
@@ -3696,7 +3801,11 @@ describe('withHarnessFromNativeRef', () => {
         nativeRef: 'claude-code:conversation',
         identity: { role: 'orchestrator', source: 'reported' },
       }).identity
-    ).toEqual({ role: 'orchestrator', harness: 'claude-code', source: 'observed' })
+    ).toEqual({
+      role: 'orchestrator',
+      harness: 'claude-code',
+      source: 'observed',
+    })
   })
 
   it('keeps a harness the caller sent and leaves sessions without a ref alone', () => {

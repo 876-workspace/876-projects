@@ -83,7 +83,7 @@ function exec(over: Partial<QualityExecutionRow> = {}): QualityExecutionRow {
 function review(
   executionId: string,
   verdict: string,
-  findings: Array<Record<string, string>> = [],
+  findings: Array<Record<string, string | boolean>> = [],
   over: Record<string, unknown> = {}
 ) {
   seq += 1

@@ -63,6 +63,7 @@ const input = {
   commit: COMMIT,
   complete: true,
   application: { key: 'acme', name: 'Acme' },
+  roots: [],
   entities: [
     {
       key: 'late-fees',
@@ -70,7 +71,7 @@ const input = {
       kind: 'module' as const,
       profile: 'generic' as const,
       path: 'apps/api/src/modules/late-fees',
-      sourceKind: 'modules-catalog',
+      sourceKind: 'product-module' as const,
     },
   ],
 }

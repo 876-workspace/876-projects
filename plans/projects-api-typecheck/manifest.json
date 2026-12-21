@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797885585,
+  "project": "PROJ",
+  "planId": "wpg_01a29a54dc7e72aeaf302e316617211f",
+  "runId": "imprun_01a29a54e06477818c27ca3402fba7de",
+  "issueId": "iss_01a29a24d9a47122a5ed6db5460aaa57",
+  "issue": "PROJ-1130",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a29a54dc7e72aeaf302e316617211f",
+      "action": "created",
+      "base": {
+        "title": "Projects API typecheck on main",
+        "body": "## Summary\n\n`tsc --noEmit` in `apps/api` on main (`3cc9e6e`, after `pnpm generate`) reports 267 errors, measured on powerhouse 2026-12-21. At `74c1e25d5`-era main it was 5. Merges landed without a full API typecheck because hz-main cannot run it (the OS kills tsc). Largest files: `delivery/__tests__/delivery.publication-refresh.integration.test.ts` (29), `reviews/reviews.service.test.ts` (26), `delivery/__tests__/delivery.decision-service.test.ts` (20), `guidance/guidance.service.test.ts` (18), `reviews/reviews.controller.ts` (12), `reviews/reviews.service.ts` (10), `projects/project-verification.service.ts` (8); also `agent-sessions/agent-session.service.ts`, `agent-capture`, `behaviour/daily-review.service.ts`, `code/code.verification.ts`, `issues/issue-retention.worker.ts`, `providers/hosted-package.ts`, `providers/provider-ids.test.ts`, `http/__tests__/review-11-route-access.test.ts`.\n\n## Phases\n\n- Phase 1: zero API typecheck errors. Brief `briefs/01-zero-api-typecheck-errors.md`.\n"
+      }
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a29a24d9a47122a5ed6db5460aaa57",
+      "action": "unchanged"
+    },
+    "briefs/01-zero-api-typecheck-errors.md": {
+      "kind": "brief",
+      "id": "impbrf_01a29a54e4f6702595a9ef4ef1331209",
+      "action": "created",
+      "base": {
+        "title": "Zero API typecheck errors",
+        "objective": "`pnpm generate && tsc --noEmit` in `apps/api` exits 0, with behaviour unchanged.",
+        "body": "Phase 1 · Issue PROJ-1130 · Worktree `/root/wt/projects-api-tsc`, branch `fix/projects-api-typecheck`. Read `plans/projects-api-typecheck/plan.md`.\n\n## Goal\n`pnpm generate && tsc --noEmit` in `apps/api` exits 0, with behaviour unchanged.\n\n## How\n1. Run `pnpm generate` in `apps/api`, then `NODE_OPTIONS=--max-old-space-size=8192 pnpm exec tsc --noEmit`. This machine may kill full tsc. If it does, typecheck module by module with a temporary tsconfig that `extends` the real one and `include`s one module folder (delete the temporary files after). Work through every module named in the plan, then any others the full run shows.\n2. Fix each error at its cause. Production code: the type or call is wrong; fix it so runtime behaviour matches what the tests and callers expect. Tests: fixtures and mocks follow the current types; no `as any`, no `@ts-expect-error`, no `@ts-ignore`, no loosening of a production type to make a test pass.\n3. Where a test's types reveal a real production bug, fix the bug and list it in the report.\n4. Where an error cannot be fixed without a product decision, leave it, and list file, line, error and the choice needed.\n5. Run vitest on every test file you changed and on the test files next to every production file you changed.\n6. prettier and eslint on changed files.\n\nDon't commit, push, deploy, run migrations or write to any database.\n\n## Report\n`plans/projects-api-typecheck/reports/01-zero-api-typecheck-errors.md`: errors fixed by module, production bugs found, anything left with reasons, checks with observed results.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a29a54dd5f731589297f85ccf4eefa",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n| Phase | Brief | Worker | Status |\n| --- | --- | --- | --- |\n| Phase 1 | 01-zero-api-typecheck-errors | claude2 Sonnet high | launching |\n"
+      }
+    }
+  }
+}

@@ -88,7 +88,8 @@ export async function canSharePublicly(
   if (!row) return false
   const parsed = policy(row)
   if (!parsed.success || parsed.data.mode === 'off') return false
-  if (parsed.data.mode === 'allow') return true
+  // Narrow on the one mode that carries Teams; the remaining mode is `allow`.
+  if (parsed.data.mode !== 'approved-lead-teams') return true
   const leads = await prisma.projectTeam.findMany({
     where: { tenantId, projectId, role: 'lead' },
     select: {

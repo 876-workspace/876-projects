@@ -1,6 +1,7 @@
+import { guidanceApplicabilitySchema } from '@876/projects/guidance'
 import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { randomUUID } from 'node:crypto'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
 import { setProvidersForTest } from '../../../providers/index.js'
 import * as guidanceRepository from '../../guidance/guidance.repository.js'
@@ -23,6 +24,21 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
     let geminiRevisionId: string
     let anthropicRevisionId: string
+
+    // The Prisma column defaults, written out because the repository takes parsed input.
+    const modelGuideDefaults = {
+      ownerType: 'system',
+      ownerId: null,
+      organizationId: null,
+      locked: false,
+      sourceMode: 'projects',
+      sourceRepositoryId: null,
+      sourcePath: null,
+      sourceRevision: null,
+      sourceChecksum: null,
+      sourceSyncedAt: null,
+      protected: false,
+    } as const
 
     const operator: guidanceRepository.GuidanceActor = {
       actorId: 'app_test_console',
@@ -167,13 +183,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       // Create Gemini targeted guide (specific model match)
       const geminiArtifact = await guidanceRepository.create(
         {
+          ...modelGuideDefaults,
           scopeType: 'organization',
           scopeId: organizationId,
           kind: 'model-guide',
           slug: `models/gemini-worker-${suffix}`,
           name: 'Gemini Worker Instructions',
           description: 'Instructions targeted at Gemini',
-          sourceSyncedAt: null,
         },
         operator
       )
@@ -181,17 +197,12 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         geminiArtifact.id,
         {
           enforcement: 'mandatory',
-          bodyMarkdown: '# Gemini Worker Instructions\nUse Google search and tools carefully.',
+          bodyMarkdown:
+            '# Gemini Worker Instructions\nUse Google search and tools carefully.',
           changeSummary: 'v1',
-          applicability: {
-            workIntents: [],
-            roles: [],
-            executionPatterns: [],
-            harnesses: [],
+          applicability: guidanceApplicabilitySchema.parse({
             models: ['gemini-3.8-flash'],
-            modelFamilies: [],
-            modelDevelopers: [],
-          },
+          }),
           card: {
             summary: 'Instructions for Gemini models',
             rules: ['Rule G1', 'Rule G2'],
@@ -215,18 +226,19 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         operator,
         null
       )
-      if ('error' in rel1) throw new Error(`Gemini release error: ${rel1.error}`)
+      if ('error' in rel1)
+        throw new Error(`Gemini release error: ${rel1.error}`)
 
       // Create Anthropic targeted guide (developer match)
       const anthropicArtifact = await guidanceRepository.create(
         {
+          ...modelGuideDefaults,
           scopeType: 'organization',
           scopeId: organizationId,
           kind: 'model-guide',
           slug: `models/anthropic-worker-${suffix}`,
           name: 'Anthropic Worker Instructions',
           description: 'Instructions targeted at Anthropic models',
-          sourceSyncedAt: null,
         },
         operator
       )
@@ -234,17 +246,12 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         anthropicArtifact.id,
         {
           enforcement: 'mandatory',
-          bodyMarkdown: '# Anthropic Worker Instructions\nFormat XML tags correctly.',
+          bodyMarkdown:
+            '# Anthropic Worker Instructions\nFormat XML tags correctly.',
           changeSummary: 'v1',
-          applicability: {
-            workIntents: [],
-            roles: [],
-            executionPatterns: [],
-            harnesses: [],
-            models: [],
-            modelFamilies: [],
+          applicability: guidanceApplicabilitySchema.parse({
             modelDevelopers: ['anthropic'],
-          },
+          }),
           card: {
             summary: 'Instructions for Anthropic models',
             rules: ['Rule A1', 'Rule A2'],
@@ -268,7 +275,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         operator,
         null
       )
-      if ('error' in rel2) throw new Error(`Anthropic release error: ${rel2.error}`)
+      if ('error' in rel2)
+        throw new Error(`Anthropic release error: ${rel2.error}`)
     })
 
     afterAll(async () => {
@@ -293,13 +301,25 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(result.data).not.toBeNull()
 
       const guides = result.data!.modelGuidance ?? []
-      expect(guides.some((g) => g.slug === `models/gemini-worker-${suffix}`)).toBe(true)
-      expect(guides.some((g) => g.slug === `models/anthropic-worker-${suffix}`)).toBe(false)
+      expect(
+        guides.some((g) => g.slug === `models/gemini-worker-${suffix}`)
+      ).toBe(true)
+      expect(
+        guides.some((g) => g.slug === `models/anthropic-worker-${suffix}`)
+      ).toBe(false)
 
-      expect(result.data!.markdown).toContain('## Required instructions for your model (gemini-3.8-flash)')
-      expect(result.data!.markdown).toContain(`### models/gemini-worker-${suffix}@r1`)
-      expect(result.data!.markdown).toContain('# Gemini Worker Instructions\nUse Google search and tools carefully.')
-      expect(result.data!.markdown).not.toContain('# Anthropic Worker Instructions')
+      expect(result.data!.markdown).toContain(
+        '## Required instructions for your model (gemini-3.8-flash)'
+      )
+      expect(result.data!.markdown).toContain(
+        `### models/gemini-worker-${suffix}@r1`
+      )
+      expect(result.data!.markdown).toContain(
+        '# Gemini Worker Instructions\nUse Google search and tools carefully.'
+      )
+      expect(result.data!.markdown).not.toContain(
+        '# Anthropic Worker Instructions'
+      )
 
       // Verify Exposure was recorded in database
       const exposures = await prisma.guidanceExposure.findMany({
@@ -320,13 +340,25 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(result.data).not.toBeNull()
 
       const guides = result.data!.modelGuidance ?? []
-      expect(guides.some((g) => g.slug === `models/anthropic-worker-${suffix}`)).toBe(true)
-      expect(guides.some((g) => g.slug === `models/gemini-worker-${suffix}`)).toBe(false)
+      expect(
+        guides.some((g) => g.slug === `models/anthropic-worker-${suffix}`)
+      ).toBe(true)
+      expect(
+        guides.some((g) => g.slug === `models/gemini-worker-${suffix}`)
+      ).toBe(false)
 
-      expect(result.data!.markdown).toContain('## Required instructions for your model (claude-opus-5-5)')
-      expect(result.data!.markdown).toContain(`### models/anthropic-worker-${suffix}@r1`)
-      expect(result.data!.markdown).toContain('# Anthropic Worker Instructions\nFormat XML tags correctly.')
-      expect(result.data!.markdown).not.toContain('# Gemini Worker Instructions')
+      expect(result.data!.markdown).toContain(
+        '## Required instructions for your model (claude-opus-5-5)'
+      )
+      expect(result.data!.markdown).toContain(
+        `### models/anthropic-worker-${suffix}@r1`
+      )
+      expect(result.data!.markdown).toContain(
+        '# Anthropic Worker Instructions\nFormat XML tags correctly.'
+      )
+      expect(result.data!.markdown).not.toContain(
+        '# Gemini Worker Instructions'
+      )
 
       // Verify Exposure was recorded in database
       const exposures = await prisma.guidanceExposure.findMany({

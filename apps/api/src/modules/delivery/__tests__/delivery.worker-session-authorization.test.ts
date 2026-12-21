@@ -41,10 +41,7 @@ import {
   listRunAssignedIssueIds,
   retrieveExecution,
 } from '../delivery.execution-service.js'
-import {
-  phaseIsInProject,
-  retrieveBrief,
-} from '../delivery.plan-service.js'
+import { phaseIsInProject, retrieveBrief } from '../delivery.plan-service.js'
 import { authorizeWorkerRequest } from '../delivery.worker-authorization.js'
 import { retrieveExecutionReport } from '../delivery.report-service.js'
 import { listRunTasks } from '../../run-tasks/index.js'
@@ -79,15 +76,34 @@ beforeEach(() => {
 })
 
 describe('delegated hook session authority', () => {
-  it.each(['acquire', 'renew', 'release'])('allows lock %s only for the delegated execution with write authority', async (action) => {
-    const input = { organizationId: 'org', token: 'scoped', method: 'POST',
-      route: `/delivery/operation-locks/${action}`, params: {}, body: { holderExecutionId: 'worker' } }
-    expect(await authorizeWorkerRequest(input)).toBe(true)
-    expect(await authorizeWorkerRequest({ ...input, body: { holderExecutionId: 'parent' } })).toBe(false)
-    verify.mockResolvedValueOnce({ data: { ...grant, capabilities: ['execution.self.read'] }, error: null })
-    expect(await authorizeWorkerRequest(input)).toBe(false)
-    expect(await authorizeWorkerRequest({ ...input, method: 'GET' })).toBe(false)
-  })
+  it.each(['acquire', 'renew', 'release'])(
+    'allows lock %s only for the delegated execution with write authority',
+    async (action) => {
+      const input = {
+        organizationId: 'org',
+        token: 'scoped',
+        method: 'POST',
+        route: `/delivery/operation-locks/${action}`,
+        params: {},
+        body: { holderExecutionId: 'worker' },
+      }
+      expect(await authorizeWorkerRequest(input)).toBe(true)
+      expect(
+        await authorizeWorkerRequest({
+          ...input,
+          body: { holderExecutionId: 'parent' },
+        })
+      ).toBe(false)
+      verify.mockResolvedValueOnce({
+        data: { ...grant, capabilities: ['execution.self.read'] },
+        error: null,
+      })
+      expect(await authorizeWorkerRequest(input)).toBe(false)
+      expect(await authorizeWorkerRequest({ ...input, method: 'GET' })).toBe(
+        false
+      )
+    }
+  )
   it('allows only an orchestrator with delegation authority to read routing policy', async () => {
     const input = {
       organizationId: 'org',
@@ -855,10 +871,21 @@ describe('delegated hook session authority', () => {
       params: { executionId: 'worker' },
       body: { executionId: 'exec_recipe' },
     }
-    verify.mockResolvedValueOnce({ data: { ...grant, scopeRole: 'orchestrator' }, error: null })
+    verify.mockResolvedValueOnce({
+      data: { ...grant, scopeRole: 'orchestrator' },
+      error: null,
+    })
     expect(await authorizeWorkerRequest(input)).toBe(true)
-    verify.mockResolvedValueOnce({ data: { ...grant, scopeRole: 'orchestrator' }, error: null })
-    expect(await authorizeWorkerRequest({ ...input, params: { executionId: 'another_parent' } })).toBe(false)
+    verify.mockResolvedValueOnce({
+      data: { ...grant, scopeRole: 'orchestrator' },
+      error: null,
+    })
+    expect(
+      await authorizeWorkerRequest({
+        ...input,
+        params: { executionId: 'another_parent' },
+      })
+    ).toBe(false)
   })
 
   it('authorizes POST /delivery/delegations and GET /delivery/executions/:executionId/delegations for the parent execution', async () => {
@@ -874,6 +901,7 @@ describe('delegated hook session authority', () => {
       token: 'pjdt_test',
       method: 'POST',
       route: '/delivery/delegations',
+      params: {},
       body: { parentExecutionId: 'worker', task: 'Implement something' },
     })
     expect(postAllowed).toBe(true)
@@ -890,6 +918,7 @@ describe('delegated hook session authority', () => {
       token: 'pjdt_test',
       method: 'POST',
       route: '/delivery/delegations',
+      params: {},
       body: { parentExecutionId: 'other_worker', task: 'Implement something' },
     })
     expect(postRejectedOtherParent).toBe(false)
@@ -1175,7 +1204,9 @@ describe('delegated hook session authority', () => {
       },
     }
     expect(await authorizeWorkerRequest(writeInput)).toBe(true)
-    expect((writeInput.body as Record<string, unknown>).executionId).toBe('worker')
+    expect((writeInput.body as Record<string, unknown>).executionId).toBe(
+      'worker'
+    )
 
     // Outside scopePaths -> denied.
     expect(
@@ -1264,7 +1295,6 @@ describe('delegated hook session authority', () => {
         body: {},
       })
     ).toBe(true)
-
   })
 
   it('allows an implementation worker with the default worker capabilities to call docs.write (D09)', async () => {
@@ -1538,7 +1568,8 @@ describe('delegated hook session authority', () => {
         organizationId: 'org',
         token: 'pjdt_orch',
         method: 'POST',
-        route: '/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve',
+        route:
+          '/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve',
         params: {
           projectId: 'project',
           planId: 'plan_1',
@@ -1582,7 +1613,8 @@ describe('delegated hook session authority', () => {
         organizationId: 'org',
         token: 'pjdt_orch_delegate',
         method: 'POST',
-        route: '/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve',
+        route:
+          '/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve',
         params: {
           projectId: 'project',
           planId: 'plan_1',
@@ -1613,7 +1645,8 @@ describe('delegated hook session authority', () => {
         organizationId: 'org',
         token: 'pjdt_orch',
         method: 'POST',
-        route: '/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve',
+        route:
+          '/projects/:projectId/plans/:planId/phases/:phaseId/notes/:noteId/resolve',
         params: {
           projectId: 'other_project',
           planId: 'plan_1',
@@ -1676,31 +1709,40 @@ describe('R3-B1: unattached plain worker without a Brief or phase grant', () => 
     ['POST', '/delivery/briefs/:briefId/attempts'],
   ]
 
-  it.each(routes)('%s %s reaches an unattempted Brief of its own Run', async (method, route) => {
-    unattached()
-    plainBrief('run')
-    expect(await authorizeWorkerRequest(request(route, method))).toBe(true)
-    expect(hasBriefAttemptByOtherExecution).toHaveBeenCalledWith(
-      'org',
-      'brief',
-      'worker'
-    )
-  })
+  it.each(routes)(
+    '%s %s reaches an unattempted Brief of its own Run',
+    async (method, route) => {
+      unattached()
+      plainBrief('run')
+      expect(await authorizeWorkerRequest(request(route, method))).toBe(true)
+      expect(hasBriefAttemptByOtherExecution).toHaveBeenCalledWith(
+        'org',
+        'brief',
+        'worker'
+      )
+    }
+  )
 
-  it.each(routes)('%s %s never reaches a Brief another worker already attempted', async (method, route) => {
-    unattached()
-    plainBrief('run')
-    vi.mocked(hasBriefAttemptByOtherExecution).mockResolvedValue(true)
-    // An attempt of the grant's own Run by someone else used to open the Brief.
-    vi.mocked(hasBriefAttemptInRun).mockResolvedValue(true)
-    expect(await authorizeWorkerRequest(request(route, method))).toBe(false)
-  })
+  it.each(routes)(
+    '%s %s never reaches a Brief another worker already attempted',
+    async (method, route) => {
+      unattached()
+      plainBrief('run')
+      vi.mocked(hasBriefAttemptByOtherExecution).mockResolvedValue(true)
+      // An attempt of the grant's own Run by someone else used to open the Brief.
+      vi.mocked(hasBriefAttemptInRun).mockResolvedValue(true)
+      expect(await authorizeWorkerRequest(request(route, method))).toBe(false)
+    }
+  )
 
-  it.each(routes)('%s %s never reaches a Brief of another Run', async (method, route) => {
-    unattached()
-    plainBrief('other-run')
-    expect(await authorizeWorkerRequest(request(route, method))).toBe(false)
-    plainBrief(null)
-    expect(await authorizeWorkerRequest(request(route, method))).toBe(false)
-  })
+  it.each(routes)(
+    '%s %s never reaches a Brief of another Run',
+    async (method, route) => {
+      unattached()
+      plainBrief('other-run')
+      expect(await authorizeWorkerRequest(request(route, method))).toBe(false)
+      plainBrief(null)
+      expect(await authorizeWorkerRequest(request(route, method))).toBe(false)
+    }
+  )
 })

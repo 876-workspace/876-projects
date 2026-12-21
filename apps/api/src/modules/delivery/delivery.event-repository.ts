@@ -72,12 +72,19 @@ export function deliveryEventData(
   }
 }
 
+/** Prisma stores an absent `metadata` as NULL and rejects a literal `null` for a Json column. */
+export function deliveryEventCreateInput(
+  event: DeliveryEventInsert
+): Prisma.DeliveryEventUncheckedCreateInput {
+  return { ...event, metadata: event.metadata ?? undefined }
+}
+
 export async function createDeliveryEvent(
   params: DeliveryEventInsert,
   tx: Prisma.TransactionClient = prisma
 ): Promise<DeliveryEventRow> {
   const row = await tx.deliveryEvent.create({
-    data: { ...params, metadata: params.metadata ?? undefined },
+    data: deliveryEventCreateInput(params),
   })
   return row as DeliveryEventRow
 }

@@ -918,7 +918,9 @@ vi.mock('../delivery.plan-service.js', () => ({
   updateBrief: mocks.updateBrief,
   updateDecision: mocks.updateDecision,
 }))
-vi.mock('../delivery.finalization-repository.js', () => ({ readRunCompletionState: mocks.readRunCompletionState }))
+vi.mock('../delivery.finalization-repository.js', () => ({
+  readRunCompletionState: mocks.readRunCompletionState,
+}))
 vi.mock('../delivery.service.js', () => ({
   updateRun: mocks.updateRun,
   completeRun: mocks.completeRun,
@@ -945,7 +947,12 @@ function reconcileProjectPlans(
   input?: Parameters<typeof reconcileProjectPlansForCaller>[2],
   verifiedPersonId: string | null = 'usr_reviewer'
 ) {
-  return reconcileProjectPlansForCaller(organizationId, projectId, input, verifiedPersonId)
+  return reconcileProjectPlansForCaller(
+    organizationId,
+    projectId,
+    input,
+    verifiedPersonId
+  )
 }
 
 function resetStore() {
@@ -1288,11 +1295,21 @@ function seedProj243Fixture() {
 beforeEach(() => {
   vi.clearAllMocks()
   resetStore()
-  mocks.readRunCompletionState.mockImplementation(async (_tenantId: string, _projectId: string, id: string) => ({
-    run: { ...mocks.store.runs.get(id), id, strategy: 'single' },
-    checks: [], criteria: [], executions: [...mocks.store.executions.values()].filter((entry) => entry.runId === id),
-    steps: [], briefs: [], reports: [], taskAttempts: [], policy: { verificationPolicy: 'recommended' },
-  }))
+  mocks.readRunCompletionState.mockImplementation(
+    async (_tenantId: string, _projectId: string, id: string) => ({
+      run: { ...mocks.store.runs.get(id), id, strategy: 'single' },
+      checks: [],
+      criteria: [],
+      executions: [...mocks.store.executions.values()].filter(
+        (entry) => entry.runId === id
+      ),
+      steps: [],
+      briefs: [],
+      reports: [],
+      taskAttempts: [],
+      policy: { verificationPolicy: 'recommended' },
+    })
+  )
 
   mocks.resolveTenant.mockImplementation(async (orgId: string) =>
     orgId === ORG_ID ? { id: TENANT_ID, organizationId: ORG_ID } : null
@@ -2276,32 +2293,59 @@ describe('plan.reconcile', () => {
 
   it('does not predict a successful completion when a live acceptance criterion still blocks it', async () => {
     seedProj243Fixture()
-    mocks.readRunCompletionState.mockImplementationOnce(async (_tenantId, _projectId, id) => ({
-      run: { ...mocks.store.runs.get(id), id, strategy: 'single' },
-      checks: [], criteria: [{ id: 'criterion_open', status: 'pending' }],
-      executions: [],
-      steps: [], briefs: [], reports: [], taskAttempts: [], policy: { verificationPolicy: 'recommended' },
-    }))
-    const result = await reconcileProjectPlans(ORG_ID, PROJECT_ID, { dryRun: true })
+    mocks.readRunCompletionState.mockImplementationOnce(
+      async (_tenantId, _projectId, id) => ({
+        run: { ...mocks.store.runs.get(id), id, strategy: 'single' },
+        checks: [],
+        criteria: [{ id: 'criterion_open', status: 'pending' }],
+        executions: [],
+        steps: [],
+        briefs: [],
+        reports: [],
+        taskAttempts: [],
+        policy: { verificationPolicy: 'recommended' },
+      })
+    )
+    const result = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
     expect(result.error).toBeNull()
-    expect(result.data?.changes).not.toContainEqual(expect.objectContaining({ record: 'run:imprun_243', to: 'completed' }))
-    expect(result.data?.warnings).toContainEqual(expect.stringContaining('criteria: criterion_open'))
+    expect(result.data?.changes).not.toContainEqual(
+      expect.objectContaining({ record: 'run:imprun_243', to: 'completed' })
+    )
+    expect(result.data?.warnings).toContainEqual(
+      expect.stringContaining('criteria: criterion_open')
+    )
     expect(mocks.completeRun).not.toHaveBeenCalled()
   })
 
   it('previews unfinished semantic work without rewriting any task or Finalization', async () => {
     seedProj243Fixture()
     const attempt = { id: 'task_left_open', status: 'pending' }
-    mocks.readRunCompletionState.mockImplementationOnce(async (_tenantId, _projectId, id) => ({
-      run: { ...mocks.store.runs.get(id), id, strategy: 'single' },
-      checks: [], criteria: [], executions: [], steps: [], briefs: [], reports: [],
-      taskAttempts: [attempt], policy: { verificationPolicy: 'recommended' },
-    }))
-    const result = await reconcileProjectPlans(ORG_ID, PROJECT_ID, { dryRun: true })
+    mocks.readRunCompletionState.mockImplementationOnce(
+      async (_tenantId, _projectId, id) => ({
+        run: { ...mocks.store.runs.get(id), id, strategy: 'single' },
+        checks: [],
+        criteria: [],
+        executions: [],
+        steps: [],
+        briefs: [],
+        reports: [],
+        taskAttempts: [attempt],
+        policy: { verificationPolicy: 'recommended' },
+      })
+    )
+    const result = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
     expect(result.error).toBeNull()
-    expect(result.data?.changes).toContainEqual(expect.objectContaining({
-      record: 'run:imprun_243', to: 'completed', reason: expect.stringContaining('1 open task as unfinished'),
-    }))
+    expect(result.data?.changes).toContainEqual(
+      expect.objectContaining({
+        record: 'run:imprun_243',
+        to: 'completed',
+        reason: expect.stringContaining('1 open task as unfinished'),
+      })
+    )
     expect(mocks.completeRun).not.toHaveBeenCalled()
     expect(attempt.status).toBe('pending')
   })
@@ -3380,9 +3424,14 @@ describe('plan.reconcile', () => {
     })
 
     // Preview (dryRun: true): warns naming policy + decisions, predicts no decision acceptance.
-    const preview = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
-      dryRun: true,
-    }, null)
+    const preview = await reconcileProjectPlans(
+      ORG_ID,
+      PROJECT_ID,
+      {
+        dryRun: true,
+      },
+      null
+    )
     expect(preview.error).toBeNull()
     expect(
       mocks.prisma.projectDevelopmentPolicy.findFirst
@@ -3403,9 +3452,14 @@ describe('plan.reconcile', () => {
     mocks.prisma.projectDevelopmentPolicy.findFirst.mockClear()
 
     // Apply (dryRun: false): leaves every Decision proposed, emits the same warnings, checks policy once.
-    const applied = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
-      dryRun: false,
-    }, null)
+    const applied = await reconcileProjectPlans(
+      ORG_ID,
+      PROJECT_ID,
+      {
+        dryRun: false,
+      },
+      null
+    )
     expect(applied.error).toBeNull()
     expect(
       mocks.prisma.projectDevelopmentPolicy.findFirst
@@ -3527,7 +3581,6 @@ describe('plan.reconcile', () => {
     seedRun({
       id: 'imprun_partial_batch',
       issueId: 'iss_partial_batch',
-      verifiedPersonId: 'usr_reviewer',
       planId: 'wpg_partial_batch',
       status: 'implementing',
     })

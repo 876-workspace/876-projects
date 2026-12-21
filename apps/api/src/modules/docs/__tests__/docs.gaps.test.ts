@@ -312,8 +312,7 @@ describe('docs.gaps', () => {
       data: {
         id: tenantId,
         organizationId: `org_gaps_${suffix}`,
-        slug: `gaps-${suffix}`,
-        name: 'Gaps Test Tenant',
+        organizationSlug: `gaps-${suffix}`,
         createdAt: now,
         updatedAt: now,
       },
@@ -323,9 +322,9 @@ describe('docs.gaps', () => {
         id: projectId,
         tenantId,
         key: `GAPS${suffix.slice(-4).toUpperCase()}`,
+        slug: `gaps-${suffix}`,
         name: 'Gaps Test Project',
         status: 'active',
-        createdBy: 'usr_gaps_test',
         createdAt: now,
         updatedAt: now,
       },
@@ -348,11 +347,7 @@ describe('docs.gaps', () => {
         kind: 'path',
         locator,
         identityKey: `path:${entityId}:${locator}`,
-        evidenceSource: 'repository',
-        confidence: 'high',
-        verificationState: 'verified',
         createdAt: now,
-        updatedAt: now,
       },
     })
     await prisma.softwareBindingLink.create({

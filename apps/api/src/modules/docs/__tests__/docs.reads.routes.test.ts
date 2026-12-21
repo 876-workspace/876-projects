@@ -1,6 +1,5 @@
 import express from 'express'
-import { IncomingMessage, ServerResponse } from 'node:http'
-import { Socket } from 'node:net'
+import supertest from 'supertest'
 import { beforeEach, expect, it, vi } from 'vitest'
 import {
   docsCatalogSchema,
@@ -28,7 +27,13 @@ const mocks = vi.hoisted(() => ({
 }))
 vi.mock('../../../db/index.js', () => ({
   prisma: {
-    projectMember: { findFirst: mocks.projectMember },
+    projectMember: {
+      findMany: async () => {
+        const row: unknown = await mocks.projectMember()
+        return row ? [row] : []
+      },
+    },
+    projectTeam: { findMany: async () => [] },
     softwareStatement: { findMany: vi.fn(async () => []) },
   },
 }))
@@ -126,7 +131,7 @@ function page() {
   }
 }
 
-function get(
+async function get(
   path: string,
   headers: Record<string, string> = { authorization: 'Bearer person' }
 ) {
@@ -136,24 +141,13 @@ function get(
     createDocsRouter()
   )
   app.use(errorHandler)
-  return new Promise<{
-    status: number
-    body: { data: unknown; error: { code: string } | null }
-  }>((resolve, reject) => {
-    const req = new IncomingMessage(new Socket())
-    req.method = 'GET'
-    req.url = `/v1/organizations/org/projects/project/docs/${path}`
-    req.headers = headers
-    const res = new ServerResponse(req)
-    vi.spyOn(res, 'end').mockImplementation((chunk?: unknown) => {
-      resolve({
-        status: res.statusCode,
-        body: JSON.parse(String(chunk ?? '{}')),
-      })
-      return res
-    })
-    app(req, res, reject)
-  })
+  const response = await supertest(app)
+    .get(`/v1/organizations/org/projects/project/docs/${path}`)
+    .set(headers)
+  return {
+    status: response.status,
+    body: response.body as { data: unknown; error: { code: string } | null },
+  }
 }
 
 beforeEach(() => {
@@ -660,7 +654,7 @@ it('hides private-project docs from a signed-in non-member and allows a project 
   expect(nonMemberPending.body.error?.code).toBe('projects/project-not-found')
 
   // Member of the private project can read its docs.
-  mocks.projectMember.mockResolvedValue({ id: 'prjmem_1' })
+  mocks.projectMember.mockResolvedValue({ id: 'prjmem_1', role: 'member' })
   const memberPage = await get('pages/page')
   expect(memberPage.status).toBe(200)
   expect(memberPage.body.error).toBeNull()

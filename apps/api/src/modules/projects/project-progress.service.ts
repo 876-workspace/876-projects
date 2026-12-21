@@ -453,7 +453,7 @@ export async function getProjectProgressDrilldown(
         id: row.id,
         label: row.name,
         status: row.status,
-        issueId: row.run.issueId,
+        issueId: row.run?.issueId ?? null,
         runId: row.runId,
       })),
       ...criteria.map((row): ProgressDrilldownItem => ({

@@ -276,6 +276,7 @@ export type ExecutionRow = {
   continuationOfExecutionId?: string | null
   continuationNote?: string | null
   sourceRef: string | null
+  sessionTitle?: string | null
   identitySources?: unknown
   modelProviderKey: string | null
   gatewayProviderKey: string | null
@@ -948,7 +949,10 @@ export function serializeExecution(row: ExecutionRow): SerializedExecution {
       : row.briefRevision && typeof row.briefRevision === 'object'
         ? row.briefRevision.revision
         : null
-  const externalWork = readExternalExecutionEvidence(row.sourceRef, row.identitySources)
+  const externalWork = readExternalExecutionEvidence(
+    row.sourceRef,
+    row.identitySources
+  )
   try {
     return executionSchema.parse({
       ...row,

@@ -1,4 +1,9 @@
-export { issueTemplateDefinitionSchema, issueTemplateDefaultsSchema, ISSUE_TEMPLATE_FIELD_LABELS, missingIssueTemplateFields } from './types.js'
+export {
+  issueTemplateDefinitionSchema,
+  issueTemplateDefaultsSchema,
+  ISSUE_TEMPLATE_FIELD_LABELS,
+  missingIssueTemplateFields,
+} from './types.js'
 export * from './types/agent-sessions.js'
 export * from './types/issue-claims.js'
 export * from './delegations.js'
@@ -475,6 +480,7 @@ export {
   runFinalizeInputSchema,
   runFinalizeResultSchema,
 } from './types.js'
+export type { Attribution, CommitRecord, PathAttributionItem } from './types.js'
 export type {
   ClientError,
   BriefAttemptSummary,

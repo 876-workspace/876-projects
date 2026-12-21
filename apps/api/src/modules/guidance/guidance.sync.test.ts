@@ -28,6 +28,7 @@ const prismaMock = vi.hoisted(() => ({
   guidanceVersion: { findMany: vi.fn() },
   verification: { create: vi.fn() },
   $transaction: vi.fn(),
+  $queryRaw: vi.fn(),
 }))
 
 let publishedVersionCounter = 0
@@ -58,7 +59,8 @@ vi.mock('../../http/internal-auth.js', () => ({
   },
 }))
 vi.mock('../../http/scoped-auth.js', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../../http/scoped-auth.js')>()
+  const actual =
+    await importOriginal<typeof import('../../http/scoped-auth.js')>()
   return {
     ...actual,
     authorizeAnyProjectsScope: async (
@@ -187,7 +189,7 @@ describe('guidance sync API', () => {
     prismaMock.$transaction.mockImplementation(
       async (cb: (tx: typeof prismaMock) => Promise<unknown>) => cb(prismaMock)
     )
-    prismaMock.$queryRaw = vi.fn().mockResolvedValue([])
+    prismaMock.$queryRaw.mockResolvedValue([])
     prismaMock.guidanceArtifact.findUnique.mockResolvedValue(makeArtifactRow())
     prismaMock.guidanceArtifact.findUniqueOrThrow.mockResolvedValue(
       makeArtifactRow()
@@ -309,7 +311,9 @@ describe('guidance sync API', () => {
 
     expect(res.status).toBe(200)
     expect(res.body.data.repositoryId).toBe('repo_1')
-    expect(res.body.data.files.map((f: { targetPath: string }) => f.targetPath)).toEqual([
+    expect(
+      res.body.data.files.map((f: { targetPath: string }) => f.targetPath)
+    ).toEqual([
       '.agents/rules/code-style.md',
       '.agents/skills/deploy-skill/SKILL.md',
     ])
@@ -559,8 +563,8 @@ describe('guidance sync API', () => {
     prismaMock.repository.findFirst.mockResolvedValueOnce({
       id: 'repo_1',
       name: 'api',
-      fullName: '876/api',
       url: 'https://github.com/876/api',
+      githubConnection: { fullName: '876/api' },
     })
     prismaMock.guidanceRevision.findFirst.mockResolvedValueOnce({ revision: 4 })
     prismaMock.guidanceRevision.create.mockResolvedValueOnce(
@@ -603,8 +607,8 @@ describe('guidance sync API', () => {
     prismaMock.repository.findFirst.mockResolvedValueOnce({
       id: 'repo_1',
       name: 'api',
-      fullName: '876/api',
       url: 'https://github.com/876/api',
+      githubConnection: { fullName: '876/api' },
     })
     prismaMock.verification.create.mockResolvedValueOnce({ id: 'ver_1' })
 

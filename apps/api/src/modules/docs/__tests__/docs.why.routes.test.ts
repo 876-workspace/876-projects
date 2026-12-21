@@ -1,6 +1,5 @@
 import express from 'express'
-import { IncomingMessage, ServerResponse } from 'node:http'
-import { Socket } from 'node:net'
+import supertest from 'supertest'
 import { beforeEach, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({ why: vi.fn() }))
 vi.mock('../docs.why.js', () => ({ why: mocks.why }))
@@ -27,27 +26,14 @@ function app() {
   return instance
 }
 
-function read(
+async function read(
   query = '?entity=entity',
   authenticated = true
 ): Promise<{ status: number; body: unknown }> {
-  return new Promise((resolve, reject) => {
-    const req = new IncomingMessage(new Socket())
-    req.method = 'GET'
-    req.url = `${root}${query}`
-    req.headers = authenticated
-      ? { 'x-876-service-token': 'scoped-test-token' }
-      : {}
-    const res = new ServerResponse(req)
-    vi.spyOn(res, 'end').mockImplementation((chunk?: unknown) => {
-      resolve({
-        status: res.statusCode,
-        body: JSON.parse(String(chunk ?? '{}')),
-      })
-      return res
-    })
-    app()(req, res, reject)
-  })
+  const response = await supertest(app())
+    .get(`${root}${query}`)
+    .set(authenticated ? { 'x-876-service-token': 'scoped-test-token' } : {})
+  return { status: response.status, body: response.body as unknown }
 }
 
 beforeEach(() => {

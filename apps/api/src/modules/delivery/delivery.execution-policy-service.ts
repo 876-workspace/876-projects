@@ -354,8 +354,8 @@ export async function checkAcceptance(
   const attribution = await getAttribution(organizationId, { executionId })
   const work: ExecutionWork = {
     changedPaths:
-      attribution.error === null
-        ? attribution.data.paths.map((entry: { path: string }) => entry.path)
+      attribution.error === null && 'paths' in attribution.data
+        ? attribution.data.paths.map((entry) => entry.path)
         : [],
     dataLevel: (brief?.dataLevel as ExecutionWork['dataLevel']) ?? null,
     ...(await issueFacts(

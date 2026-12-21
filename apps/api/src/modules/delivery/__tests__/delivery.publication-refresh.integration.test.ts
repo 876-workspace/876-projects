@@ -2,6 +2,10 @@ import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { createProjectsOperatorClient } from '@876/projects/operator'
+import {
+  guidanceApplicabilitySchema,
+  guidanceResolveInputSchema,
+} from '@876/projects/guidance'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import request from 'supertest'
 import { createApp } from '../../../application.js'
@@ -16,6 +20,14 @@ import * as guidanceRepository from '../../guidance/guidance.repository.js'
 import * as guidanceService from '../../guidance/guidance.service.js'
 import { getBriefContext } from '../delivery.context-service.js'
 import { syncBootstrapAiCatalog } from '../../ai-catalog/ai-catalog.seed.js'
+import { isProjectsError } from '../../../http/errors.js'
+
+async function resolveOk(...args: Parameters<typeof guidanceService.resolve>) {
+  const result = await guidanceService.resolve(...args)
+  if (isProjectsError(result))
+    throw new Error(`resolve failed: ${result.code} ${result.message}`)
+  return result
+}
 
 describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
   'Phase 06: publication and refresh end to end integration',
@@ -241,13 +253,23 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     it('Step 1: Create model guide targeting developer: google; save draft → stable resolve and projects_context for Gemini execution have no guide', async () => {
       const artifact = await guidanceRepository.create(
         {
+          ownerType: 'system',
+          ownerId: null,
+          organizationId: null,
+          locked: false,
+          sourceMode: 'projects',
+          sourceRepositoryId: null,
+          sourcePath: null,
+          sourceRevision: null,
+          sourceChecksum: null,
+          sourceSyncedAt: null,
+          protected: false,
           scopeType: 'organization',
           scopeId: organizationId,
           kind: 'model-guide',
           slug: guideSlug,
           name: 'Google Developer Guidance',
           description: 'Instructions targeted at Google models',
-          sourceSyncedAt: null,
         },
         operator
       )
@@ -260,15 +282,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           bodyMarkdown:
             '# Google Instructions R1\nStrict adherence to Google model guidelines.',
           changeSummary: 'r1 initial draft',
-          applicability: {
-            workIntents: [],
-            roles: [],
-            executionPatterns: [],
-            harnesses: [],
-            models: [],
-            modelFamilies: [],
+          applicability: guidanceApplicabilitySchema.parse({
             modelDevelopers: ['google'],
-          },
+          }),
           card: {
             summary: 'Google models guide',
             rules: ['Rule G-R1'],
@@ -281,10 +297,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(draft1.revision!.revision).toBe(1)
 
       // Stable resolve: draft is not published, so neither stable nor canary resolve returns it
-      const stable1 = await guidanceService.resolve(organizationId, {
-        channel: 'stable',
-        model: 'gemini-3.8-flash',
-      })
+      const stable1 = await resolveOk(
+        organizationId,
+        guidanceResolveInputSchema.parse({
+          channel: 'stable',
+          model: 'gemini-3.8-flash',
+        })
+      )
       expect(stable1.required.some((g) => g.slug === guideSlug)).toBe(false)
       expect(stable1.recommended.some((g) => g.slug === guideSlug)).toBe(false)
       expect(stable1.optional.some((g) => g.slug === guideSlug)).toBe(false)
@@ -335,10 +354,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(vAfter).toBe(vBefore + 1)
 
       // Canary resolve / preview: returns r1 with modelMatch: developer
-      const canaryResolve = await guidanceService.resolve(organizationId, {
-        channel: 'canary',
-        model: 'gemini-3.8-flash',
-      })
+      const canaryResolve = await resolveOk(
+        organizationId,
+        guidanceResolveInputSchema.parse({
+          channel: 'canary',
+          model: 'gemini-3.8-flash',
+        })
+      )
       const canaryGuide = canaryResolve.required.find(
         (g) => g.slug === guideSlug
       )
@@ -348,22 +370,25 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(canaryGuide!.modelMatch).toBe('developer')
 
       // Canary resolve for non-matching Claude model: none
-      const claudeCanaryResolve = await guidanceService.resolve(
+      const claudeCanaryResolve = await resolveOk(
         organizationId,
-        {
+        guidanceResolveInputSchema.parse({
           channel: 'canary',
           model: 'claude-opus-5-5',
-        }
+        })
       )
       expect(
         claudeCanaryResolve.required.some((g) => g.slug === guideSlug)
       ).toBe(false)
 
       // Stable resolve: still none
-      const stable2 = await guidanceService.resolve(organizationId, {
-        channel: 'stable',
-        model: 'gemini-3.8-flash',
-      })
+      const stable2 = await resolveOk(
+        organizationId,
+        guidanceResolveInputSchema.parse({
+          channel: 'stable',
+          model: 'gemini-3.8-flash',
+        })
+      )
       expect(stable2.required.some((g) => g.slug === guideSlug)).toBe(false)
 
       // projects_context for Gemini execution (stable channel only): none
@@ -510,15 +535,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           bodyMarkdown:
             '# Google Instructions R2\nUpdated instructions for Google in R2.',
           changeSummary: 'r2 update',
-          applicability: {
-            workIntents: [],
-            roles: [],
-            executionPatterns: [],
-            harnesses: [],
-            models: [],
-            modelFamilies: [],
+          applicability: guidanceApplicabilitySchema.parse({
             modelDevelopers: ['google'],
-          },
+          }),
           card: {
             summary: 'Google models guide v2',
             rules: ['Rule G-R2'],
@@ -531,10 +550,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(draft2.revision!.revision).toBe(2)
 
       // Still r1 live in stable resolve
-      const stable4Before = await guidanceService.resolve(organizationId, {
-        channel: 'stable',
-        model: 'gemini-3.8-flash',
-      })
+      const stable4Before = await resolveOk(
+        organizationId,
+        guidanceResolveInputSchema.parse({
+          channel: 'stable',
+          model: 'gemini-3.8-flash',
+        })
+      )
       expect(
         stable4Before.required.find((g) => g.slug === guideSlug)!.revisionId
       ).toBe(r1Id)
@@ -597,10 +619,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(rollBackResult.error).toBeUndefined()
 
       // Next stable resolve returns r1
-      const stable5 = await guidanceService.resolve(organizationId, {
-        channel: 'stable',
-        model: 'gemini-3.8-flash',
-      })
+      const stable5 = await resolveOk(
+        organizationId,
+        guidanceResolveInputSchema.parse({
+          channel: 'stable',
+          model: 'gemini-3.8-flash',
+        })
+      )
       expect(
         stable5.required.find((g) => g.slug === guideSlug)!.revisionId
       ).toBe(r1Id)
@@ -624,10 +649,13 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(retireResult.error).toBeUndefined()
 
       // Next resolution: retired guide is excluded
-      const stableRetire = await guidanceService.resolve(organizationId, {
-        channel: 'stable',
-        model: 'gemini-3.8-flash',
-      })
+      const stableRetire = await resolveOk(
+        organizationId,
+        guidanceResolveInputSchema.parse({
+          channel: 'stable',
+          model: 'gemini-3.8-flash',
+        })
+      )
       expect(stableRetire.required.some((g) => g.slug === guideSlug)).toBe(
         false
       )
@@ -745,15 +773,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           enforcement: 'mandatory',
           bodyMarkdown: '# Malicious instructions',
           changeSummary: 'unauthorized draft',
-          applicability: {
-            workIntents: [],
-            roles: [],
-            executionPatterns: [],
-            harnesses: [],
-            models: [],
-            modelFamilies: [],
+          applicability: guidanceApplicabilitySchema.parse({
             modelDevelopers: ['google'],
-          },
+          }),
           card: { summary: 'bad', rules: [] },
         })
       expect(badDraft.status).toBe(403)
@@ -793,7 +815,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         {
           executionId: 'non_existent_exec',
           projectId,
-          workIntent: 'implement',
+          workIntent: 'implementation',
         }
       )
       expect(failedResult.status).toBe('failed')

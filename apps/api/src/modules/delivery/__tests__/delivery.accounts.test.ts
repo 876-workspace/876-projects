@@ -124,8 +124,12 @@ const store = vi.hoisted(() => ({
     providerKey: string
     key: string
     name: string
-    prices: unknown
-    buckets: unknown
+    prices: Array<{ amount: string; currency: string; period: string }>
+    buckets: Array<{
+      key: string
+      windowMinutes: number | null
+      notes: string | null
+    }>
     aliasKeys: string[]
   }>,
 }))
@@ -147,18 +151,28 @@ const instKey = (k: {
   configLocation: string
 }) => `${k.tenantId}\0${k.machineId}\0${k.harnessKey}\0${k.configLocation}`
 
-vi.mock('../delivery.locks-repository.js', () => ({ list: vi.fn(async () => []) }))
+vi.mock('../delivery.locks-repository.js', () => ({
+  list: vi.fn(async () => []),
+}))
 
 vi.mock('../../../db/index.js', () => {
   const database = {
-    $transaction: async <T>(use: (tx: unknown) => Promise<T>): Promise<T> => use(database),
+    $transaction: async <T>(run: (tx: unknown) => Promise<T>): Promise<T> =>
+      run(database),
     $executeRaw: vi.fn(async () => 0),
-    harnessInstallation: { findMany: vi.fn(async (): Promise<{id: string}[]> => []) },
+    harnessInstallation: {
+      findMany: vi.fn(async (): Promise<{ id: string }[]> => []),
+    },
     tenant: {
-      findUnique: vi.fn(async ({ where }: { where: { organizationId?: string } }) =>
-        where.organizationId === 'org_1'
-          ? { id: 'tnt_1', organizationId: 'org_1', accountRefSalt: store.salt }
-          : null
+      findUnique: vi.fn(
+        async ({ where }: { where: { organizationId?: string } }) =>
+          where.organizationId === 'org_1'
+            ? {
+                id: 'tnt_1',
+                organizationId: 'org_1',
+                accountRefSalt: store.salt,
+              }
+            : null
       ),
       updateMany: vi.fn(
         async ({
@@ -183,13 +197,19 @@ vi.mock('../../../db/index.js', () => {
     },
     machine: {
       findUnique: vi.fn(
-        async ({ where }: { where: { tenantId_id: { tenantId: string; id: string } } }) =>
+        async ({
+          where,
+        }: {
+          where: { tenantId_id: { tenantId: string; id: string } }
+        }) =>
           store.machines.get(
             `${where.tenantId_id.tenantId}\0${where.tenantId_id.id}`
           ) ?? null
       ),
       findMany: vi.fn(async ({ where }: { where: { tenantId: string } }) =>
-        [...store.machines.values()].filter((m) => m.tenantId === where.tenantId)
+        [...store.machines.values()].filter(
+          (m) => m.tenantId === where.tenantId
+        )
       ),
     },
     executionRuntimeBinding: {
@@ -216,7 +236,10 @@ vi.mock('../../../db/index.js', () => {
           if (where.visibility && a.visibility !== where.visibility)
             return false
           if (where.status && a.status !== where.status) return false
-          if (where.accountRef?.in && !where.accountRef.in.includes(a.accountRef))
+          if (
+            where.accountRef?.in &&
+            !where.accountRef.in.includes(a.accountRef)
+          )
             return false
           return true
         })
@@ -267,7 +290,13 @@ vi.mock('../../../db/index.js', () => {
     agentLimitSnapshot: {
       findFirst: vi.fn(async ({ where }) => {
         const row = store.snapshots.get(snapKey(where))
-        return row ? { id: row.id, observedAt: row.observedAt, cleared: row.cleared ?? false } : null
+        return row
+          ? {
+              id: row.id,
+              observedAt: row.observedAt,
+              cleared: row.cleared ?? false,
+            }
+          : null
       }),
       create: vi.fn(async ({ data }) => {
         const key = snapKey(data)
@@ -282,12 +311,15 @@ vi.mock('../../../db/index.js', () => {
       }),
       updateMany: vi.fn(async ({ where, data }) => {
         for (const [k, row] of store.snapshots.entries()) {
-          const matchesId = where.id ? row.id === where.id : k === snapKey(where)
+          const matchesId = where.id
+            ? row.id === where.id
+            : k === snapKey(where)
           const [older, sameTime] = where.OR ?? []
           const matchesTime = where.observedAt
             ? row.observedAt <= where.observedAt.lte
             : row.observedAt < older.observedAt.lt ||
-              (row.observedAt === sameTime.observedAt && (row.cleared ?? false) === sameTime.cleared)
+              (row.observedAt === sameTime.observedAt &&
+                (row.cleared ?? false) === sameTime.cleared)
           if (matchesId && matchesTime) {
             store.snapshots.set(k, { ...row, ...data })
             return { count: 1 }
@@ -296,7 +328,9 @@ vi.mock('../../../db/index.js', () => {
         return { count: 0 }
       }),
       findMany: vi.fn(async ({ where }) =>
-        [...store.snapshots.values()].filter((s) => s.tenantId === where.tenantId)
+        [...store.snapshots.values()].filter(
+          (s) => s.tenantId === where.tenantId
+        )
       ),
     },
     agentLimitReading: {
@@ -308,10 +342,11 @@ vi.mock('../../../db/index.js', () => {
       findMany: vi.fn(async () => []),
     },
     agentRouteHealth: {
-      findUnique: vi.fn(async ({ where }) =>
-        store.routeHealth.get(
-          `${where.tenantId_scopeKey.tenantId}\0${where.tenantId_scopeKey.scopeKey}`
-        ) ?? null
+      findUnique: vi.fn(
+        async ({ where }) =>
+          store.routeHealth.get(
+            `${where.tenantId_scopeKey.tenantId}\0${where.tenantId_scopeKey.scopeKey}`
+          ) ?? null
       ),
       upsert: vi.fn(async ({ where, create, update }) => {
         const key = `${where.tenantId_scopeKey.tenantId}\0${where.tenantId_scopeKey.scopeKey}`
@@ -392,8 +427,9 @@ vi.mock('../../../db/index.js', () => {
       }),
       findMany: vi.fn(async ({ where }) => {
         const ids: string[] = where?.id?.in ?? []
-        const allowedTenants: Array<string | null> | undefined =
-          where?.OR?.map((clause: { tenantId: string | null }) => clause.tenantId)
+        const allowedTenants: Array<string | null> | undefined = where?.OR?.map(
+          (clause: { tenantId: string | null }) => clause.tenantId
+        )
         return store.aiPlans.filter((row) => {
           if (!ids.includes(row.id)) return false
           if (allowedTenants && !allowedTenants.includes(row.tenantId))
@@ -508,8 +544,16 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
   })
 
   it('converges two machines sharing one subscription account into 1 Account, 1 window set, and 2 AccountInstances', async () => {
-    const enroll1 = await enrollMachine('org_1', makeEnrollment('mach_1', 'box-a'), null)
-    const enroll2 = await enrollMachine('org_1', makeEnrollment('mach_2', 'box-b'), null)
+    const enroll1 = await enrollMachine(
+      'org_1',
+      makeEnrollment('mach_1', 'box-a'),
+      null
+    )
+    const enroll2 = await enrollMachine(
+      'org_1',
+      makeEnrollment('mach_2', 'box-b'),
+      null
+    )
     expect(enroll1.error).toBeNull()
     expect(enroll2.error).toBeNull()
     expect(enroll1.data!.accountRefSalt).toBe(enroll2.data!.accountRefSalt)
@@ -638,10 +682,9 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
     const listed = await listAccounts('org_1')
     expect(listed.error).toBeNull()
     expect(listed.data!.accounts).toHaveLength(1)
-    expect(listed.data!.accounts[0]!.instances.map((i) => i.machineId)).toEqual([
-      'mach_1',
-      'mach_2',
-    ])
+    expect(listed.data!.accounts[0]!.instances.map((i) => i.machineId)).toEqual(
+      ['mach_1', 'mach_2']
+    )
 
     // Bucket-scoped suspension keyed by accountRef reflects on fleetStatus, then clears on available snapshot.
     await upsertRouteHealth(
@@ -734,7 +777,11 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
   })
 
   it('keeps per-machine OpenCode install accounts separate per machine', async () => {
-    const enroll1 = await enrollMachine('org_1', makeEnrollment('mach_1', 'box-a'), null)
+    const enroll1 = await enrollMachine(
+      'org_1',
+      makeEnrollment('mach_1', 'box-a'),
+      null
+    )
     const salt = enroll1.data!.accountRefSalt
     await enrollMachine('org_1', makeEnrollment('mach_2', 'box-b'), null)
 
@@ -789,17 +836,14 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
     const app = createTestApp()
     const hdr = { 'x-876-service-token': 'platform' }
 
-    const created = await request(app)
-      .post(`${base}/accounts`)
-      .set(hdr)
-      .send({
-        accountRef: 'ref_http_1',
-        providerKey: 'anthropic',
-        label: 'Work Claude',
-        kind: 'subscription',
-        visibility: 'organization',
-        renew: 'auto',
-      })
+    const created = await request(app).post(`${base}/accounts`).set(hdr).send({
+      accountRef: 'ref_http_1',
+      providerKey: 'anthropic',
+      label: 'Work Claude',
+      kind: 'subscription',
+      visibility: 'organization',
+      renew: 'auto',
+    })
     expect(created.status).toBe(200)
     expect(created.body.data).toMatchObject({
       accountRef: 'ref_http_1',
@@ -831,7 +875,11 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
     const patched = await request(app)
       .patch(`${base}/accounts/ref_http_1`)
       .set(hdr)
-      .send({ label: 'Work Claude Max', planLabel: 'Max 20x', notes: 'Primary' })
+      .send({
+        label: 'Work Claude Max',
+        planLabel: 'Max 20x',
+        notes: 'Primary',
+      })
     expect(patched.status).toBe(200)
     expect(patched.body.data).toMatchObject({
       label: 'Work Claude Max',
@@ -975,7 +1023,15 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
         key: 'claude-pro',
         name: 'Claude Pro',
         prices: claudePro.prices.map(
-          ({ amount, currency, period }: { amount: string; currency: string; period: string }) => ({
+          ({
+            amount,
+            currency,
+            period,
+          }: {
+            amount: string
+            currency: string
+            period: string
+          }) => ({
             amount,
             currency,
             period,

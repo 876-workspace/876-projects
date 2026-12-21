@@ -1,3 +1,4 @@
+import { isProjectsError } from '../../http/errors.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   guidanceArtifactInputSchema,
@@ -62,6 +63,13 @@ vi.mock('./guidance.sources.js', () => ({
 }))
 
 const service = await import('./guidance.service.js')
+
+async function resolveOk(...args: Parameters<typeof service.resolve>) {
+  const result = await service.resolve(...args)
+  if (isProjectsError(result))
+    throw new Error(`resolve failed: ${result.code} ${result.message}`)
+  return result
+}
 
 const row = (id: string, fields: Record<string, unknown> = {}) => ({
   id,
@@ -172,7 +180,7 @@ describe('tenant-aware guidance reads', () => {
       projectId: 'prj_1',
       teamIds: ['t_lead', 't_issue', 't_x'],
     })
-    await service.resolve(
+    await resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({ repoContract: 'current' })
     )
@@ -190,7 +198,7 @@ describe('tenant-aware guidance reads', () => {
     }
     repository.published.mockResolvedValue([])
     agentPreferences.mockResolvedValue([entry])
-    const result = await service.resolve(
+    const result = await resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
     )
@@ -212,7 +220,7 @@ describe('documentation compliance', () => {
     },
   })
   const resolveAt = (boundary: 'startup' | 'completion') =>
-    service.resolve(
+    resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({
         projectId: 'prj_1',
@@ -564,7 +572,7 @@ describe('tenant-aware guidance creation', () => {
       teamIds: ['team_lead'],
     })
 
-    await service.resolve(
+    await resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({
         projectId: 'PROJ',
@@ -760,7 +768,7 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
     )
 
     const resolveSlugs = async (projectId: string, repositoryRef?: string) => {
-      const res = await service.resolve(
+      const res = await resolveOk(
         'org_a',
         guidanceResolveInputSchema.parse({
           projectId,
@@ -781,7 +789,7 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
       await resolveSlugs('prj_4', 'https://github.com/Acme/App.git')
     ).toEqual(['rules/repo-specific'])
 
-    const detail = await service.resolve(
+    const detail = await resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
     )
@@ -952,7 +960,7 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
     })
     repository.entriesForRevisionIds.mockResolvedValueOnce([ruleOldRev1])
 
-    const runningRes = await service.resolve(
+    const runningRes = await resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({
         executionId: 'agex_running',
@@ -962,10 +970,10 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
     expect(runningRes.recommended.map((g) => g.slug)).toEqual([
       'rules/old-rule',
     ])
-    expect(runningRes.recommended[0]?.source.revision).toBe(1)
+    expect(runningRes.recommended[0]?.source).toMatchObject({ revision: 1 })
 
     // Meanwhile a fresh resolve without an existing Brief snapshot sees the new assignment
-    const freshRes = await service.resolve(
+    const freshRes = await resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
     )
@@ -985,7 +993,7 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
       { key: 'guidance.ruleSizeWarning', value: 5 },
     ])
 
-    const warned = await service.resolve(
+    const warned = await resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
     )
@@ -1000,7 +1008,7 @@ describe('Phase 14a shared rule applicability, promote, snapshot pinning, and D1
     resolveForProject.mockResolvedValueOnce([
       { key: 'guidance.ruleSizeWarning', value: 10 },
     ])
-    const ok = await service.resolve(
+    const ok = await resolveOk(
       'org_a',
       guidanceResolveInputSchema.parse({ projectId: 'prj_1' })
     )
