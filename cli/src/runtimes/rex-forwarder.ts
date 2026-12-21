@@ -39,6 +39,15 @@ import { supportedRex } from './rex-config.js'
 
 const executionLabel = /^(?:agex_|offline-)[a-zA-Z0-9_-]+(?:#\d+)?$/
 const baseExecutionId = (label: string) => label.replace(/#\d+$/, '')
+/**
+ * The block ref from a block's `REX_BLOCK` value, which Rex shells may export
+ * with or without the `block:` prefix; null when it is not a block id.
+ */
+export function rexBlockRef(value: string): string | null {
+  const trimmed = value.trim().toLowerCase()
+  const id = trimmed.startsWith('block:') ? trimmed.slice(6) : trimmed
+  return /^[a-f0-9-]+$/.test(id) && /[a-f0-9]/.test(id) ? `block:${id}` : null
+}
 /** A label without a suffix is attempt 1. */
 const executionAttempt = (label: string): number => {
   const match = /#(\d+)$/.exec(label)
@@ -263,14 +272,11 @@ export class RexForwarder {
     await rename(tmp, file)
   }
 
-  register(blockRef: string, executionId: string) {
+  register(rawBlockRef: string, executionId: string) {
     return this.queue(async () => {
       await this.load()
-      if (
-        !executionLabel.test(executionId) ||
-        !/^block:[a-f0-9-]+$/.test(blockRef)
-      )
-        return
+      const blockRef = rexBlockRef(rawBlockRef)
+      if (!executionLabel.test(executionId) || !blockRef) return
       this.registrations.set(blockRef, baseExecutionId(executionId))
       await this.save()
       if (this.facts?.healthy)
@@ -831,10 +837,13 @@ export class RexForwarder {
   ) {
     const ref = block.block_id
     const label = block.label ?? ''
-    const id = executionLabel.test(label)
-      ? baseExecutionId(label)
-      : this.registrations.get(ref)
-    if (!id || block.creator_name !== 'com.superlogical.terminal') return
+    // A recipe block is known by its label and must be a Rex terminal block. A
+    // block a hook registered (an orchestrator started by hand in any shell
+    // block) is known by that registration, whatever created the block.
+    const registered = this.registrations.get(ref)
+    const id = executionLabel.test(label) ? baseExecutionId(label) : registered
+    if (!id) return
+    if (!registered && block.creator_name !== 'com.superlogical.terminal') return
     let entry = this.tracked.get(ref)
     if (entry?.terminal) return
     if (!entry && this.waitsForLaunchMetadata(id)) return
@@ -868,7 +877,9 @@ export class RexForwarder {
   async reconcile(heartbeat = true, instance?: string) {
     await this.load()
     for (const [ref, id] of (await this.options.registrations?.()) ?? []) {
-      if (executionLabel.test(id)) this.registrations.set(ref, baseExecutionId(id))
+      const blockRef = rexBlockRef(ref)
+      if (blockRef && executionLabel.test(id))
+        this.registrations.set(blockRef, baseExecutionId(id))
     }
     const blocks = await this.options.client.list()
     const present = new Set(blocks.map((block) => block.block_id))
