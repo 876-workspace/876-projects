@@ -13,6 +13,8 @@ import {
 import type { DaemonClient } from '@876/projects/agent-daemon'
 import {
   formatNativeRef,
+  harnessFromEnv,
+  nativeRefFromEnv,
   PARENT_SESSION_ENV,
   parseParentSession,
   processStartTime,
@@ -947,6 +949,24 @@ async function runAttached(
   return 0
 }
 
+/**
+ * Identity of a calling session: the harness from the caller's ref, else from
+ * the environment the command runs in, so it never shows an unknown harness.
+ */
+export function callingIdentity(
+  callerNativeRef: string | undefined,
+  env: Record<string, string | undefined>
+): { role: 'orchestrator'; source: 'observed' | 'reported'; harness?: string } {
+  const harness = callerNativeRef
+    ? callerNativeRef.slice(0, callerNativeRef.indexOf(':'))
+    : harnessFromEnv(env)
+  return {
+    role: 'orchestrator',
+    source: harness ? 'observed' : 'reported',
+    ...(harness ? { harness } : {}),
+  }
+}
+
 export async function createParentOrchestratorExecution(
   api: DelegationApi,
   args: Pick<RunArgs, 'brief' | 'issue' | 'cwd' | 'name'>,
@@ -1010,13 +1030,7 @@ export async function createParentOrchestratorExecution(
       ...(!projectId && projectKey ? { projectKey } : {}),
       ...(issueKey ? { issueKey } : {}),
       ...(callerNativeRef ? { nativeRef: callerNativeRef } : {}),
-      identity: {
-        role: 'orchestrator',
-        source: callerNativeRef ? 'observed' : 'reported',
-        ...(callerNativeRef
-          ? { harness: callerNativeRef.slice(0, callerNativeRef.indexOf(':')) }
-          : {}),
-      },
+      identity: callingIdentity(callerNativeRef, process.env),
     },
     projectsRequestDeadline()
   ).catch(() => null)
@@ -1355,10 +1369,12 @@ export async function startCallingSession(
   input: { brief?: string; issue?: string; cwd: string; title: string }
 ): Promise<{ executionId: string | null } | { outage: string }> {
   const caller = parseParentSession(process.env[PARENT_SESSION_ENV]?.trim())
+  // A conversation whose hook could not export its ref (remote-control,
+  // desktop) still names itself through the harness's own variables.
   const callerNativeRef =
     caller && 'nativeRef' in caller
       ? formatNativeRef(caller.nativeRef)
-      : undefined
+      : nativeRefFromEnv(process.env)
   return createParentOrchestratorExecution(
     api,
     {

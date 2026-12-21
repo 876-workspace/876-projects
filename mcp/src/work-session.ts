@@ -1,6 +1,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { homedir } from 'node:os'
 import {
+  harnessFromEnv,
   findHarnessPid,
   readPidEntry,
   type PidEntry,
@@ -10,7 +11,6 @@ import { nativeSessionIdFromEnv } from '@876/projects/agent-session-state'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   defaultProcessIO,
-  harnessFromEnv,
   harnessKey,
 } from './client-identity.js'
 import type { Config } from './config.js'

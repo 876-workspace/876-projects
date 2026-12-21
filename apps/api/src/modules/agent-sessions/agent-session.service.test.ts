@@ -3677,3 +3677,26 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
     }
   })
 })
+
+describe('withHarnessFromNativeRef', () => {
+  it('records the harness a session names through its ref', () => {
+    expect(
+      service.withHarnessFromNativeRef({
+        title: 'Orchestrate',
+        nativeRef: 'claude-code:conversation',
+        identity: { role: 'orchestrator', source: 'reported' },
+      }).identity
+    ).toEqual({ role: 'orchestrator', harness: 'claude-code', source: 'observed' })
+  })
+
+  it('keeps a harness the caller sent and leaves sessions without a ref alone', () => {
+    const named = {
+      title: 'Work',
+      nativeRef: 'codex:thread',
+      identity: { harness: 'opencode', source: 'observed' as const },
+    }
+    expect(service.withHarnessFromNativeRef(named)).toBe(named)
+    const bare = { title: 'Work' }
+    expect(service.withHarnessFromNativeRef(bare)).toBe(bare)
+  })
+})
