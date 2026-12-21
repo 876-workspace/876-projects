@@ -2109,7 +2109,7 @@ if (process.env.TEST_QUOTA === '1') {
       expect(launchedTaps[3]).toMatchObject({ level: 'tool-metadata' })
     })
 
-    it('passes PROJECTS_API_URL, PROJECTS_ORGANIZATION_ID, token, non-interactive SSH env, and inline Brief text for custom-HOME agy profile missing 876 MCP tools', async () => {
+    it('passes PROJECTS_API_URL, PROJECTS_ORGANIZATION_ID, token and non-interactive SSH env, and registers 876 MCP for a custom-HOME agy profile that lacked it', async () => {
       const agyHome = join(home, 'agy3-home')
       await mkdir(agyHome, { recursive: true })
       const agyBin = join(work, 'bin', 'agy')
@@ -2149,7 +2149,7 @@ if (process.env.TEST_QUOTA === '1') {
         ok: true,
         route: 'agy3·gemini-4-argon·high',
         warnings: expect.arrayContaining([
-          expect.stringContaining('no 876 MCP server is registered'),
+          expect.stringContaining('Registered the 876 MCP server for agy'),
         ]),
       })
       await nextEvent(client, 'exec_initial')
@@ -2167,8 +2167,10 @@ if (process.env.TEST_QUOTA === '1') {
       expect(launched.env.GIT_TERMINAL_PROMPT).toBe('0')
       expect(launched.env.GIT_SSH_COMMAND).toContain('BatchMode=yes')
 
+      // With the server now registered the worker reads its Brief through
+      // projects_context, so the prompt no longer inlines it.
       const prompt = launched.args.at(-1)!
-      expect(prompt).toContain(
+      expect(prompt).not.toContain(
         'Detailed brief instructions for offline/no-MCP workers.'
       )
     }, 20_000)

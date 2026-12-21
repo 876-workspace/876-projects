@@ -525,11 +525,13 @@ export async function commandAccounts(
           }
         }
 
+        const mcp = await ensureMappedInstallMcp(env, harness, configDir)
         if (json) {
           out.log(
             JSON.stringify({
               account,
               instance: instanceEntry,
+              ...(mcp ? { mcp } : {}),
               ...(resolved.accountRef
                 ? {
                     accountRef: resolved.accountRef,
@@ -542,6 +544,7 @@ export async function commandAccounts(
           out.log(
             `Mapped instance "${instanceId}" (${harness}) -> account "${accountKey}".`
           )
+          if (mcp?.note) out.log(mcp.note)
         }
         return 0
       }
@@ -917,5 +920,37 @@ export async function commandAccounts(
   } catch (error) {
     out.log(error instanceof Error ? error.message : String(error))
     return 1
+  }
+}
+
+/** The variable that points each harness at its own config directory. */
+const CONFIG_DIR_ENV: Record<string, string> = {
+  claude: 'CLAUDE_CONFIG_DIR',
+  codex: 'CODEX_HOME',
+}
+
+/**
+ * Makes a newly mapped install start its workers with the 876 tools: the 876
+ * MCP server is registered in the install's own config directory.
+ */
+export async function ensureMappedInstallMcp(
+  env: HostEnvironment,
+  harness: string,
+  configDir: string | null
+): Promise<{ status: string; note: string | null } | null> {
+  const variable = CONFIG_DIR_ENV[harness]
+  if (!configDir || !variable) return null
+  const { ensureInstallMcpTools } = await import('./preflight.js')
+  const result = await ensureInstallMcpTools(
+    { harness, env: { [variable]: configDir } },
+    configDir,
+    env
+  ).catch(() => null)
+  if (!result) return null
+  return {
+    status: result.registeredAt ? 'registered-now' : result.status,
+    note: result.registeredAt
+      ? `Registered the 876 MCP server in ${result.registeredAt}.`
+      : result.warning,
   }
 }
