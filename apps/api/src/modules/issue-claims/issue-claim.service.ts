@@ -1,4 +1,5 @@
 import { getError, type ErrorOptions, type ProjectsErrorCode } from '../../http/errors.js'
+import { claimRefusalsEnabled } from './issue-claim.enforcement.js'
 import { normalizeRepository } from '@876/projects/repository-identity'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
@@ -173,7 +174,8 @@ export async function claimIssue(
     orderBy: { startedAt: 'asc' },
   })
   const foreign = heldOnIssue.find((claim) => claim.runId !== request.runId)
-  if (foreign && !request.join) {
+  const enforce = claimRefusalsEnabled()
+  if (enforce && foreign && !request.join) {
     const holder = describeHolder(foreign, request.timestamp)
     throw new ClaimRefusedError('ISSUE_CLAIMED', {
       param: 'issueKey',
@@ -182,7 +184,7 @@ export async function claimIssue(
     })
   }
 
-  if (scopePaths.length && request.repository) {
+  if (enforce && scopePaths.length && request.repository) {
     const sameBranch = await tx.issueClaim.findMany({
       where: {
         tenantId: request.tenantId,

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const issues = vi.hoisted(() => ({
   moveForClaim: vi.fn(),
@@ -163,6 +163,75 @@ beforeEach(() => {
 })
 
 describe('claimIssue', () => {
+  const originalEnforcement = process.env.ISSUE_CLAIMS_ENFORCEMENT
+  afterEach(() => {
+    if (originalEnforcement === undefined)
+      delete process.env.ISSUE_CLAIMS_ENFORCEMENT
+    else process.env.ISSUE_CLAIMS_ENFORCEMENT = originalEnforcement
+  })
+
+  it.each([
+    ['unset', undefined],
+    ['on', 'on'],
+  ])('still refuses a second Run when enforcement is %s', async (_t, value) => {
+    if (value === undefined) delete process.env.ISSUE_CLAIMS_ENFORCEMENT
+    else process.env.ISSUE_CLAIMS_ENFORCEMENT = value
+    const store = createStore()
+    store.addExecution('ex_a')
+    store.addExecution('ex_b')
+    await claimIssue(store.tx, base())
+    const refusal = await claimIssue(
+      store.tx,
+      base({ runId: 'run_b', executionId: 'ex_b' })
+    ).catch((error) => error)
+    expect(refusal).toBeInstanceOf(ClaimRefusedError)
+    expect(store.claims).toHaveLength(1)
+  })
+
+  it('records a second Run claim without refusing when enforcement is off', async () => {
+    process.env.ISSUE_CLAIMS_ENFORCEMENT = 'off'
+    const store = createStore()
+    store.addExecution('ex_a')
+    store.addExecution('ex_b')
+    await claimIssue(store.tx, base())
+    const second = await claimIssue(
+      store.tx,
+      base({ runId: 'run_b', executionId: 'ex_b' })
+    )
+    expect(second.created).toBe(true)
+    expect(store.claims).toHaveLength(2)
+    expect(store.claims[1]).toMatchObject({
+      executionId: 'ex_b',
+      joined: true,
+      previousStatus: null,
+    })
+    expect(issues.moveForClaim).toHaveBeenCalledTimes(1)
+  })
+
+  it('records an overlapping scope claim without refusing when enforcement is off', async () => {
+    process.env.ISSUE_CLAIMS_ENFORCEMENT = 'off'
+    const store = createStore()
+    store.addExecution('ex_a')
+    store.addExecution('ex_b')
+    const scoped = (patch: Partial<ClaimRequest>) =>
+      base({
+        repository: 'github.com/acme/repo',
+        branch: 'feature/x',
+        ...patch,
+      })
+    await claimIssue(store.tx, scoped({ scopePaths: ['apps/api/src/**'] }))
+    await claimIssue(
+      store.tx,
+      scoped({
+        issueId: 'i_2',
+        runId: 'run_b',
+        executionId: 'ex_b',
+        scopePaths: ['apps/api/src/modules/**'],
+      })
+    )
+    expect(store.claims).toHaveLength(2)
+  })
+
   it('claims the Issue, moves it to the started state and records the previous one', async () => {
     const store = createStore()
     store.addExecution('ex_a')
