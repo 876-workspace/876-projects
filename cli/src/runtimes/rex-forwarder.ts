@@ -35,7 +35,7 @@ import {
   type RexExit,
   type RexVersion,
 } from './rex-client.js'
-import { supportedRex } from './rex-config.js'
+import { supportedRex, unsupportedRexMessage } from './rex-config.js'
 
 const executionLabel = /^(?:agex_|offline-)[a-zA-Z0-9_-]+(?:#\d+)?$/
 const baseExecutionId = (label: string) => label.replace(/#\d+$/, '')
@@ -1032,13 +1032,7 @@ export class RexForwarder {
         if (!supportedRex(version) || !supportedRex(server)) {
           const unsupported = supportedRex(version) ? server : version
           this.health(unsupported, false)
-          this.warn(
-            'Unsupported Rex version/API: ' +
-              unsupported.rex_version +
-              ' / ' +
-              unsupported.api_revision +
-              '; requires 1.0.x / 31'
-          )
+          this.warn(unsupportedRexMessage(unsupported))
           return
         }
         await this.queue(() => this.reconcile(false, server.instance_id))
