@@ -183,7 +183,9 @@ describe('eight76 fleet status', () => {
       '--local'
     )
     expect(await code).toBe(0)
-    expect(logs).toEqual(['worker-2: workers 2 of 4, 5120 MB available'])
+    expect(logs).toEqual([
+      'worker-2: workers 2 of 4, 5120 MB available (local daemon sample, time unknown)',
+    ])
   })
 
   it('includes Rex workers in local fleet status headroom', async () => {
@@ -195,7 +197,9 @@ describe('eight76 fleet status', () => {
       '--local'
     )
     expect(await code).toBe(0)
-    expect(logs).toEqual(['worker-2: workers 3 of 4, 4096 MB available'])
+    expect(logs).toEqual([
+      'worker-2: workers 3 of 4, 4096 MB available (local daemon sample, time unknown)',
+    ])
   })
 
   it('says so when the machine has no worker limit', async () => {
@@ -207,7 +211,9 @@ describe('eight76 fleet status', () => {
       '--local'
     )
     expect(await code).toBe(0)
-    expect(logs[0]).toBe('worker-2: workers 0 (no limit set), 900 MB available')
+    expect(logs[0]).toBe(
+      'worker-2: workers 0 (no limit set), 900 MB available (local daemon sample, time unknown)'
+    )
   })
 
   it('exits 1 when the daemon is not running', async () => {

@@ -156,10 +156,19 @@ describe('status lines', () => {
 describe('formatHeadroom', () => {
   it('shows workers against the limit and the memory left', () => {
     expect(
-      formatHeadroom({ workers: 1, maxWorkers: 3, availableMb: 4096 })
-    ).toBe('workers 1 of 3, 4096 MB available')
+      formatHeadroom({
+        workers: 1,
+        maxWorkers: 3,
+        availableMb: 4096,
+        memorySampledAt: 0,
+      })
+    ).toBe(
+      'workers 1 of 3, 4096 MB available (local daemon sample at 1970-01-01T00:00:00.000Z)'
+    )
     expect(
       formatHeadroom({ workers: 0, maxWorkers: null, availableMb: 512 })
-    ).toBe('workers 0 (no limit set), 512 MB available')
+    ).toBe(
+      'workers 0 (no limit set), 512 MB available (local daemon sample, time unknown)'
+    )
   })
 })

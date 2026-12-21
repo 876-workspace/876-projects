@@ -435,7 +435,9 @@ export async function claimExecutionRequest(
       }
       const decision = decideClaim({
         waiting,
-        occupancy: { holding: holding.length },
+        occupancy: {
+          holding: Math.max(holding.length, input.capacity.workers ?? live.size),
+        },
         capacity: input.capacity,
       })
 
@@ -1905,9 +1907,8 @@ export async function executionBoard(
       }
       const snapshot = machine.snapshot as {
         availableMemoryBytes?: number
-      } | null
-      const facts = machine.facts as {
-        cpuCount?: number
+        sampledAt?: number
+        workerHeadroom?: { workers: number; maxWorkers: number | null }
       } | null
       const freeMemoryMb =
         machineOnline && typeof snapshot?.availableMemoryBytes === 'number'
@@ -1916,15 +1917,27 @@ export async function executionBoard(
       const holding = machineRequests.filter((request) =>
         (HOLDING_STATES as readonly string[]).includes(request.state)
       ).length
+      const reportedHeadroom = machineOnline ? snapshot?.workerHeadroom : null
+      // Reservations can arrive between daemon samples. The larger count is a
+      // lower bound on occupied slots without double-counting overlapping workers.
+      const workerHeadroom = reportedHeadroom
+        ? {
+            ...reportedHeadroom,
+            workers: Math.max(reportedHeadroom.workers, holding),
+          }
+        : null
       const slotsFree =
-        typeof facts?.cpuCount === 'number'
-          ? Math.max(0, Math.max(1, Math.floor(facts.cpuCount / 2)) - holding)
+        workerHeadroom?.maxWorkers != null
+          ? Math.max(0, workerHeadroom.maxWorkers - workerHeadroom.workers)
           : null
       return {
         machineId: machine.id,
         label: machine.label,
         online: machineOnline,
         freeMemoryMb,
+        memorySampledAt:
+          freeMemoryMb !== null ? (snapshot?.sampledAt ?? null) : null,
+        workerHeadroom,
         slotsFree,
         acceptingWork:
           machineOnline &&
