@@ -21,7 +21,7 @@ import { registrationStatus } from '../registration.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { spawnHarnessProcess } from './processes.js'
-import { checkSecretLookingEnv, readAccountsConfig } from './accounts.js'
+import { checkSecretLookingEnv, readAccountsForLaunch } from './accounts.js'
 import {
   LaunchTargetError,
   mapResolvedLaunch,
@@ -1823,7 +1823,7 @@ export async function checkLocalInstallBeforeLaunch(options: {
       const selected = mapResolvedLaunch(
         resolveLaunchTarget({
           target: { ...named, model: named.model ?? 'default' },
-          accounts: await readAccountsConfig(env.homeDir),
+          accounts: await readAccountsForLaunch(env, named.account),
         })
       )
       route = selected.route
