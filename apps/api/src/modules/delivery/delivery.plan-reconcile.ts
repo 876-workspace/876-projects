@@ -15,7 +15,11 @@ import {
   SYSTEM_ACTOR,
 } from '../projects/project-activity.js'
 import * as tenants from '../tenants/index.js'
-import { isOpenCompletionBriefStatus, resolveResultCompletionBlockers } from './delivery.completion.js'
+import {
+  isHeldBrief,
+  isOpenCompletionBriefStatus,
+  resolveResultCompletionBlockers,
+} from './delivery.completion.js'
 import { readRunCompletionState } from './delivery.finalization-repository.js'
 import { assertDecisionApprovalAllowed } from './delivery.decision-approval.js'
 import {
@@ -152,8 +156,9 @@ function formatCompletionBlockers(
   return ` (${parts.join('; ')})`
 }
 
-function isTerminalStepStatus(status: string | undefined): boolean {
-  return status === 'completed' || status === 'canceled'
+/** A Step no cascade moves: finished, or held until a person lifts it. */
+function isSettledStepStatus(status: string | undefined): boolean {
+  return status === 'completed' || status === 'canceled' || status === 'held'
 }
 
 function isTerminalPhaseStatus(status: string | undefined): boolean {
@@ -981,10 +986,11 @@ export async function reconcileProjectPlans(
           decisionScopes.push({ phaseId: { in: linkedPhaseIds } })
         }
 
-        const proposedDecisions = await prisma.decision.findMany({
+        const scopedDecisions = await prisma.decision.findMany({
           where: { tenantId, status: 'proposed', OR: decisionScopes },
           select: {
             id: true,
+            planId: true,
             runId: true,
             stepId: true,
             number: true,
@@ -994,6 +1000,16 @@ export async function reconcileProjectPlans(
             bodyMarkdown: true,
           },
         })
+        // A superseded Plan's proposals are not open: its successor holds the
+        // current choice, and reconcile never accepts them.
+        const proposedDecisions = scopedDecisions.filter(
+          (d) =>
+            !(
+              d.planId &&
+              simPlanStatus.has(d.planId) &&
+              effectivePlanStatus(simPlanStatus.get(d.planId)) === 'superseded'
+            )
+        )
         const decisionById = new Map(proposedDecisions.map((d) => [d.id, d]))
         const openDecisions = proposedDecisions.filter((d) => isOpenDecision(d))
         const agreedDecisions = proposedDecisions.filter(
@@ -1224,7 +1240,7 @@ export async function reconcileProjectPlans(
         const stepIdForBrief = effectiveBriefStepId.get(brief.id) ?? null
         const stepNeedsCascade =
           stepIdForBrief !== null &&
-          !isTerminalStepStatus(preStepStatus.get(stepIdForBrief))
+          !isSettledStepStatus(preStepStatus.get(stepIdForBrief))
         const phaseNeedsCascade =
           brief.phaseId !== null &&
           !isTerminalPhaseStatus(prePhaseStatus.get(brief.phaseId))
@@ -1285,8 +1301,7 @@ export async function reconcileProjectPlans(
       if (dryRun) {
         if (currentRunStatus !== 'canceled' && currentRunStatus !== 'failed') {
           for (const step of runSteps) {
-            if (step.status === 'completed' || step.status === 'canceled')
-              continue
+            if (isSettledStepStatus(step.status)) continue
             const stepBriefs = runBriefs
               .filter((b) => effectiveBriefStepId.get(b.id) === step.id)
               .map((b) => ({ status: simBriefStatus.get(b.id) ?? b.status }))
@@ -1403,8 +1418,11 @@ export async function reconcileProjectPlans(
               exec.id !== runningRoot?.id
           )
 
-          const blockingBriefs = runBriefs.filter((brief) =>
-            isOpenCompletionBriefStatus(simBriefStatus.get(brief.id) ?? brief.status)
+          const blockingBriefs = runBriefs.filter(
+            (brief) =>
+              isOpenCompletionBriefStatus(
+                simBriefStatus.get(brief.id) ?? brief.status
+              ) && !isHeldBrief(brief, runSteps)
           )
           let completionPreview: { ready: boolean; message: string | null; unfinished: number } | null = null
           if (dryRun && blockingBriefs.length === 0 && blockingExecutions.length === 0) {

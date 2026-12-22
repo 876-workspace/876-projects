@@ -83,7 +83,7 @@ export async function lifecycleDiagnostics(
           AND v.status NOT IN ('passed', 'waived')
           AND v.evidence_provenance IS DISTINCT FROM 'external') AS open_checks,
         EXISTS (SELECT 1 FROM projects_run_steps s WHERE s.tenant_id = r.tenant_id AND s.run_id = r.id
-          AND s.status NOT IN ('completed', 'canceled', 'skipped', 'failed', 'blocked')) AS open_steps
+          AND s.status NOT IN ('completed', 'canceled', 'skipped', 'failed', 'blocked', 'held')) AS open_steps
       FROM projects_runs r JOIN projects_issues i ON i.id = r.issue_id AND i.tenant_id = r.tenant_id
       LEFT JOIN projects_workflow_states w ON w.id = i.workflow_state_id AND w.tenant_id = i.tenant_id
       WHERE r.tenant_id = ${tenantId}

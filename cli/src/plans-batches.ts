@@ -126,6 +126,7 @@ export function mergePlanImportResults(
   const items = new Map<string, PlanImportResult['items'][number]>()
   const problems = new Map<string, PlanImportResult['problems'][number]>()
   const documents = { created: 0, updated: 0, unchanged: 0 }
+  const changed: NonNullable<PlanImportResult['documents']['changed']> = []
   const skipped = new Map(notUploaded.map((file) => [file.path, file]))
   const missing: NonNullable<PlanImportResult['missingSections']> = []
   const seenMissing = new Set<string>()
@@ -147,6 +148,7 @@ export function mergePlanImportResults(
     documents.created += result.documents.created
     documents.updated += result.documents.updated
     documents.unchanged += result.documents.unchanged
+    changed.push(...(result.documents.changed ?? []))
     for (const file of result.documents.notUploaded)
       skipped.set(file.path, file)
     for (const entry of result.missingSections ?? []) {
@@ -163,13 +165,16 @@ export function mergePlanImportResults(
     issueId: results.find((r) => r.issueId)?.issueId ?? last?.issueId ?? null,
     ...(results.some((r) => r.goalId !== undefined)
       ? {
-          goalId:
-            results.find((r) => r.goalId)?.goalId ?? last?.goalId ?? null,
+          goalId: results.find((r) => r.goalId)?.goalId ?? last?.goalId ?? null,
         }
       : {}),
     items: [...items.values()],
     problems: [...problems.values()],
-    documents: { ...documents, notUploaded: [...skipped.values()] },
+    documents: {
+      ...documents,
+      notUploaded: [...skipped.values()],
+      ...(changed.length > 0 ? { changed } : {}),
+    },
     skippedTools: Math.max(0, ...results.map((r) => r.skippedTools)),
     ...(missing.length > 0 ? { missingSections: missing } : {}),
   }

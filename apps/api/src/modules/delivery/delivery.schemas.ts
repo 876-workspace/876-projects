@@ -63,6 +63,7 @@ export const STEP_STATUSES = [
   'ready',
   'running',
   'blocked',
+  'held',
   'completed',
   'canceled',
 ] as const

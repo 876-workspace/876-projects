@@ -17,8 +17,10 @@ export {
   listProjectPlanAssociations,
   listProjectPlanLabels,
   listProjectPlanSummaries,
+  listSupersededPlanIds,
   planImportRevisionAt,
   resolvePlanById,
+  setPlanSourceRef,
 } from './plans.reads.js'
 export type {
   SerializedPlanPage,

@@ -13,6 +13,9 @@ const { prisma, repository, service, eventWrite, aiCatalog } = vi.hoisted(
       run: {
         findFirst: vi.fn(),
       },
+      runStep: {
+        findFirst: vi.fn(),
+      },
     },
     repository: {
       retrieveExecution: vi.fn(),
@@ -1122,6 +1125,35 @@ describe('launching onto a Brief blocked by open Decisions (joinBriefAttempt & c
     }, { recordedByUserId: 'user_a', canReadIssue: vi.fn(async () => false) })
     expect(result.error?.code).toBe('projects/issue-not-found')
     expect(repository.createExecution).not.toHaveBeenCalled()
+  })
+
+  it('refuses to launch a held Brief, even with allowOpenDecisions', async () => {
+    prisma.decision.findMany.mockResolvedValue([])
+    prisma.runStep.findFirst.mockResolvedValue({ id: 'impstp_held' })
+
+    const refused = await executionService.createExecution(
+      'org_1',
+      'imprun_1',
+      {
+        role: 'implementer',
+        briefId: 'impbrf_blocked',
+        allowOpenDecisions: true,
+      }
+    )
+
+    expect(refused.error?.code).toBe('projects/brief-held')
+    expect(refused.error?.message).toContain('on hold')
+    expect(repository.createExecution).not.toHaveBeenCalled()
+
+    // A report that records work already done is not a launch.
+    const recorded = await executionService.createExecution(
+      'org_1',
+      'imprun_1',
+      { role: 'implementer', briefId: 'impbrf_blocked' },
+      { recordsPastWork: true }
+    )
+    expect(recorded.error).toBeNull()
+    prisma.runStep.findFirst.mockReset()
   })
 
   it('enforces open Decision blockers on createExecution with briefId (refused without flag, allowed with flag or after accept)', async () => {

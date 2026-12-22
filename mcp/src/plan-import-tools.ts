@@ -41,19 +41,24 @@ export const planImportSchema = z.strictObject({
     .describe(
       "Issue the Plan's Run belongs to; created from plan.md when omitted."
     ),
-  goal: z
-    .string()
-    .optional()
-    .describe(
-      // TODO(guidance): Parameter description for plan.import goal input (id, key or name).
-      'Goal id, key or name.'
-    ),
+  goal: z.string().optional().describe(
+    // TODO(guidance): Parameter description for plan.import goal input (id, key or name).
+    'Goal id, key or name.'
+  ),
   dryRun: z
     .boolean()
     .optional()
     .describe(
       'Report what would be created, updated and staged without writing.'
     ),
+  continues: z.string().optional().describe(
+    // TODO(guidance): Parameter description for plan.import continues input.
+    'Plan id to keep under this new folder name, when the folder was renamed.'
+  ),
+  supersedes: z.string().optional().describe(
+    // TODO(guidance): Parameter description for plan.import supersedes input.
+    'Plan id to mark superseded by the new Plan this import creates.'
+  ),
 })
 
 export const planImportOutputSchema = z.object({
@@ -191,6 +196,12 @@ export function registerPlanImportTools(
           files: args.files,
           issue: args.issue,
           ...(args.goal !== undefined ? { goal: args.goal } : {}),
+          ...(args.continues !== undefined
+            ? { continues: args.continues }
+            : {}),
+          ...(args.supersedes !== undefined
+            ? { supersedes: args.supersedes }
+            : {}),
           dryRun: args.dryRun,
         }
       )

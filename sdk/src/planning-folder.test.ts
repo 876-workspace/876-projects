@@ -645,3 +645,53 @@ Normalize provider labels into shared catalogue keys.
     expect(stripFileHeaderMetadata(briefMd)).toMatch(/^## Objective\n/)
   })
 })
+
+describe('a held Brief', () => {
+  const heldReasonOf = (body: string) =>
+    parsePlanningFolder([
+      { path: 'plan.md', content: '# Plan\n\nBody.' },
+      { path: 'briefs/01-first.md', content: body },
+    ]).briefs[0]?.heldReason
+
+  it('reads a Held line within the first 10 lines', () => {
+    expect(
+      heldReasonOf('# First\n\nHeld: waiting for the vendor key\n\nBody.')
+    ).toBe('waiting for the vendor key')
+  })
+
+  it('ignores a later line, a fenced line and a Brief with none', () => {
+    expect(heldReasonOf(`# First\n${'\n'.repeat(10)}Held: too late`)).toBeNull()
+    expect(heldReasonOf('# First\n\n```\nHeld: example\n```')).toBeNull()
+    expect(heldReasonOf('# First\n\nBody.')).toBeNull()
+  })
+})
+
+describe('dry-run summary', () => {
+  it('names each record a real import would change', () => {
+    const text = formatPlanImportSummary(
+      'work',
+      [
+        { path: 'plan.md', kind: 'plan', action: 'updated' },
+        { path: 'briefs/02-next.md', kind: 'brief', action: 'created' },
+        { path: 'briefs/01-first.md', kind: 'brief', action: 'unchanged' },
+      ],
+      [],
+      {
+        documents: {
+          created: 1,
+          updated: 0,
+          unchanged: 0,
+          notUploaded: [],
+          changed: [{ path: 'runbook.md', action: 'created' }],
+        },
+        skippedTools: 0,
+        dryRun: true,
+      }
+    )
+
+    expect(text).toContain('would update: plan plan.md')
+    expect(text).toContain('would create: brief briefs/02-next.md')
+    expect(text).toContain('would create: document runbook.md')
+    expect(text).not.toContain('briefs/01-first.md')
+  })
+})

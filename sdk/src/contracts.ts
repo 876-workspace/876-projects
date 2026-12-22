@@ -479,6 +479,7 @@ export {
   runFinalizeClientWorkItemSchema,
   runFinalizeInputSchema,
   runFinalizeResultSchema,
+  runFinalizeDocumentationSchema,
 } from './types.js'
 export type { Attribution, CommitRecord, PathAttributionItem } from './types.js'
 export type {
@@ -943,6 +944,7 @@ export type {
   RunFinalizeClientWorkItem,
   RunFinalizeInput,
   RunFinalizeResult,
+  RunFinalizeDocumentation,
 } from './types.js'
 export * from './branch-name.js'
 export * from './layout-rules.js'

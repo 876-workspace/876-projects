@@ -612,9 +612,11 @@ const stepTimelineState = (status: string): TimelineState =>
       ? 'current'
       : status === 'blocked'
         ? 'blocked'
-        : status === 'canceled'
-          ? 'stopped'
-          : 'upcoming'
+        : status === 'held'
+          ? 'held'
+          : status === 'canceled'
+            ? 'stopped'
+            : 'upcoming'
 
 export function RunStepsPanel({
   detail,
