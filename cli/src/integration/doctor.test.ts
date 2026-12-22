@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import { createServer } from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   createFrameReader,
   encodeFrame,
@@ -15,6 +15,7 @@ import { writeConnectCredentials, writeCredentials } from './credentials.js'
 import { renderCheck, runDoctor } from './doctor.js'
 import type { HookSessionApi } from './hook-client.js'
 import { runHook } from './hook-run.js'
+import * as fleetReader from '../daemon/fleet-read.js'
 
 const tempDirs: string[] = []
 
@@ -42,12 +43,177 @@ const CANONICAL_CHARTER = [
 ].join('\n')
 
 afterEach(() => {
+  vi.restoreAllMocks()
   for (const dir of tempDirs.splice(0, tempDirs.length)) {
     fs.rmSync(dir, { recursive: true, force: true })
   }
 })
 
-function makeProjectResponse(projects: Array<{ id: string; key: string; name: string }>) {
+it('warns when Codex auth.json is linked to a shared file', async () => {
+  const homeDir = makeTempDir()
+  const codexHome = path.join(homeDir, '.codex')
+  fs.mkdirSync(codexHome)
+  const shared = path.join(homeDir, 'shared-auth.json')
+  fs.writeFileSync(shared, 'synthetic')
+  fs.symlinkSync(shared, path.join(codexHome, 'auth.json'))
+  const checks = await runDoctor(envFor(homeDir), undefined, undefined, null, {
+    env: {},
+  })
+  expect(checks.find((check) => check.name === 'codex device sign-in')).toEqual(
+    {
+      name: 'codex device sign-in',
+      ok: false,
+      warning: true,
+      detail:
+        'Possible shared or copied auth.json. Sign in separately with codex login --device-auth.',
+    }
+  )
+})
+
+it('does not call auth.json shared because the home folder is a link', async () => {
+  const realHome = makeTempDir()
+  const homeDir = path.join(makeTempDir(), 'home')
+  fs.symlinkSync(realHome, homeDir)
+  fs.mkdirSync(path.join(homeDir, '.codex'))
+  fs.writeFileSync(path.join(homeDir, '.codex', 'auth.json'), 'synthetic')
+  const checks = await runDoctor(envFor(homeDir), undefined, undefined, null, {
+    env: {},
+  })
+  expect(
+    checks.find((check) => check.name === 'codex device sign-in')
+  ).toMatchObject({ ok: true })
+})
+
+it('warns when the whole Codex folder is a link', async () => {
+  const homeDir = makeTempDir()
+  const shared = makeTempDir()
+  fs.writeFileSync(path.join(shared, 'auth.json'), 'synthetic')
+  fs.symlinkSync(shared, path.join(homeDir, '.codex'))
+  const checks = await runDoctor(envFor(homeDir), undefined, undefined, null, {
+    env: {},
+  })
+  expect(
+    checks.find((check) => check.name === 'codex device sign-in')
+  ).toMatchObject({ ok: false })
+})
+
+it('gives per-machine sign-in guidance when configuring Codex', async () => {
+  const homeDir = makeTempDir()
+  const lines: string[] = []
+  const io: IntegrationIo = {
+    log: (msg) => void lines.push(msg),
+    ask: async () => '',
+    readStdin: async () => '',
+    stdinIsTTY: false,
+    env: {},
+    cwd: homeDir,
+  }
+  expect(
+    await runIntegrationCommand(
+      'setup',
+      ['--harness', 'codex'],
+      envFor(homeDir),
+      io
+    )
+  ).toBe(0)
+  expect(lines.join('\n')).toContain(
+    'sign in separately on this machine with codex login --device-auth. Never copy or sync auth.json between machines.'
+  )
+})
+
+it('reports when the fleet cannot verify a regular Codex auth file', async () => {
+  const homeDir = makeTempDir()
+  const codexHome = path.join(homeDir, '.codex')
+  fs.mkdirSync(codexHome)
+  fs.writeFileSync(path.join(codexHome, 'auth.json'), 'synthetic')
+  const checks = await runDoctor(envFor(homeDir), undefined, undefined, null, {
+    env: {},
+  })
+  expect(
+    checks.find((check) => check.name === 'codex device sign-in')
+  ).toMatchObject({
+    warning: true,
+    detail: expect.stringContaining('Fleet comparison unavailable.'),
+  })
+})
+
+it('warns about matching Codex auth file metadata on another machine', async () => {
+  const homeDir = makeTempDir()
+  const codexHome = path.join(homeDir, '.codex')
+  fs.mkdirSync(codexHome)
+  const auth = path.join(codexHome, 'auth.json')
+  fs.writeFileSync(auth, 'synthetic')
+  await writeCredentials(homeDir, {
+    apiUrl: 'https://projects.test',
+    projectsApiUrl: 'https://projects.test',
+    apiKey: '876_sk_saved',
+    organizationId: 'org_1',
+    userId: 'user_1',
+  })
+  fs.mkdirSync(path.join(homeDir, '.876'), { recursive: true })
+  fs.writeFileSync(
+    path.join(homeDir, '.876', 'machine-id'),
+    '550e8400-e29b-41d4-a716-446655440000'
+  )
+  vi.spyOn(fleetReader, 'readFleetStatus').mockResolvedValue({
+    ok: true,
+    fleet: {
+      object: 'fleet',
+      accounts: [],
+      suspendedRoutes: [],
+      protectedRules: [],
+      machines: [
+        {
+          object: 'machine',
+          id: 'other',
+          label: 'other-machine',
+          role: 'agents',
+          online: true,
+          draining: false,
+          sampledAt: null,
+          lastHeartbeatAt: null,
+          snapshot: null,
+          learnedLimits: [],
+          agents: [],
+          stopCandidates: [],
+          cleanup: null,
+          inventories: {
+            refreshedAt: 1,
+            tools: [],
+            checkouts: [],
+            credentials: [
+              {
+                path: '/home/other/.codex/auth.json',
+                exists: true,
+                mtime: Math.floor(fs.statSync(auth).mtimeMs / 1000),
+              },
+            ],
+          },
+        },
+      ],
+    },
+  })
+  const checks = await runDoctor(
+    envFor(homeDir),
+    async () => Response.json({}),
+    undefined,
+    null,
+    { env: {} }
+  )
+  expect(
+    checks.find((check) => check.name === 'codex device sign-in')
+  ).toMatchObject({
+    ok: false,
+    warning: true,
+    detail: expect.stringContaining(
+      'Possible shared or copied auth.json on other-machine'
+    ),
+  })
+})
+
+function makeProjectResponse(
+  projects: Array<{ id: string; key: string; name: string }>
+) {
   return new Response(
     JSON.stringify({
       data: {

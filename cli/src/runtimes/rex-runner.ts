@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import type { RexClient } from './rex-client.js'
 import { ensureEnvFileDir, sweepEnvFiles } from './env-files.js'
 import { supportedRex, unsupportedRexMessage } from './rex-config.js'
+import { removeWorkerPrompt } from '../harnesses/worker-prompt-input.js'
 
 export type RexLaunch = {
   executionId: string
@@ -59,6 +60,16 @@ export const wrapper =
   'f=$1; shift; trap \'rm -f "$f"\' EXIT; case $f in "~/"*) f=$HOME/${f#"~/"};; esac; set -a; . "$f"; s=$?; rm -f "$f"; [ "$s" -eq 0 ] || exit 1; exec "$@"'
 
 export async function runInRex(launch: RexLaunch, client: RexClient) {
+  try {
+    return await startBlock(launch, client)
+  } catch (error) {
+    // The block never started, so nothing else will remove the prompt.
+    await removeWorkerPrompt(launch.command)
+    throw error
+  }
+}
+
+async function startBlock(launch: RexLaunch, client: RexClient) {
   const rex = launch.machine ? client.onMachine(launch.machine) : client
   const contents = Object.entries(launch.env)
     .filter(([key]) => key !== 'REX_BLOCK')

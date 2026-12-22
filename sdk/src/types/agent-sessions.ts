@@ -138,6 +138,8 @@ export interface AgentSession {
     pidStartTime?: string | null
     /** Runtime attempt for this Execution; restarts increment it without a new Execution. */
     attemptNumber?: number
+    /** The install's account label the runtime ran on. */
+    account?: string | null
     previousRuntimeBindingId?: string | null
     restartReason?: string | null
     /** Daemon-written facts such as `resume` and `transcriptPath`. */
@@ -176,6 +178,8 @@ export interface AgentSession {
   /** Latest written Execution Report; null when none was filed. */
   report?: AgentSessionReport | null
   children?: AgentSession[]
+  /** The newer Execution of the same agent (same conversation, or a relaunch of the same work); absent while this one is current. */
+  replacedBy?: string | null
 }
 
 /** Live runtime observation summary exposed on an AgentSession. */

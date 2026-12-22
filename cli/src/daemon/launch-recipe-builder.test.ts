@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile, readdir } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
@@ -171,6 +171,10 @@ describe('build launch recipe', () => {
       expect(recipe.cwd).toBe(home)
       expect(recipe.command).toContain('MemoryMax=2048M')
       expect(JSON.stringify(recipe)).not.toContain('fixture-secret')
+      expect(recipe.command.join(' ')).not.toContain('Read the Brief.')
+      const promptFile = recipe.command.find((arg) => arg.endsWith('.txt'))!
+      expect(await readFile(promptFile, 'utf8')).toBe('Read the Brief.')
+      expect((await stat(promptFile)).mode & 0o777).toBe(0o600)
       expect((await stat(recipe.envFile)).mode & 0o777).toBe(0o600)
       expect(
         JSON.parse(await readFile(recipe.envFile, 'utf8'))
@@ -184,6 +188,19 @@ describe('build launch recipe', () => {
     expect(recipe.envFile.startsWith(`${dir}/`)).toBe(true)
     expect((await stat(dir)).mode & 0o777).toBe(0o700)
     expect(recipe.expiresAt).toBe(1_800_000_000)
+  })
+  it('removes the prompt and environment files when Projects refuses the recipe', async () => {
+    Object.assign(fixture, { harness: 'codex', model: 'gpt-6.2-sol' })
+    api.projects.delivery.delegations.recipe = (async () => ({
+      data: null,
+      error: { code: 'projects/invalid-request', message: 'Refused.' },
+    })) as unknown as typeof api.projects.delivery.delegations.recipe
+    Object.assign(api.launch, {
+      revokeDelegationToken: vi.fn(async () => ({ data: {}, error: null })),
+    })
+    await expect(build(home, api)).rejects.toThrow('Refused.')
+    expect(await readdir(join(home, '.876', 'run', 'prompts'))).toEqual([])
+    expect(await readdir(join(home, '.876', 'run', 'env'))).toEqual([])
   })
   it('sweeps abandoned environment files older than the credential lifetime', async () => {
     const dir = join(home, '.876', 'run', 'env')

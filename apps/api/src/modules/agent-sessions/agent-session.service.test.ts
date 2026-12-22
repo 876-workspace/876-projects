@@ -3819,3 +3819,82 @@ describe('withHarnessFromNativeRef', () => {
     expect(service.withHarnessFromNativeRef(bare)).toBe(bare)
   })
 })
+
+describe('withoutRunSteps', () => {
+  it('drops Run steps from every session in the live list, children included', () => {
+    const tree = [
+      {
+        id: 'root',
+        runSteps: [{ id: 'step' }],
+        children: [{ id: 'worker', runSteps: [{ id: 'step' }], children: [] }],
+      },
+    ] as unknown as Parameters<typeof service.withoutRunSteps>[0]
+    const listed = service.withoutRunSteps(tree)
+    expect(listed[0]).not.toHaveProperty('runSteps')
+    expect(listed[0]?.children?.[0]).not.toHaveProperty('runSteps')
+    expect(listed[0]?.children?.[0]?.id).toBe('worker')
+  })
+})
+
+describe('withoutReplacedCopies', () => {
+  it('lists each agent once: idle replaced copies go, ended ones stay as history', () => {
+    const tree = [
+      {
+        id: 'root',
+        state: 'active',
+        children: [
+          {
+            id: 'idle-copy',
+            state: 'idle',
+            replacedBy: 'current',
+            children: [],
+          },
+          {
+            id: 'ended-copy',
+            state: 'ended',
+            replacedBy: 'current',
+            children: [],
+          },
+          { id: 'current', state: 'active', replacedBy: null, children: [] },
+        ],
+      },
+    ] as unknown as Parameters<typeof service.withoutReplacedCopies>[0]
+    expect(
+      service.withoutReplacedCopies(tree)[0]?.children?.map((child) => child.id)
+    ).toEqual(['ended-copy', 'current'])
+  })
+
+  it('keeps a replaced copy that still has an unended worker under it', () => {
+    const tree = [
+      {
+        id: 'earlier',
+        state: 'idle',
+        replacedBy: 'current',
+        children: [{ id: 'worker', state: 'active', children: [] }],
+      },
+    ] as unknown as Parameters<typeof service.withoutReplacedCopies>[0]
+    expect(
+      service.withoutReplacedCopies(tree)[0]?.children?.map((child) => child.id)
+    ).toEqual(['worker'])
+  })
+})
+
+describe('live', () => {
+  it('projects the running tree to orchestrators and workers in the list shape', async () => {
+    rows.push(
+      row('orchestrator'),
+      row('worker', { parentExecutionId: 'orchestrator', delegationDepth: 1 }),
+      row('ended', { finishedAt: timestamp, sessionOutcome: 'completed' })
+    )
+    const result = await service.live('org', { userId: null })
+    expect(result.error).toBeNull()
+    expect(result.data?.object).toBe('list')
+    expect(result.data?.data.map((agent) => agent.executionId)).toEqual([
+      'orchestrator',
+    ])
+    expect(
+      result.data?.data[0]?.workers.map((agent) => agent.executionId)
+    ).toEqual(['worker'])
+    expect(result.data?.data[0]).not.toHaveProperty('runSteps')
+  })
+})
