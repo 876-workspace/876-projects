@@ -10,7 +10,7 @@ Workers run on powerhouse with Claude Sonnet at high effort, one per account. Th
 | 4 Session liveness and Run steps | proj-repairs-p4 | claude4, then claude2 | Merged in #553 |
 | 5 Fleet views, command help and usage sync | proj-repairs-p5 | claude4, claude3, then claude4 | Merged in #554 |
 | 6 Remaining failing tests | proj-repairs-p6 | claude2 | Running since 16:32 UTC |
-| 7 Documentation | proj-repairs-p7 | First free | Waiting for all other phases |
+| 7 Documentation | proj-repairs-p7 | claude4, medium effort | Running since 18:35 UTC, beside phase 6 |
 | 8 MCP item references and failing tests | proj-repairs-p8 | claude3 | Merged in #549 |
 | 9 Uncommitted API changes | proj-repairs-p9 | claude2 | Merged in #548 |
 | 10 API and SDK tests outside delivery | proj-repairs-p10 | claude3 | Merged in #552 |
