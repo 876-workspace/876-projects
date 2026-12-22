@@ -352,7 +352,16 @@ export async function markDuplicate(
         canceledState !== null && lockedDuplicate.status !== canceledState.key
       let updated = lockedDuplicate
       if (statusChanged && canceledState) {
-        const lifecycle = issueLifecycle(canceledState.category, timestamp)
+        const currentState = await workStructure.resolveWorkflowStateByKey(
+          tenantId,
+          lockedDuplicate.status,
+          lockedDuplicate.teamId
+        )
+        const lifecycle = issueLifecycle(canceledState.category, timestamp, {
+          category: currentState?.category,
+          completedAt: lockedDuplicate.completedAt,
+          canceledAt: lockedDuplicate.canceledAt,
+        })
         updated = await tx.updateIssue(lockedDuplicate.id, {
           status: canceledState.key,
           workflowStateId: canceledState.id,

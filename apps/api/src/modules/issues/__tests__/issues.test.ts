@@ -1523,6 +1523,81 @@ describe('issues module', () => {
     )
   })
 
+  it('keeps the completion time and writes no closed event between completed states', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      status: 'done',
+      completedAt: 1787767200n,
+    })
+    workStructureRepo.retrieveWorkflowStateByKey.mockImplementation(
+      async (_tenantId: string, key: string) => ({
+        ...todoState,
+        key,
+        category: 'completed',
+      })
+    )
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      status: 'shipped',
+    })
+
+    expect(result.error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(
+      mockIssueRow.id,
+      expect.objectContaining({
+        status: 'shipped',
+        completedAt: 1787767200n,
+        canceledAt: null,
+      })
+    )
+    expect(txMock.createEvent.mock.calls.map(([event]) => event.type)).toEqual([
+      'status-changed',
+    ])
+  })
+
+  it('sets a new completion time and closed event when a reopened Issue closes again', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      status: 'done',
+      completedAt: 1787767200n,
+    })
+    await service.update('org_test_1', mockIssueRow.id, { status: 'todo' })
+    expect(txMock.updateIssue.mock.calls[0]?.[1].completedAt).toBeNull()
+
+    txMock.updateIssue.mockClear()
+    txMock.createEvent.mockClear()
+    repository.retrieve.mockResolvedValue({ ...mockIssueRow, status: 'todo' })
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      status: 'done',
+    })
+
+    expect(result.error).toBeNull()
+    expect(
+      txMock.updateIssue.mock.calls[0]?.[1].completedAt
+    ).toBeGreaterThan(1787767200n)
+    expect(txMock.createEvent).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'closed', toValue: 'done' })
+    )
+  })
+
+  it('leaves the completion time alone when only the title changes', async () => {
+    repository.retrieve.mockResolvedValue({
+      ...mockIssueRow,
+      status: 'done',
+      completedAt: 1787767200n,
+    })
+
+    const result = await service.update('org_test_1', mockIssueRow.id, {
+      title: 'Renamed',
+    })
+
+    expect(result.error).toBeNull()
+    expect(txMock.updateIssue.mock.calls[0]?.[1].completedAt).toBeUndefined()
+    expect(txMock.createEvent.mock.calls.map(([event]) => event.type)).toEqual([
+      'title-changed',
+    ])
+  })
+
   it('update writes one event per changed field and no events when nothing changed', async () => {
     repository.retrieve.mockResolvedValue(mockIssueRow)
 

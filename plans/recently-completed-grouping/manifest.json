@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1797907770,
+  "project": "PROJ",
+  "planId": "wpg_01a29ba760147580a4470d4e42246566",
+  "runId": "imprun_01a29ba763d7770cb7eb8c9ddcc835c8",
+  "issueId": "iss_01a29ba59acc77a3bedc0ee0dbdb2f49",
+  "issue": "PROJ-1149",
+  "goal": "richer-agents-screen",
+  "goalId": "ms_01a24c65d6db7446bdc8ab2fedff7418",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a29ba760147580a4470d4e42246566",
+      "action": "created",
+      "base": {
+        "title": "Recently completed grouping",
+        "body": "## Summary\n\nThe Home Recently completed card lists the same model and project more than once, and its rows are not limited to the 24 hours the count line covers. The feed is rebuilt from one set of closes: everything closed in the last 24 hours, with one row per closer, model, harness and project. A completed issue also keeps its completion time when it moves to another completed state.\n\n## Findings\n\n- `rollUpClosedIssues` joins a close only to the row directly before it. On 2026-12-22, CRM closes at 02:35:13 to 02:35:20 and at 02:34:59 to 02:35:10 UTC were split by two Invoice closes at 02:35:11 and 02:35:12, which produced rows of 9 and 11 issues.\n- `readClosedFeed` builds rows from the newest 200 closes with no time limit and counts from a separate 24-hour query.\n- The 15 Projects closes the owner asked about are real: one `closed` event per issue between 01:23:49 and 01:24:02 UTC, equal to `completed_at`. No stored completion was repeated.\n- `issueLifecycle` returns a new `completedAt` for any move into a completed state, including from another completed state, and `issues.service.ts` writes a second `closed` event for that move.\n- The card already replaces its whole snapshot on refresh. It never appends rows.\n\n## Phases\n\n### Phase 1\n\nRebuild the feed rows, keep completion times, and add regression tests (Brief 01). Issue PROJ-1149.\n\n## Verification\n\nScoped API and web tests, API and web typechecks, the feed SQL run read-only against production data, then a check of the deployed card.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a24c65d6db7446bdc8ab2fedff7418",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a29ba59acc77a3bedc0ee0dbdb2f49",
+      "action": "updated"
+    },
+    "briefs/01-one-row-per-closer-and-project.md": {
+      "kind": "brief",
+      "id": "impbrf_01a29ba7675b71139f2d5c8d94663d95",
+      "action": "created",
+      "base": {
+        "title": "Group Recently completed by closer and project over 24 hours",
+        "objective": "The Home Recently completed feed returns one row per closer, model, harness and project for the last 24 hours, with counts and rows from the same closes, and an issue's completion time changes only when it is really completed.",
+        "body": "## Objective\n\nThe Home Recently completed feed returns one row per closer, model, harness and project for the last 24 hours, with counts and rows from the same closes, and an issue's completion time changes only when it is really completed.\n\n## Read first\n\n- `plans/recently-completed-grouping/plan.md` and `decisions/D01-one-row-per-closer-and-project.md`\n- `apps/api/src/modules/home-dashboard/home-dashboard.closed-feed.ts`, `.closed-feed.repository.ts`, `.service.ts` (`loadClosedFeed`), and their tests\n- `apps/api/src/modules/issues/issue-lifecycle.ts`, `issues.service.ts` (around lines 1640 to 1740), `apps/api/src/modules/work-structure/team-workflow.repository.ts` (`archiveTeamState`)\n- `src/features/home/recently-completed-card.tsx` and its test\n\n## Current code\n\n- `rollUpClosedIssues(newestFirst)` compares each close only with `rows.at(-1)` and a 3600-second gap, and stops at the sixth row.\n- `readClosedFeed` has a `recent` CTE (`LIMIT 200`, no lower time bound) for rows and a `day` CTE for counts.\n- `issueLifecycle(category, timestamp)` always returns `timestamp` for a completed state. The issue update path also pushes a `closed` event whenever the target state is completed.\n- The card keys each row by `row.issues[0]?.id`, so an open group remounts and collapses when a newer issue joins it.\n\n## Requirements\n\n1. **Rollup.** Rewrite `rollUpClosedIssues` with a `Map` keyed by actor key plus project id.\n   - Actor key stays as it is: person by user id; agent by model key and harness key. Different models never merge.\n   - Skip an issue id already seen, anywhere in the input. Keep its newest close.\n   - A close with no actor or no project is its own row.\n   - `completedAt` is the group's newest close. Issues inside a group are newest first. `kind` is `group` when `count` is 2 or more. `count` equals `issues.length`.\n   - Build all groups first, then sort by `completedAt` descending with a stable tie-break (first issue id, descending, to match the SQL), then take five. Do not depend on input order. Remove the gap rule.\n2. **One set of closes.** In `readClosedFeed`, remove the `recent` CTE and `MAX_CLOSED_ISSUES`. Attribute `day` once and use that one CTE for both the counts and the issues. Keep the visibility rules, the upper bound `completed_at <= now`, and the attribution joins unchanged. The window is `completed_at > now - 86400`: a close exactly 24 hours old has expired.\n3. **Completion time.** Moving from one completed state to another keeps the existing `completedAt` (same for canceled to canceled and `canceledAt`) and does not write a `closed` event; it still writes `status-changed`. Reopening clears it, and closing again sets a new time and event, as today. Put the rule in `issueLifecycle` by passing the issue's current terminal timestamps, and use it in every caller that updates an existing issue, including `archiveTeamState` (select the timestamps it needs) and `issue-links.service.ts`. If an issue in a completed state has a null `completedAt`, use the current time.\n4. **Card.** Key a group row by its closer and project, and a single row by its issue id, so an open group stays open when refreshed data adds an issue. The card must keep replacing its snapshot on refresh. No visual change. The empty state title \"No closed issues yet\" becomes wrong with a 24-hour feed; change it to \"No recently closed issues\".\n5. **Contract.** Do not change the SDK schema. Do not add version fields or compatibility code.\n\n## Tests\n\nFollow the existing test files' style.\n\n| Case | Where |\n| --- | --- |\n| CRM ×9, Invoice ×2, CRM ×11 from one model gives CRM 20 and Invoice 2 | rollup |\n| Same model and project hours apart gives one row | rollup |\n| The same issue id twice is counted once, with the newest time | rollup |\n| Two overlapping batches give a deduplicated count | rollup |\n| Two models in one project stay apart; one model on two harnesses stays apart | rollup |\n| Same input shuffled, and run twice, gives the same output | rollup |\n| A group whose newest close is newest sorts first; a sixth group is dropped after grouping, and a late close for a shown group is still counted | rollup |\n| Unknown closer and missing project stay single rows | rollup |\n| Query uses one attributed 24-hour set for counts and rows, has no 200 limit, excludes a close exactly 24 hours old | repository (inspect the generated SQL and values with a mocked `$queryRaw`) |\n| Every scope (everyone, projects, mine) uses that same path | repository or service |\n| Completed to completed keeps the time and writes no `closed` event; reopen then close sets a new time and event; editing a title leaves it alone | issue lifecycle and issue service tests |\n| Archiving a completed state into another completed state keeps the time | team workflow test |\n| Rerender with a new snapshot replaces rows, never repeats one, and keeps an expanded group open | card |\n\nUpdate the old rollup tests that assert the 60-minute gap; delete what no longer applies.\n\n## Scope\n\n`apps/api/src/modules/home-dashboard/`, `apps/api/src/modules/issues/issue-lifecycle.ts`, `issues.service.ts` and `issue-links.service.ts` (only the lifecycle and `closed` event lines), `apps/api/src/modules/work-structure/team-workflow.repository.ts`, `src/features/home/recently-completed-card.tsx`, and the tests for these.\n\n## Constraints\n\n- Work only in `/root/wt/recently-completed` on branch `fix/recently-completed-grouping`. Do not commit, push, deploy or change any database.\n- No migration. No UI-only workaround.\n- Finish the whole Brief without stopping for confirmation. If something is blocked, finish the rest and report it.\n\n## Verification\n\nRun one at a time, only the test files you touched:\n\n- `cd apps/api && pnpm exec vitest run <files>`\n- `pnpm exec vitest run --config vitest.config.ts src/features/home` from the root\n- API typecheck: `cd apps/api && pnpm generate && pnpm exec tsc --noEmit`\n\nThe orchestrator runs the full web typecheck and checks the SQL against production data.\n\n## Deliverables\n\nThe change, its tests, and the report at the path above: Summary, Changed files, a Verification table with real results, and anything left open.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-one-row-per-closer-and-project.md": {
+      "kind": "decision",
+      "id": "impdec_01a29ba76a5172858fd7ea05ba6db271",
+      "action": "created",
+      "base": {
+        "title": "One row per closer and project in the last 24 hours",
+        "body": "The earlier rule joined neighbouring closes with gaps of 60 minutes or less. It repeated the same closer and project whenever another project's close came between, or after an hour's pause. The rows also reached back further than the count line.\n\nA row is one closer (person, or model plus harness), and one project, over the rolling 24 hours. Its count is every distinct issue in that group and its time is the newest close. Rows and counts come from the same query result. The card shows the five rows with the newest closes. Closes with no known closer or no project stay as single rows.\n\nIt is the only rule under which the same model and project can never appear twice, and it makes the rows agree with the count line.",
+        "consequences": "This replaces the earlier rollup rule and the choice to show rows older than 24 hours. After a day with no closes the card is empty."
+      }
+    }
+  }
+}

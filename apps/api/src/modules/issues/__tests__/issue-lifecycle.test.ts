@@ -19,3 +19,39 @@ describe('Issue lifecycle category transitions', () => {
       })
     }
 })
+
+describe('Issue lifecycle updates of an existing Issue', () => {
+  for (const category of ['completed', 'canceled'] as const) {
+    const current = {
+      category,
+      completedAt: category === 'completed' ? 1n : null,
+      canceledAt: category === 'canceled' ? 1n : null,
+    }
+    it(`keeps the time within ${category}`, () => {
+      expect(issueLifecycle(category, 2n, current)).toEqual({
+        completedAt: current.completedAt,
+        canceledAt: current.canceledAt,
+      })
+    })
+  }
+
+  it('uses the current time when a completed Issue has none', () => {
+    expect(
+      issueLifecycle('completed', 2n, {
+        category: 'completed',
+        completedAt: null,
+        canceledAt: null,
+      }).completedAt
+    ).toBe(2n)
+  })
+
+  it('ignores a time left behind by a state that is not completed', () => {
+    expect(
+      issueLifecycle('completed', 2n, {
+        category: 'started',
+        completedAt: 1n,
+        canceledAt: null,
+      }).completedAt
+    ).toBe(2n)
+  })
+})

@@ -3,7 +3,6 @@ import { prisma } from '../../db/index.js'
 import type { CompletedScope, RecentlyCompleted } from '@876/projects/contracts'
 
 export const CLOSED_WINDOW_SECONDS = 86400
-const MAX_CLOSED_ISSUES = 200
 
 type Limits = {
   tenantId: string
@@ -129,7 +128,7 @@ function closerProjection(input: Prisma.Sql) {
   `
 }
 
-/** One SQL snapshot: the count branch is independent of the 200-row preview. */
+/** One SQL snapshot: counts and rows read the same attributed 24-hour closes. */
 export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
   const [data] = await prisma.$queryRaw<ClosedFeedData[]>(Prisma.sql`
     WITH eligible AS NOT MATERIALIZED (
@@ -139,15 +138,15 @@ export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
       WHERE i.tenant_id = ${input.tenantId} AND i.deleted_at IS NULL AND i.archived_at IS NULL
         AND i.completed_at IS NOT NULL AND i.completed_at <= ${BigInt(input.now)}
         AND s.category = 'completed' ${visibility(input)}
-    ), recent AS (
-      SELECT * FROM eligible ORDER BY completed_at DESC, id DESC LIMIT ${MAX_CLOSED_ISSUES}
     ), day AS (
-      SELECT * FROM eligible WHERE completed_at >= ${BigInt(input.now - CLOSED_WINDOW_SECONDS)}
+      SELECT * FROM eligible WHERE completed_at > ${BigInt(input.now - CLOSED_WINDOW_SECONDS)}
+    ), attributed AS (
+      ${closerProjection(Prisma.sql`day`)}
     ), counted AS (
       SELECT jsonb_build_object(
         'total', COUNT(*), 'agents', COUNT(*) FILTER (WHERE closed_by_agent),
         'people', COUNT(*) FILTER (WHERE person_id IS NOT NULL)
-      ) AS counts FROM (${closerProjection(Prisma.sql`day`)}) attributed
+      ) AS counts FROM attributed
     )
     SELECT counts, COALESCE((
       SELECT jsonb_agg(jsonb_build_object(
@@ -156,7 +155,7 @@ export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
         'personId', a.person_id, 'modelKey', a.model_key, 'launchModelKey', a.launch_model_key, 'canonicalModelKey', a.canonical_model_key,
         'rawModelIdentifier', a.raw_model_identifier, 'harnessKey', a.harness_key
       ) ORDER BY a.completed_at DESC, a.id DESC)
-      FROM (${closerProjection(Prisma.sql`recent`)}) a
+      FROM attributed a
       LEFT JOIN projects_projects p ON p.tenant_id = a.tenant_id AND p.id = a.project_id
     ), '[]'::jsonb) AS issues FROM counted
   `)

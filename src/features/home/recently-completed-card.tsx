@@ -87,6 +87,17 @@ function IssueLink({ issue }: { issue: Issue }) {
   )
 }
 
+/** Group rows keep their identity (and open state) when newer closes join. */
+function rowKey({ kind, actor, project, issues }: Row): string {
+  if (kind === 'issue' || !actor || !project) return issues[0]?.id ?? ''
+  return JSON.stringify([
+    project.id,
+    ...(actor.kind === 'person'
+      ? [actor.kind, actor.userId]
+      : [actor.kind, actor.model.key, actor.harness?.key ?? null]),
+  ])
+}
+
 function ClosedRow({ row, now }: { row: Row; now: number }) {
   const [open, setOpen] = useState(false)
   const expandedId = useId()
@@ -298,13 +309,13 @@ export function RecentlyCompletedCard({
           {rows.length ? (
             <ul className="divide-line/60 min-w-0 divide-y">
               {rows.slice(0, 5).map((row) => (
-                <ClosedRow key={row.issues[0]?.id} row={row} now={now} />
+                <ClosedRow key={rowKey(row)} row={row} now={now} />
               ))}
             </ul>
           ) : (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>No closed issues yet</EmptyTitle>
+                <EmptyTitle>No recently closed issues</EmptyTitle>
               </EmptyHeader>
             </Empty>
           )}

@@ -21,11 +21,8 @@ const { db, tx, recordIssueActivity } = vi.hoisted(() => {
 })
 
 vi.mock('../../../db/index.js', () => ({ prisma: db }))
-vi.mock('../../issues/index.js', () => ({
-  issueLifecycle: (category: string, timestamp: bigint) => ({
-    completedAt: category === 'completed' ? timestamp : null,
-    canceledAt: category === 'canceled' ? timestamp : null,
-  }),
+vi.mock('../../issues/index.js', async () => ({
+  ...(await import('../../issues/issue-lifecycle.js')),
   recordIssueActivity,
   reassignWorkflowState: (tx: any, i: any) =>
     tx.issue.updateMany({
@@ -226,6 +223,33 @@ describe('archiveTeamWorkflowState', () => {
     )
     expect(tx.workflowState.update).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: 'wfs_c' } })
+    )
+  })
+
+  it('keeps the completion time when a completed state folds into another', async () => {
+    const teamShipped = { ...teamDone, id: 'wfs_d', key: 'shipped', position: 3 }
+    tx.workflowState.findMany.mockResolvedValue([
+      teamTodo,
+      teamDone,
+      teamShipped,
+    ])
+    tx.issue.findMany.mockResolvedValue([
+      { id: 'issue_1', startedAt: 1n, completedAt: 5n, canceledAt: null },
+    ])
+
+    const result = await service.archiveTeamWorkflowState(
+      'org1',
+      'team1',
+      'wfs_d',
+      'wfs_b',
+      actor
+    )
+
+    expect(result.data).toMatchObject({ movedIssueCount: 1 })
+    expect(tx.issue.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ completedAt: 5n, canceledAt: null }),
+      })
     )
   })
 

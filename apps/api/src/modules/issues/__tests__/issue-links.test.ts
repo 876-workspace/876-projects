@@ -1103,6 +1103,32 @@ describe('mark duplicate', () => {
     ])
   })
 
+  it('keeps the canceled time of a duplicate that was already canceled', async () => {
+    repository.retrieve.mockImplementation(
+      async (_tenantId: string, id: string) =>
+        id === issueA.id
+          ? { ...issueA, status: 'wont-do', canceledAt: 1n }
+          : issueB
+    )
+    workStructureRepo.retrieveWorkflowStateByKey.mockResolvedValue({
+      ...todoState,
+      key: 'wont-do',
+      category: 'canceled',
+    })
+
+    const result = await service.markDuplicate(
+      tenant.organizationId,
+      issueA.id,
+      { canonicalIssueRef: issueB.id }
+    )
+
+    expect(result.error).toBeNull()
+    expect(txMock.updateIssue).toHaveBeenCalledWith(
+      issueA.id,
+      expect.objectContaining({ status: 'canceled', canceledAt: 1n })
+    )
+  })
+
   it('keeps the current status when the workspace has no canceled state', async () => {
     workStructureRepo.listWorkflowStates.mockResolvedValue([todoState])
 
