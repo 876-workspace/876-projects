@@ -227,7 +227,27 @@ const mocks = vi.hoisted(() => {
           )
         }
       ),
+      findMany: vi.fn(
+        async ({
+          where,
+        }: {
+          where: {
+            tenantId?: string
+            projectId?: string
+            OR?: Array<{ userId?: string; membershipId?: string }>
+          }
+        }) =>
+          state.projectMembers.filter(
+            (m) =>
+              (!where.tenantId || m.tenantId === where.tenantId) &&
+              (!where.projectId || m.projectId === where.projectId) &&
+              (where.OR ?? []).some(
+                (key) => key.userId !== undefined && m.userId === key.userId
+              )
+          )
+      ),
     },
+    execution: { findFirst: vi.fn(async () => null) },
     projectTeam: {
       findMany: vi.fn(
         async ({ where }: { where?: Record<string, unknown> } = {}) => {
@@ -638,7 +658,14 @@ const mocks = vi.hoisted(() => {
   }
 })
 
-vi.mock('../../db/index.js', () => ({ prisma: mocks.prisma }))
+vi.mock('../../db/index.js', async () => ({
+  prisma: Object.assign(mocks.prisma, {
+    tenant: (await import('../../test/core-directory.js')).tenantTable({
+      ten_a: 'org_a',
+      ten_b: 'org_b',
+    }),
+  }),
+}))
 vi.mock('../module-state/index.js', () => ({
   effectiveModules: mocks.effectiveModules,
 }))

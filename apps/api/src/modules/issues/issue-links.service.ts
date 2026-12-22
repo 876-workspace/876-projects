@@ -2,7 +2,7 @@ import { getError, type ProjectsError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as automation from '../automation/index.js'
-import * as projectsRepository from '../projects/projects.repository.js'
+import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as workStructure from '../work-structure/index.js'
 import { dependencyDateBound } from './issue-dependency-dates.js'
@@ -602,7 +602,7 @@ export async function createDependency(
   let satisfiedWhen = body.satisfiedWhen
   if (satisfiedWhen === undefined) {
     const project = successor.projectId
-      ? await projectsRepository.retrieve(resolved.tenant.id, successor.projectId)
+      ? await projects.resolveProject(resolved.tenant.id, successor.projectId)
       : null
     const fallback = project?.defaultDependencySatisfiedWhen
     satisfiedWhen =

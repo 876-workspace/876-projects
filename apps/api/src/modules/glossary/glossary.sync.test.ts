@@ -189,7 +189,9 @@ const fakePrisma = vi.hoisted(() => {
     },
     projectMember: {
       findFirst: vi.fn(async () => null),
+      findMany: vi.fn(async () => []),
     },
+    projectTeam: { findMany: vi.fn(async () => []) },
     projectRepository: {
       findMany: vi.fn(async ({ where }: { where: Record<string, unknown> }) => {
         return state.projectRepos
@@ -444,7 +446,14 @@ const fakePrisma = vi.hoisted(() => {
   return api
 })
 
-vi.mock('../../db/index.js', () => ({ prisma: fakePrisma }))
+vi.mock('../../db/index.js', async () => ({
+  prisma: Object.assign(fakePrisma, {
+    tenant: (await import('../../test/core-directory.js')).tenantTable({
+      ten_a: 'org_a',
+      ten_b: 'org_b',
+    }),
+  }),
+}))
 vi.mock('../tenants/index.js', () => ({
   resolveTenant: vi.fn(async (orgId: string) => state.tenants.get(orgId) ?? null),
 }))
@@ -457,7 +466,13 @@ vi.mock('../projects/index.js', () => ({
     )
   }),
 }))
-vi.mock('../delivery/delivery.service.js', () => ({
+vi.mock('../delivery/delivery.service.js', async () => ({
+  // The real allocation runs against the fake project counter above.
+  allocateDecisionNumber: (
+    await vi.importActual<
+      typeof import('../delivery/delivery.decision-number.repository.js')
+    >('../delivery/delivery.decision-number.repository.js')
+  ).allocateDecisionNumber,
   assertRunMutable: vi.fn(() => null),
   resolveEnabledTenant: vi.fn(async (orgId: string) => {
     const t = state.tenants.get(orgId)
@@ -476,6 +491,7 @@ vi.mock('../delivery/delivery.service.js', () => ({
   validateExecution: vi.fn(async () => null),
 }))
 
+import { corePerson, stubCoreDirectory } from '../../test/core-directory.js'
 import { rebindSource, syncKnowledgeSources } from './glossary.sync.js'
 import { updateTerm } from './glossary.service.js'
 import { updateDecision } from '../delivery/delivery.plan-service.js'
@@ -627,6 +643,12 @@ beforeEach(() => {
       rootPath: '',
     }
   )
+})
+
+// A member of both organizations, so only tenant scoping keeps them apart.
+stubCoreDirectory({
+  org_a: [corePerson('user_owner')],
+  org_b: [corePerson('user_owner')],
 })
 
 describe('Phase 4 knowledge sync, lifecycle fixtures, read-only enforcement, and tenant isolation', () => {

@@ -36,6 +36,8 @@ const {
       getBranchFormat: vi.fn(async () => '{identifier}-{slug}'),
       transaction: vi.fn(async (cb: (t: typeof tx) => Promise<unknown>) => cb(tx)),
       createIssueTransaction: vi.fn(() => tx),
+      // The Issue has no predecessors, so no dependency order applies.
+      readDependencyOrderChecks: vi.fn(async () => null),
     },
     issueLinksMock: {
        summarizeLinks: vi.fn(async () => new Map()),

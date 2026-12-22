@@ -23,8 +23,12 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../../../db/index.js', () => ({
+vi.mock('../../../db/index.js', async () => ({
   prisma: {
+    tenant: (await import('../../../test/core-directory.js')).tenantTable({
+      ten_1: 'org_1',
+    }),
+    projectTeam: { findMany: async () => [] },
     project: {
       findFirst: async ({ where }: { where: { id: string } }) => ({
         id: where.id,
@@ -57,6 +61,7 @@ vi.mock('../../../db/index.js', () => ({
         where,
       }: {
         where: {
+          projectId?: string
           OR?: Array<{ userId?: string; membershipId?: string }>
         }
       }) => {
@@ -65,6 +70,7 @@ vi.mock('../../../db/index.js', () => ({
         const rows: Array<{ projectId: string; role: string }> = []
         for (const [key, role] of mocks.memberRole.entries()) {
           const [projectId, uid] = key.split(':')
+          if (where.projectId && projectId !== where.projectId) continue
           if (uid === userId && projectId) rows.push({ projectId, role })
         }
         return rows
@@ -95,6 +101,7 @@ vi.mock('../../../http/module-access.js', () => ({
     next(),
 }))
 
+import { corePerson, stubCoreDirectory } from '../../../test/core-directory.js'
 import { createSoftwareRouter } from '../software.routes.js'
 import * as service from '../software.service.js'
 
@@ -156,14 +163,19 @@ function fixture() {
   }
   const stored = new Map<string, Relation>()
   mocks.tenants.resolveTenant.mockResolvedValue({ id: 'ten_1' })
-  mocks.projects.resolveProject.mockImplementation(
-    async (tenantId, ref) =>
-      scopedProjects.find(
-        (project) =>
-          project.tenantId === tenantId &&
-          (project.id === ref || project.key === ref)
-      ) ?? null
-  )
+  mocks.projects.resolveProject.mockImplementation(async (tenantId, ref) => {
+    const found = scopedProjects.find(
+      (project) =>
+        project.tenantId === tenantId &&
+        (project.id === ref || project.key === ref)
+    )
+    return found
+      ? {
+          ...found,
+          visibility: mocks.visibility.get(found.id) ?? 'organization',
+        }
+      : null
+  })
   mocks.repository.moduleEnabled.mockResolvedValue(true)
   mocks.repository.getById.mockImplementation(
     async (tenantId, projectId, id) =>
@@ -227,6 +239,11 @@ function app() {
 }
 
 beforeEach(() => vi.resetAllMocks())
+
+// All three are in the organization; only the roster tells them apart.
+stubCoreDirectory({
+  org_1: [corePerson('usr_out'), corePerson('usr_view'), corePerson('usr_in')],
+})
 
 describe('software relations across Projects', () => {
   it.each(['prj_b', 'BILL'])(

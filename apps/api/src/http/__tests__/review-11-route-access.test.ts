@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   tenantFindUnique: vi.fn(),
+  queryRaw: vi.fn(),
   projectFindMany: vi.fn(),
   projectFindFirst: vi.fn(),
   projectMemberFindFirst: vi.fn(),
@@ -84,6 +85,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../db/index.js', () => ({
   prisma: {
+    $queryRaw: mocks.queryRaw,
     tenant: { findUnique: mocks.tenantFindUnique },
     project: {
       findMany: mocks.projectFindMany,
@@ -772,6 +774,9 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
 
     // The home dashboard reads the same issues with the same Team filter.
     mocks.issuesList.mockClear()
+    mocks.queryRaw.mockResolvedValue([
+      { counts: { total: 0, agents: 0, people: 0 }, issues: [] },
+    ])
     mocks.listWorkflowStates.mockResolvedValue({
       data: [{ id: 'wfs_todo', key: 'todo', category: 'unstarted' }],
       error: null,
@@ -790,6 +795,11 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
         allowUnassignedWorkspace: false,
       })
     }
+    // The recently completed feed is its own query with the same filters.
+    expect(mocks.queryRaw).toHaveBeenCalledTimes(1)
+    expect(mocks.queryRaw.mock.calls[0]![0].values).toEqual(
+      expect.arrayContaining([TENANT, 'team_open', PUB.id])
+    )
   })
 
   it('S6: inline controller resolveProjectActor calls return 503 on SessionIdentityUnavailable (not 500)', async () => {

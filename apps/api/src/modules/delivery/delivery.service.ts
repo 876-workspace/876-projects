@@ -44,6 +44,12 @@ export function expirePendingAccessRequests(
   return repository.expirePendingAccessRequests(...args)
 }
 
+export function reconcileExpiredDelegateCommands(
+  ...args: Parameters<typeof repository.reconcileExpiredDelegateCommands>
+) {
+  return repository.reconcileExpiredDelegateCommands(...args)
+}
+
 export function allocateDecisionNumber(
   ...args: Parameters<typeof decisionNumbers.allocateDecisionNumber>
 ) {

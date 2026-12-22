@@ -23,7 +23,7 @@ const {
     projectRepository: { findFirst: vi.fn() },
     team: { findFirst: vi.fn() },
     project: { findFirst: vi.fn() },
-    projectMember: { findFirst: vi.fn() },
+    projectMember: { findMany: vi.fn() },
     projectTeam: { findMany: vi.fn() },
     workItemDevelopmentLink: {
       findFirst: vi.fn(),
@@ -266,7 +266,7 @@ describe('executeSmartCommitsForPush', () => {
       tenantId: 'ten_1',
       visibility: 'organization',
     })
-    prismaMock.projectMember.findFirst.mockResolvedValue(null)
+    prismaMock.projectMember.findMany.mockResolvedValue([])
     prismaMock.projectTeam.findMany.mockResolvedValue([])
     prismaMock.projectRepository.findFirst.mockResolvedValue({ id: 'pr_1' })
     prismaMock.gitHubSmartCommitExecution.createMany.mockResolvedValue({
@@ -643,7 +643,7 @@ describe('PR-created Issues ({TEAM}-NEW)', () => {
       teamNewEnabled: true,
     })
     // The repository belongs to the Team's Project.
-    prismaMock.projectMember.findFirst.mockResolvedValue(null)
+    prismaMock.projectMember.findMany.mockResolvedValue([])
     prismaMock.projectTeam.findMany.mockResolvedValue([])
     prismaMock.projectRepository.findFirst.mockResolvedValue({ id: 'pr_1' })
     prismaMock.gitHubTeamNewClaim.createMany.mockResolvedValue({ count: 1 })
