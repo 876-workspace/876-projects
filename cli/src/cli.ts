@@ -96,8 +96,8 @@ import {
 import {
   commandRun,
   type DelegateParentSource,
-  startCallingSession,
 } from './daemon/run-command.js'
+import { removeWorkerPrompt } from './harnesses/worker-prompt-input.js'
 import { describeApiError } from './api-error.js'
 import { claimContext, claimRefusalLine } from './claim-context.js'
 import { commandClaim, commandWaitIssue } from './claim-command.js'
@@ -519,7 +519,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog|executions>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|live|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|check|routing|policy|repos|projects|labels|catalog|executions>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -542,6 +542,7 @@ function usage(out: CliOutput): number {
     '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
   )
   out.log('       eight76 children [--parent <id>] [--json]')
+  out.log('       eight76 live [--team] [--machine <machineId>] [--json]')
   out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
   out.log('       eight76 cancel <executionId> [--reason <text>]')
   out.log('       eight76 restart --execution <id> [--reason <text>] [--json]')
@@ -1228,6 +1229,43 @@ export function delegateLaunchResult(
 }
 
 /**
+ * The caller's open session from its harness's own session binding (the hook
+ * state for this conversation), for conversations whose hook could not export
+ * PROJECTS_EXECUTION_ID or PROJECTS_PARENT_SESSION.
+ */
+export async function openNativeSessionOf(
+  homeDir: string,
+  api: {
+    organizationId: string
+    projects: {
+      agentSessions: {
+        retrieve: (
+          org: string,
+          id: string,
+          options?: { signal?: AbortSignal }
+        ) => Promise<{
+          data: { id: string; state: string } | null
+          error: unknown
+        }>
+      }
+    }
+  },
+  env: Record<string, string | undefined> = process.env
+): Promise<string | null> {
+  const nativeId = nativeSessionIdFromEnv(env)
+  const binding = nativeId ? await readState(homeDir, nativeId) : null
+  if (
+    !binding?.sessionId ||
+    (binding.organizationId && binding.organizationId !== api.organizationId)
+  )
+    return null
+  const session = await api.projects.agentSessions
+    .retrieve(api.organizationId, binding.sessionId, projectsRequestDeadline())
+    .catch(() => null)
+  return session?.data && session.data.state !== 'ended' ? session.data.id : null
+}
+
+/**
  * Runs a command whose stdout must be one JSON document: only the last JSON
  * document it logs is printed, and any other line goes to stderr.
  */
@@ -1347,7 +1385,9 @@ async function commandRecipeInner(
       : undefined
     const model = resolved?.id ?? requestedModel
     const parentExecutionId =
-      options.parent ?? (await resolveCallingExecutionId(env.homeDir))
+      options.parent ??
+      (await resolveCallingExecutionId(env.homeDir)) ??
+      (await openNativeSessionOf(env.homeDir, api))
     if (!parentExecutionId)
       throw new DelegationRejectedError(
         'invalid-credentials',
@@ -1423,6 +1463,7 @@ async function commandRecipeInner(
     const { unlink } = await import('node:fs/promises')
     const refuse = async (message: string) => {
       await unlink(recipe.envFile).catch(() => undefined)
+      await removeWorkerPrompt(recipe.command)
       await api.projects.delivery.delegation.runtimeUpdate(
         api.organizationId, recipe.executionId, {
           runtimeStatus: 'startup_failed',
@@ -1684,26 +1725,6 @@ async function commandDelegateInner(
       }
     }
   }
-  if (!parentExecutionId && !dryRun) {
-    const started = await withPhaseDeadline('starting a calling session', () =>
-      startCallingSession(api, { brief, issue, cwd, title: task ?? 'Orchestrator' })
-    )
-    if ('outage' in started) return offline(started.outage, localTarget)
-    if (!started.executionId) {
-      return failDelegate(
-        out,
-        json,
-        'No calling session could be started: pass --issue <key> or --brief <id>, or --parent <executionId>.',
-        2
-      )
-    }
-    parentExecutionId = started.executionId
-    parentSource = 'started'
-  }
-  if (parentSource === 'started')
-    launchNotes.push(
-      `No calling session; started ${parentExecutionId} for this launch.`
-    )
   let authority: Awaited<ReturnType<typeof resolveLaunchCapabilities>> = {}
   if (parentExecutionId) {
     const claimedParent = parentExecutionId
@@ -2800,6 +2821,10 @@ export async function runCli(
       )
       return false
     })
+  if (group === 'check') {
+    const { commandCheck } = await import('./check.js')
+    return commandCheck(argv.slice(1), out)
+  }
   if (group === 'offline') {
     const parent = flagValue(rest, '--parent')
     const id = rest[0]
@@ -2888,6 +2913,14 @@ export async function runCli(
       : group === 'children'
         ? commandChildren(env, out, args)
         : commandCancel(env, out, args)
+  }
+  if (group === 'live') {
+    const { commandLive } = await import('./live-command.js')
+    return commandLive(
+      env,
+      out,
+      [command, ...rest].filter((a): a is string => a !== undefined)
+    )
   }
   if (group === 'reparent')
     return commandReparent(

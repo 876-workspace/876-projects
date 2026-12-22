@@ -12,11 +12,13 @@ import {
 } from './idempotency.js'
 import {
   BATCH_TOO_LARGE,
+  CREATE_REF_CONFLICT,
   DRY_RUN_HEADER,
   DUPLICATE_IDEMPOTENCY_KEY,
   REF_NOT_SUPPORTED,
   REVISION_NOT_SUPPORTED,
   confirmRequired,
+  createRefNotSupported,
   mixedBatchHeader,
   mixedBatchLine,
   writeFirstLine,
@@ -115,15 +117,28 @@ const VERBS: Record<string, 'created' | 'updated' | 'deleted' | 'linked'> = {
   link: 'linked',
 }
 
+/** The input names a create action's parent record goes by, `ref` first. */
+const PARENT_REF_NAMES = ['ref', 'issue', 'issueId', 'issue_id']
+
 /** The input a call to the operation gets for one item, or why it cannot. */
 function inputFor(
   op: Operation,
   item: Item
 ): { input: Json } | { error: string } {
   const input: Json = { ...item.input }
-  if (item.ref !== undefined && op.action !== 'create') {
-    if (!op.refParam) return { error: REF_NOT_SUPPORTED }
-    input[op.refParam] = item.ref
+  if (item.ref !== undefined) {
+    if (op.action !== 'create') {
+      if (!op.refParam) return { error: REF_NOT_SUPPORTED }
+      input[op.refParam] = item.ref
+    } else {
+      // A new record has no ref of its own, so an item ref can only be its parent.
+      if (!('ref' in op.inputSchema.shape))
+        return { error: createRefNotSupported(op.id) }
+      const named = PARENT_REF_NAMES.filter((name) => input[name] !== undefined)
+      if (named.some((name) => input[name] !== item.ref))
+        return { error: CREATE_REF_CONFLICT }
+      if (!named.length) input.ref = item.ref
+    }
   }
   if (item.expectedRevision !== undefined) {
     if (!('expectedRevision' in op.inputSchema.shape))
@@ -336,12 +351,11 @@ export async function handleWrite(
     )
   } else if (outcomes.length === 1) {
     const only = outcomes[0]!
-    const id = only.ref ?? only.id ?? 'new'
+    // A create action's item ref names the parent, never the new record.
+    const id = only.id ?? (op.action === 'create' ? 'new' : only.ref) ?? 'new'
     output = withFirstLine(
       only.result,
-      only.ok
-        ? line({ ref: only.id ?? id, verb: VERBS[op.action] ?? 'done' })
-        : none
+      only.ok ? line({ ref: id, verb: VERBS[op.action] ?? 'done' }) : none
     )
   } else {
     const appended = outcomes.flatMap((o) =>

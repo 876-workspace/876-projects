@@ -14,7 +14,6 @@ import type { DaemonClient } from '@876/projects/agent-daemon'
 import {
   formatNativeRef,
   harnessFromEnv,
-  nativeRefFromEnv,
   PARENT_SESSION_ENV,
   parseParentSession,
   processStartTime,
@@ -1358,33 +1357,4 @@ export async function commandRun(
 
 /** Where a delegate launch found its parent session. */
 export type DelegateParentSource =
-  'flag' | 'environment' | 'native-session' | 'started'
-
-/**
- * Starts an orchestrator session for a caller that has none, on the Brief's
- * Issue or the given Issue, titled from the Brief; bound to the caller's
- * harness session when the hook exported one.
- */
-export async function startCallingSession(
-  api: DelegationApi,
-  input: { brief?: string; issue?: string; cwd: string; title: string }
-): Promise<{ executionId: string | null } | { outage: string }> {
-  const caller = parseParentSession(process.env[PARENT_SESSION_ENV]?.trim())
-  // A conversation whose hook could not export its ref (remote-control,
-  // desktop) still names itself through the harness's own variables.
-  const callerNativeRef =
-    caller && 'nativeRef' in caller
-      ? formatNativeRef(caller.nativeRef)
-      : nativeRefFromEnv(process.env)
-  return createParentOrchestratorExecution(
-    api,
-    {
-      brief: input.brief,
-      issue: input.issue,
-      cwd: input.cwd,
-      name: input.title,
-    },
-    undefined,
-    callerNativeRef
-  )
-}
+  'flag' | 'environment' | 'native-session'

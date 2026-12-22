@@ -742,3 +742,71 @@ describe('projects_read', () => {
     ).toEqual(['ms_3'])
   })
 })
+
+describe('projects_read fields on a list', () => {
+  const list = (g: Awaited<ReturnType<typeof gateway>>) =>
+    g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'issue',
+        action: 'list',
+        fields: ['key', 'title'],
+      },
+    })
+
+  it('keeps the total count and paging fields when nothing matches', async () => {
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    const result = await list(g)
+    expect(result.structuredContent).toEqual({
+      issues: [],
+      totalCount: 0,
+      hasMore: false,
+      nextCursor: null,
+    })
+    expect(textOf(result)).toContain('totalCount: 0')
+  })
+
+  it('keeps the total count and paging fields beside the matched records', async () => {
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [issueAs('PROJ-1')],
+        has_more: false,
+        total_count: 1,
+        url: '/issues',
+      },
+      error: null,
+    })
+    const result = await list(g)
+    expect(result.structuredContent).toMatchObject({
+      issues: [{ title: 'Title of PROJ-1' }],
+      totalCount: 1,
+      hasMore: false,
+      nextCursor: null,
+    })
+  })
+
+  it('reads an empty list without a total count as empty', async () => {
+    const g = await gateway()
+    vi.spyOn(g.registry, 'dispatch').mockResolvedValue({
+      content: [{ type: 'text', text: 'none' }],
+      structuredContent: { statements: [], hasMore: false },
+    })
+    const result = await list(g)
+    expect(result.structuredContent).toEqual({
+      statements: [],
+      hasMore: false,
+    })
+  })
+})

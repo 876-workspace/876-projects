@@ -20,6 +20,10 @@ import {
   forwardCodexMcpEnv,
   headlessAccessFor,
 } from '../harnesses/command.js'
+import {
+  removeWorkerPrompt,
+  workerPromptInput,
+} from '../harnesses/worker-prompt-input.js'
 import type { DelegationApi } from './delegations.js'
 import { buildWorkerPreamble } from './launch/worker-prompt.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
@@ -407,6 +411,7 @@ export async function buildLaunchRecipe(input: {
       'invalid-credentials'
     )
   let envFile: string | undefined
+  let workerCommand: string[] | undefined
   try {
     const child = buildChildEnv(
       nonInteractiveGitEnv(process.env),
@@ -431,22 +436,26 @@ export async function buildLaunchRecipe(input: {
       continuationNote: execution.continuationNote,
       harness: route.harness,
     })
-    const command = scopedWorkerCommand(
-      forwardCodexMcpEnv(
-        buildDelegatedHarnessCommand(
-          {
-            taskId: execution.taskId ?? executionId,
-            briefId: execution.briefId,
-            harness: route.harness,
-            model: model.rawModelIdentifier,
-            effort: route.effort,
-            access: 'trusted',
-            cwd,
-          },
-          prompt,
-          { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+    const command = (workerCommand = scopedWorkerCommand(
+      await workerPromptInput(
+        forwardCodexMcpEnv(
+          buildDelegatedHarnessCommand(
+            {
+              taskId: execution.taskId ?? executionId,
+              briefId: execution.briefId,
+              harness: route.harness,
+              model: model.rawModelIdentifier,
+              effort: route.effort,
+              access: 'trusted',
+              cwd,
+            },
+            prompt,
+            { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+          ),
+          Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
         ),
-        Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
+        route.harness,
+        host.homeDir
       ),
       executionId,
       undefined,
@@ -455,7 +464,7 @@ export async function buildLaunchRecipe(input: {
           machine.workerMemoryMaxMb ??
           defaultWorkerMemoryMaxMb(totalmem() / 1024 / 1024),
       }
-    )
+    ))
     const recipeEnvFile = join(
       await ensureEnvFileDir(host.homeDir),
       `recipe-${randomUUID()}.env.json`
@@ -514,6 +523,7 @@ export async function buildLaunchRecipe(input: {
     return { ...recipe.data, expiresAt: issued.data.expiresAt }
   } catch (error) {
     if (envFile) await rm(envFile, { force: true }).catch(() => undefined)
+    await removeWorkerPrompt(workerCommand)
     await api.launch
       .revokeDelegationToken(issued.data.id)
       .catch(() => undefined)

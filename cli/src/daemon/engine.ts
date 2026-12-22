@@ -38,6 +38,10 @@ import { readState } from '@876/projects/agent-session-state'
 import type { AgentSession, ExecutionReport } from '@876/projects'
 
 import { catalogHarnessKey } from '../harness.js'
+import {
+  removeWorkerPrompt,
+  unwrappedWorkerCommand,
+} from '../harnesses/worker-prompt-input.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
 
 import {
@@ -3847,6 +3851,7 @@ export class Engine {
       return
     this.queuedReason.delete(entry.id)
     this.queuedAdmission.delete(entry.id)
+    await removeWorkerPrompt(entry.launch?.command)
     this.clearDependencyTimers(entry.id)
     this.scanOnlyEntries.delete(entry.id)
     this.clearStop(entry.id)
@@ -4134,7 +4139,7 @@ export class Engine {
           harness:
             (entry.nativeRef && parseNativeRef(entry.nativeRef)?.harness) ||
             entry.launch?.route ||
-            entry.launch?.command[0] ||
+            unwrappedWorkerCommand(entry.launch?.command ?? [])[0] ||
             'the harness',
           durationMs: exit.at - (entry.spawnedAt ?? entry.registeredAt),
           lastActivity: session ? lastActivity(session) : null,

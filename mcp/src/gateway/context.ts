@@ -1,4 +1,3 @@
-import { buildFleetContext, formatFleetContext } from '@876/agent-runtime'
 import {
   readProjectManifest,
   repoContractFromManifest,
@@ -293,7 +292,8 @@ function capSectionTexts(
   blocks: readonly { name: ContextSection; built: Built }[],
   firstLine: string,
   appended: CallToolResult['content'],
-  extraOverhead = 0
+  extraOverhead = 0,
+  bodyLimit = MAX_CONTEXT_CHARS
 ): string[] {
   const capped = blocks.map(({ name, built: b }) =>
     trimWithinCap(b.text, SECTION_CAPS[name])
@@ -311,8 +311,15 @@ function capSectionTexts(
   )
   const budget = Math.max(
     0,
-    MAX_CONTEXT_CHARS -
-      (firstLine.length + 2 + headingOverhead + appendedOverhead + extraOverhead)
+    Math.min(
+      bodyLimit,
+      MAX_CONTEXT_CHARS -
+        (firstLine.length +
+          2 +
+          headingOverhead +
+          appendedOverhead +
+          extraOverhead)
+    )
   )
   if (totalBody <= budget) return capped
 
@@ -322,6 +329,29 @@ function capSectionTexts(
       ? trimWithinCap(b.text, caps[index]!)
       : capped[index]!
   )
+}
+
+type SectionEntry = [string, { text: string; data: unknown }]
+
+/**
+ * Keep the structured reply within the limit. A client may show it instead of
+ * the text, so the data beside each section goes first, largest first, keeping
+ * only the attempt id the caller needs.
+ */
+function dropDataToFit(entries: readonly SectionEntry[]): SectionEntry[] {
+  const fitted = entries.map(
+    ([name, value]): SectionEntry => [name, { ...value }]
+  )
+  const sizeOf = (value: unknown) => JSON.stringify(value ?? null).length
+  const largestFirst = fitted
+    .filter(([name]) => (CONTEXT_SECTIONS as readonly string[]).includes(name))
+    .sort(([, a], [, b]) => sizeOf(b.data) - sizeOf(a.data))
+  for (const [, value] of largestFirst) {
+    if (sizeOf(Object.fromEntries(fitted)) <= MAX_CONTEXT_CHARS) break
+    const executionId = stringAt(value.data, ['executionId'])
+    value.data = executionId ? { executionId } : null
+  }
+  return fitted
 }
 
 /** The `projects_context` handler. */
@@ -512,11 +542,17 @@ async function buildContext(
         appended.push(block)
   }
 
+  // The readings are in the text; the data beside it only summarizes them.
   const quota =
     role !== 'worker' && deps.readQuota && !args.include
       ? await section(async () => {
-          const { text, ...data } = await deps.readQuota!()
-          return { text, data, appended: [] }
+          const { text, latestObservedAt, ageSeconds, stale, underTenPercent } =
+            await deps.readQuota!()
+          return {
+            text,
+            data: { latestObservedAt, ageSeconds, stale, underTenPercent },
+            appended: [],
+          }
         })
       : undefined
 
@@ -540,11 +576,7 @@ async function buildContext(
             fleetCursors.delete(fleetCursors.keys().next().value!)
           return {
             text: `revision ${answer.revision}\n${answer.text}`,
-            data: {
-              revision: answer.revision,
-              changed: answer.changed,
-              lines: answer.text.split('\n'),
-            },
+            data: { revision: answer.revision, changed: answer.changed },
             appended: [],
           }
         })
@@ -564,36 +596,42 @@ async function buildContext(
     (fleetText !== undefined
       ? (blocks.length > 0 ? 2 : 0) + '## Fleet\n'.length + fleetText.length
       : 0)
-  const sectionTexts = detail
-    ? blocks.map(({ built: b }) => b.text)
-    : capSectionTexts(blocks, firstLine, appended, quotaOverhead)
+  const assemble = (bodyLimit?: number) => {
+    const sectionTexts = detail
+      ? blocks.map(({ built: b }) => b.text)
+      : capSectionTexts(blocks, firstLine, appended, quotaOverhead, bodyLimit)
+    const entries: SectionEntry[] = blocks.map(({ name, built: b }, index) => [
+      name,
+      { text: sectionTexts[index]!, data: b.data },
+    ])
+    if (fleet && fleetText !== undefined)
+      entries.push(['fleet', { text: fleetText, data: fleet.data }])
+    if (quota && quotaText !== undefined)
+      entries.push(['quota', { text: quotaText, data: quota.data }])
+    const fitted = detail ? entries : dropDataToFit(entries)
+    return {
+      sectionTexts,
+      structured: Object.fromEntries(fitted),
+    }
+  }
+  // Section text also counts against the structured reply, so trim it further
+  // when dropping the data was not enough.
+  let reply = assemble()
+  for (let attempt = 0; !detail && attempt < 3; attempt++) {
+    const over = JSON.stringify(reply.structured).length - MAX_CONTEXT_CHARS
+    if (over <= 0) break
+    const body = reply.sectionTexts.reduce((sum, text) => sum + text.length, 0)
+    reply = assemble(Math.max(0, body - over))
+  }
   const textParts = blocks.map(
-    ({ name }, index) => `## ${HEADINGS[name]}\n${sectionTexts[index]}`
+    ({ name }, index) => `## ${HEADINGS[name]}\n${reply.sectionTexts[index]}`
   )
   if (fleetText !== undefined) textParts.push(`## Fleet\n${fleetText}`)
   if (quotaText !== undefined) textParts.push(`## Quota\n${quotaText}`)
-  const fleetContext = role !== 'worker'
-    ? await deps.readFleetContext?.().catch(() => buildFleetContext(null)) ?? buildFleetContext(null)
-    : undefined
-  if (fleetContext) textParts.push(formatFleetContext(fleetContext))
-  const text = textParts.join('\n\n')
-  const structuredEntries: Array<[string, { text: string; data: unknown }]> =
-    blocks.map(({ name, built: b }, index) => [
-      name,
-      {
-        text: sectionTexts[index]!,
-        data: b.data,
-      },
-    ])
-  if (fleet && fleetText !== undefined)
-    structuredEntries.push(['fleet', { text: fleetText, data: fleet.data }])
-  if (quota && quotaText !== undefined) {
-    structuredEntries.push(['quota', { text: quotaText, data: quota.data }])
-  }
   return withFirstLine(
     {
-      content: [{ type: 'text', text }, ...appended],
-      structuredContent: { ...Object.fromEntries(structuredEntries), ...(fleetContext ? { fleetContext } : {}) },
+      content: [{ type: 'text', text: textParts.join('\n\n') }, ...appended],
+      structuredContent: reply.structured,
     },
     firstLine
   )

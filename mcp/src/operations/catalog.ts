@@ -592,6 +592,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
   'docs_error.get': {
     route: 'read',
     effect: 'read',
+    refParam: 'code',
   },
   'docs_error.list': {
     route: 'read',
@@ -613,6 +614,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
   'docs_publication.get': {
     route: 'read',
     effect: 'read',
+    refParam: 'publication',
   },
   'docs_publication.list': {
     route: 'read',
@@ -621,6 +623,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
   'docs_reference.get': {
     route: 'read',
     effect: 'read',
+    refParam: 'entity',
   },
   'docs_reference.list': {
     route: 'read',
@@ -1096,6 +1099,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
   'plan.get': {
     route: 'read',
     effect: 'read',
+    refParam: 'planId',
     legacy: 'plan_get',
   },
   'plan.history': {
@@ -1477,6 +1481,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'read',
     effect: 'read',
     legacy: 'sessions_list',
+  },
+  'session.live': {
+    route: 'read',
+    effect: 'read',
   },
   'session.start': {
     route: 'session',

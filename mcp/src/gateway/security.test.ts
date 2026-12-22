@@ -56,9 +56,16 @@ const NEW_PROJECT_RECORD_OPERATIONS = new Set([
   'plan.list',
 ])
 
+/**
+ * Opened to workers holding `documentation.propose` after the profiles were
+ * removed: their writes are stored as Run drafts (#428, #436).
+ */
+const WORKER_DRAFT_OPERATIONS = new Set(['docs.annotate_error', 'docs.write'])
+
 const legacyAllowsWorker = (op: Operation): boolean => {
   const entry = MCP_TOOL_POLICY[op.registeredName]
   if (!entry) return false
+  if (WORKER_DRAFT_OPERATIONS.has(op.id)) return true
   if (!ROLE_CAPABILITIES.worker.includes(entry.capability)) return false
   if (op.route === 'context') return true
   return (
@@ -445,6 +452,21 @@ const isLegacyOperation = (id: string) =>
       const direct = await g.read({ resource: op.resource, action: op.action })
       expect(allText(direct)).toContain('call projects_context instead')
       expect(policyPreview(op.registeredName, g.config).allowed).toBe(true)
+    }
+  })
+
+  it('refuses the draft docs operations to a worker with no documentation capability', async () => {
+    const principal = configFor('workerA').principal!
+    const g = await serve('workerA', {
+      principal: {
+        ...principal,
+        capabilities: ['execution.self.read', 'execution.self.write'],
+      },
+    })
+    for (const id of ['docs.annotate_error', 'docs.write']) {
+      const op = g.registry.get(id)!
+      expect(policyPreview(op.registeredName, g.config).allowed, id).toBe(false)
+      expect(toolDenied(await op.handler({}, extra)), id).toBe(true)
     }
   })
 

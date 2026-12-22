@@ -134,6 +134,8 @@ describe('gateway live findings', () => {
     expect(result.isError, JSON.stringify(result.content)).not.toBe(true)
     expect(result.structuredContent).toEqual({
       steps: [{ id: 'impstp_123', title: 'Verify', status: 'planned' }],
+      totalCount: 1,
+      hasMore: false,
     })
   })
 

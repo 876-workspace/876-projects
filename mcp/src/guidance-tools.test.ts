@@ -1169,3 +1169,90 @@ describe('PROJECTS_PROJECT_ID priority in resolveAssignmentGuidance', () => {
     }
   })
 })
+
+describe('context.guidance when the service fails after an earlier answer', () => {
+  it('returns the earlier answer marked stale, within the declared output', async () => {
+    const { client: operator, fetchMock } = createClient()
+    const guidanceCacheDir = await mkdtemp(
+      join(tmpdir(), '876-guidance-cache-')
+    )
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      { ...config, guidanceCacheDir },
+      operator
+    )
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'guidance-fallback', version: '1' })
+    await client.connect(ct)
+    clearGuidanceCaches()
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            compliance: {
+              tasks: 'present',
+              evidence: 'ready',
+              docs: 'open',
+            },
+            coreVersion: 1,
+            harnessUnknown: false,
+            stale: false,
+            guidanceDegraded: false,
+            resolutionVersion: '1',
+            warnings: [],
+            required: [],
+            recommended: [],
+            optional: [],
+          },
+          error: null,
+        }),
+        { headers: { 'content-type': 'application/json' } }
+      )
+    )
+    fetchMock.mockRejectedValue(new Error('offline'))
+    try {
+      // An Execution is always re-resolved, so the second call reaches the
+      // service, fails, and falls back to the first answer.
+      const input = { executionId: 'agex_fallback' }
+      await callOperation(registry, 'context.guidance', input)
+      const tool = await callOperation(registry, 'context.guidance', input)
+      expect(tool.isError).not.toBe(true)
+      expect(tool.structuredContent).toMatchObject({
+        stale: true,
+        compliance: { tasks: 'unknown', evidence: 'unknown', docs: 'open' },
+      })
+    } finally {
+      await client.close()
+      await server.close()
+      await rm(guidanceCacheDir, { recursive: true, force: true })
+    }
+  })
+
+  it('returns the bundled rules within the declared output when nothing was read before', async () => {
+    const guidanceCacheDir = await mkdtemp(
+      join(tmpdir(), '876-guidance-cache-')
+    )
+    const { client: operator, fetchMock } = createClient()
+    const { server, registry } = buildProjectsMcpServerWithRegistry(
+      { ...config, guidanceCacheDir },
+      operator
+    )
+    const [ct, st] = InMemoryTransport.createLinkedPair()
+    await server.connect(st)
+    const client = new Client({ name: 'guidance-bundled', version: '1' })
+    await client.connect(ct)
+    clearGuidanceCaches()
+    fetchMock.mockRejectedValue(new Error('offline'))
+    try {
+      const tool = await callOperation(registry, 'context.guidance', {
+        executionId: 'agex_bundled',
+      })
+      expect(tool.isError).not.toBe(true)
+      expect(tool.structuredContent).toMatchObject({ guidanceDegraded: true })
+    } finally {
+      await client.close()
+      await server.close()
+      await rm(guidanceCacheDir, { recursive: true, force: true })
+    }
+  })
+})

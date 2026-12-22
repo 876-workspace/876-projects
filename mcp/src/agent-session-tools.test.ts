@@ -1169,6 +1169,63 @@ describe('bundled role defaults', () => {
     }
   })
 
+  it('returns the live view rows for session.live with the team scope and machine', async () => {
+    const s = await setup()
+    const rows = [
+      {
+        executionId: 'agex_orch',
+        role: 'orchestrator',
+        issueKey: 'PROJ-1',
+        title: 'Orchestrate',
+        harness: 'claude-code',
+        model: 'claude-opus-5-5',
+        effort: 'high',
+        state: 'active',
+        startedAt: '2026-12-20T15:00:00.000Z',
+        lastHeartbeatAt: null,
+        userName: 'Me',
+        machineId: 'mach_hz',
+        workers: [
+          {
+            executionId: 'agex_worker',
+            role: 'worker',
+            issueKey: null,
+            title: 'Parser',
+            harness: 'codex',
+            model: 'gpt-5',
+            effort: 'medium',
+            state: 'active',
+            startedAt: '2026-12-20T15:01:00.000Z',
+            lastHeartbeatAt: null,
+            userName: 'Me',
+            parentId: 'agex_orch',
+            workers: [],
+          },
+        ],
+      },
+    ]
+    const live = vi
+      .spyOn(s.operator.agentSessions, 'live')
+      .mockResolvedValue({ data: { object: 'list', data: rows }, error: null } as never)
+    try {
+      const res = await callOperation(s.registry, 'session.live', {
+        team: true,
+        machine: 'mach_hz',
+      })
+      expect(live).toHaveBeenCalledWith(config.organizationId, {
+        scope: 'team',
+        machine: 'mach_hz',
+      })
+      expect((res.content[0] as { text: string }).text.split('\n')).toEqual([
+        'orchestrator agex_orch active PROJ-1 [claude-code, claude-opus-5-5, high, on mach_hz]',
+        '  worker agex_worker active Parser [codex, gpt-5, medium]',
+      ])
+      expect(res.structuredContent).toEqual({ agents: rows })
+    } finally {
+      await s.close()
+    }
+  })
+
   it('forwards parentId and state in session.list and filters nested trees by parentId', async () => {
     const s = await setup()
     s.list.mockResolvedValueOnce({
@@ -1708,6 +1765,7 @@ describe('bundled role defaults', () => {
       title: 'Coordinate batch',
       stage: 'planning',
       state: 'active',
+      executionStatus: 'running',
       outcome: null,
       summary: null,
       note: null,

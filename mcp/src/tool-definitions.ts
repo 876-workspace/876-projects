@@ -1028,7 +1028,7 @@ export function registerProjectTools(
     'goal.get',
     {
       description:
-        'Get one Goal by ID with member Issues and attachments (Goals group Issues by result), plus continuation cursor when truncated.',
+        'Get one Goal by ID or key with its attachments and member Issue rows (key, title, status, priority, assignee), 25 at a time with a cursor. Read an Issue for its full record.',
       inputSchema: goalGetSchema,
       outputSchema: goalGetOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
