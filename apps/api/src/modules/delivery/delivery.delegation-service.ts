@@ -483,10 +483,7 @@ export async function verifyDelegationToken(
   )
   if (!row || row.revokedAt !== null) return invalid
   if (row.expiresAt <= toDbUnixSeconds(nowUnixSeconds())) return invalid
-  let execution = await repository.retrieveExecution(
-    tenantId,
-    row.executionId
-  )
+  let execution = await repository.retrieveExecution(tenantId, row.executionId)
   // A worker that was only marked lost is the same worker when it calls again.
   if (
     execution?.terminationReason?.startsWith('lost') &&

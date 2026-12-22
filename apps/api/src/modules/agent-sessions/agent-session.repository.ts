@@ -16,7 +16,7 @@ import {
   endOrphanExecutions,
   resumeLostExecution,
 } from '../delivery/delivery.execution-sweep.js'
-import { touchExecutionActivityIfStale } from '../runtime/runtime.repository.js'
+import { touchExecutionActivityIfStale } from '../runtime/runtime.activity.service.js'
 
 // Include launcher-created workers and roots whose session metadata is absent.
 // Session-enabled Runs are the boundary; a partial row set can invent roots.

@@ -2617,8 +2617,7 @@ describe('session activity', () => {
         status: 'cancelled',
         sessionOutcome: 'cancelled',
         finishedAt: timestamp,
-        terminationReason:
-          'lost: No process and no heartbeat for 15 minutes.',
+        terminationReason: 'lost: No process and no heartbeat for 15 minutes.',
       })
     beforeEach(() => {
       mocks.resumeLostByNativeRef.mockImplementation(

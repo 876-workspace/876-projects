@@ -237,6 +237,17 @@ export async function emitPullRequestTriggers(
     connection.tenantId,
     pullRequest.id
   )
+  if (triggers.includes('development.pull-request.opened')) {
+    const { cascadePhaseIssuePullRequestOpenedSafely } =
+      await import('../delivery/delivery.status-cascade.js')
+    await cascadePhaseIssuePullRequestOpenedSafely(
+      connection.tenantId,
+      // A pull request that only relates to an Issue is not that phase's.
+      links
+        .filter((link) => link.tier !== 'relation')
+        .map((link) => link.workItemId)
+    )
+  }
   const events = links.flatMap((link) =>
     triggers.map((trigger) => ({
       trigger,

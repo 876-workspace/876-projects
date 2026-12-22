@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any -- the in-memory rows and filters are untyped by design */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 /**
@@ -27,8 +28,7 @@ const db = vi.hoisted(() => {
       if (condition === undefined) return true
       if (key === 'AND')
         return many(condition).every((item: Row) => matches(row, item))
-      if (key === 'OR')
-        return condition.some((item: Row) => matches(row, item))
+      if (key === 'OR') return condition.some((item: Row) => matches(row, item))
       if (key === 'NOT')
         return !many(condition).some((item: Row) => matches(row, item))
       const value = row[key] ?? null

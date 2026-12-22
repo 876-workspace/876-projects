@@ -2366,6 +2366,16 @@ async function updateWithoutOutbound(
         causationDepth: context?.causationDepth ?? 0,
       })
 
+      if (statusChanged && targetStatus?.category === 'completed') {
+        const { cascadePhaseIssueCompleted } =
+          await import('../delivery/delivery.status-cascade.js')
+        await cascadePhaseIssueCompleted(
+          tenant.id,
+          existing.id,
+          tx.transactionClient
+        )
+      }
+
       if (statusChanged) {
         await automation.appendOutboxEvent(tx.transactionClient, {
           tenantId: tenant.id,
