@@ -59,6 +59,32 @@ const expected =
   'worker-1 (interactive, online): 2.1/7.6 GB free, memory pressure low, CPU pressure low; limits unknown\nworker-2 (agents, online): 2.9/3.7 GB free, draining; limits unknown\nNever stopped: sshd, opencode serve.\nAccounts: none.\nSuspended routes: none.'
 
 describe('fleet status', () => {
+  it('lists an account once across its full and shortened references', () => {
+    const full = `ffcf86c807cd${'a'.repeat(52)}`
+    const entry = (accountRef: string, machineId: string) => ({
+      accountRef,
+      providerKey: 'anthropic',
+      label: 'claude4',
+      kind: 'subscription' as const,
+      status: 'active' as const,
+      planLabel: 'Claude Pro',
+      machines: [machineId],
+      tightestWindow: null,
+      suspendedModels: [],
+      stale: true,
+      nextAvailableAt: null,
+      windows: [],
+    })
+
+    const text = formatFleet({
+      ...fixture,
+      accounts: [entry(full.slice(0, 12), 'agents'), entry(full, 'main')],
+    })
+
+    expect(text.match(/^ {2}claude4 /gm)).toHaveLength(1)
+    expect(text).toContain('machines=worker-2, worker-1')
+  })
+
   it('formats account sections with machines, tightest window, stale flag, unknown state after reset, and signed-out routes', () => {
     const now = Math.floor(Date.parse('2026-11-15T12:00:00Z') / 1000)
     const agyWindow = {

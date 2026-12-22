@@ -9,6 +9,7 @@ import { homedir } from 'node:os'
 import { staleCliBuildWarning } from './build-currency.js'
 import type { CliOutput } from './cli.js'
 import { hostEnvironmentFromProcess } from './env.js'
+import { wantsHelp } from './help-flag.js'
 import { localToolsRepo } from './local-tools-paths.js'
 
 const argv = process.argv.slice(2)
@@ -28,7 +29,8 @@ const out: CliOutput = {
 
 async function run(): Promise<number> {
   const env = hostEnvironmentFromProcess()
-  if (group === 'heavy') {
+  // Help is answered by the whole CLI, which holds every command's usage.
+  if (group === 'heavy' && !wantsHelp(argv)) {
     const { commandHeavy } = await import('./heavy.js')
     return commandHeavy(env, out, argv.slice(1))
   }

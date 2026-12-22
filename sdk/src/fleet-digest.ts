@@ -3,6 +3,7 @@ import type {
   ExecutionBoard,
   ExecutionBoardRequest,
 } from './execution-requests.js'
+import { findFleetAccount, mergeFleetAccounts } from './account-identity.js'
 import {
   quotaCheckIn,
   unlinkedInstallsNote,
@@ -151,17 +152,10 @@ function machineEntries(
 
 function accountEntries(fleet: FleetStatus, now: number): FleetDigestEntry[] {
   const quota = quotaCheckIn(fleet.accounts ?? [], now, fleet.suspendedRoutes ?? [])
-  const accounts = fleet.accounts ?? []
+  const accounts = mergeFleetAccounts(fleet.accounts ?? [], now)
   return quota.accounts.map((reading) => {
-    const account = accounts.find(
-      (row) => row.accountRef === reading.accountRef
-    )
-    const signedOut = (fleet.suspendedRoutes ?? []).some(
-      (route) =>
-        route.status === 'suspended' &&
-        route.reason === 'auth' &&
-        route.accountRef === reading.accountRef
-    )
+    const account = findFleetAccount(accounts, reading.accountRef)
+    const signedOut = reading.refusal !== null
     const exhausted =
       account?.status === 'exhausted' ||
       reading.windows.some((window) => window.remainingPercent <= 0)

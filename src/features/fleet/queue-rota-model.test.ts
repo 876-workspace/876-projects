@@ -175,6 +175,37 @@ describe('queue-rota-model', () => {
     expect(model.accountLoad[0]?.usedPercent).toBe(62)
   })
 
+  it('counts a shortened board reference under its account', () => {
+    const full = `ffcf86c807cd${'a'.repeat(52)}`
+    const model = buildQueueRotaModel({
+      board: {
+        machines: [
+          {
+            machineId: 'machine_1',
+            label: 'hz-main',
+            online: true,
+            requests: [makeRequest({ accountRef: full.slice(0, 12) })],
+          },
+        ],
+      },
+      fleet: fleet({
+        machines: [machine({ id: 'machine_1', label: 'hz-main' })],
+        accounts: [account({ accountRef: full, label: 'claude4' })],
+      }),
+      sessions: [],
+      scale: 'day',
+      anchor: NOW,
+      now: NOW,
+    })
+    expect(model.accountLoad).toEqual([
+      expect.objectContaining({
+        accountRef: full,
+        label: 'claude4',
+        activeRequests: 1,
+      }),
+    ])
+  })
+
   it('deduplicates sessions already covered by a board request and flattens child sessions', () => {
     const board: ExecutionBoard = {
       machines: [

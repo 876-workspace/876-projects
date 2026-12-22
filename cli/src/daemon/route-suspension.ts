@@ -1,6 +1,7 @@
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import { usageReadingAge } from '@876/projects/usage-ledger'
 import { createBucketMap, type BucketMap } from './buckets.js'
+import { sameAccountRef } from '@876/projects'
 
 /**
  * Whether a route is suspended. A model matches through its bucket, so one
@@ -32,6 +33,7 @@ export function isRouteSuspended(
     const accountMatches =
       record.accountRef === null ||
       record.accountRef === '*' ||
+      sameAccountRef(record.accountRef, accountRef) ||
       record.accountRef === (accountRef ?? null) ||
       (!record.accountRef && !accountRef)
 

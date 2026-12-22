@@ -6,6 +6,7 @@ import {
   readState,
 } from '@876/projects/agent-session-state'
 import { CANONICAL_PROJECTS_MCP } from './canonical.js'
+import { wantsHelp } from './help-flag.js'
 import { withPhaseDeadline } from './daemon/phase-deadline.js'
 import type { PreparedLaunchRecipe } from './daemon/launch-recipe.js'
 import type { LaunchRexRecipeResult } from './daemon/rex-recipe-launcher.js'
@@ -148,7 +149,6 @@ import {
   commandOperator,
   guardDeployRollback,
   isOperatorGroup,
-  OPERATOR_USAGE,
 } from './operator/index.js'
 
 export interface CliOutput {
@@ -517,140 +517,10 @@ async function commandEnsure(
   return result.action === 'failed' || result.action === 'misconfigured' ? 1 : 0
 }
 
-function usage(out: CliOutput): number {
-  out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|live|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|check|routing|policy|repos|projects|labels|catalog|executions>'
-  )
-  out.log('       eight76 connect [--url <origin>] [--device]')
-  out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
-  out.log(
-    '       eight76 offline sync [<localExecutionId> --parent <executionId>]'
-  )
-  out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
-  out.log('       eight76 docs <list|search|reference|errors|coverage|check> [--project <key>] [--json]')
-  out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
-  out.log(
-    '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
-  )
-  out.log('       eight76 heavy queue [--json]')
-  out.log(
-    '       eight76 wait <executionId> | --any | --issue <key> | --fleet [--on claim|execution|account|machine] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]'
-  )
-  out.log('       eight76 wait --any --parent <id> --since now [--timeout <ms>] [--json]')
-  out.log('       eight76 watch [--parent <id>] [--timeout <ms>] [--inactivity-timeout <ms>] [--json]')
-  out.log(
-    '       eight76 claim --fingerprint-from <command|test id|error text> --title <text> --finding <owned-defect|operational|unverified> [--scope <glob>…] [--evidence <text>] [--project <key>] [--join] [--json]'
-  )
-  out.log('       eight76 children [--parent <id>] [--json]')
-  out.log('       eight76 live [--team] [--machine <machineId>] [--json]')
-  out.log('       eight76 reparent <executionId> [--parent <id>] [--json]')
-  out.log('       eight76 cancel <executionId> [--reason <text>]')
-  out.log('       eight76 restart --execution <id> [--reason <text>] [--json]')
-  out.log('       eight76 accounts <list|add|map|detect|set-window>')
-  out.log(
-    '       eight76 accounts keepalive <account> [--enable|--disable] [--policy after-reset|schedule|before-work] [--model <m>] [--effort <e>] [--at HH:MM ...] [--json]'
-  )
-  out.log('       eight76 keepalive status [--json]')
-  out.log(
-    '       eight76 t3 connect --url <environment url> --pairing-code <code>'
-  )
-  out.log(`       ${DELEGATE_USAGE}`)
-  out.log(
-    '       eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
-  )
-  out.log(
-    '       eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
-  )
-  out.log(
-    '       guidance sync [--channel canary]          Write the shared rules and skills that apply to this repository'
-  )
-  out.log(
-    "       guidance check [--strict]                 Compare this repository's copies with 876 Projects"
-  )
-  out.log(
-    '       guidance diff <slug>                      Show how a copy differs from the published revision'
-  )
-  out.log(
-    '       guidance diff --all [--json]              Show every shared file that differs'
-  )
-  out.log(
-    "       guidance diff <slug> --propose-upstream   Send this repository's edit to 876 as a draft revision"
-  )
-  out.log(
-    "       guidance import-repo --project <id|key> [--repo <path>]   Archive this repository's agent instructions in 876"
-  )
-  out.log(
-    '       knowledge sync [--repo <path>] [--branch <ref>] [--project <id|key>] [--split-from <repo>]   Sync ADRs and glossaries from the default branch to 876'
-  )
-  out.log(
-    '       software sync [--repo <path>] [--branch <ref>] [--project <id|key>] [--dry-run] [--json]   Discover and sync the software catalog from the default branch'
-  )
-  out.log(
-    "       commits record [<sha>] --run <runId>   Record a commit's files for attribution"
-  )
-  out.log(
-    '       plans import <folder> --project <id|key> [--issue <key>] [--dry-run]   Import a planning folder into 876'
-  )
-  out.log('       plans list --project <id|key>   List Plan IDs, slugs, titles and status')
-  out.log('       plans pull --project <id|key> [--status open|all] [--into plans/] [--force]')
-  out.log(
-    '       plans export <planId> <folder> --project <id|key> [--force]   Write a Plan to a planning folder'
-  )
-  out.log(
-    '       plans reconcile --project <id|key> [--plan <id|key>] [--goal <key|name>] [--apply]   Reconcile Plan, Run, Brief, Decision and Goal records'
-  )
-  out.log(
-    '       release status [unit]                  Show unreleased changes, proposed versions and who is behind'
-  )
-  out.log(
-    '       release status <unit> --compare <a> <b>  Compare two versions or environments'
-  )
-  out.log(
-    '       release prepare <unit...>              Version the chosen units and create candidates in 876 Projects'
-  )
-  out.log(
-    '               --version <0.x.y>              Use this version instead of the proposal (one unit only)'
-  )
-  out.log(
-    '               --pre alpha                    Prepare a prerelease for staging'
-  )
-  out.log(
-    '               --goal <goal>                  Group the releases under a Goal'
-  )
-  out.log(
-    '               --commit                       Also make the release commit (for agents and the daemon)'
-  )
-  out.log(
-    '               --at <sha>                     Cut from an earlier commit on main'
-  )
-  out.log(
-    '       release publish <unit...>              Tag, pack and record the candidates. Never deploys'
-  )
-  out.log(
-    '       release hotfix <unit> --from <tag>     Branch release/<unit>-<0.x> from a production tag and prepare a patch'
-  )
-  out.log(
-    '       release impact <unit> [--create-goal]  Show direct and transitive consumers; optionally open a coordinated Goal'
-  )
-  out.log(
-    "       release verify <unit> <version>        Print the command that checks an artifact's sha256"
-  )
-  out.log(
-    "       deploy <unit> --env <env>              Deploy the unit's latest release (or --version) and record it"
-  )
-  out.log(
-    '               --prod                         Required for --env production'
-  )
-  out.log(
-    '               --version <0.x.y>              Deploy this release instead of the latest'
-  )
-  out.log(
-    '       deploy record                          Record a deployment made another way (--release, --env, --provider, --url, --status)'
-  )
-  out.log(
-    '       deploy rollback <unit> --env <env> [--to <version>] --reason <text> [--withdraw] --yes'
-  )
-  for (const line of OPERATOR_USAGE) out.log(line)
+/** A command line that names no command: the list of commands, as an error. */
+async function usage(out: CliOutput): Promise<number> {
+  const { globalHelp } = await import('./help.js')
+  for (const line of globalHelp()) out.log(line)
   return 2
 }
 
@@ -659,14 +529,16 @@ function flagValue(args: string[], flag: string): string | undefined {
   return index >= 0 ? args[index + 1] : undefined
 }
 
-const DELEGATE_USAGE =
+export const DELEGATE_USAGE =
   'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--wait [--timeout <ms>]] [--install] [--usage] [--json]'
+
+export const RECIPE_USAGE =
+  'eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--runtime rex|t3]'
 
 const REMOTE_DISPATCH_WAIT_MS = 15_000
 const REMOTE_POLL_DELAYS_MS = [25, 100, 250] as const
 
 type ParsedDelegateArgs = {
-  help?: boolean
   task?: string
   brief?: string
   issue?: string
@@ -708,29 +580,6 @@ function parseDelegateArgs(
   | { ok: true; value: ParsedDelegateArgs }
   | { ok: false; error: string; code: number; json: boolean } {
   const json = args.includes('--json')
-  if (args.includes('--help') || args.includes('-h')) {
-    return {
-      ok: true,
-      value: {
-        help: true,
-        cwd: process.cwd(),
-        worktree: false,
-        scopePaths: [],
-        forbiddenPaths: [],
-        after: [],
-        allowOpenDecisions: false,
-        join: false,
-        wait: false,
-        timeoutMs: 600000,
-        confirmTimeoutMs: DEFAULT_CONFIRM_TIMEOUT_MS,
-        install: false,
-        usage: false,
-        json,
-        dryRun: false,
-      },
-    }
-  }
-
   let task: string | undefined
   let brief: string | undefined
   let issue: string | undefined
@@ -1333,12 +1182,6 @@ async function commandRecipeInner(
   )
   if (!parsed.ok) return failDelegate(out, true, parsed.error, parsed.code)
   const options = parsed.value
-  if (options.help) {
-    out.log(
-      'Usage: eight76 recipe --brief <id> [--harness <name>] [--model <model>] [--account <name>] [--cwd <dir>] [--after <id>] [--runtime rex|t3]'
-    )
-    return 0
-  }
   try {
     if (options.access === 'standard')
       throw new DelegationRejectedError(
@@ -1543,10 +1386,6 @@ async function commandDelegateInner(
   const parsedArgs = parseDelegateArgs(args)
   if (!parsedArgs.ok) {
     return failDelegate(out, parsedArgs.json, parsedArgs.error, parsedArgs.code)
-  }
-  if (parsedArgs.value.help) {
-    out.log(`Usage: ${DELEGATE_USAGE}`)
-    return 0
   }
   const selectedProfile = parsedArgs.value.profile
     ? await readLegacyLaunchProfile(env, parsedArgs.value.profile)
@@ -2809,6 +2648,11 @@ export async function runCli(
   out: CliOutput
 ): Promise<number> {
   const [group, command, ...rest] = argv
+  // Help is answered before anything reads credentials or calls the server.
+  if (wantsHelp(argv)) {
+    const { runHelp } = await import('./help.js')
+    return runHelp(argv, out)
+  }
   const sync = (parentOverride?: { id: string; executionId: string }) =>
     syncOfflineExecutions(
       env.homeDir,
@@ -2828,12 +2672,6 @@ export async function runCli(
   if (group === 'offline') {
     const parent = flagValue(rest, '--parent')
     const id = rest[0]
-    if (command === '--help' || command === '-h') {
-      out.log(
-        'Usage: eight76 offline sync [<localExecutionId> --parent <executionId>]'
-      )
-      return 0
-    }
     if (
       command !== 'sync' ||
       (id &&
@@ -2868,8 +2706,8 @@ export async function runCli(
     group !== 'login' &&
     group !== 'connect' &&
     group !== 'daemon' &&
-    !argv.includes('--help') &&
-    !argv.includes('-h')
+    // A collection is bounded to 50 seconds, so it sends nothing else first.
+    !(group === 'usage' && command === 'collect')
   )
     await sync()
   if (group === 'fleet')
@@ -2885,12 +2723,7 @@ export async function runCli(
       env,
       defaultIo((m) => out.log(m))
     )
-    if (
-      code === 0 &&
-      (group === 'login' || group === 'connect') &&
-      !argv.includes('--help') &&
-      !argv.includes('-h')
-    )
+    if (code === 0 && (group === 'login' || group === 'connect'))
       await sync()
     return code
   }

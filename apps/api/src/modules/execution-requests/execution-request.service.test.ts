@@ -34,13 +34,14 @@ const mocks = vi.hoisted(() => {
     run: { findFirst: vi.fn() },
     execution: { findFirst: vi.fn(), findMany: vi.fn() },
     issue: { findMany: vi.fn() },
-    machine: { findMany: vi.fn() },
+    machine: { findMany: vi.fn(), findFirst: vi.fn() },
     executionRuntimeBinding: { findMany: vi.fn() },
     runtimeSessionBinding: { findMany: vi.fn() },
     issueClaim: { findMany: vi.fn() },
     runDispatchItem: {
       createMany: vi.fn(),
       updateMany: vi.fn(),
+      findFirst: vi.fn(),
       findUniqueOrThrow: vi.fn(),
       findMany: vi.fn(),
     },
@@ -54,6 +55,7 @@ import {
   claimExecutionRequest,
   executionBoard,
   listExecutionRequests,
+  moveExecutionRequest,
   postExecutionRequest,
 } from './execution-request.service.js'
 
@@ -109,6 +111,70 @@ describe('execution-request.service (PROJ-246)', () => {
       where: { tenantId, retiredAt: null },
     }))
     expect(board.machines).toEqual([])
+  })
+
+  it('moves to the account the board names by its first 12 characters', async () => {
+    const full = `ffcf86c807cd${'a'.repeat(52)}`
+    const item = {
+      id: 'item_1',
+      machineId: 'mch_1',
+      state: 'requested',
+      spec: { routes: [{ machineId: 'mch_2', accountRef: full }] },
+    }
+    mocks.prisma.runDispatchItem.findFirst.mockResolvedValue(item)
+    // Stop after the write: the reply is not what this test reads.
+    mocks.prisma.runDispatchItem.findUniqueOrThrow.mockRejectedValue(
+      new Error('written')
+    )
+
+    await expect(
+      moveExecutionRequest(
+        tenantId,
+        'key_1',
+        { machineId: 'mch_2', accountRef: full.slice(0, 12) },
+        now
+      )
+    ).rejects.toThrow('written')
+
+    expect(mocks.prisma.runDispatchItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          machineId: 'mch_2',
+          spec: expect.objectContaining({ accountRef: full }),
+        }),
+      })
+    )
+  })
+
+  it('leaves a retired machine off the board', async () => {
+    const rows = [
+      { id: 'mch_old', label: 'old-box', retiredAt: BigInt(now - 60) },
+      { id: 'mch_new', label: 'new-box', retiredAt: null },
+    ].map((row) => ({
+      ...row,
+      osFingerprint: row.id,
+      sampledAt: BigInt(now - 10),
+      lastHeartbeatAt: BigInt(now - 10),
+      updatedAt: BigInt(now - 10),
+      createdAt: 1n,
+      ownerUserId: null,
+      visibility: 'organization',
+      observedProcesses: [],
+      snapshot: null,
+      facts: null,
+      draining: false,
+      enrollments: [{ revokedAt: null }],
+    }))
+    mocks.prisma.machine.findMany.mockImplementation(async ({ where }) =>
+      rows.filter(
+        (row) => where.retiredAt !== null || row.retiredAt === null
+      )
+    )
+
+    const board = await executionBoard(tenantId, undefined, now)
+
+    expect(board.machines.map((machine) => machine.label)).toEqual(['new-box'])
+    expect(JSON.stringify(board)).not.toMatch(/mch_old|old-box/)
   })
 
   it('derives claim holder state and age even without a machine or an owner name', async () => {

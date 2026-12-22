@@ -15,7 +15,10 @@ const host = {
   pathSeparator: ':',
 }
 
-function setup(offered: string[] | null = ['claude-haiku-5-5']) {
+function setup(
+  offered: string[] | null = ['claude-haiku-5-5'],
+  accountRef = 'ref1'
+) {
   const lines: string[] = []
   const updateKeepAlive = vi.fn(
     async (_org: string, _ref: string, body: unknown) => ({
@@ -34,7 +37,7 @@ function setup(offered: string[] | null = ['claude-haiku-5-5']) {
         delivery: { accounts: { retrieve, updateKeepAlive } },
       } as never,
     }),
-    accounts: async () => [{ accountRef: 'ref1', harness: 'claude' } as never],
+    accounts: async () => [{ accountRef, harness: 'claude' } as never],
     offeredModels: async () => offered,
     buckets: createBucketMap(),
   }
@@ -96,6 +99,13 @@ describe('eight76 accounts keepalive', () => {
     expect(lines[0]).toContain('enabled=no policy=after-reset model=-')
     expect(lines[1]).toContain('--model claude-haiku-5-5 --effort low')
     expect(updateKeepAlive).not.toHaveBeenCalled()
+  })
+
+  it('takes the first 12 characters of a reference as that account', async () => {
+    const full = `ffcf86c807cd${'a'.repeat(52)}`
+    const { run, updateKeepAlive } = setup(undefined, full)
+    expect(await run([full.slice(0, 12), '--enable'])).toBe(0)
+    expect(updateKeepAlive).toHaveBeenCalledWith('org', full, expect.anything())
   })
 
   it('never fills the model from the suggestion when saving', async () => {

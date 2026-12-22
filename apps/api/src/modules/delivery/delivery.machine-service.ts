@@ -620,8 +620,17 @@ export async function fleetStatus(
   )
   const visibleMachineIds = new Set(visibleRows.map((row) => row.id))
   const canonicalIdOf = (id: string) => aliasToCanonical.get(id) ?? id
+  const hiddenRefs = hiddenAccountRefs(viewer, allAccounts, [
+    ...allLimits,
+    ...routes.data.flatMap((route) =>
+      route.accountRef ? [{ accountRef: route.accountRef }] : []
+    ),
+  ])
   const accounts = allAccounts
-    .filter((account) => canSee(viewer, account))
+    .filter(
+      (account) =>
+        canSee(viewer, account) && !hiddenRefs.has(account.accountRef)
+    )
     .map((account) => ({
       ...account,
       instances: account.instances.map((instance) => ({
@@ -629,11 +638,16 @@ export async function fleetStatus(
         machineId: canonicalIdOf(instance.machineId),
       })),
     }))
-  const hiddenRefs = hiddenAccountRefs(viewer, allAccounts)
-  const limits =
-    hiddenRefs.size > 0
-      ? allLimits.filter((row) => !hiddenRefs.has(row.accountRef))
-      : allLimits
+  // A reading names its machine only while the viewer can see that machine.
+  const limits = allLimits
+    .filter((row) => !hiddenRefs.has(row.accountRef))
+    .map((row) => ({
+      ...row,
+      observedOnMachineId:
+        row.observedOnMachineId && visibleMachineIds.has(row.observedOnMachineId)
+          ? canonicalIdOf(row.observedOnMachineId)
+          : null,
+    }))
   const bindings = allBindings
     .filter(
       (binding) =>
@@ -677,20 +691,6 @@ export async function fleetStatus(
       : []
     ).map((execution) => [execution.id, execution])
   )
-  const accountLookup: AccountLookup = {
-    byRef: new Map(),
-    byInstance: new Map(),
-  }
-  for (const account of accounts) {
-    const entry = { accountRef: account.accountRef, label: account.label }
-    accountLookup.byRef.set(account.accountRef, entry)
-    for (const instance of account.instances) {
-      accountLookup.byInstance.set(
-        `${canonicalIdOf(instance.machineId)}\0${instance.harnessKey}\0${instance.configLocation}`,
-        entry
-      )
-    }
-  }
   const suspendedRoutes = routes.data.filter(
     (route) =>
       route.status === 'suspended' &&
@@ -704,22 +704,36 @@ export async function fleetStatus(
   const planIds = accounts
     .map((account) => account.planId)
     .filter((id): id is string => Boolean(id))
-  const [trends, plansById] = await Promise.all([
-    readAccountTrends(
-      tenant.data.id,
-      accounts.map((account) => account.accountRef),
-      now
-    ),
-    loadAccountPlansByIds(tenant.data.id, planIds),
-  ])
-  const fleetAccounts = buildFleetAccounts({
+  const plansById = await loadAccountPlansByIds(tenant.data.id, planIds)
+  const accountRows = buildFleetAccounts({
     accounts,
     snapshots: limits,
     suspendedRoutes,
     plansById,
     includeDisabled: options.includeDisabled,
     now,
-  }).map((account) => {
+  })
+  // Every reference of an account, its own full one for each.
+  const accountRefs = new Map(
+    accountRows.flatMap((account) =>
+      [account.accountRef, ...(account.aliasRefs ?? [])].map(
+        (ref) => [ref, account.accountRef] as const
+      )
+    )
+  )
+  const accountRefOf = (ref: string) => accountRefs.get(ref) ?? ref
+  const trends = await readAccountTrends(
+    tenant.data.id,
+    [
+      ...new Set([
+        ...accounts.map((account) => account.accountRef),
+        ...accountRefs.keys(),
+      ]),
+    ],
+    now,
+    accountRefOf
+  )
+  const fleetAccounts = accountRows.map((account) => {
     const trend = trends.get(account.accountRef)
     return {
       ...account,
@@ -730,6 +744,23 @@ export async function fleetStatus(
       readiness: fleetAccountReadiness(account, suspendedRoutes, now),
     }
   })
+  const accountLookup: AccountLookup = {
+    byRef: new Map(),
+    byInstance: new Map(),
+  }
+  for (const account of accounts) {
+    const entry = {
+      accountRef: accountRefOf(account.accountRef),
+      label: account.label,
+    }
+    accountLookup.byRef.set(account.accountRef, entry)
+    for (const instance of account.instances) {
+      accountLookup.byInstance.set(
+        `${canonicalIdOf(instance.machineId)}\0${instance.harnessKey}\0${instance.configLocation}`,
+        entry
+      )
+    }
+  }
   return {
     data: {
       object: 'fleet',

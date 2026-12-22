@@ -158,12 +158,14 @@ export type DelegationApi = {
 
 /** Stored credentials as SDK clients; null when nobody is logged in. */
 export async function resolveDelegationApi(
-  homeDir: string
+  homeDir: string,
+  /** A bounded command passes its own fetch in place of the retrying one. */
+  options: { fetch?: typeof fetch } = {}
 ): Promise<DelegationApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
   if (!credentials) return null
   const { baseUrl, organizationId, userId, credential } = credentials
-  const fetcher = createRetryAfterFetch()
+  const fetcher = options.fetch ?? createRetryAfterFetch()
   return {
     baseUrl,
     organizationId,

@@ -312,7 +312,7 @@ describe('eight76 mcp', () => {
     const env = await emptyEnv()
     const out = collector()
     const code = await runCli(['commits', '--help'], env, out)
-    expect(code).toBe(2)
+    expect(code).toBe(0)
     expect(out.lines.join('\n')).toContain(
       "commits record [<sha>] --run <runId>   Record a commit's files for attribution"
     )
@@ -372,7 +372,7 @@ describe('eight76 mcp', () => {
     )
 
     const depOut = collector()
-    expect(await runCli(['deploy', '--help'], env, depOut)).toBe(2)
+    expect(await runCli(['deploy', '--help'], env, depOut)).toBe(0)
     expect(depOut.lines.join('\n')).toContain(
       'eight76 deploy <unit> --env staging|production'
     )
