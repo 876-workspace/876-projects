@@ -32,27 +32,56 @@ const options = z
     'Option keys must be unique.'
   )
 const common = {
-  label: z.string().trim().min(1).max(100),
-  fieldType,
-  options: options.optional(),
-  required: z.boolean().optional(),
-  description: z.string().trim().nullable().optional(),
-  position: z.number().int().optional(),
-  typeIds: z.array(z.string().trim().min(1)).optional(),
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .describe('Name shown for the field.'),
+  fieldType: fieldType.describe('Kind of value the field holds.'),
+  options: options
+    .optional()
+    .describe('Choices of a select or multi-select field.'),
+  required: z
+    .boolean()
+    .optional()
+    .describe('Whether every Issue needs a value.'),
+  description: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .describe('What the field is for; null clears it.'),
+  position: z
+    .number()
+    .int()
+    .optional()
+    .describe('Sort position among custom fields.'),
+  typeIds: z
+    .array(z.string().trim().min(1))
+    .optional()
+    .describe('Work item type IDs the field is limited to.'),
 }
 const fieldId = z.string().trim().min(1).describe('The Issue custom field ID.')
-const create = z.strictObject({ key, ...common }).superRefine((input, ctx) => {
-  const select =
-    input.fieldType === 'select' || input.fieldType === 'multi-select'
-  if (select ? !input.options?.length : input.options !== undefined)
-    ctx.addIssue({
-      code: 'custom',
-      path: ['options'],
-      message: select
-        ? 'Provide at least one option for a select field.'
-        : 'Only select fields accept options.',
-    })
-})
+const create = z
+  .strictObject({
+    key: key.describe(
+      'Stable key for the new field: lowercase letters, digits and hyphens.'
+    ),
+    ...common,
+  })
+  .superRefine((input, ctx) => {
+    const select =
+      input.fieldType === 'select' || input.fieldType === 'multi-select'
+    if (select ? !input.options?.length : input.options !== undefined)
+      ctx.addIssue({
+        code: 'custom',
+        path: ['options'],
+        message: select
+          ? 'Provide at least one option for a select field.'
+          : 'Only select fields accept options.',
+      })
+  })
 const update = z
   .strictObject({
     ...z.strictObject(common).partial().shape,

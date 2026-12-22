@@ -22,7 +22,12 @@ export const issueClaimOrCreateSchema = z.object({
     .describe(
       'A `df1:` defect fingerprint, or the failing command, test id or error text to fingerprint (then repository is required).'
     ),
-  title: z.string().trim().min(1).max(300),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .describe('Title of the Issue if one is created.'),
   finding: z
     .enum(['owned_defect', 'operational', 'unverified'])
     .describe(
@@ -38,8 +43,18 @@ export const issueClaimOrCreateSchema = z.object({
     .boolean()
     .optional()
     .describe('Share a claimed Issue: the same delivery, a review or a fix pass.'),
-  repository: z.string().trim().min(1).optional(),
-  branch: z.string().trim().min(1).optional(),
+  repository: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Repository the failure belongs to.'),
+  branch: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Branch you are working on.'),
   session: z
     .string()
     .trim()

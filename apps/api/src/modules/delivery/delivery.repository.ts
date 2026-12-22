@@ -2011,6 +2011,25 @@ export async function listDecisionsByRun(
   return rows as DecisionRow[]
 }
 
+/**
+ * What a reader of a Run sees: its own Decisions and those of its Plan, each
+ * once. Imported Decisions belong to the Plan and have no Run.
+ */
+export async function listDecisionsForRun(
+  tenantId: string,
+  run: { id: string; planId: string | null }
+): Promise<DecisionRow[]> {
+  const rows = await prisma.decision.findMany({
+    where: {
+      tenantId,
+      OR: [{ runId: run.id }, ...(run.planId ? [{ planId: run.planId }] : [])],
+    },
+    include: { plan: { select: { key: true } } },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+  })
+  return rows as DecisionRow[]
+}
+
 export async function listDecisionsByScope(
   tenantId: string,
   scope: { planId: string } | { phaseId: string }

@@ -19,6 +19,18 @@ export const unknownAction = (
   allowed: readonly string[]
 ) => `"${resource}" has no action "${action}". Actions: ${list(allowed)}.`
 
+export const ISSUE_SEARCH_NEEDS_TEXT =
+  'Issue search needs the text in filter q (or query).'
+
+/** How to search a resource that has no search action of its own. */
+export const searchWithList = (
+  textFilter: string | undefined,
+  filters: readonly string[]
+) =>
+  textFilter
+    ? `Use action "list" with filter ${textFilter}.`
+    : `Use action "list"; it has no text filter${filters.length ? ` (filters: ${list(filters)})` : ''}.`
+
 export const wrongTool = (
   resource: string,
   action: string,
@@ -157,6 +169,12 @@ export const describeOperation = (
   example: string
 ) =>
   `${id} (${effect}) — ${summary}\nUse: ${tool}\nInput (JSON Schema):\n${schema}\nExample:\n${example}`
+
+export const createRefNotSupported = (operation: string) =>
+  `${operation} takes no item ref. Remove ref and put identifiers in input.`
+
+export const CREATE_REF_CONFLICT =
+  'The item ref and input name different records. Name the record once.'
 
 export const REF_NOT_SUPPORTED =
   'This operation takes no refs; put identifiers in filter or input.'

@@ -11,10 +11,34 @@ export const directoryMemberSchema = z.object({
 export type DirectoryMember = z.infer<typeof directoryMemberSchema>
 
 export const directoryMembersQuerySchema = z.strictObject({
-  project: z.string().trim().min(1).max(160).optional(),
-  q: z.string().trim().min(1).max(160).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(25),
-  startingAfter: z.string().trim().min(1).max(160).optional(),
+  project: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .optional()
+    .describe('Project ID or key; limits the list to its explicit members.'),
+  q: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .optional()
+    .describe('Part of a member name to find.'),
+  limit: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(100)
+    .default(25)
+    .describe('Maximum members to return (1-100).'),
+  startingAfter: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .optional()
+    .describe('Cursor returned as nextStartingAfter by the previous page.'),
 })
 export type DirectoryMembersQuery = {
   project?: string

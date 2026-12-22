@@ -17,8 +17,11 @@ Agents get wrong or missing answers from the context call, Run finalize, the liv
 | 3 Run finalize and plan import | 03 | PROJ-1155, 1157, 1158, 1159, 1160, 1161, 1168, 1169 | Now |
 | 4 Session liveness and Run steps | 04 | PROJ-1162, 1110, 1084 | After phase 1 |
 | 5 Fleet views, command help and usage sync | 05 | PROJ-1163, 1111, 1105, 1152 | After phase 1 |
-| 6 Uncommitted worker changes | 06 | PROJ-1167 | After phases 1 to 5 |
+| 6 CLI tests and remaining failures | 06 | PROJ-1121 | After phases 1 to 5 and 10 |
 | 7 Documentation | 07 | PROJ-1166 | After phase 6 |
+| 8 MCP item references and failing tests | 08 | PROJ-1170, 1171, 1121 | Now |
+| 9 Uncommitted API changes | 09 | PROJ-1167 | Now |
+| 10 API and SDK tests outside delivery | 10 | PROJ-1135, 1151 | Now |
 
 ## Decisions
 
@@ -29,6 +32,7 @@ Agents get wrong or missing answers from the context call, Run finalize, the liv
 ## Risks
 
 - Phases 1, 4 and 5 change the same session and fleet files, so 4 and 5 wait for 1.
+- Phases 8, 9 and 10 run beside phases 1 and 3. Their Briefs name the files those phases own.
 - Merging does not change the live service. Deployment is a separate step after the final review.
 
 ## Verification
