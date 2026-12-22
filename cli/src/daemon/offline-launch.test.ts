@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { runCli } from '../cli.js'
+import { commandDelegate, runCli } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
 import { writeCredentials } from '../integration/credentials.js'
 import { runDaemon } from './index.js'
@@ -51,6 +51,18 @@ describe('offline eight76 launches', () => {
       log: (line) => lines.push(line),
       error: (line) => errors.push(line),
     })
+
+  // The public delegate command now launches a recipe. Exercise the exported
+  // delegation command directly for its offline fallback and replay behavior.
+  const delegate = (...args: string[]) =>
+    commandDelegate(
+      env,
+      {
+        log: (line) => lines.push(line),
+        error: (line) => errors.push(line),
+      },
+      args
+    )
 
   const launchTarget = () => [
     '--harness',
@@ -99,9 +111,11 @@ describe('offline eight76 launches', () => {
       organizationId: 'org_1',
       userId: '',
     })
-    await writeFile(join(home, 'codex'), '#!/bin/sh\nprintf "%s\\n" "$@"\n', {
-      mode: 0o700,
-    })
+    await writeFile(
+      join(home, 'codex'),
+      '#!/bin/sh\nprintf "%s\\n" "$@"\nprintf "STDIN\\n"\ncat\n',
+      { mode: 0o700 }
+    )
     vi.stubGlobal(
       'fetch',
       vi.fn<typeof globalThis.fetch>(async (input, init) => {
@@ -351,8 +365,7 @@ describe('offline eight76 launches', () => {
 
   it('does not start an offline delegate whose predecessors cannot be checked', async () => {
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
-    const code = await cli(
-      'delegate',
+    const code = await delegate(
       '--task',
       'Work after two predecessors',
       ...launchTarget(),
@@ -378,8 +391,7 @@ describe('offline eight76 launches', () => {
   it('launches delegate on 402 and syncs once the parent is supplied', async () => {
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
     expect(
-      await cli(
-        'delegate',
+      await delegate(
         '--task',
         'Fix a defect',
         ...launchTarget(),
@@ -431,8 +443,7 @@ describe('offline eight76 launches', () => {
         mode: 0o700,
       })
       expect(
-        await cli(
-          'delegate',
+        await delegate(
           '--task',
           'Work',
           ...launchTarget(),
@@ -490,8 +501,7 @@ describe('offline eight76 launches', () => {
   it('syncs a delegate with a parent hint on daemon startup', async () => {
     vi.stubEnv('PROJECTS_PARENT_SESSION', 'agex_original')
     expect(
-      await cli(
-        'delegate',
+      await delegate(
         '--task',
         'Work',
         ...launchTarget(),
@@ -529,8 +539,7 @@ describe('offline eight76 launches', () => {
   it('does not launch either command when the reachable API rejects the parent', async () => {
     apiState = 'bad-parent'
     expect(
-      await cli(
-        'delegate',
+      await delegate(
         '--task',
         'Work',
         ...launchTarget(),
@@ -576,6 +585,14 @@ describe('offline eight76 launches', () => {
     )
     const loggedArgs = (await readFile(logFile, 'utf8')).split(/\r?\n/)
     expect(loggedArgs).not.toContain('--dangerously-bypass-approvals-and-sandbox')
+    const stdinStart = loggedArgs.indexOf('STDIN')
+    expect(stdinStart).toBeGreaterThan(0)
+    expect(loggedArgs.slice(0, stdinStart).join(' ')).not.toContain(
+      'Edit files offline'
+    )
+    expect(loggedArgs.slice(stdinStart + 1).join('\n')).toContain(
+      'Edit files offline'
+    )
   })
 
   describe('worker access', () => {

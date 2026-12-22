@@ -1,3 +1,4 @@
+import type { LiveAgent } from '@876/projects'
 import { AsyncLocalStorage } from 'node:async_hooks'
 import {
   OFFLINE_EXECUTION_ENV,
@@ -599,6 +600,10 @@ export const sessionSchemas = {
     limit: z.number().int().min(1).max(100).optional(),
     startingAfter: text.optional(),
   }),
+  'session.live': z.object({
+    team: z.boolean().optional(),
+    machine: text.optional(),
+  }),
 }
 type SessionListRow = {
   id: string
@@ -636,6 +641,22 @@ export function sessionListLine(session: SessionListRow, depth: number): string 
   return `${'  '.repeat(depth)}${role} ${session.id} ${session.stage} ${session.state} ${session.title} [${runs.join(', ')}]${parent}`
 }
 
+/** The live view's rows as text, workers indented under their orchestrator. */
+export function liveLines(agents: readonly LiveAgent[], depth = 0): string[] {
+  return agents.flatMap((agent) => [
+    `${'  '.repeat(depth)}${agent.role} ${agent.executionId} ${agent.state} ${agent.issueKey ?? agent.title} [${[
+      agent.harness ?? 'unknown harness',
+      agent.model,
+      agent.effort,
+      agent.account ? `account ${agent.account}` : null,
+      agent.machineId ? `on ${agent.machineId}` : null,
+    ]
+      .filter(Boolean)
+      .join(', ')}]`,
+    ...liveLines(agent.workers, depth + 1),
+  ])
+}
+
 export function registerAgentSessionTools(
   server: McpServer,
   client: ProjectsOperatorClient,
@@ -668,6 +689,8 @@ export function registerAgentSessionTools(
     state: 'Session state filter.',
     limit: 'Page size (default 25).',
     startingAfter: 'Session ID cursor; returns the sessions after it.',
+    team: 'Every running agent in the organization, not only yours.',
+    machine: 'Only orchestrators with themselves or a worker on this machine id.',
   }
   const workerSession =
     config.principal?.grant.executionId ??
@@ -688,6 +711,8 @@ export function registerAgentSessionTools(
           'session.end':
             'Finish a session with outcome and changed paths. For delegated work, submit the execution.report workflow first; this summary alone is not its written report.',
           'session.list': 'List current session activity as a compact tree.',
+          'session.live':
+            'The live view: running orchestrators with their running workers (harness, model, effort, machine, account, runtime), the same rows the web page shows.',
         }[name],
         inputSchema: lenientSchema(
           z.object(
@@ -703,7 +728,7 @@ export function registerAgentSessionTools(
         ),
         outputSchema: z.object({}).passthrough(),
         annotations: {
-          readOnlyHint: name === 'session.list',
+          readOnlyHint: name === 'session.list' || name === 'session.live',
           destructiveHint: false,
           idempotentHint: name !== 'session.start',
           openWorldHint: false,
@@ -714,7 +739,19 @@ export function registerAgentSessionTools(
         const a = raw as z.infer<(typeof sessionSchemas)['session.start']> &
           z.infer<(typeof sessionSchemas)['session.update']> &
           z.infer<(typeof sessionSchemas)['session.end']> &
-          z.infer<(typeof sessionSchemas)['session.list']>
+          z.infer<(typeof sessionSchemas)['session.list']> &
+          z.infer<(typeof sessionSchemas)['session.live']>
+        if (name === 'session.live') {
+          const r = await client.agentSessions.live(org, {
+            ...(a.team ? { scope: 'team' as const } : {}),
+            ...(a.machine ? { machine: a.machine } : {}),
+          })
+          if (r.error) return toolError(r.error)
+          const lines = liveLines(r.data.data)
+          return toolSuccess(lines.length ? lines.join('\n') : 'No agents running.', {
+            agents: r.data.data,
+          })
+        }
         if (name === 'session.start') {
           const offlineId = process.env[OFFLINE_EXECUTION_ENV]
           if (offlineId && !a.parent) {

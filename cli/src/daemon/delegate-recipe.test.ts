@@ -36,6 +36,7 @@ vi.mock('./rex-recipe-launcher.js', async (orig) => {
 })
 
 import { RexLaunchError } from '../runtimes/rex-runner.js'
+import { workerPromptInput } from '../harnesses/worker-prompt-input.js'
 
 function collector(): CliOutput & { lines: string[]; errors: string[] } {
   const lines: string[] = []
@@ -293,15 +294,20 @@ describe('eight76 delegate launch recipe', () => {
   it('refuses to launch a T3 recipe from the CLI, leaving its env file untouched', async () => {
     const envFile = join(home, 'refused-env.json')
     await writeFile(envFile, '{}')
+    const promptFile = (
+      await workerPromptInput(['claude', 'the Brief'], 'claude', home)
+    ).find((arg) => arg.endsWith('.txt'))!
     recipeMock.buildLaunchRecipe.mockResolvedValue({
       ...recipeFixture(home),
       runtime: 't3' as const,
       after: [],
       envFile,
+      command: ['claude', promptFile],
     })
     const out = collector()
     const code = await runCli(['delegate', '--task', 'Cannot launch', '--runtime', 't3', '--cwd', home], env, out)
     expect(code).toBe(1)
+    await expect(readFile(promptFile, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' })
     expect(out.lines).toHaveLength(1)
     expect(JSON.parse(out.lines[0]!)).toEqual({
       ok: false,

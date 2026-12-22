@@ -587,6 +587,8 @@ export async function worktreeFacts(
     liveCwds: readonly string[]
     owned: ReadonlySet<string>
     t3Root: string
+    /** The commit a daemon worktree started at, when recorded. */
+    start?: string
   }
 ): Promise<WorktreeFacts> {
   const pinned = record.path.includes('/.projects-source/')
@@ -615,6 +617,10 @@ export async function worktreeFacts(
   ])
   facts.dirty = status.code === 0 ? status.stdout.length > 0 : null
   if (facts.dirty !== false || !record.head) return facts
+  if (facts.origin === 'daemon' && options.start && record.head === options.start) {
+    facts.mergedInto = 'its launch base (no commits)'
+    return facts
+  }
   for (const base of options.bases)
     if (
       (await git(repo, ['merge-base', '--is-ancestor', record.head, base]))
@@ -643,6 +649,21 @@ export async function worktreeFacts(
   return facts
 }
 
+/** Whether another ref also holds the branch tip, so deleting it loses nothing. */
+async function heldElsewhere(git: Git, repo: string, branch: string) {
+  const refs = await git(repo, [
+    'for-each-ref',
+    `--contains=refs/heads/${branch}`,
+    '--format=%(refname)',
+  ])
+  return (
+    refs.code === 0 &&
+    refs.stdout
+      .split('\n')
+      .some((ref) => ref && ref !== `refs/heads/${branch}`)
+  )
+}
+
 /** The main checkout of the repository a worktree belongs to. */
 export async function mainCheckout(
   git: Git,
@@ -659,9 +680,17 @@ export async function mainCheckout(
     : common.stdout
 }
 
+/** A worktree a managed launch created; `start` is the commit it began at. */
+export type OwnedWorktree = {
+  path: string
+  repo: string
+  branch: string | null
+  start?: string
+}
+
 /** Worktrees a managed launch ran in, with their branch; the daemon may remove these. */
 export class OwnedWorktrees {
-  private entries: { path: string; repo: string; branch: string | null }[] = []
+  private entries: OwnedWorktree[] = []
   private loaded = false
   constructor(private readonly file: string) {}
 
@@ -685,7 +714,7 @@ export class OwnedWorktrees {
     return this.entries
   }
 
-  async set(entries: { path: string; repo: string; branch: string | null }[]) {
+  async set(entries: OwnedWorktree[]) {
     this.entries = entries
     await mkdir(dirname(this.file), { recursive: true, mode: 0o700 })
     await writeFile(`${this.file}.tmp`, JSON.stringify(entries), {
@@ -987,8 +1016,11 @@ export async function runCleanup(
   const running = options.entries
     .filter((entry) => entry.exit === null && entry.phase !== 'finalized')
     .map((entry) => entry.cwd)
-  const nextOwned: { path: string; repo: string; branch: string | null }[] = []
-  const ownedBranches = owned.filter((entry) => entry.branch)
+  const nextOwned: OwnedWorktree[] = []
+  const ownedBranches: OwnedWorktree[] = owned.filter((entry) => entry.branch)
+  const startOfPath = new Map(
+    owned.flatMap((entry) => (entry.start ? [[entry.path, entry.start] as const] : []))
+  )
   for (const repo of repos) {
     const list = await git(repo, ['worktree', 'list', '--porcelain'])
     if (list.code !== 0) {
@@ -1006,15 +1038,22 @@ export async function runCleanup(
       const ownedHere = [...ownedPaths].some((path) =>
         inside(path, record.path)
       )
+      const start = startOfPath.get(record.path)
       const facts = await worktreeFacts(git, repo, record, {
         bases,
         liveCwds: [...cwds, ...running],
         owned: ownedHere ? new Set([record.path]) : new Set(),
         t3Root,
+        ...(start ? { start } : {}),
       })
       const keepOwned = () => {
         if (facts.origin === 'daemon')
-          nextOwned.push({ path: record.path, repo, branch: record.branch })
+          nextOwned.push({
+            path: record.path,
+            repo,
+            branch: record.branch,
+            ...(start ? { start } : {}),
+          })
       }
       const verdict = classifyWorktree(facts)
       const target = `${record.path}${record.branch ? ` [${record.branch}]` : ''}`
@@ -1051,7 +1090,12 @@ export async function runCleanup(
         reason: `removed: ${verdict.reason}`,
       })
       if (record.branch)
-        ownedBranches.push({ path: record.path, repo, branch: record.branch })
+        ownedBranches.push({
+          path: record.path,
+          repo,
+          branch: record.branch,
+          ...(start ? { start } : {}),
+        })
     }
 
     // Local branches: the daemon's merged phase branches go; other merged branches are proposed.
@@ -1064,6 +1108,13 @@ export async function runCleanup(
       ownedBranches
         .filter((entry) => entry.repo === repo)
         .map((entry) => entry.branch!)
+    )
+    const startOfBranch = new Map(
+      ownedBranches.flatMap((entry) =>
+        entry.repo === repo && entry.start
+          ? [[entry.branch!, entry.start] as const]
+          : []
+      )
     )
     const local = await git(repo, [
       'for-each-ref',
@@ -1089,6 +1140,32 @@ export async function runCleanup(
             return candidate
         return null
       })()
+      // A daemon branch with no commits beyond the commit its worktree started
+      // at holds no work (a worker that ended before changing anything).
+      const start = startOfBranch.get(branch)
+      const empty =
+        !base &&
+        start !== undefined &&
+        (await git(repo, ['merge-base', '--is-ancestor', branch, start]))
+          .code === 0 &&
+        (await heldElsewhere(git, repo, branch))
+      if (empty) {
+        const deleted = await git(repo, ['branch', '-D', branch])
+        const target = `${repo} ${branch}`
+        if (deleted.code === 0)
+          actions.push({
+            kind: 'branch',
+            target,
+            reason: 'deleted: worker branch with no commits beyond its base',
+          })
+        else
+          proposals.push({
+            kind: 'branch',
+            target,
+            reason: 'no commits beyond its base, but git refused to delete it',
+          })
+        continue
+      }
       if (!base) continue
       const target = `${repo} ${branch}`
       if (!mine.has(branch)) {

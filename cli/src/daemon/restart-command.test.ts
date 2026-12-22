@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -252,13 +252,45 @@ describe('eight76 restart', () => {
       expect.objectContaining({
         label: 'agex_lost#2',
         cwd: '/fallback/repo',
-        command: expect.arrayContaining(['claude', expect.stringContaining('Finish the task')]),
+        command: expect.arrayContaining(['claude']),
         env: expect.objectContaining({
           PROJECTS_EXECUTION_ID: 'agex_lost',
           PROJECTS_BRIEF_ID: 'brf_1',
         }),
       }),
     ])
+    const [{ command }] = launched as Array<{ command: string[] }>
+    expect(await readFile(command[4]!, 'utf8')).toContain('Finish the task')
+  })
+
+  it('removes the prompt file when Projects refuses the restart', async () => {
+    const current = session({
+      executionStatus: 'failed',
+      processStatus: 'lost',
+      nativeRef: null,
+      runtime: {
+        provider: 'rex',
+        authority: 'projects',
+        accessMode: 'standard',
+        metadata: null,
+      },
+    })
+    const { api } = apiFor(current, {
+      data: null,
+      error: { code: 'projects/conflict', message: 'Already restarting.' },
+    })
+    const launched: unknown[] = []
+
+    expect(
+      await commandRestart(
+        host,
+        output(),
+        ['--execution', 'agex_lost'],
+        depsFor(api, launched)
+      )
+    ).toBe(1)
+    expect(launched).toEqual([])
+    expect(await readdir(join(home, '.876', 'run', 'prompts'))).toEqual([])
   })
 
   it('resumes a lost claude Execution from its native session id', async () => {

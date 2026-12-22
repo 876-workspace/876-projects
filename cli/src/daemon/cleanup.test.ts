@@ -716,6 +716,103 @@ describe.runIf(process.platform === 'linux')('runCleanup', () => {
       [fx.attached, fx.dirty, fx.unmerged].sort()
     )
   })
+
+  it('removes an ended worker’s clean worktree and branch when it has no commits beyond its launch base', async () => {
+    const root = await temp('cleanup-empty-')
+    const repo = join(root, 'repo')
+    await mkdir(repo)
+    git(repo, 'init', '-q', '-b', 'main')
+    await writeFile(join(repo, 'README.md'), 'hello\n')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-q', '-m', 'init')
+    // The worker launched from a feature base that main does not contain.
+    git(repo, 'checkout', '-q', '-b', 'feat/base')
+    await writeFile(join(repo, 'base.txt'), 'base\n')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-q', '-m', 'feature base')
+    const start = git(repo, 'rev-parse', 'HEAD').trim()
+    git(repo, 'checkout', '-q', 'main')
+    const worker = join(root, 'worker')
+    git(repo, 'worktree', 'add', '-q', '-b', 'fix/worker', worker, start)
+    const home = await temp('cleanup-empty-home-')
+    const runs = join(home, 'runs')
+    await mkdir(runs)
+    const owned = new OwnedWorktrees(join(home, 'owned.json'))
+    await owned.set([{ path: worker, repo, branch: 'fix/worker', start }])
+    const report = await runCleanup({
+      homeDir: home,
+      runsDir: runs,
+      trigger: 'run',
+      runId: 'run_2',
+      repositories: [repo],
+      entries: [],
+      owned,
+      ports: new PortRegistry(join(home, 'ports.json'), {
+        listeners: async () => [],
+      }),
+      tracker: new IdleTracker(),
+      sessions: async () => undefined,
+      read: async () => new Map(),
+      cwds: async () => [],
+      now: () => 1_800_000_000_000,
+      statfs: async () => ({ totalBytes: 100, freeBytes: 90 }),
+    })
+    expect(existsSync(worker)).toBe(false)
+    expect(git(repo, 'branch', '--list', 'fix/worker').trim()).toBe('')
+    expect(git(repo, 'branch', '--list', 'feat/base').trim()).toBe('feat/base')
+    expect(
+      report.actions.map((item) => `${item.kind}: ${item.reason}`)
+    ).toEqual([
+      'worktree: removed: clean and merged into its launch base (no commits)',
+      'branch: deleted: worker branch with no commits beyond its base',
+    ])
+    expect(await owned.load()).toEqual([])
+  })
+
+  it('keeps an empty worker branch that is the only ref holding its launch base', async () => {
+    const root = await temp('cleanup-empty-')
+    const repo = join(root, 'repo')
+    await mkdir(repo)
+    git(repo, 'init', '-q', '-b', 'main')
+    await writeFile(join(repo, 'README.md'), 'hello\n')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-q', '-m', 'init')
+    // The worker launched from a feature base that main does not contain.
+    git(repo, 'checkout', '-q', '-b', 'feat/base')
+    await writeFile(join(repo, 'base.txt'), 'base\n')
+    git(repo, 'add', '.')
+    git(repo, 'commit', '-q', '-m', 'feature base')
+    const start = git(repo, 'rev-parse', 'HEAD').trim()
+    git(repo, 'checkout', '-q', 'main')
+    const worker = join(root, 'worker')
+    git(repo, 'worktree', 'add', '-q', '-b', 'fix/worker', worker, start)
+    const home = await temp('cleanup-empty-home-')
+    const runs = join(home, 'runs')
+    await mkdir(runs)
+    // The base branch is gone, so deleting the worker branch would lose its commit.
+    git(repo, 'branch', '-q', '-D', 'feat/base')
+    const owned = new OwnedWorktrees(join(home, 'owned.json'))
+    await owned.set([{ path: worker, repo, branch: 'fix/worker', start }])
+    const report = await runCleanup({
+      homeDir: home,
+      runsDir: runs,
+      trigger: 'run',
+      runId: 'run_2',
+      repositories: [repo],
+      entries: [],
+      owned,
+      ports: new PortRegistry(join(home, 'ports.json'), {
+        listeners: async () => [],
+      }),
+      tracker: new IdleTracker(),
+      sessions: async () => undefined,
+      read: async () => new Map(),
+      cwds: async () => [],
+      now: () => 1_800_000_000_000,
+      statfs: async () => ({ totalBytes: 100, freeBytes: 90 }),
+    })
+    expect(git(repo, 'rev-parse', 'fix/worker').trim()).toBe(start)
+  })
 })
 
 describe('CleanupService', () => {
