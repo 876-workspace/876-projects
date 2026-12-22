@@ -1855,10 +1855,11 @@ export async function getBriefContext(
     })
   }
 
-  const implSections = reportSectionsForKind('implementation').sections
-  const noteTargets = (['not-done', 'handoff'] as const)
-    .map((key) => implSections.find((s) => s.key === key))
-    .filter((s): s is NonNullable<typeof s> => s !== undefined)
+  const notDone = reportSectionsForKind('implementation').sections.find(
+    (s) => s.key === 'not-done'
+  )
+  // A report may split its follow-ups over several of these headings.
+  const noteHeadings = notDone ? [notDone.heading, ...notDone.synonyms] : []
   const dependencyBriefIds = serializedDependencies
     .filter(
       (dep) =>
@@ -1880,19 +1881,16 @@ export async function getBriefContext(
       depBrief.id
     )
     if (!depReport?.bodyMarkdown) continue
-    for (const target of noteTargets) {
-      const extracted = extractSections(depReport.bodyMarkdown, [
-        target.heading,
-        ...target.synonyms,
-      ])
-      const found = extracted.find((item) => item.text !== null)
-      if (found && found.text !== null && !isEmptyNote(found.text)) {
-        dependencyNotes.push({
-          briefKey: depBrief.key,
-          heading: target.heading,
-          text: found.text.slice(0, 1500),
-        })
-      }
+    for (const section of extractSections(
+      depReport.bodyMarkdown,
+      noteHeadings
+    )) {
+      if (section.text === null || isEmptyNote(section.text)) continue
+      dependencyNotes.push({
+        briefKey: depBrief.key,
+        heading: section.heading,
+        text: section.text.slice(0, 1500),
+      })
     }
   }
 

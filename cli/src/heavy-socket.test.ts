@@ -36,7 +36,7 @@ describe('heavy command over the daemon socket', () => {
     })
   })
 
-  it('admits a worker and a heavy job with zero available memory and 90% pressure', async () => {
+  it('queues a worker but admits a heavy job with zero available memory and 90% pressure', async () => {
     home = await mkdtemp(join(tmpdir(), 'eight76-heavy-socket-'))
     const env = { PROJECTS_DAEMON_DIR: join(home, 'daemon') }
     daemon = await runDaemon({
@@ -64,8 +64,8 @@ describe('heavy command over the daemon socket', () => {
       })
     ).toMatchObject({
       accepted: true,
-      state: 'running',
-      admission: { decision: 'admitted' },
+      state: 'queued',
+      admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
 
     const ownerStartTime = await processStartTime(process.pid)
@@ -135,7 +135,7 @@ describe('heavy command over the daemon socket', () => {
     })
     expect(await client.call('heavy.status', { id: queued.id })).toMatchObject({
       id: queued.id, state: 'queued', position: 1,
-      reason: `1 heavy jobs running (limit 1), behind ${overtakes ? 'candidate' : 'worker'}:check`,
+      reason: `a verification job is already running on this machine (limit 1), behind ${overtakes ? 'candidate' : 'worker'}:check`,
       holder: expect.objectContaining({ key: `${overtakes ? 'candidate' : 'worker'}:check` }),
     })
     expect(session.mock.calls).toEqual([['worker-execution'], ['candidate-execution']])
@@ -226,12 +226,12 @@ describe('heavy command over the daemon socket', () => {
     const second = commandHeavy(env, { log: (line) => secondLines.push(line) },
       ['--class', 'check', '--key', 'projects:typecheck', '--', process.execPath, '-e', 'process.exit(0)'], { client })
     try {
-      await vi.waitFor(() => expect(secondLines[0]).toContain('Queued projects:typecheck: 1 heavy jobs running (limit 1), behind console:typecheck'))
+      await vi.waitFor(() => expect(secondLines[0]).toContain('Queued projects:typecheck: a verification job is already running on this machine (limit 1), behind console:typecheck'))
     } finally { release() }
     expect(await first).toBe(0)
     expect(await second).toBe(0)
     expect(secondLines).toEqual([
-      'Queued projects:typecheck: 1 heavy jobs running (limit 1), behind console:typecheck',
+      'Queued projects:typecheck: a verification job is already running on this machine (limit 1), behind console:typecheck',
       'Admitted projects:typecheck',
     ])
   })
@@ -291,6 +291,8 @@ describe('heavy command over the daemon socket', () => {
 
     const firstLines: string[] = []
     const secondLines: string[] = []
+    let secondSpoke!: () => void
+    const secondSaid = new Promise<void>((resolve) => { secondSpoke = resolve })
     const cmd = ['--verify', 'cli-unit', '--', 'pnpm', 'exec', 'vitest', 'run']
 
     const firstPromise = commandHeavy(cliEnv, { log: (line) => firstLines.push(line) }, cmd, {
@@ -302,7 +304,7 @@ describe('heavy command over the daemon socket', () => {
     })
 
     await enteredPromise
-    const secondPromise = commandHeavy(cliEnv, { log: (line) => secondLines.push(line) }, cmd, {
+    const secondPromise = commandHeavy(cliEnv, { log: (line) => { secondLines.push(line); secondSpoke() } }, cmd, {
       client,
       run: runSecond,
       verificationApi,
@@ -311,10 +313,9 @@ describe('heavy command over the daemon socket', () => {
     })
 
     try {
-      await vi.waitFor(
-        () => expect(secondLines[0] ?? '').toContain('Sharing in-flight verification cli-unit (verif_1)'),
-        { timeout: 4000 }
-      )
+      // The second command's first line says whether it shares or queues.
+      await secondSaid
+      expect(secondLines[0]).toContain('Sharing in-flight verification cli-unit (verif_1)')
     } finally {
       releaseLeader()
     }

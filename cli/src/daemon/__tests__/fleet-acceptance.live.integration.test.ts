@@ -366,7 +366,8 @@ describe('fleet acceptance: live capture', () => {
           .filter((line) => !line.includes('collab_tool_call'))
           .slice(0, 18)
           .map((line) => line.replaceAll('"x"', JSON.stringify(canary)))
-        lines.push(JSON.stringify({ type: 'turn.failed', error: { message: canary } }))
+        const diagnostic = 'Gateway connection failed'
+        lines.push(JSON.stringify({ type: 'turn.failed', error: { message: diagnostic } }))
         const { delivered } = await runEngine({
           level, lines, harness: 'codex', exitCode: 1, tail: canary,
         })
@@ -374,6 +375,7 @@ describe('fleet acceptance: live capture', () => {
         const exit = delivered.find((op) => op.kind === 'runtime-update' && (op.body as { runtimeStatus?: string }).runtimeStatus === 'exited')
         expect(exit?.body).toMatchObject({ endClass: 'crash', exitCode: 1 })
         expect(JSON.stringify(delivered)).not.toContain(canary)
+        expect(JSON.stringify(delivered.filter((op) => op.kind === 'report'))).toContain(diagnostic)
       }
     )
   })

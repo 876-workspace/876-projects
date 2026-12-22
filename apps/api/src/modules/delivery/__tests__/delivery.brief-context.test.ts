@@ -900,6 +900,23 @@ describe('brief context builder (05c)', () => {
         text: 'Keep the migration order.',
       },
     ])
+
+    // The current report contract's own heading is read the same way.
+    mocks.predecessor.mockResolvedValue({
+      id: 'rep_dep',
+      kind: 'implementation',
+      summary: 's',
+      result: 'completed',
+      bodyMarkdown: '## Follow-up actions\n\nRegenerate the client.',
+    })
+    const current = await getBriefContext('org', 'brief_child')
+    expect(current.data?.dependencyNotes).toEqual([
+      {
+        briefKey: 'dep-brief',
+        heading: 'Follow-up actions',
+        text: 'Regenerate the client.',
+      },
+    ])
   })
 })
 

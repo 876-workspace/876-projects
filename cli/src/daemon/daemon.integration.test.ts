@@ -552,8 +552,9 @@ describe('daemon', () => {
     })
     await first.daemon.stop()
     daemons = []
+    const reaped = new Promise((resolve) => child.once('exit', resolve))
     child.kill('SIGKILL')
-    await new Promise((resolve) => setTimeout(resolve, 100))
+    await reaped
     await start()
     await until(() => updates('lost').length > 0)
     expect(updates('lost')[0]!.body).toMatchObject({ endReason: 'lost' })
@@ -596,7 +597,8 @@ describe('daemon', () => {
   }, 15_000)
 
   it('warns when a launch shares a working tree', async () => {
-    const { client } = await start()
+    // Room for both workers; the default limit follows the host's core count.
+    const { client } = await start({ maxWorkers: 2 })
     await client.call('launch', {
       executionId: 'agex_s1',
       command: ['sleep', '30'],

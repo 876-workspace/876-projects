@@ -302,40 +302,27 @@ describe('launch admission', () => {
     expect(entry.exit?.detail).toContain('does not exist')
   })
 
-  it('starts a launch once the server reports the dependency ended or terminal via processStatus', async () => {
-    for (const [index, override] of [
-      { endedAt: '2026-11-24T00:00:00Z' as never },
-      {
-        processStatus: 'lost' as const,
-        endedAt: null,
-        state: 'active' as const,
-      },
-      {
-        processStatus: 'exited' as const,
-        endedAt: null,
-        state: 'active' as const,
-      },
-      {
-        processStatus: 'cancelled' as const,
-        endedAt: null,
-        state: 'active' as const,
-      },
-      {
-        processStatus: 'startup_failed' as const,
-        endedAt: null,
-        state: 'active' as const,
-      },
-    ].entries()) {
-      const depId = `exe_done_${index}`
-      const launchId = `exe_go_${index}`
+  it.each([
+    ['ended', { endedAt: '2026-11-24T00:00:00Z' as never }],
+    ['lost', { processStatus: 'lost' as const }],
+    ['exited', { processStatus: 'exited' as const }],
+    ['cancelled', { processStatus: 'cancelled' as const }],
+    ['startup_failed', { processStatus: 'startup_failed' as const }],
+  ])(
+    'starts a launch once the server reports the dependency %s',
+    async (_name, override) => {
       const engine = await createEngine({
-        api: apiWith({ [depId]: override }),
+        api: apiWith({
+          exe_done: { endedAt: null, state: 'active', ...override },
+        }),
       })
-      const result = await engine.launch(worker(launchId, { after: [depId] }))
+      const result = await engine.launch(
+        worker('exe_go', { after: ['exe_done'] })
+      )
       expect(result.state).toBe('running')
-      await engine.cancel(launchId)
+      await engine.cancel('exe_go')
     }
-  })
+  )
 
   it('counts an attached worker toward the machine limit', async () => {
     const engine = await createEngine({
@@ -508,11 +495,15 @@ describe('launch admission', () => {
 
   it('does not resurrect a cancelled worker while waiting on an async dependency check', async () => {
     const gate = deferred<SessionLookupResult>()
+    const looking = deferred<void>()
     const engine = await createEngine({
       api: apiWith(
         {},
         {
-          onLookup: async () => gate.promise,
+          onLookup: async () => {
+            looking.resolve()
+            return gate.promise
+          },
         }
       ),
     })
@@ -520,7 +511,7 @@ describe('launch admission', () => {
     const launchPromise = engine.launch(
       worker('exe_cancel_race', { after: ['dep_slow'] })
     )
-    await new Promise((resolve) => setTimeout(resolve, 25))
+    await looking.promise
     expect(await engine.cancel('exe_cancel_race', 'aborted')).toBe(true)
 
     gate.resolve({
@@ -537,11 +528,15 @@ describe('launch admission', () => {
 
   it('does not spawn a worker if stop() is called while awaiting a dependency check', async () => {
     const gate = deferred<SessionLookupResult>()
+    const looking = deferred<void>()
     const engine = await createEngine({
       api: apiWith(
         {},
         {
-          onLookup: async () => gate.promise,
+          onLookup: async () => {
+            looking.resolve()
+            return gate.promise
+          },
         }
       ),
     })
@@ -549,7 +544,7 @@ describe('launch admission', () => {
     const launchPromise = engine.launch(
       worker('exe_stop_race', { after: ['dep_slow'] })
     )
-    await new Promise((resolve) => setTimeout(resolve, 25))
+    await looking.promise
     engine.stop()
 
     gate.resolve({
@@ -614,12 +609,17 @@ describe('launch admission', () => {
     // Subsequent tick must NOT re-query already-terminal dep1, and slow dep2 must not block an unrelated launch.
     counts.clear()
     blockDep2 = true
-    const slowTick = engine.admitQueued()
-    await new Promise((resolve) => setTimeout(resolve, 20))
+    let tickDone = false
+    const slowTick = engine.admitQueued().then(() => {
+      tickDone = true
+    })
+    await vi.waitFor(() => expect(counts.get('dep2')).toBe(1), {
+      timeout: 10_000,
+    })
 
-    const started = Date.now()
     const unrelated = await engine.launch(worker('exe_fast'))
-    expect(Date.now() - started).toBeLessThan(1000)
+    // The launch finished while the tick was still held on dep2.
+    expect(tickDone).toBe(false)
     expect(unrelated.state).toBe('running')
     expect(counts.get('dep1') ?? 0).toBe(0)
     expect(counts.get('dep2')).toBe(1)
