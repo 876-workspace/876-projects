@@ -8,8 +8,29 @@ vi.mock('./project-access.js', () => {
   return {
     requireProjectAccess: () => pass,
     requireProjectAccessByMethod: pass,
+    resolveProjectActor: async () => ({ kind: 'service' }),
+    getAccessibleProjectScope: async () => ({ unrestricted: true }),
   }
 })
+
+// The route checks that the entity belongs to the Project before it lists.
+vi.mock('../tenants/index.js', () => ({
+  resolveTenant: async () => ({ id: 'tenant_1' }),
+}))
+vi.mock('../projects/index.js', () => ({
+  resolveProject: async (_tenantId: string, ref: string) => ({ id: ref }),
+}))
+vi.mock('../../db/index.js', () => ({
+  prisma: {
+    softwareEntity: {
+      findFirst: async ({
+        where,
+      }: {
+        where: { OR: Array<{ id?: string }> }
+      }) => ({ id: where.OR[0]!.id }),
+    },
+  },
+}))
 
 vi.mock('../../http/internal-auth.js', () => ({
   requireInternalKey: (_req: unknown, _res: unknown, next: () => void) =>

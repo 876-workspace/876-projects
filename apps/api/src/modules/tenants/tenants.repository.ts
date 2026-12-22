@@ -2,7 +2,6 @@ import { prisma } from '../../db/index.js'
 import { generateId } from '../../platform/ids.js'
 import type { TenantRow } from './tenants.serializers.js'
 import type { WorkStructurePreset } from '../work-structure/presets.js'
-import { seedPresetCustomFields } from '../work-structure/preset-custom-fields.repository.js'
 
 export async function retrieveByOrganization(
   organizationId: string
@@ -181,6 +180,9 @@ export async function createWithTriageProject(params: {
         updatedAt: params.now,
       })),
     })
+    // Loaded here: the module imports this one back.
+    const { seedPresetCustomFields } =
+      await import('../work-structure/index.js')
     await seedPresetCustomFields(
       tx,
       tenant.id,

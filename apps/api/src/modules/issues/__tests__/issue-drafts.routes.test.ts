@@ -138,6 +138,18 @@ describe('private issue draft routes', () => {
       1
     )
   })
+  it('accepts only a template of this organization that fits the Team', async () => {
+    const draft = { ...fields, templateId: 'tpl_1', teamId: 'team_1' }
+    mocks.template.mockResolvedValue({ id: 'tpl_1', teamId: 'team_other' })
+    await request(app('user_1')).post(root).send(draft).expect(403)
+    mocks.template.mockResolvedValue(null)
+    await request(app('user_1')).post(root).send(draft).expect(403)
+    expect(mocks.create).not.toHaveBeenCalled()
+
+    mocks.template.mockResolvedValue({ id: 'tpl_1', teamId: 'team_1' })
+    await request(app('user_1')).post(root).send(draft).expect(201)
+    expect(mocks.template).toHaveBeenLastCalledWith('tenant_1', 'tpl_1')
+  })
   it('does not save a project/team the author cannot access', async () => {
     mocks.scope.mockResolvedValue(false)
     await request(app('user_1'))

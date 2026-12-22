@@ -21,12 +21,26 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 vi.mock('../external-work-items.service.js', () => mocks.service)
+// The Issue guard runs: PROJ-1 sits in an organization-visible Project.
+vi.mock('../../issues/index.js', () => ({
+  resolveIssue: async () => ({ projectId: 'prj_1' }),
+}))
+vi.mock('../../projects/index.js', () => ({
+  resolveProject: async () => ({ id: 'prj_1', visibility: 'organization' }),
+}))
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    projectMember: { findMany: async () => [] },
+    projectTeam: { findMany: async () => [] },
+  },
+}))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({
     id: 'prjten_test_1',
     organizationId: 'org_1',
   })),
 }))
+import { corePerson } from '../../../test/core-directory.js'
 import { createExternalWorkItemsRouter } from '../external-work-items.routes.js'
 const root = '/v1/organizations/org1/issues/PROJ-1'
 async function call(
@@ -62,6 +76,7 @@ beforeEach(() => {
       ...providers.identity,
       verifySessionToken: mocks.verify,
       resolveSessionAccess: mocks.access,
+      loadCoreTeamPeople: async () => [corePerson('human1')],
     },
     entitlements: {
       resolveModules: async (_organizationId, verified) => [

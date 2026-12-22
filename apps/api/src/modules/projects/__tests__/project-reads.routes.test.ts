@@ -21,7 +21,7 @@ const mocks = vi.hoisted(() => ({
   getProjectDocsReadiness: vi.fn(),
   getDocsPageProvenanceResult: vi.fn(),
   getIssueTracesForOrganization: vi.fn(),
-  projectMemberFindFirst: vi.fn(),
+  projectMemberFindMany: vi.fn(),
 }))
 
 vi.mock('../../../db/index.js', () => ({
@@ -30,10 +30,7 @@ vi.mock('../../../db/index.js', () => ({
       findMany: vi.fn().mockResolvedValue([]),
       findFirst: vi.fn().mockResolvedValue(null),
     },
-    projectMember: {
-      findFirst: mocks.projectMemberFindFirst,
-      findMany: vi.fn().mockResolvedValue([]),
-    },
+    projectMember: { findMany: mocks.projectMemberFindMany },
     projectTeam: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
@@ -41,8 +38,13 @@ vi.mock('../../../db/index.js', () => ({
 vi.mock('../../module-state/index.js', () => ({
   effectiveModules: mocks.effectiveModules,
 }))
-vi.mock('../../tenants/index.js', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('../../tenants/index.js')>()),
+// The session guard imports the service file itself.
+vi.mock('../../module-state/module-state.service.js', () => ({
+  effectiveModules: mocks.effectiveModules,
+}))
+// A whole mock: loading the original here would also load project access,
+// which would then keep the real tenant lookup.
+vi.mock('../../tenants/index.js', () => ({
   resolveTenant: mocks.resolveTenant,
 }))
 vi.mock('../projects.service.js', async (importOriginal) => ({
@@ -242,7 +244,7 @@ beforeEach(() => {
     tenantId: 'ten_1',
     visibility: 'organization',
   })
-  mocks.projectMemberFindFirst.mockResolvedValue(null)
+  mocks.projectMemberFindMany.mockResolvedValue([])
   for (const route of routes)
     route.service.mockResolvedValue({ data: route.payload, error: null })
 })
@@ -395,7 +397,7 @@ describe('scope enforcement', () => {
     })
 
     // Non-member receives 404 on all three sibling read routes.
-    mocks.projectMemberFindFirst.mockResolvedValue(null)
+    mocks.projectMemberFindMany.mockResolvedValue([])
     for (const path of [
       `${BASE}/projects/prj_private/activity-union`,
       `${BASE}/projects/prj_private/docs-readiness`,
@@ -410,7 +412,9 @@ describe('scope enforcement', () => {
     expect(mocks.getDocsPageProvenanceResult).not.toHaveBeenCalled()
 
     // Member receives 200 on all three routes.
-    mocks.projectMemberFindFirst.mockResolvedValue({ id: 'pm_1', role: 'viewer' })
+    mocks.projectMemberFindMany.mockResolvedValue([
+      { id: 'pm_1', role: 'viewer' },
+    ])
     for (const path of [
       `${BASE}/projects/prj_private/activity-union`,
       `${BASE}/projects/prj_private/docs-readiness`,

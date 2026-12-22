@@ -15,6 +15,7 @@ import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
 import * as cyclesRepository from './cycles.repository.js'
+import * as presetCustomFields from './preset-custom-fields.repository.js'
 import { getWorkStructurePreset, workStructurePresets } from './presets.js'
 import * as taskListsRepository from './task-lists.repository.js'
 import * as repository from './work-structure.repository.js'
@@ -1206,6 +1207,13 @@ export async function clearCustomFieldValue(
     data: { object: 'projects.custom-field-value', id: fieldId, deleted: true },
     error: null,
   }
+}
+
+/** Adds a preset's custom fields inside the caller's transaction. */
+export function seedPresetCustomFields(
+  ...args: Parameters<typeof presetCustomFields.seedPresetCustomFields>
+) {
+  return presetCustomFields.seedPresetCustomFields(...args)
 }
 
 export async function seedPreset(
