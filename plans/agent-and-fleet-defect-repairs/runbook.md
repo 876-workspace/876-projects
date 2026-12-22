@@ -4,9 +4,9 @@ Workers run on powerhouse with Claude Sonnet at high effort, one per account. Th
 
 | Phase | Worktree | Account | Status |
 | --- | --- | --- | --- |
-| 1 Pending fix pull requests | proj-repairs-p1 | claude4 | Launching |
-| 2 Context and record reads | proj-repairs-p2 | claude3 | Launching |
-| 3 Run finalize and plan import | proj-repairs-p3 | claude2 | Launching |
+| 1 Pending fix pull requests | proj-repairs-p1 | claude4 | Running |
+| 2 Context and record reads | proj-repairs-p2 | claude3 | Merged in #547 |
+| 3 Run finalize and plan import | proj-repairs-p3 | claude2 | Running |
 | 4 Session liveness and Run steps | proj-repairs-p4 | First free | Waiting for 1 |
 | 5 Fleet views, command help and usage sync | proj-repairs-p5 | First free | Waiting for 1 |
 | 6 Uncommitted worker changes | proj-repairs-p6 | First free | Waiting for 1 to 5 |

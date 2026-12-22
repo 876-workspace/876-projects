@@ -1,10 +1,10 @@
 # Recover uncommitted fixes from three worker checkouts
 
-Phase 6 · Issue PROJ-1167
+Phase 6 · Issue PROJ-1167 · Also delivers PROJ-1121, 1135, 1151
 
 ## Objective
 
-Every uncommitted change in three checkouts on powerhouse is landed, already on `main`, or dropped for a stated reason.
+Every uncommitted change in three checkouts on powerhouse is landed, already on `main`, or dropped for a stated reason. The CLI, MCP, API and SDK test suites then pass in full.
 
 ## Sources (read only; never edit, stage, clean or remove them)
 
@@ -21,6 +21,7 @@ Every uncommitted change in three checkouts on powerhouse is landed, already on 
 3. For the CLI tests, run each on the integration branch first. Keep a change only when the test still fails without it. A test change that removes coverage or loosens an assertion needs a stated reason; otherwise fix the code.
 4. Copy needed changes by hand into your worktree. Never overwrite newer code with an older file.
 5. List each file with its category and reason in the report.
+6. After the recovered changes are in, run the full cli, mcp, api and sdk suites, one package at a time, and repair every test that still fails. Decide for each whether the code or the test is wrong, from the Issue, Decision or pull request that last changed the behaviour, and say which in the report. Before phase 6, the MCP suite had 17 failing tests and the API delivery module had 4; both lists are in comments on PROJ-1121 and PROJ-1135. Never skip, delete or loosen a test only to make it pass.
 
 ## Verification
 

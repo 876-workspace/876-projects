@@ -16,8 +16,8 @@ Agents get wrong or missing answers from the context call, Run finalize, the liv
 | 2 Context and record reads | 02 | PROJ-1153, 1154, 1156, 1164, 1165 | Now |
 | 3 Run finalize and plan import | 03 | PROJ-1155, 1157, 1158, 1159, 1160, 1161, 1168, 1169 | Now |
 | 4 Session liveness and Run steps | 04 | PROJ-1162, 1110, 1084 | After phase 1 |
-| 5 Fleet views, command help and usage sync | 05 | PROJ-1163, 1111, 1105, 1152 | After phase 1 |
-| 6 Uncommitted worker changes | 06 | PROJ-1167 | After phases 1 to 5 |
+| 5 Fleet views, command help and usage sync | 05 | PROJ-1163, 1111, 1105, 1152, 1170, 1171 | After phase 1 |
+| 6 Uncommitted worker changes and failing tests | 06 | PROJ-1167, 1121, 1135, 1151 | After phases 1 to 5 |
 | 7 Documentation | 07 | PROJ-1166 | After phase 6 |
 
 ## Decisions
