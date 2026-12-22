@@ -204,7 +204,13 @@ const LIVE_EXECUTION_STATUSES = new Set([
   'starting',
   'connected',
 ])
-const WAITING_STATUSES = new Set(['queued', 'pending', 'waiting', 'blocked'])
+const WAITING_STATUSES = new Set([
+  'queued',
+  'pending',
+  'waiting',
+  'blocked',
+  'held',
+])
 const FAILED_STATUSES = new Set([
   'failed',
   'error',

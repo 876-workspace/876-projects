@@ -1,4 +1,8 @@
-import { findPlanSummary, resolvePlanById } from '../plans/index.js'
+import {
+  findPlanSummary,
+  resolvePlanById,
+  setPlanSourceRef,
+} from '../plans/index.js'
 import { findPageSummary } from '../docs/index.js'
 import { getLogger } from '../../platform/logger.js'
 import type { ExecutionRuntimeAttribution } from '../ai-catalog/ai-catalog.attribution.js'
@@ -2021,6 +2025,102 @@ export async function listDecisionsByScope(
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   })
   return rows as DecisionRow[]
+}
+
+/**
+ * Moves every source reference a planning folder's import recorded from the
+ * old folder name to the new one, so a later import finds the same records.
+ */
+export async function renamePlanFolderRefs(params: {
+  tenantId: string
+  projectId: string
+  planId: string
+  from: string
+  to: string
+}): Promise<void> {
+  const { tenantId, projectId, planId, from, to } = params
+  await prisma.$transaction(async (tx) => {
+    const rename = async (
+      rows: { id: string; sourceRef: string | null }[],
+      prefix: (folder: string) => string,
+      update: (id: string, sourceRef: string) => Promise<unknown>
+    ) => {
+      for (const row of rows) {
+        if (!row.sourceRef?.startsWith(prefix(from))) continue
+        await update(
+          row.id,
+          `${prefix(to)}${row.sourceRef.slice(prefix(from).length)}`
+        )
+      }
+    }
+    const select = { id: true, sourceRef: true } as const
+    await setPlanSourceRef(tx, {
+      tenantId,
+      projectId,
+      planId,
+      sourceRef: `plan:${to}`,
+    })
+    const runRef = (folder: string) => `plan-import:${projectId}:plan:${folder}`
+    const runs = await tx.run.findMany({
+      where: {
+        tenantId,
+        projectId,
+        OR: [
+          { sourceRef: runRef(from) },
+          { sourceRef: { startsWith: `${runRef(from)}:` } },
+        ],
+      },
+      select,
+    })
+    await rename(runs, runRef, (id, sourceRef) =>
+      tx.run.update({ where: { id }, data: { sourceRef } })
+    )
+    const decisionRef = (folder: string) => `decision:${projectId}:${folder}/`
+    const decisions = await tx.decision.findMany({
+      where: { tenantId, sourceRef: { startsWith: decisionRef(from) } },
+      select,
+    })
+    await rename(decisions, decisionRef, (id, sourceRef) =>
+      tx.decision.update({ where: { id }, data: { sourceRef } })
+    )
+    const reportRef = (folder: string) => `report:${projectId}:${folder}/`
+    const executions = await tx.execution.findMany({
+      where: { tenantId, sourceRef: { startsWith: reportRef(from) } },
+      select,
+    })
+    await rename(executions, reportRef, (id, sourceRef) =>
+      tx.execution.update({ where: { id }, data: { sourceRef } })
+    )
+    const reviews = await tx.executionReview.findMany({
+      where: {
+        tenantId,
+        sourceRef: { startsWith: `${from}/` },
+        execution: { run: { projectId } },
+      },
+      select,
+    })
+    await rename(
+      reviews,
+      (folder) => `${folder}/`,
+      (id, sourceRef) =>
+        tx.executionReview.update({ where: { id }, data: { sourceRef } })
+    )
+    // A note reference names its Brief or Project before the folder.
+    const notes = await tx.phaseNote.findMany({
+      where: {
+        tenantId,
+        sourceRef: { contains: `:${from}/` },
+        OR: [{ phase: { planId } }, { brief: { phase: { planId } } }],
+      },
+      select,
+    })
+    for (const note of notes) {
+      await tx.phaseNote.update({
+        where: { id: note.id },
+        data: { sourceRef: note.sourceRef!.replace(`:${from}/`, `:${to}/`) },
+      })
+    }
+  })
 }
 
 export async function listDecisionsByIds(

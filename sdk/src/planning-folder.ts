@@ -49,6 +49,8 @@ export type ParsedBrief = {
   forbiddenPaths: string[]
   dependsOn: string[]
   isSharedRules: boolean
+  /** Why the Brief's phase is on hold, from its `Held:` line; null when it is not. */
+  heldReason: string | null
   body: string
 }
 
@@ -667,6 +669,25 @@ function extractPlanPhaseNames(body: string): Record<number, string> {
   return phaseNames
 }
 
+const HELD_LINE_RE =
+  /^(?:[-*]\s+)?(?:\*\*|__)?Held(?:\*\*|__)?\s*:(?:\*\*|__)?\s*(.+)$/i
+const HELD_LINE_LIMIT = 10
+
+/**
+ * The reason on a `Held: <reason>` line within the first 10 lines of a Brief,
+ * or null. A line inside a code fence does not count.
+ */
+export function briefHeldReason(content: string): string | null {
+  const lines = stripFencedCodeBlocks(content)
+    .split('\n')
+    .slice(0, HELD_LINE_LIMIT)
+  for (const line of lines) {
+    const reason = HELD_LINE_RE.exec(line.trim())?.[1]?.trim()
+    if (reason) return reason
+  }
+  return null
+}
+
 type RawBrief = Omit<ParsedBrief, 'parentKey'> & {
   explicitParent: string | null
 }
@@ -779,6 +800,7 @@ export function parsePlanningFolder(
         forbiddenPaths,
         dependsOn,
         isSharedRules,
+        heldReason: briefHeldReason(file.content),
         body,
       })
       continue
@@ -1026,6 +1048,7 @@ export function parsePlanningFolder(
       forbiddenPaths: b.forbiddenPaths,
       dependsOn: b.dependsOn,
       isSharedRules: b.isSharedRules,
+      heldReason: b.heldReason,
       body: b.body,
     }
     briefs.push({ ...parsedBrief, parentKey })
@@ -1117,9 +1140,66 @@ export function planFolderName(files: readonly FolderFile[]): string {
 }
 
 /** The summary printed by the CLI and returned by the MCP tool (runtime-text.md section 7). */
+const ISSUE_SUMMARY_LIMIT = 280
+
+/**
+ * The summary and description of the Issue an import creates, from the plan's
+ * `## Summary` section. Null when the section is missing or holds no text.
+ */
+export function planIssueText(
+  body: string
+): { summary: string; description: string } | null {
+  const collected: string[] = []
+  let level: number | null = null
+  let fenced = false
+  for (const line of body.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) fenced = !fenced
+    const heading = fenced ? null : /^(#{1,6})\s+(.*?)\s*#*\s*$/.exec(line)
+    if (heading) {
+      const depth = heading[1]!.length
+      if (level !== null && depth <= level) break
+      if (level === null && /^summary:?$/i.test(heading[2]!)) {
+        level = depth
+        continue
+      }
+    }
+    if (level !== null) collected.push(line)
+  }
+  const description = collected
+    .join('\n')
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .trim()
+  const paragraph = description
+    .split(/\n\s*\n/)
+    .map((part) =>
+      part
+        .split('\n')
+        .filter((line) => !/^#{1,6}\s/.test(line))
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    )
+    .find(Boolean)
+  if (!paragraph || /^(TODO|TBD)\b/i.test(paragraph)) return null
+  if (paragraph.length <= ISSUE_SUMMARY_LIMIT)
+    return { summary: paragraph, description }
+  const cut = paragraph.slice(0, ISSUE_SUMMARY_LIMIT - 1)
+  const space = cut.lastIndexOf(' ')
+  return {
+    summary: `${(space > 0 ? cut.slice(0, space) : cut).trimEnd()}…`,
+    description,
+  }
+}
+
 export function formatPlanImportSummary(
   folder: string,
-  items: readonly { path: string; action: string; reason?: string; decisionNumber?: number }[],
+  items: readonly {
+    path: string
+    action: string
+    kind?: string
+    reason?: string
+    decisionNumber?: number
+  }[],
   problems: readonly { path: string; message: string }[] = [],
   documentResult?: {
     documents: {
@@ -1127,6 +1207,7 @@ export function formatPlanImportSummary(
       updated: number
       unchanged: number
       notUploaded: readonly { path: string; reason: string }[]
+      changed?: readonly { path: string; action: 'created' | 'updated' }[]
     }
     skippedTools: number
     dryRun?: boolean
@@ -1151,6 +1232,22 @@ export function formatPlanImportSummary(
     for (const entry of documents.notUploaded)
       lines.push(`Not uploaded: ${entry.path}. ${entry.reason}`)
   }
+  if (preview) {
+    const changes = [
+      ...items,
+      ...(documentResult.documents.changed ?? []).map((entry) => ({
+        ...entry,
+        kind: 'document',
+      })),
+    ]
+    for (const item of changes) {
+      if (item.action !== 'created' && item.action !== 'updated') continue
+      const verb = item.action === 'created' ? 'create' : 'update'
+      lines.push(
+        `would ${verb}: ${item.kind ? `${item.kind} ` : ''}${item.path}`
+      )
+    }
+  }
   for (const item of items) {
     if (item.action === 'conflict') {
       lines.push(`conflict: ${item.path}: ${item.reason ?? ''}`)
@@ -1163,7 +1260,9 @@ export function formatPlanImportSummary(
   }
   for (const item of items) {
     if (item.decisionNumber !== undefined) {
-      lines.push(`Decision #${String(item.decisionNumber).padStart(4, '0')} · ${item.path}`)
+      lines.push(
+        `Decision #${String(item.decisionNumber).padStart(4, '0')} · ${item.path}`
+      )
     }
   }
   for (const problem of problems) {

@@ -1,8 +1,10 @@
 import { createHash } from 'node:crypto'
 import {
+  briefHeldReason,
   checkPlanningFolderWriting,
   parsePlanningFolder,
   planImportGoal,
+  planIssueText,
   stripFileHeaderMetadata,
   type ParsedFinding,
   type ParsedReport,
@@ -28,6 +30,7 @@ import {
   findPlanBySourceRef,
   getPlanDocument,
   planImportRevisionAt,
+  resolvePlanById,
   upsertPlanDocument,
 } from '../plans/index.js'
 import type { PlanStatus } from '../plans/plan-status.js'
@@ -45,6 +48,11 @@ import type {
   SerializedRunStep,
 } from './delivery.serializers.js'
 import { writePlanningFile } from './delivery.plan-import-write.js'
+import {
+  findMatchingPlan,
+  isOpenPlanStatus,
+  planPhaseTitle,
+} from './delivery.plan-import-continuation.js'
 import { resolveImportContent } from './delivery.plan-import-merge.js'
 
 type ServiceResult<T> =
@@ -325,20 +333,25 @@ async function importReview(
     })
   }
 
-  const sourceRef = `${ctx.folder}/${path}`
+  const reviewInput = {
+    execution: ctx.executionId,
+    sourceRef: `${ctx.folder}/${path}`,
+    verdict: review.verdict,
+    summary: review.summary,
+    findings,
+  }
   if (ctx.dryRun) {
-    items.push({ path, kind: 'review', action: 'created', id: null })
+    const compared = await reviewsService.compareImportedReview(
+      ctx.organizationId,
+      reviewInput
+    )
+    if (compared.error) return { error: compared.error }
+    items.push({ path, kind: 'review', action: compared.data, id: null })
     return null
   }
   const result = await reviewsService.importExecutionReview(
     ctx.organizationId,
-    {
-      execution: ctx.executionId,
-      sourceRef,
-      verdict: review.verdict,
-      summary: review.summary,
-      findings,
-    }
+    reviewInput
   )
   if (result.error) return { error: result.error }
   for (const message of result.data.problems) problems.push({ path, message })
@@ -594,15 +607,53 @@ export async function importPlanningFolder(
   const planSourceRef = `plan:${input.folder}`
   // Run, Decision and Execution refs are unique per tenant, so they carry the Project.
   const runSourceRef = `plan-import:${projectId}:${planSourceRef}`
-  const existingPlan = await findPlanBySourceRef(
+  const folderPlan = await findPlanBySourceRef(
     tenantId,
     projectId,
     planSourceRef
   )
+  let existingPlan = folderPlan
+  // The folder name the stored records were imported under.
+  let refFolder = input.folder
+  const refused = (reason: string) => ({
+    data: null,
+    error: getError('projects/plan-import-invalid', { params: { reason } }),
+  })
+  for (const [option, otherPlanId] of [
+    ['--continues', input.continues],
+    ['--supersedes', input.supersedes],
+  ] as const) {
+    if (!otherPlanId) continue
+    if (input.continues && input.supersedes)
+      return refused('Pass --continues or --supersedes, not both.')
+    if (folderPlan?.id === otherPlanId) continue
+    if (folderPlan && option === '--continues')
+      return refused(
+        `Folder ${input.folder} already belongs to plan ${folderPlan.id}, so it cannot continue ${otherPlanId}.`
+      )
+    const other = await resolvePlanById(tenantId, otherPlanId)
+    if (!other || other.projectId !== projectId)
+      return refused(`${option} names no Plan of this Project: ${otherPlanId}.`)
+    if (option === '--supersedes') {
+      if (other.status === 'completed')
+        return refused(`Plan ${otherPlanId} is completed and cannot change.`)
+      continue
+    }
+    if (
+      !isOpenPlanStatus(other.status) ||
+      !other.sourceRef?.startsWith('plan:')
+    )
+      return refused(
+        `Plan ${otherPlanId} is not an open imported Plan, so it cannot be continued.`
+      )
+    existingPlan = other
+    refFolder = other.sourceRef.slice('plan:'.length)
+  }
+  const existingRunRef = `plan-import:${projectId}:plan:${refFolder}`
   const existingRunBySourceRef = await repository.retrieveProjectRunBySourceRef(
     tenantId,
     projectId,
-    runSourceRef
+    existingRunRef
   )
   const existingRunByPlan = existingPlan
     ? await repository.findRunByPlan(tenantId, projectId, existingPlan.id)
@@ -699,7 +750,7 @@ export async function importPlanningFolder(
     id: string
     identifier?: string | null
     projectId?: string | null
-    goalId?: string | null
+    goal?: { id: string } | null
   } | null = null
   let issueAction: PlanImportItem['action'] = 'unchanged'
   const manifestHasIssue = Boolean(
@@ -804,8 +855,25 @@ export async function importPlanningFolder(
       newGoalName = (goalSpec.name ?? goalSpec.key)!.trim().slice(0, 100)
   }
 
+  // A folder with its own Plan or Run is not a renamed one.
+  if (!existingPlan && !existingRun && !input.supersedes && issueId) {
+    const match = await findMatchingPlan({
+      organizationId,
+      tenantId,
+      projectId,
+      issueId,
+      parsed,
+    })
+    if (match)
+      // TODO(guidance): what to do when a plan folder looks renamed.
+      return refused(
+        `Plan ${match} of this Issue already holds most of these Decision, phase and Brief files. To keep that Plan under the new folder name, run the import again with --continues ${match}. To start a new Plan and supersede that one, run it with --supersedes ${match}.`
+      )
+  }
+
+  const createsIssue = !issueId && !existingRun && !handedOverFrom
   const writingFindings = checkPlanningFolderWriting(parsed, {
-    createIssue: !issueId && !existingRun && !handedOverFrom,
+    createIssue: createsIssue,
     newGoalName,
   })
   if (writingFindings.some((finding) => finding.severity === 'error')) {
@@ -841,14 +909,33 @@ export async function importPlanningFolder(
   )
   if (completeness.error) return completeness
 
+  const issueText = createsIssue ? planIssueText(planFile.body) : null
+  if (createsIssue && !issueText)
+    // TODO(guidance): what to add when a plan cannot describe its new Issue.
+    return refused(
+      'This import creates an Issue, and plan.md has no text for it. Add a "## Summary" section with a few sentences about the result, or name an existing Issue with --issue <key>.'
+    )
+
   const cleanedPlan = {
     title: planFile.title,
-    body: stripFileHeaderMetadata(planFile.body),
+    // The Plan service trims the body it stores, so compare a trimmed one.
+    body: stripFileHeaderMetadata(planFile.body).trim(),
   }
 
   let planId: string | null = null
   let planRevisionId: string | null = null
   let existingPlanAssociations: DocumentLink[] = []
+
+  if (existingPlan && refFolder !== input.folder && !input.dryRun) {
+    await repository.renamePlanFolderRefs({
+      tenantId,
+      projectId,
+      planId: existingPlan.id,
+      from: refFolder,
+      to: input.folder,
+    })
+    refFolder = input.folder
+  }
 
   if (!existingPlan) {
     sync['plan.md'] = { base: cleanedPlan }
@@ -1040,6 +1127,8 @@ export async function importPlanningFolder(
           ? 'unchanged'
           : 'updated'
       documents[action]++
+      if (action !== 'unchanged')
+        (documents.changed ??= []).push({ path: document.path, action })
     } else if (planId) {
       const documentResult = await writePlanningFile(
         document.path,
@@ -1125,6 +1214,7 @@ export async function importPlanningFolder(
           issuesService.create(organizationId, {
             projectId,
             title: planFile.title,
+            ...issueText,
             ...(goalId ? { goalId } : {}),
           })
       )
@@ -1137,7 +1227,8 @@ export async function importPlanningFolder(
   }
 
   if (issueAction !== 'created' && goalSpec) {
-    const currentIssueGoalId = resolvedIssue?.goalId ?? null
+    // A serialized Issue carries its Goal as `goal`.
+    const currentIssueGoalId = resolvedIssue?.goal?.id ?? null
     if (currentIssueGoalId && (!goalId || currentIssueGoalId !== goalId)) {
       problems.push({
         path: 'plan.md',
@@ -1403,12 +1494,7 @@ export async function importPlanningFolder(
       })
       continue
     }
-    const phaseTitle =
-      planFile.phaseNames?.[pb.number] ||
-      pb.title
-        .replace(/^(?:Phase\s+\d+[:\s—–-]*|\d+[\s—–-]+)\s*/i, '')
-        .trim() ||
-      pb.title
+    const phaseTitle = planPhaseTitle(planFile, pb)
     const existingPhase = existingPhases.find((p) => p.number === pb.number)
     if (existingPhase) {
       phasesByNumber.set(pb.number, existingPhase.id)
@@ -1479,6 +1565,14 @@ export async function importPlanningFolder(
     for (const [phaseNumber, stepId] of mirrorRes.data.stepsByNumber) {
       stepsByNumber.set(phaseNumber, stepId)
     }
+  }
+
+  const markPhaseHold = (phaseNumber: number, reason: string) => {
+    const path = phaseBriefs.find((b) => b.number === phaseNumber)?.path
+    const item = items.find((i) => i.kind === 'phase' && i.path === path)
+    if (!item) return
+    if (item.action === 'unchanged') item.action = 'updated'
+    item.reason = reason
   }
 
   // Step 7: Briefs (2 passes)
@@ -1801,6 +1895,54 @@ export async function importPlanningFolder(
     }
   }
 
+  // Held phases: a `Held:` line holds the phase's Step, and removing the line
+  // the last import stored lifts it. A hold set by hand is left alone.
+  const heldByPhase = new Map<number, string>()
+  const wasHeldPhases = new Set<number>()
+  for (const brief of parsed.briefs) {
+    if (brief.isSharedRules) continue
+    if (brief.heldReason) heldByPhase.set(brief.number, brief.heldReason)
+    const stored = existingBriefsByKey.get(brief.key)
+    if (stored && briefHeldReason(stored.bodyMarkdown ?? ''))
+      wasHeldPhases.add(brief.number)
+  }
+  const holdPhaseNumbers = [
+    ...new Set([...heldByPhase.keys(), ...wasHeldPhases]),
+  ]
+  if (runId && holdPhaseNumbers.some((n) => stepsByNumber.has(n))) {
+    const listStepsRes = await planService.listSteps(organizationId, runId)
+    if (listStepsRes.error) return { data: null, error: listStepsRes.error }
+    for (const phaseNumber of holdPhaseNumbers) {
+      const step = listStepsRes.data.find(
+        (row) => row.id === stepsByNumber.get(phaseNumber)
+      )
+      if (!step) continue
+      const reason = heldByPhase.get(phaseNumber)
+      const hold =
+        reason !== undefined &&
+        !['held', 'completed', 'canceled'].includes(step.status)
+      const lift = reason === undefined && step.status === 'held'
+      if (!hold && !lift) continue
+      if (!input.dryRun) {
+        const path =
+          phaseBriefs.find((b) => b.number === phaseNumber)?.path ?? 'plan.md'
+        const updateStepRes = await writePlanningFile(path, 'step-update', () =>
+          planService.updateStep(organizationId, step.id, {
+            status: hold ? 'held' : 'planned',
+          })
+        )
+        if (updateStepRes.error)
+          return { data: null, error: updateStepRes.error }
+      }
+      markPhaseHold(phaseNumber, hold ? `Held: ${reason}` : 'Hold lifted.')
+    }
+  } else {
+    // No Run Step yet: a dry run still says which new phases would be held.
+    for (const [phaseNumber, reason] of heldByPhase)
+      if (input.dryRun && !phaseMetaByNumber.has(phaseNumber))
+        markPhaseHold(phaseNumber, `Held: ${reason}`)
+  }
+
   // Step 7b: Companion Brief notes (briefs/NN-slug.notes.md)
   for (const note of parsed.notes) {
     const targetBrief = allBriefsByKey.get(note.briefKey)
@@ -1825,11 +1967,11 @@ export async function importPlanningFolder(
       : null
     const legacySourceRef = rawRef
       ? `note:${rawRef}`
-      : `note:${projectId}:${input.folder}/${note.path}#${digest}`
+      : `note:${projectId}:${refFolder}/${note.path}#${digest}`
     const sourceRef = targetBrief.id
       ? rawRef
         ? `note:${targetBrief.id}:${rawRef}`
-        : `note:${targetBrief.id}:${input.folder}/${note.path}#${digest}`
+        : `note:${targetBrief.id}:${refFolder}/${note.path}#${digest}`
       : legacySourceRef
     const existingNote = targetBrief.id
       ? await repository.findBriefNoteByReference(
@@ -1997,7 +2139,7 @@ export async function importPlanningFolder(
       body: decisionBody(d),
       consequences: d.sections.consequences,
     }
-    const decisionSourceRef = `decision:${projectId}:${input.folder}/D${String(d.sourceNumber ?? d.number).padStart(2, '0')}`
+    const decisionSourceRef = `decision:${projectId}:${refFolder}/D${String(d.sourceNumber ?? d.number).padStart(2, '0')}`
     // A Plan that does not exist yet has no Decisions.
     const recordedDecision =
       planId && d.recordId
@@ -2261,7 +2403,7 @@ export async function importPlanningFolder(
       continue
     }
 
-    const execSourceRef = `report:${projectId}:${input.folder}/${report.path}#${report.attempt}`
+    const execSourceRef = `report:${projectId}:${refFolder}/${report.path}#${report.attempt}`
     const existingExec = runId
       ? await repository.retrieveRunExecutionBySourceRef(
           tenantId,
@@ -2370,6 +2512,7 @@ export async function importPlanningFolder(
           sourceRef: execSourceRef,
         },
         {
+          recordsPastWork: true,
           // The identity comes from the report file, not from an observed session.
           identitySources: {
             harness: 'reported',
@@ -2478,7 +2621,7 @@ export async function importPlanningFolder(
     for (const review of pending.report.reviews) {
       const result = await importReview({
         organizationId,
-        folder: input.folder,
+        folder: refFolder,
         dryRun: input.dryRun === true,
         report: pending.report,
         executionId: pending.executionId,
@@ -2488,6 +2631,38 @@ export async function importPlanningFolder(
         problems,
       })
       if (result?.error) return { data: null, error: result.error }
+    }
+  }
+
+  // Superseding comes last, so a failed import leaves the earlier Plan open.
+  // Its Decisions keep their status.
+  if (input.supersedes && input.supersedes !== planId) {
+    const earlier = await plansService.retrieve(
+      organizationId,
+      projectId,
+      input.supersedes
+    )
+    if (earlier.error) return { data: null, error: earlier.error }
+    if (earlier.data.status !== 'superseded') {
+      if (!input.dryRun) {
+        const superseded = await writePlanningFile(
+          'plan.md',
+          'plan-update',
+          () =>
+            plansService.update(organizationId, projectId, input.supersedes!, {
+              expectedRevisionId:
+                earlier.data.page.currentRevisionId ?? undefined,
+              status: 'superseded',
+            })
+        )
+        if (superseded.error) return { data: null, error: superseded.error }
+      }
+      items.push({
+        path: 'plan.md#supersedes',
+        kind: 'plan',
+        action: 'updated',
+        id: input.supersedes,
+      })
     }
   }
 

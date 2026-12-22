@@ -1243,3 +1243,23 @@ describe('withRunTransaction', () => {
     expect(operation).toHaveBeenCalledWith(nestedTx, lockedRun)
   })
 })
+
+describe('held Steps', () => {
+  it('never lets a held Step or its Briefs block completion', () => {
+    const blockers = resolveResultCompletionBlockers(
+      state({
+        steps: [{ id: 'step_held', status: 'held', sourceRef: 'phase_2' }],
+        briefs: [
+          { id: 'brief_on_step', status: 'ready', stepId: 'step_held' },
+          { id: 'brief_on_phase', status: 'ready', phaseId: 'phase_2' },
+          { id: 'brief_open', status: 'ready' },
+        ],
+        run: { id: 'run', strategy: 'direct', status: 'verifying' },
+        docsEnabled: false,
+      }),
+      'completed'
+    )
+
+    expect(blockers).toContainEqual({ kind: 'briefs', ids: ['brief_open'] })
+  })
+})

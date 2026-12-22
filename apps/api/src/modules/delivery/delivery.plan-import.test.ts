@@ -5,6 +5,9 @@ import { ZodError } from 'zod'
 import { importPlanningFolder } from './delivery.plan-import.js'
 import type { PlanDocument } from '../../db/generated/prisma/client.js'
 
+/** The text an import needs to describe the Issue it creates. */
+const SUMMARY = '\n\n## Summary\n\nThe planned work.'
+
 const mocks = vi.hoisted(() => ({
   documents: new Map<string, PlanDocument>(),
   resolveForProject: vi.fn(),
@@ -59,6 +62,10 @@ const mocks = vi.hoisted(() => ({
   repositoryFindBriefNoteBySourceRef: vi.fn(),
   planImportRevisionAt: vi.fn(),
   repositoryListDecisionRevisions: vi.fn(),
+  repositoryListDecisionsByScope: vi.fn(),
+  repositoryRenamePlanFolderRefs: vi.fn(),
+  listPlanAssociationsForTarget: vi.fn(),
+  resolvePlanById: vi.fn(),
 }))
 
 vi.mock('../../db/index.js', () => ({
@@ -106,6 +113,8 @@ vi.mock('../plans/index.js', async () => ({
   getPlanDocument: async (_tenant: string, _plan: string, path: string) =>
     mocks.documents.get(path) ?? null,
   planImportRevisionAt: mocks.planImportRevisionAt,
+  listPlanAssociationsForTarget: mocks.listPlanAssociationsForTarget,
+  resolvePlanById: mocks.resolvePlanById,
 }))
 vi.mock('../plans/plans.service.js', () => ({
   create: mocks.plansCreate,
@@ -190,6 +199,8 @@ vi.mock('./delivery.repository.js', () => ({
     mocks.repositoryRetrieveRunExecutionBySourceRef,
   listImportedReports: mocks.repositoryListImportedReports,
   listDecisionRevisions: mocks.repositoryListDecisionRevisions,
+  listDecisionsByScope: mocks.repositoryListDecisionsByScope,
+  renamePlanFolderRefs: mocks.repositoryRenamePlanFolderRefs,
 }))
 
 const ok = <T>(data: T) => ({ data, error: null })
@@ -232,7 +243,7 @@ describe('delivery.plan-import', () => {
     // The real tenants.resolveTenant returns the tenant row, or null.
     mocks.resolveTenant.mockResolvedValue({ id: tenantId })
     mocks.repositoryRetrieveProjectInTenant.mockResolvedValue({ id: projectId })
-    mocks.issuesCreate.mockResolvedValue(ok({ id: 'iss_1', goalId: null }))
+    mocks.issuesCreate.mockResolvedValue(ok({ id: 'iss_1', goal: null }))
     mocks.issuesUpdate.mockResolvedValue(ok({ id: 'iss_1' }))
     mocks.workStructureListGoals.mockResolvedValue(ok([]))
     mocks.workStructureCreateGoal.mockImplementation(
@@ -271,6 +282,9 @@ describe('delivery.plan-import', () => {
     mocks.repositoryListImportedReports.mockResolvedValue([])
     mocks.planImportRevisionAt.mockResolvedValue(null)
     mocks.repositoryListDecisionRevisions.mockResolvedValue([])
+    mocks.repositoryListDecisionsByScope.mockResolvedValue([])
+    mocks.listPlanAssociationsForTarget.mockResolvedValue([])
+    mocks.resolvePlanById.mockResolvedValue(null)
     mocks.repositoryCountBriefExecutions.mockResolvedValue(0)
     mocks.plansUpdate.mockResolvedValue(ok({}))
     mocks.planServiceUpdateBrief.mockResolvedValue(ok({}))
@@ -324,9 +338,16 @@ describe('delivery.plan-import', () => {
       folder: 'test-folder',
       dryRun: true,
       files: [
-        { path: 'plan.md', content: '# Storage enforcement works' },
-        { path: 'briefs/01-schema.md', content: '# Phase 1: Schema\n\nAdd storage quota tables.' },
-        { path: 'decisions/D01-quota.md', content: '# OPEN: Default storage quota\n\n## Decision\nChoose a workspace default.' },
+        { path: 'plan.md', content: '# Storage enforcement works' + SUMMARY },
+        {
+          path: 'briefs/01-schema.md',
+          content: '# Phase 1: Schema\n\nAdd storage quota tables.',
+        },
+        {
+          path: 'decisions/D01-quota.md',
+          content:
+            '# OPEN: Default storage quota\n\n## Decision\nChoose a workspace default.',
+        },
       ],
     })
 
@@ -354,8 +375,12 @@ describe('delivery.plan-import', () => {
       return ok({ id: 'plan_1' })
     })
     expect(longPlan.length).toBeGreaterThan(50_000)
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_1', projectId, goal: null })
+    )
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'long-plan',
+      issue: 'iss_1',
       files: [{ path: 'plan.md', content: longPlan }],
     })
     expect(result.error).toBeNull()
@@ -374,8 +399,12 @@ describe('delivery.plan-import', () => {
       planCreateSchema.parse(input)
       return ok({ id: 'plan_1' })
     })
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_1', projectId, goal: null })
+    )
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'long-plan',
+      issue: 'iss_1',
       files: [{ path: 'plan.md', content: longPlan + 'x'.repeat(100_001) }],
     })
     expect(result.data).toBeNull()
@@ -439,7 +468,7 @@ describe('delivery.plan-import', () => {
   it('identifies document validation without masking unexpected storage failures', async () => {
     mockFresh()
     const files = [
-      { path: 'plan.md', content: '# Plan' },
+      { path: 'plan.md', content: '# Plan' + SUMMARY },
       { path: 'research/table.md', content: longPlan },
     ]
     mocks.documentCreate.mockRejectedValueOnce(
@@ -511,7 +540,7 @@ describe('delivery.plan-import', () => {
         {
           path: 'plan.md',
           content:
-            '# Plan\n## Summary\n## Current evidence\n## Decisions\n## Phases\n## Out of scope\n## Resume guide',
+            '# Plan\n## Summary\nThe planned work.\n## Current evidence\n## Decisions\n## Phases\n## Out of scope\n## Resume guide',
         },
         { path: 'briefs/01-index.md', content: '# Index\n## Goal\n## Scope' },
         { path: 'briefs/01a-child.md', content: '# Child\n## Goal' },
@@ -557,7 +586,7 @@ describe('delivery.plan-import', () => {
       folder: 'test-folder',
       dryRun: true,
       files: [
-        { path: 'plan.md', content: '# Plan' },
+        { path: 'plan.md', content: '# Plan' + SUMMARY },
         { path: 'briefs/01-index.md', content: '# Index\n## Goal\n## Scope' },
         { path: 'briefs/01a-child.md', content: '# Child\n## Goal' },
       ],
@@ -580,7 +609,8 @@ describe('delivery.plan-import', () => {
   const minimalFiles = [
     {
       path: 'plan.md',
-      content: '# Delivery Plan\n\nFull plan body content here.',
+      content:
+        '# Delivery Plan\n\n## Summary\n\nStorage moves to PostgreSQL in two phases.\n\n## Details\n\nFull plan body content here.',
     },
     {
       path: 'briefs/01-phase-one.md',
@@ -651,7 +681,7 @@ describe('delivery.plan-import', () => {
   it('imports, preserves and updates documents without rewriting unchanged rows', async () => {
     mockFresh()
     const files = [
-      { path: 'plan.md', content: '# Plan' },
+      { path: 'plan.md', content: '# Plan' + SUMMARY },
       { path: 'runbook.md', content: '# Runbook' },
       { path: 'guidance/a.md', content: '# Guide' },
     ]
@@ -696,7 +726,7 @@ describe('delivery.plan-import', () => {
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'docs',
       files: [
-        { path: 'plan.md', content: '# Plan' },
+        { path: 'plan.md', content: '# Plan' + SUMMARY },
         { path: 'big.md', content: 'a'.repeat(600 * 1024) },
         { path: 'references/picture.png', content: 'image' },
         { path: 'notes.txt', content: 'Notes' },
@@ -725,6 +755,7 @@ describe('delivery.plan-import', () => {
       updated: 0,
       unchanged: 0,
       notUploaded: [],
+      changed: [{ path: 'runbook.md', action: 'created' }],
     })
     expect(result.error).toBeNull()
     expect(result.data?.items).toEqual(expect.arrayContaining([
@@ -753,7 +784,10 @@ describe('delivery.plan-import', () => {
     }))
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'docs',
-      files: [{ path: 'plan.md', content: '# Plan' }, ...files.reverse()],
+      files: [
+        { path: 'plan.md', content: '# Plan' + SUMMARY },
+        ...files.reverse(),
+      ],
     })
     expect(result.data?.documents).toEqual({
       created: 200,
@@ -982,6 +1016,7 @@ describe('delivery.plan-import', () => {
           model: 'reported',
           reasoningEffort: 'reported',
         },
+        recordsPastWork: true,
       }
     )
     // A queued Execution cannot be updated to completed; the report starts and finishes it.
@@ -1035,10 +1070,14 @@ describe('delivery.plan-import', () => {
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'test-folder',
       files: [
-        { path: 'plan.md', content: '# Delivery Plan\n\nPrevious body.' },
+        {
+          path: 'plan.md',
+          content: '# Delivery Plan\n\nPrevious body.' + SUMMARY,
+        },
         {
           path: 'decisions/D03-visibility.md',
-          content: '# Visibility\n\n## Decision\nKeep individual views private.',
+          content:
+            '# Visibility\n\n## Decision\nKeep individual views private.',
         },
       ],
       dryRun: true,
@@ -1982,7 +2021,7 @@ describe('delivery.plan-import', () => {
 
   it('9. an unknown parent is reported as a problem and an existing parent is kept', async () => {
     const files = [
-      { path: 'plan.md', content: '# Plan\n\nBody' },
+      { path: 'plan.md', content: '# Plan\n\nBody' + SUMMARY },
       {
         path: 'briefs/01-phase-one.md',
         content: '# Phase 01: Phase One\n\nBody',
@@ -2346,7 +2385,7 @@ describe('delivery.plan-import', () => {
 
     const result = await importPlanningFolder(orgId, projectId, {
       folder: 'fresh-plan',
-      files: [{ path: 'plan.md', content: '# Fresh Plan\n\nBody.' }],
+      files: [{ path: 'plan.md', content: '# Fresh Plan\n\nBody.' + SUMMARY }],
       createdByUserId: 'usr_importer',
     })
 
@@ -2706,7 +2745,7 @@ describe('delivery.plan-import', () => {
         id: 'iss_276',
         identifier: 'PROJ-276',
         projectId,
-        goalId: null,
+        goal: null,
       })
     )
     mocks.workStructureListGoals.mockResolvedValue(ok([]))
@@ -2889,7 +2928,7 @@ describe('delivery.plan-import', () => {
         id: 'iss_276',
         identifier: 'PROJ-276',
         projectId,
-        goalId: 'ms_db_foundations',
+        goal: { id: 'ms_db_foundations' },
       })
     )
     mocks.planPhasesListPhases.mockResolvedValue(
@@ -2965,7 +3004,7 @@ describe('delivery.plan-import', () => {
         id: 'iss_50',
         identifier: 'PROJ-50',
         projectId,
-        goalId: 'ms_existing',
+        goal: { id: 'ms_existing' },
       })
     )
 
@@ -3163,6 +3202,9 @@ describe('delivery.plan-import', () => {
             '',
             '## Phases',
             '- Status: active',
+            '',
+            '## Summary',
+            'The planned work.',
           ].join('\n'),
         },
       ],
@@ -3182,7 +3224,9 @@ describe('delivery.plan-import', () => {
       files: [
         {
           path: 'plan.md',
-          content: '---\nstatus: active\n---\n# Active Frontmatter Plan\n\nBody.',
+          content:
+            '---\nstatus: active\n---\n# Active Frontmatter Plan\n\nBody.' +
+            SUMMARY,
         },
       ],
     })
@@ -3202,7 +3246,8 @@ describe('delivery.plan-import', () => {
         {
           path: 'plan.md',
           content:
-            '# Active Header Plan\n\n**Goal:** ship-it · **Status:** active\n\n## Summary\nBody.',
+            '# Active Header Plan\n\n**Goal:** ship-it · **Status:** active\n\n## Summary\nBody.' +
+            SUMMARY,
         },
       ],
     })
@@ -3214,5 +3259,251 @@ describe('delivery.plan-import', () => {
       undefined,
       'plan:active-header-plan'
     )
+  })
+
+  describe('the Issue an import creates', () => {
+    it('takes its summary and description from the Summary section', async () => {
+      mockFresh()
+      const long = `Imports tell the truth. ${'More detail follows. '.repeat(30)}`
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'summary',
+        files: [
+          {
+            path: 'plan.md',
+            content: `# Truthful imports\n\n## Summary\n\n${long}\n\n## Other\n\nNot this.`,
+          },
+        ],
+      })
+
+      expect(result.error).toBeNull()
+      const created = mocks.issuesCreate.mock.calls[0]![1]
+      expect(created.description).toBe(long.trim())
+      expect(created.summary.startsWith('Imports tell the truth.')).toBe(true)
+      expect(created.summary.length).toBeLessThanOrEqual(280)
+    })
+
+    it.each([
+      ['no Summary section', '# Plan\n\nBody.'],
+      [
+        'an empty one',
+        '# Plan\n\n## Summary\n\n<!-- say what -->\n\n## Next\n\nBody.',
+      ],
+    ])('refuses a plan with %s and writes nothing', async (_name, content) => {
+      mockFresh()
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'summary',
+        dryRun: true,
+        files: [{ path: 'plan.md', content }],
+      })
+
+      expect(result.error?.code).toBe('projects/plan-import-invalid')
+      expect(result.error?.message).toContain('## Summary')
+      expect(mocks.plansCreate).not.toHaveBeenCalled()
+    })
+  })
+
+  it('reports no changes when an unchanged folder is checked again', async () => {
+    const files = [
+      {
+        path: 'plan.md',
+        content:
+          '\n# Delivery Plan\n\nGoal: Storage\n\n## Summary\n\nStorage moves.\n\n\n',
+      },
+      ...minimalFiles.slice(1),
+    ]
+    mocks.workStructureListGoals.mockResolvedValue(
+      ok([{ id: 'ms_storage', key: 'storage', name: 'Storage' }])
+    )
+    mockFresh()
+    const written = await importThenMockStored('test-folder', files)
+    // The stored Plan body is trimmed, and an Issue carries its Goal as `goal`.
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({
+        page: { body: written.plan.body.trim(), currentRevisionId: 'rev_1' },
+        associations: written.links,
+      })
+    )
+    mocks.workStructureListGoals.mockResolvedValue(
+      ok([{ id: 'ms_storage', key: 'storage', name: 'Storage' }])
+    )
+    mocks.issuesRetrieve.mockResolvedValue(
+      ok({ id: 'iss_1', projectId, goal: { id: 'ms_storage' } })
+    )
+
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'test-folder',
+      files,
+      dryRun: true,
+    })
+
+    expect(result.error).toBeNull()
+    expect(
+      result.data?.items.filter(
+        (item) => !['unchanged', 'staged'].includes(item.action)
+      )
+    ).toEqual([])
+  })
+
+  describe('a renamed plan folder', () => {
+    const renamed = () => minimalFiles
+    const oldPlan = {
+      id: 'plan_old',
+      projectId,
+      status: 'active',
+      sourceRef: 'plan:old-folder',
+      title: 'Delivery Plan',
+      currentRevisionId: 'rev_old',
+      updatedAt: 1000n,
+    }
+
+    function useStoredOldPlan() {
+      mockFresh()
+      mocks.issuesRetrieve.mockResolvedValue(
+        ok({ id: 'iss_1', projectId, goal: null })
+      )
+      mocks.listPlanAssociationsForTarget.mockResolvedValue([
+        { planId: 'plan_old' },
+      ])
+      mocks.resolvePlanById.mockResolvedValue(oldPlan)
+      mocks.planPhasesListPhases.mockImplementation(
+        async (_o: string, _p: string, planId: string) =>
+          ok(
+            planId === 'plan_old'
+              ? [
+                  { id: 'old_1', number: 1, title: 'Phase One' },
+                  { id: 'old_2', number: 2, title: 'Phase Two' },
+                ]
+              : []
+          )
+      )
+      mocks.repositoryListDecisionsByScope.mockResolvedValue([
+        {
+          id: 'd1',
+          number: 41,
+          title: 'Storage',
+          sourceRef: 'decision:prj_test:old-folder/D01',
+        },
+        {
+          id: 'd2',
+          number: 42,
+          title: 'Storage v2',
+          sourceRef: 'decision:prj_test:old-folder/D02',
+        },
+      ])
+      mocks.plansRetrieve.mockResolvedValue(
+        ok({
+          page: { body: 'Old body.', currentRevisionId: 'rev_old' },
+          associations: [],
+        })
+      )
+    }
+
+    it('stops and offers to continue or supersede the matching Plan', async () => {
+      useStoredOldPlan()
+
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'new-folder',
+        issue: 'iss_1',
+        files: renamed(),
+      })
+
+      expect(result.error?.message).toContain('--continues plan_old')
+      expect(result.error?.message).toContain('--supersedes plan_old')
+      expect(mocks.plansCreate).not.toHaveBeenCalled()
+    })
+
+    it('keeps the Plan under the new folder name with continues', async () => {
+      useStoredOldPlan()
+
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'new-folder',
+        issue: 'iss_1',
+        continues: 'plan_old',
+        files: renamed(),
+      })
+
+      expect(result.error).toBeNull()
+      expect(result.data?.planId).toBe('plan_old')
+      expect(mocks.plansCreate).not.toHaveBeenCalled()
+      expect(mocks.repositoryRenamePlanFolderRefs).toHaveBeenCalledWith({
+        tenantId,
+        projectId,
+        planId: 'plan_old',
+        from: 'old-folder',
+        to: 'new-folder',
+      })
+      expect(mocks.repositoryFindPlanDecisionBySourceRef).toHaveBeenCalledWith(
+        tenantId,
+        'plan_old',
+        'decision:prj_test:new-folder/D01'
+      )
+    })
+
+    it('compares against the old names in a dry run and renames nothing', async () => {
+      useStoredOldPlan()
+
+      await importPlanningFolder(orgId, projectId, {
+        folder: 'new-folder',
+        issue: 'iss_1',
+        continues: 'plan_old',
+        dryRun: true,
+        files: renamed(),
+      })
+
+      expect(mocks.repositoryRenamePlanFolderRefs).not.toHaveBeenCalled()
+      expect(mocks.repositoryFindPlanDecisionBySourceRef).toHaveBeenCalledWith(
+        tenantId,
+        'plan_old',
+        'decision:prj_test:old-folder/D01'
+      )
+    })
+
+    it('starts a new Plan and supersedes the old one without touching its Decisions', async () => {
+      useStoredOldPlan()
+
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'new-folder',
+        issue: 'iss_1',
+        supersedes: 'plan_old',
+        files: renamed(),
+      })
+
+      expect(result.error).toBeNull()
+      expect(result.data?.planId).toBe('plan_1')
+      expect(mocks.plansUpdate).toHaveBeenCalledWith(
+        orgId,
+        projectId,
+        'plan_old',
+        { expectedRevisionId: 'rev_old', status: 'superseded' }
+      )
+      expect(mocks.planServiceUpdateDecision).not.toHaveBeenCalledWith(
+        orgId,
+        expect.anything(),
+        expect.objectContaining({ status: 'accepted' }),
+        expect.anything()
+      )
+    })
+
+    it('imports normally when the other Plan holds different files', async () => {
+      useStoredOldPlan()
+      mocks.repositoryListDecisionsByScope.mockResolvedValue([])
+      mocks.planPhasesListPhases.mockImplementation(
+        async (_o: string, _p: string, planId: string) =>
+          ok(
+            planId === 'plan_old'
+              ? [{ id: 'old_1', number: 1, title: 'Unrelated work' }]
+              : []
+          )
+      )
+
+      const result = await importPlanningFolder(orgId, projectId, {
+        folder: 'new-folder',
+        issue: 'iss_1',
+        files: renamed(),
+      })
+
+      expect(result.error).toBeNull()
+      expect(mocks.plansCreate).toHaveBeenCalled()
+    })
   })
 })
