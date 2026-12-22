@@ -134,7 +134,9 @@ vi.mock('../../../http/internal-auth.js', () => ({
   requireOperatorReadOrInternal: vi.fn((_req, _res, next) => next()),
 }))
 vi.mock('../../../http/module-access.js', () => ({
-  requireModules: vi.fn(() => (_req: unknown, _res: unknown, next: () => void) => next()),
+  requireModules: vi.fn(
+    () => (_req: unknown, _res: unknown, next: () => void) => next()
+  ),
 }))
 
 const service = await import('../issues.service.js')
@@ -254,8 +256,7 @@ beforeEach(() => {
     hierarchyLevel: 1,
   })
   workStructure.resolveWorkflowStateByKey.mockImplementation(
-    async (_tenantId: string, key: string) =>
-      STATES[key as StateKey] ?? null
+    async (_tenantId: string, key: string) => STATES[key as StateKey] ?? null
   )
   workStructure.listWorkflowStates.mockResolvedValue({
     data: Object.values(STATES),
@@ -379,7 +380,9 @@ describe('automatic assignee behaviour table (D01, D02)', () => {
     expect(result.error).toBeNull()
     expect(result.data?.assigneeUserId).toBeNull()
     expect(
-      txMock.createEvent.mock.calls.filter((call) => call[0].type === 'assigned')
+      txMock.createEvent.mock.calls.filter(
+        (call) => call[0].type === 'assigned'
+      )
     ).toHaveLength(0)
   })
 
@@ -403,7 +406,9 @@ describe('automatic assignee behaviour table (D01, D02)', () => {
     expect(result.error).toBeNull()
     expect(result.data?.assigneeUserId).toBeNull()
     expect(
-      txMock.createEvent.mock.calls.filter((call) => call[0].type === 'assigned')
+      txMock.createEvent.mock.calls.filter(
+        (call) => call[0].type === 'assigned'
+      )
     ).toHaveLength(0)
   })
 
@@ -428,7 +433,9 @@ describe('automatic assignee behaviour table (D01, D02)', () => {
     expect(result.error).toBeNull()
     expect(result.data?.assigneeUserId).toBe('usr_existing')
     expect(
-      txMock.createEvent.mock.calls.filter((call) => call[0].type === 'assigned')
+      txMock.createEvent.mock.calls.filter(
+        (call) => call[0].type === 'assigned'
+      )
     ).toHaveLength(0)
   })
 
@@ -445,7 +452,9 @@ describe('automatic assignee behaviour table (D01, D02)', () => {
     expect(result.error).toBeNull()
     expect(result.data?.assigneeUserId).toBeNull()
     expect(
-      txMock.createEvent.mock.calls.filter((call) => call[0].type === 'assigned')
+      txMock.createEvent.mock.calls.filter(
+        (call) => call[0].type === 'assigned'
+      )
     ).toHaveLength(0)
   })
 
@@ -561,7 +570,9 @@ describe('automatic assignee project setting, single event/notification, and mul
       'prj_1'
     )
     expect(
-      txMock.createEvent.mock.calls.filter((call) => call[0].type === 'assigned')
+      txMock.createEvent.mock.calls.filter(
+        (call) => call[0].type === 'assigned'
+      )
     ).toHaveLength(0)
   })
 
@@ -860,7 +871,12 @@ describe('resolveAutomaticAssignee precedence and mutationContext extraction', (
     const webCtx = mutationContext(
       makeReq({}),
       makeRes({
-        [SESSION_KEY]: { userId: 'usr_web', organizationId: 'org_1', permissions: [], modules: [] },
+        [SESSION_KEY]: {
+          userId: 'usr_web',
+          organizationId: 'org_1',
+          permissions: [],
+          modules: [],
+        },
       })
     )
     expect(webCtx.actor).toEqual({ type: 'user', id: 'usr_web' })

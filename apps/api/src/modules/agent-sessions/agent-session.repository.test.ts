@@ -701,7 +701,11 @@ describe('withAncestors', () => {
       )
     )
     const all = await withAncestors(rows, load)
-    expect(all.map((row) => row.id)).toEqual(['worker', 'calling', 'orchestrator'])
+    expect(all.map((row) => row.id)).toEqual([
+      'worker',
+      'calling',
+      'orchestrator',
+    ])
     expect(load).toHaveBeenNthCalledWith(1, ['calling'])
     expect(load).toHaveBeenNthCalledWith(2, ['orchestrator'])
   })

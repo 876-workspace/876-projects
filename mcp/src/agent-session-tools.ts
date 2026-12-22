@@ -643,7 +643,10 @@ type SessionListRow = {
  * (orchestrator or worker) and who runs it, so a reader of the text output
  * sees the same tree as the live view and the fleet board.
  */
-export function sessionListLine(session: SessionListRow, depth: number): string {
+export function sessionListLine(
+  session: SessionListRow,
+  depth: number
+): string {
   const identity = session.identity
   const role =
     identity?.role === 'orchestrator' || (!session.parentId && depth === 0)
@@ -708,7 +711,8 @@ export function registerAgentSessionTools(
     limit: 'Page size (default 25).',
     startingAfter: 'Session ID cursor; returns the sessions after it.',
     team: 'Every running agent in the organization, not only yours.',
-    machine: 'Only orchestrators with themselves or a worker on this machine id.',
+    machine:
+      'Only orchestrators with themselves or a worker on this machine id.',
   }
   const workerSession =
     config.principal?.grant.executionId ??
@@ -766,9 +770,12 @@ export function registerAgentSessionTools(
           })
           if (r.error) return toolError(r.error)
           const lines = liveLines(r.data.data)
-          return toolSuccess(lines.length ? lines.join('\n') : 'No agents running.', {
-            agents: r.data.data,
-          })
+          return toolSuccess(
+            lines.length ? lines.join('\n') : 'No agents running.',
+            {
+              agents: r.data.data,
+            }
+          )
         }
         if (name === 'session.start') {
           const offlineId = process.env[OFFLINE_EXECUTION_ENV]
@@ -807,7 +814,8 @@ export function registerAgentSessionTools(
           if (
             !config.principal &&
             boundSession &&
-              a.parent && a.parent !== boundSession
+            a.parent &&
+            a.parent !== boundSession
           )
             return toolError(
               'auth/forbidden-capability',
@@ -835,7 +843,8 @@ export function registerAgentSessionTools(
               ? await client.agentSessions.retrieve(org, boundId)
               : null
             if (bound?.error) return toolError(bound.error)
-            const openBinding = bound?.data?.state !== 'ended' ? bound?.data : null
+            const openBinding =
+              bound?.data?.state !== 'ended' ? bound?.data : null
             const namesWork = Boolean(a.issue || a.project)
             if (!a.parent && envBound && !namesWork)
               return toolError(
@@ -972,7 +981,8 @@ export function registerAgentSessionTools(
             const envProject = a.issue
               ? undefined
               : process.env.PROJECTS_PROJECT_ID?.trim() ||
-                process.env.PROJECTS_PROJECT_KEY?.trim() || undefined
+                process.env.PROJECTS_PROJECT_KEY?.trim() ||
+                undefined
             const manifestResult =
               !a.project && !a.issue && !a.parent && !envProject
                 ? readProjectManifest(process.cwd())
@@ -996,7 +1006,10 @@ export function registerAgentSessionTools(
               (manifestResult?.status === 'ok'
                 ? manifestResult.manifest.project
                 : undefined)
-            const nativeHarness = resolvePidHarnessKey(observed?.name, process.env)
+            const nativeHarness = resolvePidHarnessKey(
+              observed?.name,
+              process.env
+            )
             const sessionPid =
               !a.parent &&
               !process.env.PROJECTS_DELEGATION_TOKEN &&
@@ -1004,12 +1017,12 @@ export function registerAgentSessionTools(
                 ? (currentPidEntry?.pid ?? discovered.pid)
                 : undefined
             const sessionPidStartTime = sessionPid
-              ? (currentPidEntry?.pid === sessionPid
-                  ? currentPidEntry.startTime
-                  : await processStartTime(
-                      sessionPid,
-                      nativeSessionHostIO()
-                    ).catch(() => null))
+              ? currentPidEntry?.pid === sessionPid
+                ? currentPidEntry.startTime
+                : await processStartTime(
+                    sessionPid,
+                    nativeSessionHostIO()
+                  ).catch(() => null)
               : null
             const syncRootPidEntry = async (
               executionId: string,
@@ -1137,7 +1150,10 @@ export function registerAgentSessionTools(
               rebindingBound?.nativeRef ??
               openBinding?.nativeRef ??
               (nativeId && nativeHarness
-                ? formatNativeRef({ harness: nativeHarness, nativeSessionId: nativeId })
+                ? formatNativeRef({
+                    harness: nativeHarness,
+                    nativeSessionId: nativeId,
+                  })
                 : undefined)
             const startInput = {
               title: a.title,
@@ -1189,7 +1205,10 @@ export function registerAgentSessionTools(
             } else {
               registerOwnedChildSession(org, a.parent, session.id)
             }
-            if (nativeId && (!envBound || !binding || binding.sessionId === session.id))
+            if (
+              nativeId &&
+              (!envBound || !binding || binding.sessionId === session.id)
+            )
               await writeState(homedir(), nativeId, {
                 ...binding,
                 harness: resolvedHarness ?? 'unknown',

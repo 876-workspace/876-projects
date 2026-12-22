@@ -45,8 +45,11 @@ import {
   isTerminalExecutionStatus,
   reconcileExpiredDelegateCommands,
 } from '../delivery/index.js'
-import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
-import { setIssueGoalIfMissing } from '../issues/issues.repository.js'
+import {
+  createIssueInTransaction,
+  resolveIssue,
+  setIssueGoalIfMissing,
+} from '../issues/index.js'
 import {
   claimIssue,
   claimRefusal,
@@ -2915,4 +2918,9 @@ export async function list(
   void pruneUsageHistoryIfDue(now())
   scheduleReconcile(ownerTenantId)
   return result
+}
+
+/** The open sessions one machine's process check compares against. */
+export function listOpenOnMachine(tenantId: string, machineId: string) {
+  return repository.listOpenOnMachine(tenantId, machineId)
 }

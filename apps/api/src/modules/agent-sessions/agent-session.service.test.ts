@@ -55,6 +55,12 @@ vi.mock('../plans/index.js', () => ({
 vi.mock('../issues/index.js', () => ({
   createIssueInTransaction: mocks.issue,
   resolveIssue: mocks.resolveIssue,
+  setIssueGoalIfMissing: async (tx: never, input: never) => {
+    const actual = await vi.importActual<
+      typeof import('../issues/issues.repository.js')
+    >('../issues/issues.repository.js')
+    return actual.setIssueGoalIfMissing(tx, input)
+  },
 }))
 vi.mock('../issue-claims/index.js', () => ({
   claimIssue: vi.fn(async () => ({ claimId: 'iclm_1', created: true })),

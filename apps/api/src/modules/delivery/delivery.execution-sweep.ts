@@ -42,16 +42,9 @@ export async function liveObservedExecutionIds(
     const { observedProcesses } = machine
     if (!Array.isArray(observedProcesses)) continue
     for (const process of observedProcesses) {
-      if (
-        !process ||
-        typeof process !== 'object' ||
-        Array.isArray(process)
-      )
+      if (!process || typeof process !== 'object' || Array.isArray(process))
         continue
-      if (
-        typeof process.executionId === 'string' &&
-        process.executionId
-      ) {
+      if (typeof process.executionId === 'string' && process.executionId) {
         ids.add(process.executionId)
       }
       if (
@@ -152,7 +145,9 @@ async function batch(
     WHERE tenant_id = ${tenantId} AND id IN (${Prisma.join(rows.map((row) => row.id))})
     ORDER BY id FOR UPDATE SKIP LOCKED
   `)
-  return locked.length ? { ...where, id: { in: locked.map((row) => row.id) } } : null
+  return locked.length
+    ? { ...where, id: { in: locked.map((row) => row.id) } }
+    : null
 }
 
 /**
@@ -241,7 +236,10 @@ export async function endSessionDescendants(
     { tenantId, ...open, id: { in: descendants } },
     timestamp,
     'Auto-ended because its parent session ended.',
-    formatEndReason('auto-ended', 'The parent session ended while this was still open.')
+    formatEndReason(
+      'auto-ended',
+      'The parent session ended while this was still open.'
+    )
   )
 }
 
@@ -251,10 +249,7 @@ export async function endSessionDescendants(
  * a final report stays ended. Returns whether this call reopened it.
  */
 export async function resumeLostExecution(
-  db: Pick<
-    Prisma.TransactionClient,
-    'execution' | 'executionRuntimeBinding'
-  >,
+  db: Pick<Prisma.TransactionClient, 'execution' | 'executionRuntimeBinding'>,
   tenantId: string,
   executionId: string,
   timestamp: bigint
@@ -315,12 +310,17 @@ export async function endOrphanExecutions(
   observed?: ReadonlySet<string>
 ): Promise<string[]> {
   const cutoff = timestamp - ORPHAN_SILENCE_SECONDS
-  const live = observed ?? (await liveObservedExecutionIds(tx, tenantId, cutoff))
+  const live =
+    observed ?? (await liveObservedExecutionIds(tx, tenantId, cutoff))
   const silent = {
     OR: [
       { lastServerActivityAt: { lte: cutoff } },
       { lastServerActivityAt: null, startedAt: { lte: cutoff } },
-      { lastServerActivityAt: null, startedAt: null, createdAt: { lte: cutoff } },
+      {
+        lastServerActivityAt: null,
+        startedAt: null,
+        createdAt: { lte: cutoff },
+      },
     ],
   } satisfies Prisma.ExecutionWhereInput
   const candidates = await batch(tx, tenantId, {
@@ -343,7 +343,10 @@ export async function endOrphanExecutions(
           },
           {
             runtimeBinding: {
-              is: { provider: 'local', runtimeStatus: { in: [...liveRuntimeStatuses, 'lost'] } },
+              is: {
+                provider: 'local',
+                runtimeStatus: { in: [...liveRuntimeStatuses, 'lost'] },
+              },
             },
           },
         ],
@@ -358,7 +361,9 @@ export async function endOrphanExecutions(
     tenantId,
     {
       ...candidates,
-      ...(latestObserved.size ? { NOT: { id: { in: [...latestObserved] } } } : {}),
+      ...(latestObserved.size
+        ? { NOT: { id: { in: [...latestObserved] } } }
+        : {}),
     },
     timestamp,
     'Auto-ended: no process and no heartbeat for 15 minutes.',

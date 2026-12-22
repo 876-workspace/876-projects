@@ -28,7 +28,7 @@ import {
   type OperationLock,
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
-import { listOpenOnMachine } from '../agent-sessions/agent-session.repository.js'
+import { listOpenOnMachine } from '../agent-sessions/agent-session.service.js'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import {
@@ -89,7 +89,10 @@ const hash = (value: string) => createHash('sha256').update(value).digest('hex')
 type ListedMachineRow = Awaited<
   ReturnType<typeof repository.listMachines>
 >[number]
-type MachineRow = Omit<ListedMachineRow, 'enrollments' | 'harnessInstallations'> & {
+type MachineRow = Omit<
+  ListedMachineRow,
+  'enrollments' | 'harnessInstallations'
+> & {
   enrollments?: ListedMachineRow['enrollments']
   harnessInstallations?: ListedMachineRow['harnessInstallations']
 }
@@ -326,7 +329,9 @@ export function serializeMachine(
     return parsed.success ? [parsed.data] : []
   })
   const finite = (value: bigint | null | undefined) =>
-    value == null || value > BigInt(Number.MAX_SAFE_INTEGER) ? null : Number(value)
+    value == null || value > BigInt(Number.MAX_SAFE_INTEGER)
+      ? null
+      : Number(value)
   return {
     object: 'machine',
     id: row.id,
@@ -366,17 +371,41 @@ export function serializeMachine(
       diskUsedPercent: report.disk?.usedPercent ?? null,
       diskAlert: report.disk?.alert ?? false,
     },
-    facts: facts && row.harnessInventoryAt != null && inventories ? {
-      ...facts,
-      installedToolsSampledAt: Number(row.harnessInventoryAt),
-      installedTools: observed.map(({ harnessKey, binary, path, version, mcpState, hooksState, checkResult }) =>
-        ({ harnessKey, binary, path, version, mcpState, hooksState, checkResult })),
-    } : facts,
+    facts:
+      facts && row.harnessInventoryAt != null && inventories
+        ? {
+            ...facts,
+            installedToolsSampledAt: Number(row.harnessInventoryAt),
+            installedTools: observed.map(
+              ({
+                harnessKey,
+                binary,
+                path,
+                version,
+                mcpState,
+                hooksState,
+                checkResult,
+              }) => ({
+                harnessKey,
+                binary,
+                path,
+                version,
+                mcpState,
+                hooksState,
+                checkResult,
+              })
+            ),
+          }
+        : facts,
     system: {
-      os: row.operatingSystem ?? null, osVersion: row.operatingSystemVersion ?? null,
-      arch: row.architecture ?? null, kernel: row.kernelRelease ?? null,
-      cpuModel: row.cpuModel ?? null, cpuCount: row.cpuCount ?? null,
-      totalMemoryBytes: finite(row.memoryBytes), diskTotalBytes: finite(row.diskTotalBytes),
+      os: row.operatingSystem ?? null,
+      osVersion: row.operatingSystemVersion ?? null,
+      arch: row.architecture ?? null,
+      kernel: row.kernelRelease ?? null,
+      cpuModel: row.cpuModel ?? null,
+      cpuCount: row.cpuCount ?? null,
+      totalMemoryBytes: finite(row.memoryBytes),
+      diskTotalBytes: finite(row.diskTotalBytes),
       diskFreeBytes: finite(row.diskAvailableBytes),
     },
     ...(inventories ? { harnessInstallations: observed } : {}),
@@ -724,9 +753,10 @@ export async function fleetStatus(
     return {
       ...account,
       history: trend?.history ?? [],
-      collector: trend?.collector && visibleMachineIds.has(trend.collector.machineId)
-        ? trend.collector
-        : null,
+      collector:
+        trend?.collector && visibleMachineIds.has(trend.collector.machineId)
+          ? trend.collector
+          : null,
       readiness: fleetAccountReadiness(account, suspendedRoutes, now),
     }
   })
@@ -847,7 +877,11 @@ export async function retireMachine(
 ): Promise<ServiceResult<{ retired: boolean }>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  const result = await repository.retireMachine(tenant.data.id, machine, BigInt(nowUnixSeconds()))
+  const result = await repository.retireMachine(
+    tenant.data.id,
+    machine,
+    BigInt(nowUnixSeconds())
+  )
   if (result === 'not-found')
     return { data: null, error: getError('projects/machine-not-found') }
   if (result === 'ambiguous')
