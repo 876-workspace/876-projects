@@ -14,9 +14,7 @@ const FULL = `ffcf86c807cd${'a'.repeat(52)}`
 const OTHER = `f023a03e3d43${'b'.repeat(52)}`
 const SHORT = FULL.slice(0, 12)
 
-const reading = (
-  over: Partial<UsageLimitReading> = {}
-): UsageLimitReading => ({
+const reading = (over: Partial<UsageLimitReading> = {}): UsageLimitReading => ({
   harnessKey: 'claude',
   accountRef: FULL,
   bucket: 'claude',
@@ -134,10 +132,7 @@ describe('one row per account', () => {
 
   it('keeps two unread accounts with full references apart', () => {
     expect(
-      mergeFleetAccounts(
-        [account(), account({ accountRef: OTHER })],
-        NOW
-      )
+      mergeFleetAccounts([account(), account({ accountRef: OTHER })], NOW)
     ).toHaveLength(2)
   })
 

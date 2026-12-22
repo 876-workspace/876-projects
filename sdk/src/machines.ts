@@ -643,9 +643,7 @@ export const fleetAccountSchema = z.object({
   aliasRefs: z.array(z.string()).optional(),
   /** Installs under this account's name that are not linked to it. */
   unlinkedInstalls: z
-    .array(
-      z.object({ accountRef: z.string(), machines: z.array(z.string()) })
-    )
+    .array(z.object({ accountRef: z.string(), machines: z.array(z.string()) }))
     .optional(),
   label: z.string(),
   displayName: z.string().nullable().optional(),

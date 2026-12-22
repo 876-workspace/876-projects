@@ -14,8 +14,9 @@ const { database, tables } = vi.hoisted(() => {
     accounts: [] as Record<string, unknown>[],
     snapshots: [] as Record<string, unknown>[],
   }
-  const live = (where: { retiredAt?: null }) => (row: { retiredAt?: unknown }) =>
-    where.retiredAt !== null || row.retiredAt == null
+  const live =
+    (where: { retiredAt?: null }) => (row: { retiredAt?: unknown }) =>
+      where.retiredAt !== null || row.retiredAt == null
   const transaction = {
     $executeRaw: vi.fn(),
     machine: {
@@ -48,14 +49,13 @@ const { database, tables } = vi.hoisted(() => {
         findMany: vi.fn(async ({ include }) =>
           tables.accounts.map((account) => ({
             ...account,
-            instances: (
-              account.instances as { machineId: string }[]
-            ).filter((instance) =>
-              live(include.instances.where.machine)(
-                tables.machines.find(
-                  (machine) => machine.id === instance.machineId
-                ) ?? {}
-              )
+            instances: (account.instances as { machineId: string }[]).filter(
+              (instance) =>
+                live(include.instances.where.machine)(
+                  tables.machines.find(
+                    (machine) => machine.id === instance.machineId
+                  ) ?? {}
+                )
             ),
           }))
         ),

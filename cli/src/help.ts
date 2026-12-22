@@ -35,9 +35,7 @@ const forms = (usage: string | readonly string[]) =>
 
 /** The operator families keep their forms in their own modules. */
 const operator = (group: string) =>
-  forms(OPERATOR_USAGE).filter((line) =>
-    line.startsWith(`eight76 ${group} `)
-  )
+  forms(OPERATOR_USAGE).filter((line) => line.startsWith(`eight76 ${group} `))
 
 const HARNESSES = Object.keys(HARNESS_LAUNCH_PROFILES).join('|')
 
@@ -179,7 +177,8 @@ export const COMMANDS: Record<string, Command> = {
     forms: forms(DELEGATE_USAGE),
   },
   run: {
-    about: 'Starts a worker, and finalizes a Run after its pull request merges.',
+    about:
+      'Starts a worker, and finalizes a Run after its pull request merges.',
     forms: [...forms(RUN_USAGE), ...forms(RUN_FINALIZE_USAGE)],
   },
   usage: {
@@ -196,15 +195,11 @@ export const COMMANDS: Record<string, Command> = {
   },
   t3: {
     about: 'Pairs this machine with T3 Code.',
-    forms: [
-      'eight76 t3 connect --url <environment url> --pairing-code <code>',
-    ],
+    forms: ['eight76 t3 connect --url <environment url> --pairing-code <code>'],
   },
   offline: {
     about: 'Sends work recorded while Projects was unreachable.',
-    forms: [
-      'eight76 offline sync [<localExecutionId> --parent <executionId>]',
-    ],
+    forms: ['eight76 offline sync [<localExecutionId> --parent <executionId>]'],
   },
   guidance: {
     about: 'Keeps the shared rules and skills of this repository up to date.',
@@ -250,7 +245,8 @@ export const COMMANDS: Record<string, Command> = {
   plans: {
     about: 'Moves planning folders into 876 and back, and reconciles records.',
     forms: [
-      'eight76 plans import <folder> --project <id|key> [--issue <key>] [--goal <key|name>] [--prefer repo|876] [--continues <planId> | --supersedes <planId>] [--dry-run]   Import a planning folder into 876',
+      'eight76 plans import <folder> --project <id|key> [--issue <key>] [--dry-run]   Import a planning folder into 876',
+      '    [--goal <key|name>] [--prefer repo|876] [--continues <planId> | --supersedes <planId>]',
       'eight76 plans list --project <id|key> [--status open|all]   List Plan IDs, slugs, titles and status',
       'eight76 plans pull --project <id|key> [--status open|all] [--into plans/] [--force]   Write Plans to planning folders',
       'eight76 plans export <planId> <folder> --project <id|key> [--force]   Write a Plan to a planning folder',

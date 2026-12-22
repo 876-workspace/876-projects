@@ -85,8 +85,7 @@ export function preferUsageReading<
     'observedAt' | 'unreadableReason' | 'unreadableAt' | 'cleared'
   >,
 >(current: T, next: T, now: number): T {
-  const failed = (row: T) =>
-    usageWindowStatus(row, now).status === 'unreadable'
+  const failed = (row: T) => usageWindowStatus(row, now).status === 'unreadable'
   if (next.observedAt === current.observedAt) {
     if (next.cleared !== current.cleared) return next.cleared ? next : current
     return failed(current) && !failed(next) ? next : current
@@ -156,10 +155,7 @@ function mergeReadings(
     ])
     const known = windows.get(key)
     const reading = { ...row, accountRef }
-    windows.set(
-      key,
-      known ? preferUsageReading(known, reading, now) : reading
-    )
+    windows.set(key, known ? preferUsageReading(known, reading, now) : reading)
   }
   return currentUsageReadings([...windows.values()])
 }
@@ -304,9 +300,10 @@ export function mergeFleetAccounts(
     const key = `${accountProviderKey(first.providerKey)}\0${first.label.trim().toLowerCase()}`
     const name = names.get(key) ?? { linked: [], bare: [] }
     names.set(key, name)
-    name[
-      entries.some((entry) => linked(entry, now)) ? 'linked' : 'bare'
-    ].push({ ref, entries })
+    name[entries.some((entry) => linked(entry, now)) ? 'linked' : 'bare'].push({
+      ref,
+      entries,
+    })
   }
 
   return [...names.values()].flatMap(({ linked: accounts, bare }) => {

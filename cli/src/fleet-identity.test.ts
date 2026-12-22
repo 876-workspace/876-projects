@@ -1,4 +1,8 @@
-import { fleetStatusSchema, quotaCheckIn, type FleetStatus } from '@876/projects'
+import {
+  fleetStatusSchema,
+  quotaCheckIn,
+  type FleetStatus,
+} from '@876/projects'
 import { describe, expect, it } from 'vitest'
 
 import { computeAccountRef } from '@876/projects/agent-daemon'
@@ -98,20 +102,24 @@ describe('one account everywhere', () => {
 
   it('lists each account once in the fleet context', () => {
     const context = buildFleetContext(fleet, NOW)
-    expect(context.accounts.map((row) => [row.account, row.accountRef])).toEqual(
-      [
-        ['claude4', FULL],
-        ['OpenCode', expect.any(String)],
-      ]
-    )
+    expect(
+      context.accounts.map((row) => [row.account, row.accountRef])
+    ).toEqual([
+      ['claude4', FULL],
+      ['OpenCode', expect.any(String)],
+    ])
     expect(context.accounts[0]).toMatchObject({ state: 'available' })
-    expect(formatFleetContext(context)).not.toContain('claude4 (anthropic): unknown')
+    expect(formatFleetContext(context)).not.toContain(
+      'claude4 (anthropic): unknown'
+    )
   })
 
   it('keeps one quota row per account', () => {
     expect(
-      quotaCheckIn(fleetStatusSchema.shape.accounts.element.array().parse(fleet.accounts), NOW)
-        .accounts.map((row) => row.accountRef)
+      quotaCheckIn(
+        fleetStatusSchema.shape.accounts.element.array().parse(fleet.accounts),
+        NOW
+      ).accounts.map((row) => row.accountRef)
     ).toHaveLength(2)
   })
 })

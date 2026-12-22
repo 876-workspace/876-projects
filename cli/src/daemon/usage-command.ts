@@ -60,6 +60,16 @@ export async function commandUsage(
   deps: { readFleet?: () => Promise<FleetStatus | null>; usage?: Omit<UsageStepDeps, 'now'>; stdin?: () => Promise<string>; now?: number; route?: InstallRoute; probes?: RunPreflightOptions['probes'] } = {}
 ): Promise<number> {
   const [command = 'snapshot', ...flags] = argv
+  if (command === 'collect') {
+    const { commandUsageCollect } = await import('./usage-collect.js')
+    const rest = flags.filter((flag) => flag !== '--json')
+    const [flag, account] = rest
+    if (rest.length && (rest.length !== 2 || flag !== '--account' || account!.startsWith('-'))) {
+      out.log(USAGE_HELP)
+      return 2
+    }
+    return commandUsageCollect(host, out, { account, json: flags.includes('--json') }, deps)
+  }
   if (command === 'snapshot') {
     if (flags.some((flag) => !['--json', '--local', '--refresh'].includes(flag))) {
       out.log(USAGE_HELP)

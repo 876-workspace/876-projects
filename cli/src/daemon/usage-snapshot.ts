@@ -3,7 +3,7 @@ import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-import { accountRefResolver } from '@876/projects'
+import { accountRefResolver, sameAccountRef } from '@876/projects'
 import { daemonPaths } from '@876/projects/agent-daemon'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import {
@@ -204,6 +204,12 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
   /** Someone asked for this read: no other machine's lease applies, and it waits for a running collection. */
   onDemand?: boolean
   serverRoutes?: readonly AgentRouteHealth[]
+  /** Reads only the account with this name, install id or reference. */
+  account?: string
+  /** Ends the reading when it fires; what was already read is still recorded. */
+  deadline?: AbortSignal
+  /** How many accounts are read at once. */
+  parallel?: number
 } = {}) {
   const now = options.now ?? nowSeconds
   const routes = options.routes ?? (await readInstallRoutes(deps.host.homeDir))
@@ -213,7 +219,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
     ...Object.entries(routes),
     ...installs.map((route): [null, InstallRoute] => [null, route]),
   ]
-  const groups = new Map<string, {
+  type Group = {
     installs: string[]
     route: InstallRoute
     resolved: Awaited<ReturnType<typeof resolveRouteAccount>>
@@ -221,7 +227,8 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
     location: string | null
     configRequired: string | null
     canRead: boolean
-  }>()
+  }
+  const groups = new Map<string, Group>()
   const resolutions = []
   for (const [name, route] of sources) {
     const env = profileEnvironment(route, deps.host.homeDir)
@@ -250,19 +257,27 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
     else existing.installs.push(...names)
   }
 
+  const named = options.account
+  const selected = [...groups.values()].filter(({ installs, route, resolved }) =>
+    !named || [resolved.label, route.account, ...installs].includes(named) ||
+    sameAccountRef(resolved.accountRef, named))
+
   const read = deps.reader ?? readHarnessUsage
   const readings: LedgerRow[] = []
   const marks: LedgerRow[] = []
   const wakeTimes: number[] = []
   const detectedPlans: Record<string, DetectedPlan> = {}
   let detectedPlansChanged = false
-  const accounts = []
   const dir = options.runtimeDir ?? daemonPaths(deps.host.homeDir, process.env).dir
   const lock = join(dir, 'usage-reader.lock')
   await mkdir(dir, { recursive: true, mode: 0o700 })
   const lockDeadline = Date.now() + (options.onDemand ? LOCK_WAIT_MS : 0)
-  let locked = !options.signal?.aborted && await acquireLock(lock)
-  while (!locked && !options.signal?.aborted && Date.now() < lockDeadline) {
+  // Either the caller gives up or the time for reading ends.
+  const stop = options.signal && options.deadline
+    ? AbortSignal.any([options.signal, options.deadline])
+    : options.signal ?? options.deadline
+  let locked = !stop?.aborted && await acquireLock(lock)
+  while (!locked && !stop?.aborted && Date.now() < lockDeadline) {
     await delay(500)
     locked = await acquireLock(lock)
   }
@@ -277,7 +292,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
     // holds. An account this machine cannot or failed to read is left to others.
     let leased: Set<string> | null = null
     if (options.record && !options.onDemand && deps.lease && !options.signal?.aborted) {
-      const wanted = [...groups.values()].filter((entry) => {
+      const wanted = selected.filter((entry) => {
         const state = states.get(keyOf(entry))
         return entry.canRead && entry.resolved.account?.status !== 'disabled' &&
           !(state?.lastError || state?.health === 'unsupported')
@@ -298,7 +313,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
       ...(await deps.ledger.routes().catch(() => [])),
     ]
     let routeRecords = await allRouteRecords()
-    for (const entry of groups.values()) {
+    const collectAccount = async (entry: Group) => {
       const { route, resolved, env, configRequired } = entry
       const install = installScope(deps.machineId, route.harness, env, deps.host.homeDir)
       const previous = cached.filter((row) => row.harnessKey === route.harness && row.accountRef === resolved.accountRef)
@@ -320,7 +335,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
       const yielded = leased !== null && !leased.has(resolved.accountRef) && current.length > 0 &&
         current.every((row) => usageWindowStatus(row, startedAt).status !== 'unreadable') &&
         current.some((row) => startedAt - row.observedAt <= DELIVERY_SECONDS)
-      const paused = !locked || options.signal?.aborted || configRequired || disabled || !hasDueBucket || yielded
+      const paused = !locked || stop?.aborted || configRequired || disabled || !hasDueBucket || yielded
       if (state) await wakeOnSignIn(state)
       const due = !state || (scheduled
         ? state.retryAt <= startedAt || resetSinceAttempt(state, current, startedAt)
@@ -328,7 +343,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
       if (!paused && due) {
         const timeoutMs = readerTimeoutMs(route.harness)
         const deadline = AbortSignal.timeout(timeoutMs)
-        const signal = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline
+        const signal = stop ? AbortSignal.any([stop, deadline]) : deadline
         const identity = await signedInIdentity(route.harness, env, deps.host.homeDir)
         const replaced = Boolean(identity && state?.identity && identity !== state.identity)
         // The first command is the usage read; a later one only checks the sign-in.
@@ -350,7 +365,9 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
               status: 'failed' as const,
               message: usageErrorMessage(error instanceof Error ? error.message : String(error)) ?? 'The reader failed',
             }))
-        if (!options.signal?.aborted) {
+        // A read the deadline cut short says nothing about the account.
+        const cut = options.signal?.aborted || (options.deadline?.aborted && result.status !== 'read')
+        if (!cut) {
           status = result.status
           const before = replaced && state ? { ...state, lastSuccessAt: null } : state
           state = {
@@ -428,9 +445,16 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
         : null)
       const refusal = accountRefusal(routeRecords, route.harness, resolved.accountRef, install)
       const health: CollectorHealth = state?.health === 'failing' || unreadable ? 'failing' : paused ? 'paused' : state?.health ?? 'paused'
-      accounts.push({
+      // Why no read ran or finished, for callers that report one outcome per account.
+      const notRead = status !== 'paused' ? null
+        : stop?.aborted ? 'out-of-time' as const
+        : !locked ? 'busy' as const
+        : disabled ? 'disabled' as const
+        : configRequired ? 'config-required' as const
+        : null
+      return {
         account: resolved.label, accountRef: resolved.accountRef, harness: route.harness,
-        installs: entry.installs, status, configRequired, observedAt: latest,
+        installs: entry.installs, status, notRead, configRequired, observedAt: latest,
         authentication: state?.authentication ?? 'unknown' as const,
         lastError,
         lastSuccessAt: lastError ? state?.lastSuccessAt ?? latest : null,
@@ -441,8 +465,20 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
         stale: latest === null ? null : usageReadingAge(latest, observedAt).stale,
         windows,
         quotaRefusals: quotaRefusals.map((record) => ({ bucket: record.bucket, harness: record.harnessKey, resetsAt: record.resetAt, error: record.detail, observedAt: record.observedAt })),
-      })
+      }
     }
+    // Under a deadline the accounts with the oldest readings go first, so none
+    // is left out of every run.
+    const newest = (entry: Group) => cached.reduce((time, row) =>
+      row.harnessKey === entry.route.harness && row.accountRef === entry.resolved.accountRef
+        ? Math.max(time, row.observedAt) : time, 0)
+    const order = selected.map((_entry, index) => index)
+    if (options.deadline) order.sort((a, b) => newest(selected[a]!) - newest(selected[b]!))
+    const accounts = new Array<Awaited<ReturnType<typeof collectAccount>>>(selected.length)
+    await Promise.all(Array.from({ length: Math.max(1, options.parallel ?? 1) }, async () => {
+      for (let index = order.shift(); index !== undefined; index = order.shift())
+        accounts[index] = await collectAccount(selected[index]!)
+    }))
     if (locked) await saveReaderState(dir, states)
     if (locked && options.record && !options.signal?.aborted) {
       await deps.ledger.record([...readings, ...marks])
@@ -453,16 +489,16 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
         )
       }
     }
+    return {
+      readings,
+      detectedPlans,
+      detectedPlansChanged,
+      /** The earliest retry or reset worth waking for, or null. */
+      nextReadAt: wakeTimes.length ? Math.min(...wakeTimes) : null,
+      snapshot: { generatedAt: new Date(now() * 1000).toISOString(), accounts },
+    }
   } finally {
     if (locked) await rm(lock, { force: true })
-  }
-  return {
-    readings,
-    detectedPlans,
-    detectedPlansChanged,
-    /** The earliest retry or reset worth waking for, or null. */
-    nextReadAt: wakeTimes.length ? Math.min(...wakeTimes) : null,
-    snapshot: { generatedAt: new Date(now() * 1000).toISOString(), accounts },
   }
 }
 

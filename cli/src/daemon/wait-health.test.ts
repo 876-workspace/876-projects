@@ -178,6 +178,17 @@ describe('evaluateAccountQuota', () => {
 })
 
 describe('routeScopeMatchesWorker', () => {
+  it('matches a worker that carries the first 12 characters of the reference', () => {
+    const full = `ffcf86c807cd${'a'.repeat(52)}`
+    expect(
+      routeScopeMatchesWorker(`agy|${full}|*|gemini`, {
+        harness: 'agy',
+        accountRef: full.slice(0, 12),
+        model: 'gemini-4-neon',
+      })
+    ).toBe(true)
+  })
+
   it('matches exact account and bucket and rejects mismatched accounts or buckets', () => {
     expect(
       routeScopeMatchesWorker('agy|acct_agy3|*|gemini', {

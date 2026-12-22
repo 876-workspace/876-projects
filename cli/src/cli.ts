@@ -2705,7 +2705,9 @@ export async function runCli(
     group !== 'hook' &&
     group !== 'login' &&
     group !== 'connect' &&
-    group !== 'daemon'
+    group !== 'daemon' &&
+    // A collection is bounded to 50 seconds, so it sends nothing else first.
+    !(group === 'usage' && command === 'collect')
   )
     await sync()
   if (group === 'fleet')
