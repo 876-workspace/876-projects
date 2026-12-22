@@ -8,6 +8,7 @@ import { z } from 'zod'
 import type { Operation } from '../operations/index.js'
 import {
   BATCH_TOO_LARGE,
+  ISSUE_SEARCH_NEEDS_TEXT,
   REF_NOT_SUPPORTED,
   notFound,
   readFirstLine,
@@ -84,9 +85,13 @@ export function pagingFor(op: Operation): {
   limit?: string
 } {
   const keys = Object.keys(op.inputSchema.shape)
-  const cursor = ['cursor', 'startingAfter', 'starting_after', 'after'].find(
-    (key) => keys.includes(key)
-  )
+  const cursor = [
+    'cursor',
+    'startingAfter',
+    'starting_after',
+    'after',
+    'membersStartingAfter',
+  ].find((key) => keys.includes(key))
   return {
     ...(cursor ? { cursor } : {}),
     ...(keys.includes('limit') ? { limit: 'limit' } : {}),
@@ -147,6 +152,34 @@ const bodyOf = (result: CallToolResult): string => {
   return first && first.type === 'text' ? first.text : ''
 }
 
+/** Say how to read the next page, in the text and the structured result. */
+function withCursor(
+  projected: CallToolResult,
+  cursor: string,
+  view: 'summary' | 'detail'
+): CallToolResult {
+  const structured = projected.structuredContent as Json | undefined
+  let content = projected.content
+  if (view === 'summary') {
+    const [first, ...rest] = content ?? []
+    const body = first && first.type === 'text' ? first.text : ''
+    const line = `More: call again with cursor "${cursor}".`
+    if (!body.includes(cursor))
+      content = [
+        { type: 'text', text: body ? `${body}\n${line}` : line },
+        ...rest,
+      ]
+  }
+  return {
+    ...projected,
+    content,
+    structuredContent:
+      structured?.nextCursor === cursor
+        ? structured
+        : { ...(structured ?? {}), nextCursor: cursor },
+  }
+}
+
 /** The `projects_read` handler. */
 export async function handleRead(
   deps: GatewayDeps,
@@ -154,11 +187,24 @@ export async function handleRead(
   extra: ServerContext
 ): Promise<CallToolResult> {
   const action = args.action ?? 'get'
+  let filter = (args.filter ?? {}) as Json
+  // Issues are searched with the list's text filter.
+  const searchesIssues = args.resource === 'issue' && action === 'search'
+  if (searchesIssues) {
+    const { q, query, ...rest } = filter
+    const text = q ?? query
+    if (typeof text !== 'string' || !text.trim())
+      return withFirstLine(
+        gatewayError('validation/invalid-arguments', ISSUE_SEARCH_NEEDS_TEXT),
+        readFirstLine(args.resource, action, { count: 0 })
+      )
+    filter = { ...rest, q: text }
+  }
   const resolved = await resolveOperation(
     deps,
     'read',
     args.resource,
-    action,
+    searchesIssues ? 'list' : action,
     extra
   )
   if ('result' in resolved)
@@ -167,7 +213,6 @@ export async function handleRead(
       readFirstLine(args.resource, action, { count: 0 })
     )
   const { op } = resolved
-  const filter = (args.filter ?? {}) as Json
   const paging = pagingFor(op)
   const isList = action !== 'get'
   const limit = args.limit ?? (isList ? DEFAULT_LIMIT : undefined)
@@ -229,10 +274,16 @@ export async function handleRead(
           ),
           result,
         }
+      const projected = projectResult(result, projection)
+      const next = paging.cursor
+        ? nextCursorOf(result.structuredContent)
+        : undefined
       return {
         ref,
         ok: true as const,
-        result: projectResult(result, projection),
+        result: next
+          ? withCursor(projected, next, args.view ?? 'summary')
+          : projected,
       }
     })
     if (outcomes.length === 1) {
@@ -292,35 +343,9 @@ export async function handleRead(
       ? raw
       : projectResult(raw, projection)
   const cursor = paging.cursor ? nextCursorOf(raw.structuredContent) : undefined
-  let result: CallToolResult = projected
-  if (cursor) {
-    const summaryView = (args.view ?? 'summary') === 'summary'
-    const currentStructured = projected.structuredContent as Json | undefined
-    const nextStructured =
-      currentStructured && currentStructured.nextCursor === cursor
-        ? currentStructured
-        : { ...(currentStructured ?? {}), nextCursor: cursor }
-    let nextContent = projected.content
-    if (summaryView) {
-      const [first, ...rest] = projected.content ?? []
-      const body = first && first.type === 'text' ? first.text : ''
-      const cursorLine = `More: call again with cursor "${cursor}".`
-      if (!body.includes(cursor)) {
-        nextContent = [
-          {
-            type: 'text',
-            text: body ? `${body}\n${cursorLine}` : cursorLine,
-          },
-          ...rest,
-        ]
-      }
-    }
-    result = {
-      ...projected,
-      content: nextContent,
-      structuredContent: nextStructured,
-    }
-  }
+  const result = cursor
+    ? withCursor(projected, cursor, args.view ?? 'summary')
+    : projected
   return withFirstLine(
     result,
     readFirstLine(args.resource, action, {

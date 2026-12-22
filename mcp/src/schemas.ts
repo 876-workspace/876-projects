@@ -2035,9 +2035,18 @@ export const goalsListOutputSchema = z.object({
   nextCursor: z.string().nullable(),
 })
 
+/** A Goal member as a short row; read the Issue for the rest. */
+const goalMemberSchema = z.object({
+  key: z.string(),
+  title: z.string(),
+  status: issueSchema.shape.status,
+  priority: issueSchema.shape.priority,
+  assignee: z.string().nullable(),
+})
+
 export const goalGetOutputSchema = z.object({
   goal: goalDetailSchema,
-  memberIssues: z.array(issueSchema).optional(),
+  memberIssues: z.array(goalMemberSchema).optional(),
   memberIssueTotalCount: z.number().int().nullable().optional(),
   hasMore: z
     .boolean()
@@ -4268,7 +4277,10 @@ export const executionContextOutputSchema = z.object({
   context: z.object({
     execution: executionPayloadSchema,
     run: runPayloadSchema,
-    issue: issueSchema,
+    /** Null for a session on the shared no-Issue record. */
+    issue: issueSchema.nullable(),
+    projectId: z.string(),
+    unplanned: z.boolean(),
     brief: briefPayloadSchema.nullable(),
     step: runStepPayloadSchema.nullable(),
     parentExecution: executionPayloadSchema.nullable(),

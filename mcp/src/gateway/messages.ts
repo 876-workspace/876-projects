@@ -19,6 +19,18 @@ export const unknownAction = (
   allowed: readonly string[]
 ) => `"${resource}" has no action "${action}". Actions: ${list(allowed)}.`
 
+export const ISSUE_SEARCH_NEEDS_TEXT =
+  'Issue search needs the text in filter q (or query).'
+
+/** How to search a resource that has no search action of its own. */
+export const searchWithList = (
+  textFilter: string | undefined,
+  filters: readonly string[]
+) =>
+  textFilter
+    ? `Use action "list" with filter ${textFilter}.`
+    : `Use action "list"; it has no text filter${filters.length ? ` (filters: ${list(filters)})` : ''}.`
+
 export const wrongTool = (
   resource: string,
   action: string,

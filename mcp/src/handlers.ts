@@ -35,7 +35,6 @@ import {
   normalizePlanTitle,
 } from '@876/projects/contracts'
 import { withLintWarnings } from './work-structure-gates.js'
-import { fleetSummary } from './fleet.js'
 import { delimitUntrusted } from './coordination-tools.js'
 import {
   withSessionActivity,
@@ -2010,7 +2009,7 @@ export async function handleGoalGet(
   if (result.error !== null) return toolError(result.error)
 
   const [members, attachments] = await Promise.all([
-    collectGoalMembers(client, config.organizationId, parsed.data.goal, {
+    collectGoalMembers(client, config.organizationId, result.data.id, {
       ...(parsed.data.membersStartingAfter !== undefined
         ? { startingAfter: parsed.data.membersStartingAfter }
         : {}),
@@ -2066,7 +2065,9 @@ export async function handleGoalGet(
     members.data.issues.length > 0
       ? [
           `Member issues (${members.data.issues.length}):`,
-          ...members.data.issues.map(formatIssueLine),
+          ...members.data.issues.map((issue) =>
+            formatIssueLine({ ...issue, labels: [] })
+          ),
         ].join('\n')
       : '0 member issues.',
     ...(memberContinuation !== null ? ['', memberContinuation] : []),
@@ -2088,7 +2089,13 @@ export async function handleGoalGet(
 
   return toolSuccess(text, {
     goal: result.data,
-    memberIssues: members.data.issues,
+    memberIssues: members.data.issues.map((issue) => ({
+      key: issue.identifier,
+      title: issue.title,
+      status: issue.status,
+      priority: issue.priority,
+      assignee: issue.assigneeUserId ?? null,
+    })),
     memberIssueTotalCount: members.data.totalCount,
     hasMore: members.data.hasMore,
     nextStartingAfter: members.data.next,
@@ -3118,10 +3125,7 @@ export async function handleRunContext(
     parsed.data.run
   )
   if (result.error !== null) return toolError(result.error)
-  return toolSuccess(
-    `${result.data.markdown}\n${await fleetSummary(client, config.organizationId)}`,
-    { context: result.data }
-  )
+  return toolSuccess(result.data.markdown, { context: result.data })
 }
 
 export async function handleIssuePlansGet(
@@ -4238,8 +4242,13 @@ export async function handleExecutionContext(
     },
   }
   const lines = [
-    assigned ? `${assigned.identifier} · ${assigned.title}` : 'No Issue assigned.',
-    ...(unplanned ? [] : [`Run ${run.data.number}: ${run.data.title}`]),
+    ...(assigned
+      ? [`${assigned.identifier} · ${assigned.title}`]
+      : [
+          'No Issue yet. Pick one with projects_session start: pass action "start" and the issue key.',
+          `Session ${execution.data.id}`,
+        ]),
+    `Run ${run.data.number}: ${run.data.title}`,
     `Execution ${execution.data.id} (${execution.data.role}, depth ${execution.data.delegationDepth})`,
     brief?.data ? `Brief: ${brief.data.title}` : 'Brief: none assigned',
     step?.data ? `Step: ${step.data.title}` : 'Step: none assigned',

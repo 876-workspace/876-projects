@@ -7,6 +7,7 @@ import { classifyFailure, errorCodeOf as codeOf } from '../live-guidance.js'
 import type { Operation } from '../operations/index.js'
 import {
   notAuthorized,
+  searchWithList,
   unknownAction,
   unknownResource,
   wrongTool,
@@ -189,12 +190,37 @@ export async function resolveOperation(
         unknownResource(resource, allowedResources(deps, tool))
       ),
     }
+  const hint = action === 'search' ? searchHint(deps, resource, actions) : ''
   return {
     result: gatewayError(
       'validation/unknown-action',
-      unknownAction(resource, action, actions)
+      `${unknownAction(resource, action, actions)}${hint}`
     ),
   }
+}
+
+const PAGING_INPUTS = new Set([
+  'limit',
+  'cursor',
+  'startingAfter',
+  'starting_after',
+  'after',
+])
+
+/** For a resource without `search`: the list and the filter that replace it. */
+function searchHint(
+  deps: GatewayDeps,
+  resource: string,
+  actions: readonly string[]
+): string {
+  if (!actions.includes('list')) return ''
+  const op = deps.registry.get(operationId(resource, 'list'))
+  if (!op) return ''
+  const inputs = Object.keys(op.inputSchema.shape)
+  return ` ${searchWithList(
+    ['q', 'query', 'search'].find((key) => inputs.includes(key)),
+    inputs.filter((key) => !PAGING_INPUTS.has(key))
+  )}`
 }
 
 /** The gateway tool that runs an operation (never called for route `cli`). */

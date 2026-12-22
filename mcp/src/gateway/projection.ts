@@ -26,15 +26,20 @@ const KEEP = new Set([
   'verified',
   'reason',
   'priority',
+  'assignee',
   'updatedAt',
   'url',
   'count',
   'total',
   'totalCount',
+  'memberIssueTotalCount',
   'hasMore',
   'has_more',
   'nextCursor',
+  'nextStartingAfter',
 ])
+/** Kept when null: "nobody" and "no more pages" are answers. */
+const KEEP_NULL = new Set(['assignee', 'nextStartingAfter'])
 const MAX_DEPTH = 2
 const MAX_TEXT = 1500
 const TEXT_SUFFIX = '… (view: "detail" for more)'
@@ -58,6 +63,7 @@ function pick(value: unknown, depth: number): unknown {
   const kept: Json = {}
   for (const [key, child] of Object.entries(value)) {
     if (KEEP.has(key) && isScalar(child)) kept[key] = child
+    else if (KEEP_NULL.has(key) && child === null) kept[key] = null
     else if (KEEP.has(key) && isObject(child)) {
       const inner = pick(child, depth + 1)
       if (inner !== undefined) kept[key] = inner
@@ -119,6 +125,16 @@ export function recordLine(record: Json): string {
   const kind = labelOf(record.kind)
   const status = labelOf(record.status ?? record.state ?? record.intent)
   const reason = labelOf(record.reason)
+  // Member rows carry an assignee; show who and how urgent.
+  const owner =
+    'assignee' in record
+      ? [
+          labelOf(record.priority),
+          record.assignee ? `@${labelOf(record.assignee)}` : 'unassigned',
+        ]
+          .filter(Boolean)
+          .join(', ')
+      : undefined
   const badge =
     record.entityKey !== undefined && kind
       ? [kind, status].filter(Boolean).join(', ')
@@ -127,6 +143,7 @@ export function recordLine(record: Json): string {
     head,
     title && head && title !== head ? `— ${title}` : head ? undefined : title,
     badge && `(${badge})`,
+    owner && `· ${owner}`,
     record.entityKey !== undefined && reason ? `— ${reason}` : undefined,
   ]
     .filter(Boolean)

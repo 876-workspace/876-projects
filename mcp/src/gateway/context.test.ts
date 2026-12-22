@@ -83,12 +83,14 @@ it('returns dated quota readings to an orchestrator check-in and omits them for 
   })
   const result = await g.client.callTool({ name: 'projects_context', arguments: {} })
   expect(retrieve).toHaveBeenCalledTimes(1)
-  expect(result.structuredContent).toMatchObject({ fleetContext: { accounts: [{ account: 'Claude Work', state: 'unknown' }] } })
+  // The reading is given once, as the Quota section; no second full snapshot.
+  expect(result.structuredContent).not.toHaveProperty('fleetContext')
   expect(result.structuredContent).toMatchObject({ quota: { data: {
     latestObservedAt: observedAt, stale: true, underTenPercent: ['claude2'],
   } } })
   expect(textOf(result)).toContain('## Quota\n')
-  expect(textOf(result)).toContain('Claude Work (claude): unknown, collector unknown')
+  expect(textOf(result)).toContain('(Claude Work)')
+  expect(textOf(result)).not.toContain('Fleet context')
   expect(textOf(result)).toContain('stale')
 
   await g.close()
