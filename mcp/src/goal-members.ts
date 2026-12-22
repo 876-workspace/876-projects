@@ -3,19 +3,13 @@ import type { ClientError, Issue } from '@876/projects/contracts'
 
 import {
   collectCursorPages,
-  MAX_INTAKE_CONTENT_BYTES,
   type CollectCursorPagesResult,
   type CollectStop,
   type Continuation,
 } from './cursor-pages.js'
 
-/**
- * Intake completeness cap for goal membership. Larger goals are
- * cut with a resumable cursor instead of silently dropping members.
- */
-export const MAX_INTAKE_MEMBERS = 1000
-
-const MEMBER_PAGE_SIZE = 100
+/** Members returned by one call; a cursor reaches the rest. */
+export const GOAL_MEMBER_PAGE_SIZE = 25
 
 export type CollectedGoalMembers = {
   issues: Issue[]
@@ -51,9 +45,9 @@ export type CollectGoalMembersOptions = {
 }
 
 /**
- * Walks a goal's member issues newest-first up to the intake cap.
- * When the cap cuts the membership, `hasMore` carries the exact cursor
- * for the remainder.
+ * Reads one page of a goal's member issues, newest first. `goalId` is the
+ * database id: the Issue filter does not match a Goal key. When more members
+ * remain, `hasMore` carries the exact cursor for them.
  */
 export async function collectGoalMembers(
   client: ProjectsOperatorClient,
@@ -72,12 +66,8 @@ export async function collectGoalMembers(
             ? { startingAfter: page.startingAfter }
             : {}),
         }),
-      pageSize: MEMBER_PAGE_SIZE,
-      maxTotal: MAX_INTAKE_MEMBERS,
-      sizeBudget: {
-        maxBytes: MAX_INTAKE_CONTENT_BYTES,
-        sizeOf: (issue) => issue.identifier.length + issue.title.length,
-      },
+      pageSize: GOAL_MEMBER_PAGE_SIZE,
+      maxTotal: GOAL_MEMBER_PAGE_SIZE,
       ...(options.startingAfter !== undefined
         ? { startingAfter: options.startingAfter }
         : {}),

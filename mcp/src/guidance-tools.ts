@@ -117,6 +117,8 @@ export async function resolveAssignmentGuidance(
         live: 'unknown' as const,
         tasks: 'unknown' as const,
         evidence: 'unknown' as const,
+        // The output requires it, and it has no unknown value.
+        docs: previous.result.compliance.docs,
       },
       stale: true,
       warnings: [

@@ -56,4 +56,38 @@ describe('withConformingOutput', () => {
       structuredContent: { error: { code: 'projects/invalid-tool-output' } },
     })
   })
+
+  it('names the failing field paths, never the values, and logs them', async () => {
+    const log = vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const { server, registerTool } = capture()
+    server.registerTool(
+      'context.execution',
+      {
+        outputSchema: z.object({
+          context: z.object({
+            issue: z.object({ id: z.string() }),
+            run: z.object({ id: z.string() }),
+          }),
+        }),
+      },
+      async () => ({
+        content: [],
+        structuredContent: {
+          context: { issue: null, run: { id: 987654 } },
+        },
+      })
+    )
+    const handler = registerTool.mock.calls[0]![2] as () => Promise<unknown>
+    const result = JSON.stringify(await handler())
+    expect(result).toContain('projects/invalid-tool-output')
+    expect(result).toContain('context.issue')
+    expect(result).toContain('context.run.id')
+    expect(result).not.toContain('987654')
+    expect(log).toHaveBeenCalledOnce()
+    const logged = String(log.mock.calls[0]![0])
+    expect(logged).toContain('context.execution')
+    expect(logged).toContain('context.issue')
+    expect(logged).not.toContain('987654')
+    log.mockRestore()
+  })
 })

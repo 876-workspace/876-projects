@@ -2,12 +2,31 @@ import type { McpServer } from '@modelcontextprotocol/server'
 import { toolError } from './format.js'
 
 type Parser = {
-  safeParse(value: unknown): { success: boolean; data?: unknown }
+  safeParse(value: unknown): {
+    success: boolean
+    data?: unknown
+    error?: { issues: readonly { path: readonly PropertyKey[] }[] }
+  }
 }
 type ToolResult = { isError?: boolean; structuredContent?: unknown }
 
 const isParser = (value: unknown): value is Parser =>
   typeof (value as Parser | undefined)?.safeParse === 'function'
+
+const MAX_REPORTED_PATHS = 10
+
+/** The fields that failed, by path only: values may hold private content. */
+function failingPaths(
+  issues: readonly { path: readonly PropertyKey[] }[]
+): string {
+  const paths = [
+    ...new Set(
+      issues.map((issue) => issue.path.map(String).join('.') || '(root)')
+    ),
+  ]
+  const more = paths.length - MAX_REPORTED_PATHS
+  return `${paths.slice(0, MAX_REPORTED_PATHS).join(', ')}${more > 0 ? ` and ${more} more` : ''}`
+}
 
 /**
  * Strip structured results to the advertised output schema. Clients reject
@@ -35,12 +54,11 @@ export function withConformingOutput(server: McpServer): McpServer {
           if (!result || result.isError || result.structuredContent == null)
             return result
           const parsed = schema.safeParse(result.structuredContent)
-          return parsed.success
-            ? { ...result, structuredContent: parsed.data }
-            : toolError(
-                'projects/invalid-tool-output',
-                'The tool returned a response that did not match its declared schema.'
-              )
+          if (parsed.success)
+            return { ...result, structuredContent: parsed.data }
+          const message = `The tool returned a response that did not match its declared schema. Failing fields: ${failingPaths(parsed.error?.issues ?? [])}.`
+          console.error(`876 Projects MCP ${name}: ${message}`)
+          return toolError('projects/invalid-tool-output', message)
         })
       }
     },

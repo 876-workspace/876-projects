@@ -1177,10 +1177,10 @@ describe('handlers', () => {
     })
 
     expect(textOf(capped)).toContain('More member issues remain.')
-    expect(textOf(capped)).toContain('membersStartingAfter: "iss_1000"')
+    expect(textOf(capped)).toContain('membersStartingAfter: "iss_25"')
     expect(capped.structuredContent).toMatchObject({
       hasMore: true,
-      nextStartingAfter: 'iss_1000',
+      nextStartingAfter: 'iss_25',
     })
 
     listSpy.mockClear()

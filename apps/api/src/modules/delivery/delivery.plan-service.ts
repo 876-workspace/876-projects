@@ -1673,7 +1673,7 @@ export async function listDecisions(
   const tenantId = tenantResolution.data.id
   const run = await resolveEnabledRun(tenantId, runId)
   if (run.error !== null) return run
-  const rows = await repository.listDecisionsByRun(tenantId, run.data.id)
+  const rows = await repository.listDecisionsForRun(tenantId, run.data)
   return { data: rows.map(serializeDecision), error: null }
 }
 

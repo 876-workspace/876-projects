@@ -625,9 +625,8 @@ describe('delivery handlers', () => {
       run: 'imprun_1',
     })
     expect(contextSpy).toHaveBeenCalledWith('org_test_123', 'imprun_1')
-    expect(textOf(result)).toBe(
-      '# CONSOLE-12 run 1 — First run\nMachines: unavailable'
-    )
+    // No fleet line: fleet data has its own section in projects_context.
+    expect(textOf(result)).toBe('# CONSOLE-12 run 1 — First run')
   })
 
   it('context.handoff returns the handoff markdown', async () => {
@@ -854,7 +853,7 @@ describe('delivery handlers', () => {
       data: { ...mockIssue, identifier: 'INV-235', creatorActorId: 'agent-sessions:standing' }, error: null,
     })
     const result = await handleExecutionContext(client, config, { execution: mockExecution.id })
-    expect(textOf(result)).toContain('No Issue assigned.')
+    expect(textOf(result)).toContain('No Issue yet.')
     expect(textOf(result)).not.toContain('INV-235')
     expect(result.structuredContent).toMatchObject({
       context: { issue: null, projectId: mockRun.projectId, unplanned: true },
