@@ -91,7 +91,7 @@ describe('operation registry', () => {
           runId: 'run_own',
           issueIds: ['iss_123'],
         },
-        capabilities: ['documentation.manage'],
+        capabilities: ['execution.self.read'],
         expiresAt: 2_000_000_000,
       },
     })
@@ -129,7 +129,9 @@ describe('operation registry', () => {
     const { registry, close } = await connected()
     try {
       const registered = registry.list().map((op) => op.registeredName)
-      expect([...registered].sort()).toEqual(Object.keys(OPERATION_CATALOG))
+      expect([...registered].sort()).toEqual(
+        Object.keys(OPERATION_CATALOG).sort()
+      )
       expect(
         Object.values(OPERATION_CATALOG)
           .flatMap((entry) => (entry.legacy ? [entry.legacy] : []))
@@ -155,6 +157,18 @@ describe('operation registry', () => {
         'change_order.get_estimate_context',
         'client_request.draft_triage',
         'client_request.get_triage_context',
+        'custom_field.create',
+        'custom_field.delete',
+        'custom_field.list',
+        'custom_field.update',
+        'custom_module.create',
+        'custom_module_field.create',
+        'custom_module_field.list',
+        'custom_record.create',
+        'custom_record.update',
+        'cycle.create',
+        'cycle.delete',
+        'cycle.update',
         'delivery_library.generate_discovery',
         'delivery_library.generate_selection',
         'delivery_library.get_catalog',
@@ -184,6 +198,8 @@ describe('operation registry', () => {
         'example.get',
         'example.list',
         'example.update',
+        'execution.get',
+        'execution.record_external',
         'glossary_term.create',
         'glossary_term.get',
         'glossary_term.list',
@@ -196,6 +212,8 @@ describe('operation registry', () => {
         'knowledge_source.get',
         'knowledge_source.list',
         'knowledge_source.update',
+        'label.delete',
+        'label.update',
         'lifecycle.get',
         'lifecycle.list',
         'lifecycle.update',
@@ -212,6 +230,13 @@ describe('operation registry', () => {
         'statement.history',
         'statement.list',
         'statement.update',
+        'work_item_type.archive',
+        'work_item_type.create',
+        'work_item_type.update',
+        'workflow_state.archive',
+        'workflow_state.create',
+        'workflow_state.reorder',
+        'workflow_state.update',
       ])
       for (const op of registry.list()) {
         expect(op.id).toBe(op.registeredName)
@@ -447,6 +472,8 @@ describe('registrar helpers', () => {
         'change_tour.get',
         'code_attribution.get',
         'code_pull_request.get',
+        'docs_coverage.get',
+        'docs_policy.get',
         'github_issue.get',
         'github_issue.update',
         'knowledge_source.update',

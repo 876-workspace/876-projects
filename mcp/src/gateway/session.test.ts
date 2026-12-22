@@ -1,6 +1,7 @@
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { buildLaunchRecipe, launchRexRecipe } from '@876/agent-runtime'
 import {
   processStartTime,
   readPidEntry,
@@ -23,6 +24,14 @@ import {
   resetReportedSessionRole,
 } from './session.js'
 import { depsOf } from './test-support.js'
+
+// Building and launching a recipe reads this machine; delegate-recipe.test.ts
+// covers it.
+vi.mock('@876/agent-runtime', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  buildLaunchRecipe: vi.fn(),
+  launchRexRecipe: vi.fn(),
+}))
 
 const mockRun = {
   object: 'projects.run' as const,
@@ -161,17 +170,45 @@ describe('projects_session', () => {
     async (threaded) => {
       const homeDir = mkdtempSync(join(tmpdir(), 'mcp-delegate-session-'))
       vi.stubEnv('HOME', homeDir)
-      const daemonCall = vi.fn().mockResolvedValue({
-        ok: true,
-        executionId: 'agex_delegate_child',
-        route: 'claude',
-        state: 'running',
-        warnings: [],
-      })
-      const g = await connectedGateway(
-        {},
-        { getDaemonClient: async () => ({ call: daemonCall }) }
+      vi.mocked(buildLaunchRecipe).mockReset()
+      vi.mocked(buildLaunchRecipe).mockImplementation(
+        async ({ executionId }) => ({
+          executionId,
+          label: executionId,
+          machine: 'fixture',
+          runtime: 'rex',
+          cwd: homeDir,
+          command: ['claude'],
+          envFile: join(homeDir, 'env.json'),
+          after: [],
+          route: {
+            harness: 'claude',
+            model: 'claude-sonnet-5-5',
+            effort: 'high',
+            account: 'claude',
+          },
+          checks: [],
+          warnings: [],
+          advice: {
+            usage: [],
+            machine: {
+              availableMemoryMb: 4000,
+              readAt: '2026-12-19T00:00:00Z',
+              runningWorkers: 0,
+            },
+            suggestion: null,
+          },
+          expiresAt: 2_000_000_000,
+        })
       )
+      vi.mocked(launchRexRecipe).mockReset()
+      vi.mocked(launchRexRecipe).mockResolvedValue({
+        blockRef: 'block:01a2908d-0000-0000-0000-000000000001',
+        pid: 123,
+        machineId: 'fixture-machine',
+        bindingRecorded: true,
+      })
+      const g = await connectedGateway()
       close = g.close
       g.fetchMock.mockImplementation(async () =>
         Response.json(
@@ -248,10 +285,8 @@ describe('projects_session', () => {
           g.config.organizationId,
           expect.objectContaining({ parentExecutionId: session.id })
         )
-        expect(daemonCall).toHaveBeenCalledWith(
-          'delegation.start',
-          expect.objectContaining({ executionId: 'agex_delegate_child' }),
-          expect.any(Number)
+        expect(launchRexRecipe).toHaveBeenCalledWith(
+          expect.objectContaining({ executionId: 'agex_delegate_child' })
         )
 
         const ended = await g.client.callTool({
@@ -861,7 +896,7 @@ describe('projects_session', () => {
           ...sessionData,
           id: 'agex_sub',
           parentId: 'agex_parent',
-          process: null,
+          processStatus: null,
           ...data,
         },
         error: null,
@@ -889,7 +924,7 @@ describe('projects_session', () => {
 
     // A child whose own process still runs is refused; it ends itself.
     endSpy.mockClear()
-    childSession({ process: { status: 'running', heartbeatAt: null } })
+    childSession({ processStatus: 'running' })
     const running = await endChild()
     expect(running.isError).toBe(true)
     expect(textOf(running)).toContain('does not match the bound session')
