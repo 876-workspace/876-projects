@@ -142,7 +142,7 @@ beforeEach(() => {
     if (!sql?.sql) return []
     const text = flat(sql)
     if (text.includes('min(created_at)')) return [{ at: 1 }]
-    if (text.includes('UNION SELECT d.successor_issue_id'))
+    if (text.includes('d.successor_issue_id AS "issueId"'))
       return [
         { issueId: 'iss_1', identifier: 'ALPHA-9', readable: true },
         { issueId: 'iss_1', identifier: 'SECRET-1', readable: false },

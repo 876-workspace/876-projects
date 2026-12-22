@@ -276,24 +276,7 @@ export const BILLING_MODULE_REGISTRY = defineAppModuleRegistry({
 
 export const PROJECTS_MODULE_REGISTRY = defineAppModuleRegistry({
   app: '876-projects',
-  modules: [
-    PROJECTS_MODULES.projects,
-    PROJECTS_MODULES.issues,
-    PROJECTS_MODULES.teams,
-    PROJECTS_MODULES.goals,
-    PROJECTS_MODULES.cycles,
-    PROJECTS_MODULES.calendar,
-    PROJECTS_MODULES.timeTracking,
-    PROJECTS_MODULES.reports,
-    PROJECTS_MODULES.delivery,
-    PROJECTS_MODULES.automation,
-    PROJECTS_MODULES.integrations,
-    PROJECTS_MODULES.documentation,
-    PROJECTS_MODULES.projectFinance,
-    PROJECTS_MODULES.clientPortal,
-    PROJECTS_MODULES.deliveryLibrary,
-    PROJECTS_MODULES.customData,
-  ],
+  modules: Object.values(PROJECTS_MODULES),
 })
 
 export const COURIERS_MODULE_REGISTRY = defineAppModuleRegistry({

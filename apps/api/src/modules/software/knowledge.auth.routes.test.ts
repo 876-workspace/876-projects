@@ -28,6 +28,8 @@ const mocks = vi.hoisted(() => ({
     project: { findFirst: vi.fn(), findMany: vi.fn() },
     projectMember: { findFirst: vi.fn(), findMany: vi.fn() },
     projectTeam: { findMany: vi.fn() },
+    execution: { findFirst: vi.fn() },
+    organizationModule: { findMany: vi.fn(async () => []) },
     projectRepository: { findFirst: vi.fn(), findMany: vi.fn() },
     repository: { findFirst: vi.fn() },
     issue: { findFirst: vi.fn(), findMany: vi.fn() },
@@ -95,7 +97,13 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../../db/index.js', () => ({ prisma: mocks.prisma }))
+vi.mock('../../db/index.js', async () => ({
+  prisma: Object.assign(mocks.prisma, {
+    tenant: (await import('../../test/core-directory.js')).tenantTable({
+      ten_1: 'org_1',
+    }),
+  }),
+}))
 vi.mock('../module-state/index.js', () => ({
   effectiveModules: mocks.effectiveModules,
 }))
@@ -273,7 +281,11 @@ beforeEach(() => {
   mocks.resolveProject.mockImplementation(
     async (_tenantId: string, ref: string) =>
       ref === PROJECT || ref === OTHER_PROJECT || ref === PRIVATE_PROJECT
-        ? { id: ref, key: ref.toUpperCase() }
+        ? {
+            id: ref,
+            key: ref.toUpperCase(),
+            visibility: ref === PRIVATE_PROJECT ? 'private' : 'organization',
+          }
         : null
   )
   mocks.retrieveProject.mockImplementation(

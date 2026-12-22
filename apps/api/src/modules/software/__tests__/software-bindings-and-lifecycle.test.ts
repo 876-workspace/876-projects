@@ -34,7 +34,14 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../../../db/index.js', () => ({ prisma: mocks.prisma }))
+vi.mock('../../../db/index.js', async () => ({
+  prisma: Object.assign(mocks.prisma, {
+    tenant: (await import('../../../test/core-directory.js')).tenantTable({
+      ten_1: 'org_1',
+      ten_2: 'org_2',
+    }),
+  }),
+}))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: mocks.resolveTenant,
 }))

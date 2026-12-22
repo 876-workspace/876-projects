@@ -105,13 +105,13 @@ const issueRow = {
 const commentRow = { id: 'cmt_1', issueId: 'iss_1' }
 
 const goalRow = {
-  id: 'mls_1',
+  id: 'ms_1',
   tenantId: tenant.id,
   projectId: 'prj_alpha',
   clientVisible: true,
 }
 
-const goalCommentRow = { id: 'mcm_1', goalId: 'mls_1' }
+const goalCommentRow = { id: 'mcm_1', goalId: 'ms_1' }
 
 const discussionRow = {
   id: 'dsc_1',
@@ -267,24 +267,24 @@ describe('goal visibility', () => {
   it('publishes a goal to the portal', async () => {
     goalsRepo.retrieveGoal.mockResolvedValue(goalRow)
     goalsRepo.setGoalVisibility.mockResolvedValue({
-      id: 'mls_1',
+      id: 'ms_1',
       clientVisible: true,
     })
 
     const result = await goalsService.setGoalVisibility(
       'org_1',
-      'mls_1',
+      'ms_1',
       true
     )
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual({
       object: 'projects.goal',
-      id: 'mls_1',
+      id: 'ms_1',
       clientVisible: true,
     })
     expect(goalsRepo.setGoalVisibility).toHaveBeenCalledWith(
-      'mls_1',
+      'ms_1',
       true,
       expect.anything()
     )
@@ -318,7 +318,7 @@ describe('goal comment visibility', () => {
 
     const result = await goalCommentsService.setGoalCommentVisibility(
       'org_1',
-      'mls_1',
+      'ms_1',
       'mcm_1',
       true
     )
@@ -337,7 +337,7 @@ describe('goal comment visibility', () => {
 
     const result = await goalCommentsService.setGoalCommentVisibility(
       'org_1',
-      'mls_1',
+      'ms_1',
       'mcm_missing',
       true
     )

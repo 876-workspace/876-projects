@@ -8,7 +8,8 @@ const mocks = vi.hoisted(() => ({
   why: vi.fn(),
   prisma: {
     project: { findFirst: vi.fn() },
-    projectMember: { findFirst: vi.fn() },
+    projectMember: { findMany: vi.fn() },
+    projectTeam: { findMany: vi.fn(async () => []) },
     softwareEntity: { findMany: vi.fn(), findFirst: vi.fn() },
     softwareStatement: { findMany: vi.fn() },
     softwareSetting: { findMany: vi.fn() },
@@ -17,7 +18,14 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../../db/index.js', () => ({ prisma: mocks.prisma }))
+vi.mock('../../db/index.js', async () => ({
+  prisma: Object.assign(mocks.prisma, {
+    tenant: (await import('../../test/core-directory.js')).tenantTable({
+      ten_a: 'org_a',
+      ten_b: 'org_b',
+    }),
+  }),
+}))
 vi.mock('../tenants/index.js', () => ({ resolveTenant: mocks.resolveTenant }))
 vi.mock('../projects/index.js', () => ({
   resolveProject: mocks.resolveProject,
@@ -32,6 +40,13 @@ vi.mock('./software.service.js', async (importOriginal) => ({
 }))
 
 const { catalog, book } = await import('./software.book.js')
+const { corePerson, stubCoreDirectory } =
+  await import('../../test/core-directory.js')
+
+stubCoreDirectory({
+  org_a: [corePerson('usr_1')],
+  org_b: [corePerson('usr_1')],
+})
 
 const person = {
   kind: 'person' as const,
@@ -84,7 +99,11 @@ beforeEach(() => {
   mocks.resolveProject.mockImplementation(
     async (tenantId: string, ref: string) =>
       tenantId === 'ten_a' && (ref === 'prj_a' || ref === 'prj_private')
-        ? { id: ref, key: ref.toUpperCase() }
+        ? {
+            id: ref,
+            key: ref.toUpperCase(),
+            visibility: ref === 'prj_private' ? 'private' : 'organization',
+          }
         : null
   )
   mocks.prisma.project.findFirst.mockImplementation(
@@ -97,7 +116,7 @@ beforeEach(() => {
       visibility: where.id === 'prj_private' ? 'private' : 'organization',
     })
   )
-  mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
+  mocks.prisma.projectMember.findMany.mockResolvedValue([])
   mocks.prisma.softwareEntity.findMany.mockResolvedValue([])
   mocks.prisma.softwareStatement.findMany.mockResolvedValue([])
   mocks.prisma.verification.findMany.mockResolvedValue([])
@@ -176,10 +195,9 @@ describe('software catalog tree', () => {
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/project-not-found')
     expect(mocks.prisma.softwareEntity.findMany).not.toHaveBeenCalled()
-    mocks.prisma.projectMember.findFirst.mockResolvedValue({
-      id: 'pmem_1',
-      role: 'viewer',
-    })
+    mocks.prisma.projectMember.findMany.mockResolvedValue([
+      { id: 'pmem_1', role: 'viewer' },
+    ])
     const member = await catalog(person, 'org_a', 'prj_private')
     expect(member.error).toBeNull()
   })

@@ -25,14 +25,21 @@ const mocks = vi.hoisted(() => ({
   resolveTeamFlags: vi.fn(),
   prisma: {
     project: { findFirst: vi.fn(), findMany: vi.fn() },
-    projectMember: { findFirst: vi.fn() },
+    projectMember: { findMany: vi.fn() },
     projectTeam: { findMany: vi.fn() },
     docsPage: { findMany: vi.fn() },
     docsPageRead: { upsert: vi.fn(), findMany: vi.fn() },
   },
 }))
 
-vi.mock('../../../db/index.js', () => ({ prisma: mocks.prisma }))
+vi.mock('../../../db/index.js', async () => ({
+  prisma: Object.assign(mocks.prisma, {
+    tenant: (await import('../../../test/core-directory.js')).tenantTable({
+      ten_1: 'org_1',
+      ten_2: 'org_2',
+    }),
+  }),
+}))
 vi.mock('../../module-state/index.js', () => ({
   effectiveModules: mocks.effectiveModules,
 }))
@@ -174,7 +181,7 @@ beforeEach(() => {
       return null
     }
   )
-  mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
+  mocks.prisma.projectMember.findMany.mockResolvedValue([])
   mocks.prisma.projectTeam.findMany.mockResolvedValue([])
   mocks.resolvePageRef.mockImplementation(
     async (tenantId: string, projectId: string, pageRef: string) =>
@@ -272,7 +279,7 @@ describe('Docs page-read routes', () => {
 
     // Non-member on private project -> 404 on both POST and GET
     stubPerson('usr_outsider', ['projects.view'])
-    mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
+    mocks.prisma.projectMember.findMany.mockResolvedValue([])
     expect(
       (
         await request(app)
@@ -290,10 +297,9 @@ describe('Docs page-read routes', () => {
 
     // Viewer member -> 201 on POST (counts human read) and 200 on GET (summary with unreadKinds)
     stubPerson('usr_viewer', ['projects.view'])
-    mocks.prisma.projectMember.findFirst.mockResolvedValue({
-      id: 'pm_viewer',
-      role: 'viewer',
-    })
+    mocks.prisma.projectMember.findMany.mockResolvedValue([
+      { id: 'pm_viewer', role: 'viewer' },
+    ])
     const recorded = await request(app)
       .post(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/docs/pages/dpg_1/reads`)
       .set('authorization', `Bearer ${PERSON_TOKEN}`)

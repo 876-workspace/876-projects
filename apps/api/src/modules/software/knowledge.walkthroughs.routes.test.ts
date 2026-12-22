@@ -25,7 +25,8 @@ const mocks = vi.hoisted(() => ({
   resolveTeamFlags: vi.fn(),
   prisma: {
     project: { findFirst: vi.fn(), findMany: vi.fn() },
-    projectMember: { findFirst: vi.fn() },
+    projectMember: { findMany: vi.fn() },
+    execution: { findFirst: vi.fn() },
     projectTeam: { findMany: vi.fn() },
     softwareEntity: { findFirst: vi.fn() },
     attachmentLink: { findMany: vi.fn() },
@@ -44,7 +45,14 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../../db/index.js', () => ({ prisma: mocks.prisma }))
+vi.mock('../../db/index.js', async () => ({
+  prisma: Object.assign(mocks.prisma, {
+    tenant: (await import('../../test/core-directory.js')).tenantTable({
+      ten_1: 'org_1',
+      ten_2: 'org_2',
+    }),
+  }),
+}))
 vi.mock('../module-state/index.js', () => ({
   effectiveModules: mocks.effectiveModules,
 }))
@@ -253,7 +261,7 @@ beforeEach(() => {
     }
   )
   mocks.prisma.projectTeam.findMany.mockResolvedValue([])
-  mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
+  mocks.prisma.projectMember.findMany.mockResolvedValue([])
   mocks.prisma.softwareEntity.findFirst.mockResolvedValue({
     id: ENTITY_1,
     key: 'invoices',
@@ -342,7 +350,7 @@ describe('Walkthrough API routes', () => {
 
     // Non-member on private project -> 404 on every route
     stubPerson('usr_outsider', ['projects.view', 'docs.maintain'])
-    mocks.prisma.projectMember.findFirst.mockResolvedValue(null)
+    mocks.prisma.projectMember.findMany.mockResolvedValue([])
     for (const req of [
       request(app).get(`/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs`),
       request(app).get(`/v1/organizations/${ORG_1}/projects/${PRJ_PRIV}/walkthroughs/${WLK_1}`),
@@ -357,10 +365,9 @@ describe('Walkthrough API routes', () => {
 
     // Viewer member -> 200 on reads, 403 on writes
     stubPerson('usr_viewer', ['projects.view', 'docs.maintain'])
-    mocks.prisma.projectMember.findFirst.mockResolvedValue({
-      id: 'pm_viewer',
-      role: 'viewer',
-    })
+    mocks.prisma.projectMember.findMany.mockResolvedValue([
+      { id: 'pm_viewer', role: 'viewer' },
+    ])
     const viewerList = await request(app)
       .get(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs`)
       .set('authorization', `Bearer ${PERSON_TOKEN}`)
@@ -384,10 +391,9 @@ describe('Walkthrough API routes', () => {
 
     // Editor member -> 201 create, 200 patch (replaces steps), 200 delete + audit events
     stubPerson('usr_editor', ['projects.view', 'docs.maintain'])
-    mocks.prisma.projectMember.findFirst.mockResolvedValue({
-      id: 'pm_editor',
-      role: 'editor',
-    })
+    mocks.prisma.projectMember.findMany.mockResolvedValue([
+      { id: 'pm_editor', role: 'editor' },
+    ])
     const created = await request(app)
       .post(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/walkthroughs`)
       .set('authorization', `Bearer ${PERSON_TOKEN}`)

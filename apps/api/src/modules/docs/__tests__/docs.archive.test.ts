@@ -220,10 +220,16 @@ const state = vi.hoisted(() => {
       findMany: vi.fn(async (args?: { where?: Record<string, unknown> }) =>
         store.entities.filter((entity) => matchesWhere(entity, args?.where))
       ),
+      findFirst: vi.fn(
+        async (args?: { where?: Record<string, unknown> }) =>
+          store.entities.find((entity) => matchesWhere(entity, args?.where)) ??
+          null
+      ),
     },
     projectMember: {
-      findFirst: vi.fn(async () => null as { id: string; role: string } | null),
+      findMany: vi.fn(async () => [] as Array<{ id: string; role: string }>),
     },
+    projectTeam: { findMany: vi.fn(async () => []) },
   }
 
   const tx = {
@@ -263,7 +269,13 @@ const state = vi.hoisted(() => {
   }
 })
 
-vi.mock('../../../db/index.js', () => ({ prisma: state.prisma }))
+vi.mock('../../../db/index.js', async () => ({
+  prisma: Object.assign(state.prisma, {
+    tenant: (await import('../../../test/core-directory.js')).tenantTable({
+      ten_1: 'org_1',
+    }),
+  }),
+}))
 vi.mock('../../../platform/team-identity.js', () => ({
   loadCoreTeamPeople: state.people,
 }))
@@ -1187,7 +1199,7 @@ describe('pure catalog archivedAt filtering', () => {
     const privateBase = '/v1/organizations/org_1/projects/prj_private/docs'
 
     // Non-member maintainer gets 404 on archive, restore, and delete.
-    state.prisma.projectMember.findFirst.mockResolvedValue(null)
+    state.prisma.projectMember.findMany.mockResolvedValue([])
     for (const [path, body] of [
       [`${privateBase}/pages/archive`, { pageIds: ['dpg_1'] }],
       [`${privateBase}/pages/restore`, { pageIds: ['dpg_1'] }],
@@ -1199,10 +1211,9 @@ describe('pure catalog archivedAt filtering', () => {
     }
 
     // Viewer member gets 403 on archive, restore, and delete.
-    state.prisma.projectMember.findFirst.mockResolvedValue({
-      id: 'pm_viewer',
-      role: 'viewer',
-    })
+    state.prisma.projectMember.findMany.mockResolvedValue([
+      { id: 'pm_viewer', role: 'viewer' },
+    ])
     for (const [path, body] of [
       [`${privateBase}/pages/archive`, { pageIds: ['dpg_1'] }],
       [`${privateBase}/pages/restore`, { pageIds: ['dpg_1'] }],

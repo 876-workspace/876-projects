@@ -11,10 +11,14 @@ const repository = vi.hoisted(() => ({
   prismaProjects: vi.fn(),
   prismaProjectMember: vi.fn(),
 }))
-vi.mock('../../../db/index.js', () => ({
+vi.mock('../../../db/index.js', async () => ({
   prisma: {
+    tenant: (await import('../../../test/core-directory.js')).tenantTable({
+      tenant_1: 'org_1',
+    }),
     project: { findMany: repository.prismaProjects },
-    projectMember: { findFirst: repository.prismaProjectMember },
+    projectMember: { findMany: repository.prismaProjectMember },
+    projectTeam: { findMany: async () => [] },
   },
 }))
 vi.mock('../software.repository.js', () => repository)
@@ -22,7 +26,11 @@ vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn().mockResolvedValue({ id: 'tenant_1' }),
 }))
 
+import { corePerson, stubCoreDirectory } from '../../../test/core-directory.js'
 import { systemMap } from '../software.system-map.js'
+
+// In the organization, but on no project roster.
+stubCoreDirectory({ org_1: [corePerson('usr_nonmember')] })
 
 const projectA = { id: 'prj_a', key: 'ALPHA', name: 'Alpha project' }
 const projectB = { id: 'prj_b', key: 'BRAVO', name: 'Bravo project' }
@@ -224,7 +232,7 @@ describe('systemMap', () => {
     repository.prismaProjects.mockResolvedValueOnce([
       { id: 'prj_b', tenantId: 'tenant_1', visibility: 'private' },
     ])
-    repository.prismaProjectMember.mockResolvedValueOnce(null)
+    repository.prismaProjectMember.mockResolvedValueOnce([])
 
     const result = await systemMap('org_1', null, {
       kind: 'person',

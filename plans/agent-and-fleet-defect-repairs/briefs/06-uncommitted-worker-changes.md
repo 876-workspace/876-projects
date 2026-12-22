@@ -21,6 +21,13 @@ Every uncommitted change in one checkout on powerhouse is landed, already on `ma
 5. List each file with its category and reason in the report.
 6. After the recovered changes are in, run the full cli, mcp, api and sdk suites, one package at a time, and repair every test that still fails. Decide for each whether the code or the test is wrong, from the Issue, Decision or pull request that last changed the behaviour, and say which in the report. Phase 8 repaired the MCP suite, and phase 10 repairs the SDK suite and the API suite outside delivery and sessions. The API delivery module had 4 failing tests before this delivery; the list is in a comment on PROJ-1135. Never skip, delete or loosen a test only to make it pass.
 
+7. Phases 4 and 5 run at the same time and own the files below. Do not edit them or their tests. If a failing test needs a change there, write the exact change in the report and leave it.
+   - Phase 4: `apps/api/src/modules/agent-sessions/`, `delivery.execution-sweep.ts`, `delivery.status-cascade.ts`, `runtime.repository.ts`, `mcp/src/agent-session-tools.ts`, and the session hooks in `cli/src/integration/` (including `integration.test.ts` and `hook-lineage.test.ts`).
+   - Phase 5: `cli/src/daemon/fleet-command.ts`, the usage and account files in `cli/src/daemon/`, help text in `cli/src/cli.ts`, and `mcp/src/fleet*.ts`.
+8. Several daemon tests fail only while the machine is busy: `daemon.integration.test.ts`, `engine.test.ts`, `engine-admission.test.ts`, `processes.test.ts` and `heavy-socket.test.ts`. Find what each one waits on and make it wait for that event instead of a fixed time. Do not only raise a timeout. Run each repaired file three times.
+
+The three module imports listed in the phase 10 report are out of scope. The orchestrator makes those after phase 4.
+
 ## Verification
 
 Every test file you land and the tests beside each changed source file, then typechecks of all four packages and `pnpm check:architecture` and `pnpm check:database`.

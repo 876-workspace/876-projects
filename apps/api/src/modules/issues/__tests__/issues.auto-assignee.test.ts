@@ -764,7 +764,12 @@ describe('automatic assignee project setting, single event/notification, and mul
       reason: 'run-started',
       runId: 'imprun_start',
     })
-    expect(automation.appendOutboxEvent).toHaveBeenCalledTimes(1)
+    // One internal event for property rules, one public update.
+    expect(
+      vi
+        .mocked(automation.appendOutboxEvent)
+        .mock.calls.map((call) => call[1].type)
+    ).toEqual(['work-item.property-changed', 'work-item.updated'])
   })
 
   it('Run start no-op leaves an already-assigned Issue untouched with zero events', async () => {

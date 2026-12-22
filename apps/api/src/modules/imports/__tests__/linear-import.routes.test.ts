@@ -13,6 +13,12 @@ vi.mock('../../../http/internal-auth.js', () => ({
 vi.mock('../../../http/module-access.js', () => ({
   requireModules: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }))
+// The CSV download is also held to the workspace export policy.
+vi.mock('../../../db/index.js', () => ({
+  prisma: {
+    tenant: { findUnique: async () => ({ exportPolicy: 'existing-access' }) },
+  },
+}))
 vi.mock('../linear-people.js', () => ({
   listLinearPeople: h.list,
   setLinearPersonMapping: h.map,

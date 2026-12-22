@@ -10,7 +10,7 @@ import {
   requireInternalKeyOrSession,
 } from '../../http/session-auth.js'
 import { resolveTenant } from '../tenants/index.js'
-import { retrieveIssueTemplate } from '../templates/templates.repository.js'
+import { retrieveIssueTemplate } from '../templates/index.js'
 import {
   canBulkEditIssue,
   resolveIssueTeamIdentity,
@@ -61,8 +61,8 @@ async function authorizedFields(
   )
     return false
   if (!fields.templateId) return true
-  const template = await retrieveIssueTemplate(
-    actor.tenantId,
+  const { data: template } = await retrieveIssueTemplate(
+    scope.parse(req.params).organizationId,
     fields.templateId
   )
   return Boolean(

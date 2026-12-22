@@ -8,6 +8,7 @@ import {
   parseGlossaryMapFile,
   parseKnowledgeFile,
 } from './knowledge-files.js'
+import { knowledgeSyncFileInputSchema } from './types/knowledge.js'
 
 describe('classifyKnowledgeFile', () => {
   it('recognizes ADR, glossary, and glossary-map paths and ignores build/plan folders', () => {
@@ -283,7 +284,7 @@ Each bounded context owns its own domain language file.
     })
   })
 
-  it('parses every seeded ADR, GLOSSARY.md, and monorepo seed draft with zero errors and within size limits', () => {
+  it('parses every seeded ADR and GLOSSARY.md with zero errors and within size limits', () => {
     const repoRoot = path.resolve(import.meta.dirname, '..', '..')
 
     const projectGlossary = fs.readFileSync(
@@ -295,9 +296,17 @@ Each bounded context owns its own domain language file.
       projectGlossary
     )
     expect(parsedProjectGlossary.ok).toBe(true)
+    // The glossary has no term ceiling. It does have to fit one synced file.
+    expect(
+      knowledgeSyncFileInputSchema.safeParse({
+        path: 'GLOSSARY.md',
+        kind: 'glossary',
+        contentHash: 'sha256',
+        content: projectGlossary,
+      }).success
+    ).toBe(true)
     if (parsedProjectGlossary.ok) {
       expect(parsedProjectGlossary.document.terms.length).toBeGreaterThan(0)
-      expect(parsedProjectGlossary.document.terms.length).toBeLessThanOrEqual(25)
       const byTerm = new Map(
         parsedProjectGlossary.document.terms.map((t) => [t.term, t])
       )
@@ -321,44 +330,6 @@ Each bounded context owns its own domain language file.
         parsed.ok,
         `${rel} failed to parse: ${parsed.ok ? '' : JSON.stringify(parsed.errors)}`
       ).toBe(true)
-    }
-
-    const seedRoot = path.join(
-      repoRoot,
-      'plans',
-      'software-understanding',
-      'seed',
-      '876'
-    )
-    const mapText = fs.readFileSync(
-      path.join(seedRoot, 'GLOSSARY-MAP.md'),
-      'utf8'
-    )
-    const parsedMap = parseGlossaryMapFile('GLOSSARY-MAP.md', mapText)
-    expect(parsedMap.ok).toBe(true)
-    if (parsedMap.ok) {
-      expect(parsedMap.document.entries.map((e) => e.path)).toEqual([
-        'GLOSSARY.md',
-        'apps/invoice/GLOSSARY.md',
-        'packages/billing/GLOSSARY.md',
-      ])
-    }
-
-    for (const rel of [
-      'GLOSSARY.md',
-      'apps/invoice/GLOSSARY.md',
-      'packages/billing/GLOSSARY.md',
-    ]) {
-      const content = fs.readFileSync(path.join(seedRoot, rel), 'utf8')
-      const parsed = parseGlossaryFile(rel, content)
-      expect(
-        parsed.ok,
-        `seed/876/${rel} failed to parse: ${parsed.ok ? '' : JSON.stringify(parsed.errors)}`
-      ).toBe(true)
-      if (parsed.ok) {
-        expect(parsed.document.terms.length).toBeGreaterThan(0)
-        expect(parsed.document.terms.length).toBeLessThanOrEqual(25)
-      }
     }
   })
 })

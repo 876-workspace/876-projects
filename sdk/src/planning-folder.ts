@@ -1139,7 +1139,6 @@ export function planFolderName(files: readonly FolderFile[]): string {
   return slug || 'import'
 }
 
-/** The summary printed by the CLI and returned by the MCP tool (runtime-text.md section 7). */
 const ISSUE_SUMMARY_LIMIT = 280
 
 /**
@@ -1191,6 +1190,7 @@ export function planIssueText(
   }
 }
 
+/** The summary printed by the CLI and returned by the MCP tool (runtime-text.md section 7). */
 export function formatPlanImportSummary(
   folder: string,
   items: readonly {

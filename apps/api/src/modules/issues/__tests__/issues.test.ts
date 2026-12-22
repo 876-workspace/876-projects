@@ -1640,6 +1640,18 @@ describe('issues module', () => {
   it.each(['strict', 'advisory'] as const)(
     '%s mode handles a new planned dependency conflict',
     async (mode) => {
+      // Changing a planned date also reads the Project date boundary setting.
+      const preferences =
+        await import('../../preferences/preferences.service.js')
+      const retrieve = vi.spyOn(preferences, 'retrieve').mockResolvedValueOnce({
+        key: 'planning.enforceProjectDateBoundaries',
+        value: false,
+        source: 'default',
+        enforced: false,
+        sourceScopeId: null,
+        revision: null,
+        lockedBy: null,
+      })
       repository.retrieve.mockResolvedValue({
         ...mockIssueRow,
         plannedStartDate: 1_800_000_000n,
@@ -1678,6 +1690,7 @@ describe('issues module', () => {
         expect(txMock.updateIssue).toHaveBeenCalledTimes(1)
       }
       expect(JSON.stringify(result)).not.toContain('iss_linked')
+      retrieve.mockRestore()
     }
   )
 
