@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1797980054,
+  "importedAt": 1797980085,
   "project": "PROJ",
   "planId": "wpg_01a29ff638187151b5bf5d0c80e95bd1",
   "runId": "imprun_01a29ff63c8777e2ad29dcf1a965a80f",
@@ -12,7 +12,7 @@
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a29ff638187151b5bf5d0c80e95bd1",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "AI usage ring and account detection",
         "body": "## Summary\n\nThe AI usage ring appears late or not at all, the usage sheet lists the wrong set of accounts, and the sheet does not look like the Claude mobile usage sheet it was modelled on. This plan fixes all three, from the daemon that detects accounts to the sheet that shows them.\n\nWhat was found on `main` at 817c15379 and on the two fleet machines on 2026-12-21:\n\n| Symptom | Cause |\n| --- | --- |\n| No ring while waiting or after a failure | `usage-control.tsx` returns `null` whenever there is no summary; the next try after a failure is 60 to 66 s later |\n| A visible ring vanishes | `use-usage-summary.ts` drops the last reading on any 401 or 403 |\n| Slow first answer | The summary route loads the whole fleet (machines, bindings, locks, executions), then resolves access twice |\n| The \"All usage\" link never shows | The second access check names no permission, so `requireApiAccess` always answers 403 |\n| 16 accounts listed instead of 10, plus OpenCode | A malformed saved `accountRef` on one machine, one record per OpenCode install, and records with no install left |\n| Working accounts shown as signed out | An old sign-in refusal is never lifted by a newer successful reading |\n| A plan upgrade is not noticed | A saved `planLabel` outranks the detected plan |\n| Fixes to the readers do not reach the machines | The daemon rebuilds its tools and keeps running the old build |\n| Two \"Usage\" titles, one capsule unused | The sheet body draws its own header under the one the overlay already draws |\n\nThe expected account list, which the finished work must show:\n\n| Product | Accounts | Plan | Where |\n| --- | --- | --- | --- |\n| Claude | claude, claude2, claude3, claude4 | Claude Pro | Both machines, same four accounts |\n| Gemini (Antigravity) | agy, agy2, agy3, agy4 | agy2 and agy3 Google AI Pro; agy and agy4 free | As installed |\n| Codex | codex | ChatGPT Plus | As installed |\n| DeepSeek through Vercel AI Gateway | deepseek | Credits | One machine |\n| OpenCode | Shown once, no usage limits | None | Both machines |\n\n## Decisions\n\n- [Identity of a provider account](decisions/D01-provider-account-identity.md)\n- [Source of the plan name](decisions/D02-plan-name-source.md)\n- [Tools without usage limits](decisions/D03-tools-without-limits.md)\n- [Evidence that an account is signed out](decisions/D04-signed-out-evidence.md)\n- [Daemon restart after a tools build](decisions/D05-daemon-restart.md)\n- [Read behind the usage summary](decisions/D06-usage-summary-read.md)\n- [Ring visibility and the last reading](decisions/D07-ring-visibility-and-last-reading.md)\n- [Usage sheet layout](decisions/D08-usage-sheet-layout.md)\n\n## Phases\n\n| Phase | Name | Issue | Brief |\n| --- | --- | --- | --- |\n| 1 | Provider account identity and plan detection | PROJ-1046 | briefs/01-provider-account-identity.md |\n| 2 | Sign-in refusals and failed reads | PROJ-1096 | briefs/02-sign-in-refusals-and-failed-reads.md |\n| 3 | Daemon restart on a new build | PROJ-1178 | briefs/03-daemon-restart-on-a-new-build.md |\n| 4 | Accounts read for the usage summary | PROJ-1177 | briefs/04-accounts-read-for-the-usage-summary.md |\n| 5 | Usage ring states and last reading | PROJ-1176 | briefs/05-usage-ring-states-and-last-reading.md |\n| 6 | Usage sheet and ring design | PROJ-1179 | briefs/06-usage-sheet-and-ring-design.md |\n| 7 | Usage ring and account detection guide | PROJ-1180 | briefs/07-usage-ring-and-account-detection-guide.md |\n\nPhases run in order; each builds on the branch of the one before. Phases 1 to 6 are code. Phase 7 is written after the code is merged and deployed.\n\n## Risks\n\n- **Account references change.** Preferring the identity read from the sign-in can give an account a new reference, which starts its history again. The runbook compares references on both machines before the daemons are updated.\n- **A restart interrupts work.** The daemon restarts itself only when no launch or heavy job is active, and tries once per build.\n- **An old number looks current.** Kept readings are muted, say when they were read, and lose their percentage once the limit has reset.\n- **The polling controller is shared.** Faster retries are opt-in, so other live views keep their timing.\n- **Not measured.** The web request itself was not timed. `eight76 fleet status`, which uses the same read, took 3.0 to 3.5 s, about 0.8 s of it CLI startup.\n\n## Verification\n\n- Each phase runs only the test files its Brief names, plus the typecheck of the packages it touches.\n- The full typecheck runs once on the integration branch before the main pull request.\n- After the deploy, the ring is visible on first load at 390 px and 1280 px, still visible with the summary request blocked, and the sheet lists the accounts in the table above.\n"
@@ -31,7 +31,7 @@
     "briefs/01-provider-account-identity.md": {
       "kind": "brief",
       "id": "impbrf_01a29ff646f27252ba3d484a01c99008",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Provider account identity and plan detection",
         "objective": "One provider account has one reference on every machine, its plan follows what is detected, and the fleet read leaves out accounts that no longer exist. Follow D01, D02 and D03.",
@@ -52,7 +52,7 @@
     "briefs/02-sign-in-refusals-and-failed-reads.md": {
       "kind": "brief",
       "id": "impbrf_01a29ff649f371b9b945f5e447642d01",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Sign-in refusals and failed reads",
         "objective": "An account that reads correctly is never shown as signed out, and one machine's failed read does not spoil another machine's good reading. Follow D04.",
@@ -71,11 +71,11 @@
     "briefs/03-daemon-restart-on-a-new-build.md": {
       "kind": "brief",
       "id": "impbrf_01a29ff64d3170118e18243d544e4e68",
-      "action": "created",
+      "action": "updated",
       "base": {
         "title": "Daemon restart on a new build",
         "objective": "A machine's daemon runs the build that is installed, without a person restarting it and without interrupting work. Follow D05.",
-        "body": "## Objective\n\nA machine's daemon runs the build that is installed, without a person restarting it and without interrupting work. Follow D05.\n\n## Scope\n\n- `cli/src/daemon/commands.ts`, `local-tools-refresh.ts`, `tools-status.ts`, `index.ts`, `queue.ts` and their tests\n- A new `cli/src/daemon/self-restart.ts` and test\n\n## Requirements\n\n### 1. `eight76 daemon restart`\n\n`runDaemonCommand` in `commands.ts` has `run`, `start` and `stop` cases. Move the bodies of `start` and `stop` into functions in the same file and add `restart`:\n\n1. Stop. If stop returns non-zero, print its message and return that code.\n2. Start. Return its code.\n\nOn Linux with the systemd user unit installed, `start` already prefers `systemctl --user start`. Check `service.ts`: the unit uses `KillMode=process`, so workers in their own scopes survive. Do not change that. If the unit has an automatic restart policy, make sure stop followed by start cannot leave two daemons; the lock file already refuses a second one, so cover it with a test.\n\nAdd `restart` to the command's help text.\n\n### 2. When to restart\n\nCreate `self-restart.ts`:\n\n```ts\nexport type SelfRestartDeps = {\n  runningCommit: string\n  installedCommit: () => Promise<string | null>\n  isIdle: () => boolean\n  attempted: () => Promise<string | null>\n  recordAttempt: (commit: string) => Promise<void>\n  spawnRestart: () => void\n  log: (message: string) => void\n}\nexport type SelfRestartOutcome =\n  | 'current' | 'unknown' | 'busy' | 'already-tried' | 'restarting'\nexport async function maybeRestart(deps: SelfRestartDeps): Promise<SelfRestartOutcome>\n```\n\n| Condition, checked in this order | Outcome |\n| --- | --- |\n| Running commit is `unknown` or the installed commit is `null` | `unknown` |\n| They match (reuse `same` from `tools-status.ts`; export it) | `current` |\n| The installed commit was already tried | `already-tried`, logged once |\n| Not idle | `busy` |\n| Otherwise | record the attempt, then `spawnRestart()`, `restarting` |\n\nRecord the attempt before spawning, so a restart that fails cannot loop. Store it as `restartAttemptedSha: string | null` in `LocalToolsRefreshRecord`, add it to `emptyRefreshRecord`, and keep it when `check()` writes a new record. Every existing write of that record builds the object field by field, so check each one.\n\nThe installed commit comes from the same place `tools-status.ts` gets `installed`. Find its loader and reuse it.\n\n### 3. Idle\n\nIdle means that no worker launch is starting, and no heavy job is running or waiting. A worker that is already running in its own scope does not count, because it survives a restart. Confirm that in `queue.ts` and `daemon/index.ts` (`workerScopes`, `heavy.stop()`): if a running worker is a direct child without a scope on this platform, the daemon is not idle while it runs. Add one method to the queue, `hasActiveStarts()`, or reuse an existing one, and write what you found in the report.\n\n### 4. Spawning\n\n`spawnRestart` starts the installed launcher (`launcher` in `RefreshDeps`, `~/.local/bin/eight76`) with `['daemon', 'restart']`, `detached: true`, output appended to the daemon log file, then `unref()`. Use `cleanDaemonEnv` for the environment, as `ensureDaemon` does in `sdk/src/agent-daemon/client.ts:171`. Skip the restart when the launcher does not exist, and log it.\n\n### 5. Wiring\n\nCall `maybeRestart` at the end of every tick of `startLocalToolsRefresh`, whatever `check()` returned. This covers a build made by hand and a daemon that was busy last time. Do not call it after `stop()` has begun.\n\n### 6. Status\n\nIn `tools-status.ts:59`, recommend `eight76 daemon restart` instead of `eight76 daemon stop && eight76 daemon start`. When the installed commit equals `restartAttemptedSha` and the running commit still differs, add the line `automatic restart did not take effect; see daemon.log`.\n\n## Constraints\n\n- Tests never start a real daemon, call systemd or spawn the launcher. Inject everything.\n- Never signal or stop a worker process.\n\n## Out of scope\n\nChanges to how tools are built or how often `main` is checked.\n\n## Verification\n\n- `self-restart.test.ts`: each row of the table in step 2, that the attempt is recorded before the spawn, and that a second call for the same commit does not spawn.\n- `commands.test.ts`: restart runs stop then start; a failed stop does not start.\n- `local-tools-refresh.test.ts`: `restartAttemptedSha` survives a refresh and a failed refresh.\n- `tools-status.test.ts`: the new recommendation and the new line.\n\n```bash\npnpm --dir cli exec vitest run src/daemon/self-restart.test.ts src/daemon/commands.test.ts src/daemon/local-tools-refresh.test.ts src/daemon/tools-status.test.ts src/daemon/service.test.ts\npnpm --dir cli typecheck\n```\n\n## Deliverables\n\n- The code and tests above\n- The report, with what counts as idle and why\n",
+        "body": "## Objective\n\nA machine's daemon runs the build that is installed, without a person restarting it and without interrupting work. Follow D05.\n\n## Scope\n\n- `cli/src/daemon/commands.ts`, `local-tools-refresh.ts`, `tools-status.ts`, `index.ts`, `queue.ts` and their tests\n- A new `cli/src/daemon/self-restart.ts` and test\n\n## Requirements\n\n### 1. `eight76 daemon restart`\n\n`runDaemonCommand` in `commands.ts` has `run`, `start` and `stop` cases. Move the bodies of `start` and `stop` into functions in the same file and add `restart`:\n\n1. Check that the installed build runs: start the launcher with a command that needs no daemon, such as `--version`, with a 10 s limit. If it fails, log the reason, leave the running daemon alone and return 1.\n2. Stop. If stop returns non-zero, print its message and return that code.\n3. Start. If it fails, wait 2 s and try once more. Log a second failure to the daemon log and return its code.\n\nOn Linux with the systemd user unit installed, `start` already prefers `systemctl --user start`. Check `service.ts`: the unit uses `KillMode=process`, so workers in their own scopes survive. Do not change that. If the unit has an automatic restart policy, make sure stop followed by start cannot leave two daemons; the lock file already refuses a second one, so cover it with a test.\n\nAdd `restart` to the command's help text.\n\n### 2. When to restart\n\nCreate `self-restart.ts`:\n\n```ts\nexport type SelfRestartDeps = {\n  runningCommit: string\n  installedCommit: () => Promise<string | null>\n  isIdle: () => boolean\n  attempted: () => Promise<string | null>\n  recordAttempt: (commit: string) => Promise<void>\n  spawnRestart: () => void\n  log: (message: string) => void\n}\nexport type SelfRestartOutcome =\n  | 'current' | 'unknown' | 'busy' | 'already-tried' | 'restarting'\nexport async function maybeRestart(deps: SelfRestartDeps): Promise<SelfRestartOutcome>\n```\n\n| Condition, checked in this order | Outcome |\n| --- | --- |\n| Running commit is `unknown` or the installed commit is `null` | `unknown` |\n| They match (reuse `same` from `tools-status.ts`; export it) | `current` |\n| The installed commit was already tried | `already-tried`, logged once |\n| Not idle | `busy` |\n| Otherwise | record the attempt, then `spawnRestart()`, `restarting` |\n\nRecord the attempt before spawning, so a restart that fails cannot loop. Store it as `restartAttemptedSha: string | null` in `LocalToolsRefreshRecord`, add it to `emptyRefreshRecord`, and keep it when `check()` writes a new record. Every existing write of that record builds the object field by field, so check each one.\n\nThe installed commit comes from the same place `tools-status.ts` gets `installed`. Find its loader and reuse it.\n\n### 3. Idle\n\nIdle means that no worker launch is starting, and no heavy job is running or waiting. A worker that is already running in its own scope does not count, because it survives a restart. Confirm that in `queue.ts` and `daemon/index.ts` (`workerScopes`, `heavy.stop()`): if a running worker is a direct child without a scope on this platform, the daemon is not idle while it runs. Add one method to the queue, `hasActiveStarts()`, or reuse an existing one, and write what you found in the report.\n\n### 4. Spawning\n\n`spawnRestart` starts the installed launcher (`launcher` in `RefreshDeps`, `~/.local/bin/eight76`) with `['daemon', 'restart']`, `detached: true`, output appended to the daemon log file, then `unref()`. Use `cleanDaemonEnv` for the environment, as `ensureDaemon` does in `sdk/src/agent-daemon/client.ts:171`. Skip the restart when the launcher does not exist, and log it.\n\n### 5. Wiring\n\nCall `maybeRestart` at the end of every tick of `startLocalToolsRefresh`, whatever `check()` returned. This covers a build made by hand and a daemon that was busy last time. Do not call it after `stop()` has begun.\n\n### 6. Status\n\nIn `tools-status.ts:59`, recommend `eight76 daemon restart` instead of `eight76 daemon stop && eight76 daemon start`. When the installed commit equals `restartAttemptedSha` and the running commit still differs, add the line `automatic restart did not take effect; see daemon.log`.\n\n## Constraints\n\n- Tests never start a real daemon, call systemd or spawn the launcher. Inject everything.\n- Never signal or stop a worker process.\n\n## Out of scope\n\nChanges to how tools are built or how often `main` is checked.\n\n## Verification\n\n- `self-restart.test.ts`: each row of the table in step 2, that the attempt is recorded before the spawn, and that a second call for the same commit does not spawn.\n- `commands.test.ts`: restart runs stop then start; a build that does not run stops nothing; a failed stop does not start; a failed start is tried once more.\n- `local-tools-refresh.test.ts`: `restartAttemptedSha` survives a refresh and a failed refresh.\n- `tools-status.test.ts`: the new recommendation and the new line.\n\n```bash\npnpm --dir cli exec vitest run src/daemon/self-restart.test.ts src/daemon/commands.test.ts src/daemon/local-tools-refresh.test.ts src/daemon/tools-status.test.ts src/daemon/service.test.ts\npnpm --dir cli typecheck\n```\n\n## Deliverables\n\n- The code and tests above\n- The report, with what counts as idle and why\n",
         "size": null,
         "parent": null,
         "parentSections": [],
@@ -89,7 +89,7 @@
     "briefs/04-accounts-read-for-the-usage-summary.md": {
       "kind": "brief",
       "id": "impbrf_01a29ff650467412b4de92b7738cd054",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Accounts read for the usage summary",
         "objective": "`GET /api/usage/summary` reads only accounts, resolves access once, accepts every time zone the runtime can format, and tells the sheet correctly whether the usage page is available. Follow D06.",
@@ -110,7 +110,7 @@
     "briefs/05-usage-ring-states-and-last-reading.md": {
       "kind": "brief",
       "id": "impbrf_01a29ff65356727980b9b7b7b6024925",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Usage ring states and last reading",
         "objective": "The ring is in the header from the first render the shell allows it, keeps its place through loading and failures, and recovers within seconds. Follow D07. Visual design belongs to the next phase; here the ring keeps its present look plus a muted form.",
@@ -130,7 +130,7 @@
     "briefs/06-usage-sheet-and-ring-design.md": {
       "kind": "brief",
       "id": "impbrf_01a29ff656637323a0fa80e7102b7e64",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Usage sheet and ring design",
         "objective": "The usage sheet reads like the Claude mobile usage sheet, works for ten accounts, and looks finished on phones and desktop. Follow D08.",
@@ -151,7 +151,7 @@
     "briefs/07-usage-ring-and-account-detection-guide.md": {
       "kind": "brief",
       "id": "impbrf_01a29ff6597e7388b4c19a079651e6f6",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Usage ring and account detection guide",
         "objective": "People can look up what the ring shows, how accounts and plans are detected, and what to do when one is missing. This phase runs in 876 Projects after the code is merged and deployed. Claude Duet does not do it.",
@@ -166,7 +166,7 @@
     "decisions/D01-provider-account-identity.md": {
       "kind": "decision",
       "id": "impdec_01a29ff65c37746091a264220cc42bc2",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Identity of a provider account",
         "body": "The same Claude accounts are signed in on both machines and must appear once. `resolveAccountRefFromParts` (`cli/src/daemon/accounts.ts:514`) returns a saved `accountRef` before it reads any identity. One machine has a 12-character reference saved for claude4, copied from output that prints shortened references, so claude4 became a second, failing account.\n\nThe identity read from the sign-in decides the reference. A saved reference is used only when no identity can be read and it is a full 64-character lowercase hex value. The server refuses any other form. Commands print the full reference.\n\nThe provider's own account id is the only value that is the same on every machine.",
@@ -176,7 +176,7 @@
     "decisions/D02-plan-name-source.md": {
       "kind": "decision",
       "id": "impdec_01a29ff65d0874a89557b96987ce0439",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Source of the plan name",
         "body": "Plans are detected for Claude, Codex, Antigravity and the Vercel gateway. `syncAccountsToApi` sends `account.planLabel ?? detectedPlanLabel`, so a label saved once hides every later upgrade.\n\nThe detected plan wins. A saved `planLabel` is used only when nothing is detected. A plan chosen from the catalog (`planId`) still wins over both.\n\nPeople expect the plan to follow the account. Choosing a catalog plan is the deliberate way to override it.",
@@ -186,7 +186,7 @@
     "decisions/D03-tools-without-limits.md": {
       "kind": "decision",
       "id": "impdec_01a29ff65dda74d19df30787c962d251",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Tools without usage limits",
         "body": "OpenCode runs free models without a sign-in. Each install is stored as its own account of kind `install`, so it is listed once per machine, and once more for each machine that is gone.\n\nKeep one stored record per install. The usage summary folds all `install` accounts of a harness that have no readings into one entry marked as having no usage limits. Accounts with no install, no reading in the last 24 hours and no chosen plan are left out of the fleet read, except API accounts.\n\nThe install records are true and are used to launch work. Only the usage view needs them folded.",
@@ -196,7 +196,7 @@
     "decisions/D04-signed-out-evidence.md": {
       "kind": "decision",
       "id": "impdec_01a29ff65eb071b880c23e3e0b9fc9af",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Evidence that an account is signed out",
         "body": "`authRefusal` in `sdk/src/fleet-readiness.ts` marks an account signed out for any suspended sign-in route, even one install's refusal and even when a later reading succeeded. Two Antigravity accounts read correctly while shown as signed out. A failed read on one machine also marks a good reading taken on another.\n\nThe newest evidence wins. A successful reading newer than a refusal means the account is signed in. A refusal for one install marks the account signed out only when no other install has a newer good reading. A failed read on a different machine does not mark a reading that is still fresh.\n\nA successful reading proves that the account's sign-in works somewhere, which is what the ring and sheet report.",
@@ -206,7 +206,7 @@
     "decisions/D05-daemon-restart.md": {
       "kind": "decision",
       "id": "impdec_01a29ff65f72744c85b130cfb16d48af",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Daemon restart after a tools build",
         "body": "The daemon rebuilds its tools when `main` moves, then keeps running the code it started with. On 2026-12-21 both machines had a build with the usage reader fix and neither daemon was running it.\n\nAfter a successful build, and at each later check, the daemon compares its running commit with the installed one. When they differ and it is idle, it starts `eight76 daemon restart` through the installed launcher as a detached process. It tries once per installed commit.\n\nThe daemon already knows both commits, and a separate process can stop and start it safely.",
@@ -216,7 +216,7 @@
     "decisions/D06-usage-summary-read.md": {
       "kind": "decision",
       "id": "impdec_01a29ff66038763fbf0ab48de1af5cab",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Read behind the usage summary",
         "body": "The summary route calls `fleet.retrieve`, which loads machines, bindings, locks and executions that the summary never uses.\n\nAdd `GET /delivery/fleet/accounts` and `projects.delivery.fleet.accounts()`. Both it and the full fleet read build accounts through one shared function. It returns stored readings and history, and never starts a provider read.\n\nOne function keeps the ring, the sheet and the Fleet page in agreement, while the small read skips the unrelated queries.",
@@ -226,7 +226,7 @@
     "decisions/D07-ring-visibility-and-last-reading.md": {
       "kind": "decision",
       "id": "impdec_01a29ff660fd77c28ec9151e9b60db6f",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Ring visibility and the last reading",
         "body": "Loading, failure, no access and no accounts all look the same today: no ring.\n\nThe ring takes its place in the header as soon as the shell allows it. It is hidden only when the setting is off, the server answers 403, or a successful answer has no accounts. The last summary is kept in `localStorage` per organization and user for up to 24 hours and shown muted until a new one arrives. A percentage is removed once its limit has reset. Signing out clears it. Failures retry after 2, 5, 10 and 20 s, then every minute.\n\n`localStorage` survives closing the installed phone app; session storage does not, and opening the app is when the ring is missed most.",
@@ -236,7 +236,7 @@
     "decisions/D08-usage-sheet-layout.md": {
       "kind": "decision",
       "id": "impdec_01a29ff661c2703fa1f3bc0e53cb77b9",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Usage sheet layout",
         "body": "The Claude mobile sheet (`plans/ai-usage-widget/research/reference/`) shows one account: one header, a headline card, a session card and a weekly card. Projects must show about ten accounts.\n\nUse the overlay's own header with refresh and about in its capsule. Show the headline, then the most-used account in full, in the Claude layout. List every other account below as a row grouped by product, which opens in place. Accounts that could not be read stay in their group with the reason. Phones get the bottom sheet and wider screens the popover, with the same content.\n\nThe most-used account answers the usual question at a glance, and rows keep ten accounts scannable.",
