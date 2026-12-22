@@ -38,6 +38,21 @@ const KEEP = new Set([
   'nextCursor',
   'nextStartingAfter',
 ])
+/** A list's total count and paging fields, which `fields` never drops. */
+const LIST_FACTS = [
+  'count',
+  'total',
+  'totalCount',
+  'total_count',
+  'memberIssueTotalCount',
+  'commentTotalCount',
+  'postTotalCount',
+  'hasMore',
+  'has_more',
+  'nextCursor',
+  'next_cursor',
+  'nextStartingAfter',
+]
 /** Kept when null: "nobody" and "no more pages" are answers. */
 const KEEP_NULL = new Set(['assignee', 'nextStartingAfter'])
 const MAX_DEPTH = 2
@@ -176,6 +191,16 @@ function merge(a: unknown, b: unknown): unknown {
 const render = (value: unknown): string =>
   typeof value === 'string' ? value : (JSON.stringify(value) ?? '')
 
+/** The count, paging fields and empty lists of a result, so none reads as none. */
+function listFacts(structured: Json): Json {
+  return Object.fromEntries(
+    Object.entries(structured).filter(
+      ([key, value]) =>
+        LIST_FACTS.includes(key) || (Array.isArray(value) && value.length === 0)
+    )
+  )
+}
+
 /**
  * Keep only the listed keys (dot paths) of a structured result. A field that
  * is not a key of the envelope itself (a list result such as `{ steps: [...] }`)
@@ -216,6 +241,8 @@ export type Projection = {
   fields?: readonly string[]
   /** Items kept per array in `summary` and `fields` (the first `limit`). */
   limit?: number
+  /** A list read: `fields` also keeps the count, paging fields and empty lists. */
+  list?: boolean
 }
 
 function trimArrays(value: unknown, limit: number): unknown {
@@ -257,12 +284,15 @@ export function projectResult(
   let text: string
   let content: Json | undefined
   if (fields && structured) {
-    content = selectFields(
-      projection.limit === undefined
-        ? structured
-        : (trimArrays(structured, projection.limit) as Json),
-      fields
-    )
+    content = {
+      ...selectFields(
+        projection.limit === undefined
+          ? structured
+          : (trimArrays(structured, projection.limit) as Json),
+        fields
+      ),
+      ...(projection.list ? listFacts(structured) : {}),
+    }
     text = Object.entries(content)
       .map(([key, value]) => `${key}: ${render(value)}`)
       .join('\n')

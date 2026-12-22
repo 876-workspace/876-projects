@@ -170,5 +170,11 @@ export const describeOperation = (
 ) =>
   `${id} (${effect}) — ${summary}\nUse: ${tool}\nInput (JSON Schema):\n${schema}\nExample:\n${example}`
 
+export const createRefNotSupported = (operation: string) =>
+  `${operation} takes no item ref. Remove ref and put identifiers in input.`
+
+export const CREATE_REF_CONFLICT =
+  'The item ref and input name different records. Name the record once.'
+
 export const REF_NOT_SUPPORTED =
   'This operation takes no refs; put identifiers in filter or input.'

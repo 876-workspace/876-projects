@@ -524,3 +524,87 @@ describe('projects_write', () => {
     })
   })
 })
+
+describe('projects_write item ref on create', () => {
+  async function commentGateway() {
+    const g = await gateway()
+    const create = vi
+      .spyOn(g.operator.comments, 'create')
+      .mockResolvedValue({ data: mockComment, error: null })
+    return { g, create }
+  }
+
+  it('passes the item ref to the parent parameter of a create action', async () => {
+    const { g, create } = await commentGateway()
+    const result = await write(g, {
+      resource: 'issue_comment',
+      action: 'create',
+      items: [{ ref: 'PROJ-1153', input: { body: 'Text' } }],
+    })
+    expect(result.isError, textOf(result)).not.toBe(true)
+    expect(create).toHaveBeenCalledWith('org_test_123', 'PROJ-1153', {
+      body: 'Text',
+    })
+    expect(textOf(result).split('\n')[0]).toBe(
+      `issue_comment.create: ${mockComment.id} created`
+    )
+  })
+
+  it.each(['ref', 'issue', 'issueId', 'issue_id'])(
+    'accepts an item ref that repeats input.%s',
+    async (name) => {
+      const { g, create } = await commentGateway()
+      const result = await write(g, {
+        resource: 'issue_comment',
+        action: 'create',
+        items: [
+          { ref: 'PROJ-1153', input: { [name]: 'PROJ-1153', body: 'Text' } },
+        ],
+      })
+      expect(result.isError, textOf(result)).not.toBe(true)
+      expect(create).toHaveBeenCalledWith('org_test_123', 'PROJ-1153', {
+        body: 'Text',
+      })
+    }
+  )
+
+  it.each(['ref', 'issue', 'issueId', 'issue_id'])(
+    'refuses an item ref that differs from input.%s',
+    async (name) => {
+      const { g, create } = await commentGateway()
+      const result = await write(g, {
+        resource: 'issue_comment',
+        action: 'create',
+        items: [
+          { ref: 'PROJ-1153', input: { [name]: 'PROJ-1', body: 'Text' } },
+        ],
+      })
+      expect(result.isError).toBe(true)
+      expect(textOf(result)).toContain(
+        'The item ref and input name different records.'
+      )
+      expect(create).not.toHaveBeenCalled()
+    }
+  )
+
+  it.each(['cycle', 'goal_comment', 'custom_field'])(
+    'refuses an item ref on %s.create and writes nothing',
+    async (resource) => {
+      const g = await gateway()
+      const handler = vi.spyOn(g.registry.get(`${resource}.create`)!, 'handler')
+      for (const dryRun of [false, true]) {
+        const result = await write(g, {
+          resource,
+          action: 'create',
+          dryRun,
+          items: [{ ref: 'PROJ-1', input: { name: 'Name' } }],
+        })
+        expect(result.isError).toBe(true)
+        expect(textOf(result)).toContain(
+          `${resource}.create takes no item ref.`
+        )
+      }
+      expect(handler).not.toHaveBeenCalled()
+    }
+  )
+})

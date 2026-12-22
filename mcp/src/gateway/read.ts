@@ -34,6 +34,7 @@ import {
 const MAX_REFS = 25
 const REF_CONCURRENCY = 5
 const DEFAULT_LIMIT = 10
+const LIST_ACTIONS = new Set(['list', 'search', 'history'])
 
 export const readInputSchema = z.strictObject({
   resource: z
@@ -242,6 +243,7 @@ export async function handleRead(
     view: args.view ?? 'summary',
     ...(args.fields ? { fields: args.fields } : {}),
     ...(limit !== undefined ? { limit } : {}),
+    ...(LIST_ACTIONS.has(action) ? { list: true } : {}),
   }
   const batchParam = BATCH_REF_PARAMS[op.id]
   if (batchParam && args.refs?.length) input[batchParam] = args.refs

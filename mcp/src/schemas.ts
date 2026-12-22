@@ -868,11 +868,33 @@ const labelIdSchema = z.string().trim().min(1).describe('The label ID.')
 export const labelUpdateSchema = z
   .strictObject({
     labelId: labelIdSchema,
-    name: z.string().trim().min(1).max(60).optional(),
-    color: z.string().trim().min(1).optional(),
-    description: z.string().trim().nullable().optional(),
-    parentId: z.string().trim().min(1).nullable().optional(),
-    isGroup: z.boolean().optional(),
+    name: z
+      .string()
+      .trim()
+      .min(1)
+      .max(60)
+      .optional()
+      .describe('New label name.'),
+    color: z.string().trim().min(1).optional().describe('New label colour.'),
+    description: z
+      .string()
+      .trim()
+      .nullable()
+      .optional()
+      .describe('New label description; null clears it.'),
+    parentId: z
+      .string()
+      .trim()
+      .min(1)
+      .nullable()
+      .optional()
+      .describe(
+        'ID of the parent label group; null removes it from its group.'
+      ),
+    isGroup: z
+      .boolean()
+      .optional()
+      .describe('Whether the label is a group that holds other labels.'),
   })
   .refine(
     ({ name, color, description, parentId, isGroup }) =>
@@ -963,20 +985,58 @@ export const capturePromoteSchema = z
 export const workItemTypesListSchema = z.object({}).strict()
 
 export const workItemTypeCreateSchema = z.strictObject({
-  key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
-  name: z.string().trim().min(1).max(100),
-  iconKey: z.string().trim().min(1).max(100),
-  color: z.string().trim().min(1).max(32),
-  hierarchyLevel: z.number().int().min(0).max(2).optional(),
-  description: z.string().trim().nullable().optional(),
-  isDefault: z.boolean().optional(),
-  position: z.number().int().optional(),
+  key: z
+    .string()
+    .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+    .describe(
+      'Stable key for the new type: lowercase letters, digits and hyphens.'
+    ),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .describe('Name shown for the work item type.'),
+  iconKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .describe('Key of the icon to show.'),
+  color: z
+    .string()
+    .trim()
+    .min(1)
+    .max(32)
+    .describe('Colour of the work item type.'),
+  hierarchyLevel: z
+    .number()
+    .int()
+    .min(0)
+    .max(2)
+    .optional()
+    .describe('Level in the Issue hierarchy, from 0 to 2.'),
+  description: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .describe('What the type is for; null clears it.'),
+  isDefault: z
+    .boolean()
+    .optional()
+    .describe('Whether new Issues get this type by default.'),
+  position: z
+    .number()
+    .int()
+    .optional()
+    .describe('Sort position among work item types.'),
 })
 
 export const workItemTypeUpdateSchema = z
   .strictObject({
     ...workItemTypeCreateSchema.omit({ key: true }).partial().shape,
-    typeId: z.string().trim().min(1),
+    typeId: z.string().trim().min(1).describe('The work item type ID.'),
   })
   .refine(
     ({ typeId: _id, ...fields }) =>
@@ -985,7 +1045,7 @@ export const workItemTypeUpdateSchema = z
   )
 
 export const workItemTypeArchiveSchema = z.strictObject({
-  typeId: z.string().trim().min(1),
+  typeId: z.string().trim().min(1).describe('The work item type ID.'),
 })
 
 export const workItemTypeOutputSchema = z.object({
@@ -1014,9 +1074,21 @@ export const metricGetSchema = z
         'The time window, applied to every key in the call. Omit it to use each metric default.'
       )
       .optional(),
-    compare: comparisonModeSchema.optional(),
-    granularity: z.union([granularitySchema, z.literal('auto')]).optional(),
-    breakdown: z.string().trim().min(1).optional(),
+    compare: comparisonModeSchema
+      .optional()
+      .describe('Earlier period to compare each value with.'),
+    granularity: z
+      .union([granularitySchema, z.literal('auto')])
+      .optional()
+      .describe('Time bucket of the series, or auto.'),
+    breakdown: z
+      .string()
+      .trim()
+      .min(1)
+      .optional()
+      .describe(
+        'Dimension to break each value down by; metric.list names them.'
+      ),
   })
   .strict()
 
@@ -1032,26 +1104,55 @@ export const workflowStatesListSchema = z
   .strict()
 
 export const workflowStateCreateSchema = z.strictObject({
-  key: z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/),
-  name: z.string().trim().min(1).max(100),
-  category: z.enum([
-    'triage',
-    'backlog',
-    'unstarted',
-    'started',
-    'completed',
-    'canceled',
-  ]),
-  color: z.string().trim().min(1).max(32),
-  description: z.string().trim().nullable().optional(),
-  isDefault: z.boolean().optional(),
-  position: z.number().int().optional(),
+  key: z
+    .string()
+    .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+    .describe(
+      'Stable key for the new state: lowercase letters, digits and hyphens.'
+    ),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .describe('Name shown for the workflow state.'),
+  category: z
+    .enum([
+      'triage',
+      'backlog',
+      'unstarted',
+      'started',
+      'completed',
+      'canceled',
+    ])
+    .describe('Stage of work the state belongs to.'),
+  color: z
+    .string()
+    .trim()
+    .min(1)
+    .max(32)
+    .describe('Colour of the workflow state.'),
+  description: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .describe('What the state means; null clears it.'),
+  isDefault: z
+    .boolean()
+    .optional()
+    .describe('Whether new Issues start in this state.'),
+  position: z
+    .number()
+    .int()
+    .optional()
+    .describe('Sort position among workflow states.'),
 })
 
 export const workflowStateUpdateSchema = z
   .strictObject({
     ...workflowStateCreateSchema.omit({ key: true }).partial().shape,
-    stateId: z.string().trim().min(1),
+    stateId: z.string().trim().min(1).describe('The workflow state ID.'),
   })
   .refine(
     ({ stateId: _id, ...fields }) =>
@@ -1067,11 +1168,12 @@ export const workflowStateReorderSchema = z.strictObject({
     .refine(
       (ids) => new Set(ids).size === ids.length,
       'State IDs must be unique.'
-    ),
+    )
+    .describe('Workflow state IDs in their new order.'),
 })
 
 export const workflowStateArchiveSchema = z.strictObject({
-  stateId: z.string().trim().min(1),
+  stateId: z.string().trim().min(1).describe('The workflow state ID.'),
 })
 
 export const workflowStateOutputSchema = z.object({
@@ -1083,7 +1185,10 @@ export const workflowStateArchiveOutputSchema = z.object({
 
 export const goalsListSchema = z
   .object({
-    q: trimmedString.max(200).optional(),
+    q: trimmedString
+      .max(200)
+      .optional()
+      .describe('Only Goals that match this text.'),
     projectId: trimmedString
       .optional()
       .describe('Scope to project ID; omit for org-wide.'),
@@ -1298,10 +1403,26 @@ export const cycleGetSchema = z
   .strict()
 
 const cycleEditableFields = {
-  projectId: z.string().trim().min(1).nullable().optional(),
-  name: z.string().trim().min(1).max(100),
-  description: z.string().trim().nullable().optional(),
-  focus: z.string().trim().nullable().optional(),
+  projectId: z
+    .string()
+    .trim()
+    .min(1)
+    .nullable()
+    .optional()
+    .describe('Project ID the Cycle belongs to; null for no project.'),
+  name: z.string().trim().min(1).max(100).describe('Name of the Cycle.'),
+  description: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .describe('What the Cycle covers; null clears it.'),
+  focus: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .describe('Main focus of the Cycle; null clears it.'),
   startsAt: z.number().int().describe('Cycle start as Unix seconds.'),
   endsAt: z.number().int().describe('Cycle end as Unix seconds.'),
 }
@@ -1318,7 +1439,12 @@ export const cycleCreateSchema = z
 export const cycleUpdateSchema = z
   .strictObject({
     ...z.strictObject(cycleEditableFields).partial().shape,
-    completedAt: z.number().int().nullable().optional(),
+    completedAt: z
+      .number()
+      .int()
+      .nullable()
+      .optional()
+      .describe('Completion time as Unix seconds; null reopens the Cycle.'),
     cycle: cycleGetSchema.shape.cycle,
   })
   .refine(
@@ -1506,16 +1632,41 @@ const customEntityKey = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
 
 export const customModuleCreateSchema = z
   .strictObject({
-    scope: z.enum(['org', 'project']),
-    projectId: customEntityId.nullable().optional(),
-    key: customEntityKey,
-    singularName: z.string().trim().min(1).max(80),
-    pluralName: z.string().trim().min(1).max(80),
-    icon: z.string().trim().min(1).max(60).nullable().optional(),
+    scope: z
+      .enum(['org', 'project'])
+      .describe('Whether the module serves the organization or one project.'),
+    projectId: customEntityId
+      .nullable()
+      .optional()
+      .describe('Project ID; required for project scope only.'),
+    key: customEntityKey.describe(
+      'Stable key for the new module: lowercase letters, digits and hyphens.'
+    ),
+    singularName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .describe('Name of one record.'),
+    pluralName: z
+      .string()
+      .trim()
+      .min(1)
+      .max(80)
+      .describe('Name of several records.'),
+    icon: z
+      .string()
+      .trim()
+      .min(1)
+      .max(60)
+      .nullable()
+      .optional()
+      .describe('Icon for the module; null for none.'),
     restrictedToRoleKeys: z
       .array(z.string().trim().min(1).max(80))
       .max(50)
-      .optional(),
+      .optional()
+      .describe('Role keys that may use the module.'),
   })
   .refine(
     ({ scope, projectId }) => (scope === 'project') === Boolean(projectId),
@@ -1527,25 +1678,34 @@ export const customModuleCreateSchema = z
   )
 
 export const customModuleFieldsListSchema = z.strictObject({
-  module: customEntityId,
+  module: customEntityId.describe('The custom module ID.'),
 })
 
 export const customModuleFieldCreateSchema =
   customModuleFieldsListSchema.extend({
-    key: customEntityKey,
-    label: z.string().trim().min(1).max(100),
-    fieldType: z.enum([
-      'text',
-      'textarea',
-      'number',
-      'decimal',
-      'boolean',
-      'date',
-      'select',
-      'multi-select',
-      'user',
-      'url',
-    ]),
+    key: customEntityKey.describe(
+      'Stable key for the new field: lowercase letters, digits and hyphens.'
+    ),
+    label: z
+      .string()
+      .trim()
+      .min(1)
+      .max(100)
+      .describe('Name shown for the field.'),
+    fieldType: z
+      .enum([
+        'text',
+        'textarea',
+        'number',
+        'decimal',
+        'boolean',
+        'date',
+        'select',
+        'multi-select',
+        'user',
+        'url',
+      ])
+      .describe('Kind of value the field holds.'),
     options: z
       .array(
         z.strictObject({
@@ -1553,15 +1713,32 @@ export const customModuleFieldCreateSchema =
           label: z.string().trim().min(1).max(100),
         })
       )
-      .optional(),
-    required: z.boolean().optional(),
-    position: z.number().int().optional(),
+      .optional()
+      .describe('Choices of a select or multi-select field.'),
+    required: z
+      .boolean()
+      .optional()
+      .describe('Whether every record needs a value.'),
+    position: z
+      .number()
+      .int()
+      .optional()
+      .describe('Sort position among the fields.'),
   })
 
 const customRecordChangeFields = z.strictObject({
-  title: z.string().trim().min(1).max(300),
-  statusKey: z.string().trim().min(1).max(80).optional(),
-  projectId: customEntityId.nullable().optional(),
+  title: z.string().trim().min(1).max(300).describe('Title of the record.'),
+  statusKey: z
+    .string()
+    .trim()
+    .min(1)
+    .max(80)
+    .optional()
+    .describe('Key of the record status.'),
+  projectId: customEntityId
+    .nullable()
+    .optional()
+    .describe('Project ID the record belongs to; null for no project.'),
   fields: z
     .array(
       z.strictObject({
@@ -1576,18 +1753,19 @@ const customRecordChangeFields = z.strictObject({
       })
     )
     .max(100)
-    .optional(),
+    .optional()
+    .describe('Custom field values, each as a field key and value.'),
 })
 
 export const customRecordCreateSchema = customRecordChangeFields.extend({
-  module: customEntityId,
+  module: customEntityId.describe('The custom module ID.'),
 })
 
 export const customRecordUpdateSchema = customRecordChangeFields
   .partial()
   .extend({
-    module: customEntityId,
-    record: customEntityId,
+    module: customEntityId.describe('The custom module ID.'),
+    record: customEntityId.describe('The custom record ID.'),
   })
   .refine(
     ({ module: _module, record: _record, ...data }) =>
@@ -3322,7 +3500,10 @@ const decisionLookupField = deliveryRunRef(
 
 export const decisionsListSchema = z
   .object({
-    q: trimmedString.max(200).optional(),
+    q: trimmedString
+      .max(200)
+      .optional()
+      .describe('Only Decisions that match this text.'),
     run: deliveryRunRef('The Run ID.').optional(),
     plan: deliveryRunRef(
       'The Plan ID; lists Decisions scoped to the Plan.'
