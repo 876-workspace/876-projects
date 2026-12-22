@@ -21,6 +21,7 @@ import {
   type UpsertAccountInput,
   type UpsertAccountInstanceInput,
 } from '@876/projects/accounts'
+import { sameAccountRef } from '@876/projects'
 import {
   computeAccountRef,
   computeInstallAccountRef,
@@ -524,8 +525,15 @@ export function resolveAccountRefFromParts(input: {
   confidence?: LimitConfidence
 }): { accountRef: string | null; confidence: LimitConfidence } {
   if (input.explicitAccountRef) {
+    // A shortened reference written by hand stands for the full one this sign-in derives.
+    const derived = resolveAccountRefFromParts({
+      ...input,
+      explicitAccountRef: null,
+    }).accountRef
     return {
-      accountRef: input.explicitAccountRef,
+      accountRef: sameAccountRef(input.explicitAccountRef, derived)
+        ? derived
+        : input.explicitAccountRef,
       confidence: input.confidence ?? 'high',
     }
   }

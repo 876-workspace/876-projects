@@ -604,6 +604,28 @@ describe('recordLimitSnapshots', () => {
     expect(m.recordReading).not.toHaveBeenCalled()
   })
 
+  it("never marks a reading with another machine's failed read", async () => {
+    m.snapshotFind.mockResolvedValueOnce({
+      id: 'lmtsnap_1',
+      observedAt: 5n,
+      cleared: false,
+      unreadableAt: null,
+      observedOnMachineId: 'h',
+    })
+    await recordLimitSnapshots('org', {
+      snapshots: [
+        {
+          ...snapshot,
+          observedOnMachineId: 'other',
+          unreadableReason: 'reader-failed',
+          unreadableAt: 800,
+        },
+      ],
+    })
+    expect(m.snapshotUpdate).not.toHaveBeenCalled()
+    expect(m.snapshotCreate).not.toHaveBeenCalled()
+  })
+
   it('reports a window by when the provider produced it, whenever it was stored', () => {
     const [account] = buildUsageAccountLimits({
       accounts: [],
@@ -792,6 +814,39 @@ describe('buildFleetAccounts', () => {
       planLabel: 'Pro',
     })
     expect(accounts[0]?.installs).toHaveLength(2)
+  })
+
+  it('lists an account once across its full, shortened and empty entries', () => {
+    const full = `ffcf86c807cd${'a'.repeat(52)}`
+    const short = full.slice(0, 12)
+    const leftover = 'b'.repeat(64)
+    const entry = (accountRef: string, machineId: string | null) => ({
+      ...account(accountRef, 'active'),
+      label: 'agy',
+      planLabel: machineId ? 'Pro' : null,
+      instances: machineId
+        ? [{ machineId, harnessKey: 'agy', configLocation: '~/.gemini' }]
+        : [],
+    })
+    const accounts = buildFleetAccounts({
+      ...params,
+      accounts: [
+        entry(leftover, null),
+        entry(short, 'm2'),
+        entry(full, 'm1'),
+      ] as never,
+      snapshots: [reading(short, 199_900), reading(full, 199_000)],
+    })
+    expect(accounts).toHaveLength(1)
+    expect(accounts[0]).toMatchObject({
+      accountRef: full,
+      aliasRefs: [short],
+      unlinkedInstalls: [{ accountRef: leftover, machines: [] }],
+      machines: ['m1', 'm2'],
+      windows: [
+        expect.objectContaining({ accountRef: full, observedAt: 199_900 }),
+      ],
+    })
   })
 
   it('folds historical Argon snapshots into the Gemini window', () => {

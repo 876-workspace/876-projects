@@ -4,6 +4,8 @@ import {
   usageLimitStatus,
   USAGE_COLLECTION_INTERVAL_SECONDS,
   usageWindowStatus,
+  mergeFleetAccounts,
+  sameAccountRef,
   type FleetStatus,
   type AgentRouteHealth,
 } from '@876/projects'
@@ -12,9 +14,10 @@ import { readFleetStatus, type FleetReaderApi } from './daemon/fleet-read.js'
 /** Latest route evidence, with unknown-reset refusals expiring on the reading cadence. */
 export function activeQuotaRefusals(
   routes: readonly AgentRouteHealth[],
-  accountRef: string,
+  accountRef: string | readonly string[],
   now: number
 ) {
+  const refs = typeof accountRef === 'string' ? [accountRef] : accountRef
   const latest = new Map<string, AgentRouteHealth>()
   for (const route of routes) {
     const previous = latest.get(route.scopeKey)
@@ -25,7 +28,7 @@ export function activeQuotaRefusals(
     (route) =>
       route.reason === 'quota' &&
       route.status === 'suspended' &&
-      route.accountRef === accountRef &&
+      refs.some((ref) => sameAccountRef(route.accountRef, ref)) &&
       (route.resetAt === null
         ? !usageReadingAge(route.observedAt, now).stale
         : route.resetAt > now)
@@ -40,10 +43,10 @@ export function buildFleetContext(
   return {
     generatedAt: new Date(now * 1000).toISOString(),
     error: fleet ? null : 'Fleet could not be read',
-    accounts: (fleet?.accounts ?? []).map((account) => {
+    accounts: mergeFleetAccounts(fleet?.accounts ?? [], now).map((account) => {
       const refusals = activeQuotaRefusals(
         fleet?.suspendedRoutes ?? [],
-        account.accountRef,
+        [account.accountRef, ...(account.aliasRefs ?? [])],
         now
       )
       const windows = account.windows

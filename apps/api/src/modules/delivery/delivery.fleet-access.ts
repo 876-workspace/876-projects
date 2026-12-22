@@ -1,3 +1,5 @@
+import { accountRefResolver } from '@876/projects/contracts'
+
 /**
  * Who may see a machine, an account and its usage.
  *
@@ -101,9 +103,10 @@ export function redactPrivateMachine(
 }
 
 /**
- * Account refs hidden from the viewer: private accounts owned by another user.
- * Unowned accounts, organization accounts, and limit snapshots whose accountRef
- * has no Account row yet remain visible to organization members.
+ * Account refs hidden from the viewer: private accounts owned by another user,
+ * under every reference of theirs, shortened ones included. Unowned accounts,
+ * organization accounts, and limit snapshots whose accountRef has no Account
+ * row yet remain visible to organization members.
  */
 export function hiddenAccountRefs(
   viewer: FleetViewer | undefined,
@@ -112,10 +115,19 @@ export function hiddenAccountRefs(
     ownerUserId: string | null
     visibility: string
     organizationId?: string | null
-  }[]
+  }[],
+  readings: readonly { accountRef: string }[] = []
 ): Set<string> {
   if (!viewer || viewer.userId === null) return new Set()
+  const resolve = accountRefResolver([...accounts, ...readings])
+  const hidden = new Set(
+    accounts
+      .filter((a) => !canSee(viewer, a, 'fleet'))
+      .map((a) => resolve(a.accountRef))
+  )
   return new Set(
-    accounts.filter((a) => !canSee(viewer, a, 'fleet')).map((a) => a.accountRef)
+    [...accounts, ...readings]
+      .map((row) => row.accountRef)
+      .filter((ref) => hidden.has(resolve(ref)))
   )
 }

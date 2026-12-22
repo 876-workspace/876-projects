@@ -235,7 +235,9 @@ export type AccountTrend = {
 export async function readAccountTrends(
   tenantId: string,
   accountRefs: string[],
-  now: number
+  now: number,
+  /** The account a stored reference belongs to; a shortened one joins its full one. */
+  accountRefOf: (accountRef: string) => string = (accountRef) => accountRef
 ): Promise<Map<string, AccountTrend>> {
   const trends = new Map<string, AccountTrend>()
   if (accountRefs.length === 0) return trends
@@ -262,7 +264,8 @@ export async function readAccountTrends(
       where: { tenantId, accountRef: { in: accountRefs } },
     }),
   ])
-  const trendOf = (accountRef: string) => {
+  const trendOf = (storedRef: string) => {
+    const accountRef = accountRefOf(storedRef)
     const found = trends.get(accountRef)
     if (found) return found
     const created: AccountTrend = { history: [], collector: null }

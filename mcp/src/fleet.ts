@@ -2,6 +2,8 @@ import { buildFleetContext } from '@876/agent-runtime'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   agentLine,
+  findFleetAccount,
+  sameAccountRef,
   formatLimitQuantity,
   formatResetDuration,
   formatUsageWindowStatus,
@@ -41,11 +43,12 @@ function accountNextAvailableText(
   stale: boolean,
   nowSeconds: number
 ): string {
+  const refs = [account.accountRef, ...(account.aliasRefs ?? [])]
   const authSuspended = fleet.suspendedRoutes.some(
     (route) =>
       route.status === 'suspended' &&
       route.reason === 'auth' &&
-      route.accountRef === account.accountRef
+      refs.some((ref) => sameAccountRef(route.accountRef, ref))
   )
   if (authSuspended) return 'signed out'
   if (account.nextAvailableAt !== null && account.nextAvailableAt > nowSeconds) {
@@ -179,9 +182,6 @@ export function formatFleet(
   const machineLabelById = new Map(
     fleet.machines.map((machine) => [machine.id, machine.label])
   )
-  const accountLabelByRef = new Map(
-    (fleet.accounts ?? []).map((account) => [account.accountRef, account.label])
-  )
   const lines = fleet.machines.map((machine) => {
     const summary = machineSummary(machine).slice(machine.label.length + 1)
     const t3Parts = [
@@ -263,7 +263,8 @@ export function formatFleet(
       ? `Suspended routes: ${fleet.suspendedRoutes
           .map((route) => {
             const accountLabel = route.accountRef
-              ? (accountLabelByRef.get(route.accountRef) ?? route.accountRef)
+              ? (findFleetAccount(accounts, route.accountRef)?.label ??
+                route.accountRef)
               : null
             return `${route.harnessKey}${accountLabel ? `/${accountLabel}` : ''}${route.model ? `/${route.model}` : ''} (${route.reason ?? 'unknown'}${route.resetAt ? `, resets ${new Date(route.resetAt * 1000).toISOString()}` : ''})`
           })

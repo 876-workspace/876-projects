@@ -3,6 +3,7 @@ import { mkdir, rm } from 'node:fs/promises'
 import { join } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
+import { accountRefResolver } from '@876/projects'
 import { daemonPaths } from '@876/projects/agent-daemon'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import {
@@ -221,10 +222,20 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
     configRequired: string | null
     canRead: boolean
   }>()
+  const resolutions = []
   for (const [name, route] of sources) {
     const env = profileEnvironment(route, deps.host.homeDir)
     const configRequired = await missingAccountConfig(deps.host, route)
     const resolved = await resolveRouteAccount(deps.host, { ...route, env }, { readOnly: true })
+    resolutions.push({ name, route, env, configRequired, resolved })
+  }
+  // A shortened reference joins the full one another install or the ledger knows.
+  const expandRef = accountRefResolver([
+    ...resolutions.map(({ route, resolved }) => ({ accountRef: resolved.accountRef, providerKey: route.harness })),
+    ...(await deps.ledger.cached()).map((row) => ({ accountRef: row.accountRef, providerKey: row.harnessKey })),
+  ])
+  for (const { name, route, env, configRequired, resolved: own } of resolutions) {
+    const resolved = { ...own, accountRef: expandRef(own.accountRef, route.harness) }
     const location = accountInstance(route.harness, env, deps.host.homeDir)
     const key = JSON.stringify([route.harness, resolved.accountRef,
       resolved.confidence === 'low' ? location : null])

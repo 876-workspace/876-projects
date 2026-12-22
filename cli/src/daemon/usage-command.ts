@@ -16,7 +16,7 @@ import {
   installScope,
 } from './account-refusal.js'
 import { usageReadingAge } from '@876/projects/usage-ledger'
-import { quotaCheckIn, type FleetStatus } from '@876/projects'
+import { findFleetAccount, quotaCheckIn, sameAccountRef, type FleetStatus } from '@876/projects'
 import { buildFleetContext, formatFleetContext, type FleetContext } from '../fleet-context.js'
 import { createBucketMap } from './buckets.js'
 import type { HostEnvironment } from '../env.js'
@@ -34,7 +34,7 @@ function withLocalErrors(
   return {
     ...context,
     accounts: context.accounts.map((account) => {
-      const failed = snapshot?.accounts.find((local) => local.accountRef === account.accountRef && local.lastError)?.lastError
+      const failed = snapshot?.accounts.find((local) => sameAccountRef(local.accountRef, account.accountRef) && local.lastError)?.lastError
       return failed
         ? {
             ...account,
@@ -116,7 +116,7 @@ export async function commandUsage(
       generatedAt: snapshot.generatedAt,
       accounts: snapshot.accounts.map((account) => ({
         account: account.account, accountRef: account.accountRef, harness: account.harness,
-        machines: remote?.accounts?.find((entry) => entry.accountRef === account.accountRef)?.machines ?? [],
+        machines: findFleetAccount(remote?.accounts ?? [], account.accountRef)?.machines ?? [],
         state: account.quota, ageSeconds: account.ageSeconds, collectorHealth: account.collectorHealth,
         error: account.lastError?.message ?? account.lastError?.reason ?? account.refusal ?? (account.freshness !== 'fresh' ? 'stale reading' : null),
         windows: account.windows.map((window) => ({

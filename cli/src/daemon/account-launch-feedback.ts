@@ -1,5 +1,6 @@
 import {
   fleetAccountReadiness,
+  sameAccountRef,
   type FleetAccount,
   type FleetStatus,
 } from '@876/projects'
@@ -21,9 +22,13 @@ export function busyAccountWarning(
         install.machineId === machine.id && install.harnessKey === 'agy'
     )
   const accounts = fleet.accounts.filter(installed)
+  const isAccount = (account: FleetAccount, ref: string | null) =>
+    [account.accountRef, ...(account.aliasRefs ?? [])].some((own) =>
+      sameAccountRef(own, ref)
+    )
   const matches = accounts.filter(
     (account) =>
-      account.accountRef === target.account ||
+      isAccount(account, target.account) ||
       account.label === target.account ||
       account.duplicateLabels?.includes(target.account)
   )
@@ -36,7 +41,7 @@ export function busyAccountWarning(
         item.agents.some(
           (agent) =>
             (agent.harness === 'agy' || agent.harness === 'antigravity') &&
-            agent.accountRef === account.accountRef &&
+            isAccount(account, agent.accountRef) &&
             OCCUPIED.has(agent.state)
         )
     )

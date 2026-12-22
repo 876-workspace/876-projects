@@ -3,6 +3,7 @@ import { totalmem } from 'node:os'
 import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import {
+  findFleetAccount,
   launchRecipeInputSchema,
   type DelegationRejectReason,
   type LaunchRecipe,
@@ -351,7 +352,7 @@ export async function buildLaunchRecipe(input: {
   }).ledger
   const now = Date.now()
   const labelFor = (ref: string) =>
-    fleet.accounts?.find((item) => item.accountRef === ref)?.label ?? ref
+    findFleetAccount(fleet.accounts ?? [], ref)?.label ?? ref
   const selectedAccount = labelFor(account.accountRef)
   const usage: LaunchRecipe['advice']['usage'] = (await ledger.read().catch(() => [])).map(
     (row) => {

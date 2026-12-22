@@ -201,7 +201,7 @@ it('dates each account quota reading, including low stale readings and exactly 1
   expect(multiBucket.text).toContain('85% left in gemini/five_hour')
 })
 
-it('explains entries that share a label and provider', () => {
+it('lists an account once and counts the installs not linked to it', () => {
   const account: FleetAccount = {
     accountRef: 'one',
     label: 'agy',
@@ -217,16 +217,15 @@ it('explains entries that share a label and provider', () => {
   }
   const checkIn = quotaCheckIn(
     [
-      account,
-      { ...account, accountRef: 'two' },
+      { ...account, planLabel: 'Pro' },
+      { ...account, accountRef: 'two', machines: ['m1'] },
       { ...account, accountRef: 'three', label: 'agy2' },
       { ...account, accountRef: 'four', providerKey: 'anthropic' },
     ],
     1000
   )
   expect(checkIn.text.split('\n').slice(1)).toEqual([
-    'google (agy) (2 installs not linked) · no reading',
-    'google (agy) (2 installs not linked) · no reading',
+    'google Pro (agy) (1 install not linked) · no reading',
     'google (agy2) · no reading',
     'anthropic (agy) · no reading',
   ])

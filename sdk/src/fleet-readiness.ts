@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { sameAccountRef } from './account-identity.js'
 import type { AgentRouteHealth } from './route-health.js'
 import {
   usageReadingAge,
@@ -148,14 +149,15 @@ export const fleetAccountReadinessSchema = z.object({
 export type FleetAccountReadiness = z.infer<typeof fleetAccountReadinessSchema>
 
 function authRefusal(
-  account: Pick<FleetAccount, 'accountRef'>,
+  account: Pick<FleetAccount, 'accountRef' | 'aliasRefs'>,
   routes: readonly AgentRouteHealth[]
 ): AgentRouteHealth | undefined {
+  const refs = [account.accountRef, ...(account.aliasRefs ?? [])]
   return routes.find(
     (route) =>
       route.status === 'suspended' &&
       route.reason === 'auth' &&
-      route.accountRef === account.accountRef
+      refs.some((ref) => sameAccountRef(route.accountRef, ref))
   )
 }
 
@@ -170,7 +172,10 @@ function accountWide(reading: Pick<UsageLimitReading, 'scopeModel'>): boolean {
  * reading.
  */
 export function fleetAccountReadiness(
-  account: Pick<FleetAccount, 'accountRef' | 'kind' | 'status' | 'windows'>,
+  account: Pick<
+    FleetAccount,
+    'accountRef' | 'aliasRefs' | 'kind' | 'status' | 'windows'
+  >,
   routes: readonly AgentRouteHealth[],
   now: number
 ): FleetAccountReadiness {
