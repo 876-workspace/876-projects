@@ -355,6 +355,66 @@ export type ImportExecutionReviewResult = {
   problems: string[]
 }
 
+/** The verdict an imported review is stored with, and why it may differ. */
+function importedVerdict(input: ImportExecutionReviewInput) {
+  const problems: string[] = []
+  let verdict = input.verdict
+  if (
+    verdict === 'accepted' &&
+    input.findings.some(
+      (f) =>
+        f.status === 'open' &&
+        (f.severity === 'critical' || f.severity === 'major')
+    )
+  ) {
+    verdict = 'changes_requested'
+    problems.push(
+      'The report says accepted but a critical or major finding is still open; imported as changes_requested.'
+    )
+  }
+  return { verdict, problems }
+}
+
+function isSameReview(
+  existing: NonNullable<
+    Awaited<ReturnType<typeof repository.retrieveReviewBySourceRef>>
+  >,
+  input: ImportExecutionReviewInput,
+  verdict: ImportExecutionReviewInput['verdict']
+): boolean {
+  return (
+    existing.review.verdict === verdict &&
+    existing.review.summaryMarkdown === input.summary &&
+    existing.findings.length === input.findings.length &&
+    existing.findings.every(
+      (f, i) =>
+        f.title === input.findings[i].title &&
+        f.severity === input.findings[i].severity &&
+        f.descriptionMarkdown === (input.findings[i].description ?? '')
+    )
+  )
+}
+
+/** What importing this review would do, without writing it. */
+export async function compareImportedReview(
+  organizationId: string,
+  input: ImportExecutionReviewInput
+): Promise<ServiceResult<ImportExecutionReviewResult['action']>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error !== null) return tenant
+  const existing = await repository.retrieveReviewBySourceRef(
+    tenant.data.id,
+    input.sourceRef
+  )
+  if (!existing) return { data: 'created', error: null }
+  return {
+    data: isSameReview(existing, input, importedVerdict(input).verdict)
+      ? 'unchanged'
+      : 'conflict',
+    error: null,
+  }
+}
+
 /**
  * Writes a review read from a repository file. Reviews are append-only: the
  * same sourceRef with the same content is unchanged, with different content a
@@ -374,37 +434,14 @@ export async function importExecutionReview(
     return { data: null, error: getError('projects/execution-not-found') }
   }
 
-  const problems: string[] = []
-  let verdict = input.verdict
-  if (
-    verdict === 'accepted' &&
-    input.findings.some(
-      (f) =>
-        f.status === 'open' &&
-        (f.severity === 'critical' || f.severity === 'major')
-    )
-  ) {
-    verdict = 'changes_requested'
-    problems.push(
-      'The report says accepted but a critical or major finding is still open; imported as changes_requested.'
-    )
-  }
+  const { verdict, problems } = importedVerdict(input)
 
   const existing = await repository.retrieveReviewBySourceRef(
     tenantId,
     input.sourceRef
   )
   if (existing) {
-    const same =
-      existing.review.verdict === verdict &&
-      existing.review.summaryMarkdown === input.summary &&
-      existing.findings.length === input.findings.length &&
-      existing.findings.every(
-        (f, i) =>
-          f.title === input.findings[i].title &&
-          f.severity === input.findings[i].severity &&
-          f.descriptionMarkdown === (input.findings[i].description ?? '')
-      )
+    const same = isSameReview(existing, input, verdict)
     return {
       data: {
         action: same ? 'unchanged' : 'conflict',

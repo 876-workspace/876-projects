@@ -6,6 +6,7 @@ import {
 } from '@876/projects'
 import { parsePlanningFolder } from '@876/projects/planning-folder'
 import { generateId } from '../../platform/ids.js'
+import { getLogger } from '../../platform/logger.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import * as codeService from '../code/code.service.js'
 import * as developmentLinks from '../development-links/development-links.service.js'
@@ -19,9 +20,16 @@ import {
   TRANSITIONS_TO_VERIFYING,
 } from './delivery.lifecycle.js'
 import { importPlanningFolder } from './delivery.plan-import.js'
+import { retrieveDecisionApproval } from './delivery.policy-repository.js'
 import { closeDeliveredIssues } from './delivery.run-closeout.js'
 import { endOpenRunSessions } from './delivery.run-closeout.repository.js'
 import * as repository from './delivery.repository.js'
+import { closeDeliveredBriefs } from './delivery.run-finalize-briefs.js'
+import {
+  describeCompletionBlockers,
+  describeDecisions,
+  describeDocumentation,
+} from './delivery.run-finalize-report.js'
 import {
   buildCleanupRecovery,
   serializeCleanupReceipt,
@@ -33,6 +41,8 @@ import {
   updateRun,
   type ServiceResult,
 } from './delivery.service.js'
+
+const log = getLogger('delivery-run-finalize')
 
 function now() {
   return toDbUnixSeconds(nowUnixSeconds())
@@ -156,7 +166,8 @@ export async function finalizeRun(
           steps.push({
             name: 'plan-import',
             status: 'skipped',
-            detail: `Run ${run.id} is already completed; plan ${effectivePlanId} is immutable and already attached.`,
+            detail:
+              'The Run is already completed. Its plan is attached and can no longer change.',
           })
         }
       }
@@ -175,13 +186,16 @@ export async function finalizeRun(
       steps.push({
         name: 'plan-import',
         status: 'failed',
-        detail: `plan folder belongs to plan ${importRes.data.planId}, not the Run's plan`,
+        // TODO(guidance): wrong-Plan and wrong-Run folder messages.
+        detail:
+          'This plan folder belongs to a different Plan than the one on the Run. Pass the folder of the Run’s Plan with --plan.',
       })
     } else if (importRes.data.runId && importRes.data.runId !== run.id) {
       steps.push({
         name: 'plan-import',
         status: 'failed',
-        detail: `plan folder belongs to run ${importRes.data.runId}, not ${run.id}`,
+        detail:
+          'This plan folder belongs to a different Run. Pass the folder of this Run’s Plan with --plan.',
       })
     } else {
       if (importRes.data.planId) effectivePlanId = importRes.data.planId
@@ -208,7 +222,7 @@ export async function finalizeRun(
     steps.push({
       name: 'plan-import',
       status: 'done',
-      detail: `Plan ${effectivePlanId} is attached to Run ${run.id}.`,
+      detail: 'The Run has a plan attached.',
     })
   } else {
     steps.push({
@@ -238,6 +252,14 @@ export async function finalizeRun(
       .map((d) => d.sourceRef)
       .filter((ref): ref is string => typeof ref === 'string')
   )
+
+  const summarizeDecisions = () =>
+    describeDecisions({
+      tenantId,
+      projectId: run.projectId,
+      decisions: allDecisions,
+      approval: () => retrieveDecisionApproval(run.projectId),
+    })
 
   if (input.plan) {
     const parsed = parsePlanningFolder(input.plan.files)
@@ -276,7 +298,7 @@ export async function finalizeRun(
         status: allDecisions.length > 0 ? 'done' : 'skipped',
         detail:
           allDecisions.length > 0
-            ? `Confirmed ${allDecisions.length} Decision record(s).`
+            ? await summarizeDecisions()
             : 'No decision files in plan folder.',
       })
     } else if (unparseable.length > 0) {
@@ -289,7 +311,7 @@ export async function finalizeRun(
       steps.push({
         name: 'decisions',
         status: 'done',
-        detail: `Dry run: ${decisionList.length} Decision record(s) would be confirmed.`,
+        detail: `Dry run: the folder holds ${decisionList.length} Decision file(s). Recorded now: ${await summarizeDecisions()}`,
       })
     } else {
       const missing = decisionList.filter((d) => {
@@ -308,7 +330,7 @@ export async function finalizeRun(
         steps.push({
           name: 'decisions',
           status: 'done',
-          detail: `Confirmed ${decisionList.length} Decision record(s).`,
+          detail: await summarizeDecisions(),
         })
       }
     }
@@ -335,7 +357,10 @@ export async function finalizeRun(
       steps.push({
         name: 'decisions',
         status: 'done',
-        detail: `Confirmed ${Math.max(allDecisions.length, decisionDocs.length)} Decision record(s).`,
+        detail:
+          allDecisions.length > 0
+            ? await summarizeDecisions()
+            : `${decisionDocs.length} Decision document(s) are attached to the Plan.`,
       })
     } else {
       steps.push({
@@ -350,7 +375,7 @@ export async function finalizeRun(
       status: allDecisions.length > 0 ? 'done' : 'skipped',
       detail:
         allDecisions.length > 0
-          ? `Confirmed ${allDecisions.length} Decision record(s).`
+          ? await summarizeDecisions()
           : 'No Decision records on the Run.',
     })
   }
@@ -664,6 +689,7 @@ export async function finalizeRun(
   }
 
   // Step 4: docs-check
+  let documentation: RunFinalizeResult['documentation']
   const pathMap = new Map<
     string,
     {
@@ -723,10 +749,12 @@ export async function finalizeRun(
       )
       const rejected = docsRes.data.rejected
       if (openReqs.length > 0 || rejected.length > 0) {
+        const described = describeDocumentation(run.id, openReqs, rejected)
+        documentation = described.documentation
         steps.push({
           name: 'docs-check',
           status: 'failed',
-          detail: `Unresolved documentation requirements: ${openReqs.length} open${rejected.length ? `, ${rejected.length} rejected no-impact reason(s)` : ''}.`,
+          detail: described.detail,
         })
       } else {
         steps.push({
@@ -759,6 +787,27 @@ export async function finalizeRun(
       { name: 'goals', status: 'skipped', detail }
     )
   }
+
+  // Briefs: close what the merged pull request delivered. This runs before
+  // sessions end, so a Brief with a live worker is still recognised.
+  const prLabel = linkedPrUrl
+    ? linkedPrUrl
+    : effectivePrNumber !== null
+      ? `PR #${effectivePrNumber}`
+      : 'merged PR'
+  const briefs = await closeDeliveredBriefs({
+    organizationId,
+    tenantId,
+    runId: run.id,
+    runIssueId: run.issueId,
+    prTitle: input.prTitle,
+    prBody: input.prBody,
+    prLabel,
+    mergeConfirmed,
+    requestedKeys: input.completeBriefs ?? [],
+    dryRun,
+  })
+  if (briefs.step) steps.push(briefs.step)
 
   // Sessions and Run completion on a confirmed merge, then the client work list
   const runExecutions = await repository.listExecutionsByRun(tenantId, run.id)
@@ -799,18 +848,13 @@ export async function finalizeRun(
         status: nextStatus,
       })
       if (transitionRes.error) {
-        completionBlocker = `Could not advance Run ${run.id} from ${currentRunStatus} to ${nextStatus}: ${transitionRes.error.message}`
+        completionBlocker = `The Run could not move from ${currentRunStatus} to ${nextStatus}: ${transitionRes.error.message}`
         break
       }
       currentRunStatus = transitionRes.data.status
     }
 
     if (!completionBlocker && currentRunStatus === 'verifying') {
-      const prLabel = linkedPrUrl
-        ? linkedPrUrl
-        : effectivePrNumber !== null
-          ? `PR #${effectivePrNumber}`
-          : 'merged PR'
       const runLabel = run.title?.trim()
       const completionSummary = runLabel
         ? `${runLabel} delivered in ${prLabel}.`
@@ -837,7 +881,7 @@ export async function finalizeRun(
         const blockerDetails = completeRes.error.blockers?.length
           ? ` (${completeRes.error.blockers.map((b) => `${b.kind}: ${b.ids.join(', ')}`).join('; ')})`
           : ''
-        completionBlocker = `Run ${run.id} could not be completed: ${completeRes.error.message}${blockerDetails}`
+        completionBlocker = `The Run could not be completed: ${completeRes.error.message}${blockerDetails}`
       } else {
         currentRunStatus = completeRes.data.status
         if (runningRoot) endedSessionIds.push(runningRoot.id)
@@ -864,20 +908,50 @@ export async function finalizeRun(
             status: 'done',
             detail:
               endedSessionIds.length > 0
-                ? `Ended ${endedSessionIds.length} open session(s): ${endedSessionIds.join(', ')}.`
+                ? `Ended ${endedSessionIds.length} open session(s).`
                 : 'No open sessions on the Run.',
           }
   )
 
   const runCompleted = currentRunStatus === 'completed'
-  const runNotCompletedBlocker: string | null = runCompleted
-    ? null
-    : (completionBlocker ??
-      (isTerminalRunStatus(currentRunStatus)
-        ? `Run ${run.id} is ${currentRunStatus} (not completed); refusing cleanup receipt and plan-folder removal.`
-        : prState === 'merged' && !mergeConfirmed
-          ? `Run ${run.id} is ${currentRunStatus} (not completed): PR state is stored (not reconciled); refusing cleanup receipt and plan-folder removal.`
-          : `Run ${run.id} is ${currentRunStatus} (not completed): PR is not merged (PR state: ${prState ?? 'unknown'}); complete the Run or merge the PR before finalizing.`))
+  // A dry run with a confirmed merge, and a refused completion, both need the
+  // real blockers. Reading them writes nothing.
+  const blockers =
+    !runCompleted && mergeConfirmed && !isTerminalRunStatus(currentRunStatus)
+      ? await describeCompletionBlockers({
+          tenantId,
+          projectId: run.projectId,
+          runId: run.id,
+          finalizerExecutionId: runningRoot?.id,
+          closedBriefIds: briefs.closedBriefIds,
+        }).catch((error: unknown) => {
+          log.warn(
+            { tenantId, runId: run.id, err: error },
+            'finalize_blockers_unreadable'
+          )
+          return null
+        })
+      : null
+  const wouldComplete = dryRun && blockers?.length === 0
+  // TODO(guidance): why a Run is not completed.
+  const notCompletedReason = (): string => {
+    if (isTerminalRunStatus(currentRunStatus))
+      return `The Run is ${currentRunStatus} (not completed), so no cleanup receipt is written and the plan folder stays.`
+    const lead = `The Run is ${currentRunStatus} (not completed).`
+    if (mergeConfirmed) {
+      const listed = blockers?.length ? `\n${blockers.join('\n')}` : ''
+      if (completionBlocker) return `${lead} ${completionBlocker}${listed}`
+      if (listed) return `${lead} These stop it:${listed}`
+      return `${lead} Run finalize again without --dry-run to complete it.`
+    }
+    if (prState === 'open' || prState === 'closed')
+      return `${lead} The pull request is not merged (PR state: ${prState}). Merge it or complete the Run, then finalize again.`
+    if (prState === 'merged')
+      return `${lead} The merge is recorded (stored, not reconciled) but not confirmed. Finalize again from a checkout where gh can read the pull request.`
+    return `${lead} The merge is not confirmed, because the pull request's state is unknown. Pass --pr <url> from a checkout where gh can read it.`
+  }
+  const runNotCompletedBlocker: string | null =
+    runCompleted || wouldComplete ? null : notCompletedReason()
 
   const allExecutionIds = ownExecutions.map((e) => e.id)
   const openChildren = ownExecutions.filter(
@@ -918,7 +992,7 @@ export async function finalizeRun(
   const shouldRemovePlanFolder = Boolean(
     planFolder &&
     planSafelyRecorded &&
-    runCompleted &&
+    (runCompleted || wouldComplete) &&
     (mergeConfirmed || input.removePlanFolder === true)
   )
 
@@ -1021,7 +1095,11 @@ export async function finalizeRun(
     steps.push({
       name: 'receipt',
       status: 'skipped',
-      detail: 'Dry run: cleanup receipt not written.',
+      detail: [
+        'Dry run: cleanup receipt not written.',
+        ...(wouldComplete ? ['Finalize would complete the Run.'] : []),
+        ...(runNotCompletedBlocker ? [runNotCompletedBlocker] : []),
+      ].join(' '),
     })
   } else if (!runCompleted) {
     steps.push({
@@ -1038,7 +1116,7 @@ export async function finalizeRun(
     steps.push({
       name: 'receipt',
       status: 'done',
-      detail: `Wrote cleanup receipt ${receiptId}.`,
+      detail: 'Wrote the cleanup receipt.',
     })
     const recoveryForReceipt = buildCleanupRecovery(run.id, steps, remaining)
     const saved = await repository.upsertCleanupReceipt({
@@ -1069,6 +1147,7 @@ export async function finalizeRun(
       remaining,
       recovery,
       receipt,
+      ...(documentation ? { documentation } : {}),
     },
     error: null,
   }

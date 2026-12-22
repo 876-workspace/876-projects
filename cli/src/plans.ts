@@ -405,6 +405,8 @@ export async function plansImportCommand(
   const issue = flagValue(args, '--issue')
   const goal = flagValue(args, '--goal')
   const prefer = flagValue(args, '--prefer')
+  const continues = flagValue(args, '--continues')
+  const supersedes = flagValue(args, '--supersedes')
   const dryRun = args.includes('--dry-run')
 
   const nonFlagArgs: string[] = []
@@ -413,7 +415,9 @@ export async function plansImportCommand(
       args[i] === '--project' ||
       args[i] === '--issue' ||
       args[i] === '--goal' ||
-      args[i] === '--prefer'
+      args[i] === '--prefer' ||
+      args[i] === '--continues' ||
+      args[i] === '--supersedes'
     ) {
       i++
     } else if (args[i] === '--dry-run') {
@@ -429,10 +433,13 @@ export async function plansImportCommand(
     !project ||
     (args.includes('--issue') && !issue) ||
     (args.includes('--goal') && !goal) ||
-    (args.includes('--prefer') && prefer !== 'repo' && prefer !== '876')
+    (args.includes('--prefer') && prefer !== 'repo' && prefer !== '876') ||
+    (args.includes('--continues') && !continues) ||
+    (args.includes('--supersedes') && !supersedes) ||
+    (continues && supersedes)
   ) {
     deps.print(
-      'Usage: eight76 plans import <folder> --project <id|key> [--issue <key>] [--goal <key|name>] [--prefer repo|876] [--dry-run]'
+      'Usage: eight76 plans import <folder> --project <id|key> [--issue <key>] [--goal <key|name>] [--prefer repo|876] [--continues <planId> | --supersedes <planId>] [--dry-run]'
     )
     return 1
   }
@@ -556,12 +563,20 @@ export async function plansImportCommand(
     }
     const request = {
       folder: importFolder,
-      files: batch.map((file) => repoChanges.has(file.path)
-        ? { ...file, content: repoChanges.get(file.path)!, base: syncedBases.get(file.path) }
-        : file),
+      files: batch.map((file) =>
+        repoChanges.has(file.path)
+          ? {
+              ...file,
+              content: repoChanges.get(file.path)!,
+              base: syncedBases.get(file.path),
+            }
+          : file
+      ),
       issue: effectiveIssue,
       ...(effectiveGoal !== undefined ? { goal: effectiveGoal } : {}),
       ...(prefer === 'repo' || prefer === '876' ? { prefer } : {}),
+      ...(continues ? { continues } : {}),
+      ...(supersedes ? { supersedes } : {}),
       dryRun,
       lastImportedAt,
     } satisfies Parameters<typeof api.projects.delivery.planImports.create>[2]

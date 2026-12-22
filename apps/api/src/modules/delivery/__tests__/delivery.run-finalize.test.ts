@@ -39,6 +39,16 @@ const mocks = vi.hoisted(() => ({
   resolveIssue: vi.fn(),
   listGoalLabels: vi.fn(),
   endOpenRunSessions: vi.fn(),
+  listBriefsByRun: vi.fn(),
+  listStepsByRun: vi.fn(),
+  listBriefPhaseIssueIds: vi.fn(),
+  listLiveBriefExecutions: vi.fn(),
+  listSupersededPlanIds: vi.fn(),
+  updateBrief: vi.fn(),
+  addBriefNote: vi.fn(),
+  cascadeBriefTerminalSafely: vi.fn(),
+  readRunCompletionState: vi.fn(),
+  retrieveDecisionApproval: vi.fn(),
 }))
 
 vi.mock('../delivery.service.js', () => ({
@@ -58,6 +68,7 @@ vi.mock('../delivery.plan-import.js', () => ({
 
 vi.mock('../../plans/index.js', () => ({
   findPlanBySourceRef: mocks.findPlanBySourceRef,
+  listSupersededPlanIds: mocks.listSupersededPlanIds,
 }))
 
 vi.mock('../../plans/plans.service.js', () => ({
@@ -77,6 +88,34 @@ vi.mock('../delivery.repository.js', () => ({
   retrieveRunFinalization: mocks.retrieveRunFinalization,
   withRunTransaction: mocks.withRunTransaction,
   withRunCompletionWrite: mocks.withRunCompletionWrite,
+  listBriefsByRun: mocks.listBriefsByRun,
+  listStepsByRun: mocks.listStepsByRun,
+  listBriefPhaseIssueIds: mocks.listBriefPhaseIssueIds,
+  listLiveBriefExecutions: mocks.listLiveBriefExecutions,
+  updateBrief: mocks.updateBrief,
+}))
+
+vi.mock('../delivery.plan-service.js', () => ({
+  addBriefNote: mocks.addBriefNote,
+}))
+
+vi.mock('../delivery.policy-repository.js', () => ({
+  retrieveDecisionApproval: mocks.retrieveDecisionApproval,
+}))
+
+vi.mock('../delivery.finalization-repository.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  readRunCompletionState: mocks.readRunCompletionState,
+}))
+
+// The run-tasks barrel reaches the delivery barrel again, which would bind the
+// finalize modules to the finalization repository before it is mocked.
+vi.mock('../../run-tasks/index.js', async () => ({
+  canonicalTaskAttempts: (
+    await vi.importActual<
+      typeof import('../../run-tasks/run-task.identity.js')
+    >('../../run-tasks/run-task.identity.js')
+  ).canonicalTaskAttempts,
 }))
 
 vi.mock('../../issues/index.js', () => ({
@@ -102,6 +141,7 @@ vi.mock('../../automation/index.js', () => ({
 vi.mock('../delivery.status-cascade.js', () => ({
   cascadeRunCompletedSafely: mocks.cascadeRunCompletedSafely,
   cascadeGoalStatusForIssueSafely: mocks.cascadeGoalStatusForIssueSafely,
+  cascadeBriefTerminalSafely: mocks.cascadeBriefTerminalSafely,
 }))
 
 vi.mock('../delivery.attribution.js', () => ({
@@ -143,6 +183,10 @@ vi.mock('../../docs/docs.units.js', () => ({
   checkUnits: mocks.checkUnits,
 }))
 
+import {
+  resolveResultCompletionBlockers,
+  type RunCompletionState,
+} from '../delivery.completion.js'
 import { withRunCompletionWrite as realWithRunCompletionWrite } from '../delivery.finalization-repository.js'
 import { completeRun as realCompleteRun } from '../delivery.finalization-service.js'
 import { finalizeRun } from '../delivery.run-finalize.js'
@@ -180,6 +224,18 @@ describe('delivery.run-finalize', () => {
     mocks.resolveIssue.mockResolvedValue(null)
     mocks.listGoalLabels.mockResolvedValue([])
     mocks.endOpenRunSessions.mockResolvedValue([])
+    mocks.listBriefsByRun.mockResolvedValue([])
+    mocks.listStepsByRun.mockResolvedValue([])
+    mocks.listBriefPhaseIssueIds.mockResolvedValue([])
+    mocks.listLiveBriefExecutions.mockResolvedValue([])
+    mocks.listSupersededPlanIds.mockResolvedValue([])
+    mocks.cascadeBriefTerminalSafely.mockResolvedValue({
+      stepUpdated: true,
+      phaseUpdated: true,
+    })
+    mocks.addBriefNote.mockResolvedValue({ data: { id: 'note' }, error: null })
+    mocks.readRunCompletionState.mockResolvedValue(null)
+    mocks.retrieveDecisionApproval.mockResolvedValue(null)
     mocks.cascadeGoalStatusForIssueSafely.mockResolvedValue(null)
     mocks.updateRun.mockImplementation(
       async (_orgId: string, _runId: string, body: { status?: string }) => ({
@@ -795,7 +851,8 @@ describe('delivery.run-finalize', () => {
     expect(result.data?.steps.find((s) => s.name === 'plan-import')).toEqual({
       name: 'plan-import',
       status: 'failed',
-      detail: "plan folder belongs to plan plan_B, not the Run's plan",
+      detail:
+        'This plan folder belongs to a different Plan than the one on the Run. Pass the folder of the Run’s Plan with --plan.',
     })
     expect(
       result.data?.clientWork.find((w) => w.step === 'plan-folder')
@@ -1558,9 +1615,7 @@ describe('delivery.run-finalize', () => {
       expect(
         mocks.advanceForDeliverySafely.mock.invocationCallOrder[0]!
       ).toBeLessThan(mocks.endOpenRunSessions.mock.invocationCallOrder[0]!)
-      expect(step(result, 'sessions')?.detail).toBe(
-        'Ended 2 open session(s): agex_child, agex_root.'
-      )
+      expect(step(result, 'sessions')?.detail).toBe('Ended 2 open session(s).')
       expect(
         result.data?.clientWork.find((w) => w.step === 'children')
       ).toMatchObject({ openChildExecutionIds: ['agex_child'] })
@@ -1608,5 +1663,463 @@ describe('delivery.run-finalize', () => {
       expect(mocks.cascadeGoalStatusForIssueSafely).not.toHaveBeenCalled()
       expect(mocks.endOpenRunSessions).not.toHaveBeenCalled()
     })
+  })
+
+  const PR_URL = 'https://github.com/876/repo/pull/42'
+  const merged = {
+    prUrl: PR_URL,
+    mergeEvidence: {
+      prUrl: PR_URL,
+      state: 'merged' as const,
+      mergeCommitSha: 'abcdef1234567',
+      mergedAt: 1700000000,
+      source: 'client-gh' as const,
+    },
+  }
+
+  const stepOf = (
+    result: Awaited<ReturnType<typeof finalizeRun>>,
+    name: string
+  ) => result.data?.steps.find((s) => s.name === name)
+
+  const openBrief = (key: string, extra: Record<string, unknown> = {}) => ({
+    id: `brf_${key}`,
+    key,
+    title: `Brief ${key}`,
+    runId: RUN_ID,
+    stepId: `step_${key}`,
+    phaseId: `phase_${key}`,
+    status: 'ready',
+    ...extra,
+  })
+
+  function useBriefs(
+    briefs: ReturnType<typeof openBrief>[],
+    phaseIssues: Record<string, string[]> = {}
+  ) {
+    mocks.listBriefsByRun.mockResolvedValue(briefs)
+    mocks.listBriefPhaseIssueIds.mockImplementation(
+      async (_tenantId: string, briefId: string) => phaseIssues[briefId] ?? []
+    )
+  }
+
+  function useIssues(statuses: Record<string, string>) {
+    mocks.resolveIssue.mockImplementation(
+      async (_tenantId: string, ref: string) =>
+        statuses[ref]
+          ? {
+              id: ref,
+              identifier: ref,
+              status: statuses[ref],
+              deletedAt: null,
+              goalId: null,
+            }
+          : null
+    )
+  }
+
+  const completedBriefIds = () =>
+    mocks.updateBrief.mock.calls
+      .filter(([, body]) => body.status === 'completed')
+      .map(([id]) => id)
+
+  describe('Briefs a merge delivered', () => {
+    beforeEach(() => {
+      useIssues({ [ISSUE_ID]: 'in-review', iss_done: 'done', iss_open: 'todo' })
+      useBriefs(
+        [openBrief('A'), openBrief('B'), openBrief('C'), openBrief('D')],
+        {
+          brf_A: ['iss_done'],
+          brf_B: [ISSUE_ID],
+          brf_C: ['iss_open'],
+        }
+      )
+    })
+
+    it('completes Briefs whose phase Issue is Done or delivered, and lists the others with the command', async () => {
+      const result = await finalizeRun(ORG_ID, RUN_ID, merged)
+
+      expect(completedBriefIds()).toEqual(['brf_A', 'brf_B'])
+      expect(mocks.cascadeBriefTerminalSafely).toHaveBeenCalledWith(
+        TENANT_ID,
+        'brf_A'
+      )
+      expect(mocks.addBriefNote).toHaveBeenCalledWith(
+        ORG_ID,
+        'brf_A',
+        expect.objectContaining({
+          bodyMarkdown: expect.stringContaining('merge'),
+        })
+      )
+      const detail = stepOf(result, 'briefs')?.detail
+      expect(detail).toContain(
+        `eight76 run finalize --run ${RUN_ID} --complete-briefs C,D`
+      )
+    })
+
+    it('completes a requested Brief without a phase Issue', async () => {
+      await finalizeRun(ORG_ID, RUN_ID, { ...merged, completeBriefs: ['D'] })
+
+      expect(completedBriefIds()).toContain('brf_D')
+      expect(completedBriefIds()).not.toContain('brf_C')
+    })
+
+    it('never completes a Brief that has a live worker, even when requested', async () => {
+      mocks.listLiveBriefExecutions.mockImplementation(
+        async (_tenantId: string, briefId: string) =>
+          briefId === 'brf_A' ? [{ id: 'agex_live' }] : []
+      )
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        ...merged,
+        completeBriefs: ['A'],
+      })
+
+      expect(completedBriefIds()).toEqual(['brf_B'])
+      expect(stepOf(result, 'briefs')?.detail).toContain(
+        'eight76 cancel agex_live'
+      )
+    })
+
+    it('lists what would close in a dry run and writes nothing', async () => {
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        ...merged,
+        dryRun: true,
+      })
+
+      expect(mocks.updateBrief).not.toHaveBeenCalled()
+      expect(mocks.addBriefNote).not.toHaveBeenCalled()
+      expect(stepOf(result, 'briefs')?.detail).toContain('Would close: A, B')
+    })
+
+    it('closes nothing when the merge is not confirmed', async () => {
+      mocks.getStoredPullRequest.mockResolvedValue({
+        data: { state: 'open' },
+        error: null,
+      })
+
+      await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        completeBriefs: ['D'],
+        dryRun: true,
+      })
+
+      expect(mocks.updateBrief).not.toHaveBeenCalled()
+    })
+
+    it('lists held Briefs and never completes them', async () => {
+      useBriefs([openBrief('A')], { brf_A: ['iss_done'] })
+      mocks.listStepsByRun.mockResolvedValue([
+        { id: 'step_A', status: 'held', title: 'Phase 1', sourceRef: null },
+      ])
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, merged)
+
+      expect(mocks.updateBrief).not.toHaveBeenCalled()
+      expect(stepOf(result, 'briefs')?.detail).toContain('On hold: A')
+    })
+  })
+
+  describe('completion blockers', () => {
+    const state = (overrides: Record<string, unknown> = {}) => ({
+      run: { id: RUN_ID, status: 'verifying', docsDebt: undefined },
+      checks: [],
+      criteria: [],
+      executions: [],
+      steps: [],
+      policy: null,
+      briefs: [{ id: 'brf_D', status: 'ready' }],
+      reports: [],
+      taskAttempts: [],
+      docsEnabled: false,
+      ...overrides,
+    })
+
+    it('names the real blockers of a merged pull request in a dry run', async () => {
+      useBriefs([openBrief('D')])
+      mocks.readRunCompletionState.mockResolvedValue(state())
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        ...merged,
+        dryRun: true,
+      })
+
+      const detail = stepOf(result, 'receipt')?.detail
+      expect(detail).not.toContain('not merged')
+      expect(detail).toContain(
+        `eight76 run finalize --run ${RUN_ID} --complete-briefs D`
+      )
+      expect(mocks.completeRun).not.toHaveBeenCalled()
+    })
+
+    it('says a merged pull request would complete the Run when nothing blocks', async () => {
+      mocks.readRunCompletionState.mockResolvedValue(
+        state({
+          briefs: [],
+          executions: [
+            { id: 'agex_root', parentExecutionId: null, status: 'running' },
+          ],
+        })
+      )
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        ...merged,
+        dryRun: true,
+      })
+
+      expect(stepOf(result, 'receipt')?.detail).toContain(
+        'would complete the Run'
+      )
+    })
+
+    it('names each blocker with the command that clears it when completion is refused', async () => {
+      mocks.readRunCompletionState.mockResolvedValue(
+        state({
+          briefs: [],
+          criteria: [{ id: 'crit_1', status: 'pending' }],
+          steps: [{ id: 'step_9', status: 'failed' }],
+        })
+      )
+      mocks.completeRun.mockResolvedValue({
+        data: null,
+        error: getError('projects/run-immutable'),
+      })
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, merged)
+
+      const detail = stepOf(result, 'receipt')?.detail
+      expect(detail).toContain('criteria: crit_1')
+      expect(detail).toContain('run_step')
+      expect(detail).not.toContain('not merged')
+    })
+
+    it('says a pull request is not merged only when it is open or closed', async () => {
+      mocks.getStoredPullRequest.mockResolvedValue({
+        data: { state: 'open' },
+        error: null,
+      })
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, {
+        prUrl: PR_URL,
+        dryRun: true,
+      })
+
+      expect(stepOf(result, 'receipt')?.detail).toContain('not merged')
+    })
+  })
+
+  describe('Decision counts', () => {
+    const decision = (number: number, status: string, planId = 'plan_1') => ({
+      id: `dec_${planId}_${number}`,
+      number,
+      status,
+      planId,
+      title: `Choice ${number}`,
+      sourceRef: `decision:prj_1:my-plan/D0${number}`,
+    })
+
+    it('counts by status and says how many need a person to approve', async () => {
+      mocks.listDecisionsByScope.mockResolvedValue([
+        decision(1, 'accepted'),
+        decision(2, 'proposed'),
+        decision(3, 'proposed'),
+      ])
+      mocks.retrieveDecisionApproval.mockResolvedValue('human')
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, merged)
+
+      const detail = stepOf(result, 'decisions')?.detail
+      expect(detail).toContain('1 accepted, 2 proposed')
+      expect(detail).toContain('2 need your approval')
+      expect(detail).toContain('Decisions page')
+      expect(detail).not.toContain('Confirmed')
+    })
+
+    it('does not count proposed Decisions of a superseded Plan as open', async () => {
+      mocks.listDecisionsByRun.mockResolvedValue([
+        decision(7, 'proposed', 'plan_old'),
+        decision(8, 'proposed', 'plan_old'),
+      ])
+      mocks.listDecisionsByScope.mockResolvedValue([decision(1, 'accepted')])
+      mocks.listSupersededPlanIds.mockResolvedValue(['plan_old'])
+      mocks.retrieveDecisionApproval.mockResolvedValue('human')
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, merged)
+
+      const detail = stepOf(result, 'decisions')?.detail
+      expect(detail).toContain('1 accepted')
+      expect(detail).not.toContain('proposed')
+      expect(detail).not.toContain('need your approval')
+    })
+  })
+
+  describe('open documentation requirements', () => {
+    const requirement = (n: number, tier = 'behaviour') => ({
+      id: `req_${n}`,
+      rule: 'route',
+      tier,
+      kind: 'endpoint',
+      label: `Route ${n}`,
+      requires: 'Write the page.',
+      paths: [`apps/api/src/r${n}.ts`],
+      suggestedUnitKey: `api:r${n}`,
+      entityKey: null,
+      status: 'open',
+      reason: null,
+    })
+
+    it('lists the first 10 with page, file and call, and returns them all', async () => {
+      mocks.checkUnits.mockResolvedValue({
+        data: {
+          requirements: Array.from({ length: 12 }, (_, i) =>
+            requirement(i + 1)
+          ),
+          rejected: [
+            { path: 'apps/api/src/index.ts', message: 'Give a real reason.' },
+          ],
+        },
+        error: null,
+      })
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, merged)
+
+      const detail = stepOf(result, 'docs-check')?.detail
+      expect(detail).toContain('12 open')
+      expect(detail).toContain('api:r10')
+      expect(detail).not.toContain('api:r11')
+      expect(detail).toContain('2 more')
+      expect(detail).toContain('apps/api/src/r1.ts')
+      expect(detail).toContain('docs.write')
+      expect(detail).toContain('apps/api/src/index.ts: Give a real reason.')
+      expect(result.data?.documentation?.open).toHaveLength(12)
+      expect(result.data?.documentation?.rejected).toHaveLength(1)
+    })
+
+    it('offers no no-impact call for a contract requirement', async () => {
+      mocks.checkUnits.mockResolvedValue({
+        data: { requirements: [requirement(1, 'contract')], rejected: [] },
+        error: null,
+      })
+
+      const result = await finalizeRun(ORG_ID, RUN_ID, merged)
+
+      expect(stepOf(result, 'docs-check')?.detail).not.toContain('noImpact')
+    })
+  })
+
+  it('CRM case: closes the delivered Briefs, lists the held ones, ignores superseded Decisions and completes the Run', async () => {
+    const numbers = Array.from({ length: 13 }, (_, index) => index + 1)
+    const keys = numbers.map((n) => `B${String(n).padStart(2, '0')}`)
+    // The last three Briefs belong to the three held phases.
+    const briefs = keys.map((key) => openBrief(key))
+    const steps = keys.map((key, index) => ({
+      id: `step_${key}`,
+      status: index < 10 ? 'running' : 'held',
+      title: `Phase ${index + 1}`,
+      sourceRef: `phase_${key}`,
+    }))
+    mocks.listBriefsByRun.mockImplementation(async () => briefs)
+    mocks.listStepsByRun.mockResolvedValue(steps)
+    mocks.listBriefPhaseIssueIds.mockImplementation(
+      async (_tenantId: string, briefId: string) =>
+        keys.slice(0, 10).some((key) => briefId === `brf_${key}`)
+          ? ['iss_done']
+          : []
+    )
+    useIssues({ [ISSUE_ID]: 'in-review', iss_done: 'done' })
+    mocks.updateBrief.mockImplementation(
+      async (id: string, body: { status?: string }) => {
+        const brief = briefs.find((item) => item.id === id)!
+        if (body.status) brief.status = body.status
+        return brief
+      }
+    )
+    const oldDecisions = Array.from({ length: 17 }, (_, index) => ({
+      id: `dec_old_${index + 1}`,
+      number: index + 1,
+      status: 'proposed',
+      planId: 'plan_old',
+      title: `Old choice ${index + 1}`,
+      sourceRef: null,
+    }))
+    mocks.listDecisionsByRun.mockResolvedValue(oldDecisions)
+    mocks.listDecisionsByScope.mockResolvedValue([
+      {
+        id: 'dec_new',
+        number: 18,
+        status: 'accepted',
+        planId: 'plan_1',
+        title: 'Current choice',
+        sourceRef: 'decision:prj_1:my-plan/D01',
+      },
+    ])
+    mocks.listSupersededPlanIds.mockResolvedValue(['plan_old'])
+    mocks.retrieveDecisionApproval.mockResolvedValue('human')
+    const completionState = (): RunCompletionState => ({
+      run: { id: RUN_ID, strategy: 'direct', status: 'verifying' },
+      checks: [],
+      criteria: [],
+      executions: [
+        {
+          id: 'agex_root',
+          role: 'orchestrator',
+          parentExecutionId: null,
+          status: 'running',
+        },
+      ],
+      steps,
+      policy: null,
+      briefs,
+      reports: [],
+      taskAttempts: [],
+      docsEnabled: false,
+    })
+    mocks.readRunCompletionState.mockImplementation(async () =>
+      completionState()
+    )
+    mocks.completeRun.mockImplementation(async () => {
+      const blockers = resolveResultCompletionBlockers(
+        completionState(),
+        'completed',
+        'agex_root'
+      )
+      return blockers.length
+        ? {
+            data: null,
+            error: {
+              ...getError('projects/run-immutable'),
+              blockers,
+            },
+          }
+        : {
+            data: makeRun({ status: 'completed', result: 'completed' }),
+            error: null,
+          }
+    })
+
+    const preview = await finalizeRun(ORG_ID, RUN_ID, {
+      ...merged,
+      dryRun: true,
+    })
+    expect(stepOf(preview, 'receipt')?.detail).toContain(
+      'would complete the Run'
+    )
+    expect(stepOf(preview, 'briefs')?.detail).toContain(
+      `Would close: ${keys.slice(0, 10).join(', ')}.`
+    )
+    expect(mocks.updateBrief).not.toHaveBeenCalled()
+
+    const result = await finalizeRun(ORG_ID, RUN_ID, merged)
+
+    expect(completedBriefIds()).toEqual(
+      keys.slice(0, 10).map((key) => `brf_${key}`)
+    )
+    expect(stepOf(result, 'briefs')?.detail).toContain(
+      'On hold: B11, B12, B13.'
+    )
+    expect(stepOf(result, 'decisions')?.detail).toContain('1 accepted')
+    expect(stepOf(result, 'decisions')?.detail).not.toContain('proposed')
+    expect(stepOf(result, 'receipt')?.status).toBe('done')
+    expect(result.data?.steps.filter((s) => s.status === 'failed')).toEqual([])
   })
 })

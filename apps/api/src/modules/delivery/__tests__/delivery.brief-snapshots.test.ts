@@ -159,6 +159,7 @@ vi.mock('../delivery.status-cascade.js', async (importOriginal) => {
   return {
     ...actual,
     findOpenDecisionBlockersForBrief: mocks.findOpenDecisionBlockersForBrief,
+    isBriefHeld: async () => false,
     cascadeBriefExecutionBoundSafely: mocks.cascadeBriefExecutionBoundSafely,
   }
 })

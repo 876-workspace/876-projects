@@ -78,8 +78,13 @@ export type RunCompletionState = {
   docsEnabled?: boolean
   preferences?:
     readonly { key: string; value: unknown }[] | Record<string, unknown> | null
-  steps?: readonly { id: string; status: string }[]
-  briefs?: readonly { id: string; status: string }[]
+  steps?: readonly { id: string; status: string; sourceRef?: string | null }[]
+  briefs?: readonly {
+    id: string
+    status: string
+    stepId?: string | null
+    phaseId?: string | null
+  }[]
   taskAttempts?: readonly {
     id: string
     status: string
@@ -274,6 +279,22 @@ export function isOpenCompletionBriefStatus(status: string): boolean {
   return status === 'ready' || status === 'dispatched' || status === 'running'
 }
 
+/**
+ * Whether a Brief is on a held Step: its own Step, or the Step mirrored from its
+ * Plan phase (a Brief moved between Runs keeps the phase but not the Step).
+ */
+export function isHeldBrief(
+  brief: { stepId?: string | null; phaseId?: string | null },
+  steps: readonly { id: string; status: string; sourceRef?: string | null }[]
+): boolean {
+  return steps.some(
+    (step) =>
+      step.status === 'held' &&
+      (step.id === brief.stepId ||
+        (Boolean(brief.phaseId) && step.sourceRef === brief.phaseId))
+  )
+}
+
 export function resolveResultCompletionBlockers(
   state: RunCompletionState,
   result: RunResult,
@@ -285,7 +306,14 @@ export function resolveResultCompletionBlockers(
   ).filter((blocker) => result === 'completed' || blocker.kind === 'executions')
   if (result !== 'completed') return blockers
   const unresolved = [
-    ['briefs', (state.briefs ?? []).filter((brief) => isOpenCompletionBriefStatus(brief.status))],
+    [
+      'briefs',
+      (state.briefs ?? []).filter(
+        (brief) =>
+          isOpenCompletionBriefStatus(brief.status) &&
+          !isHeldBrief(brief, state.steps ?? [])
+      ),
+    ],
     [
       'tasks',
       (state.taskAttempts ?? []).filter(

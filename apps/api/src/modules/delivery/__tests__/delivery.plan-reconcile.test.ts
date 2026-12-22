@@ -1864,6 +1864,53 @@ describe('plan.reconcile', () => {
     expect(res.data!.warnings).toContainEqual(expect.stringContaining('#0002'))
   })
 
+  it('does not count the proposed Decisions of a superseded Plan as open', async () => {
+    seedIssue({
+      id: 'iss_sup',
+      identifier: 'PROJ-410',
+      status: 'in-progress',
+      category: 'started',
+    })
+    seedPlan({ id: 'wpg_new', status: 'active' })
+    seedPlan({ id: 'wpg_old', status: 'superseded' })
+    seedRun({
+      id: 'imprun_sup',
+      issueId: 'iss_sup',
+      planId: 'wpg_new',
+      status: 'proposed',
+    })
+    seedExecution({
+      id: 'agex_sup',
+      runId: 'imprun_sup',
+      status: 'running',
+      reportResult: null,
+      reports: [],
+    })
+    mocks.store.planAssociations.push({
+      tenantId: TENANT_ID,
+      projectId: PROJECT_ID,
+      planId: 'wpg_old',
+      targetType: 'issue',
+      targetId: 'iss_sup',
+    } as never)
+    seedDecision({
+      id: 'impdec_old_open',
+      planId: 'wpg_old',
+      runId: null,
+      number: 1,
+      title: 'OPEN: Old question',
+      kind: 'open-question',
+      status: 'proposed',
+    })
+
+    const res = await reconcileProjectPlans(ORG_ID, PROJECT_ID, {
+      dryRun: true,
+    })
+
+    expect(res.error).toBeNull()
+    expect(res.data!.warnings.join(' ')).not.toContain('Old question')
+  })
+
   it('scopes reconciliation when plan or goal filters are provided', async () => {
     seedGoal({ id: 'ms_a', key: 'goal-a', status: 'open' })
     seedGoal({ id: 'ms_b', key: 'goal-b', status: 'open' })

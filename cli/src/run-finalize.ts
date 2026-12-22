@@ -179,12 +179,13 @@ export type ParsedRunFinalizeArgs = {
   runId?: string
   prUrl?: string
   planFolder?: string
+  completeBriefs?: string[]
   removePlanFolder: boolean
   dryRun: boolean
 }
 
 export const RUN_FINALIZE_USAGE =
-  "Usage: eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run] (pass --run, --pr or both; without --run the calling session's Run is used). Waits up to 5 minutes for the server; rerunning is safe"
+  "Usage: eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--complete-briefs <key,key>] [--remove-plan-folder] [--dry-run] (pass --run, --pr or both; without --run the calling session's Run is used). Waits up to 5 minutes for the server; rerunning is safe"
 
 const STEP_ORDER = [
   'plan-import',
@@ -193,6 +194,7 @@ const STEP_ORDER = [
   'docs-check',
   'issues',
   'goals',
+  'briefs',
   'sessions',
   'children',
   'worktrees',
@@ -1281,6 +1283,7 @@ export function parseRunFinalizeArgs(
   let runId: string | undefined
   let prUrl: string | undefined
   let planFolder: string | undefined
+  let completeBriefs: string[] | undefined
   let removePlanFolder = false
   let dryRun = false
 
@@ -1298,6 +1301,15 @@ export function parseRunFinalizeArgs(
       const val = args[++i]
       if (!val || val.startsWith('--')) return { error: RUN_FINALIZE_USAGE }
       planFolder = val
+    } else if (arg === '--complete-briefs') {
+      const val = args[++i]
+      const keys = (val ?? '')
+        .split(',')
+        .map((key) => key.trim())
+        .filter(Boolean)
+      if (!val || val.startsWith('--') || !keys.length)
+        return { error: RUN_FINALIZE_USAGE }
+      completeBriefs = [...(completeBriefs ?? []), ...keys]
     } else if (arg === '--remove-plan-folder') {
       removePlanFolder = true
     } else if (arg === '--dry-run') {
@@ -1317,6 +1329,7 @@ export function parseRunFinalizeArgs(
     ...(runId?.trim() ? { runId: runId.trim() } : {}),
     ...(prUrl ? { prUrl: prUrl.trim() } : {}),
     ...(planFolder ? { planFolder: planFolder.trim() } : {}),
+    ...(completeBriefs ? { completeBriefs } : {}),
     removePlanFolder,
     dryRun,
   }
@@ -1509,6 +1522,7 @@ export async function runFinalizeCommand(
     ...(pullRequest?.title ? { prTitle: pullRequest.title } : {}),
     ...(pullRequest?.body ? { prBody: pullRequest.body } : {}),
     ...(commits.length > 0 ? { commits } : {}),
+    ...(parsed.completeBriefs ? { completeBriefs: parsed.completeBriefs } : {}),
     removePlanFolder: parsed.removePlanFolder,
     dryRun: parsed.dryRun,
   }
@@ -2133,7 +2147,10 @@ export async function runFinalizeCommand(
   const clientByName = new Map(clientSteps.map((s) => [s.name, s]))
 
   const mergedWithoutReceipt: CleanupReceiptStep[] = STEP_ORDER.filter(
-    (name) => name !== 'receipt'
+    (name) =>
+      name !== 'receipt' &&
+      // The server sends a briefs step only when a Brief is open or held.
+      (name !== 'briefs' || serverStepByName.has(name))
   ).map(
     (name) =>
       clientByName.get(name) ??
@@ -2148,7 +2165,9 @@ export async function runFinalizeCommand(
     ? {
         name: 'receipt',
         status: 'skipped',
-        detail: 'Dry run: cleanup receipt not written.',
+        // The server's detail says whether the Run would complete, and why not.
+        detail:
+          serverReceiptStep?.detail ?? 'Dry run: cleanup receipt not written.',
       }
     : serverReceiptRefused
       ? {
@@ -2159,9 +2178,7 @@ export async function runFinalizeCommand(
       : {
           name: 'receipt',
           status: 'done',
-          detail: initial.receipt?.id
-            ? `Wrote cleanup receipt ${initial.receipt.id}.`
-            : 'Wrote cleanup receipt.',
+          detail: 'Wrote the cleanup receipt.',
         }
 
   let finalSteps: CleanupReceiptStep[] = [...mergedWithoutReceipt, receiptStep]
@@ -2193,7 +2210,7 @@ export async function runFinalizeCommand(
         receiptStep = {
           name: 'receipt',
           status: 'done',
-          detail: `Wrote cleanup receipt ${saved.data.id}.`,
+          detail: 'Wrote the cleanup receipt.',
         }
         finalSteps = [...mergedWithoutReceipt, receiptStep]
       }

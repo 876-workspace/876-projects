@@ -5,6 +5,9 @@ const mocks = vi.hoisted(() => ({
   importExecutionReview: vi.fn(),
   retrieveTask: vi.fn(),
   listExecutionsByRun: vi.fn(),
+  compareImportedReview: vi.fn(),
+  retrieveRun: vi.fn(),
+  retrieveRunExecution: vi.fn(),
 }))
 
 vi.mock('../tenants/index.js', () => ({
@@ -66,18 +69,19 @@ vi.mock('./delivery.report-service.js', () => ({
 }))
 vi.mock('../reviews/index.js', () => ({
   importExecutionReview: mocks.importExecutionReview,
+  compareImportedReview: mocks.compareImportedReview,
 }))
 vi.mock('../run-tasks/index.js', () => ({ retrieveTask: mocks.retrieveTask }))
 vi.mock('./delivery.repository.js', () => ({
   retrieveProjectInTenant: async () => ({ id: 'prj_1' }),
-  retrieveProjectRunBySourceRef: async () => null,
+  retrieveProjectRunBySourceRef: mocks.retrieveRun,
   findRunByPlan: async () => null,
   listRunsByIssue: async () => [],
   findCompletedRunForPlan: async () => null,
   countBriefExecutions: async () => 0,
   listDependenciesByRun: async () => [],
   findPlanDecisionBySourceRef: async () => null,
-  retrieveRunExecutionBySourceRef: async () => null,
+  retrieveRunExecutionBySourceRef: mocks.retrieveRunExecution,
   listImportedReports: async () => [],
   listExecutionsByRun: mocks.listExecutionsByRun,
 }))
@@ -87,7 +91,10 @@ const FRONT =
 
 function files(reportBody: string, front = FRONT) {
   return [
-    { path: 'plan.md', content: '# Plan\n\nBody.' },
+    {
+      path: 'plan.md',
+      content: '# Plan\n\n## Summary\n\nReviews are imported.',
+    },
     { path: 'briefs/01a-child.md', content: '# Child\n\nDetails.' },
     { path: 'reports/01a-child-report.md', content: front + reportBody },
   ]
@@ -110,8 +117,35 @@ const reviewResult = (action: string) => ({
 })
 
 describe('plan import of reviews', () => {
+  it('reports an unchanged review as unchanged in a dry run', async () => {
+    vi.resetAllMocks()
+    mocks.retrieveRun.mockResolvedValue({ id: 'run_1', issueId: 'iss_1' })
+    mocks.retrieveRunExecution.mockResolvedValue({
+      id: 'exec_1',
+      status: 'completed',
+    })
+    mocks.listExecutionsByRun.mockResolvedValue([])
+    mocks.compareImportedReview.mockResolvedValue({
+      data: 'unchanged',
+      error: null,
+    })
+
+    const result = await importPlanningFolder('org_1', 'prj_1', {
+      folder: 'plan',
+      dryRun: true,
+      files: files('## Orchestrator review (attempt 1)\n\nVerdict: accepted\n'),
+    })
+
+    expect(result.data?.items.find((i) => i.kind === 'review')).toMatchObject({
+      action: 'unchanged',
+    })
+    expect(mocks.importExecutionReview).not.toHaveBeenCalled()
+  })
+
   beforeEach(() => {
     vi.resetAllMocks()
+    mocks.retrieveRun.mockResolvedValue(null)
+    mocks.retrieveRunExecution.mockResolvedValue(null)
     mocks.importExecutionReview.mockResolvedValue(reviewResult('created'))
     mocks.listExecutionsByRun.mockResolvedValue([])
   })
