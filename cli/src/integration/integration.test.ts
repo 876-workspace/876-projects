@@ -49,6 +49,11 @@ import {
   SETUP_TARGETS,
 } from './setup.js'
 
+vi.mock('@876/projects/agent-lineage', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@876/projects/agent-lineage')>()),
+  findHarnessPid: async () => null,
+}))
+
 const home = () => mkdtempSync(join(tmpdir(), 'eight76-'))
 const envFor = (homeDir: string): HostEnvironment => ({
   homeDir,
@@ -1635,6 +1640,7 @@ describe('automatic harness lifecycle', () => {
         'update',
         'agex_worker',
         {
+          identityNativeRef: 'agy:native',
           identity: {
             harness: 'agy',
             model: 'gemini-initial',
@@ -1646,6 +1652,7 @@ describe('automatic harness lifecycle', () => {
         'update',
         'agex_worker',
         {
+          identityNativeRef: 'agy:native',
           identity: {
             harness: 'agy',
             model: 'gemini-next',
@@ -1843,7 +1850,7 @@ describe('automatic harness lifecycle', () => {
         [
           'update',
           'bound',
-          { identity: { harness, model: expected, source: 'observed' } },
+          { identityNativeRef: `${harness}:n`, identity: { harness, model: expected, source: 'observed' } },
         ],
       ])
     }
@@ -1895,6 +1902,7 @@ describe('automatic harness lifecycle', () => {
         'update',
         'delegated',
         {
+          identityNativeRef: 'codex:d',
           identity: {
             harness: 'codex',
             model: 'child-model',
@@ -1963,6 +1971,7 @@ describe('automatic harness lifecycle', () => {
       'update',
       'manual-session',
       {
+        identityNativeRef: 'claude-code:manual',
         identity: {
           harness: 'claude-code',
           model: 'actual',
@@ -2429,6 +2438,7 @@ describe('sub-agent visibility', () => {
       'update',
       'ses_1',
       {
+        identityNativeRef: 'claude-code:p',
         identity: expect.objectContaining({
           harness: 'claude-code',
           model: 'claude-opus-5-5',

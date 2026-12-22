@@ -149,7 +149,8 @@ beforeAll(async () => {
     dts: false,
     clean: false,
     silent: true,
-    noExternal: ['@876/projects'],
+    // The bundle runs from a temp dir, so dependencies must be inlined.
+    noExternal: ['@876/projects', 'zod'],
     tsconfig: join(CLI_ROOT, 'tsconfig.json'),
     esbuildOptions(options) {
       options.conditions = [...(options.conditions ?? []), 'projects-source']

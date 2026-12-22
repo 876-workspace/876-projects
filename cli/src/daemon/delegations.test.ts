@@ -424,7 +424,8 @@ console.log('ran ' + args.join(' '))
 
   async function startDaemon(
     fake: ReturnType<typeof fakeApi>,
-    probes: RunDaemonOptions['probes'] = PROBES
+    probes: RunDaemonOptions['probes'] = PROBES,
+    maxWorkers?: number
   ) {
     const apiDouble = makeDaemonApi(delivered)
     const daemon = await runDaemon({
@@ -435,6 +436,7 @@ console.log('ran ' + args.join(' '))
       api: () => apiDouble,
       delegationApi: fake.api,
       probes,
+      maxWorkers,
       usage: hermeticUsage(fake),
       readMeminfo: async () => 'MemAvailable: 8388608 kB',
       readPressure: async () => 'some avg10=0.00',
@@ -1521,7 +1523,8 @@ if (process.env.TEST_QUOTA === '1') {
           after: ['agex_first', 'agex_second'],
         },
       ])
-      const client = await startDaemon(fake)
+      // Two predecessors must run at once; the default limit follows the core count.
+      const client = await startDaemon(fake, PROBES, 2)
       for (const executionId of ['agex_first', 'agex_second']) {
         const predecessor = await client.call('launch', {
           executionId,

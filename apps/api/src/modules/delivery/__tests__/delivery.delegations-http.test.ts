@@ -158,6 +158,7 @@ describe('delegations HTTP routes', () => {
       command: ['codex', 'exec'],
       envFile: '/private/env.json',
       route: { harness: 'codex', model: 'gpt-6.2-sol', effort: null, account: 'codex' },
+      warnings: [],
       checks: [{ name: 'quota', ok: false, message: 'Exhausted' }],
       advice: { usage: [], machine: { availableMemoryMb: 4000, readAt: '2026-12-19T00:00:00Z', runningWorkers: 0 }, suggestion: null },
     }

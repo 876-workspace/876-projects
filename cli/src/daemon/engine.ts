@@ -531,8 +531,8 @@ export class Engine {
   private readonly depUnreadableSince = new Map<string, number>()
   /** Queued entries currently inside their spawn critical section. */
   private readonly spawning = new Set<string>()
-  /** Queued entries currently being evaluated by `admitEntry`. */
-  private readonly admittingEntries = new Set<string>()
+  /** Queued entries being evaluated by `admitEntry`; each promise settles when its pass ends. */
+  private readonly admittingEntries = new Map<string, Promise<void>>()
   /** Queued entries that requested a re-check while `admitEntry` was in flight. */
   private readonly admitEntryAgain = new Set<string>()
   private polling = false
@@ -1796,6 +1796,8 @@ export class Engine {
       }
     }
     await this.admitEntry(entry, undefined, round)
+    // A periodic round may hold the new entry; answer once it has decided.
+    await this.admittingEntries.get(id)
     const current = this.state.entries[id]!
     const queuedReason =
       current.phase === 'queued' ? this.queuedReason.get(id) : undefined
@@ -2453,7 +2455,13 @@ export class Engine {
       this.admitEntryAgain.add(entry.id)
       return
     }
-    this.admittingEntries.add(entry.id)
+    let finished!: () => void
+    this.admittingEntries.set(
+      entry.id,
+      new Promise<void>((resolve) => {
+        finished = resolve
+      })
+    )
     try {
       let usePrefetched = prefetchedRemote
       do {
@@ -2642,6 +2650,7 @@ export class Engine {
     } finally {
       this.admittingEntries.delete(entry.id)
       this.admitEntryAgain.delete(entry.id)
+      finished()
     }
   }
 
@@ -2844,6 +2853,17 @@ export class Engine {
         return
       }
       this.children.set(entry.id, child)
+      // Keep the exit status at once: recording the start below can outlast two
+      // polls, which would otherwise call a fast worker lost.
+      void child.exited.then((exit) => {
+        if (!this.stopped)
+          this.pendingExits.set(entry.id, {
+            cause: 'exit',
+            ...exit,
+            known: true,
+            leaderExitedAt: this.now(),
+          })
+      })
       this.queuedReason.delete(entry.id)
       this.queuedAdmission.delete(entry.id)
       this.clearDependencyTimers(entry.id)

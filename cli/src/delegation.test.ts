@@ -156,6 +156,13 @@ describe('delegate launch detection', () => {
     expect(mergeHooks('claude-code', {}, ['eight76']).PreToolUse).toEqual([
       entry('Bash'),
       entry('Agent|Task'),
+      entry('mcp__.*876.*__projects_session'),
+      {
+        matcher: 'Edit|MultiEdit|Write|NotebookEdit',
+        hooks: [
+          { type: 'command', command: 'eight76 hook path-check', timeout: 2 },
+        ],
+      },
     ])
   })
 })

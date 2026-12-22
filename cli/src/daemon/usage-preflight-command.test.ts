@@ -2,6 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises'
 import { homedir, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { installScope } from './account-refusal.js'
 import { commandUsage } from './usage-command.js'
 import type { FleetStatus } from '@876/projects'
 import { buildRouteHealthScopeKey } from '@876/projects/route-health'
@@ -45,11 +46,13 @@ describe('usage commands', () => {
     })
     const writeRouteRemote = vi.fn(async () => true)
     deps.ledger = new UsageLedger({ homeDir: home, writeRouteRemote })
+    // Sign-in refusals are held per install.
+    const bucket = installScope(undefined, 'agy', { HOME: home }, home)
     const readFleet = vi.fn(async () => ({
       suspendedRoutes: [{
         id: 'route_1',
-        scopeKey: buildRouteHealthScopeKey({ harnessKey: 'agy', accountRef: 'agy1', model: null }),
-        harnessKey: 'agy', accountRef: 'agy1', model: null, bucket: null,
+        scopeKey: buildRouteHealthScopeKey({ harnessKey: 'agy', accountRef: 'agy1', model: null, bucket }),
+        harnessKey: 'agy', accountRef: 'agy1', model: null, bucket,
         status: 'suspended', reason: 'auth', detail: 'Not logged in',
         resetAt: null, observedByExecutionId: 'agex_old', observedAt: 900, createdAt: 900, updatedAt: 900,
       }],

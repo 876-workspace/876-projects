@@ -184,6 +184,30 @@ async function stop(engine: Engine) {
 
 const sh = (script: string) => ['sh', '-c', script]
 
+/** A worker that prints `lines`, then stays alive until `release` exists. */
+const printThenWait = (lines: string[], release: string) => [
+  process.execPath,
+  '-e',
+  [
+    `for (const line of ${JSON.stringify(lines)}) process.stdout.write(line + '\\n');`,
+    `const poll = setInterval(() => { if (require('node:fs').existsSync(${JSON.stringify(release)})) clearInterval(poll) }, 20);`,
+  ].join(' '),
+]
+
+/** Waits for a second poll of the whole output, so the first one has judged it. */
+async function outputJudged(engine: Engine, lines: string[]) {
+  const size = Buffer.byteLength(lines.map((line) => `${line}\n`).join(''))
+  const polled = (
+    engine as unknown as {
+      lastLogStat: Map<string, { size: number; unchangedPolls: number }>
+    }
+  ).lastLogStat
+  await until(() => {
+    const log = polled.get('exec:exe_1')
+    return !!log && log.size >= size && log.unchangedPolls >= 1
+  })
+}
+
 describe('supervised launches', () => {
   it('removes the worker prompt file when the worker never starts', async () => {
     const command = await workerPromptInput(
@@ -195,8 +219,7 @@ describe('supervised launches', () => {
     const { engine, outbox } = await createEngine()
     await launch(engine, outbox, ['/no/such/shell', ...command.slice(1)])
     await until(ended)
-    await pause(50)
-    expect(existsSync(promptFile)).toBe(false)
+    await until(() => !existsSync(promptFile))
   })
 
   it('records pid, start time, machine, account and model on the binding at start', async () => {
@@ -311,6 +334,59 @@ describe('supervised launches', () => {
     await engine.cancel('exe_2')
   })
 
+  it('answers a launch only after a periodic round that holds it has decided', async () => {
+    let release!: () => void
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let held!: () => void
+    const holding = new Promise<void>((resolve) => {
+      held = resolve
+    })
+    let rounds = 0
+    let pressureReads = 0
+    const { engine } = await createEngine({
+      // The launch reads the worker cap after recording the entry. Start a
+      // periodic round there, so that round holds the entry first.
+      maxWorkersProvider: async () => {
+        if (rounds++ === 0) {
+          void engine.admitQueued()
+          await holding
+        }
+        return undefined
+      },
+      readPressure: async () => {
+        if (pressureReads++ === 0) {
+          held()
+          await released
+        }
+        return 'some avg10=90.00'
+      },
+    })
+    let answered = false
+    const launching = engine
+      .launch({
+        executionId: 'exe_held',
+        parentExecutionId: 'exe_parent',
+        command: sh('sleep 30'),
+        env: {},
+        cwd,
+      })
+      .finally(() => {
+        answered = true
+      })
+    await holding
+    await pause(100)
+    const answeredWhileHeld = answered
+    release()
+    expect(await launching).toMatchObject({
+      state: 'queued',
+      admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
+    })
+    expect(answeredWhileHeld).toBe(false)
+    await engine.cancel('exe_held')
+  })
+
   it('re-reads the worker cap on each admission pass', async () => {
     let cap: number | undefined = 1
     const { engine } = await createEngine({
@@ -390,6 +466,50 @@ describe('supervised launches', () => {
       { timeout: 3000 }
     )
     await engine.cancel('exe_2')
+  })
+
+  it('keeps the exit status of a worker that exits while its start is still being recorded', async () => {
+    const { engine } = await createEngine()
+    const internals = engine as unknown as {
+      markSharedTree: () => Promise<void>
+      poll: () => Promise<void>
+    }
+    let release!: () => void
+    const released = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let held!: () => void
+    const holding = new Promise<void>((resolve) => {
+      held = resolve
+    })
+    // The last step of recording a start; it runs git, so it can be slow.
+    vi.spyOn(internals, 'markSharedTree').mockImplementation(() => {
+      held()
+      return released
+    })
+    const launching = engine.launch({
+      executionId: 'exe_1',
+      parentExecutionId: 'exe_parent',
+      command: sh('exit 3'),
+      env: {},
+      cwd,
+    })
+    await holding
+    const { pid, startTime } = engine.state.entries['exec:exe_1']!
+    await vi.waitFor(async () =>
+      expect(await isProcessAlive(pid!, startTime)).toBe(false)
+    )
+    // One poll to notice the process is gone, one to give up on its status.
+    await internals.poll()
+    await internals.poll()
+    release()
+    await launching
+    await engine.start()
+    expect(await until(ended)).toMatchObject({
+      runtimeStatus: 'exited',
+      endClass: 'crash',
+      exitCode: 3,
+    })
   })
 
   it('classifies a failing exit as error', async () => {
@@ -504,8 +624,12 @@ describe('supervised launches', () => {
     const pid = runtimeUpdates().find(
       (body) => body.runtimeStatus === 'starting'
     )?.pid as number
-    // Let the daemon see the descendant before the worker ends.
-    await pause(300)
+    // Let the daemon see the descendant before the worker ends; a fixed
+    // pause is too short when the process-table scan is slow under load.
+    const seen = (
+      engine as unknown as { seenDescendantPids: Map<string, Set<number>> }
+    ).seenDescendantPids
+    await until(() => [...seen.values()].some((pids) => pids.size > 0))
     process.kill(-pid, 'SIGTERM')
     expect(await until(ended)).toMatchObject({
       endClass: 'oom',
@@ -587,23 +711,21 @@ describe('supervised launches', () => {
         },
       }),
     ]
-    const script = [
-      `for (const line of ${JSON.stringify(liveLines)}) process.stdout.write(line + '\\n');`,
-      `setTimeout(() => process.exit(0), 180);`,
-    ].join(' ')
+    const release = join(cwd, 'release')
 
-    await launch(engine, outbox, [process.execPath, '-e', script], {
+    await launch(engine, outbox, printThenWait(liveLines, release), {
       harness: 'codex',
       model: 'gpt-6.2-sol',
       usageAccount: 'codex-sol',
     })
 
-    await pause(TIMING.pollMs * 4)
+    await outputJudged(engine, liveLines)
     await outbox.flush()
     expect(onStartupEvidence).not.toHaveBeenCalled()
     expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
     expect(ended()).toBeUndefined()
 
+    await writeFile(release, '')
     const end = await until(ended)
     expect(end).toMatchObject({
       endClass: 'ok',
@@ -667,22 +789,20 @@ describe('supervised launches', () => {
   ])('does not terminate a live codex worker with %s', async (_name, lines) => {
     const onStartupEvidence = vi.fn(async () => {})
     const { engine, outbox } = await createEngine({ onStartupEvidence })
-    const script = [
-      `for (const line of ${JSON.stringify(lines)}) process.stdout.write(line + '\\n');`,
-      `setTimeout(() => process.exit(0), 180);`,
-    ].join(' ')
+    const release = join(cwd, 'release')
 
-    await launch(engine, outbox, [process.execPath, '-e', script], {
+    await launch(engine, outbox, printThenWait(lines, release), {
       harness: 'codex',
       model: 'gpt-6.2-sol',
       usageAccount: 'codex-sol',
     })
 
-    await pause(TIMING.pollMs * 4)
+    await outputJudged(engine, lines)
     await outbox.flush()
     expect(onStartupEvidence).not.toHaveBeenCalled()
     expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
 
+    await writeFile(release, '')
     const end = await until(ended)
     expect(end).toMatchObject({ endClass: 'ok', exitCode: 0 })
     expect(onStartupEvidence).not.toHaveBeenCalled()
@@ -702,12 +822,9 @@ describe('supervised launches', () => {
         LONG_EVENT,
         'warning: MCP server vercel is not logged in',
       ]
-      const script = [
-        `for (const line of ${JSON.stringify(lines)}) process.stdout.write(line + '\\n');`,
-        `setTimeout(() => process.exit(0), 180);`,
-      ].join(' ')
+      const release = join(cwd, 'release')
 
-      await launch(engine, outbox, [process.execPath, '-e', script], {
+      await launch(engine, outbox, printThenWait(lines, release), {
         harness: 'codex',
         model: 'gpt-6.2-sol',
         usageAccount: 'codex-sol',
@@ -718,11 +835,12 @@ describe('supervised launches', () => {
           engine as unknown as { sawHarnessEvent: Set<string> }
         ).sawHarnessEvent.clear()
 
-      await pause(TIMING.pollMs * 4)
+      await outputJudged(engine, lines)
       await outbox.flush()
       expect(onStartupEvidence).not.toHaveBeenCalled()
       expect(engine.state.entries['exec:exe_1']?.phase).toBe('running')
 
+      await writeFile(release, '')
       const end = await until(ended)
       expect(end).toMatchObject({ endClass: 'ok', exitCode: 0 })
       expect(onStartupEvidence).not.toHaveBeenCalled()
@@ -1074,8 +1192,9 @@ describe('reboot recovery', () => {
       await engine.start()
       await engine.sweepNow()
       expect(ended()).toBeUndefined()
+      const reaped = new Promise((resolve) => live.once('exit', resolve))
       process.kill(live.pid!, 'SIGKILL')
-      await pause(50)
+      await reaped
       await engine.sweepNow()
       await outbox.flush()
       expect(await until(ended)).toMatchObject({
@@ -2128,11 +2247,15 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
   })
 
   it('sends a cancelled leader one SIGTERM, not one from the group and one from the member scan', async () => {
-    const { engine, outbox } = await createEngine()
+    // A long grace, so SIGKILL cannot overtake the trap on a busy machine.
+    const { engine, outbox } = await createEngine({
+      timing: { ...TIMING, killGraceMs: 10_000 },
+    })
     const countFile = join(cwd, 'term-count.txt')
-    const script = `trap 'echo t >> ${countFile}; sleep 0.3; exit 0' TERM; while :; do sleep 0.05; done`
+    const trapped = join(cwd, 'trapped')
+    const script = `trap 'echo t >> ${countFile}; sleep 0.3; exit 0' TERM; touch ${trapped}; while :; do sleep 0.05; done`
     await launch(engine, outbox, sh(script))
-    await pause(200)
+    await until(() => existsSync(trapped))
     await engine.cancel('exe_1', 'test')
     await until(() => ended())
     const terms = existsSync(countFile)

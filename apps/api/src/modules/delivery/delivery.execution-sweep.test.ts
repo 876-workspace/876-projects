@@ -163,7 +163,11 @@ describe('execution sweep', () => {
       'foreign',
     ])
     expect(findMachines).toHaveBeenCalledWith({
-      where: { tenantId: 'tenant', lastHeartbeatAt: { gt: 9_100n } },
+      where: {
+        tenantId: 'tenant',
+        retiredAt: null,
+        lastHeartbeatAt: { gt: 9_100n },
+      },
       select: { id: true, observedProcesses: true },
     })
 

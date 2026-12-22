@@ -42,7 +42,9 @@ describe('worker scopes', () => {
         exists
       )
     ).toBe('user')
-    expect(detectScopeSupport({}, 'linux', 1000, exists)).toBeNull()
+    // Without XDG_RUNTIME_DIR the host's /run/user/<uid> still counts.
+    expect(detectScopeSupport({}, 'linux', 1000, exists)).toBe('user')
+    expect(detectScopeSupport({}, 'linux', 1001, exists)).toBeNull()
     expect(detectScopeSupport({}, 'darwin', 0, exists)).toBeNull()
   })
 

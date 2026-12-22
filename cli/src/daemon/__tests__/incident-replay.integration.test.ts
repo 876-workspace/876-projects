@@ -417,6 +417,9 @@ describe('incident replay', () => {
                 },
               }),
           },
+          preferences: {
+            list: async () => ok([{ key: 'delegation.access.organization', value: 'trusted' }]),
+          },
         },
         launch: {
           issueDelegationToken: async () =>
@@ -610,8 +613,10 @@ describe('incident replay', () => {
     const { client } = await start({
       timing: { startupWindowMs: 600, startupPollMs: 40 },
     })
+    // Outside the repository, so releasing the worker is not counted as work.
+    const release = join(home, 'release-agex_7')
     await launchFake(client, 'agex_7', 'never-connect-sleep.mjs', {
-      FAKE_SLEEP_MS: '1500',
+      FAKE_RELEASE_FILE: release,
     })
     await until(() =>
       api.delivered.some(
@@ -630,11 +635,21 @@ describe('incident replay', () => {
     // PROJ-128: a clean exit after the startup window counts as worked (`exited`),
     // while an unconnected worker that exits before the startup window without work
     // still reports `startup_failed`.
+    await writeFile(release, '')
     await until(() =>
       updates('exited').some((op) => op.executionId === 'agex_7')
     )
     expect(updates('startup_failed')).toHaveLength(0)
+  })
 
+  it('7b. a worker that exits inside the startup window without work failed to start', async () => {
+    api.sessionState = {
+      processStatus: 'starting',
+      endedAt: null,
+      state: 'active',
+    }
+    // The default window is long, so a slow process start cannot fall outside it.
+    const { client } = await start()
     await launchFake(client, 'agex_7b', 'never-connect-sleep.mjs', {
       FAKE_SLEEP_MS: '20',
     })
