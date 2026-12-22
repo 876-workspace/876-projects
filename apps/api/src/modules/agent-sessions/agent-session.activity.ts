@@ -11,6 +11,9 @@ const defaultDependencies = {
   },
 }
 
+/** One activity write per session per minute is enough for every silence rule. */
+const ACTIVITY_INTERVAL_MS = 60_000
+
 const ORGANIZATION_PATH_PATTERN = /(?:^|\/)organizations\/([^/]+)(?:\/|$)/
 
 function extractOrganizationId(req: Request): string | undefined {
@@ -33,38 +36,53 @@ export function createAgentSessionActivity(
   clock = Date.now
 ) {
   const touched = new Map<string, number>()
+  /** The key to write under, or null when this session was written recently. */
+  const claim = (key: string): string | null => {
+    const timestamp = clock()
+    if (
+      touched.has(key) &&
+      timestamp - touched.get(key)! < ACTIVITY_INTERVAL_MS
+    )
+      return null
+    // Bound memory even when callers send many unknown ids.
+    if (touched.size >= 10_000)
+      for (const [entry, at] of touched)
+        if (timestamp - at >= ACTIVITY_INTERVAL_MS) touched.delete(entry)
+    if (touched.size >= 10_000 && !touched.has(key)) return null
+    touched.set(key, timestamp)
+    return key
+  }
   return async (
     req: Request,
-    _res: Response | undefined,
+    res: Response | undefined,
     next: NextFunction
   ) => {
     try {
-      const id = req.header('x-876-agent-session')?.trim()
       const organizationId = extractOrganizationId(req)
-      if (id && organizationId) {
-        const key = `${organizationId}:${id}`
-        const timestamp = clock()
-        if (!touched.has(key) || timestamp - touched.get(key)! >= 15_000) {
-          // Bound memory even when callers send many unknown ids.
-          if (touched.size >= 10_000)
-            for (const [entry, at] of touched)
-              if (timestamp - at >= 15_000) touched.delete(entry)
-          if (touched.size >= 10_000 && !touched.has(key)) return next()
-          touched.set(key, timestamp)
-          let timer: ReturnType<typeof setTimeout> | undefined
-          try {
-            await Promise.race([
-              Promise.resolve().then(async () => {
-                const tenant = await dependencies.resolveTenant(organizationId)
-                if (tenant) await dependencies.touch(tenant.id, id)
-              }),
-              new Promise<void>((resolve) => {
-                timer = setTimeout(resolve, 300)
-              }),
-            ])
-          } finally {
-            clearTimeout(timer)
-          }
+      // A worker token names its own session, with or without the header.
+      const delegated = res?.locals?.projectsDelegation?.executionId
+      const ids = [
+        ...new Set(
+          [req.header('x-876-agent-session')?.trim(), delegated].filter(
+            (id): id is string => typeof id === 'string' && id.length > 0
+          )
+        ),
+      ].filter((id) => organizationId && claim(`${organizationId}:${id}`))
+      if (organizationId && ids.length) {
+        let timer: ReturnType<typeof setTimeout> | undefined
+        try {
+          await Promise.race([
+            Promise.resolve().then(async () => {
+              const tenant = await dependencies.resolveTenant(organizationId)
+              if (!tenant) return
+              for (const id of ids) await dependencies.touch(tenant.id, id)
+            }),
+            new Promise<void>((resolve) => {
+              timer = setTimeout(resolve, 300)
+            }),
+          ])
+        } finally {
+          clearTimeout(timer)
         }
       }
     } catch {

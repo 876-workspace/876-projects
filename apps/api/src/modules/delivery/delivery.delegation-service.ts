@@ -9,6 +9,7 @@ import type {
   DelegationTokenClaims,
 } from '@876/projects/contracts'
 
+import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {
@@ -23,6 +24,7 @@ import {
   evaluateLauncherProjectCeiling,
   type KnowledgeActor,
 } from '../software/project-access.js'
+import { resumeLostExecution } from './delivery.execution-sweep.js'
 import { isTerminalExecutionStatus } from './delivery.lifecycle.js'
 import {
   resolveEnabledTenant,
@@ -481,10 +483,21 @@ export async function verifyDelegationToken(
   )
   if (!row || row.revokedAt !== null) return invalid
   if (row.expiresAt <= toDbUnixSeconds(nowUnixSeconds())) return invalid
-  const execution = await repository.retrieveExecution(
+  let execution = await repository.retrieveExecution(
     tenantId,
     row.executionId
   )
+  // A worker that was only marked lost is the same worker when it calls again.
+  if (
+    execution?.terminationReason?.startsWith('lost') &&
+    (await resumeLostExecution(
+      prisma,
+      tenantId,
+      row.executionId,
+      toDbUnixSeconds(nowUnixSeconds())
+    ))
+  )
+    execution = await repository.retrieveExecution(tenantId, row.executionId)
   if (!execution || isTerminalExecutionStatus(execution.status)) return invalid
   const brief = execution.briefId
     ? await repository.retrieveBrief(tenantId, execution.briefId)

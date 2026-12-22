@@ -49,6 +49,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
+import { touchExecutionActivityIfStale } from '../runtime/runtime.repository.js'
 import { recordClientUsage } from './delivery.usage.js'
 import {
   deliveredGuidance,
@@ -130,11 +131,7 @@ export async function recordAuthenticatedExecutionActivity(
   try {
     const tenant = await resolveEnabledTenant(organizationId)
     if (tenant.error) return
-    await repository.recordExecutionServerActivity(
-      tenant.data.id,
-      executionId,
-      now()
-    )
+    await touchExecutionActivityIfStale(tenant.data.id, executionId, now())
     // Corroborating MCP activity for blind-observer detection. Best
     // effort: a missing projection row simply means no runtime plane.
     const { recordMcpActivity } = await import('../runtime/index.js')

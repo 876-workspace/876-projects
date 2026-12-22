@@ -88,7 +88,8 @@ export async function requireInternalKey(
             }
             req.headers['x-issue-actor-type'] = 'agent'
             req.headers['x-issue-actor-id'] = executionId
-            // Reads, presence traffic and failed writes advance no work clock.
+            // Every authorized call counts as session activity below. Only a
+            // successful write also corroborates the runtime projection.
             if (
               !['POST', 'PATCH', 'PUT', 'DELETE'].includes(req.method) ||
               route.startsWith('/guidance/') ||

@@ -22,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   endClosedRunExecutions: vi.fn(),
   endSessionDescendants: vi.fn(),
   findOpenByNativeRef: vi.fn(),
+  resumeLostByNativeRef: vi.fn(),
   replaceWorkers: vi.fn(),
   diagnoseInvalidWorkers: vi.fn(),
   checkpoint: vi.fn(async () => undefined),
@@ -90,6 +91,7 @@ vi.mock('./agent-session.repository.js', async (importOriginal) => ({
   endClosedRunExecutions: mocks.endClosedRunExecutions,
   endSessionDescendants: mocks.endSessionDescendants,
   findOpenByNativeRef: mocks.findOpenByNativeRef,
+  resumeLostByNativeRef: mocks.resumeLostByNativeRef,
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
 }))
@@ -2605,6 +2607,87 @@ describe('session activity', () => {
       const result = await service.start('org', { title: 'Lost' })
       expect(result.error?.code).toBe('agent-sessions/project-required')
       expect(mocks.issue).not.toHaveBeenCalled()
+    })
+  })
+
+  describe('lost sessions and parents', () => {
+    const ended = (id: string, nativeRef: string) =>
+      row(id, {
+        nativeRef,
+        status: 'cancelled',
+        sessionOutcome: 'cancelled',
+        finishedAt: timestamp,
+        terminationReason:
+          'lost: No process and no heartbeat for 15 minutes.',
+      })
+    beforeEach(() => {
+      mocks.resumeLostByNativeRef.mockImplementation(
+        async (_tx: unknown, _tenant: string, nativeRef: string) => {
+          const lost = rows.find(
+            (item) => item.nativeRef === nativeRef && item.finishedAt !== null
+          )
+          if (!lost) return false
+          Object.assign(lost, {
+            status: 'running',
+            sessionOutcome: null,
+            finishedAt: null,
+          })
+          return true
+        }
+      )
+    })
+
+    it('reopens the lost session of a native ref instead of starting another', async () => {
+      rows.push(ended('lost', 'claude-code:l'))
+      const result = await service.start('org', {
+        title: 'Claude Code session',
+        projectKey: 'PRJ',
+        unplanned: true,
+        nativeRef: 'claude-code:l',
+      })
+      expect(result.error).toBeNull()
+      expect(result.data?.session.id).toBe('lost')
+      expect(mocks.execution).not.toHaveBeenCalled()
+    })
+
+    it('reopens a lost parent named by its native ref', async () => {
+      rows.push(ended('lost-parent', 'claude-code:p'))
+      const result = await service.start('org', {
+        title: 'Child work',
+        issueKey: 'PRJ-9',
+        nativeRef: 'codex:c',
+        parent: { nativeRef: 'claude-code:p' },
+      })
+      expect(result.error).toBeNull()
+      expect(mocks.execution).toHaveBeenCalledOnce()
+      expect(mocks.execution.mock.calls[0]![0]).toMatchObject({
+        parentExecutionId: 'lost-parent',
+      })
+    })
+
+    it("puts an unknown parent on the standing Issue, never on the child's Issue", async () => {
+      tx.issue.findFirst.mockImplementation(({ where }) =>
+        where.creatorActorId === 'agent-sessions:standing'
+          ? { id: 'standing' }
+          : { id: 'issue' }
+      )
+      const result = await service.start('org', {
+        title: 'Child work',
+        issueKey: 'PRJ-9',
+        nativeRef: 'codex:c',
+        parent: { nativeRef: 'claude-code:unknown' },
+      })
+      expect(result.error).toBeNull()
+      expect(mocks.findOpenRunByIssue).toHaveBeenCalledWith(
+        tx,
+        'tenant',
+        'standing'
+      )
+      expect(mocks.findOpenRunByIssue).not.toHaveBeenCalledWith(
+        tx,
+        'tenant',
+        'issue'
+      )
     })
   })
 

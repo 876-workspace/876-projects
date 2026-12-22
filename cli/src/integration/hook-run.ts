@@ -769,9 +769,11 @@ async function handle(
         executionId: state.sessionId,
       })
   }
+  let storedSessionIsOwn = false
   if (state.sessionId && api?.inspectIdentity &&
       (event.kind === 'session-start' || event.kind === 'session-end')) {
     const owner = await api.inspectIdentity(state.sessionId).catch(() => null)
+    storedSessionIsOwn = owner?.nativeRef === ownRef
     if (owner?.nativeRef && owner.nativeRef !== ownRef) {
       // Inherited launcher credentials cannot create a separate session.
       // In particular, a closing nested conversation must not end the owner.
@@ -1167,6 +1169,40 @@ async function handle(
               delete latest.sessionId
               delete latest.tapped
               if (!event.parentNativeId) delete latest.parentNativeId
+            })
+          }
+        }
+        // A resume, restart or compaction can leave this conversation bound to
+        // an earlier session. Starting by native ref answers with the newest
+        // open one, and an unplanned start never moves its Issue.
+        if (
+          isResumed &&
+          state.sessionId &&
+          storedSessionIsOwn &&
+          api &&
+          !event.parentNativeId &&
+          !state.parentNativeId &&
+          !deps.env.PROJECTS_DELEGATION_TOKEN &&
+          !isLaunchedEnv(deps.env)
+        ) {
+          const newest = await tolerate876(
+            homeDir,
+            'ensureSession',
+            () =>
+              api.start({
+                title:
+                  harness === 'claude-code'
+                    ? 'Claude Code session'
+                    : `${harness} session`,
+                nativeRef: ownRef,
+                unplanned: true,
+              }),
+            undefined
+          )
+          if (newest) {
+            state.sessionId = newest.id
+            await commit((latest) => {
+              latest.sessionId = newest.id
             })
           }
         }
@@ -1691,10 +1727,12 @@ async function handle(
         todos.find((t) => t.status === 'in_progress') ??
         todos.find((t) => t.status === 'pending') ??
         todos[0]!
+      // A hook never names an Issue, so its session takes none from another.
       const diagnostic = await ensureSession(
         lead.title,
         undefined,
-        todos.map((t) => t.title)
+        todos.map((t) => t.title),
+        true
       )
       if (state.sessionId) await api.update(state.sessionId, { tasks: todos })
       return diagnostic ? contextOutput(harness, event.kind, diagnostic) : ''

@@ -1081,6 +1081,25 @@ async function findOpenByNativeRef(
   return repository.findOpenByNativeRef(tx, tenantId, nativeRef)
 }
 
+/** The open session of a native ref, reopening one that was only lost. */
+async function openOrResumedByNativeRef(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  nativeRef: string,
+  timestamp: bigint
+) {
+  const open = await findOpenByNativeRef(tx, tenantId, nativeRef)
+  if (open) return open
+  return (await repository.resumeLostByNativeRef(
+    tx,
+    tenantId,
+    nativeRef,
+    timestamp
+  ))
+    ? findOpenByNativeRef(tx, tenantId, nativeRef)
+    : null
+}
+
 async function ensureActiveRunForSession(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -1546,7 +1565,7 @@ export async function start(
     if (input.nativeRef)
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`native-session:${tenantId}:${input.nativeRef}`}, 0))`
     const existingByRef = input.nativeRef
-      ? await findOpenByNativeRef(tx, tenantId, input.nativeRef)
+      ? await openOrResumedByNativeRef(tx, tenantId, input.nativeRef, timestamp)
       : null
 
     if (existingByRef) {
@@ -1711,10 +1730,11 @@ export async function start(
           'parent.sessionId'
         )
       } else {
-        const openParent = await findOpenByNativeRef(
+        const openParent = await openOrResumedByNativeRef(
           tx,
           tenantId,
-          input.parent.nativeRef
+          input.parent.nativeRef,
+          timestamp
         )
         if (openParent) {
           parent = await lockedSession(
@@ -1731,10 +1751,15 @@ export async function start(
           const refHarness = input.parent.nativeRef
             .slice(0, input.parent.nativeRef.indexOf(':'))
             .toLowerCase()
+          // The child's Issue or Goal is not the parent's: a parent nobody
+          // has named work for starts on the standing Issue.
           const createdParent = await createRootSessionFromContext(
             tx,
             tenantId,
-            context,
+            await startContext(tenantId, {
+              title: 'Agent session',
+              projectId: context.project.id,
+            }),
             {
               title: 'Agent session',
               identity: { harness: refHarness, source: 'observed' },
