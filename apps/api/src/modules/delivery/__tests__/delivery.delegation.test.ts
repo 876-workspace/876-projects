@@ -733,6 +733,35 @@ describe('delegation tokens', () => {
     expect(result.error?.code).toBe('projects/delegation-token-invalid')
   })
 
+  it('accepts the token of a worker that was only marked lost and reopens it', async () => {
+    const updateMany = vi.fn().mockResolvedValue({ count: 1 })
+    Object.assign(prisma, {
+      execution: { updateMany },
+      executionRuntimeBinding: { updateMany },
+    })
+    repository.retrieveDelegationTokenByHash.mockResolvedValue(tokenRow())
+    repository.retrieveExecution
+      .mockResolvedValueOnce(
+        executionRow({
+          status: 'cancelled',
+          terminationReason:
+            'lost: No process and no heartbeat for 15 minutes.',
+        })
+      )
+      .mockResolvedValue(executionRow())
+    const result = await delegationService.verifyDelegationToken(
+      'org_1',
+      'pjdt_raw'
+    )
+    expect(result.error).toBeNull()
+    expect(result.data).toMatchObject({ executionId: 'agex_child' })
+    expect(updateMany.mock.calls[0]![0].data).toMatchObject({
+      status: 'running',
+      finishedAt: null,
+      terminationReason: null,
+    })
+  })
+
   it('revokes tokens idempotently and reports missing ones', async () => {
     repository.revokeDelegationToken
       .mockResolvedValueOnce(tokenRow({ revokedAt: CREATED_AT }))

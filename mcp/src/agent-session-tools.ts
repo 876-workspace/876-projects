@@ -171,6 +171,24 @@ async function isEndableDirectChild(
   return !status || !LIVE_PROCESS_STATUSES.has(status)
 }
 
+/** True when both sessions were opened by the same harness conversation. */
+async function sharesNativeSession(
+  client: ProjectsOperatorClient,
+  organizationId: string,
+  boundId: string,
+  targetId: string
+): Promise<boolean> {
+  const [bound, target] = await Promise.all([
+    client.agentSessions.retrieve(organizationId, boundId),
+    client.agentSessions.retrieve(organizationId, targetId),
+  ])
+  if (bound.error || target.error) return false
+  return (
+    Boolean(bound.data.nativeRef) &&
+    bound.data.nativeRef === target.data.nativeRef
+  )
+}
+
 export const getCurrentSession = () => currentSession
 export function setCurrentSession(id?: string) {
   const previous = currentSession
@@ -1297,17 +1315,31 @@ export function registerAgentSessionTools(
           Boolean(a.session && boundSession && a.session !== boundSession) &&
           !isOwnedChildSession(org, boundSession!, a.session!) &&
           (await isEndableDirectChild(client, org, boundSession!, a.session!))
+        // A restart or resume can leave an earlier session of this same
+        // conversation open; the caller may end it. A delegated worker's token
+        // covers its own session only.
+        const endsOwnNativeSession =
+          name === 'session.end' &&
+          !config.principal &&
+          Boolean(a.session && boundSession && a.session !== boundSession) &&
+          !endsDirectChild &&
+          !isOwnedChildSession(org, boundSession!, a.session!) &&
+          (await sharesNativeSession(client, org, boundSession!, a.session!))
         if (config.principal || process.env.PROJECTS_CALLER_EXECUTION_ID) {
           const denial = requireWriteCapability(
             config,
             'execution.self.write',
-            { executionId: endsDirectChild ? boundSession! : id }
+            {
+              executionId:
+                endsDirectChild || endsOwnNativeSession ? boundSession! : id,
+            }
           )
           if (denial) return denial
         }
         if (a.session && boundSession && a.session !== boundSession) {
           const mayTargetOwnedChild =
             endsDirectChild ||
+            endsOwnNativeSession ||
             ((!config.principal || config.principal.role === 'orchestrator') &&
               isOwnedChildSession(org, boundSession, a.session))
           if (!mayTargetOwnedChild)

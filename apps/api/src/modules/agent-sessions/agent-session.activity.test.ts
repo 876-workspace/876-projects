@@ -8,7 +8,7 @@ const req = (id?: string) =>
   }) as unknown as Request
 afterEach(() => vi.useRealTimers())
 describe('agent session activity', () => {
-  it('awaits touches and throttles for 15 seconds', async () => {
+  it('awaits touches and throttles for one minute', async () => {
     vi.useFakeTimers()
     const dependencies = {
       resolveTenant: vi.fn().mockResolvedValue({ id: 'tenant' }),
@@ -27,7 +27,7 @@ describe('agent session activity', () => {
     expect(next).toHaveBeenCalledOnce()
     await middleware(req('session'), undefined, next)
     expect(dependencies.touch).toHaveBeenCalledOnce()
-    await vi.advanceTimersByTimeAsync(15_000)
+    await vi.advanceTimersByTimeAsync(60_000)
     const again = middleware(req('session'), undefined, next)
     await vi.advanceTimersByTimeAsync(100)
     await again
@@ -68,7 +68,7 @@ describe('agent session activity', () => {
       await middleware(req(`unknown-${i}`), undefined, next)
     expect(next).toHaveBeenCalledTimes(10_001)
     expect(dependencies.resolveTenant).toHaveBeenCalledTimes(10_000)
-    await vi.advanceTimersByTimeAsync(15_000)
+    await vi.advanceTimersByTimeAsync(60_000)
     await middleware(req('new'), undefined, next)
     expect(dependencies.resolveTenant).toHaveBeenCalledTimes(10_001)
   })

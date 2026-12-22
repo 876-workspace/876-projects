@@ -20,7 +20,8 @@ const {
   txMock,
 } = vi.hoisted(() => {
   const tx = {
-    transactionClient: {},
+    // The Issue belongs to no Plan phase, so closing it completes no Run step.
+    transactionClient: { planPhaseIssue: { findMany: async () => [] } },
     retrieveIssueForUpdate: vi.fn(),
     updateIssue: vi.fn(),
     createEvent: vi.fn(),

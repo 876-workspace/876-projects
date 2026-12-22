@@ -14,7 +14,9 @@ import {
   endClosedRunExecutions,
   endSessionDescendants,
   endOrphanExecutions,
+  resumeLostExecution,
 } from '../delivery/delivery.execution-sweep.js'
+import { touchExecutionActivityIfStale } from '../runtime/runtime.activity.service.js'
 
 // Include launcher-created workers and roots whose session metadata is absent.
 // Session-enabled Runs are the boundary; a partial row set can invent roots.
@@ -206,6 +208,26 @@ export const findOpenByNativeRef = (
     orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
     include: sessionInclude,
   })
+
+/**
+ * Reopens the newest execution of a native ref when it ended only as lost. An
+ * older one stays ended, so a ref never regains a session it has moved past.
+ */
+export async function resumeLostByNativeRef(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  nativeRef: string,
+  timestamp: bigint
+): Promise<boolean> {
+  const newest = await tx.execution.findFirst({
+    where: { tenantId, nativeRef },
+    orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
+    select: { id: true },
+  })
+  return newest
+    ? resumeLostExecution(tx, tenantId, newest.id, timestamp)
+    : false
+}
 
 /** Most open sessions one machine's orphan check reads. */
 const MACHINE_OPEN_SESSION_LIMIT = 500
@@ -939,34 +961,41 @@ export async function reconcileOrphans(
   ]
 }
 export { endClosedRunExecutions, endSessionDescendants }
+/**
+ * Records that a session called 876: reopens it when it was only lost, keeps
+ * its activity clock current and keeps its process record alive.
+ */
 export async function touch(tenantId: string, id: string) {
   const timestamp = BigInt(Math.floor(Date.now() / 1000))
-  await prisma.execution.updateMany({
+  await resumeLostExecution(prisma, tenantId, id, timestamp)
+  await touchExecutionActivityIfStale(tenantId, id, timestamp)
+  const binding = {
+    tenantId,
+    executionId: id,
+    authority: { not: 'projects' },
+  } satisfies Prisma.ExecutionRuntimeBindingWhereInput
+  await prisma.executionRuntimeBinding.updateMany({
     where: {
-      tenantId,
-      id,
-      run: sessionRun,
-      finishedAt: null,
-      status: 'running',
-      OR: [
-        { lastServerActivityAt: null },
-        { lastServerActivityAt: { lte: timestamp - 15n } },
-      ],
+      ...binding,
+      runtimeStatus: { in: ['starting', 'connected', 'running'] },
+      OR: [{ heartbeatAt: null }, { heartbeatAt: { lte: timestamp - 60n } }],
     },
-    data: { lastServerActivityAt: timestamp },
+    data: { heartbeatAt: timestamp, runtimeUpdatedAt: timestamp },
   })
-  if (prisma.executionRuntimeBinding?.updateMany) {
-    await prisma.executionRuntimeBinding.updateMany({
-      where: {
-        tenantId,
-        executionId: id,
-        authority: { not: 'projects' },
-        runtimeStatus: { in: ['starting', 'connected', 'running'] },
-        OR: [{ heartbeatAt: null }, { heartbeatAt: { lte: timestamp - 15n } }],
-      },
-      data: { heartbeatAt: timestamp, runtimeUpdatedAt: timestamp },
-    })
-  }
+  // A process record marked lost is wrong once its open session calls again.
+  await prisma.executionRuntimeBinding.updateMany({
+    where: {
+      ...binding,
+      runtimeStatus: 'lost',
+      execution: { is: { finishedAt: null, sessionOutcome: null } },
+    },
+    data: {
+      runtimeStatus: 'running',
+      heartbeatAt: timestamp,
+      runtimeUpdatedAt: timestamp,
+      terminationReason: null,
+    },
+  })
 }
 
 export async function findOpenRunByIssue(

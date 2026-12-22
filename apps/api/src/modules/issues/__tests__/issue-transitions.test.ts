@@ -77,6 +77,12 @@ const {
   }
 })
 
+const stepCascade = vi.hoisted(() => ({
+  cascadePhaseIssueCompleted: vi.fn(async () => 0),
+  cascadeGoalStatusSafely: vi.fn(async () => undefined),
+}))
+
+vi.mock('../../delivery/delivery.status-cascade.js', () => stepCascade)
 vi.mock('../../tenants/index.js', () => tenants)
 vi.mock('../../projects/index.js', () => projects)
 vi.mock('../../labels/index.js', () => labels)
@@ -335,6 +341,39 @@ describe('issue state-change transitions', () => {
       })
     )
   })
+
+  it('completes phase steps inside the transaction that closes the Issue', async () => {
+    stepCascade.cascadePhaseIssueCompleted.mockClear()
+
+    await service.update(
+      'org_1',
+      'iss_1',
+      { status: 'done' },
+      { skipDependencyOrder: true }
+    )
+
+    expect(stepCascade.cascadePhaseIssueCompleted).toHaveBeenCalledWith(
+      tenant.id,
+      'iss_1',
+      activeTx.transactionClient
+    )
+  })
+
+  it.each(['in-progress', 'canceled'])(
+    'leaves phase steps alone when the Issue moves to %s',
+    async (status) => {
+      stepCascade.cascadePhaseIssueCompleted.mockClear()
+
+      await service.update(
+        'org_1',
+        'iss_1',
+        { status },
+        { skipDependencyOrder: true }
+      )
+
+      expect(stepCascade.cascadePhaseIssueCompleted).not.toHaveBeenCalled()
+    }
+  )
 
   it('aborts the mutation when the transition is not allowed', async () => {
     workflows.checkTransition.mockResolvedValue({

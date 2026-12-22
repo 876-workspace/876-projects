@@ -49,12 +49,10 @@ describe('agent session activity repository', () => {
       where: {
         tenantId: 'tenant',
         id: 'unknown-or-foreign',
-        run: { executions: { some: { sessionTitle: { not: null } } } },
-        finishedAt: null,
-        status: 'running',
+        status: { in: ['queued', 'running'] },
         OR: [
           { lastServerActivityAt: null },
-          { lastServerActivityAt: { lte: expect.any(BigInt) } },
+          { lastServerActivityAt: { lt: expect.any(BigInt) } },
         ],
       },
       data: { lastServerActivityAt: expect.any(BigInt) },

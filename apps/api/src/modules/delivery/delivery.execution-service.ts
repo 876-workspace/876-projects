@@ -49,6 +49,7 @@ import {
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
 import * as repository from './delivery.repository.js'
+import { touchExecutionActivityIfStale } from '../runtime/runtime.activity.service.js'
 import { recordClientUsage } from './delivery.usage.js'
 import {
   deliveredGuidance,
@@ -110,6 +111,7 @@ import {
 } from '../ai-catalog/index.js'
 import {
   cascadeBriefExecutionBoundSafely,
+  cascadeBriefTerminalSafely,
   cascadeExecutionReportFinalSafely,
   findOpenDecisionBlockersForBrief,
   isBriefHeld,
@@ -130,11 +132,7 @@ export async function recordAuthenticatedExecutionActivity(
   try {
     const tenant = await resolveEnabledTenant(organizationId)
     if (tenant.error) return
-    await repository.recordExecutionServerActivity(
-      tenant.data.id,
-      executionId,
-      now()
-    )
+    await touchExecutionActivityIfStale(tenant.data.id, executionId, now())
     // Corroborating MCP activity for blind-observer detection. Best
     // effort: a missing projection row simply means no runtime plane.
     const { recordMcpActivity } = await import('../runtime/index.js')
@@ -1389,6 +1387,9 @@ export async function acceptExecution(
       return { data: serializeExecution(row), error: null }
     }
   )
+  // Acceptance completes the Brief, so its step follows once that is committed.
+  if (result?.data && existing.briefId)
+    await cascadeBriefTerminalSafely(tenantId, existing.briefId)
   return (
     result ?? {
       data: null,
