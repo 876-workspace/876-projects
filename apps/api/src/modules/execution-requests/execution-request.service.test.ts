@@ -111,6 +111,37 @@ describe('execution-request.service (PROJ-246)', () => {
     expect(board.machines).toEqual([])
   })
 
+  it('leaves a retired machine off the board', async () => {
+    const rows = [
+      { id: 'mch_old', label: 'old-box', retiredAt: BigInt(now - 60) },
+      { id: 'mch_new', label: 'new-box', retiredAt: null },
+    ].map((row) => ({
+      ...row,
+      osFingerprint: row.id,
+      sampledAt: BigInt(now - 10),
+      lastHeartbeatAt: BigInt(now - 10),
+      updatedAt: BigInt(now - 10),
+      createdAt: 1n,
+      ownerUserId: null,
+      visibility: 'organization',
+      observedProcesses: [],
+      snapshot: null,
+      facts: null,
+      draining: false,
+      enrollments: [{ revokedAt: null }],
+    }))
+    mocks.prisma.machine.findMany.mockImplementation(async ({ where }) =>
+      rows.filter(
+        (row) => where.retiredAt !== null || row.retiredAt === null
+      )
+    )
+
+    const board = await executionBoard(tenantId, undefined, now)
+
+    expect(board.machines.map((machine) => machine.label)).toEqual(['new-box'])
+    expect(JSON.stringify(board)).not.toMatch(/mch_old|old-box/)
+  })
+
   it('derives claim holder state and age even without a machine or an owner name', async () => {
     const claim = {
       executionId: 'agex_holder',

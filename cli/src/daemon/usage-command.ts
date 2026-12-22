@@ -24,7 +24,13 @@ import type { HarnessId } from '../harness.js'
 import { collectUsageSnapshot, formatUsageSnapshot } from './usage-snapshot.js'
 import { diagnoseUsageReader } from './usage-debug.js'
 
-export const USAGE_HELP = 'Usage: eight76 usage [snapshot [--local|--refresh] [--json]] | check --harness <h> --account <a> --verbose | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
+export const USAGE_HELP = [
+  'Usage: eight76 usage [snapshot [--local|--refresh] [--json]]',
+  '       eight76 usage snapshot [--local|--refresh] [--json]',
+  '       eight76 usage collect [--account <name>] [--json]',
+  '       eight76 usage check --harness <h> --account <a> --verbose',
+  '       eight76 usage check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]',
+].join('\n')
 
 /** Shows this machine's failed reads beside the accounts of the merged view. */
 function withLocalErrors(

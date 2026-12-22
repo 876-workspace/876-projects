@@ -1,6 +1,11 @@
 import { machinesSummary, quotaCheckIn } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import {
+  buildFleetContext,
+  formatFleetContext,
+} from '../../../../../../cli/src/fleet-context.js'
+
 // The fake applies the `retiredAt: null` filters a database would, so a query
 // that forgets one returns the retired machine and fails these tests.
 const { database, tables } = vi.hoisted(() => {
@@ -179,6 +184,15 @@ describe('a retired machine', () => {
     ).not.toMatch(/mch_old|old-box/)
     const accounts = await listAccounts('org')
     expect(JSON.stringify(accounts.data)).not.toContain('mch_old')
+  })
+
+  it('is absent from the fleet context', async () => {
+    const fleet = await fleetStatus('org', undefined, 1100)
+    const context = buildFleetContext(fleet.data, 1100)
+    expect(context.accounts.map((row) => row.machines)).toEqual([['mch_new']])
+    expect(
+      [JSON.stringify(context), formatFleetContext(context)].join('\n')
+    ).not.toMatch(/mch_old|old-box/)
   })
 
   it('takes no new work', async () => {

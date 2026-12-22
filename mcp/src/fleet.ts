@@ -3,6 +3,7 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import {
   agentLine,
   findFleetAccount,
+  mergeFleetAccounts,
   sameAccountRef,
   formatLimitQuantity,
   formatResetDuration,
@@ -247,7 +248,7 @@ export function formatFleet(
   })
   if (!lines.length) lines.push('No machines enrolled.')
   lines.push(`Never stopped: ${fleet.protectedRules.join(', ')}.`)
-  const accounts = fleet.accounts ?? []
+  const accounts = mergeFleetAccounts(fleet.accounts ?? [], nowSeconds)
   if (accounts.length === 0) {
     lines.push('Accounts: none.')
   } else {

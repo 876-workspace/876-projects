@@ -30,7 +30,7 @@ import {
 } from './limit-explanation.js'
 import { machineConfig, machineId } from './machine.js'
 
-const USAGE = [
+export const FLEET_USAGE = [
   'Usage: eight76 fleet status [--local] [--json]',
   '       eight76 fleet board [--local] [--json]',
   '       eight76 fleet retire <machine>',
@@ -417,7 +417,7 @@ export async function commandFleet(
 
   if (action === 'status') {
     if (rest.some((flag) => flag !== '--local' && flag !== '--json')) {
-      out.log(USAGE)
+      out.log(FLEET_USAGE)
       return 1
     }
     if (!rest.includes('--local')) {
@@ -462,7 +462,7 @@ export async function commandFleet(
   if (action === 'retire') {
     const [machine, ...flags] = rest
     if (!machine || machine.startsWith('-') || flags.length) {
-      out.log(USAGE)
+      out.log(FLEET_USAGE)
       return 1
     }
     const api = await resolveApi(homeDir)
@@ -490,7 +490,7 @@ export async function commandFleet(
       machine.startsWith('-') ||
       flags.some((flag) => flag !== '--off')
     ) {
-      out.log(USAGE)
+      out.log(FLEET_USAGE)
       return 1
     }
     const api = await resolveApi(homeDir)
@@ -519,7 +519,7 @@ export async function commandFleet(
       !match ||
       flags.some((flag) => flag !== '--yes')
     ) {
-      out.log(USAGE)
+      out.log(FLEET_USAGE)
       return 1
     }
     const pid = Number(match[1])
@@ -602,7 +602,7 @@ export async function commandFleet(
         !known.has(flag) ||
         ((flag === '--run' || flag === '--on') && !rest[++index])
       ) {
-        out.log(USAGE)
+        out.log(FLEET_USAGE)
         return 1
       }
     }
@@ -649,6 +649,6 @@ export async function commandFleet(
     }
   }
 
-  out.log(USAGE)
+  out.log(FLEET_USAGE)
   return 1
 }
