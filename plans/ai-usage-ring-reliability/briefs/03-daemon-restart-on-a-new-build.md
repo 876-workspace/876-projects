@@ -17,8 +17,9 @@ A machine's daemon runs the build that is installed, without a person restarting
 
 `runDaemonCommand` in `commands.ts` has `run`, `start` and `stop` cases. Move the bodies of `start` and `stop` into functions in the same file and add `restart`:
 
-1. Stop. If stop returns non-zero, print its message and return that code.
-2. Start. Return its code.
+1. Check that the installed build runs: start the launcher with a command that needs no daemon, such as `--version`, with a 10 s limit. If it fails, log the reason, leave the running daemon alone and return 1.
+2. Stop. If stop returns non-zero, print its message and return that code.
+3. Start. If it fails, wait 2 s and try once more. Log a second failure to the daemon log and return its code.
 
 On Linux with the systemd user unit installed, `start` already prefers `systemctl --user start`. Check `service.ts`: the unit uses `KillMode=process`, so workers in their own scopes survive. Do not change that. If the unit has an automatic restart policy, make sure stop followed by start cannot leave two daemons; the lock file already refuses a second one, so cover it with a test.
 
@@ -83,7 +84,7 @@ Changes to how tools are built or how often `main` is checked.
 ## Verification
 
 - `self-restart.test.ts`: each row of the table in step 2, that the attempt is recorded before the spawn, and that a second call for the same commit does not spawn.
-- `commands.test.ts`: restart runs stop then start; a failed stop does not start.
+- `commands.test.ts`: restart runs stop then start; a build that does not run stops nothing; a failed stop does not start; a failed start is tried once more.
 - `local-tools-refresh.test.ts`: `restartAttemptedSha` survives a refresh and a failed refresh.
 - `tools-status.test.ts`: the new recommendation and the new line.
 
