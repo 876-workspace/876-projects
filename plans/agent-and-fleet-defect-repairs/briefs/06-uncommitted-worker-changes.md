@@ -1,6 +1,6 @@
 # Recover the uncommitted CLI test fixes and repair the remaining failing tests
 
-Phase 6 · Issue PROJ-1121 · Also delivers PROJ-1135, 1151 and the rest of PROJ-1167
+Phase 6 · Issue PROJ-1121 · Also delivers the rest of PROJ-1135 and PROJ-1167
 
 ## Objective
 
@@ -19,7 +19,7 @@ Every uncommitted change in one checkout on powerhouse is landed, already on `ma
 3. For the CLI tests, run each on the integration branch first. Keep a change only when the test still fails without it. A test change that removes coverage or loosens an assertion needs a stated reason; otherwise fix the code.
 4. Copy needed changes by hand into your worktree. Never overwrite newer code with an older file.
 5. List each file with its category and reason in the report.
-6. After the recovered changes are in, run the full cli, mcp, api and sdk suites, one package at a time, and repair every test that still fails. Decide for each whether the code or the test is wrong, from the Issue, Decision or pull request that last changed the behaviour, and say which in the report. Phase 8 repairs the MCP suite first. The API delivery module had 4 failing tests before this delivery; the list is in a comment on PROJ-1135. Never skip, delete or loosen a test only to make it pass.
+6. After the recovered changes are in, run the full cli, mcp, api and sdk suites, one package at a time, and repair every test that still fails. Decide for each whether the code or the test is wrong, from the Issue, Decision or pull request that last changed the behaviour, and say which in the report. Phase 8 repaired the MCP suite, and phase 10 repairs the SDK suite and the API suite outside delivery and sessions. The API delivery module had 4 failing tests before this delivery; the list is in a comment on PROJ-1135. Never skip, delete or loosen a test only to make it pass.
 
 ## Verification
 
