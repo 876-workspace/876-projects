@@ -442,7 +442,10 @@ describe('agent sessions', () => {
       const root = await callOperation(s.registry, 'session.start', {
         title: 'Build it',
         project: 'PRJ',
-        tasks: [{ title: 'One', status: 'done' }, { title: 'Two' }],
+        tasks: [
+          { title: 'One', status: 'done' },
+          { title: 'Two' },
+        ],
       })
       expect(root.isError).toBeFalsy()
       expect(s.start).toHaveBeenCalledWith(
@@ -1211,11 +1214,7 @@ describe('bundled role defaults', () => {
             stage: 'implementing',
             state: 'active',
             title: 'Orchestrate the plan',
-            identity: identity(
-              'claude-code',
-              'claude-opus-5-5',
-              'orchestrator'
-            ),
+            identity: identity('claude-code', 'claude-opus-5-5', 'orchestrator'),
             runtime: { machineId: 'mach_hz' },
             children: [
               {
@@ -1280,10 +1279,7 @@ describe('bundled role defaults', () => {
     ]
     const live = vi
       .spyOn(s.operator.agentSessions, 'live')
-      .mockResolvedValue({
-        data: { object: 'list', data: rows },
-        error: null,
-      } as never)
+      .mockResolvedValue({ data: { object: 'list', data: rows }, error: null } as never)
     try {
       const res = await callOperation(s.registry, 'session.live', {
         team: true,
@@ -1489,52 +1485,35 @@ describe('bundled role defaults', () => {
   it.each([
     { args: { issue: 'PROJ-215' }, placement: { issueKey: 'PROJ-215' } },
     { args: { project: 'STO' }, placement: { projectKey: 'STO' } },
-  ])(
-    'passes explicit placement through for an existing hook session',
-    async ({ args, placement }) => {
-      vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-hooked')
-      vi.stubEnv('PROJECTS_PROJECT_ID', 'prj_inventory')
-      await writeState(process.env.HOME!, 'claude-hooked', {
-        organizationId: config.organizationId,
-        harness: 'claude-code',
-        sessionId: 'root',
+  ])('passes explicit placement through for an existing hook session', async ({ args, placement }) => {
+    vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-hooked')
+    vi.stubEnv('PROJECTS_PROJECT_ID', 'prj_inventory')
+    await writeState(process.env.HOME!, 'claude-hooked', {
+      organizationId: config.organizationId,
+      harness: 'claude-code',
+      sessionId: 'root',
+    })
+    const s = await setup()
+    s.retrieve.mockResolvedValueOnce({ data: {
+      id: 'root', runId: 'inventory-run', state: 'idle', nativeRef: 'claude-code:claude-hooked',
+    }, error: null } as never)
+    try {
+      const tasks = [{ title: 'Verify the fleet view', status: 'in_progress' }]
+      const result = await callOperation(s.registry, 'session.start', {
+        title: 'Fleet board', role: 'orchestrator', tasks, ...args,
       })
-      const s = await setup()
-      s.retrieve.mockResolvedValueOnce({
-        data: {
-          id: 'root',
-          runId: 'inventory-run',
-          state: 'idle',
-          nativeRef: 'claude-code:claude-hooked',
-        },
-        error: null,
-      } as never)
-      try {
-        const tasks = [
-          { title: 'Verify the fleet view', status: 'in_progress' },
-        ]
-        const result = await callOperation(s.registry, 'session.start', {
-          title: 'Fleet board',
-          role: 'orchestrator',
-          tasks,
-          ...args,
-        })
-        expect(result.isError).toBeFalsy()
-        const input = s.start.mock.calls[0]?.[1]
-        expect(input).toMatchObject({
-          ...placement,
-          title: 'Fleet board',
-          tasks,
-          nativeRef: 'claude-code:claude-hooked',
-          identity: { role: 'orchestrator' },
-        })
-        expect(input).not.toHaveProperty('projectId')
-        expect(input).not.toHaveProperty('parent')
-      } finally {
-        await s.close()
-      }
+      expect(result.isError).toBeFalsy()
+      const input = s.start.mock.calls[0]?.[1]
+      expect(input).toMatchObject({
+        ...placement, title: 'Fleet board', tasks, nativeRef: 'claude-code:claude-hooked',
+        identity: { role: 'orchestrator' },
+      })
+      expect(input).not.toHaveProperty('projectId')
+      expect(input).not.toHaveProperty('parent')
+    } finally {
+      await s.close()
     }
-  )
+  })
 
   it('moves an adopted hook session on the standing no-Issue bucket to a named Issue without rejecting as bound (PROJ-243)', async () => {
     vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-bucket')
@@ -1601,30 +1580,18 @@ describe('bundled role defaults', () => {
 
   it('ends a session with a compact result when the API returns a large history', async () => {
     const s = await setup()
-    s.end.mockResolvedValueOnce({
-      data: {
-        id: 'root',
-        title: 'Fleet board',
-        runId: 'run',
-        stage: 'verifying',
-        state: 'ended',
-        outcome: 'completed',
-        endedAt: '2026-11-30T00:00:00Z',
-        children: [{ id: 'child', summary: 'x'.repeat(84_000) }],
-      },
-      error: null,
-    } as never)
+    s.end.mockResolvedValueOnce({ data: {
+      id: 'root', title: 'Fleet board', runId: 'run', stage: 'verifying',
+      state: 'ended', outcome: 'completed', endedAt: '2026-11-30T00:00:00Z',
+      children: [{ id: 'child', summary: 'x'.repeat(84_000) }],
+    }, error: null } as never)
     try {
       setCurrentSession('root')
       const result = await callOperation(s.registry, 'session.end', {
-        outcome: 'completed',
-        summary: 'Done',
+        outcome: 'completed', summary: 'Done',
       })
       expect(result.structuredContent).toMatchObject({
-        sessionId: 'root',
-        runId: 'run',
-        state: 'ended',
-        outcome: 'completed',
+        sessionId: 'root', runId: 'run', state: 'ended', outcome: 'completed',
       })
       expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThan(3_000)
     } finally {
@@ -1724,13 +1691,9 @@ describe('bundled role defaults', () => {
     try {
       // A failed presence probe must not make the local activity look fresh.
       retrieve.mockResolvedValueOnce({
-        data: null,
-        error: { code: 'network/offline', message: 'fixture outage' },
+        data: null, error: { code: 'network/offline', message: 'fixture outage' },
       } as never)
-      expect(
-        (await client.callTool({ name: 'projects_describe', arguments: {} }))
-          .isError
-      ).not.toBe(true)
+      expect((await client.callTool({ name: 'projects_describe', arguments: {} })).isError).not.toBe(true)
       expect(lastSessionActivity('ses_gateway_1')).toBeUndefined()
       retrieve.mockClear()
       // First local-only call adopts ses_gateway_1 from SessionState and pings activity once.

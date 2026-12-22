@@ -215,9 +215,7 @@ describe('delivery.machine enrollment and fleet routes', () => {
     expect(result.status).toBe(200)
     expect(result.body.data).toEqual({ retired: true })
     expect(repository.retireMachine).toHaveBeenCalledWith(
-      'tenant',
-      'worker-1',
-      expect.any(BigInt)
+      'tenant', 'worker-1', expect.any(BigInt)
     )
   })
   it('revokes one machine credential and denies subsequent ingestion', async () => {

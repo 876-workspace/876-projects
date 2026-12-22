@@ -330,7 +330,10 @@ const ANCESTOR_HOPS = 8
 /** Adds every missing ancestor of the given rows, a level at a time. */
 export async function withAncestors<
   Row extends { id: string; parentExecutionId: string | null },
->(rows: Row[], load: (ids: string[]) => Promise<Row[]>): Promise<Row[]> {
+>(
+  rows: Row[],
+  load: (ids: string[]) => Promise<Row[]>
+): Promise<Row[]> {
   const all = [...rows]
   const known = new Set(all.map((row) => row.id))
   for (let hop = 0; hop < ANCESTOR_HOPS; hop++) {
@@ -470,7 +473,8 @@ const RECONCILE_CHECKPOINT_LIMIT = 50
 
 export function buildServerRecoveryReport(
   cause: { executionId: string } & (
-    { kind: 'lost' } | { kind: 'terminal'; causeText: string }
+    | { kind: 'lost' }
+    | { kind: 'terminal'; causeText: string }
   )
 ): {
   title: string

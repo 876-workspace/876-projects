@@ -76,9 +76,8 @@ function createStore() {
     $executeRaw: vi.fn(async () => 1),
     $executeRawUnsafe: vi.fn(async (_sql: string) => 0),
     issueClaim: {
-      findFirst: vi.fn(
-        async ({ where }: any) =>
-          claims.find((claim) => matches(claim, where)) ?? null
+      findFirst: vi.fn(async ({ where }: any) =>
+        claims.find((claim) => matches(claim, where)) ?? null
       ),
       findMany: vi.fn(async ({ where }: any) =>
         claims.filter((claim) => matches(claim, where)).map(withExecution)
@@ -93,10 +92,7 @@ function createStore() {
         return row
       }),
       update: vi.fn(async ({ where, data }: any) => {
-        Object.assign(
-          claims.find((claim) => claim.id === where.id)!,
-          data
-        )
+        Object.assign(claims.find((claim) => claim.id === where.id)!, data)
       }),
       updateMany: vi.fn(async ({ where, data }: any) => {
         const hit = claims.filter((claim) => matches(claim, where))
@@ -309,10 +305,7 @@ describe('claimIssue', () => {
       base({ runId: 'run_b', executionId: 'ex_b', join: true })
     )
     expect(store.claims).toHaveLength(2)
-    expect(store.claims[1]).toMatchObject({
-      joined: true,
-      previousStatus: null,
-    })
+    expect(store.claims[1]).toMatchObject({ joined: true, previousStatus: null })
     expect(issues.moveForClaim).toHaveBeenCalledTimes(1)
   })
 
@@ -346,7 +339,10 @@ describe('claimIssue', () => {
       const store = createStore()
       store.addExecution('ex_a')
       store.addExecution('ex_b')
-      await claimIssue(store.tx, scoped({ scopePaths: ['apps/api/src/**'] }))
+      await claimIssue(
+        store.tx,
+        scoped({ scopePaths: ['apps/api/src/**'] })
+      )
       const refusal = await claimIssue(
         store.tx,
         scoped({
@@ -441,7 +437,8 @@ describe('claimIssue', () => {
     ])
     expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1)
     const rejected = results.find((r) => r.status === 'rejected') as
-      PromiseRejectedResult | undefined
+      | PromiseRejectedResult
+      | undefined
     expect(rejected?.reason).toMatchObject({ code: 'ISSUE_CLAIMED' })
     expect(store.claims).toHaveLength(1)
   })
@@ -577,9 +574,10 @@ describe('release', () => {
     await claimIssue(store.tx, base())
     issues.restoreAfterLapsedClaim.mockResolvedValue(true)
     await releaseLapsed(store.tx, 't_1', 1000n + CLAIM_LAPSE_SECONDS + 1n)
-    expect(
-      store.tx.$executeRawUnsafe.mock.calls.map((call: unknown[]) => call[0])
-    ).toEqual(['SAVEPOINT claim_restore', 'RELEASE SAVEPOINT claim_restore'])
+    expect(store.tx.$executeRawUnsafe.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+      'SAVEPOINT claim_restore',
+      'RELEASE SAVEPOINT claim_restore',
+    ])
   })
 
   it('keeps a claim whose session still beats, or whose process is still alive', async () => {
@@ -611,10 +609,7 @@ describe('release', () => {
     const now = 1000n + CLAIM_LAPSE_SECONDS + 1n
     const result = await releaseLapsed(store.tx, 't_1', now)
     expect(result.released).toBe(1)
-    expect(store.claims[0]).toMatchObject({
-      releasedAt: now,
-      releaseReason: 'lapsed',
-    })
+    expect(store.claims[0]).toMatchObject({ releasedAt: now, releaseReason: 'lapsed' })
   })
 
   it('releases a claim whose live binding stopped beating', async () => {
@@ -623,11 +618,7 @@ describe('release', () => {
       runtimeBinding: { runtimeStatus: 'running', heartbeatAt: 1000n },
     })
     await claimIssue(store.tx, base())
-    const result = await releaseLapsed(
-      store.tx,
-      't_1',
-      1000n + CLAIM_LAPSE_SECONDS + 1n
-    )
+    const result = await releaseLapsed(store.tx, 't_1', 1000n + CLAIM_LAPSE_SECONDS + 1n)
     expect(result.released).toBe(1)
   })
 

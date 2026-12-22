@@ -117,22 +117,22 @@ export async function requireInternalKey(
                     : 'issue.create'
               : route.startsWith('/guidance/') && route.endsWith('/proposals')
                 ? 'guidance.propose'
-                : route.startsWith('/delivery/') && req.method === 'GET'
-                  ? route.startsWith('/delivery/executions/') ||
-                    route.startsWith('/delivery/agent-sessions/')
-                    ? 'execution.self.read'
-                    : 'run.read'
+              : route.startsWith('/delivery/') && req.method === 'GET'
+                ? route.startsWith('/delivery/executions/') ||
+                  route.startsWith('/delivery/agent-sessions/')
+                  ? 'execution.self.read'
+                  : 'run.read'
+                : route.startsWith('/delivery/executions/') &&
+                    req.method === 'PATCH'
+                  ? 'execution.self.write'
                   : route.startsWith('/delivery/executions/') &&
-                      req.method === 'PATCH'
-                    ? 'execution.self.write'
-                    : route.startsWith('/delivery/executions/') &&
-                        route.endsWith('/reports')
-                      ? 'delivery.self.create'
-                      : route.includes('delegation') ||
-                          route.includes('/runtime-binding') ||
-                          route.includes('/runtime-update')
-                        ? 'execution.delegate'
-                        : `permission for ${req.method} ${route}`
+                      route.endsWith('/reports')
+                    ? 'delivery.self.create'
+                    : route.includes('delegation') ||
+                        route.includes('/runtime-binding') ||
+                        route.includes('/runtime-update')
+                      ? 'execution.delegate'
+                      : `permission for ${req.method} ${route}`
             res.locals.delegationDenial = {
               resource:
                 req.params.issueRef ??

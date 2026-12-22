@@ -30,10 +30,7 @@ vi.mock('../issues/index.js', () => ({
   }),
 }))
 
-import {
-  claimOrCreateDefect,
-  type DefectClaimRequest,
-} from './issue-claim.defect.js'
+import { claimOrCreateDefect, type DefectClaimRequest } from './issue-claim.defect.js'
 import { ClaimRefusedError } from './issue-claim.service.js'
 
 function createStore() {
@@ -67,17 +64,13 @@ function createStore() {
     $executeRaw: vi.fn(async () => 1),
     $executeRawUnsafe: vi.fn(async () => 0),
     issueClaim: {
-      findFirst: vi.fn(
-        async ({ where }: any) =>
-          claims.find((claim) => matches(claim, where)) ?? null
+      findFirst: vi.fn(async ({ where }: any) =>
+        claims.find((claim) => matches(claim, where)) ?? null
       ),
       findMany: vi.fn(async ({ where }: any) =>
         claims
           .filter((claim) => matches(claim, where))
-          .map((claim) => ({
-            ...claim,
-            execution: executions.get(claim.executionId),
-          }))
+          .map((claim) => ({ ...claim, execution: executions.get(claim.executionId) }))
       ),
       create: vi.fn(async ({ data }: any) => {
         const row = { ...data, releasedAt: null, releaseReason: null }
@@ -85,10 +78,7 @@ function createStore() {
         return row
       }),
       update: vi.fn(async ({ where, data }: any) => {
-        Object.assign(
-          claims.find((claim) => claim.id === where.id)!,
-          data
-        )
+        Object.assign(claims.find((claim) => claim.id === where.id)!, data)
       }),
     },
     issueFingerprint: {
@@ -117,21 +107,17 @@ function createStore() {
         fingerprints.push({ ...data, closedAt: null })
       }),
       update: vi.fn(async ({ where, data }: any) => {
-        Object.assign(
-          fingerprints.find((fp) => fp.id === where.id)!,
-          data
-        )
+        Object.assign(fingerprints.find((fp) => fp.id === where.id)!, data)
       }),
     },
     comment: {
-      findFirst: vi.fn(
-        async ({ where }: any) =>
-          comments.find(
-            (comment) =>
-              comment.issueId === where.issueId &&
-              comment.actorId === where.actorId &&
-              comment.body.startsWith(where.body.startsWith)
-          ) ?? null
+      findFirst: vi.fn(async ({ where }: any) =>
+        comments.find(
+          (comment) =>
+            comment.issueId === where.issueId &&
+            comment.actorId === where.actorId &&
+            comment.body.startsWith(where.body.startsWith)
+        ) ?? null
       ),
       create: vi.fn(async ({ data }: any) => {
         comments.push(data)
@@ -140,9 +126,7 @@ function createStore() {
     execution: {
       findFirst: vi.fn(async ({ where }: any) => {
         const execution = executions.get(where.id)
-        return execution
-          ? { parentExecutionId: execution.parentExecutionId }
-          : null
+        return execution ? { parentExecutionId: execution.parentExecutionId } : null
       }),
     },
     tenant: { findUnique: vi.fn(async () => ({ organizationId: 'org_1' })) },
@@ -169,24 +153,15 @@ function createStore() {
   }
 }
 
-const request = (
-  n: number,
-  patch: Partial<DefectClaimRequest> = {}
-): DefectClaimRequest => ({
+const request = (n: number, patch: Partial<DefectClaimRequest> = {}): DefectClaimRequest => ({
   organizationId: 'org_1',
   tenantId: 't_1',
   projectId: 'p_1',
   finding: 'owned_defect',
-  fingerprint: {
-    hash: 'df1:aaaaaaaaaaaa',
-    normalized: 'org/repo | apps/api | ts2345 | tsc',
-  },
+  fingerprint: { hash: 'df1:aaaaaaaaaaaa', normalized: 'org/repo | apps/api | ts2345 | tsc' },
   title: 'TS2345 in apps/api',
   evidence: `session ${n} saw it`,
-  create: {
-    state: { id: 'wfs_todo', key: 'todo' },
-    type: { id: 'wit_1', key: 'issue' },
-  },
+  create: { state: { id: 'wfs_todo', key: 'todo' }, type: { id: 'wit_1', key: 'issue' } },
   runId: `run_${n}`,
   executionId: `ex_${n}`,
   machineId: `m_${n}`,
@@ -204,10 +179,7 @@ describe('claimOrCreateDefect', () => {
     const store = createStore()
     store.addExecution('ex_1')
     const result = await claimOrCreateDefect(store.tx, request(1))
-    expect(result).toMatchObject({
-      outcome: 'created',
-      issue: { identifier: 'PROJ-1' },
-    })
+    expect(result).toMatchObject({ outcome: 'created', issue: { identifier: 'PROJ-1' } })
     expect(store.fingerprints).toHaveLength(1)
     expect(store.fingerprints[0]).toMatchObject({
       fingerprint: 'df1:aaaaaaaaaaaa',
@@ -223,10 +195,7 @@ describe('claimOrCreateDefect', () => {
     await claimOrCreateDefect(store.tx, request(1))
     store.claims[0]!.releasedAt = 1500n
     const second = await claimOrCreateDefect(store.tx, request(2))
-    expect(second).toMatchObject({
-      outcome: 'claimed',
-      issue: { identifier: 'PROJ-1' },
-    })
+    expect(second).toMatchObject({ outcome: 'claimed', issue: { identifier: 'PROJ-1' } })
     expect(world.created).toBe(1)
   })
 
@@ -236,24 +205,14 @@ describe('claimOrCreateDefect', () => {
     store.addExecution('ex_2')
     await claimOrCreateDefect(store.tx, request(1))
     const first = await claimOrCreateDefect(store.tx, request(2))
-    const again = await claimOrCreateDefect(
-      store.tx,
-      request(2, { evidence: 'same caller again' })
-    )
-    expect(first).toMatchObject({
-      outcome: 'refused',
-      issue: { identifier: 'PROJ-1' },
-    })
+    const again = await claimOrCreateDefect(store.tx, request(2, { evidence: 'same caller again' }))
+    expect(first).toMatchObject({ outcome: 'refused', issue: { identifier: 'PROJ-1' } })
     const error = (first as { error: ClaimRefusedError }).error
     expect(error.code).toBe('ISSUE_CLAIMED')
-    expect(error.options.details).toMatchObject({
-      holder: { sessionId: 'ex_1' },
-    })
+    expect(error.options.details).toMatchObject({ holder: { sessionId: 'ex_1' } })
     expect(again.outcome).toBe('refused')
     expect(store.comments).toHaveLength(1)
-    expect(store.comments[0]!.body).toBe(
-      'Also seen (df1:aaaaaaaaaaaa): session 2 saw it'
-    )
+    expect(store.comments[0]!.body).toBe('Also seen (df1:aaaaaaaaaaaa): session 2 saw it')
   })
 
   it('lets a loser join the claim', async () => {
@@ -261,10 +220,7 @@ describe('claimOrCreateDefect', () => {
     store.addExecution('ex_1')
     store.addExecution('ex_2')
     await claimOrCreateDefect(store.tx, request(1))
-    const joined = await claimOrCreateDefect(
-      store.tx,
-      request(2, { join: true })
-    )
+    const joined = await claimOrCreateDefect(store.tx, request(2, { join: true }))
     expect(joined.outcome).toBe('claimed')
     expect(store.claims).toHaveLength(2)
     expect(store.comments).toHaveLength(0)
@@ -278,14 +234,8 @@ describe('claimOrCreateDefect', () => {
     world.issues[0]!.completedAt = 1200n
     store.claims[0]!.releasedAt = 1300n
     const recurrence = await claimOrCreateDefect(store.tx, request(2))
-    expect(recurrence).toMatchObject({
-      outcome: 'created',
-      issue: { identifier: 'PROJ-2' },
-    })
-    expect(store.fingerprints.map((fp) => fp.closedAt !== null)).toEqual([
-      true,
-      false,
-    ])
+    expect(recurrence).toMatchObject({ outcome: 'created', issue: { identifier: 'PROJ-2' } })
+    expect(store.fingerprints.map((fp) => fp.closedAt !== null)).toEqual([true, false])
   })
 
   it('creates exactly one Issue and one claim for 10 parallel calls; 9 get ISSUE_CLAIMED', async () => {
@@ -293,9 +243,7 @@ describe('claimOrCreateDefect', () => {
     for (let n = 1; n <= 10; n += 1) store.addExecution(`ex_${n}`)
     const results = await Promise.all(
       Array.from({ length: 10 }, (_, index) =>
-        store.serialized(() =>
-          claimOrCreateDefect(store.tx, request(index + 1))
-        )
+        store.serialized(() => claimOrCreateDefect(store.tx, request(index + 1)))
       )
     )
     expect(world.created).toBe(1)
@@ -305,9 +253,7 @@ describe('claimOrCreateDefect', () => {
     const refused = results.filter((r) => r.outcome === 'refused')
     expect(refused).toHaveLength(9)
     for (const result of refused)
-      expect((result as { error: ClaimRefusedError }).error.code).toBe(
-        'ISSUE_CLAIMED'
-      )
+      expect((result as { error: ClaimRefusedError }).error.code).toBe('ISSUE_CLAIMED')
     expect(store.comments).toHaveLength(9)
   })
 
@@ -328,10 +274,7 @@ describe('claimOrCreateDefect', () => {
       store.tx,
       request(2, { fingerprint: { hash: 'df1:bbbbbbbbbbbb', normalized: 'x' } })
     )
-    expect(result).toMatchObject({
-      outcome: 'refused',
-      issue: { identifier: 'PROJ-1' },
-    })
+    expect(result).toMatchObject({ outcome: 'refused', issue: { identifier: 'PROJ-1' } })
     expect(world.created).toBe(1)
   })
 
@@ -344,10 +287,7 @@ describe('claimOrCreateDefect', () => {
     {
       caseName: 'host permission failure (EACCES on /dev/null)',
       finding: 'operational' as const,
-      fingerprint: {
-        hash: 'df1:111111111111',
-        normalized: 'org/repo | /dev/null | eacces | node',
-      },
+      fingerprint: { hash: 'df1:111111111111', normalized: 'org/repo | /dev/null | eacces | node' },
       title: 'EACCES opening /dev/null on host',
       evidence: 'Error: EACCES: permission denied, open /dev/null',
       expectedOutcome: 'not_recorded' as const,
@@ -357,10 +297,7 @@ describe('claimOrCreateDefect', () => {
     {
       caseName: 'provider quota exhaustion',
       finding: 'operational' as const,
-      fingerprint: {
-        hash: 'df1:222222222222',
-        normalized: 'org/repo | provider | quota | codex',
-      },
+      fingerprint: { hash: 'df1:222222222222', normalized: 'org/repo | provider | quota | codex' },
       title: 'Provider usage quota exhausted',
       evidence: 'HTTP 429 usage limit reached on provider account',
       expectedOutcome: 'not_recorded' as const,
@@ -370,10 +307,7 @@ describe('claimOrCreateDefect', () => {
     {
       caseName: 'host out of memory',
       finding: 'operational' as const,
-      fingerprint: {
-        hash: 'df1:333333333333',
-        normalized: 'org/repo | host | oom | vitest',
-      },
+      fingerprint: { hash: 'df1:333333333333', normalized: 'org/repo | host | oom | vitest' },
       title: 'Worker killed by host OOM killer',
       evidence: 'SIGKILL (exit 137) under memory pressure',
       expectedOutcome: 'not_recorded' as const,
@@ -383,10 +317,7 @@ describe('claimOrCreateDefect', () => {
     {
       caseName: 'temporary MCP outage',
       finding: 'operational' as const,
-      fingerprint: {
-        hash: 'df1:444444444444',
-        normalized: 'org/repo | mcp | econnrefused | eight76',
-      },
+      fingerprint: { hash: 'df1:444444444444', normalized: 'org/repo | mcp | econnrefused | eight76' },
       title: 'Temporary Projects MCP connection refusal',
       evidence: 'connect ECONNREFUSED 127.0.0.1:4030 during restart',
       expectedOutcome: 'not_recorded' as const,
@@ -396,10 +327,7 @@ describe('claimOrCreateDefect', () => {
     {
       caseName: 'unknown test failure',
       finding: 'unverified' as const,
-      fingerprint: {
-        hash: 'df1:555555555555',
-        normalized: 'org/repo | apps/api | unknown | vitest',
-      },
+      fingerprint: { hash: 'df1:555555555555', normalized: 'org/repo | apps/api | unknown | vitest' },
       title: 'Unexplained failure in checkout test',
       evidence: 'vitest exited 1 without clear root cause yet',
       expectedOutcome: 'not_recorded' as const,
@@ -409,13 +337,9 @@ describe('claimOrCreateDefect', () => {
     {
       caseName: 'confirmed product defect',
       finding: 'owned_defect' as const,
-      fingerprint: {
-        hash: 'df1:666666666666',
-        normalized: 'org/repo | apps/api | ts2345 | tsc',
-      },
+      fingerprint: { hash: 'df1:666666666666', normalized: 'org/repo | apps/api | ts2345 | tsc' },
       title: 'TS2345 in apps/api controller',
-      evidence:
-        'Argument of type string is not assignable to number in owned handler',
+      evidence: 'Argument of type string is not assignable to number in owned handler',
       expectedOutcome: 'created' as const,
       expectedIssues: 1,
       expectedLine: null,
@@ -423,14 +347,9 @@ describe('claimOrCreateDefect', () => {
     {
       caseName: 'project-owned deploy script that changes host permissions',
       finding: 'owned_defect' as const,
-      fingerprint: {
-        hash: 'df1:777777777777',
-        normalized: 'org/repo | scripts/deploy.sh | chmod | deploy',
-      },
-      title:
-        'scripts/deploy.sh strips execute permission on host bin directory',
-      evidence:
-        'scripts/deploy.sh runs chmod 600 on shared directory during release',
+      fingerprint: { hash: 'df1:777777777777', normalized: 'org/repo | scripts/deploy.sh | chmod | deploy' },
+      title: 'scripts/deploy.sh strips execute permission on host bin directory',
+      evidence: 'scripts/deploy.sh runs chmod 600 on shared directory during release',
       expectedOutcome: 'created' as const,
       expectedIssues: 1,
       expectedLine: null,

@@ -28,10 +28,7 @@ export type { IssueActor } from './issue-authorization.js'
 export type { IssueStatusCategory } from './issue-lifecycle.js'
 export { issueLifecycle } from './issue-lifecycle.js'
 export { mutationContext } from './issues.controller.js'
-export {
-  resolveIssueTeamIdentity,
-  type IssueTeamIdentity,
-} from './issue-team-authorization.js'
+export { resolveIssueTeamIdentity, type IssueTeamIdentity } from './issue-team-authorization.js'
 export { markDuplicate } from './issue-links.service.js'
 export { recordEarlyClaimRelease } from './issue-claim-history.js'
 export {

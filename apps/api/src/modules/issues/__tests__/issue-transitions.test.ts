@@ -433,9 +433,7 @@ describe('standing no-Issue bucket (PROJ-261)', () => {
 
   it('refuses a status change on the bucket', async () => {
     repository.retrieve.mockResolvedValue(bucket())
-    const result = await service.update('org_1', 'iss_1', {
-      status: 'in-review',
-    })
+    const result = await service.update('org_1', 'iss_1', { status: 'in-review' })
     expect(result.error?.code).toBe('projects/invalid-request')
     expect(activeTx.updateIssue).not.toHaveBeenCalled()
   })
@@ -451,9 +449,7 @@ describe('standing no-Issue bucket (PROJ-261)', () => {
       'org_1',
       'iss_1',
       'started',
-      deliveryTx as unknown as Parameters<
-        typeof service.transitionForDelivery
-      >[3]
+      deliveryTx as unknown as Parameters<typeof service.transitionForDelivery>[3]
     )
     expect(result.error).toBeNull()
     expect(result.data?.status).toBe('todo')
@@ -461,10 +457,7 @@ describe('standing no-Issue bucket (PROJ-261)', () => {
   })
 
   it('still lets an ordinary Issue take a Goal', async () => {
-    workStructure.resolveGoalById.mockResolvedValue({
-      id: 'ms_1',
-      projectId: 'prj_1',
-    })
+    workStructure.resolveGoalById.mockResolvedValue({ id: 'ms_1', projectId: 'prj_1' })
     const result = await service.update('org_1', 'iss_1', { goalId: 'ms_1' })
     expect(result.error?.code).not.toBe('projects/invalid-request')
   })
