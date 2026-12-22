@@ -288,6 +288,10 @@ async function setup(args: string[], env: HostEnvironment, io: IntegrationIo) {
   for (const target of chosen) {
     const r = await setupTarget(target, env, { cli, launch })
     io.log(`ok   ${r.id}: mcp ${r.mcp}, hooks ${r.hooks}`)
+    if (r.id === 'codex')
+      io.log(
+        'Codex: sign in separately on this machine with codex login --device-auth. Never copy or sync auth.json between machines.'
+      )
   }
   return 0
 }

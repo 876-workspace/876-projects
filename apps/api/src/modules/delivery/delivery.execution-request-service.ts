@@ -12,6 +12,7 @@ import type {
 } from '@876/projects/contracts'
 import { getError } from '../../http/errors.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
+import { reconcileTenantIfDue } from '../agent-sessions/agent-session.service.js'
 import * as requests from '../execution-requests/index.js'
 import type { FleetViewer } from './delivery.fleet-access.js'
 import * as repository from './delivery.machine-repository.js'
@@ -157,6 +158,7 @@ export async function board(
 ): Promise<ServiceResult<ExecutionBoard>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
+  await reconcileTenantIfDue(tenant.data.id)
   return {
     data: await requests.executionBoard(tenant.data.id, viewer, nowUnixSeconds()),
     error: null,

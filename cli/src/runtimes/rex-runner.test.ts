@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RexClient } from './rex-client.js'
 import { sweepEnvFiles } from './env-files.js'
 import { RexLaunchError, runInRex, wrapper } from './rex-runner.js'
+import { workerPromptInput } from '../harnesses/worker-prompt-input.js'
 
 const blockRef = 'block:01a2908d-0c5a-72ec-9c52-2c8ae896aaa6'
 let dir: string
@@ -253,6 +254,17 @@ describe('Rex runner', () => {
         return []
       }
     }
+
+    it('removes the worker prompt file when the block is never created', async () => {
+      dir = await mkdtemp(join(tmpdir(), 'rex-prompt-test-'))
+      const command = await workerPromptInput(['claude', 'the Brief'], 'claude', dir)
+      const promptFile = command.find((arg) => arg.endsWith('.txt'))!
+      await runInRex(
+        launch({ command }),
+        new RexClient(join(dir, 'no-such-rex'))
+      ).catch(() => undefined)
+      await expect(stat(promptFile)).rejects.toMatchObject({ code: 'ENOENT' })
+    })
 
     it('reports a missing Rex binary as rex-unavailable', async () => {
       dir = await mkdtemp(join(tmpdir(), 'rex-missing-test-'))

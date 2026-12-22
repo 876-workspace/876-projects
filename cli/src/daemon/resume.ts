@@ -1,5 +1,7 @@
 import { parseNativeRef } from '@876/projects/agent-lineage'
 
+import { unwrappedWorkerCommand } from '../harnesses/worker-prompt-input.js'
+
 /** What `eight76 resume` needs, written into the runtime binding by the daemon. */
 export type ResumeMetadata = {
   harness: string
@@ -35,7 +37,7 @@ export function identifySession(entry: {
 }): { harness: string; nativeSessionId: string } | null {
   const ref = entry.nativeRef ? parseNativeRef(entry.nativeRef) : null
   if (ref) return { harness: ref.harness, nativeSessionId: ref.nativeSessionId }
-  const command = entry.launch?.command ?? []
+  const command = unwrappedWorkerCommand(entry.launch?.command ?? [])
   const flag = command.indexOf('--session-id')
   const id = flag >= 0 ? command[flag + 1] : undefined
   const harness = command[0]?.split('/').pop()

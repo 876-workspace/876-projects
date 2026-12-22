@@ -9,6 +9,7 @@ import {
 import type { CreateExecutionReportInput } from '@876/projects'
 
 import {
+  authRefusalDetail,
   clearAccountRefusal,
   installRefusalRecord,
   installScope,
@@ -228,8 +229,11 @@ export async function handleDelegationExit(
         parsed.resetsAt ??
         classification.quota?.resetAt ??
         parseQuotaReset(options.outputTail, observedAt)
+      const failure = classification.endDetail ?? options.outputTail
       const detail = sanitizeRouteHealthDetail(
-        classification.endDetail ?? options.outputTail
+        reason === 'auth'
+          ? await authRefusalDetail(route.harness, failure, options.homeDir)
+          : failure
       )
       // A sign-in refusal belongs to this install; a quota refusal to the account's bucket.
       const quotaScopeKey = buildRouteHealthScopeKey({

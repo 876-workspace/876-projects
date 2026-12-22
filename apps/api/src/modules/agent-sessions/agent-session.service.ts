@@ -15,6 +15,12 @@ import {
 } from '@876/projects/contracts'
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { parseNativeRef } from '@876/projects/agent-lineage'
+import {
+  toLiveView,
+  type LiveAgent,
+  type LiveViewer,
+  type LiveViewOptions,
+} from '@876/projects'
 import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import {
@@ -2759,6 +2765,60 @@ function scheduleReconcile(tenantId: string) {
 }
 
 /**
+ * The live list leaves Run steps out: they belong to the Run page, and on a
+ * list of many sessions they made the response large without telling progress.
+ */
+export function withoutRunSteps(sessions: AgentSession[]): AgentSession[] {
+  return sessions.map(({ runSteps: _runSteps, children, ...session }) => ({
+    ...session,
+    ...(children ? { children: withoutRunSteps(children) } : {}),
+  }))
+}
+
+/**
+ * The live list drops idle copies an agent left behind: a replaced Execution
+ * that never ended. Ended ones stay as history, linked by `replacedBy`, and a
+ * copy with an unended worker under it stays so the worker is not hidden.
+ */
+export function withoutReplacedCopies(
+  sessions: AgentSession[]
+): AgentSession[] {
+  const unended = (session: AgentSession): boolean =>
+    session.state !== 'ended' || (session.children ?? []).some(unended)
+  return sessions.flatMap((session) => {
+    const children = session.children && withoutReplacedCopies(session.children)
+    const leftBehind =
+      session.replacedBy &&
+      session.state !== 'ended' &&
+      !children?.some(unended)
+    if (leftBehind) return []
+    return [children ? { ...session, children } : session]
+  })
+}
+
+/**
+ * The live view: the running tree projected to orchestrators and their
+ * workers with only the fields the live view shows, in the standard list
+ * shape. Every surface (web, CLI, MCP) reads this one projection.
+ */
+export async function live(
+  organizationId: string,
+  viewer: LiveViewer,
+  options: LiveViewOptions = {},
+  readableProjectIds?: ReadonlySet<string>
+): Promise<ServiceResult<{ object: 'list'; data: LiveAgent[] }>> {
+  const listed = await list(organizationId, { limit: 200 }, readableProjectIds)
+  if (listed.error !== null) return listed
+  return {
+    data: {
+      object: 'list',
+      data: toLiveView(listed.data.sessions, viewer, options),
+    },
+    error: null,
+  }
+}
+
+/**
  * Lists the agent session tree. `readableProjectIds`, when set, limits it to
  * the caller's readable Projects before the limit is applied.
  */
@@ -2788,17 +2848,20 @@ export async function list(
     const roots = readableProjectIds
       ? sessionsInScope(tree, readableProjectIds)
       : tree
+    // A replaced Execution (an earlier copy of the same agent) is never part
+    // of the running set, so each agent is listed once.
+    const running = (session: AgentSession): boolean =>
+      !session.replacedBy && isActiveAgentSession(session)
     const matches = (session: AgentSession): boolean =>
       (!query.projectId || session.projectId === query.projectId) &&
       (!query.harness || session.identity.harness.value === query.harness) &&
       (query.state === 'all' ||
         (query.state === 'ended'
           ? session.state === 'ended'
-          : isActiveAgentSession(session) ||
+          : running(session) ||
             (session.children ?? []).some((child) => matchesLiveTree(child))))
     const matchesLiveTree = (session: AgentSession): boolean =>
-      isActiveAgentSession(session) ||
-      (session.children ?? []).some(matchesLiveTree)
+      running(session) || (session.children ?? []).some(matchesLiveTree)
     const limit = Math.min(query.limit ?? 50, 200)
     const scopedRoots = roots.filter(
       (root) => !query.rootId || root.id === query.rootId
@@ -2813,10 +2876,15 @@ export async function list(
         }
       }
       collectChildren(scopedRoots)
-      return { sessions: children.slice(0, limit) }
+      return { sessions: withoutRunSteps(children.slice(0, limit)) }
     }
+    const listed = scopedRoots.filter(matches).slice(0, limit)
     return {
-      sessions: scopedRoots.filter(matches).slice(0, limit),
+      sessions: withoutRunSteps(
+        query.state === 'all' || query.state === 'ended'
+          ? listed
+          : withoutReplacedCopies(listed)
+      ),
     }
   })
   void pruneUsageHistoryIfDue(now())

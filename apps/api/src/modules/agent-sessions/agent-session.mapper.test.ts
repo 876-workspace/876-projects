@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest'
 import {
   liveActivity,
   mapSession,
+  sessionRunSteps,
+  replacements,
   sessionTree,
   titleCandidates,
   UNPLANNED_ACTOR_ID,
@@ -1218,5 +1220,106 @@ describe('liveActivity', () => {
         workSignalAt: '2026-12-20T15:00:20.000Z',
       })
     ).toEqual(waiting)
+  })
+})
+
+describe('sessionRunSteps', () => {
+  const steps = [
+    { id: 'step-1', status: 'planned' },
+    { id: 'step-2', status: 'planned' },
+    { id: 'step-3', status: 'completed' },
+  ]
+  const base = {
+    parentExecutionId: 'root',
+    stepId: null,
+    finishedAt: null,
+    sessionOutcome: null,
+    run: { steps },
+  } as unknown as Parameters<typeof sessionRunSteps>[0]
+
+  it("gives a worker only its own Brief's step, running while it is live", () => {
+    expect(
+      sessionRunSteps({ ...base, brief: { stepId: 'step-2' } }, 'brief')
+    ).toEqual([{ id: 'step-2', status: 'running' }])
+  })
+
+  it('marks the step completed once the worker ended completed and never regresses a done step', () => {
+    expect(
+      sessionRunSteps(
+        { ...base, stepId: 'step-1', finishedAt: 10n, sessionOutcome: 'completed' },
+        'brief'
+      )
+    ).toEqual([{ id: 'step-1', status: 'completed' }])
+    expect(
+      sessionRunSteps({ ...base, stepId: 'step-3', sessionOutcome: 'failed', finishedAt: 10n }, 'brief')
+    ).toEqual([{ id: 'step-3', status: 'completed' }])
+  })
+
+  it('gives a worker without a Brief no steps and a root the whole plan', () => {
+    expect(sessionRunSteps({ ...base, stepId: 'step-1' }, null)).toEqual([])
+    expect(sessionRunSteps({ ...base, parentExecutionId: null }, null)).toBe(steps)
+  })
+})
+
+describe('replacements', () => {
+  const r = (
+    id: string,
+    createdAt: bigint,
+    extra: Partial<Parameters<typeof replacements>[0][number]> = {}
+  ) => ({
+    id,
+    parentExecutionId: 'orchestrator',
+    taskId: null,
+    briefId: null,
+    nativeRef: null,
+    sessionOutcome: null,
+    createdAt,
+    ...extra,
+  })
+
+  it('treats Executions of one harness conversation as one agent', () => {
+    expect(
+      replacements([
+        r('first', 1n, { nativeRef: 'claude-code:conv#agent-a' }),
+        r('second', 2n, { nativeRef: 'claude-code:conv#agent-a' }),
+        r('third', 3n, { nativeRef: 'claude-code:conv#agent-a' }),
+        r('other', 2n, { nativeRef: 'claude-code:conv#agent-b' }),
+      ])
+    ).toEqual(
+      new Map([
+        ['first', 'third'],
+        ['second', 'third'],
+      ])
+    )
+  })
+
+  it('records a relaunch of the same Brief under the same parent as replacing the earlier one', () => {
+    expect(
+      replacements([
+        r('failed', 1n, { briefId: 'brief' }),
+        r('relaunch', 2n, { briefId: 'brief' }),
+        r('elsewhere', 3n, { briefId: 'brief', parentExecutionId: 'another' }),
+      ])
+    ).toEqual(new Map([['failed', 'relaunch']]))
+  })
+
+  it('keeps workers that share a task while each is still working', () => {
+    const rows = [
+      r('parallel-a', 1n, { taskId: 'task' }),
+      r('parallel-b', 2n, { taskId: 'task' }),
+    ]
+    expect(replacements(rows, () => true)).toEqual(new Map())
+  })
+
+  it('does not count a worker that completed its work as replaced', () => {
+    expect(
+      replacements([
+        r('implementer', 1n, {
+          briefId: 'brief',
+          sessionOutcome: 'completed',
+        }),
+        r('reviewer', 2n, { briefId: 'brief' }),
+      ])
+    ).toEqual(new Map())
   })
 })

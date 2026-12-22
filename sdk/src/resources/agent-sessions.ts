@@ -9,6 +9,7 @@ import {
   type ClaimOrCreateInput,
   type PathCheckInput,
 } from '../types/issue-claims.js'
+import type { LiveAgent, LiveScope } from '../live-view.js'
 import type { RunMilestone } from '../run-milestones.js'
 import type { Runtime } from '../runtime.js'
 import type { ObserverHealth } from '../runtime/display-state.js'
@@ -348,6 +349,40 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
     })
     .loose()
 )
+const liveAgentSchema: z.ZodType<LiveAgent> = z.lazy(() =>
+  z
+    .object({
+      executionId: z.string().min(1),
+      role: z.enum(['orchestrator', 'worker']),
+      issueKey: z.string().nullable(),
+      title: z.string(),
+      harness: z.string().nullable(),
+      model: z.string().nullable(),
+      effort: z.string().nullable(),
+      state: openEnum<AgentSessionState>(),
+      startedAt: z.string(),
+      lastHeartbeatAt: z.string().nullable(),
+      userName: z.string().nullable(),
+      parentId: z.string().optional(),
+      brief: z
+        .object({ id: z.string(), title: z.string() })
+        .nullable()
+        .optional(),
+      machineId: z.string().nullable().optional(),
+      account: z.string().nullable().optional(),
+      runtime: z
+        .object({
+          provider: z.string(),
+          pid: z.number().nullable(),
+          ref: z.string().nullable(),
+        })
+        .nullable()
+        .optional(),
+      workers: z.array(liveAgentSchema).default([]),
+    })
+    .loose()
+) as unknown as z.ZodType<LiveAgent>
+
 export function createAgentSessionsResource(runtime: Runtime) {
   const root = (organizationId: string) =>
     `/v1/organizations/${encodeURIComponent(organizationId)}/delivery/agent-sessions`
@@ -391,6 +426,30 @@ export function createAgentSessionsResource(runtime: Runtime) {
           ...options,
         },
         z.object({ sessions: z.array(sessionSchema) }).loose()
+      )
+    },
+    /**
+     * The live view: running orchestrators with their running workers, as the
+     * web page shows them. `team` lists every running agent in the
+     * organization; machine, account and runtime appear only where the
+     * caller may see them.
+     */
+    live(
+      organizationId: string,
+      query: { scope?: LiveScope; machine?: string } = {},
+      options: RequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${root(organizationId)}/live`,
+          query: { ...query },
+          ...options,
+        },
+        z
+          .object({ object: z.literal('list'), data: z.array(liveAgentSchema) })
+          .loose()
       )
     },
     /** Live Issue claims, one compact line each, for the context digest. */

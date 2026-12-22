@@ -18,6 +18,7 @@ import type { AgentSession, ExecutionReport } from '@876/projects'
 import { daemonPaths, type DaemonHttpApi } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
+import { workerPromptInput } from '../harnesses/worker-prompt-input.js'
 import { createDaemonApi, type DaemonApi } from './api.js'
 import type { OomTarget } from './classify.js'
 import {
@@ -184,6 +185,20 @@ async function stop(engine: Engine) {
 const sh = (script: string) => ['sh', '-c', script]
 
 describe('supervised launches', () => {
+  it('removes the worker prompt file when the worker never starts', async () => {
+    const command = await workerPromptInput(
+      ['claude', 'the Brief'],
+      'claude',
+      home
+    )
+    const promptFile = command.find((arg) => arg.endsWith('.txt'))!
+    const { engine, outbox } = await createEngine()
+    await launch(engine, outbox, ['/no/such/shell', ...command.slice(1)])
+    await until(ended)
+    await pause(50)
+    expect(existsSync(promptFile)).toBe(false)
+  })
+
   it('records pid, start time, machine, account and model on the binding at start', async () => {
     const { engine, outbox } = await createEngine()
     await launch(engine, outbox, sh('sleep 30'), {

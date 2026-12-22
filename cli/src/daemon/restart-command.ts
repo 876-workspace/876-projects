@@ -6,6 +6,7 @@ import { RexClient } from '../runtimes/rex-client.js'
 import { runInRex, type RexLaunch } from '../runtimes/rex-runner.js'
 import { launchRexAttempt } from './attempt-launch.js'
 import { buildFreshLaunch, buildResumeLaunch, resumeForSession } from './resume-launch.js'
+import { removeWorkerPrompt } from '../harnesses/worker-prompt-input.js'
 import { resolveDelegationApi, type DelegationApi } from './delegations.js'
 
 export type RestartOutput = { log: (message: string) => void }
@@ -129,6 +130,9 @@ export async function commandRestart(
     })
   }
 
+  // Once Rex has the launch, the worker or a failed start removes the prompt file.
+  let handedToRex = false
+  const startInRex = deps.runInRex ?? runInRex
   try {
     const client = deps.rexClient ?? new RexClient()
     const restarted = await api.projects.delivery.delegation.restart(
@@ -147,7 +151,10 @@ export async function commandRestart(
     const started = await launchRexAttempt({
       api,
       client,
-      runInRex: deps.runInRex ?? runInRex,
+      runInRex: (rexLaunch, rexClient) => {
+        handedToRex = true
+        return startInRex(rexLaunch, rexClient)
+      },
       homeDir: env.homeDir,
       sessionId: executionId,
       attemptNumber: restarted.data.attemptNumber,
@@ -174,5 +181,7 @@ export async function commandRestart(
       `Could not restart ${executionId}: ${error instanceof Error ? error.message : String(error)}`
     )
     return 1
+  } finally {
+    if (!handedToRex) await removeWorkerPrompt(launch.command)
   }
 }

@@ -1,4 +1,5 @@
 import {
+  AGENT_PROCESS_STALE_MS,
   agentSessionState,
   isFailedLaunch,
   type AgentActivityKind,
@@ -48,7 +49,7 @@ export const sessionInclude = {
   },
   assignedIssue: { include: { goal: { select: { name: true } } } },
   task: { select: { id: true, title: true } },
-  brief: { select: { id: true, key: true, title: true } },
+  brief: { select: { id: true, key: true, title: true, stepId: true } },
   runtimeBinding: {
     select: {
       provider: true,
@@ -66,6 +67,7 @@ export const sessionInclude = {
       heartbeatAt: true,
       runtimeUpdatedAt: true,
       attemptNumber: true,
+      account: true,
       previousRuntimeBindingId: true,
       restartReason: true,
       metadata: true,
@@ -643,6 +645,35 @@ export function liveActivity(
   return stored
 }
 
+/**
+ * The Run steps a session carries: the whole plan on a root, and on a worker
+ * only its own Brief's step, with that step's status following the worker
+ * (running while it is live, completed once it ended completed).
+ */
+export function sessionRunSteps(
+  row: Pick<
+    SessionRow,
+    'parentExecutionId' | 'stepId' | 'finishedAt' | 'sessionOutcome' | 'run'
+  > & { brief?: { stepId?: string | null } | null },
+  briefId: string | null
+): SessionRow['run']['steps'] {
+  if (row.parentExecutionId === null) return row.run.steps
+  const stepId = row.stepId ?? row.brief?.stepId ?? null
+  if (briefId === null || stepId === null) return []
+  const live = row.finishedAt === null && row.sessionOutcome === null
+  return row.run.steps
+    .filter((step) => step.id === stepId)
+    .map((step) =>
+      step.status === 'completed' || step.status === 'canceled'
+        ? step
+        : row.sessionOutcome === 'completed'
+          ? { ...step, status: 'completed' }
+          : live && (step.status === 'planned' || step.status === 'ready')
+            ? { ...step, status: 'running' }
+            : step
+    )
+}
+
 export function mapSession(
   row: SessionRow,
   rootId: string,
@@ -653,12 +684,7 @@ export function mapSession(
   runtimeInputs: RuntimeInputs | null = null
 ): AgentSession {
   const briefId = row.briefId ?? row.brief?.id ?? null
-  const runSteps =
-    row.parentExecutionId === null
-      ? row.run.steps
-      : row.run.steps.filter(
-          (step) => briefId !== null && step.id === row.stepId
-        )
+  const runSteps = sessionRunSteps(row, briefId)
   const sources = (row.identitySources ?? {}) as Record<
     string,
     AgentIdentitySource
@@ -874,6 +900,7 @@ export function mapSession(
           pid: row.runtimeBinding.pid ?? null,
           pidStartTime: row.runtimeBinding.pidStartTime ?? null,
           attemptNumber: row.runtimeBinding.attemptNumber ?? 1,
+          account: row.runtimeBinding.account ?? null,
           previousRuntimeBindingId:
             row.runtimeBinding.previousRuntimeBindingId ?? null,
           restartReason: row.runtimeBinding.restartReason ?? null,
@@ -922,6 +949,68 @@ export function mapSession(
     report,
   }
 }
+/** At work now: recent activity, or a process whose heartbeat is still fresh. */
+function isStillWorking(session: AgentSession, now: number): boolean {
+  if (session.state === 'ended') return false
+  return (
+    session.state === 'active' ||
+    (session.processHeartbeatAt != null &&
+      now - Date.parse(session.processHeartbeatAt) < AGENT_PROCESS_STALE_MS)
+  )
+}
+
+/**
+ * Which Execution replaced which. Every earlier Execution of one harness
+ * conversation (one `nativeRef`) is replaced by the newest one. A later
+ * Execution on the same task or Brief under the same parent is a relaunch only
+ * of one that neither completed its work nor is still working: several workers
+ * can share a task, and a reviewer can follow an implementer on one Brief.
+ */
+export function replacements(
+  rows: readonly Pick<
+    SessionRow,
+    | 'id'
+    | 'parentExecutionId'
+    | 'taskId'
+    | 'briefId'
+    | 'nativeRef'
+    | 'createdAt'
+    | 'sessionOutcome'
+  >[],
+  isWorking: (id: string) => boolean = () => false
+): Map<string, string> {
+  const groups = new Map<string, (typeof rows)[number][]>()
+  const add = (key: string, row: (typeof rows)[number]) =>
+    groups.set(key, [...(groups.get(key) ?? []), row])
+  for (const row of rows) {
+    if (row.nativeRef) add(`ref:${row.nativeRef}`, row)
+    const work = row.taskId ?? row.briefId
+    if (work && row.parentExecutionId)
+      add(`work:${row.parentExecutionId}:${work}`, row)
+  }
+  const replaced = new Map<string, string>()
+  for (const [key, group] of groups) {
+    if (group.length < 2) continue
+    const ordered = [...group].sort((a, b) =>
+      a.createdAt === b.createdAt
+        ? a.id.localeCompare(b.id)
+        : a.createdAt < b.createdAt
+          ? -1
+          : 1
+    )
+    const newest = ordered.at(-1)!
+    for (const row of ordered.slice(0, -1)) {
+      if (
+        key.startsWith('work:') &&
+        (row.sessionOutcome === 'completed' || isWorking(row.id))
+      )
+        continue
+      if (!replaced.has(row.id)) replaced.set(row.id, newest.id)
+    }
+  }
+  return replaced
+}
+
 export function sessionTree(
   rows: SessionRow[],
   now = Date.now(),
@@ -1054,6 +1143,10 @@ export function sessionTree(
       mapped.get(row.id)!.title = pick
     }
   }
+  for (const [id, replacedBy] of replacements(rows, (id) =>
+    isStillWorking(mapped.get(id)!, now)
+  ))
+    mapped.get(id)!.replacedBy = replacedBy
   const roots: AgentSession[] = []
   for (const session of mapped.values()) {
     const parent = session.parentId ? mapped.get(session.parentId) : null

@@ -1,4 +1,5 @@
-import { execFile as nodeExecFile } from 'node:child_process'
+import { execFile as nodeExecFile, spawn } from 'node:child_process'
+import { once } from 'node:events'
 import { existsSync } from 'node:fs'
 import { chmod, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -12,6 +13,7 @@ import {
   detectWorktreeInstallCommand,
   findCheckoutRoot,
   prepareIsolatedWorktree,
+  releaseEmptyBranch,
 } from './worktree.js'
 
 const execFile = promisify(nodeExecFile)
@@ -110,6 +112,7 @@ describe('prepareIsolatedWorktree', () => {
         path: result.worktreePath,
         repo,
         branch: 'eight76/agex_wt_1',
+        start: await git(['rev-parse', 'HEAD'], repo),
       },
     ])
   })
@@ -189,6 +192,146 @@ describe('prepareIsolatedWorktree', () => {
         planFolder: 'plans/rollout',
       })
     ).rejects.toThrow(/or on the launch base main/)
+  })
+
+  it.runIf(process.platform === 'linux')('relaunches onto a branch an earlier worker left empty, removing its clean worktree', async () => {
+    const options = await createTempRepo({ 'app.txt': 'base' })
+    const first = await prepareIsolatedWorktree({
+      repoCwd: options.repo,
+      homeDir: options.homeDir,
+      daemonDir: options.daemonDir,
+      executionId: 'first-attempt',
+      branch: 'feat/leftover',
+      installDeps: false,
+    })
+    expect(existsSync(first.worktreePath)).toBe(true)
+    // The worker ended (usage limit) without changing anything; relaunch.
+    const second = await prepareIsolatedWorktree({
+      repoCwd: options.repo,
+      homeDir: options.homeDir,
+      daemonDir: options.daemonDir,
+      executionId: 'second-attempt',
+      branch: 'feat/leftover',
+      installDeps: false,
+    })
+    expect(second.branch).toBe('feat/leftover')
+    expect(existsSync(first.worktreePath)).toBe(false)
+    expect(
+      (await new OwnedWorktrees(join(options.daemonDir, 'owned-worktrees.json')).load()).map(
+        (entry) => entry.path
+      )
+    ).toEqual([second.worktreePath])
+  })
+
+  it('keeps a requested branch that holds work or uncommitted changes', async () => {
+    const options = await createTempRepo({ 'app.txt': 'base' })
+    const first = await prepareIsolatedWorktree({
+      repoCwd: options.repo,
+      homeDir: options.homeDir,
+      daemonDir: options.daemonDir,
+      executionId: 'dirty-attempt',
+      branch: 'feat/in-progress',
+      installDeps: false,
+    })
+    await writeFile(join(first.worktreePath, 'app.txt'), 'unsaved work')
+    await expect(
+      releaseEmptyBranch(options.repo, 'feat/in-progress', await git(['rev-parse', 'HEAD'], options.repo), {
+        daemonDir: options.daemonDir,
+      })
+    ).resolves.toBe(false)
+    expect(existsSync(first.worktreePath)).toBe(true)
+  })
+
+  it('never deletes a branch 876 did not create, even when it holds no new commits', async () => {
+    const options = await createTempRepo({ 'app.txt': 'base' })
+    await git(['branch', 'keep/mine'], options.repo)
+    const tip = await git(['rev-parse', 'keep/mine'], options.repo)
+    await expect(
+      prepareIsolatedWorktree({
+        repoCwd: options.repo,
+        homeDir: options.homeDir,
+        daemonDir: options.daemonDir,
+        executionId: 'over-my-branch',
+        branch: 'keep/mine',
+        installDeps: false,
+      })
+    ).rejects.toThrow(/already exists/)
+    expect(await git(['rev-parse', 'keep/mine'], options.repo)).toBe(tip)
+  })
+
+  it('keeps a worktree someone else checked the worker branch out in', async () => {
+    const options = await createTempRepo({ 'app.txt': 'base' })
+    const first = await prepareIsolatedWorktree({
+      repoCwd: options.repo,
+      homeDir: options.homeDir,
+      daemonDir: options.daemonDir,
+      executionId: 'moved-attempt',
+      branch: 'feat/moved',
+      installDeps: false,
+    })
+    await git(['worktree', 'remove', first.worktreePath], options.repo)
+    const manual = join(options.homeDir, 'manual')
+    await git(['worktree', 'add', manual, 'feat/moved'], options.repo)
+    await expect(
+      releaseEmptyBranch(options.repo, 'feat/moved', await git(['rev-parse', 'HEAD'], options.repo), {
+        daemonDir: options.daemonDir,
+      })
+    ).resolves.toBe(false)
+    expect(existsSync(manual)).toBe(true)
+  })
+
+  it.runIf(process.platform === 'linux')(
+    'keeps an empty worktree while a process works in it',
+    async () => {
+      const options = await createTempRepo({ 'app.txt': 'base' })
+      const first = await prepareIsolatedWorktree({
+        repoCwd: options.repo,
+        homeDir: options.homeDir,
+        daemonDir: options.daemonDir,
+        executionId: 'live-attempt',
+        branch: 'feat/live',
+        installDeps: false,
+      })
+      const worker = spawn('sleep', ['30'], { cwd: first.worktreePath })
+      await once(worker, 'spawn')
+      try {
+        await expect(
+          releaseEmptyBranch(options.repo, 'feat/live', await git(['rev-parse', 'HEAD'], options.repo), {
+            daemonDir: options.daemonDir,
+          })
+        ).resolves.toBe(false)
+        expect(existsSync(first.worktreePath)).toBe(true)
+      } finally {
+        worker.kill('SIGKILL')
+      }
+    }
+  )
+
+  it('keeps an empty worktree whose daemon worker has not finished', async () => {
+    const options = await createTempRepo({ 'app.txt': 'base' })
+    const first = await prepareIsolatedWorktree({
+      repoCwd: options.repo,
+      homeDir: options.homeDir,
+      daemonDir: options.daemonDir,
+      executionId: 'queued-attempt',
+      branch: 'feat/queued',
+      installDeps: false,
+    })
+    await writeFile(
+      join(options.daemonDir, 'state.json'),
+      JSON.stringify({
+        eventSeq: 1,
+        entries: {
+          queued: { cwd: first.worktreePath, phase: 'queued', exit: null },
+        },
+      })
+    )
+    await expect(
+      releaseEmptyBranch(options.repo, 'feat/queued', await git(['rev-parse', 'HEAD'], options.repo), {
+        daemonDir: options.daemonDir,
+      })
+    ).resolves.toBe(false)
+    expect(existsSync(first.worktreePath)).toBe(true)
   })
 
   it('accepts a root import manifest and Markdown files in plan subfolders', async () => {

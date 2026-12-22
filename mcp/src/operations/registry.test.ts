@@ -222,6 +222,7 @@ describe('operation registry', () => {
         'metric.list',
         'phase_note.resolve',
         'plan.reconcile',
+        'session.live',
         'setting.get',
         'setting.list',
         'setting.update',

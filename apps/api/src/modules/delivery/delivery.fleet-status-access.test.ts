@@ -60,8 +60,15 @@ const executionRequests = vi.hoisted(() => ({
   listExecutionRequests: vi.fn(),
 }))
 vi.mock('../execution-requests/index.js', () => executionRequests)
+const reconcileTenantIfDue = vi.hoisted(() => vi.fn(async () => []))
+vi.mock('../agent-sessions/agent-session.service.js', () => ({
+  reconcileTenantIfDue,
+}))
 vi.mock('../tenants/index.js', () => ({
-  resolveTenant: vi.fn(async () => ({ id: 'tenant_1', organizationId: 'org_1' })),
+  resolveTenant: vi.fn(async () => ({
+    id: 'tenant_1',
+    organizationId: 'org_1',
+  })),
 }))
 
 import { fleetStatus } from './delivery.machine-service.js'
@@ -169,12 +176,20 @@ describe('fleet status and personal queue access with two owners', () => {
         cpuCount: 8,
         memoryBytes: 34359738368n,
         harnessInventoryAt: 100n,
-        harnessInstallations: [{
-          id: 'install_bob', harnessKey: 'codex-cli', binary: 'codex',
-          binaryPath: '/home/bob/private-bin/codex', version: '2.0',
-          mcpState: 'configured', hooksState: null, checkResult: 'version-detected',
-          source: 'daemon', lastSeenAt: 100n,
-        }],
+        harnessInstallations: [
+          {
+            id: 'install_bob',
+            harnessKey: 'codex-cli',
+            binary: 'codex',
+            binaryPath: '/home/bob/private-bin/codex',
+            version: '2.0',
+            mcpState: 'configured',
+            hooksState: null,
+            checkResult: 'version-detected',
+            source: 'daemon',
+            lastSeenAt: 100n,
+          },
+        ],
         ownerUserId: 'usr_bob',
         visibility: 'private',
       },
@@ -282,15 +297,29 @@ describe('fleet status and personal queue access with two owners', () => {
   })
 
   it('projects typed system facts and installation metadata only for a visible machine', async () => {
-    const alice = await fleetStatus('org_1', undefined, now, { userId: 'usr_alice', organizationId: 'org_1' })
+    const alice = await fleetStatus('org_1', undefined, now, {
+      userId: 'usr_alice',
+      organizationId: 'org_1',
+    })
     expect(JSON.stringify(alice)).not.toContain('/home/bob/private-bin')
-    const bob = await fleetStatus('org_1', undefined, now, { userId: 'usr_bob', organizationId: 'org_1' })
-    expect(bob.data?.machines.find((machine) => machine.id === 'mch_bob')).toMatchObject({
+    const bob = await fleetStatus('org_1', undefined, now, {
+      userId: 'usr_bob',
+      organizationId: 'org_1',
+    })
+    expect(
+      bob.data?.machines.find((machine) => machine.id === 'mch_bob')
+    ).toMatchObject({
       system: { os: 'linux', cpuCount: 8, totalMemoryBytes: 34359738368 },
-      harnessInstallations: [{
-        id: 'install_bob', path: '/home/bob/private-bin/codex', checkResult: 'version-detected',
-        mcpState: 'configured', hooksState: 'unknown', lastSeenAt: 100,
-      }],
+      harnessInstallations: [
+        {
+          id: 'install_bob',
+          path: '/home/bob/private-bin/codex',
+          checkResult: 'version-detected',
+          mcpState: 'configured',
+          hooksState: 'unknown',
+          lastSeenAt: 100,
+        },
+      ],
     })
   })
 
@@ -308,6 +337,23 @@ describe('fleet status and personal queue access with two owners', () => {
         .map((a: { accountRef: string }) => a.accountRef)
         .sort()
     ).toEqual(['ref_alice', 'ref_shared'])
+  })
+
+  it('reconciles ended sessions and claims before reading the Fleet board', async () => {
+    executionRequests.executionBoard.mockResolvedValueOnce({
+      machines: [],
+      claims: [],
+    })
+    const res = await request(app())
+      .get('/v1/organizations/org_1/delivery/execution-requests')
+      .set('x-876-service-token', 'platform')
+      .set('x-actor-user-id', 'usr_alice')
+    expect(res.status).toBe(200)
+    expect(reconcileTenantIfDue).toHaveBeenCalledWith('tenant_1')
+    expect(executionRequests.executionBoard).toHaveBeenCalledOnce()
+    expect(reconcileTenantIfDue.mock.invocationCallOrder[0]).toBeLessThan(
+      executionRequests.executionBoard.mock.invocationCallOrder[0]
+    )
   })
 
   it('GET /delivery/execution-requests/queue passes the viewer to listExecutionRequests', async () => {

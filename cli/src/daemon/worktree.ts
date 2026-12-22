@@ -4,8 +4,10 @@ import { mkdir, readFile, rm } from 'node:fs/promises'
 import { basename, join, relative, resolve } from 'node:path'
 import { promisify } from 'node:util'
 
-import { OwnedWorktrees } from './cleanup.js'
+import { liveCwds, OwnedWorktrees } from './cleanup.js'
 import { nonInteractiveGitEnv } from './git-env.js'
+import { Journal } from './journal.js'
+import { readProcfs } from './observer.js'
 
 const execFile = promisify(nodeExecFile)
 const GIT_TIMEOUT_MS = 60_000
@@ -289,6 +291,85 @@ function verifyPlanEntries(folder: string, entries: string[]): void {
 }
 
 /**
+ * True when a process, or a daemon worker that has not finished, is in one of
+ * `paths`. Also true when the process table cannot be read: a worktree that may
+ * be in use is never removed.
+ */
+async function worktreesInUse(paths: string[], daemonDir: string): Promise<boolean> {
+  const table = await readProcfs()
+  if (table.size === 0) return true
+  const state = await new Journal({
+    journal: join(daemonDir, 'journal.jsonl'),
+    state: join(daemonDir, 'state.json'),
+  }).load()
+  const working = [
+    ...(await liveCwds(table)),
+    ...Object.values(state.entries)
+      .filter((entry) => entry.exit === null && entry.phase !== 'finalized')
+      .map((entry) => entry.cwd),
+  ]
+  return paths.some((path) =>
+    working.some((cwd) => cwd === path || cwd.startsWith(`${path}/`))
+  )
+}
+
+/**
+ * Frees a requested branch that an earlier worker left without any work. All of
+ * these must hold, else the branch is kept and git refuses the launch as before:
+ * this daemon created the branch in this repository, it has no commits beyond
+ * the new launch's start, and every worktree holding it was created by this
+ * daemon for it, is clean, and has no process or unfinished worker in it.
+ */
+export async function releaseEmptyBranch(
+  repoRoot: string,
+  branch: string,
+  start: string,
+  options: Pick<IsolatedWorktreeOptions, 'daemonDir' | 'env'>
+): Promise<boolean> {
+  const git = (args: string[], cwd = repoRoot) => execGit(args, cwd, options.env)
+  const tip = await git(['rev-parse', '--verify', '--quiet', `refs/heads/${branch}`]).catch(
+    () => null
+  )
+  if (!tip) return false
+  const ahead = await git(['rev-list', '--count', `${start}..${tip}`]).catch(() => null)
+  if (ahead !== '0') return false
+
+  const owned = new OwnedWorktrees(join(options.daemonDir, 'owned-worktrees.json'))
+  const records = (await owned.load()).filter((entry) => entry.branch === branch)
+  const commonDir = (cwd: string) =>
+    git(['rev-parse', '--path-format=absolute', '--git-common-dir'], cwd).catch(() => null)
+  const here = await commonDir(repoRoot)
+  const repos = await Promise.all(records.map((entry) => commonDir(entry.repo)))
+  if (!here || !repos.includes(here)) return false
+
+  const listing = await git(['worktree', 'list', '--porcelain'])
+  const holders = listing
+    .split('\n\n')
+    .filter((block) => block.split('\n').includes(`branch refs/heads/${branch}`))
+    .map((block) => block.split('\n')[0]!.replace(/^worktree /, ''))
+  for (const holder of holders) {
+    if (!records.some((entry) => entry.path === holder)) return false
+    const status = await git(['status', '--porcelain', '--untracked-files=normal'], holder).catch(
+      () => null
+    )
+    if (status !== '') return false
+  }
+  if (holders.length && (await worktreesInUse(holders, options.daemonDir))) return false
+
+  for (const holder of holders) {
+    // Without --force git itself refuses a locked or changed worktree.
+    const removed = await git(['worktree', 'remove', '--', holder]).then(
+      () => true,
+      () => false
+    )
+    if (!removed) return false
+    await owned.set((await owned.load()).filter((entry) => entry.path !== holder))
+  }
+  await git(['branch', '-D', branch])
+  return true
+}
+
+/**
  * Creates an isolated git worktree for a worker, registers it as daemon-owned
  * for later cleanup, and installs workspace dependencies so the worker starts
  * with a ready checkout. Rolls back the worktree if dependency setup fails.
@@ -348,6 +429,8 @@ export async function prepareIsolatedWorktree(
     branch = requestedBranch ?? `eight76/${safeExec}${suffix}`
   }
 
+  if (requestedBranch !== undefined)
+    await releaseEmptyBranch(repoRoot, requestedBranch, start, options)
   await execGit(
     ['worktree', 'add', '-b', branch, '--', worktreePath, start],
     repoRoot,
@@ -359,7 +442,10 @@ export async function prepareIsolatedWorktree(
   try {
     const currentOwned = await owned.load()
     if (!currentOwned.some((entry) => entry.path === worktreePath)) {
-      await owned.set([...currentOwned, { path: worktreePath, repo: repoRoot, branch }])
+      await owned.set([
+        ...currentOwned,
+        { path: worktreePath, repo: repoRoot, branch, start },
+      ])
     }
     // Take the plan from the invoking checkout's committed HEAD, not its local edits,
     // unless it came from the base the worktree already starts at. The index and

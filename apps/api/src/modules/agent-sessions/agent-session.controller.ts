@@ -4,6 +4,7 @@ import { getError } from '../../http/errors.js'
 import { parseRequestInput, sendProjectsResult } from '../../http/result.js'
 import {
   getActorUserId,
+  getSessionPrincipal,
   resolveRunCreatorUserId,
 } from '../../http/session-auth.js'
 import {
@@ -73,6 +74,40 @@ export async function list(req: Request, res: Response) {
     await service.list(
       params.data.organizationId,
       query.data,
+      scope && !scope.unrestricted ? scope.readableIds : undefined
+    )
+  )
+}
+const liveQuerySchema = z
+  .object({
+    scope: z.enum(['mine', 'team']).optional(),
+    machine: z.string().trim().min(1).max(200).optional(),
+  })
+  .strict()
+
+/** Organization roles that see every live agent's machine, account and runtime. */
+const LIVE_ADMIN_ROLES = new Set(['owner', 'admin'])
+
+export async function live(req: Request, res: Response) {
+  const params = parseRequestInput(organizationSchema, req.params, {
+    rootParam: 'params',
+  })
+  if (params.error !== null) return sendProjectsResult(res, params)
+  const query = parseRequestInput(liveQuerySchema, req.query, {
+    rootParam: 'query',
+  })
+  if (query.error !== null) return sendProjectsResult(res, query)
+  const scope = getRequestProjectAccessScope(res)
+  const role = getSessionPrincipal(res)?.organizationRole
+  return sendProjectsResult(
+    res,
+    await service.live(
+      params.data.organizationId,
+      {
+        userId: getActorUserId(req, res),
+        admin: role !== undefined && LIVE_ADMIN_ROLES.has(role.toLowerCase()),
+      },
+      { scope: query.data.scope, machineId: query.data.machine },
       scope && !scope.unrestricted ? scope.readableIds : undefined
     )
   )

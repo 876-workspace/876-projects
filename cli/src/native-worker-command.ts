@@ -19,6 +19,7 @@ import {
 } from './daemon/launch-target.js'
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './daemon/root-sandbox.js'
 import type { HostEnvironment } from './env.js'
+import { workerPromptInput } from './harnesses/worker-prompt-input.js'
 import { launchHarnessId } from './harness.js'
 import {
   buildDelegatedHarnessCommand,
@@ -129,6 +130,11 @@ export async function buildNativeWorkerCommand(
   const installEnvPairs = Object.entries(installEnv)
     .filter(([name]) => installKeys.has(name))
     .map(([name, value]) => `${name}=${quote(value)}`)
+  const workerCommand = await workerPromptInput(
+    command,
+    route.harness,
+    input.env.homeDir
+  )
   return [
     'env',
     ...[...CHILD_SCOPED_VARS, ...STRIPPED_ORCHESTRATOR_VARS, ROOT_SANDBOX_ENV].flatMap((name) => [
@@ -138,6 +144,6 @@ export async function buildNativeWorkerCommand(
     `${BRIEF_ENV}=${quote(input.brief.id)}`,
     `${PARENT_SESSION_ENV}=${quote(input.parentExecutionId)}`,
     ...installEnvPairs,
-    ...command.map(quote),
+    ...workerCommand.map(quote),
   ].join(' ')
 }

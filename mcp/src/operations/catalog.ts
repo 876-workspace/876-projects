@@ -1482,6 +1482,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'sessions_list',
   },
+  'session.live': {
+    route: 'read',
+    effect: 'read',
+  },
   'session.start': {
     route: 'session',
     effect: 'write',
