@@ -1,5 +1,9 @@
 import type { DocumentLink } from '@876/projects/contracts'
-import type { Plan, PlanRevision } from '../../db/generated/prisma/client.js'
+import type {
+  Plan,
+  PlanRevision,
+  Prisma,
+} from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { supersessionSessionId } from './plans.repository.js'
 
@@ -703,5 +707,34 @@ export function listPlanPhaseIdsForPlans(tenantId: string, planIds: string[]) {
   return prisma.planPhase.findMany({
     where: { tenantId, planId: { in: planIds } },
     select: { id: true },
+  })
+}
+
+/** Which of these Plans another Plan has replaced. */
+export async function listSupersededPlanIds(
+  tenantId: string,
+  planIds: readonly string[]
+): Promise<string[]> {
+  const rows = await prisma.plan.findMany({
+    where: { tenantId, id: { in: [...planIds] }, status: 'superseded' },
+    select: { id: true },
+  })
+  return rows.map((row) => row.id)
+}
+
+/** Points a Plan at a renamed planning folder, inside the caller's transaction. */
+export async function setPlanSourceRef(
+  tx: Prisma.TransactionClient,
+  params: {
+    tenantId: string
+    projectId: string
+    planId: string
+    sourceRef: string
+  }
+): Promise<void> {
+  const { tenantId, projectId, planId, sourceRef } = params
+  await tx.plan.updateMany({
+    where: { tenantId, projectId, id: planId },
+    data: { sourceRef },
   })
 }

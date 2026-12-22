@@ -194,7 +194,12 @@ export type CloseDeliveredIssuesParams = {
  * The Issues a merged pull request closes: the Run's Issue and every Issue key
  * the pull request delivers. A Plan phase Issue it does not name stays open.
  */
-async function resolveDeliveredIssues(params: CloseDeliveredIssuesParams) {
+export async function resolveDeliveredIssues(
+  params: Pick<
+    CloseDeliveredIssuesParams,
+    'tenantId' | 'runIssueId' | 'prTitle' | 'prBody'
+  >
+) {
   const targets = new Map<string, CloseTarget>()
   const unresolved: string[] = []
   const classified = classifyIssueKeys(params.prTitle, params.prBody)

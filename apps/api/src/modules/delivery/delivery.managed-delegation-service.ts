@@ -60,6 +60,7 @@ import {
 import {
   cascadeBriefExecutionBoundSafely,
   findOpenDecisionBlockersForBrief,
+  isBriefHeld,
   formatOpenDecisionBlockerList,
 } from './delivery.status-cascade.js'
 
@@ -466,6 +467,15 @@ export async function createDelegation(
 
     const movingBrief = brief.runId !== targetRun.id
     const targetBriefStepId = movingBrief ? null : brief.stepId
+
+    if (await isBriefHeld(tenantId, brief, targetRun.id)) {
+      return {
+        data: null,
+        error: getError('projects/brief-held', {
+          params: { briefKey: brief.key },
+        }),
+      }
+    }
 
     if (body.allowOpenDecisions !== true) {
       const blockers = await findOpenDecisionBlockersForBrief(tenantId, {

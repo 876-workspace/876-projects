@@ -5,7 +5,7 @@ import { AlertCircle, CheckIcon, ChevronRightIcon } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
 
 export type TimelineState =
-  'completed' | 'current' | 'upcoming' | 'blocked' | 'stopped'
+  'completed' | 'current' | 'upcoming' | 'blocked' | 'held' | 'stopped'
 
 /** State words for assistive tech; the icon carries the state visually. */
 const STATE_TEXT: Record<TimelineState, string> = {
@@ -13,6 +13,7 @@ const STATE_TEXT: Record<TimelineState, string> = {
   current: 'In progress',
   upcoming: 'Not started',
   blocked: 'Blocked',
+  held: 'Held',
   stopped: 'Stopped',
 }
 
@@ -87,7 +88,7 @@ export function TimelineIcon({
         />
       </svg>
     )
-  if (state === 'blocked' || state === 'stopped')
+  if (state === 'blocked' || state === 'held' || state === 'stopped')
     return (
       <AlertCircle
         aria-hidden
@@ -234,7 +235,9 @@ export function PhaseTimeline({
                 {item.summary}
               </p>
             ) : null}
-            {item.state === 'blocked' || item.state === 'stopped' ? (
+            {item.state === 'blocked' ||
+            item.state === 'held' ||
+            item.state === 'stopped' ? (
               <p className="text-fg-muted mt-0.5 text-xs break-words">
                 <span className="font-medium">{STATE_TEXT[item.state]}</span>
                 {item.reason ? <>: {item.reason}</> : null}

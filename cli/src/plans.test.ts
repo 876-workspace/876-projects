@@ -1615,6 +1615,26 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(rejected[0]).toContain('[--prefer repo|876]')
     })
 
+    it.each(['continues', 'supersedes'] as const)(
+      'sends --%s with the import and keeps it out of the folder argument',
+      async (option) => {
+        fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Intent\n', 'utf8')
+        const { create, api } = importApi({ items: [], problems: [] })
+
+        const code = await plansImportCommand(
+          [`--${option}`, 'pln_old', tempDir, '--project', 'TEST', '--dry-run'],
+          { cwd: tempDir, api, print: () => {} }
+        )
+
+        expect(code).toBe(0)
+        expect(create).toHaveBeenCalledWith(
+          'org_1',
+          'prj_1',
+          expect.objectContaining({ [option]: 'pln_old' })
+        )
+      }
+    )
+
     it('rejects a flag that takes the next flag as its value', async () => {
       fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Intent\n', 'utf8')
       const { create, api } = importApi({ items: [], problems: [] })

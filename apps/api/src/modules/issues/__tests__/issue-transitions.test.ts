@@ -373,11 +373,10 @@ describe('issue state-change transitions', () => {
 
     expect(result.error).toBeNull()
     expect(workflows.checkTransition).not.toHaveBeenCalled()
-    expect(automation.appendOutboxEvent).toHaveBeenCalledTimes(1)
-    expect(automation.appendOutboxEvent).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({ type: 'work-item.updated' })
-    )
+    // One internal event for property rules, one public update.
+    expect(
+      automation.appendOutboxEvent.mock.calls.map((call) => call[1].type)
+    ).toEqual(['work-item.property-changed', 'work-item.updated'])
   })
 })
 

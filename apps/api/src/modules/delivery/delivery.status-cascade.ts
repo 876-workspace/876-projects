@@ -309,6 +309,8 @@ export async function cascadeBriefTerminal(
         step &&
         step.status !== 'completed' &&
         step.status !== 'canceled' &&
+        // A hold is lifted by a person or an import, never by a cascade.
+        step.status !== 'held' &&
         step.run.status !== 'canceled' &&
         step.run.status !== 'failed'
       ) {
@@ -716,6 +718,34 @@ export async function findOpenDecisionBlockersForBrief(
 }
 
 /**
+ * Whether the Brief's phase is on hold: its own Step, or the Step mirrored from
+ * its Plan phase on the Run it is on or the Run it is launching into.
+ */
+export async function isBriefHeld(
+  tenantId: string,
+  brief: {
+    runId?: string | null
+    phaseId?: string | null
+    stepId?: string | null
+  },
+  targetRunId?: string | null
+): Promise<boolean> {
+  const runIds = [brief.runId, targetRunId].filter((id): id is string =>
+    Boolean(id)
+  )
+  const clauses: Prisma.RunStepWhereInput[] = []
+  if (brief.stepId) clauses.push({ id: brief.stepId })
+  if (brief.phaseId && runIds.length > 0)
+    clauses.push({ runId: { in: runIds }, sourceRef: brief.phaseId })
+  if (clauses.length === 0) return false
+  const held = await prisma.runStep.findFirst({
+    where: { tenantId, status: 'held', OR: clauses },
+    select: { id: true },
+  })
+  return Boolean(held)
+}
+
+/**
  * Filters a set of Run/Plan-scoped Decisions down to open Decisions with no
  * `phaseId`, no `stepId`, and no `brief`/`phase` DecisionReference links.
  * These plan-wide / run-wide open Decisions block no Brief, so they are
@@ -1116,6 +1146,7 @@ export async function cascadeImplementationStart(
 
     const planIdList = [...planIds]
     const activatedPlanIds: string[] = []
+    const supersededPlanIds = new Set<string>()
     if (planIdList.length > 0) {
       const candidatePlans = await tx.plan.findMany({
         where: {
@@ -1124,6 +1155,10 @@ export async function cascadeImplementationStart(
         },
         select: { id: true, status: true },
       })
+      for (const plan of candidatePlans) {
+        if (effectivePlanStatus(plan.status) === 'superseded')
+          supersededPlanIds.add(plan.id)
+      }
       const draftPlans = candidatePlans.filter(
         (plan) => effectivePlanStatus(plan.status) === 'draft'
       )
@@ -1161,7 +1196,7 @@ export async function cascadeImplementationStart(
       decisionScopes.push({ planId: { in: planIdList } })
     if (phaseIds.length > 0) decisionScopes.push({ phaseId: { in: phaseIds } })
 
-    const proposedDecisions = await tx.decision.findMany({
+    const scopedDecisions = await tx.decision.findMany({
       where: {
         tenantId,
         status: 'proposed',
@@ -1180,6 +1215,10 @@ export async function cascadeImplementationStart(
         bodyMarkdown: true,
       },
     })
+    // A superseded Plan's proposals are neither accepted nor reported as open.
+    const proposedDecisions = scopedDecisions.filter(
+      (d) => !(d.planId && supersededPlanIds.has(d.planId))
+    )
 
     const openDecisions = proposedDecisions.filter((d) => isOpenDecision(d))
     const agreedDecisions = proposedDecisions.filter((d) => !isOpenDecision(d))

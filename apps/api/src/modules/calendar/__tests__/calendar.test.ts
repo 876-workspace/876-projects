@@ -216,6 +216,7 @@ const {
     listAssignedMyWorkIssues: vi.fn(),
     listCreatedMyWorkIssues: vi.fn(),
     listAgentWorkMyWorkIssues: vi.fn(),
+    listMyWorkGoals: vi.fn(),
     retrieveIssueDueDate: vi.fn(),
     retrieveGoalTargetDate: vi.fn(),
     retrieveEventStart: vi.fn(),
@@ -537,6 +538,7 @@ beforeEach(() => {
   calendarRepo.listAssignedMyWorkIssues.mockResolvedValue(noRows)
   calendarRepo.listCreatedMyWorkIssues.mockResolvedValue(noRows)
   calendarRepo.listAgentWorkMyWorkIssues.mockResolvedValue(noRows)
+  calendarRepo.listMyWorkGoals.mockResolvedValue(noRows)
   workStructureRepo.listAllWorkflowStates.mockResolvedValue({
     states: [
       workflowState('wfs_backlog', 'Backlog', 'backlog'),
@@ -1792,6 +1794,7 @@ describe('my work', () => {
     expect(response.body.data.modules).toEqual({
       issues: true,
       calendar: true,
+      goals: true,
     })
     expect(response.body.data.sectionErrors).toEqual({})
     expect(
@@ -2001,6 +2004,7 @@ describe('my work', () => {
       'agentWork',
       'assigned',
       'created',
+      'teamIssues',
     ])
     expect(response.body.data.assigned.items).toEqual([])
     expect(calendarRepo.listAssignedMyWorkIssues).not.toHaveBeenCalled()
@@ -2017,6 +2021,7 @@ describe('my work', () => {
     expect(response.body.data.modules).toEqual({
       issues: false,
       calendar: true,
+      goals: true,
     })
     expect(calendarRepo.listAssignedMyWorkIssues).not.toHaveBeenCalled()
     expect(response.body.data.assigned.items).toEqual([])
@@ -2089,6 +2094,7 @@ describe('my work', () => {
     expect(response.body.data.modules).toEqual({
       issues: true,
       calendar: false,
+      goals: true,
     })
     expect(response.body.data.assigned.items).toHaveLength(1)
     expect(response.body.data.upcomingEvents).toEqual([])

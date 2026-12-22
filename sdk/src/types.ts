@@ -7463,16 +7463,27 @@ export const planImportResultSchema = z.object({
   goalId: z.string().nullable().optional(),
   items: z.array(planImportItemSchema),
   problems: z.array(planImportProblemSchema),
-  sync: z.record(z.string(), z.object({
-    base: planImportContentSchema.optional(),
-    repo: planImportContentSchema.optional(),
-    diff: z.string().optional(),
-  })).optional(),
+  sync: z
+    .record(
+      z.string(),
+      z.object({
+        base: planImportContentSchema.optional(),
+        repo: planImportContentSchema.optional(),
+        diff: z.string().optional(),
+      })
+    )
+    .optional(),
   documents: z.object({
     created: z.number(),
     updated: z.number(),
     unchanged: z.number(),
     notUploaded: z.array(z.object({ path: z.string(), reason: z.string() })),
+    /** The documents a dry run would create or update. */
+    changed: z
+      .array(
+        z.object({ path: z.string(), action: z.enum(['created', 'updated']) })
+      )
+      .optional(),
   }),
   skippedTools: z.number(),
   missingSections: z
@@ -7502,6 +7513,10 @@ export const planImportInputSchema = z.strictObject({
   dryRun: z.boolean().optional(),
   lastImportedAt: z.number().int().optional(),
   prefer: z.enum(['repo', '876']).optional(),
+  /** Keep this Plan and take the folder's new name. */
+  continues: z.string().min(1).optional(),
+  /** Start a new Plan and mark this one superseded. */
+  supersedes: z.string().min(1).optional(),
 })
 export type PlanImportInput = z.infer<typeof planImportInputSchema>
 
@@ -7666,9 +7681,7 @@ export const runFinalizeInputSchema = z.strictObject({
     .array(
       z.strictObject({
         path: z.string().min(1).max(1000),
-        status: z
-          .enum(['added', 'modified', 'deleted', 'renamed'])
-          .optional(),
+        status: z.enum(['added', 'modified', 'deleted', 'renamed']).optional(),
         hash: z.string().optional(),
       })
     )
@@ -7684,11 +7697,31 @@ export const runFinalizeInputSchema = z.strictObject({
     .max(500)
     .optional(),
   removePlanFolder: z.boolean().optional(),
+  /** Keys of open Briefs the merged pull request delivered. */
+  completeBriefs: z.array(z.string().min(1).max(200)).max(200).optional(),
   clientSteps: z.array(cleanupReceiptStepSchema).optional(),
   remaining: z.array(z.string()).optional(),
   dryRun: z.boolean().optional(),
 })
 export type RunFinalizeInput = z.infer<typeof runFinalizeInputSchema>
+
+/** Every documentation requirement still open, and each refused reason. */
+export const runFinalizeDocumentationSchema = z.object({
+  open: z.array(
+    z.object({
+      requirementId: z.string(),
+      label: z.string(),
+      tier: z.string(),
+      unitKey: z.string().nullable(),
+      paths: z.array(z.string()),
+      call: z.string(),
+    })
+  ),
+  rejected: z.array(z.object({ path: z.string(), message: z.string() })),
+})
+export type RunFinalizeDocumentation = z.infer<
+  typeof runFinalizeDocumentationSchema
+>
 
 export const runFinalizeResultSchema = z.object({
   runId: z.string(),
@@ -7699,6 +7732,8 @@ export const runFinalizeResultSchema = z.object({
   remaining: z.array(z.string()),
   recovery: z.string().nullable(),
   receipt: cleanupReceiptSchema.nullable(),
+  /** Present when the documentation check found something to settle. */
+  documentation: runFinalizeDocumentationSchema.optional(),
 })
 export type RunFinalizeResult = z.infer<typeof runFinalizeResultSchema>
 

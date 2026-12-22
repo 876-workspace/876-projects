@@ -86,7 +86,7 @@ async function loadRunCompletionState(
       }),
       tx.runStep.findMany({
         where: { tenantId, runId },
-        select: { id: true, status: true },
+        select: { id: true, status: true, sourceRef: true },
       }),
       tx.runTaskAttempt.findMany({
         where: { tenantId, runId },
@@ -102,7 +102,10 @@ async function loadRunCompletionState(
       tx.projectDevelopmentPolicy.findFirst({
         where: { tenantId, projectId: run.projectId },
       }),
-      tx.brief.findMany({ where: { tenantId, runId }, select: { id: true, status: true } }),
+      tx.brief.findMany({
+        where: { tenantId, runId },
+        select: { id: true, status: true, stepId: true, phaseId: true },
+      }),
     ])
   // Open Docs requirements for the Run's changes; feeds the Tier 1 gate.
   const docsDebt = await docsDebtForRun(tenantId, run.projectId, runId)

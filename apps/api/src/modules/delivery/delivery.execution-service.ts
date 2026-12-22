@@ -112,6 +112,7 @@ import {
   cascadeBriefExecutionBoundSafely,
   cascadeExecutionReportFinalSafely,
   findOpenDecisionBlockersForBrief,
+  isBriefHeld,
   formatOpenDecisionBlockerList,
 } from './delivery.status-cascade.js'
 
@@ -527,6 +528,11 @@ export async function createExecution(
   body: CreateExecutionBody & { allowOpenDecisions?: boolean },
   options: {
     exclusiveTask?: boolean
+    /**
+     * The Execution records work a report already describes, not a launch, so
+     * a hold on the Brief does not apply.
+     */
+    recordsPastWork?: boolean
     externalWork?: {
       evidence: ExternalExecutionEvidence
       reportMarkdown: string
@@ -701,6 +707,18 @@ export async function createExecution(
       if (!external) await reconcileExecutionArtifacts(tenantId, existing)
       await applyUsage(tenantId, existing.id, body.usage)
       return { data: serializeExecution(existing), error: null }
+    }
+  }
+  if (
+    targetBrief &&
+    !options.recordsPastWork &&
+    (await isBriefHeld(tenantId, targetBrief, run.data.id))
+  ) {
+    return {
+      data: null,
+      error: getError('projects/brief-held', {
+        params: { briefKey: targetBrief.key },
+      }),
     }
   }
   if (targetBrief && body.allowOpenDecisions !== true) {
@@ -1851,6 +1869,15 @@ export async function joinBriefAttempt(
 
   const targetStepId =
     storedBrief.runId === run.data.id ? storedBrief.stepId : null
+
+  if (await isBriefHeld(tenantId, storedBrief, run.data.id)) {
+    return {
+      data: null,
+      error: getError('projects/brief-held', {
+        params: { briefKey: storedBrief.key },
+      }),
+    }
+  }
 
   if (body.allowOpenDecisions !== true) {
     const blockers = await findOpenDecisionBlockersForBrief(tenantId, {

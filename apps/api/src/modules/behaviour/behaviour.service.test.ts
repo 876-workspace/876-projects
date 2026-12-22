@@ -21,7 +21,8 @@ const mocks = vi.hoisted(() => ({
   createIssue: vi.fn(),
   prisma: {
     project: { findFirst: vi.fn(), findMany: vi.fn() },
-    projectMember: { findFirst: vi.fn() },
+    projectMember: { findMany: vi.fn() },
+    execution: { findFirst: vi.fn() },
     projectTeam: { findMany: vi.fn() },
     softwareEntity: { findFirst: vi.fn(), findMany: vi.fn() },
     softwareStatement: {
@@ -48,7 +49,14 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-vi.mock('../../db/index.js', () => ({ prisma: mocks.prisma }))
+vi.mock('../../db/index.js', async () => ({
+  prisma: Object.assign(mocks.prisma, {
+    tenant: (await import('../../test/core-directory.js')).tenantTable({
+      ten_1: 'org_1',
+      ten_2: 'org_2',
+    }),
+  }),
+}))
 vi.mock('../module-state/index.js', () => ({
   effectiveModules: mocks.effectiveModules,
 }))
@@ -177,10 +185,9 @@ beforeEach(() => {
         ? { id: PRJ_1, tenantId: TEN_1, visibility: 'organization' }
         : null
   )
-  mocks.prisma.projectMember.findFirst.mockResolvedValue({
-    id: 'pm_1',
-    role: 'lead',
-  })
+  mocks.prisma.projectMember.findMany.mockResolvedValue([
+    { id: 'pm_1', role: 'lead' },
+  ])
   mocks.verifyDelegationToken.mockResolvedValue({
     data: null,
     error: { code: 'projects/unauthorized' },

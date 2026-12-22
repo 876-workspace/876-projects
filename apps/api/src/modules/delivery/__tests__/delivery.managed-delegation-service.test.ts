@@ -23,6 +23,9 @@ const {
     run: {
       findFirst: vi.fn(),
     },
+    runStep: {
+      findFirst: vi.fn(),
+    },
   },
   repository: {
     retrieveExecution: vi.fn(),
@@ -953,6 +956,20 @@ describe('delivery.managed-delegation-service', () => {
           },
         ],
       })
+      expect(repository.createManagedDelegation).not.toHaveBeenCalled()
+    })
+
+    it('refuses delegation onto a held Brief', async () => {
+      repository.retrieveBrief.mockResolvedValueOnce(blockedBrief)
+      prisma.runStep.findFirst.mockResolvedValueOnce({ id: 'impstp_held' })
+
+      const result = await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_blocked',
+        allowOpenDecisions: true,
+      })
+
+      expect(result.error?.code).toBe('projects/brief-held')
       expect(repository.createManagedDelegation).not.toHaveBeenCalled()
     })
 

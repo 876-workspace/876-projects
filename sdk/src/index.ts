@@ -483,6 +483,7 @@ export {
   runFinalizeClientWorkItemSchema,
   runFinalizeInputSchema,
   runFinalizeResultSchema,
+  runFinalizeDocumentationSchema,
 } from './types.js'
 export type {
   ClientError,
@@ -962,6 +963,7 @@ export type {
   RunFinalizeClientWorkItem,
   RunFinalizeInput,
   RunFinalizeResult,
+  RunFinalizeDocumentation,
   LimitSnapshotInput,
   RecordLimitSnapshotsInput,
   RecordLimitSnapshotsResult,

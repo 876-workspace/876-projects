@@ -2866,3 +2866,60 @@ describe('close-out on merge', () => {
     expect(calls).toContain('cancel')
   })
 })
+
+describe('Briefs and dry-run blockers', () => {
+  it('parses --complete-briefs as a list of keys', () => {
+    expect(
+      parseRunFinalizeArgs(['--run', 'imprun_1', '--complete-briefs', 'A, B'])
+    ).toMatchObject({ completeBriefs: ['A', 'B'] })
+    expect(
+      parseRunFinalizeArgs(['--run', 'imprun_1', '--complete-briefs'])
+    ).toHaveProperty('error')
+  })
+
+  it('sends the keys and prints the briefs step and the dry-run blockers the server returned', async () => {
+    const sandbox = makeTempDir('eight76-briefs-')
+    const { api, finalizeCalls } = createFakeApi({ openChildExecutionIds: [] })
+    const answer = api.finalize.bind(api)
+    api.finalize = async (organizationId, runId, input) => {
+      const res = await answer(organizationId, runId, input)
+      if (!res.data) return res
+      const steps = res.data.steps.map((step) =>
+        step.name === 'receipt'
+          ? {
+              ...step,
+              detail:
+                'Dry run: cleanup receipt not written. These stop it: briefs: C.',
+            }
+          : step
+      )
+      steps.push({
+        name: 'briefs',
+        status: 'skipped',
+        detail: 'Would close: A, B.',
+      })
+      return { ...res, data: { ...res.data, steps } }
+    }
+
+    const lines: string[] = []
+    await runFinalizeCommand(
+      ['--run', 'imprun_1', '--complete-briefs', 'A,B', '--dry-run'],
+      {
+        api,
+        cwd: sandbox,
+        tmpRoot: path.join(sandbox, 'tmp'),
+        print: (line) => lines.push(line),
+        collectBranchCommits: () => [],
+        listRunWorktrees: () => [],
+      }
+    )
+
+    expect(finalizeCalls[0]?.input.completeBriefs).toEqual(['A', 'B'])
+    expect(lines.find((l) => l.startsWith('briefs:'))).toContain(
+      'Would close: A, B.'
+    )
+    expect(lines.find((l) => l.startsWith('receipt:'))).toContain(
+      'These stop it: briefs: C.'
+    )
+  })
+})

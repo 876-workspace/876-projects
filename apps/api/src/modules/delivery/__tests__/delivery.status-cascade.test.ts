@@ -1270,6 +1270,22 @@ describe('Rule 2: Brief terminal -> RunStep and PlanPhase', () => {
     expect(mocks.store.phases.get('pphase_mix')!.status).toBe('done')
   })
 
+  it('leaves a held Step on hold when its Briefs finish', async () => {
+    seedRun({ status: 'implementing' })
+    seedPlan({ status: 'active' })
+    seedStep({ id: 'impstp_held', status: 'held' })
+    seedBrief({
+      id: 'impbrf_held',
+      stepId: 'impstp_held',
+      status: 'completed',
+    })
+
+    const res = await cascade.cascadeBriefTerminal(TENANT_ID, 'impbrf_held')
+
+    expect(res.stepUpdated).toBe(false)
+    expect(mocks.store.steps.get('impstp_held')!.status).toBe('held')
+  })
+
   it('does not override manually canceled Step or PlanPhase', async () => {
     seedRun({ status: 'implementing' })
     seedPlan({ status: 'active' })
@@ -1290,6 +1306,38 @@ describe('Rule 2: Brief terminal -> RunStep and PlanPhase', () => {
 })
 
 describe('Rule 3 (D02): Implementation start -> Run + Plan + Decisions', () => {
+  it('never accepts the Decisions of a superseded Plan', async () => {
+    seedPlan({ id: 'wpg_new', status: 'active' })
+    seedPlan({ id: 'wpg_old', status: 'superseded' })
+    seedRun({
+      id: 'imprun_1',
+      issueId: 'iss_1',
+      planId: 'wpg_new',
+      status: 'proposed',
+    })
+    mocks.store.planAssociations.push({
+      tenantId: TENANT_ID,
+      planId: 'wpg_old',
+      targetType: 'issue',
+      targetId: 'iss_1',
+    })
+    seedDecision({
+      id: 'impdec_old',
+      runId: null,
+      planId: 'wpg_old',
+      status: 'proposed',
+    })
+
+    const result = await cascade.cascadeImplementationStart(
+      TENANT_ID,
+      'imprun_1'
+    )
+
+    expect(result.acceptedDecisionIds).toEqual([])
+    expect(result.openDecisionIds).toEqual([])
+    expect(mocks.store.decisions.get('impdec_old')!.status).toBe('proposed')
+  })
+
   it('advances proposed Run through planning -> ready -> implementing, activates draft Plans, and accepts proposed Decisions via updateDecision', async () => {
     seedPlan({ id: 'wpg_pinned', status: 'draft' })
     seedPlan({ id: 'wpg_issue', status: 'draft' })

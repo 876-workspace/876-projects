@@ -29,6 +29,8 @@ vi.mock('../release-notes.service.js', () => ({
 }))
 vi.mock('../../../http/session-auth.js', () => ({
   getSessionUserId: () => 'usr_1',
+  // Routers imported behind the controller build their guards on load.
+  requireInternalKeyOrSession: () => vi.fn(),
 }))
 vi.mock('../../../http/result.js', () => ({
   sendProjectsError: sendError,
