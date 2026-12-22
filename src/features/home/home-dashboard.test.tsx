@@ -142,7 +142,7 @@ describe('Home dashboard', () => {
   it('links the Recently completed card to closed issues, not run reports', () => {
     render(<HomeDashboard {...base} />)
     expect(screen.getByText('Nothing closed in the last 24 hours')).toBeTruthy()
-    expect(screen.getByText('No closed issues yet')).toBeTruthy()
+    expect(screen.getByText('No recently closed issues')).toBeTruthy()
     expect(screen.getAllByRole('link', { name: 'See all' }).map(link => link.getAttribute('href'))).toContain('/issues?status=completed')
   })
 

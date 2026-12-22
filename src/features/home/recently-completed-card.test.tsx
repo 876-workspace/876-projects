@@ -118,7 +118,7 @@ describe('Recently completed card', () => {
     await act(async () =>
       resolve({ data: { ...empty, scope: 'mine' }, error: null })
     )
-    expect(screen.getByText('No closed issues yet')).toBeVisible()
+    expect(screen.getByText('No recently closed issues')).toBeVisible()
     expect(
       screen.getByText('Nothing closed in the last 24 hours')
     ).toBeVisible()
@@ -142,6 +142,58 @@ describe('Recently completed card', () => {
     expect(screen.getByRole('link', { name: issue.title })).toBeVisible()
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull())
-    expect(screen.getByText('No closed issues yet')).toBeVisible()
+    expect(screen.getByText('No recently closed issues')).toBeVisible()
+  })
+
+  it('replaces the snapshot and keeps an open group open when an issue joins it', () => {
+    const second = {
+      ...issue,
+      id: 'two',
+      identifier: 'PROJ-2',
+      title: 'Review the update',
+    }
+    const third = {
+      ...issue,
+      id: 'three',
+      identifier: 'PROJ-3',
+      title: 'Ship the update',
+      completedAt: 1990,
+    }
+    const group = (issues: (typeof issue)[]): RecentlyCompleted => ({
+      ...initial,
+      rows: [
+        {
+          ...initial.rows[0]!,
+          kind: 'group',
+          completedAt: issues[0]!.completedAt,
+          count: issues.length,
+          issues,
+        },
+      ],
+    })
+    const view = render(
+      <RecentlyCompletedCard initial={group([issue, second])} now={2000} />
+    )
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Jo Henry closed 2 issues in Projects',
+      })
+    )
+
+    view.rerender(
+      <RecentlyCompletedCard
+        initial={group([third, issue, second])}
+        now={2000}
+      />
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Jo Henry closed 3 issues in Projects',
+      })
+    ).toHaveAttribute('aria-expanded', 'true')
+    expect(screen.queryByRole('button', { name: /closed 2 issues/ })).toBeNull()
+    for (const item of [issue, second, third])
+      expect(screen.getAllByRole('link', { name: item.title })).toHaveLength(1)
   })
 })

@@ -259,7 +259,12 @@ export async function archiveTeamState(
     if (states.length <= 1) throw new TeamWorkflowError('last-state')
     const issues = await tx.issue.findMany({
       where: { tenantId, teamId, workflowStateId: id, deletedAt: null },
-      select: { id: true, startedAt: true },
+      select: {
+        id: true,
+        startedAt: true,
+        completedAt: true,
+        canceledAt: true,
+      },
       orderBy: { id: 'asc' },
     })
     let moved = 0
@@ -273,7 +278,11 @@ export async function archiveTeamState(
         await applyWorkflowStateMove(tx, issue.id, {
             workflowStateId: replacement.id,
             status: replacement.key,
-            ...issueLifecycle(replacement.category, timestamp),
+            ...issueLifecycle(replacement.category, timestamp, {
+              category: state.category,
+              completedAt: issue.completedAt,
+              canceledAt: issue.canceledAt,
+            }),
             ...(replacement.category === 'started' && issue.startedAt === null
               ? { startedAt: timestamp }
               : {}),

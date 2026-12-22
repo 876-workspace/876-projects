@@ -1642,8 +1642,20 @@ async function updateWithoutOutbound(
   let completedAt: bigint | null | undefined
   let canceledAt: bigint | null | undefined
 
+  const existingState = statusChanged
+    ? await workStructure.resolveWorkflowStateByKey(
+        tenant.id,
+        existing.status,
+        existing.teamId
+      )
+    : null
+
   if (statusChanged && targetStatus) {
-    const lifecycle = issueLifecycle(targetStatus.category, timestamp)
+    const lifecycle = issueLifecycle(targetStatus.category, timestamp, {
+      category: existingState?.category,
+      completedAt: existing.completedAt,
+      canceledAt: existing.canceledAt,
+    })
     completedAt = lifecycle.completedAt
     canceledAt = lifecycle.canceledAt
     if (targetStatus.category === 'started' && existing.startedAt == null)
@@ -1704,9 +1716,6 @@ async function updateWithoutOutbound(
       body = { ...body, cycleId: null }
   }
 
-  let existingState: Awaited<
-    ReturnType<typeof workStructure.resolveWorkflowStateByKey>
-  > = null
   if (body.status !== undefined && body.status !== existing.status) {
     eventsToWrite.push({
       type: 'status-changed',
@@ -1714,18 +1723,16 @@ async function updateWithoutOutbound(
       toValue: body.status,
       ...(context?.confirmAutomaticClose ? { metadata: { reason: 'team-inactivity' } } : {}),
     })
-    if (targetStatus?.category === 'completed') {
+    if (
+      targetStatus?.category === 'completed' &&
+      existingState?.category !== 'completed'
+    ) {
       eventsToWrite.push({
         type: 'closed',
         fromValue: existing.status,
         toValue: body.status,
       })
     }
-    existingState = await workStructure.resolveWorkflowStateByKey(
-      tenant.id,
-      existing.status,
-      existing.teamId
-    )
     if (
       (existingState?.category === 'completed' ||
         existingState?.category === 'canceled') &&
