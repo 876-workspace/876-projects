@@ -5,6 +5,7 @@ const issues = vi.hoisted(() => ({
   restoreAfterLapsedClaim: vi.fn(),
 }))
 vi.mock('../issues/index.js', () => ({
+  recordEarlyClaimRelease: vi.fn(),
   moveForClaim: issues.moveForClaim,
   restoreAfterLapsedClaim: issues.restoreAfterLapsedClaim,
   createIssueTransaction: (tx: unknown) => tx,

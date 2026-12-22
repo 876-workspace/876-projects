@@ -7,9 +7,9 @@ Workers run on powerhouse with Claude Sonnet at high effort, one per account. Th
 | 1 Pending fix pull requests | proj-repairs-p1 | claude4 | Merged in #550 |
 | 2 Context and record reads | proj-repairs-p2 | claude3 | Merged in #547 |
 | 3 Run finalize and plan import | proj-repairs-p3 | claude2 | Merged in #551 |
-| 4 Session liveness and Run steps | proj-repairs-p4 | claude4, then claude2 | Running, continued after claude4 ran out |
-| 5 Fleet views, command help and usage sync | proj-repairs-p5 | claude4, then claude3 | Running, continued after claude4 ran out |
-| 6 Remaining failing tests | proj-repairs-p6 | claude2 | Starts at 16:31 UTC |
+| 4 Session liveness and Run steps | proj-repairs-p4 | claude4, then claude2 | Merged in #553 |
+| 5 Fleet views, command help and usage sync | proj-repairs-p5 | claude4, claude3, then claude4 | Running since 17:02 UTC, continued twice after a limit ran out |
+| 6 Remaining failing tests | proj-repairs-p6 | claude2 | Running since 16:32 UTC |
 | 7 Documentation | proj-repairs-p7 | First free | Waiting for all other phases |
 | 8 MCP item references and failing tests | proj-repairs-p8 | claude3 | Merged in #549 |
 | 9 Uncommitted API changes | proj-repairs-p9 | claude2 | Merged in #548 |

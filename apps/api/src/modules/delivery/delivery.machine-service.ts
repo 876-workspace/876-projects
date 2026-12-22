@@ -28,7 +28,7 @@ import {
   type OperationLock,
 } from '@876/projects/contracts'
 import type { Prisma } from '../../db/generated/prisma/client.js'
-import { listOpenOnMachine } from '../agent-sessions/agent-session.repository.js'
+import { listOpenOnMachine } from '../agent-sessions/agent-session.service.js'
 import { z } from 'zod'
 import { getError } from '../../http/errors.js'
 import {

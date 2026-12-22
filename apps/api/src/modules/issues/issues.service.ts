@@ -2366,6 +2366,16 @@ async function updateWithoutOutbound(
         causationDepth: context?.causationDepth ?? 0,
       })
 
+      if (statusChanged && targetStatus?.category === 'completed') {
+        const { cascadePhaseIssueCompleted } =
+          await import('../delivery/delivery.status-cascade.js')
+        await cascadePhaseIssueCompleted(
+          tenant.id,
+          existing.id,
+          tx.transactionClient
+        )
+      }
+
       if (statusChanged) {
         await automation.appendOutboxEvent(tx.transactionClient, {
           tenantId: tenant.id,
@@ -4034,4 +4044,11 @@ export function removeLabelsForGroupKeepLatest(
   ...args: Parameters<typeof repository.removeLabelsForGroupKeepLatest>
 ) {
   return repository.removeLabelsForGroupKeepLatest(...args)
+}
+
+/** Adopts a Goal inside the caller's transaction when the Issue has none. */
+export function setIssueGoalIfMissing(
+  ...input: Parameters<typeof repository.setIssueGoalIfMissing>
+) {
+  return repository.setIssueGoalIfMissing(...input)
 }
