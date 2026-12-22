@@ -255,6 +255,14 @@ vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../../releases/releases.repository.js', () => releasesRepo)
 vi.mock('../issues.repository.js', () => repository)
+// Run step progress is covered by delivery.step-progress.test.ts.
+vi.mock(
+  '../../delivery/delivery.status-cascade.js',
+  async (importOriginal) => ({
+    ...(await importOriginal<object>()),
+    cascadePhaseIssueCompleted: vi.fn(async () => 0),
+  })
+)
 vi.mock('../issue-links.repository.js', () => issueLinksRepo)
 vi.mock('../../automation/index.js', () => automation)
 vi.mock('../../workflows/index.js', () => workflows)

@@ -112,6 +112,7 @@ vi.mock('../../../platform/workspace-membership.js', () => ({
 }))
 vi.mock('../../delivery/delivery.status-cascade.js', () => ({
   cascadeGoalStatusSafely: vi.fn(async () => undefined),
+  cascadePhaseIssueCompleted: vi.fn(async () => 0),
 }))
 vi.mock('../issue-team-authorization.js', () => ({
   canBulkEditIssue: vi.fn(async () => true),

@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1797955342,
+  "importedAt": 1797963955,
   "project": "PROJ",
   "planId": "wpg_01a29dda7614723cbb0d80e48734fccb",
   "runId": "imprun_01a29dda7b7077e5b7e8a019491f6c60",
@@ -76,7 +76,7 @@
     "briefs/04-session-liveness-and-run-steps.md": {
       "kind": "brief",
       "id": "impbrf_01a29dda910f722899a7f72714a8d96a",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Keep working sessions alive and show real step progress",
         "objective": "A session that is calling 876 tools stays open, sits only on the Issue it claimed, and shows true step progress.",
@@ -91,7 +91,7 @@
     "briefs/05-fleet-views-help-and-usage-sync.md": {
       "kind": "brief",
       "id": "impbrf_01a29dda944c73f7b9a93220759dd79d",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Finish the fleet views, command help and usage sync",
         "objective": "Each account and live machine appears once everywhere, every command explains itself, and the usage sync records readings again.",
@@ -106,7 +106,7 @@
     "briefs/06-uncommitted-worker-changes.md": {
       "kind": "brief",
       "id": "impbrf_01a29dda97317581bd13e5a0175729cf",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Recover the uncommitted CLI test fixes and repair the remaining failing tests",
         "objective": "Every uncommitted change in one checkout on powerhouse is landed, already on `main`, or dropped for a stated reason. The CLI, MCP, API and SDK test suites then pass in full.",
@@ -121,11 +121,11 @@
     "briefs/07-documentation.md": {
       "kind": "brief",
       "id": "impbrf_01a29dda9a5573ae920f14551670431d",
-      "action": "unchanged",
+      "action": "updated",
       "base": {
         "title": "Document the repaired agent and fleet behaviour",
-        "objective": "The 876 Projects documentation matches the merged behaviour of phases 1 to 6.",
-        "body": "Phase 7 · Issue PROJ-1166\n\n## Objective\n\nThe 876 Projects documentation matches the merged behaviour of phases 1 to 6.\n\n## Requirements\n\n1. Read the merged code and the reports in `plans/agent-and-fleet-defect-repairs/reports/` first.\n2. Update the existing pages that cover: the context call, finalizing a Run (blockers, held phases, `--complete-briefs`), plan import (`--continues`, `--supersedes`, `Held:`), session lifetime, the live view tree, fleet accounts, retiring a machine, and usage collection. Create a page only when none covers the subject.\n3. Write each page as Markdown under `plans/agent-and-fleet-defect-repairs/reports/07-pages/`, with its target page named at the top. The orchestrator publishes them.\n4. Run every command example you include with `--help` or `--dry-run`, never in a way that changes data.\n\n## Out of scope\n\nCode changes. A `docs/` folder in the repository.\n\n## Verification\n\nEach statement points to the code that supports it, listed in the report.\n\n## Constraints\n\n- Work only in `/root/wt/proj-repairs-p7` on branch `docs/agent-and-fleet-repairs` (already checked out, dependencies installed). Edit and report; the orchestrator commits, pushes and merges.\n- Reproduce each defect in a failing test before you change the code.\n- Pre-launch: replace wrong code outright. Add no compatibility layers or version fields.\n- Leave generated files alone unless the package script regenerates them. Do not start servers, deploy, or call the live service to change data. Do not start other agents.\n- Run changed test files with `pnpm --filter <package> exec vitest run <files>`, one command at a time. Packages: `@876/projects-api`, `@876/projects-mcp`, `@876/agent-runtime` (cli), `@876/projects` (sdk). Typecheck each package you changed with `pnpm --filter <package> typecheck`; build the sdk first if types look stale.\n- If a test fails, check whether it also fails on `origin/main` and record the result. Never delete or weaken a test to make it pass.\n- Finish every item without stopping to ask. If one can't be done, finish the rest and say why in the report.\n- Write plain English in text people read: full sentences, no internal nicknames.\n\n## Deliverables\n\nThe changes, and `plans/agent-and-fleet-defect-repairs/reports/07-documentation.md` with: Summary, Changes (one entry per Issue with cause and fix), Changed files, Verification (table), Deviations, Known limitations.\n",
+        "objective": "The 876 Projects documentation matches the merged behaviour of phases 1 to 5 and 8 to 10.",
+        "body": "Phase 7 · Issue PROJ-1166\n\n## Objective\n\nThe 876 Projects documentation matches the merged behaviour of phases 1 to 5 and 8 to 10.\n\n## Requirements\n\n1. Read the merged code and the reports in `plans/agent-and-fleet-defect-repairs/reports/` first.\n2. Update the existing pages that cover: the context call, finalizing a Run (blockers, held phases, `--complete-briefs`), plan import (`--continues`, `--supersedes`, `Held:`), session lifetime, the live view tree, fleet accounts, retiring a machine, and usage collection. Create a page only when none covers the subject.\n3. Write each page as Markdown under `plans/agent-and-fleet-defect-repairs/reports/07-pages/`, with its target page named at the top. The orchestrator publishes them.\n4. Also cover how Run steps move with the work: running when a worker starts or a linked pull request opens, completed when every Issue of the phase is Done, and unchanged while held.\n5. Write or update the software overview pages the documentation check lists as open for `apps/api`, `cli`, `mcp` and `sdk`. Read the current list with `eight76 docs coverage --project PROJ --json`. Describe only modules that the phase reports name as changed.\n6. Phase 6 is still running and changes tests only, apart from small fixes. Do not wait for it or document it.\n7. Run every command example you include with `--help` or `--dry-run`, never in a way that changes data.\n\n## Out of scope\n\nCode changes. A `docs/` folder in the repository.\n\n## Verification\n\nEach statement points to the code that supports it, listed in the report.\n\n## Constraints\n\n- Work only in `/root/wt/proj-repairs-p7` on branch `docs/agent-and-fleet-repairs` (already checked out, dependencies installed). Edit and report; the orchestrator commits, pushes and merges.\n- Pre-launch: replace wrong code outright. Add no compatibility layers or version fields.\n- Leave generated files alone unless the package script regenerates them. Do not start servers, deploy, or call the live service to change data. Do not start other agents.\n- Run changed test files with `pnpm --filter <package> exec vitest run <files>`, one command at a time. Packages: `@876/projects-api`, `@876/projects-mcp`, `@876/agent-runtime` (cli), `@876/projects` (sdk). Typecheck each package you changed with `pnpm --filter <package> typecheck`; build the sdk first if types look stale.\n- If a test fails, check whether it also fails on `origin/main` and record the result. Never delete or weaken a test to make it pass.\n- Finish every item without stopping to ask. If one can't be done, finish the rest and say why in the report.\n- Write plain English in text people read: full sentences, no internal nicknames.\n\n## Deliverables\n\nThe changes, and `plans/agent-and-fleet-defect-repairs/reports/07-documentation.md` with: Summary, Changes (one entry per Issue with cause and fix), Changed files, Verification (table), Deviations, Known limitations.\n",
         "size": null,
         "parent": null,
         "parentSections": [],
@@ -168,7 +168,7 @@
       "id": "pdoc_01a29dda76d5718caa042120566d84f5",
       "action": "unchanged",
       "base": {
-        "body": "# Runbook\n\nWorkers run on powerhouse with Claude Sonnet at high effort, one per account. The main account is kept for the orchestrator.\n\n| Phase | Worktree | Account | Status |\n| --- | --- | --- | --- |\n| 1 Pending fix pull requests | proj-repairs-p1 | claude4 | Merged in #550 |\n| 2 Context and record reads | proj-repairs-p2 | claude3 | Merged in #547 |\n| 3 Run finalize and plan import | proj-repairs-p3 | claude2 | Merged in #551 |\n| 4 Session liveness and Run steps | proj-repairs-p4 | claude4, then claude2 | Running, continued after claude4 ran out |\n| 5 Fleet views, command help and usage sync | proj-repairs-p5 | claude4, then claude3 | Running, continued after claude4 ran out |\n| 6 Remaining failing tests | proj-repairs-p6 | claude2 | Starts at 16:31 UTC |\n| 7 Documentation | proj-repairs-p7 | First free | Waiting for all other phases |\n| 8 MCP item references and failing tests | proj-repairs-p8 | claude3 | Merged in #549 |\n| 9 Uncommitted API changes | proj-repairs-p9 | claude2 | Merged in #548 |\n| 10 API and SDK tests outside delivery | proj-repairs-p10 | claude3 | Merged in #552 |\n\nAfter the final merge: ask who owns the release, then deploy once, retire foxy-boxy, install the usage-sync script on both machines and rebuild the command line tool.\n"
+        "body": "# Runbook\n\nWorkers run on powerhouse with Claude Sonnet at high effort, one per account. The main account is kept for the orchestrator.\n\n| Phase | Worktree | Account | Status |\n| --- | --- | --- | --- |\n| 1 Pending fix pull requests | proj-repairs-p1 | claude4 | Merged in #550 |\n| 2 Context and record reads | proj-repairs-p2 | claude3 | Merged in #547 |\n| 3 Run finalize and plan import | proj-repairs-p3 | claude2 | Merged in #551 |\n| 4 Session liveness and Run steps | proj-repairs-p4 | claude4, then claude2 | Merged in #553 |\n| 5 Fleet views, command help and usage sync | proj-repairs-p5 | claude4, claude3, then claude4 | Merged in #554 |\n| 6 Remaining failing tests | proj-repairs-p6 | claude2 | Running since 16:32 UTC |\n| 7 Documentation | proj-repairs-p7 | claude4, medium effort | Running since 18:35 UTC, beside phase 6 |\n| 8 MCP item references and failing tests | proj-repairs-p8 | claude3 | Merged in #549 |\n| 9 Uncommitted API changes | proj-repairs-p9 | claude2 | Merged in #548 |\n| 10 API and SDK tests outside delivery | proj-repairs-p10 | claude3 | Merged in #552 |\n\nAfter the final merge: ask who owns the release, then deploy once, retire foxy-boxy, install the usage-sync script on both machines and rebuild the command line tool.\n\nUsage sync install notes:\n\n- Rebuild the command line tool with `AGENT_TOOLS_DTS=0`; the declaration step runs out of memory.\n- Copy `cli/scripts/usage-sync-worker.mjs` to `/usr/local/bin/`. `usage-sync` clears the environment, so on hz-main change the script's default CLI path to `/root/wt/agent-tools-main/cli/dist/cli.js`.\n- Apply the wrapper change from the phase 5 report to `/usr/local/bin/usage-readonly`. The program paths in that file differ between the machines, so edit it in place.\n- `window-active` on hz-main falls back to `eight76 accounts list` when its accounts file is missing, so the new script does not need to write it.\n- Run `usage-sync --now` and read `/var/log/usage-sync.log`.\n"
       }
     },
     "briefs/08-mcp-item-references-and-failing-tests.md": {

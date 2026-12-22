@@ -12,6 +12,7 @@ import {
   agentRouteHealthSchema,
   type AgentRouteHealth,
 } from './route-health.js'
+import { mergeFleetAccounts, sameAccountRef } from './account-identity.js'
 import {
   fleetAccountReadinessSchema,
   fleetReadyNowSchema,
@@ -638,6 +639,12 @@ export const fleetAccountHistorySchema = z.object({
 /** Aggregated account state, enrolled machines, tightest window, suspensions, and bucket readings. */
 export const fleetAccountSchema = z.object({
   accountRef: z.string(),
+  /** Other references of this same account, such as a shortened one. */
+  aliasRefs: z.array(z.string()).optional(),
+  /** Installs under this account's name that are not linked to it. */
+  unlinkedInstalls: z
+    .array(z.object({ accountRef: z.string(), machines: z.array(z.string()) }))
+    .optional(),
   label: z.string(),
   displayName: z.string().nullable().optional(),
   providerKey: z.string(),
@@ -774,7 +781,9 @@ export function machinesSummary(fleet: FleetStatus): string {
 }
 
 export function unlinkedInstallsNote(count: number | null): string {
-  return count === null ? '' : ` (${count} installs not linked)`
+  return count === null
+    ? ''
+    : ` (${count} ${count === 1 ? 'install' : 'installs'} not linked)`
 }
 
 export function quotaCheckIn(
@@ -782,21 +791,18 @@ export function quotaCheckIn(
   now = Math.floor(Date.now() / 1000),
   suspendedRoutes: readonly AgentRouteHealth[] = []
 ) {
-  const nameOf = (account: FleetAccount) =>
-    `${account.providerKey}\0${account.label}`
-  const entriesByName = new Map<string, number>()
-  for (const account of accounts)
-    entriesByName.set(
-      nameOf(account),
-      (entriesByName.get(nameOf(account)) ?? 0) + 1
-    )
-  const readings = accounts.map((account) => {
+  const readings = mergeFleetAccounts(accounts, now).map((account) => {
+    const unlinked = (account.unlinkedInstalls ?? []).filter(
+      (install) => install.machines.length > 0
+    ).length
     // A billing or authentication refusal shows its cause instead of a stale reading.
     const refusal = suspendedRoutes.find(
       (route) =>
         route.status === 'suspended' &&
         route.reason === 'auth' &&
-        route.accountRef === account.accountRef
+        [account.accountRef, ...(account.aliasRefs ?? [])].some((ref) =>
+          sameAccountRef(route.accountRef, ref)
+        )
     )
     const currentRows = account.windows.filter((row) => !row.cleared)
     const observedAt = currentRows.reduce<number | null>(
@@ -881,11 +887,8 @@ export function quotaCheckIn(
         })
         .sort((a, b) => a.order - b.order)
         .map((line) => line.text),
-      /** How many entries share this label and provider; null when only this one does. */
-      unlinkedInstalls:
-        entriesByName.get(nameOf(account))! > 1
-          ? entriesByName.get(nameOf(account))!
-          : null,
+      /** Installs not linked to this account; null when there are none. */
+      unlinkedInstalls: unlinked || null,
       ...(observedAt === null
         ? { ageSeconds: null, stale: null }
         : usageReadingAge(observedAt, now)),

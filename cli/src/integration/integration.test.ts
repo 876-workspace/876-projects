@@ -1719,6 +1719,7 @@ describe('automatic harness lifecycle', () => {
             plan: ['Work'],
             stage: 'planning',
             nativeRef: `${harness}:native`,
+            unplanned: true,
             projectKey: 'WEB',
             identity: {
               harness,

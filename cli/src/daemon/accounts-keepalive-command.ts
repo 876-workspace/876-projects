@@ -1,5 +1,6 @@
 import type { ProjectsClient } from '@876/projects'
 import { daemonPaths } from '@876/projects/agent-daemon'
+import { sameAccountRef } from '@876/projects'
 import {
   DEFAULT_KEEP_ALIVE_SETTINGS,
   keepAliveSettingsSchema,
@@ -112,7 +113,9 @@ export async function commandAccountKeepAlive(
     deps.accounts ?? (() => listKeepAliveAccounts(host))
   )()
   const local =
-    reachable.find((entry) => entry.accountRef === resolved.accountRef) ??
+    reachable.find((entry) =>
+      sameAccountRef(entry.accountRef, resolved.accountRef)
+    ) ??
     (resolved.accountRef === target
       ? reachable.find((entry) => entry.name === target)
       : undefined)

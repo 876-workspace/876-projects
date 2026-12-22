@@ -16,7 +16,7 @@ import {
   installScope,
 } from './account-refusal.js'
 import { usageReadingAge } from '@876/projects/usage-ledger'
-import { quotaCheckIn, type FleetStatus } from '@876/projects'
+import { findFleetAccount, quotaCheckIn, sameAccountRef, type FleetStatus } from '@876/projects'
 import { buildFleetContext, formatFleetContext, type FleetContext } from '../fleet-context.js'
 import { createBucketMap } from './buckets.js'
 import type { HostEnvironment } from '../env.js'
@@ -24,7 +24,13 @@ import type { HarnessId } from '../harness.js'
 import { collectUsageSnapshot, formatUsageSnapshot } from './usage-snapshot.js'
 import { diagnoseUsageReader } from './usage-debug.js'
 
-export const USAGE_HELP = 'Usage: eight76 usage [snapshot [--local|--refresh] [--json]] | check --harness <h> --account <a> --verbose | check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]'
+export const USAGE_HELP = [
+  'Usage: eight76 usage [snapshot [--local|--refresh] [--json]]',
+  '       eight76 usage snapshot [--local|--refresh] [--json]',
+  '       eight76 usage collect [--account <name>] [--json]',
+  '       eight76 usage check --harness <h> --account <a> --verbose',
+  '       eight76 usage check|classify|show --harness <h> --account <a> --model <m> [--exit-code <n>] [--signal <s>] [--observed-at <epoch-seconds>]',
+].join('\n')
 
 /** Shows this machine's failed reads beside the accounts of the merged view. */
 function withLocalErrors(
@@ -34,7 +40,7 @@ function withLocalErrors(
   return {
     ...context,
     accounts: context.accounts.map((account) => {
-      const failed = snapshot?.accounts.find((local) => local.accountRef === account.accountRef && local.lastError)?.lastError
+      const failed = snapshot?.accounts.find((local) => sameAccountRef(local.accountRef, account.accountRef) && local.lastError)?.lastError
       return failed
         ? {
             ...account,
@@ -54,6 +60,16 @@ export async function commandUsage(
   deps: { readFleet?: () => Promise<FleetStatus | null>; usage?: Omit<UsageStepDeps, 'now'>; stdin?: () => Promise<string>; now?: number; route?: InstallRoute; probes?: RunPreflightOptions['probes'] } = {}
 ): Promise<number> {
   const [command = 'snapshot', ...flags] = argv
+  if (command === 'collect') {
+    const { commandUsageCollect } = await import('./usage-collect.js')
+    const rest = flags.filter((flag) => flag !== '--json')
+    const [flag, account] = rest
+    if (rest.length && (rest.length !== 2 || flag !== '--account' || account!.startsWith('-'))) {
+      out.log(USAGE_HELP)
+      return 2
+    }
+    return commandUsageCollect(host, out, { account, json: flags.includes('--json') }, deps)
+  }
   if (command === 'snapshot') {
     if (flags.some((flag) => !['--json', '--local', '--refresh'].includes(flag))) {
       out.log(USAGE_HELP)
@@ -116,7 +132,7 @@ export async function commandUsage(
       generatedAt: snapshot.generatedAt,
       accounts: snapshot.accounts.map((account) => ({
         account: account.account, accountRef: account.accountRef, harness: account.harness,
-        machines: remote?.accounts?.find((entry) => entry.accountRef === account.accountRef)?.machines ?? [],
+        machines: findFleetAccount(remote?.accounts ?? [], account.accountRef)?.machines ?? [],
         state: account.quota, ageSeconds: account.ageSeconds, collectorHealth: account.collectorHealth,
         error: account.lastError?.message ?? account.lastError?.reason ?? account.refusal ?? (account.freshness !== 'fresh' ? 'stale reading' : null),
         windows: account.windows.map((window) => ({

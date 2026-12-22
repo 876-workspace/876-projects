@@ -40,7 +40,7 @@ const { repository, accountsRepo, shared, delivery, routeHealth, locksRepo } =
     locksRepo: { list: vi.fn() },
   }))
 const sessions = vi.hoisted(() => ({ listOpenOnMachine: vi.fn() }))
-vi.mock('../../agent-sessions/agent-session.repository.js', () => sessions)
+vi.mock('../../agent-sessions/agent-session.service.js', () => sessions)
 vi.mock('../delivery.machine-repository.js', () => repository)
 vi.mock('../delivery.accounts-repository.js', () => accountsRepo)
 vi.mock('../delivery.service.js', () => shared)

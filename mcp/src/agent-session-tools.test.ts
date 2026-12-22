@@ -649,6 +649,79 @@ describe('agent sessions', () => {
       await s.close()
     }
   })
+  describe('ending another session of the same native session', () => {
+    const nativeRefs: Record<string, string | null> = {
+      mine: 'claude-code:native-1',
+      earlier: 'claude-code:native-1',
+      theirs: 'claude-code:native-2',
+      unregistered: null,
+    }
+    async function bound(
+      current: string,
+      overrides: Partial<Config> = {}
+    ): Promise<Awaited<ReturnType<typeof setup>>> {
+      const s = await setup(overrides)
+      s.retrieve.mockImplementation(
+        async (_org, id) =>
+          ({
+            data: { id, parentId: null, nativeRef: nativeRefs[id] },
+            error: null,
+          }) as never
+      )
+      setCurrentSession(current)
+      return s
+    }
+    const end = (s: Awaited<ReturnType<typeof setup>>, session: string) =>
+      callOperation(s.registry, 'session.end', {
+        session,
+        outcome: 'completed',
+        summary: 'Done',
+      })
+
+    it('ends an earlier session of its own native session', async () => {
+      const s = await bound('mine')
+      try {
+        const result = await end(s, 'earlier')
+        expect(result.isError).not.toBe(true)
+        expect(s.end).toHaveBeenCalledWith(
+          config.organizationId,
+          'earlier',
+          expect.objectContaining({ outcome: 'completed' })
+        )
+        expect(getCurrentSession()).toBe('mine')
+      } finally {
+        await s.close()
+      }
+    })
+
+    it.each([
+      ['a session of another native session', 'mine', 'theirs'],
+      ['a session with no native session', 'mine', 'unregistered'],
+      ['anything, when neither has a native session', 'unregistered', 'gone'],
+    ])('refuses to end %s', async (_name, current, target) => {
+      const s = await bound(current)
+      try {
+        const result = await end(s, target)
+        expect(textOf(result)).toContain(
+          `session "${target}" does not match the bound session "${current}".`
+        )
+        expect(s.end).not.toHaveBeenCalled()
+      } finally {
+        await s.close()
+      }
+    })
+
+    it('keeps a delegated worker to its own session', async () => {
+      const s = await bound('mine', workerPrincipal('mine'))
+      try {
+        const result = await end(s, 'earlier')
+        expect(result.isError).toBe(true)
+        expect(s.end).not.toHaveBeenCalled()
+      } finally {
+        await s.close()
+      }
+    })
+  })
   it('limits worker lists to the bound session', async () => {
     const s = await setup(workerPrincipal())
     try {

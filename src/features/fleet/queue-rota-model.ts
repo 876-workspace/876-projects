@@ -1,4 +1,6 @@
 import {
+  findFleetAccount,
+  mergeFleetAccounts,
   formatResetDuration,
   type AgentSession,
   type ExecutionBoard,
@@ -539,9 +541,13 @@ export function buildQueueRotaModel(input: {
   const windowEnd = windowStart + windowSpan
   const minWidthPercent = scale === 'week' ? 2.2 : 3.2
 
+  // The board shortens account references; every row below uses the account's own.
+  const accounts = mergeFleetAccounts(fleet.accounts, now)
   const accountsByRef = new Map<string, FleetAccount>(
-    fleet.accounts.map((account) => [account.accountRef, account])
+    accounts.map((account) => [account.accountRef, account])
   )
+  const accountRefOf = (ref: string) =>
+    findFleetAccount(accounts, ref)?.accountRef ?? ref
   const fleetMachineById = new Map<string, Machine>(
     fleet.machines.map((machine) => [machine.id, machine])
   )
@@ -624,7 +630,8 @@ export function buildQueueRotaModel(input: {
       if (!geom) continue
       const status = requestBlockStatus(req.state)
       const acctLabel = req.accountRef
-        ? (accountsByRef.get(req.accountRef)?.label ?? req.accountRef)
+        ? (accountsByRef.get(accountRefOf(req.accountRef))?.label ??
+          req.accountRef)
         : null
       const metaParts = [
         req.memoryMb ? formatMb(req.memoryMb) : null,
@@ -891,7 +898,8 @@ export function buildQueueRotaModel(input: {
       queuePosition: isWaiting ? nextPos : null,
       waitReason: waitText(row),
       accountLabel: row.accountRef
-        ? (accountsByRef.get(row.accountRef)?.label ?? row.accountRef)
+        ? (accountsByRef.get(accountRefOf(row.accountRef))?.label ??
+          row.accountRef)
         : null,
       stateTone: requestStateTone(row.state),
     }
@@ -925,17 +933,18 @@ export function buildQueueRotaModel(input: {
   >()
   for (const item of orderedRequests) {
     if (!item.accountRef) continue
-    const counts = requestsByAccount.get(item.accountRef) ?? {
+    const accountRef = accountRefOf(item.accountRef)
+    const counts = requestsByAccount.get(accountRef) ?? {
       active: 0,
       waiting: 0,
     }
     if (item.isHolding) counts.active += 1
     if (item.isWaiting) counts.waiting += 1
-    requestsByAccount.set(item.accountRef, counts)
+    requestsByAccount.set(accountRef, counts)
   }
 
   const accountRefs = new Set<string>([
-    ...fleet.accounts.map((a) => a.accountRef),
+    ...accounts.map((a) => a.accountRef),
     ...requestsByAccount.keys(),
   ])
 

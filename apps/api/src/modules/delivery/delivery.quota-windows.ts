@@ -1,3 +1,8 @@
+import {
+  accountRefResolver,
+  mergeFleetAccounts,
+  preferUsageReading,
+} from '@876/projects/contracts'
 import type {
   AccountKind,
   AccountPlanSummary,
@@ -157,19 +162,14 @@ function dedupeSnapshotsByWindow(
     const reading = toUsageLimitReading(snap, now)
     const key = `${reading.harnessKey}\0${reading.accountRef}\0${reading.bucket}\0${reading.windowKind}\0${reading.scopeModel ?? ''}`
     const prev = latest.get(key)
-    if (
-      !prev ||
-      reading.observedAt > prev.observedAt ||
-      (reading.observedAt === prev.observedAt && reading.cleared)
-    ) {
-      latest.set(key, reading)
-    }
+    latest.set(key, prev ? preferUsageReading(prev, reading, now) : reading)
   }
   return currentUsageReadings([...latest.values()])
 }
 
 type AccountSummaryGroup = {
   accountRef: string
+  aliasRefs?: string[]
   label: string
   displayName: string | null
   providerKey: string
@@ -247,15 +247,43 @@ function buildGroupedAccounts(params: {
   dropOrphanReadings?: boolean
   now: number
 }): AccountSummaryGroup[] {
+  // One account can be stored under its full reference and a shortened one.
+  const resolve = accountRefResolver([
+    ...params.accounts,
+    ...params.snapshots,
+    ...(params.suspendedRoutes ?? []).flatMap((route) =>
+      route.accountRef ? [{ accountRef: route.accountRef }] : []
+    ),
+  ])
+  const aliases = new Map<string, Set<string>>()
+  const canonical = (accountRef: string, providerKey?: string) => {
+    const full = resolve(accountRef, providerKey)
+    if (full !== accountRef)
+      aliases.set(full, (aliases.get(full) ?? new Set()).add(accountRef))
+    return full
+  }
+
   const accountsByRef = new Map<string, AccountWithInstancesRow[]>()
-  for (const account of params.accounts) {
+  // The row stored under the full reference leads its account.
+  const rows = params.accounts
+    .map((row) => ({
+      ...row,
+      accountRef: canonical(row.accountRef, row.providerKey),
+      shortened: resolve(row.accountRef, row.providerKey) !== row.accountRef,
+    }))
+    .sort((a, b) => Number(a.shortened) - Number(b.shortened))
+  for (const account of rows) {
     const list = accountsByRef.get(account.accountRef)
     if (list) list.push(account)
     else accountsByRef.set(account.accountRef, [account])
   }
 
   const windowsByRef = new Map<string, UsageLimitReading[]>()
-  for (const reading of dedupeSnapshotsByWindow(params.snapshots, params.now)) {
+  const snapshots = params.snapshots.map((row) => ({
+    ...row,
+    accountRef: canonical(row.accountRef),
+  }))
+  for (const reading of dedupeSnapshotsByWindow(snapshots, params.now)) {
     const list = windowsByRef.get(reading.accountRef)
     if (list) list.push(reading)
     else windowsByRef.set(reading.accountRef, [reading])
@@ -268,15 +296,16 @@ function buildGroupedAccounts(params: {
         ? { ...original, bucket: 'gemini' }
         : original
     if (route.status !== 'suspended' || !route.accountRef) continue
-    const list = routesByRef.get(route.accountRef)
+    const accountRef = canonical(route.accountRef)
+    const list = routesByRef.get(accountRef)
     if (list) list.push(route)
-    else routesByRef.set(route.accountRef, [route])
+    else routesByRef.set(accountRef, [route])
   }
 
   const refs = new Set<string>()
   for (const ref of windowsByRef.keys()) refs.add(ref)
   if (params.includeEmptyAccounts) {
-    for (const account of params.accounts) refs.add(account.accountRef)
+    for (const account of rows) refs.add(account.accountRef)
     for (const ref of routesByRef.keys()) refs.add(ref)
   }
 
@@ -316,6 +345,10 @@ function buildGroupedAccounts(params: {
     )
 
     const label = account?.label ?? accountRef
+    const described = <K extends 'displayName' | 'planLabel' | 'planId'>(
+      field: K
+    ) => matchingAccounts.find((row) => row[field])?.[field] ?? null
+    const planId = described('planId')
     const providerKey =
       account?.providerKey ??
       windows[0]?.harnessKey ??
@@ -417,12 +450,15 @@ function buildGroupedAccounts(params: {
 
     groups.push({
       accountRef,
+      ...(aliases.has(accountRef)
+        ? { aliasRefs: [...aliases.get(accountRef)!] }
+        : {}),
       label,
-      displayName: account?.displayName ?? null,
+      displayName: described('displayName'),
       providerKey,
       kind,
-      planLabel: account?.planLabel ?? null,
-      plan: (account?.planId ? params.plansById?.get(account.planId) : null) ?? null,
+      planLabel: described('planLabel'),
+      plan: (planId ? params.plansById?.get(planId) : null) ?? null,
       status,
       machines,
       installs,
@@ -450,11 +486,14 @@ export function buildFleetAccounts(params: {
   includeDisabled?: boolean
   now: number
 }): FleetAccount[] {
-  return buildGroupedAccounts({
-    ...params,
-    includeEmptyAccounts: true,
-    dropOrphanReadings: true,
-  })
+  return mergeFleetAccounts(
+    buildGroupedAccounts({
+      ...params,
+      includeEmptyAccounts: true,
+      dropOrphanReadings: true,
+    }),
+    params.now
+  )
 }
 
 /** Builds account-grouped quota limit summaries for eight76 usage. */

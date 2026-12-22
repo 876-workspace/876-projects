@@ -6,6 +6,7 @@ const world = vi.hoisted(() => ({
   created: 0,
 }))
 vi.mock('../issues/index.js', () => ({
+  recordEarlyClaimRelease: vi.fn(),
   moveForClaim: vi.fn(async () => ({
     moved: true,
     previousStatus: 'todo',

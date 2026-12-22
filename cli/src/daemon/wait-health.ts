@@ -1,4 +1,4 @@
-import type { AgentSession, ExecutionReport } from '@876/projects'
+import { sameAccountRef, type AgentSession, type ExecutionReport } from '@876/projects'
 import {
   formatDuration,
   type DaemonEvent,
@@ -190,7 +190,7 @@ export function routeScopeMatchesWorker(
   if (
     accountRef &&
     accountRef !== '*' &&
-    accountRef !== (worker.accountRef ?? null)
+    !sameAccountRef(accountRef, worker.accountRef)
   )
     return false
   const workerBucket = buckets.bucketOf(workerHarness, worker.model)

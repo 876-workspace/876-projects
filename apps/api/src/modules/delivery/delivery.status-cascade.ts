@@ -255,6 +255,263 @@ export function deriveNextGoalStatus(
   return null
 }
 
+/** A step no worker or pull request has started. Held and blocked stay put. */
+const UNSTARTED_STEP_STATUSES: ReadonlySet<string> = new Set([
+  'planned',
+  'ready',
+])
+
+/** Statuses a cascade never completes a step from. */
+const UNCOMPLETABLE_STEP_STATUSES: ReadonlySet<string> = new Set([
+  'completed',
+  'canceled',
+  // A hold is lifted by a person or an import, never by a cascade.
+  'held',
+])
+
+type StepCause = { briefId: string | null; executionId: string | null }
+
+async function findCascadeStep(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  stepId: string
+) {
+  return client.runStep.findFirst({
+    where: { tenantId, id: stepId },
+    select: {
+      id: true,
+      runId: true,
+      status: true,
+      startedAt: true,
+      finishedAt: true,
+      run: {
+        select: {
+          id: true,
+          projectId: true,
+          issueId: true,
+          status: true,
+        },
+      },
+    },
+  })
+}
+
+/** The one way a cascade writes a Run step's status, with its delivery event. */
+async function writeStepStatus(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  step: NonNullable<Awaited<ReturnType<typeof findCascadeStep>>>,
+  toStatus: 'running' | 'completed',
+  cause: StepCause
+): Promise<void> {
+  const timestamp = now()
+  await client.runStep.update({
+    where: { id: step.id },
+    data: {
+      status: toStatus,
+      ...(toStatus === 'running' && step.startedAt === null
+        ? { startedAt: timestamp }
+        : {}),
+      ...(toStatus === 'completed' && step.finishedAt === null
+        ? { finishedAt: timestamp }
+        : {}),
+      updatedAt: timestamp,
+    },
+  })
+  await client.deliveryEvent.create({
+    data: {
+      id: generateId('deliveryEvent'),
+      tenantId,
+      projectId: step.run.projectId,
+      issueId: step.run.issueId,
+      runId: step.run.id,
+      subjectType: 'step',
+      subjectId: step.id,
+      stepId: step.id,
+      briefId: cause.briefId,
+      executionId: cause.executionId,
+      reportId: null,
+      eventType: 'step.status-changed',
+      actorType: 'system',
+      actorUserId: null,
+      actorExecutionId: null,
+      metadata: { fromStatus: step.status, toStatus },
+      occurredAt: timestamp,
+      createdAt: timestamp,
+    },
+  })
+}
+
+async function startStep(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  stepId: string,
+  cause: StepCause
+): Promise<boolean> {
+  const step = await findCascadeStep(client, tenantId, stepId)
+  if (
+    !step ||
+    !UNSTARTED_STEP_STATUSES.has(step.status) ||
+    isTerminalRunStatus(step.run.status)
+  )
+    return false
+  await writeStepStatus(client, tenantId, step, 'running', cause)
+  return true
+}
+
+/** A Run that completed may still record a step; a dead one records nothing. */
+async function completeStep(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  stepId: string,
+  cause: StepCause,
+  isFinished: () => Promise<boolean>
+): Promise<boolean> {
+  const step = await findCascadeStep(client, tenantId, stepId)
+  if (
+    !step ||
+    UNCOMPLETABLE_STEP_STATUSES.has(step.status) ||
+    step.run.status === 'canceled' ||
+    step.run.status === 'failed' ||
+    !(await isFinished())
+  )
+    return false
+  await writeStepStatus(client, tenantId, step, 'completed', cause)
+  return true
+}
+
+/** A Plan phase's steps: the one imported for it and those of its Briefs. */
+async function listPhaseStepIds(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  phaseId: string
+): Promise<string[]> {
+  const imported = await client.runStep.findMany({
+    where: { tenantId, sourceRef: phaseId },
+    select: { id: true },
+  })
+  const briefs = await client.brief.findMany({
+    where: { tenantId, phaseId },
+    select: { stepId: true },
+  })
+  return [
+    ...new Set(
+      [
+        ...imported.map((step) => step.id),
+        ...briefs.map((brief) => brief.stepId),
+      ].filter((id): id is string => Boolean(id))
+    ),
+  ]
+}
+
+async function listIssuePhaseIds(
+  client: Prisma.TransactionClient,
+  tenantId: string,
+  issueIds: readonly string[]
+): Promise<string[]> {
+  const links = await client.planPhaseIssue.findMany({
+    where: { tenantId, issueId: { in: [...issueIds] } },
+    select: { phaseId: true },
+  })
+  return [...new Set(links.map((link) => link.phaseId))]
+}
+
+/** Moves the step of a worker's Brief to running when the worker starts. */
+export async function cascadeStepWorkerStarted(
+  tenantId: string,
+  executionId: string,
+  tx?: Prisma.TransactionClient
+): Promise<boolean> {
+  return runInTransaction(tx, async (client) => {
+    const execution = await client.execution.findFirst({
+      where: { tenantId, id: executionId },
+      select: { id: true, briefId: true },
+    })
+    if (!execution?.briefId) return false
+    const brief = await client.brief.findFirst({
+      where: { tenantId, id: execution.briefId },
+      select: { id: true, stepId: true },
+    })
+    if (!brief?.stepId) return false
+    return startStep(client, tenantId, brief.stepId, {
+      briefId: brief.id,
+      executionId,
+    })
+  })
+}
+
+/**
+ * Moves the steps of a phase to running when a pull request opens for one of
+ * its Issues. There is no in-review step status, so running is the nearest.
+ */
+export async function cascadePhaseIssuePullRequestOpened(
+  tenantId: string,
+  issueIds: readonly string[],
+  tx?: Prisma.TransactionClient
+): Promise<number> {
+  if (issueIds.length === 0) return 0
+  return runInTransaction(tx, async (client) => {
+    let started = 0
+    for (const phaseId of await listIssuePhaseIds(client, tenantId, issueIds))
+      for (const stepId of await listPhaseStepIds(client, tenantId, phaseId))
+        if (
+          await startStep(client, tenantId, stepId, {
+            briefId: null,
+            executionId: null,
+          })
+        )
+          started += 1
+    return started
+  })
+}
+
+/**
+ * Completes the steps of a phase once every Issue of the phase is Done. Runs
+ * inside the Issue's own transaction, so it covers every way an Issue closes.
+ */
+export async function cascadePhaseIssueCompleted(
+  tenantId: string,
+  issueId: string,
+  tx?: Prisma.TransactionClient
+): Promise<number> {
+  return runInTransaction(tx, async (client) => {
+    let completed = 0
+    for (const phaseId of await listIssuePhaseIds(client, tenantId, [
+      issueId,
+    ])) {
+      const links = await client.planPhaseIssue.findMany({
+        where: { tenantId, phaseId },
+        select: { issueId: true },
+      })
+      const issues = await client.issue.findMany({
+        where: {
+          tenantId,
+          id: { in: links.map((link) => link.issueId) },
+          deletedAt: null,
+        },
+        select: { workflowState: { select: { category: true } } },
+      })
+      if (
+        issues.length === 0 ||
+        issues.some((issue) => issue.workflowState.category !== 'completed')
+      )
+        continue
+      for (const stepId of await listPhaseStepIds(client, tenantId, phaseId))
+        if (
+          await completeStep(
+            client,
+            tenantId,
+            stepId,
+            { briefId: null, executionId: null },
+            async () => true
+          )
+        )
+          completed += 1
+    }
+    return completed
+  })
+}
+
 export type BriefTerminalCascadeResult = {
   stepUpdated: boolean
   phaseUpdated: boolean
@@ -288,70 +545,20 @@ export async function cascadeBriefTerminal(
     let phaseUpdated = false
 
     if (brief.stepId) {
-      const step = await client.runStep.findFirst({
-        where: { tenantId, id: brief.stepId },
-        select: {
-          id: true,
-          runId: true,
-          status: true,
-          finishedAt: true,
-          run: {
-            select: {
-              id: true,
-              projectId: true,
-              issueId: true,
-              status: true,
-            },
-          },
-        },
-      })
-      if (
-        step &&
-        step.status !== 'completed' &&
-        step.status !== 'canceled' &&
-        // A hold is lifted by a person or an import, never by a cascade.
-        step.status !== 'held' &&
-        step.run.status !== 'canceled' &&
-        step.run.status !== 'failed'
-      ) {
-        const stepBriefs = await client.brief.findMany({
-          where: { tenantId, stepId: step.id },
-          select: { status: true },
-        })
-        if (shouldCompleteFromBriefs(stepBriefs)) {
-          await client.runStep.update({
-            where: { id: step.id },
-            data: {
-              status: 'completed',
-              ...(step.finishedAt === null ? { finishedAt: timestamp } : {}),
-              updatedAt: timestamp,
-            },
-          })
-          await client.deliveryEvent.create({
-            data: {
-              id: generateId('deliveryEvent'),
-              tenantId,
-              projectId: step.run.projectId,
-              issueId: step.run.issueId,
-              runId: step.run.id,
-              subjectType: 'step',
-              subjectId: step.id,
-              stepId: step.id,
-              briefId: brief.id,
-              executionId: null,
-              reportId: null,
-              eventType: 'step.status-changed',
-              actorType: 'system',
-              actorUserId: null,
-              actorExecutionId: null,
-              metadata: { fromStatus: step.status, toStatus: 'completed' },
-              occurredAt: timestamp,
-              createdAt: timestamp,
-            },
-          })
-          stepUpdated = true
-        }
-      }
+      const stepId = brief.stepId
+      stepUpdated = await completeStep(
+        client,
+        tenantId,
+        stepId,
+        { briefId: brief.id, executionId: null },
+        async () =>
+          shouldCompleteFromBriefs(
+            await client.brief.findMany({
+              where: { tenantId, stepId },
+              select: { status: true },
+            })
+          )
+      )
     }
 
     if (brief.phaseId) {
@@ -1505,6 +1712,7 @@ export async function cascadeBriefExecutionBound(
     select: { id: true, status: true },
   })
   if (!run || isTerminalRunStatus(run.status)) return null
+  await cascadeStepWorkerStarted(tenantId, executionId)
   if (run.status === 'blocked' || run.status === 'verifying') return null
 
   const needsRunAdvance = planRunImplementationHops(run.status).length > 0
@@ -1909,6 +2117,21 @@ export async function cascadeBriefExecutionBoundSafely(
       'cascade_brief_execution_bound_failed'
     )
     return null
+  }
+}
+
+export async function cascadePhaseIssuePullRequestOpenedSafely(
+  tenantId: string,
+  issueIds: readonly string[]
+): Promise<number> {
+  try {
+    return await cascadePhaseIssuePullRequestOpened(tenantId, issueIds)
+  } catch (error) {
+    log.warn(
+      { tenantId, issueIds, err: error },
+      'cascade_phase_issue_pull_request_opened_failed'
+    )
+    return 0
   }
 }
 

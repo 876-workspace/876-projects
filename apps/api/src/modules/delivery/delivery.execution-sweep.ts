@@ -246,6 +246,62 @@ export async function endSessionDescendants(
 }
 
 /**
+ * Reopens a session that ended only because nothing was heard from it, when it
+ * calls again. A session ended on purpose, by its parent, with its Run or after
+ * a final report stays ended. Returns whether this call reopened it.
+ */
+export async function resumeLostExecution(
+  db: Pick<
+    Prisma.TransactionClient,
+    'execution' | 'executionRuntimeBinding'
+  >,
+  tenantId: string,
+  executionId: string,
+  timestamp: bigint
+): Promise<boolean> {
+  const endedAsLost = {
+    terminationReason: { startsWith: 'lost' },
+  } satisfies Prisma.ExecutionWhereInput
+  const resumed = await db.execution.updateMany({
+    where: {
+      tenantId,
+      id: executionId,
+      finishedAt: { not: null },
+      status: { in: ['cancelled', 'failed'] },
+      ...endedAsLost,
+      run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+      OR: [
+        { parentExecutionId: null },
+        { parent: { is: { finishedAt: null, sessionOutcome: null } } },
+        { parent: { is: endedAsLost } },
+      ],
+      reports: { none: { status: 'final' } },
+    },
+    data: {
+      status: 'running',
+      sessionOutcome: null,
+      finishedAt: null,
+      terminationReason: null,
+      reportSummary: null,
+      reportResult: null,
+      lastServerActivityAt: timestamp,
+      updatedAt: timestamp,
+    },
+  })
+  if (resumed.count === 0) return false
+  await db.executionRuntimeBinding.updateMany({
+    where: { tenantId, executionId, runtimeStatus: 'lost' },
+    data: {
+      runtimeStatus: 'running',
+      heartbeatAt: timestamp,
+      runtimeUpdatedAt: timestamp,
+      terminationReason: null,
+    },
+  })
+  return true
+}
+
+/**
  * Ends executions no process owns. A session with no live runtime binding,
  * or an observed (local) binding whose heartbeat stopped, and no server
  * activity for 15 minutes is lost. Daemon-owned bindings keep their own lost

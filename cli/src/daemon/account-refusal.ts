@@ -7,6 +7,7 @@ import {
 import { accountInstance } from './observer.js'
 import type { UsageLedger } from './usage-ledger.js'
 import { machineConfig } from './machine.js'
+import { sameAccountRef } from '@876/projects'
 
 /** Record the recovery action and machine without publishing provider output. */
 export async function authRefusalDetail(
@@ -76,7 +77,7 @@ function authRefusals(
       route.status === 'suspended' &&
       route.reason === 'auth' &&
       route.harnessKey === harness &&
-      route.accountRef === accountRef &&
+      sameAccountRef(route.accountRef, accountRef) &&
       route.bucket?.startsWith(INSTALL_PREFIX)
   )
 }

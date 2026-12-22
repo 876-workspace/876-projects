@@ -700,6 +700,11 @@ export async function recordLimitSnapshots(
         unreadableAt: true,
       },
     })
+    // A machine's failed read says nothing about the reading another machine took.
+    if (existing && values.unreadableAt !== null &&
+      existing.observedAt === values.observedAt &&
+      existing.observedOnMachineId &&
+      existing.observedOnMachineId !== values.observedOnMachineId) continue
     // An older reading (another session on the same account) never replaces a newer one.
     if (existing && (existing.observedAt > values.observedAt ||
       (existing.observedAt === values.observedAt && existing.cleared && !values.cleared))) continue
@@ -1055,10 +1060,11 @@ export async function usageSummary(
   ])
 
   // Another user's private account and its usage are not part of this viewer's summary.
-  const visibleAccounts = accounts.filter((account) =>
-    canSee(viewer, account, 'fleet')
+  const hiddenRefs = hiddenAccountRefs(viewer, accounts, snapshots)
+  const visibleAccounts = accounts.filter(
+    (account) =>
+      canSee(viewer, account, 'fleet') && !hiddenRefs.has(account.accountRef)
   )
-  const hiddenRefs = hiddenAccountRefs(viewer, accounts)
   const visibleSnapshots =
     hiddenRefs.size > 0
       ? snapshots.filter((row) => !hiddenRefs.has(row.accountRef))

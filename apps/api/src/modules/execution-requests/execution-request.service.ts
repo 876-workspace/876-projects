@@ -1,5 +1,9 @@
 import { scopesOverlap } from '@876/projects/path-claims'
-import { agentSessionState, type RuntimeStatus } from '@876/projects/contracts'
+import {
+  accountRefResolver,
+  agentSessionState,
+  type RuntimeStatus,
+} from '@876/projects/contracts'
 import type {
   AcknowledgeExecutionRequest,
   ClaimExecutionRequest,
@@ -1126,10 +1130,19 @@ export async function moveExecutionRequest(
   })
   if (!item) return { data: null, error: getError('projects/not-found') }
   const spec = specOf(item)
+  // The board shows 12 characters of a reference; the request keeps the full one.
+  const accountRef =
+    input.accountRef == null
+      ? null
+      : accountRefResolver(
+          spec.routes.flatMap((route) =>
+            route.accountRef ? [{ accountRef: route.accountRef }] : []
+          )
+        )(input.accountRef)
   const allowed = spec.routes.some(
     (route) =>
       route.machineId === input.machineId &&
-      (input.accountRef == null || route.accountRef === input.accountRef)
+      (accountRef == null || route.accountRef === accountRef)
   )
   if (!allowed && input.machineId !== item.machineId)
     return {
@@ -1147,7 +1160,7 @@ export async function moveExecutionRequest(
     return { data: null, error: getError('projects/machine-not-found') }
   const nextSpec = {
     ...spec,
-    accountRef: input.accountRef ?? spec.accountRef,
+    accountRef: accountRef ?? spec.accountRef,
   }
   await prisma.runDispatchItem.updateMany({
     where: { id: item.id, state: inStates(WAITING_STATES) },

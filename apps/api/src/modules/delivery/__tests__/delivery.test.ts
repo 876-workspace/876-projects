@@ -9,6 +9,7 @@ const acceptancePolicy = vi.hoisted(() => ({
 const statusCascade = vi.hoisted(() => ({
   findOpenDecisionBlockersForBrief: vi.fn(),
   cascadeBriefExecutionBoundSafely: vi.fn(),
+  cascadeBriefTerminalSafely: vi.fn(),
 }))
 vi.mock('../delivery.execution-policy-service.js', () => acceptancePolicy)
 vi.mock('../delivery.status-cascade.js', async (importOriginal) => {
@@ -20,6 +21,7 @@ vi.mock('../delivery.status-cascade.js', async (importOriginal) => {
       statusCascade.findOpenDecisionBlockersForBrief,
     cascadeBriefExecutionBoundSafely:
       statusCascade.cascadeBriefExecutionBoundSafely,
+    cascadeBriefTerminalSafely: statusCascade.cascadeBriefTerminalSafely,
   }
 })
 vi.mock('../../run-tasks/run-task.worker.repository.js', () => ({
@@ -1096,6 +1098,23 @@ describe('executions', () => {
         acceptedByUserId: 'user',
         acceptedByExecutionId: null,
       })
+    )
+  })
+  it('completes the step of the Brief that acceptance completes', async () => {
+    repository.retrieveExecution.mockResolvedValue(
+      executionRow({ briefId: 'impbrf_1' })
+    )
+    repository.retrieveRun.mockResolvedValue(runRow())
+    repository.acceptLockedExecution.mockResolvedValue(
+      executionRow({ briefId: 'impbrf_1', accepted: true })
+    )
+    statusCascade.cascadeBriefTerminalSafely.mockClear()
+    await executionService.acceptExecution('org_1', 'agex_1', {
+      acceptedByUserId: 'user',
+    })
+    expect(statusCascade.cascadeBriefTerminalSafely).toHaveBeenCalledWith(
+      expect.any(String),
+      'impbrf_1'
     )
   })
   it('records a same-run execution acceptance actor', async () => {

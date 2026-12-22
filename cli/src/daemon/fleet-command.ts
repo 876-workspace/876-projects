@@ -1,8 +1,10 @@
 import { createInterface } from 'node:readline/promises'
 
 import {
+  accountProviderKey,
   fleetAccountReadiness,
   machinesSummary,
+  mergeFleetAccounts,
   quotaCheckIn,
   type CleanupReport,
   type ExecutionBoard,
@@ -28,7 +30,7 @@ import {
 } from './limit-explanation.js'
 import { machineConfig, machineId } from './machine.js'
 
-const USAGE = [
+export const FLEET_USAGE = [
   'Usage: eight76 fleet status [--local] [--json]',
   '       eight76 fleet board [--local] [--json]',
   '       eight76 fleet retire <machine>',
@@ -82,8 +84,7 @@ async function limitExplanations(
   now: number
 ): Promise<Map<string, string[]>> {
   const explanations = new Map<string, string[]>()
-  const reached = groupFleetAccounts(fleet.accounts, now)
-    .map((group) => group.account)
+  const reached = mergeFleetAccounts(fleet.accounts, now)
     .filter(
       (account) =>
         fleetAccountReadiness(account, fleet.suspendedRoutes, now).state ===
@@ -127,51 +128,6 @@ const READY_ACCOUNT_LABELS: Record<FleetAccountReadiness['state'], string> = {
   'no-reading': 'no reading yet',
 }
 
-/** Provider keys some installs report under their harness name. */
-const PROVIDER_OF_HARNESS: Record<string, string> = {
-  claude: 'anthropic',
-  'claude-code': 'anthropic',
-  codex: 'openai',
-  agy: 'google',
-  gemini: 'google',
-}
-
-type FleetAccountEntry = FleetStatus['accounts'][number]
-
-/** An account entry that is known to the provider: it has a plan, a reading or a reader. */
-function linked(account: FleetAccountEntry, now: number): boolean {
-  return Boolean(
-    account.plan?.name ||
-      account.planLabel?.trim() ||
-      account.windows.length > 0 ||
-      (account.collector && account.collector.expiresAt > now)
-  )
-}
-
-/**
- * Fleet accounts grouped as one row per provider account: entries with the
- * same name under the same provider are one account seen from different
- * installs. The linked entry (with a plan, a reading or a reader) leads; the
- * other entries are installs not linked to it yet.
- */
-export function groupFleetAccounts(
-  accounts: readonly FleetAccountEntry[],
-  now: number
-): { account: FleetAccountEntry; unlinked: FleetAccountEntry[] }[] {
-  const groups = new Map<string, FleetAccountEntry[]>()
-  for (const account of accounts) {
-    const provider =
-      PROVIDER_OF_HARNESS[account.providerKey] ?? account.providerKey
-    const name = (account.displayName?.trim() || account.label).toLowerCase()
-    const key = `${provider}\0${name}`
-    groups.set(key, [...(groups.get(key) ?? []), account])
-  }
-  return [...groups.values()].map((entries) => {
-    const lead = entries.find((entry) => linked(entry, now)) ?? entries[0]!
-    return { account: lead, unlinked: entries.filter((entry) => entry !== lead) }
-  })
-}
-
 function fleetAccountLines(
   fleet: FleetStatus,
   now: number,
@@ -183,7 +139,8 @@ function fleetAccountLines(
     if (!machine) return 'unknown machine'
     return `${machine.label} (${!machine.online ? 'offline' : machine.draining ? 'draining' : 'online'})`
   }
-  return groupFleetAccounts(fleet.accounts, now).flatMap(({ account, unlinked }) => {
+  return mergeFleetAccounts(fleet.accounts, now).flatMap((account) => {
+    const unlinked = account.unlinkedInstalls ?? []
     const state = fleetAccountReadiness(account, fleet.suspendedRoutes, now)
     const plan = account.plan?.name || account.planLabel?.trim() || 'plan unknown'
     const placement = [...new Set(account.machines)].map(label)
@@ -204,7 +161,7 @@ function fleetAccountLines(
     const unlinkedNote = unlinked.length
       ? ` · install not linked to this account: ${notLinked.join(', ') || 'no machine reported'}`
       : ''
-    const provider = PROVIDER_OF_HARNESS[account.providerKey] ?? account.providerKey
+    const provider = accountProviderKey(account.providerKey)
     return [
       `  ${account.displayName?.trim() || account.label} (${provider}) · ${plan} · ${READY_ACCOUNT_LABELS[state.state]}${opens} · machines: ${placement.join(', ') || 'none'} · ${lease}${unlinkedNote}`,
       ...(state.state === 'limit-reached'
@@ -460,7 +417,7 @@ export async function commandFleet(
 
   if (action === 'status') {
     if (rest.some((flag) => flag !== '--local' && flag !== '--json')) {
-      out.log(USAGE)
+      out.log(FLEET_USAGE)
       return 1
     }
     if (!rest.includes('--local')) {
@@ -505,7 +462,7 @@ export async function commandFleet(
   if (action === 'retire') {
     const [machine, ...flags] = rest
     if (!machine || machine.startsWith('-') || flags.length) {
-      out.log(USAGE)
+      out.log(FLEET_USAGE)
       return 1
     }
     const api = await resolveApi(homeDir)
@@ -533,7 +490,7 @@ export async function commandFleet(
       machine.startsWith('-') ||
       flags.some((flag) => flag !== '--off')
     ) {
-      out.log(USAGE)
+      out.log(FLEET_USAGE)
       return 1
     }
     const api = await resolveApi(homeDir)
@@ -562,7 +519,7 @@ export async function commandFleet(
       !match ||
       flags.some((flag) => flag !== '--yes')
     ) {
-      out.log(USAGE)
+      out.log(FLEET_USAGE)
       return 1
     }
     const pid = Number(match[1])
@@ -645,7 +602,7 @@ export async function commandFleet(
         !known.has(flag) ||
         ((flag === '--run' || flag === '--on') && !rest[++index])
       ) {
-        out.log(USAGE)
+        out.log(FLEET_USAGE)
         return 1
       }
     }
@@ -692,6 +649,6 @@ export async function commandFleet(
     }
   }
 
-  out.log(USAGE)
+  out.log(FLEET_USAGE)
   return 1
 }
