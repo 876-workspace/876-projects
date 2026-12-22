@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1797955342,
+  "importedAt": 1797959475,
   "project": "PROJ",
   "planId": "wpg_01a29dda7614723cbb0d80e48734fccb",
   "runId": "imprun_01a29dda7b7077e5b7e8a019491f6c60",
@@ -76,7 +76,7 @@
     "briefs/04-session-liveness-and-run-steps.md": {
       "kind": "brief",
       "id": "impbrf_01a29dda910f722899a7f72714a8d96a",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Keep working sessions alive and show real step progress",
         "objective": "A session that is calling 876 tools stays open, sits only on the Issue it claimed, and shows true step progress.",
@@ -91,7 +91,7 @@
     "briefs/05-fleet-views-help-and-usage-sync.md": {
       "kind": "brief",
       "id": "impbrf_01a29dda944c73f7b9a93220759dd79d",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Finish the fleet views, command help and usage sync",
         "objective": "Each account and live machine appears once everywhere, every command explains itself, and the usage sync records readings again.",
@@ -106,7 +106,7 @@
     "briefs/06-uncommitted-worker-changes.md": {
       "kind": "brief",
       "id": "impbrf_01a29dda97317581bd13e5a0175729cf",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Recover the uncommitted CLI test fixes and repair the remaining failing tests",
         "objective": "Every uncommitted change in one checkout on powerhouse is landed, already on `main`, or dropped for a stated reason. The CLI, MCP, API and SDK test suites then pass in full.",
@@ -168,7 +168,7 @@
       "id": "pdoc_01a29dda76d5718caa042120566d84f5",
       "action": "unchanged",
       "base": {
-        "body": "# Runbook\n\nWorkers run on powerhouse with Claude Sonnet at high effort, one per account. The main account is kept for the orchestrator.\n\n| Phase | Worktree | Account | Status |\n| --- | --- | --- | --- |\n| 1 Pending fix pull requests | proj-repairs-p1 | claude4 | Merged in #550 |\n| 2 Context and record reads | proj-repairs-p2 | claude3 | Merged in #547 |\n| 3 Run finalize and plan import | proj-repairs-p3 | claude2 | Merged in #551 |\n| 4 Session liveness and Run steps | proj-repairs-p4 | claude4, then claude2 | Running, continued after claude4 ran out |\n| 5 Fleet views, command help and usage sync | proj-repairs-p5 | claude4, then claude3 | Running, continued after claude4 ran out |\n| 6 Remaining failing tests | proj-repairs-p6 | claude2 | Starts at 16:31 UTC |\n| 7 Documentation | proj-repairs-p7 | First free | Waiting for all other phases |\n| 8 MCP item references and failing tests | proj-repairs-p8 | claude3 | Merged in #549 |\n| 9 Uncommitted API changes | proj-repairs-p9 | claude2 | Merged in #548 |\n| 10 API and SDK tests outside delivery | proj-repairs-p10 | claude3 | Merged in #552 |\n\nAfter the final merge: ask who owns the release, then deploy once, retire foxy-boxy, install the usage-sync script on both machines and rebuild the command line tool.\n"
+        "body": "# Runbook\n\nWorkers run on powerhouse with Claude Sonnet at high effort, one per account. The main account is kept for the orchestrator.\n\n| Phase | Worktree | Account | Status |\n| --- | --- | --- | --- |\n| 1 Pending fix pull requests | proj-repairs-p1 | claude4 | Merged in #550 |\n| 2 Context and record reads | proj-repairs-p2 | claude3 | Merged in #547 |\n| 3 Run finalize and plan import | proj-repairs-p3 | claude2 | Merged in #551 |\n| 4 Session liveness and Run steps | proj-repairs-p4 | claude4, then claude2 | Merged in #553 |\n| 5 Fleet views, command help and usage sync | proj-repairs-p5 | claude4, claude3, then claude4 | Running since 17:02 UTC, continued twice after a limit ran out |\n| 6 Remaining failing tests | proj-repairs-p6 | claude2 | Running since 16:32 UTC |\n| 7 Documentation | proj-repairs-p7 | First free | Waiting for all other phases |\n| 8 MCP item references and failing tests | proj-repairs-p8 | claude3 | Merged in #549 |\n| 9 Uncommitted API changes | proj-repairs-p9 | claude2 | Merged in #548 |\n| 10 API and SDK tests outside delivery | proj-repairs-p10 | claude3 | Merged in #552 |\n\nAfter the final merge: ask who owns the release, then deploy once, retire foxy-boxy, install the usage-sync script on both machines and rebuild the command line tool.\n"
       }
     },
     "briefs/08-mcp-item-references-and-failing-tests.md": {
