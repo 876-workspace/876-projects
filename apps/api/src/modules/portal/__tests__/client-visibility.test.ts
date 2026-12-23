@@ -70,10 +70,7 @@ vi.mock('../../work-structure/index.js', () => workStructureIndexMod)
 vi.mock('../../issues/issues.repository.js', () => issuesRepo)
 vi.mock('../../issues/issue-links.repository.js', () => issueLinksRepo)
 vi.mock('../../comments/comments.repository.js', () => commentsRepo)
-vi.mock(
-  '../../work-structure/work-structure.repository.js',
-  () => goalsRepo
-)
+vi.mock('../../work-structure/work-structure.repository.js', () => goalsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock(
@@ -105,13 +102,13 @@ const issueRow = {
 const commentRow = { id: 'cmt_1', issueId: 'iss_1' }
 
 const goalRow = {
-  id: 'mls_1',
+  id: 'ms_1',
   tenantId: tenant.id,
   projectId: 'prj_alpha',
   clientVisible: true,
 }
 
-const goalCommentRow = { id: 'mcm_1', goalId: 'mls_1' }
+const goalCommentRow = { id: 'mcm_1', goalId: 'ms_1' }
 
 const discussionRow = {
   id: 'dsc_1',
@@ -267,24 +264,20 @@ describe('goal visibility', () => {
   it('publishes a goal to the portal', async () => {
     goalsRepo.retrieveGoal.mockResolvedValue(goalRow)
     goalsRepo.setGoalVisibility.mockResolvedValue({
-      id: 'mls_1',
+      id: 'ms_1',
       clientVisible: true,
     })
 
-    const result = await goalsService.setGoalVisibility(
-      'org_1',
-      'mls_1',
-      true
-    )
+    const result = await goalsService.setGoalVisibility('org_1', 'ms_1', true)
 
     expect(result.error).toBeNull()
     expect(result.data).toEqual({
       object: 'projects.goal',
-      id: 'mls_1',
+      id: 'ms_1',
       clientVisible: true,
     })
     expect(goalsRepo.setGoalVisibility).toHaveBeenCalledWith(
-      'mls_1',
+      'ms_1',
       true,
       expect.anything()
     )
@@ -295,7 +288,7 @@ describe('goal visibility', () => {
 
     const result = await goalsService.setGoalVisibility(
       'org_1',
-      'mls_missing',
+      'ms_missing',
       true
     )
 
@@ -308,9 +301,7 @@ describe('goal visibility', () => {
 describe('goal comment visibility', () => {
   it('publishes a goal comment to the portal', async () => {
     goalsRepo.retrieveGoal.mockResolvedValue(goalRow)
-    goalDetailsRepo.retrieveGoalComment.mockResolvedValue(
-      goalCommentRow
-    )
+    goalDetailsRepo.retrieveGoalComment.mockResolvedValue(goalCommentRow)
     goalDetailsRepo.setGoalCommentVisibility.mockResolvedValue({
       id: 'mcm_1',
       clientVisible: true,
@@ -318,7 +309,7 @@ describe('goal comment visibility', () => {
 
     const result = await goalCommentsService.setGoalCommentVisibility(
       'org_1',
-      'mls_1',
+      'ms_1',
       'mcm_1',
       true
     )
@@ -337,16 +328,14 @@ describe('goal comment visibility', () => {
 
     const result = await goalCommentsService.setGoalCommentVisibility(
       'org_1',
-      'mls_1',
+      'ms_1',
       'mcm_missing',
       true
     )
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/comment-not-found')
-    expect(
-      goalDetailsRepo.setGoalCommentVisibility
-    ).not.toHaveBeenCalled()
+    expect(goalDetailsRepo.setGoalCommentVisibility).not.toHaveBeenCalled()
   })
 })
 
