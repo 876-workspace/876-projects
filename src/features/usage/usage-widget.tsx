@@ -72,10 +72,9 @@ function ViewerUsageWidget({
           summary={usage.summary}
           now={usage.now}
           timeZone={usage.timeZone}
-          onRefresh={usage.refresh}
-          refreshing={usage.refreshing}
+          old={usage.old}
           refreshFailed={usage.refreshFailed}
-          showHeader={false}
+          compact={size === 'compact'}
         />
       ) : null}
     </InsightTile>

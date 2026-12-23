@@ -6,36 +6,33 @@ import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { providerIdentity } from '@/features/fleet/fleet-view-model'
 import { cn } from '@/lib/utils'
 import type { UsagePhase } from '@/types/usage'
+import { usageToneName } from './used-meter'
 
 const STROKE = 3
 
-/** The ring alone, for a provider chip or inline use; no button. */
-export function UsageRingGraphic({
+/** The ring alone; no button. */
+function UsageRingGraphic({
   percent,
   tone,
   size,
-  stroke = STROKE,
-  showNumber = true,
   muted = false,
   loading = false,
 }: {
   percent: number | null
   tone: FleetUsageSummary['ring']['tone']
   size: number
-  stroke?: number
-  showNumber?: boolean
   /** An older reading: the same ring, quieter. */
   muted?: boolean
   /** Nothing to show yet: a dashed ring with a soft pulse. */
   loading?: boolean
 }) {
-  const radius = (size - stroke) / 2
+  const radius = (size - STROKE) / 2
   const circumference = 2 * Math.PI * radius
   const arc =
     percent === null ? 0 : (Math.min(100, percent) / 100) * circumference
   return (
     <span
-      data-tone={tone}
+      data-tone={usageToneName(tone)}
       data-state={loading ? 'loading' : percent === null ? 'empty' : 'ready'}
       data-muted={muted || undefined}
       className={cn(
@@ -56,7 +53,7 @@ export function UsageRingGraphic({
           cy={size / 2}
           r={radius}
           fill="none"
-          strokeWidth={stroke}
+          strokeWidth={STROKE}
           className="stroke-line"
           strokeDasharray={percent === null ? '3 3' : undefined}
           opacity={percent === null ? 0.7 : 1}
@@ -68,7 +65,7 @@ export function UsageRingGraphic({
             cy={size / 2}
             r={radius}
             fill="none"
-            strokeWidth={stroke}
+            strokeWidth={STROKE}
             strokeLinecap="round"
             stroke="currentColor"
             strokeDasharray={`${arc} ${circumference}`}
@@ -77,7 +74,7 @@ export function UsageRingGraphic({
           />
         ) : null}
       </svg>
-      {showNumber && !loading ? (
+      {!loading ? (
         <span
           className="text-fg absolute inset-0 flex items-center justify-center text-[0.6875rem] leading-none font-medium tabular-nums"
           aria-hidden
@@ -154,7 +151,8 @@ export function UsageRing({
       {provider ? (
         <span
           data-testid="usage-ring-provider"
-          className="bg-frame absolute right-1 bottom-1 flex size-3.5 items-center justify-center rounded-full"
+          // Outside the stroke, so the mark never covers the arc.
+          className="absolute -right-1 -bottom-1 flex size-3.5 items-center justify-center"
         >
           <AiBrandIcon
             iconKey={provider.iconKey}

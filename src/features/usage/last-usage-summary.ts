@@ -48,13 +48,7 @@ const summarySchema: z.ZodType<UsageSummaryResponse> = z.object({
     old: z.boolean(),
   }),
   headline: z.string(),
-  providers: z.array(
-    z.object({
-      providerKey: z.string(),
-      worstPercent: z.number().nullable(),
-      tone: toneSchema,
-    })
-  ),
+  counts: z.object({ read: z.number(), total: z.number() }),
   accounts: z.array(
     z.object({
       accountRef: z.string(),

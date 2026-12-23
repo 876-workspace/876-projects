@@ -58,7 +58,7 @@ function summaryOf(
     .filter((entry) => entry.worstPercent !== null)
     .sort((a, b) => (b.worstPercent ?? 0) - (a.worstPercent ?? 0))[0]
   const percent = worst?.worstPercent ?? null
-  const providerKeys = [...new Set(accounts.map((entry) => entry.providerKey))]
+  const limited = accounts.filter((entry) => !entry.unlimited)
   return {
     ring: {
       percent,
@@ -73,15 +73,10 @@ function summaryOf(
       old: false,
     },
     headline: 'On track. All accounts should reach their resets.',
-    providers: providerKeys.map((providerKey) => {
-      const worstPercent = Math.max(
-        ...accounts
-          .filter((entry) => entry.providerKey === providerKey)
-          .map((entry) => entry.worstPercent ?? -1)
-      )
-      const value = worstPercent < 0 ? null : worstPercent
-      return { providerKey, worstPercent: value, tone: usedTone(value) }
-    }),
+    counts: {
+      read: limited.filter((entry) => entry.unavailable === null).length,
+      total: limited.length,
+    },
     accounts,
     newestReadingAt: USAGE_NOW - 120,
     ...overrides,
@@ -146,6 +141,86 @@ const codex = (percent: number, runsOutAt: number | null = null) =>
     ],
   })
 
+const gemini = (name: string, percent: number) =>
+  usageAccount({
+    accountRef: `acct_${name}`,
+    name,
+    providerKey: 'google',
+    harnessKey: 'agy',
+    productName: 'Gemini',
+    planName: 'Google AI Pro',
+    limits: [
+      usageLimit({
+        key: `acct_${name}:subscription:five_hour:-`,
+        title: '5-hour',
+        usedPercent: percent,
+      }),
+    ],
+  })
+
+const gatewayRow = {
+  used: null,
+  limit: null,
+  remaining: null,
+  usedPercent: null,
+  resetsAt: null,
+  observedAt: USAGE_NOW - 120,
+  status: 'fresh',
+  exhausted: false,
+  unknown: false,
+} as const
+
+/** A key paid from a balance: nothing to take a percentage of. */
+const gateway = usageAccount({
+  accountRef: 'acct_gateway',
+  name: 'deepseek',
+  providerKey: 'deepseek',
+  harnessKey: null,
+  productName: 'DeepSeek',
+  planName: null,
+  worstPercent: null,
+  limits: [
+    usageLimit({
+      key: 'acct_gateway:gateway:balance:-',
+      title: 'Balance',
+      usedPercent: null,
+      resetsAt: null,
+    }),
+  ],
+  gateway: {
+    title: 'Vercel AI Gateway',
+    accountName: 'deepseek',
+    label: 'AI Gateway credits',
+    state: 'available',
+    rows: [
+      {
+        ...gatewayRow,
+        kind: 'balance',
+        title: 'Gateway credit balance',
+        remaining: 12.5,
+      },
+      {
+        ...gatewayRow,
+        kind: 'total',
+        title: 'Total reported usage',
+        used: 7.5,
+      },
+    ],
+    syncedAt: USAGE_NOW - 120,
+  },
+})
+
+const openCode = usageAccount({
+  accountRef: 'acct_opencode',
+  name: 'OpenCode',
+  providerKey: 'opencode',
+  harnessKey: 'opencode',
+  productName: 'OpenCode',
+  planName: null,
+  limits: [],
+  unlimited: true,
+})
+
 const signedOut = usageAccount({
   accountRef: 'acct_agy',
   name: 'agy',
@@ -184,4 +259,25 @@ export const USAGE_FIXTURES = {
     headline: 'Codex limit reached. Resets in 3 h.',
   }),
   signedOut: summaryOf([claude(40), signedOut]),
+  /** Eleven accounts, as one organization's machines report them. */
+  fleet: summaryOf(
+    [
+      codex(92, USAGE_NOW + 25 * 60),
+      ...[72, 42, 30, 12].map((percent, index) => ({
+        ...claude(percent),
+        accountRef: `acct_claude${index + 1}`,
+        name: `claude${index + 1}`,
+      })),
+      gemini('gemini1', 55),
+      gemini('gemini2', 20),
+      gemini('gemini3', 5),
+      { ...signedOut, name: 'gemini4' },
+      gateway,
+      openCode,
+    ],
+    {
+      headline:
+        'Codex runs out in about 25 min at this pace. Claude, Gemini and DeepSeek are on track.',
+    }
+  ),
 } satisfies Record<string, FleetUsageSummary>
