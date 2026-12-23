@@ -63,6 +63,13 @@ describe('MCP instructions', () => {
     )
   })
 
+  it('sends work for a cloud agent through a handoff', () => {
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('eight76 handoff create')
+    expect(ORCHESTRATOR_INSTRUCTIONS).toContain('work_handoff')
+    // A worker never hands its Brief on.
+    expect(WORKER_INSTRUCTIONS).not.toContain('handoff create')
+  })
+
   it('documents automatic status flow, open-decision marking, import flags, and plan.reconcile once per surface', () => {
     const surfaces = [
       MCP_INSTRUCTIONS,

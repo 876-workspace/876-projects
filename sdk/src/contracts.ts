@@ -1022,6 +1022,7 @@ export {
 } from './types.js'
 export * from './external-execution.js'
 export * from './work-handoffs.js'
+export * from './work-handoff-prompt.js'
 export {
   issueTemplateScheduleInputSchema,
   issueTemplateScheduleSchema,

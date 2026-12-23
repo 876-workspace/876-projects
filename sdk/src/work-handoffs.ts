@@ -52,7 +52,13 @@ export const createWorkHandoffSchema = z.strictObject({
     .min(1)
     .max(120)
     .describe('Model name the cloud agent runs.'),
-  title: z.string().trim().min(1).max(200).optional(),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe('Name of the handoff; omit to use the title of the plan.'),
   withKey: z
     .boolean()
     .default(true)
@@ -77,6 +83,8 @@ export const WORK_HANDOFF_LIST_MAX = 100
 export type ListWorkHandoffsQuery = {
   state?: WorkHandoffStatus | 'all'
   projectId?: string
+  /** Unix seconds: leaves out handoffs that closed before this. */
+  closedAfter?: number
   limit?: number
 }
 

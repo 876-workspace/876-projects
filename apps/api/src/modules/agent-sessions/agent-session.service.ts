@@ -47,6 +47,7 @@ import {
   releaseForExecutions,
   releaseLapsed,
 } from '../issue-claims/index.js'
+import { isHandoffSession } from '../delivery/handoff-runtime.js'
 import { pruneUsageHistoryIfDue } from '../delivery/delivery.usage-history.js'
 import {
   liveObservedExecutionIds,
@@ -2770,20 +2771,22 @@ export async function list(
   let ownerTenantId = ''
   const result = await execute(organizationId, async (tx, tenantId) => {
     ownerTenantId = tenantId
+    const isLiveList = query.state !== 'all' && query.state !== 'ended'
+    const rows = await repository.withAncestors(
+      await repository.list(
+        tx,
+        tenantId,
+        isLiveList ? now() - ENDED_SESSION_WINDOW_SECONDS : undefined,
+        readableProjectIds ? [...readableProjectIds] : undefined
+      ),
+      (ids) => repository.byIds(tx, tenantId, ids)
+    )
     const tree = await treeWithReports(
       tx,
       tenantId,
-      await repository.withAncestors(
-        await repository.list(
-          tx,
-          tenantId,
-          query.state === 'all' || query.state === 'ended'
-            ? undefined
-            : now() - ENDED_SESSION_WINDOW_SECONDS,
-          readableProjectIds ? [...readableProjectIds] : undefined
-        ),
-        (ids) => repository.byIds(tx, tenantId, ids)
-      )
+      // The live view shows a cloud agent's work as a handoff, never as a
+      // session 876 can observe.
+      isLiveList ? rows.filter((row) => !isHandoffSession(row)) : rows
     )
     const roots = readableProjectIds
       ? sessionsInScope(tree, readableProjectIds)

@@ -1039,5 +1039,6 @@ export * from './daemon-commands.js'
 export * from './types/operation-locks.js'
 export * from './external-execution.js'
 export * from './work-handoffs.js'
+export * from './work-handoff-prompt.js'
 
 export * from './delivery/launch-recipe.js'

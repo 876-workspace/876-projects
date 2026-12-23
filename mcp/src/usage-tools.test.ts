@@ -137,8 +137,8 @@ describe('usage.summary tool', () => {
         'Limits:',
         '- Claude Personal (anthropic, subscription, active; tightest weekly (64% used, resets in 1h, 2026-04-20T13:30:00.000Z (55m ago, stale))):',
         '  - claude-code claude/weekly (claude-sonnet-4-5): available, 64% used, resets 2026-04-20 14:30 UTC (reported, high), 2026-04-20T13:30:00.000Z (55m ago, stale)',
-        '- OpenRouter Team (openrouter, api, active; tightest balance (12.5/50 usd (25%), 2026-04-20T14:20:00.000Z (5m ago))):',
-        '  - openrouter openrouter/balance: available, 12.5/50 usd (25%) (reader, high), 2026-04-20T14:20:00.000Z (5m ago)',
+        '- OpenRouter Team (openrouter, api, active; tightest balance ($12.50 of $50.00, 2026-04-20T14:20:00.000Z (5m ago))):',
+        '  - openrouter openrouter/balance: available, $12.50 of $50.00 (reader, high), 2026-04-20T14:20:00.000Z (5m ago)',
       ].join('\n')
     )
   })

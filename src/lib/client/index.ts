@@ -144,3 +144,4 @@ export {
   workflowStatesClient,
   customFieldsClient,
 } from './projects.js'
+export { workHandoffsClient } from './work-handoffs.js'

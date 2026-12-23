@@ -2,7 +2,18 @@ import {
   STANDING_SESSION_ACTOR_ID,
   dependencyOrderWarningSchema,
 } from '@876/projects/contracts'
-import { recordExternalExecutionSchema } from '@876/projects/contracts'
+import {
+  buildWorkHandoffPrompt,
+  createWorkHandoffSchema,
+  isLoopbackApiUrl,
+  LOOPBACK_HANDOFF_MESSAGE,
+  recordExternalExecutionSchema,
+  replaceWorkHandoffKeySchema,
+  WORK_HANDOFF_LIST_MAX,
+  workHandoffSchema,
+  type IssuedWorkHandoff,
+  type WorkHandoff,
+} from '@876/projects/contracts'
 import {
   budgetVarianceReportQuery,
   healthReportQuery,
@@ -4150,6 +4161,223 @@ export async function handleExecutionRecordExternal(
   const result = await client.delivery.executions.recordExternal(config.organizationId, run, input)
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatExecution(result.data), { execution: result.data })
+}
+
+const workHandoffPromptFields = {
+  repository: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .optional()
+    .describe(
+      'Repository the agent works in, as owner/name. The prompt leaves it out when omitted.'
+    ),
+  integrationBranch: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .optional()
+    .describe(
+      'Branch the work starts from and merges into. The prompt leaves it out when omitted.'
+    ),
+}
+const workHandoffId = z
+  .string()
+  .trim()
+  .min(1)
+  .max(200)
+  .describe('Work handoff ID.')
+
+export const workHandoffGetSchema = z.strictObject({ handoffId: workHandoffId })
+export const workHandoffListSchema = z.strictObject({
+  state: z
+    .enum(['open', 'closed', 'all'])
+    .default('open')
+    .describe('Which handoffs to list; open ones by default.'),
+  projectId: z
+    .string()
+    .trim()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe('Project ID; omit for every project you may see.'),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(WORK_HANDOFF_LIST_MAX)
+    .optional()
+    .describe(`Maximum handoffs to return (1-${WORK_HANDOFF_LIST_MAX}).`),
+})
+export const workHandoffCreateSchema = createWorkHandoffSchema
+  .omit({ createdByExecutionId: true })
+  .extend(workHandoffPromptFields)
+export const workHandoffUpdateSchema = z
+  .strictObject({
+    handoffId: workHandoffId,
+    action: z
+      .enum(['replace_key', 'revoke_key', 'close'])
+      .describe(
+        'replace_key issues a new key and returns the prompt again. revoke_key stops the key and keeps the handoff open. close releases the unfinished Briefs.'
+      ),
+    expiresInDays: replaceWorkHandoffKeySchema.shape.expiresInDays
+      .unwrap()
+      .optional()
+      .describe('replace_key only: days until the new key stops working, 1 to 30.'),
+    ...workHandoffPromptFields,
+  })
+  .refine(
+    (input) =>
+      input.action === 'replace_key' ||
+      (input.expiresInDays === undefined &&
+        input.repository === undefined &&
+        input.integrationBranch === undefined),
+    {
+      message:
+        'expiresInDays, repository and integrationBranch go with action replace_key only.',
+    }
+  )
+export const workHandoffOutputSchema = z.object({ handoff: workHandoffSchema })
+export const workHandoffListOutputSchema = z.object({
+  handoffs: z.array(workHandoffSchema),
+  hasMore: z.boolean(),
+})
+
+const handoffTime = (seconds: number | null) =>
+  seconds === null ? 'never' : new Date(seconds * 1000).toISOString()
+
+/** Titles and messages come from Briefs and from the cloud agent. */
+function formatWorkHandoff(handoff: WorkHandoff): string {
+  const finished = handoff.items.filter((item) => item.status === 'finished')
+  return [
+    `${handoff.id} ${delimitUntrusted(handoff.title)} [${handoff.status}] ${handoff.harnessName}, ${finished.length} of ${handoff.items.length} finished, last update ${handoffTime(handoff.lastContactAt)}`,
+    ...handoff.items.map(
+      (item) =>
+        `  ${item.position}. ${item.briefKey} ${delimitUntrusted(item.title)} ${item.status}${item.message ? `: ${delimitUntrusted(item.message)}` : ''}${item.pullRequestUrl ? ` ${item.pullRequestUrl}` : ''}`
+    ),
+  ].join('\n')
+}
+
+/** The prompt as text and the handoff as data; the key is in the prompt only. */
+async function issuedWorkHandoffResult(
+  client: ProjectsOperatorClient,
+  config: Config,
+  issued: IssuedWorkHandoff,
+  place: { repository?: string; integrationBranch?: string }
+): Promise<ToolResult> {
+  const { handoff, key } = issued
+  const plan = handoff.planId
+    ? await client.plans.retrieve(
+        config.organizationId,
+        handoff.projectId,
+        handoff.planId
+      )
+    : null
+  // The key shows only once, so a plan that cannot be read costs one line.
+  const folder = plan?.error === null ? plan.data.sourceFolder : null
+  return toolSuccess(
+    buildWorkHandoffPrompt({
+      handoff,
+      key,
+      apiUrl: config.apiUrl,
+      repository: place.repository ?? null,
+      integrationBranch: place.integrationBranch ?? null,
+      planPath: folder ? `plans/${folder}` : null,
+    }),
+    { handoff }
+  )
+}
+
+const unreachableForCloudAgent = () =>
+  toolError('projects/invalid-request', LOOPBACK_HANDOFF_MESSAGE)
+
+export async function handleWorkHandoffGet(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workHandoffGetSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.workHandoffs.retrieve(
+    config.organizationId,
+    parsed.data.handoffId
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatWorkHandoff(result.data), { handoff: result.data })
+}
+
+export async function handleWorkHandoffList(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workHandoffListSchema.safeParse(args ?? {})
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const result = await client.delivery.workHandoffs.list(
+    config.organizationId,
+    parsed.data
+  )
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(
+    result.data.data.map(formatWorkHandoff).join('\n') || 'No handoffs.',
+    { handoffs: result.data.data, hasMore: result.data.has_more }
+  )
+}
+
+export async function handleWorkHandoffCreate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workHandoffCreateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const authz = requireWriteCapability(config, 'execution.create')
+  if (authz) return authz
+  const { repository, integrationBranch, ...input } = parsed.data
+  if (input.withKey && isLoopbackApiUrl(config.apiUrl))
+    return unreachableForCloudAgent()
+  const createdByExecutionId =
+    effectiveCallerExecutionId(config) ?? getRequestSession()
+  const result = await client.delivery.workHandoffs.create(
+    config.organizationId,
+    { ...input, ...(createdByExecutionId ? { createdByExecutionId } : {}) }
+  )
+  if (result.error !== null) return toolError(result.error)
+  return issuedWorkHandoffResult(client, config, result.data, {
+    repository,
+    integrationBranch,
+  })
+}
+
+export async function handleWorkHandoffUpdate(
+  client: ProjectsOperatorClient,
+  config: Config,
+  args: unknown
+): Promise<ToolResult> {
+  const parsed = workHandoffUpdateSchema.safeParse(args)
+  if (!parsed.success) return invalidArguments(parsed.error)
+  const authz = requireWriteCapability(config, 'execution.create')
+  if (authz) return authz
+  const { handoffId, action, expiresInDays, ...place } = parsed.data
+  const handoffs = client.delivery.workHandoffs
+  if (action === 'replace_key') {
+    if (isLoopbackApiUrl(config.apiUrl)) return unreachableForCloudAgent()
+    const issued = await handoffs.replaceKey(
+      config.organizationId,
+      handoffId,
+      expiresInDays ? { expiresInDays } : {}
+    )
+    if (issued.error !== null) return toolError(issued.error)
+    return issuedWorkHandoffResult(client, config, issued.data, place)
+  }
+  const result =
+    action === 'close'
+      ? await handoffs.close(config.organizationId, handoffId)
+      : await handoffs.revokeKey(config.organizationId, handoffId)
+  if (result.error !== null) return toolError(result.error)
+  return toolSuccess(formatWorkHandoff(result.data), { handoff: result.data })
 }
 
 export async function handleExecutionContext(
