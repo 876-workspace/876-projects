@@ -62,13 +62,24 @@ export const invoicesCreateDataLines1ItemProjectionSchema = z.object({
   description: z.string(),
   unit: z.union([z.null(), z.string()]),
   position: z.number(),
-  quantity: z.number(),
+  quantity: z.string(),
   unitAmount: z.string(),
   taxAmount: z.string(),
   discountAmount: z.string(),
   totalAmount: z.string(),
   createdAt: z.number(),
   updatedAt: z.number(),
+})
+
+export const invoicesCreateDataDiscounts1ItemProjectionSchema = z.object({
+  object: z.literal('document_discount'),
+  id: z.string(),
+  lineId: z.string(),
+  promotionId: z.string(),
+  couponId: z.string(),
+  name: z.string(),
+  code: z.union([z.null(), z.string()]),
+  amount: z.string(),
 })
 
 export const invoicesCreateDataProjectionSchema = z.object({
@@ -81,6 +92,7 @@ export const invoicesCreateDataProjectionSchema = z.object({
   number: z.string(),
   status: z.union([
     z.literal('DRAFT'),
+    z.literal('PENDING_APPROVAL'),
     z.literal('OPEN'),
     z.literal('SENT'),
     z.literal('PARTIALLY_PAID'),
@@ -113,6 +125,18 @@ export const invoicesCreateDataProjectionSchema = z.object({
   notes: z.union([z.null(), z.string()]),
   terms: z.union([z.null(), z.string()]),
   metadata: z.unknown(),
+  billingProjectId: z.union([z.undefined(), z.null(), z.string()]).optional(),
+  opportunityId: z.union([z.undefined(), z.null(), z.string()]).optional(),
+  locationId: z.union([z.undefined(), z.null(), z.string()]).optional(),
+  exchangeRate: z.union([z.undefined(), z.null(), z.string()]).optional(),
+  baseCurrency: z.union([z.undefined(), z.null(), z.string()]).optional(),
+  baseCurrencyTotal: z.union([z.undefined(), z.null(), z.string()]).optional(),
+  discounts: z
+    .union([
+      z.undefined(),
+      z.array(invoicesCreateDataDiscounts1ItemProjectionSchema),
+    ])
+    .optional(),
   createdAt: z.number(),
   updatedAt: z.number(),
   customer: z

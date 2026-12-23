@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
-import { InvoiceDetailSchema } from './invoice.schema.js'
+import { InvoiceDetailSchema, InvoiceListSchema } from './invoice.schema.js'
+import { SalesReceiptSchema } from './sales-receipt.schema.js'
 
 function invoice() {
   return {
@@ -124,5 +125,99 @@ describe('InvoiceDetailSchema payment history', () => {
     })
 
     expect(parsed.success).toBe(false)
+  })
+})
+
+describe('invoices waiting for approval', () => {
+  const pending = { ...invoice(), status: 'PENDING_APPROVAL' }
+
+  it('reads a list holding one pending invoice', () => {
+    const parsed = InvoiceListSchema.parse({
+      object: 'list',
+      data: [pending],
+      has_more: false,
+      total_count: 1,
+      url: '/invoices',
+    })
+
+    expect(parsed.data).toMatchObject([{ status: 'PENDING_APPROVAL' }])
+  })
+
+  it('reads one with its decimal quantity and exchange snapshot', () => {
+    const fields = {
+      billingProjectId: 'bprj_1',
+      opportunityId: 'opp_1',
+      locationId: null,
+      exchangeRate: '156.25',
+      baseCurrency: 'JMD',
+      baseCurrencyTotal: '156250',
+      discounts: [],
+    }
+    const parsed = InvoiceDetailSchema.parse({
+      ...pending,
+      ...fields,
+      lines: [
+        {
+          id: 'il_1',
+          itemId: null,
+          variantId: null,
+          priceId: null,
+          description: 'Design',
+          quantity: '2.5',
+          position: 0,
+          unitAmount: '400',
+          taxAmount: '0',
+          discountAmount: '0',
+          totalAmount: '1000',
+          servicePeriodStart: null,
+          servicePeriodEnd: null,
+        },
+      ],
+    })
+
+    expect(parsed).toMatchObject({ status: 'PENDING_APPROVAL', ...fields })
+    expect(parsed.lines[0]!.quantity).toBe('2.5')
+  })
+
+  it('refuses an unknown status', () => {
+    const parsed = InvoiceDetailSchema.safeParse({
+      ...invoice(),
+      status: 'ON_HOLD',
+    })
+
+    expect(parsed.success).toBe(false)
+  })
+})
+
+describe('SalesReceiptSchema', () => {
+  it('checks the optional fields Billing returns', () => {
+    const receipt = {
+      object: 'sales_receipt',
+      id: 'sr_1',
+      customFields: {},
+      number: 'SR-001',
+      status: 'PAID',
+      refundStatus: 'NONE',
+      currency: 'USD',
+      totalAmount: '1000',
+      creditedAmount: '0',
+      refundedAmount: '0',
+      refundableAmount: '1000',
+      receiptAt: 1,
+    }
+
+    expect(
+      SalesReceiptSchema.parse({
+        ...receipt,
+        opportunityId: 'opp_1',
+        exchangeRate: '156.25',
+        baseCurrency: 'JMD',
+        baseCurrencyTotal: '156250',
+        discounts: [],
+      })
+    ).toMatchObject({ opportunityId: 'opp_1', baseCurrency: 'JMD' })
+    expect(
+      SalesReceiptSchema.safeParse({ ...receipt, discounts: 'none' }).success
+    ).toBe(false)
   })
 })

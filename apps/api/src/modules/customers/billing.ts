@@ -226,6 +226,7 @@ export type CustomersBillingQuotesOperations = {
  */
 export type CustomersBillingInvoiceStatus =
   | 'DRAFT'
+  | 'PENDING_APPROVAL'
   | 'OPEN'
   | 'SENT'
   | 'PARTIALLY_PAID'

@@ -133,7 +133,7 @@ describe('contact portal access', () => {
     })
   })
 
-  it('finance-only contacts see invoices of their own customer and nothing else', async () => {
+  it('finance-only contacts see invoices of their own customer, never drafts or pending approval ones', async () => {
     const h = createHarness()
     const headers = await signIn(h, 'con_fin', ['view_invoices'])
     await withServer(h, async (call) => {
@@ -173,7 +173,7 @@ describe('contact portal access', () => {
       for (const path of ['', '/baseline', '/change-orders', '/deliverables', '/requests', '/documents', '/invoices'])
         seen.push((await get(call, `/engagements/eng_1${path}`, headers)).raw)
       const all = seen.join('\n')
-      for (const secret of ['INTERNAL COVERAGE', 'user_owner', 'DRAFT SECRET', 'INTERNAL QUESTION', 'effortEstimate', 'aiAssessment', 'file_secret', 'vault://', 'Internal notes', 'Other client', 'inv_other', 'inv_draft', 'quo_secret', 'iss_internal', 'Not mine'])
+      for (const secret of ['INTERNAL COVERAGE', 'user_owner', 'DRAFT SECRET', 'INTERNAL QUESTION', 'effortEstimate', 'aiAssessment', 'file_secret', 'vault://', 'Internal notes', 'Other client', 'inv_other', 'inv_draft', 'inv_pending', 'quo_secret', 'iss_internal', 'Not mine'])
         expect(all, secret).not.toContain(secret)
       expect(all).toContain('Project brief')
       expect(all).toContain('Add blog')
