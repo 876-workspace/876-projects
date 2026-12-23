@@ -56,7 +56,7 @@ const fixture: FleetStatus = {
   accounts: [],
 }
 const expected =
-  'worker-1 (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown\nworker-2 (agents, online): 2.9/3.7 GB free, draining; limits unknown\nNever stopped: sshd, opencode serve.\nAccounts: none.\nSuspended routes: none.'
+  'worker-1 (interactive, online): 2.1/7.6 GB free, memory pressure low, CPU pressure low; limits unknown\nworker-2 (agents, online): 2.9/3.7 GB free, draining; limits unknown\nNever stopped: sshd, opencode serve.\nAccounts: none.\nSuspended routes: none.'
 
 describe('fleet status', () => {
   it('formats account sections with machines, tightest window, stale flag, unknown state after reset, and signed-out routes', () => {
@@ -250,7 +250,7 @@ describe('fleet status', () => {
     )
     expect(text).toBe(
       [
-        'worker-1 (interactive, online): 2.1/7.6 GB free, pressure low; limits unknown',
+        'worker-1 (interactive, online): 2.1/7.6 GB free, memory pressure low, CPU pressure low; limits unknown',
         'worker-2 (agents, online): 2.9/3.7 GB free, draining; limits unknown',
         'Never stopped: sshd, opencode serve.',
         'Accounts:',
@@ -261,8 +261,8 @@ describe('fleet status', () => {
         '  codex-work (openai, subscription, exhausted): machines=worker-2; tightest=five_hour (100% used, resets in 2h15m); suspendedModels=none; nextAvailable=at 14:15Z (in 2h15m)',
         '    codex/codex (five_hour) [model:gpt-5-codex]: exhausted, 100% used, reset=2026-11-15T14:15:00.000Z (in 2h15m), provenance=reported, confidence=high, age=2m, status=fresh',
         '    codex/codex (weekly): available, 62% used, reset=2026-11-18T16:00:00.000Z (in 3d4h), provenance=reported, confidence=high, age=2m, status=fresh',
-        '  OpenRouter Team (openrouter, api, active, stale): machines=worker-1, worker-2; tightest=balance (12.5/50 usd (25%), stale); suspendedModels=none; nextAvailable=unverified',
-        '    openrouter/openrouter (balance~): unknown, 12.5/50 usd (25%), reset=unknown, provenance=reader, confidence=high, age=40m (stale), status=stale',
+        '  OpenRouter Team (openrouter, api, active, stale): machines=worker-1, worker-2; tightest=balance ($12.50 of $50.00, stale); suspendedModels=none; nextAvailable=unverified',
+        '    openrouter/openrouter (balance~): unknown, $12.50 of $50.00, reset=unknown, provenance=reader, confidence=high, age=40m (stale), status=stale',
         'Suspended routes: claude/claude-alt (auth); opencode/gpt-5 (auth)',
       ].join('\n')
     )
@@ -271,7 +271,7 @@ describe('fleet status', () => {
   it('formats a two-machine fixture compactly and supplies the shared summary', () => {
     expect(formatFleet(fixture)).toBe(expected)
     expect(machinesSummary(fixture)).toBe(
-      'Machines: worker-1 2.1/7.6 GB free, pressure low; worker-2 2.9/3.7 GB free, draining'
+      'Machines: worker-1 2.1/7.6 GB free, memory pressure low, CPU pressure low; worker-2 2.9/3.7 GB free, draining'
     )
   })
   it('lists managed and observed agents under their machine', () => {
@@ -551,15 +551,15 @@ describe('fleet status', () => {
       accounts: [],
     }
     expect(machinesSummary(heavyFleet)).toBe(
-      'Machines: worker-1 2.4/7.6 GB free, pressure low, heavy 2 running, 1 waiting; worker-2 2.9/3.7 GB free, pressure low'
+      'Machines: worker-1 2.4/7.6 GB free, memory pressure low, CPU pressure low, heavy 2 running, 1 waiting; worker-2 2.9/3.7 GB free, memory pressure low, CPU pressure low'
     )
     const expectedHeavyText = [
-      'worker-1 (interactive, online): 2.4/7.6 GB free, pressure low, heavy 2 running, 1 waiting; limits unknown',
+      'worker-1 (interactive, online): 2.4/7.6 GB free, memory pressure low, CPU pressure low, heavy 2 running, 1 waiting; limits unknown',
       '  heavy: 2 running, 1 waiting (2.4 GB avail, PSI 4.5%)',
       '  heavy running tsc:apps-api · check · guarded · orchestrator (exe_1 / run_1) · 2.9 GB (peak 3.1 GB) · 3m · pid 41822:987654',
       '  heavy running observed:cargo:build · observed · observed · unattributed · 1.5 GB (peak 1.5 GB) · 30s · pid 50100:112233',
       '  heavy waiting #1 vitest:cli · test · worker (exe_2 / run_1) · behind tsc:apps-api · waited 15s',
-      'worker-2 (interactive, online): 2.9/3.7 GB free, pressure low; limits unknown',
+      'worker-2 (interactive, online): 2.9/3.7 GB free, memory pressure low, CPU pressure low; limits unknown',
       '  heavy: idle (2.9 GB avail, PSI 0%)',
       'Never stopped: sshd, opencode serve.',
       'Accounts: none.',
@@ -642,7 +642,7 @@ describe('fleet status', () => {
       1000
     )
     expect(text).toContain(
-      't3-host (interactive, online): capacity unknown, pressure unknown; limits unknown; t3 env env_main · v0.12.0 · linked Build Box (env_peer) [online https://peer.example]'
+      't3-host (interactive, online): capacity unknown, memory pressure unknown, CPU pressure unknown; limits unknown; t3 env env_main · v0.12.0 · linked Build Box (env_peer) [online https://peer.example]'
     )
     expect(text).toContain(
       '  codex · work · gpt-5 · run run_1 · running · reported · 1m · pid 777 · t3-thread · thread:thr_abc'
