@@ -13,7 +13,7 @@ const env: HostEnvironment = {
   pathSeparator: ':',
 }
 const NOW = 1_900_000_000
-const FAKE_KEY = `876_ho_${'x'.repeat(43)}`
+const FAKE_KEY = 'pjho_EXAMPLE-KEY-NOT-REAL'
 
 const ok = <T>(data: T) => ({ data, error: null })
 const failed = (code: string, message: string) => ({

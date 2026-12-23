@@ -12,7 +12,7 @@ import {
 } from './work-handoff-prompt.js'
 import { workHandoffSchema, type WorkHandoff } from './work-handoffs.js'
 
-const FAKE_KEY = `876_ho_${'x'.repeat(43)}`
+const FAKE_KEY = 'pjho_EXAMPLE-KEY-NOT-REAL'
 const API_URL = 'https://projects-api.example.test'
 
 const item = (

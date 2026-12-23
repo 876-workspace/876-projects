@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Config } from './config.js'
 import { connectedGateway, textOf } from './gateway/test-support.js'
 
-const FAKE_KEY = `876_ho_${'x'.repeat(43)}`
+const FAKE_KEY = 'pjho_EXAMPLE-KEY-NOT-REAL'
 const API_URL = 'https://projects-api.example.test'
 
 const item = {
@@ -224,7 +224,7 @@ describe('work_handoff', () => {
     )
     for (const result of [one, brief, many]) {
       expect(timesKeyAppears(result)).toBe(0)
-      expect(JSON.stringify(result)).not.toContain('876_ho_')
+      expect(JSON.stringify(result)).not.toContain('pjho_')
     }
   })
 
