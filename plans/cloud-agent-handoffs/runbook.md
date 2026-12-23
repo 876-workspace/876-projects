@@ -4,7 +4,7 @@
 
 | Phase | Brief | Issue | Branch | Worker | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 01 | PROJ-1181 | feature/cloud-agent-handoffs-01-records | Not chosen | Not started |
+| 1 | 01 | PROJ-1181 | feature/cloud-agent-handoffs-01-records | Claude Duet | In review |
 | 2 | 02 | PROJ-1182 | feature/cloud-agent-handoffs-02-progress-api | Not chosen | Not started |
 | 3 | 03 | PROJ-1183 | feature/cloud-agent-handoffs-03-commands | Not chosen | Not started |
 | 4 | 04 | PROJ-1184 | feature/cloud-agent-handoffs-04-live-view | Not chosen | Not started |
