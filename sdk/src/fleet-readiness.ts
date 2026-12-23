@@ -147,15 +147,45 @@ export const fleetAccountReadinessSchema = z.object({
 })
 export type FleetAccountReadiness = z.infer<typeof fleetAccountReadinessSchema>
 
+type SignInEvidence = Pick<
+  UsageLimitReading,
+  'observedAt' | 'unreadableReason' | 'unreadableAt'
+>
+
+/** Whether nothing has failed to read the window since this reading was taken. */
+function readCleanly(reading: SignInEvidence): boolean {
+  return (
+    !reading.unreadableReason ||
+    (reading.unreadableAt !== undefined &&
+      reading.unreadableAt <= reading.observedAt)
+  )
+}
+
+/**
+ * Whether a good reading is newer than a sign-in refusal. The reading proves
+ * that the account is signed in somewhere, so the refusal then says something
+ * only about the install that was refused.
+ */
+export function signedInSince(
+  refusal: Pick<AgentRouteHealth, 'observedAt'>,
+  windows: readonly SignInEvidence[]
+): boolean {
+  return windows.some(
+    (row) => readCleanly(row) && row.observedAt > refusal.observedAt
+  )
+}
+
 function authRefusal(
   account: Pick<FleetAccount, 'accountRef'>,
+  windows: readonly UsageLimitReading[],
   routes: readonly AgentRouteHealth[]
 ): AgentRouteHealth | undefined {
   return routes.find(
     (route) =>
       route.status === 'suspended' &&
       route.reason === 'auth' &&
-      route.accountRef === account.accountRef
+      route.accountRef === account.accountRef &&
+      !signedInSince(route, windows)
   )
 }
 
@@ -181,7 +211,7 @@ export function fleetAccountReadiness(
       : null
   const base = { opensAt: null, observedAt, detail: null }
   if (account.status === 'disabled') return { ...base, state: 'paused' }
-  const refusal = authRefusal(account, routes)
+  const refusal = authRefusal(account, windows, routes)
   const statuses = windows.map((row) => ({
     row,
     ...usageLimitStatus(row, now),

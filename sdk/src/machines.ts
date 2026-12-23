@@ -684,6 +684,12 @@ export const fleetStatusSchema = z.object({
   /** Per harness, where work can run now; computed by the server with `fleetReadyNow`. */
   readyNow: z.array(fleetReadyNowSchema).optional(),
 })
+/** The fleet's accounts alone, for reads that need no machines or agents. */
+export const fleetAccountListSchema = z.object({
+  object: z.literal('fleet_accounts'),
+  accounts: z.array(fleetAccountSchema),
+})
+export type FleetAccountList = z.infer<typeof fleetAccountListSchema>
 export const machineEnrollmentSchema = z.object({
   machineId: z.string(),
   credential: z.string(),

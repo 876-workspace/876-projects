@@ -26,6 +26,7 @@ const { tx, database } = vi.hoisted(() => {
 vi.mock('../../../db/index.js', () => ({ prisma: database }))
 import {
   enrollMachine,
+  listMachineIdentities,
   listMachines,
   retireMachine,
   recordMachineHeartbeat,
@@ -107,6 +108,15 @@ describe('delivery.machine repository', () => {
     expect(await recordMachineHeartbeat('tenant', 'machine', {}, 1000n)).toBeNull()
     expect(tx.machine.upsert).not.toHaveBeenCalled()
     expect(tx.machine.update).not.toHaveBeenCalled()
+  })
+
+  it('reads machine identities without heartbeat facts or retired machines', async () => {
+    await listMachineIdentities('tenant')
+    const query = tx.machine.findMany.mock.calls[0]?.[0]
+    expect(query.where).toEqual({ tenantId: 'tenant', retiredAt: null })
+    expect(query.select).toMatchObject({ id: true, ownerUserId: true, visibility: true })
+    expect(query.select).not.toHaveProperty('observedProcesses')
+    expect(query.select).not.toHaveProperty('harnessInstallations')
   })
 
   it('coalesces an empty heartbeat while the previous sample is fresh', async () => {

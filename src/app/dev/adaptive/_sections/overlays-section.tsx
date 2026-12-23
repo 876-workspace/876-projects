@@ -25,6 +25,9 @@ import {
   OverlayTrigger,
   type OverlayIntent,
 } from '@/design-system/adaptive/overlay/overlay'
+import { USAGE_FIXTURES, usageState } from '@/features/usage/usage-fixtures'
+import { UsageRing } from '@/features/usage/usage-ring'
+import { UsageSheet } from '@/features/usage/usage-sheet'
 
 type Kind = OverlayIntent | 'link'
 
@@ -67,6 +70,52 @@ function StatusList({
         </li>
       ))}
     </ul>
+  )
+}
+
+const USAGE_SAMPLES = [
+  { name: 'Loading', usage: usageState({ phase: 'loading' }) },
+  { name: 'Failed', usage: usageState({ phase: 'failed' }) },
+  {
+    name: 'Old',
+    usage: usageState({
+      summary: USAGE_FIXTURES.fleet,
+      old: true,
+      refreshFailed: true,
+    }),
+  },
+  { name: 'Fleet', usage: usageState({ summary: USAGE_FIXTURES.fleet }) },
+  {
+    name: 'One account',
+    usage: usageState({ summary: USAGE_FIXTURES.claudeOnTrack }),
+  },
+]
+
+/** The usage ring and sheet in each state, from fixtures. */
+function UsageSample({ name, usage }: (typeof USAGE_SAMPLES)[number]) {
+  const [open, setOpen] = React.useState(false)
+  const anchor = React.useRef<HTMLButtonElement>(null)
+  return (
+    <div className="flex items-center gap-2">
+      <UsageRing
+        ref={anchor}
+        summary={usage.summary}
+        phase={usage.phase}
+        old={usage.old}
+        now={usage.now}
+        onOpen={() => setOpen(true)}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+        data-testid={`open-usage-${name.toLowerCase().replace(' ', '-')}`}
+      />
+      <span className="text-small">{name}</span>
+      <UsageSheet
+        usage={usage}
+        open={open}
+        onOpenChange={setOpen}
+        anchor={anchor}
+      />
+    </div>
   )
 }
 
@@ -125,6 +174,13 @@ export function OverlaysSection() {
           >
             {opener.label}
           </OverlayTrigger>
+        ))}
+      </div>
+
+      <h3 className="text-body font-medium">Usage</h3>
+      <div className="flex flex-wrap gap-4">
+        {USAGE_SAMPLES.map((sample) => (
+          <UsageSample key={sample.name} {...sample} />
         ))}
       </div>
 

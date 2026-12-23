@@ -8,6 +8,8 @@ import {
   formatRefreshRecord,
   HostBusyError,
   readRefreshRecord,
+  recordRestartAttempt,
+  startLocalToolsRefresh,
 } from './local-tools-refresh.js'
 
 const BUILT = 'a'.repeat(40)
@@ -103,6 +105,17 @@ describe('local tools refresh', () => {
     const record = await readRefreshRecord(dir)
     expect(record).toMatchObject({ builtSha: HEAD, result: 'ok', at: 1000 })
     expect(formatRefreshRecord(record)).toContain('built bbbbbbbbbbbb')
+  })
+
+  it.each([
+    ['refresh', {}, 'refreshed'],
+    ['failed refresh', { failOn: 'pnpm install' }, 'failed'],
+  ])('keeps the restart attempt through a %s', async (_name, opts, outcome) => {
+    await seedBuilt()
+    await recordRestartAttempt(dir, BUILT)
+    expect(await readRefreshRecord(dir)).toMatchObject({ builtSha: BUILT })
+    expect(await setup(opts).check()).toBe(outcome)
+    expect((await readRefreshRecord(dir)).restartAttemptedSha).toBe(BUILT)
   })
 
   it('skips a dirty tree without touching it', async () => {
@@ -300,5 +313,38 @@ describe('local tools refresh', () => {
     expect(record.result).toBe('ok')
     expect(record.failedSha).toBeNull()
     expect(await t.check()).toBe('skipped')
+  })
+})
+
+describe('the periodic check', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => vi.useRealTimers())
+
+  it.each([
+    ['nothing moved', async () => 'up-to-date' as const],
+    ['the check failed', async () => Promise.reject(new Error('boom'))],
+  ])('looks for a restart after every tick when %s', async (_name, check) => {
+    const afterCheck = vi.fn(async () => undefined)
+    const stop = startLocalToolsRefresh(check, vi.fn(), afterCheck)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(afterCheck).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(5 * 60_000)
+    expect(afterCheck).toHaveBeenCalledTimes(2)
+    stop()
+  })
+
+  it('does not look for a restart once the daemon is stopping', async () => {
+    let finish!: (outcome: 'up-to-date') => void
+    const afterCheck = vi.fn(async () => undefined)
+    const stop = startLocalToolsRefresh(
+      () => new Promise((resolve) => (finish = resolve)),
+      vi.fn(),
+      afterCheck
+    )
+    await vi.advanceTimersByTimeAsync(60_000)
+    stop()
+    finish('up-to-date')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(afterCheck).not.toHaveBeenCalled()
   })
 })

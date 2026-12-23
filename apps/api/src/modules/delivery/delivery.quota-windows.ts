@@ -10,6 +10,7 @@ import type {
   UsageAccountLimits,
   UsageLimitReading,
 } from '@876/projects/contracts'
+import { signedInSince } from '@876/projects/contracts'
 import {
   currentUsageReadings,
   usageReadingAge,
@@ -316,8 +317,10 @@ function buildGroupedAccounts(params: {
       isAbandoned(matchingAccounts, windows, params.now)
     )
       continue
-    const routes = (routesByRef.get(accountRef) ?? []).filter(
-      (route) =>
+    // Refusals that newer readings have answered no longer describe the account.
+    const routes = (routesByRef.get(accountRef) ?? []).filter((route) => {
+      if (route.reason === 'auth') return !signedInSince(route, windows)
+      return (
         route.reason !== 'quota' ||
         !windows.some(
           (window) =>
@@ -326,7 +329,8 @@ function buildGroupedAccounts(params: {
             window.state === 'available' &&
             window.observedAt > route.observedAt
         )
-    )
+      )
+    })
 
     const label = account?.label ?? accountRef
     const providerKey =

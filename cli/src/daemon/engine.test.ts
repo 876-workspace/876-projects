@@ -183,6 +183,26 @@ async function stop(engine: Engine) {
 
 const sh = (script: string) => ['sh', '-c', script]
 
+describe('hasActiveStarts', () => {
+  it.each([
+    ['runs in its own scope', () => 'user' as const, false],
+    ['is a direct child of the daemon', () => null, true],
+  ])('for a running worker that %s', async (_name, scopeSupport, busy) => {
+    const { engine, outbox } = await createEngine({
+      workerScopes: true,
+      scopeSupport,
+    })
+    expect(engine.hasActiveStarts()).toBe(false)
+    const launching = launch(engine, outbox, sh('sleep 30'))
+    expect(engine.hasActiveStarts()).toBe(true)
+    await launching
+    await until(() => engine.processes()[0]?.phase === 'running')
+    await until(() => engine.hasActiveStarts() === busy)
+    await stop(engine)
+    expect(engine.hasActiveStarts()).toBe(false)
+  })
+})
+
 describe('supervised launches', () => {
   it('records pid, start time, machine, account and model on the binding at start', async () => {
     const { engine, outbox } = await createEngine()

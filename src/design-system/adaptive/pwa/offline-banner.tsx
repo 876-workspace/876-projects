@@ -1,21 +1,14 @@
 'use client'
 
 import { useRouter } from 'next/navigation'
-import { useEffect, useState, useSyncExternalStore } from 'react'
+import { useEffect, useState } from 'react'
 
 import { Button } from '@/design-system/primitives/button'
 
+import { useOnline } from './use-online'
+
 /** How long "Back online" stays after the connection returns. */
 export const BACK_ONLINE_MS = 6000
-
-function subscribeToConnection(onChange: () => void): () => void {
-  window.addEventListener('online', onChange)
-  window.addEventListener('offline', onChange)
-  return () => {
-    window.removeEventListener('online', onChange)
-    window.removeEventListener('offline', onChange)
-  }
-}
 
 /**
  * A banner under the top bar while the browser is offline. Console does not
@@ -25,11 +18,7 @@ function subscribeToConnection(onChange: () => void): () => void {
  */
 export function OfflineBanner() {
   const router = useRouter()
-  const online = useSyncExternalStore(
-    subscribeToConnection,
-    () => navigator.onLine,
-    () => true
-  )
+  const online = useOnline()
   const [backOnline, setBackOnline] = useState(false)
 
   useEffect(() => {
