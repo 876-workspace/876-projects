@@ -48,6 +48,8 @@ describe('resolveCrmAccessViewer', () => {
         permissions: ['members:read', 'apps:assign'],
         canReadMembers: true,
         canManageAppAccess: true,
+        canInviteMembers: false,
+        canManageMembers: false,
       },
     })
     expect(retrieveMe).toHaveBeenCalledTimes(1)
