@@ -103,6 +103,8 @@ export type SalesReceipt = ExchangeSnapshot & {
   opportunityId?: string | null
   /** Stock location the document sells from; null uses the default. */
   locationId?: string | null
+  /** Sales channel the sale came from, or null. */
+  sourceChannelId?: string | null
   customFields: CustomFieldValues
   object: 'sales_receipt'
   id: string
