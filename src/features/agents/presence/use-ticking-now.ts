@@ -9,7 +9,6 @@ import { useEffect, useState } from 'react'
 export function useTickingNow(now: number, active: boolean): number {
   const [offset, setOffset] = useState(0)
   useEffect(() => {
-    setOffset(0)
     if (!active) return
     if (
       typeof window !== 'undefined' &&
@@ -21,7 +20,11 @@ export function useTickingNow(now: number, active: boolean): number {
       () => setOffset(Math.floor((Date.now() - started) / 1000)),
       1000
     )
-    return () => clearInterval(timer)
+    return () => {
+      clearInterval(timer)
+      // The next `now` already holds the seconds counted here.
+      setOffset(0)
+    }
   }, [now, active])
   return now + offset
 }

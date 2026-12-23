@@ -222,7 +222,11 @@ export function toPresenceExecution(
   })
   const todos = toTodos(session)
   const queued = session.processStatus === 'pending' && state !== 'ended'
-  const live = isActiveAgentSession(session, now * 1000)
+  // 876 cannot see a cloud agent, so its session is never shown as live, not
+  // even in the ended and all lists (its handoff says when it last reported).
+  const live =
+    session.runtime?.provider !== 'handoff' &&
+    isActiveAgentSession(session, now * 1000)
   // While live, the title follows the in-progress task (like Claude Code's
   // subagent list); ended rows read as the stable name. Generic labels never win.
   const activity = cleanWorkName(session.activity?.title || session.currentTask)
