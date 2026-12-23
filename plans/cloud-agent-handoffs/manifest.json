@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1797982942,
+  "importedAt": 1797994767,
   "project": "PROJ",
   "planId": "wpg_01a2a022598d71c390503f44d4074f25",
   "runId": "imprun_01a2a0225d4074f09889b24c7bb90863",
@@ -12,7 +12,7 @@
     "plan.md": {
       "kind": "plan",
       "id": "wpg_01a2a022598d71c390503f44d4074f25",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Handoffs to cloud agents",
         "body": "## Summary\n\nPhases are planned in 876 and then built by cloud agents, such as Claude Duet, that cannot run `eight76` or the MCP server. The planning session ends and Projects shows nobody on the work until a pull request is recorded by hand (`recordExternalExecution`, `apps/api/src/modules/delivery/delivery.execution-service.ts:485`).\n\nThis plan adds a **handoff**: a record of which Briefs a cloud agent holds, with a short-lived key. The agent uses the key with plain `curl` to read its Briefs and report start, progress, blocked and finished. The live view shows handoffs in their own group.\n\nWhat was tested on 2026-12-22 from a Claude Duet session: once `876-projects-api.eight76.workers.dev` was added to its allowed domains, `GET /health` answered 200 and a `POST` with a JSON body reached the API. The setting applied to the running session. It found no place to store a key outside the chat, and the owner accepted keeping the key there.\n\n```\norchestrator ── creates handoff ──> Projects ── prompt with key ──> cloud agent\n                                       ^                                │\n                                       └── start, update, blocked, finish (curl)\nlive view <── state, last message, time since last update ── Projects\n```\n\n## Decisions\n\n- [Connection for cloud agents](decisions/D01-connection-for-cloud-agents.md)\n- [Shape of a handoff](decisions/D02-shape-of-a-handoff.md)\n- [Limits of the progress key](decisions/D03-limits-of-the-progress-key.md)\n- [State changes a cloud agent can make](decisions/D04-state-changes-by-a-cloud-agent.md)\n- [Sessions of cloud agents](decisions/D05-sessions-of-cloud-agents.md)\n- [Silence from a cloud agent](decisions/D06-silence-from-a-cloud-agent.md)\n\n## Phases\n\n| Phase | Name | Issue | Brief |\n| --- | --- | --- | --- |\n| 1 | Handoff records and progress keys | PROJ-1181 | briefs/01-handoff-records-and-progress-keys.md |\n| 2 | Progress API for cloud agents | PROJ-1182 | briefs/02-progress-api-for-cloud-agents.md |\n| 3 | Handoff commands and prompt | PROJ-1183 | briefs/03-handoff-commands-and-prompt.md |\n| 4 | Cloud agent work in the live view | PROJ-1184 | briefs/04-cloud-agent-work-in-the-live-view.md |\n| 5 | Cloud agent handoff guide | PROJ-1185 | briefs/05-cloud-agent-handoff-guide.md |\n\nPhase 2 needs phase 1. Phases 3 and 4 need phase 2. Phase 5 is written after the deploy.\n\n## Risks\n\n- **The key is in a chat.** Anyone who can read that chat can post progress on those Briefs until the key expires or is revoked. The key can do nothing else (D03).\n- **The agent forgets to report.** The prompt puts a command at every step, and the live view shows the time since the last update (D06).\n- **A new unauthenticated route prefix.** `/handoff` sits outside service authentication. Phase 2 tests every route without a key, with a wrong, expired and revoked key, and with another handoff's Brief.\n- **Cleanup jobs.** They end sessions that are quiet for 15 minutes or an hour. Phase 2 excludes these sessions and tests each job.\n- **Other agents' networks.** Only Claude Duet's was tested. Codex cloud may not reach the API; a handoff without a key covers that.\n\n## Verification\n\n- Each phase runs only the test files its Brief names, plus the typecheck of the packages it touches.\n- The full typecheck runs once on the integration branch before the main pull request.\n- After the deploy, a real cloud agent runs one small handoff from start to end, and every state is read back in the live view.\n"
@@ -31,7 +31,7 @@
     "briefs/01-handoff-records-and-progress-keys.md": {
       "kind": "brief",
       "id": "impbrf_01a2a022646f73e0957f57842d184db9",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Handoff records and progress keys",
         "objective": "An orchestrator can create, read, re-key and close a handoff through the Projects API and SDK. Follow D02 and D03.",
@@ -54,7 +54,7 @@
     "briefs/02-progress-api-for-cloud-agents.md": {
       "kind": "brief",
       "id": "impbrf_01a2a022671475a59b77640844ae65e8",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Progress API for cloud agents",
         "objective": "A cloud agent with only `curl` and its key can read its Briefs and report on them, and its sessions stay open while it is quiet. Follow D03, D04, D05 and D06.",
@@ -78,7 +78,7 @@
     "briefs/03-handoff-commands-and-prompt.md": {
       "kind": "brief",
       "id": "impbrf_01a2a02269e97493b26c79d9ce13c345",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Handoff commands and prompt",
         "objective": "An orchestrator hands a plan's Briefs to a cloud agent with one command, and gets a complete prompt to paste.",
@@ -102,7 +102,7 @@
     "briefs/04-cloud-agent-work-in-the-live-view.md": {
       "kind": "brief",
       "id": "impbrf_01a2a0226ca275138b2b77a5640d9be4",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Cloud agent work in the live view",
         "objective": "The Agents page shows work held by cloud agents, truthfully and apart from the agents 876 can observe. Follow D06.",
@@ -123,7 +123,7 @@
     "briefs/05-cloud-agent-handoff-guide.md": {
       "kind": "brief",
       "id": "impbrf_01a2a0226f4c76d1997f46c2064fcc48",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Cloud agent handoff guide",
         "objective": "People can hand work to a cloud agent, follow it and stop it without asking anyone. This phase runs in 876 Projects after the deploy.",
@@ -138,7 +138,7 @@
     "decisions/D01-connection-for-cloud-agents.md": {
       "kind": "decision",
       "id": "impdec_01a2a02271b77114971b117e9ca9d907",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Connection for cloud agents",
         "body": "Cloud agents have a shell and Git, but not `eight76` or the MCP server. Reports committed to a branch reach Projects only when someone imports them.\n\nCloud agents call a small HTTP API with a key that belongs to one handoff.\n\nThe owner chose it on 2026-12-22. It was tested from Claude Duet, needs only `curl`, and saves reports in Projects directly.",
@@ -148,7 +148,7 @@
     "decisions/D02-shape-of-a-handoff.md": {
       "kind": "decision",
       "id": "impdec_01a2a022726d72dfa9a674b99ed2f47c",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Shape of a handoff",
         "body": "One cloud agent usually builds several phases of one plan, in order, in one chat. A delegation token (`DelegationToken`) covers one execution and lasts four hours.\n\nAdd a handoff record with an ordered list of items, one per Brief. The key belongs to the handoff. An Execution is created for an item only when the agent starts it. A Brief is in at most one open handoff. A handoff can be created without a key.\n\nThe handoff exists before any work begins, so the work is visible from the moment it is given away. One key for all its Briefs means one prompt.",
@@ -158,7 +158,7 @@
     "decisions/D03-limits-of-the-progress-key.md": {
       "kind": "decision",
       "id": "impdec_01a2a022732570e9b3a0e9f8402eb711",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Limits of the progress key",
         "body": "The key will sit in a chat transcript.\n\n- The key starts with `pjho_` and is accepted only by the `/handoff` routes. Every other route refuses it.\n- It reads the Briefs of its handoff and the Decisions of their plan, and reports on those Briefs. Nothing else.\n- It lasts 7 days by default and 30 at most.\n- Only its SHA-256 hash and last four characters are stored. The full key is returned once.\n- An orchestrator can replace or revoke it at any time, and closing the handoff revokes it.\n- A handoff accepts 60 requests a minute.\n\nThe worst a leaked key can do is add false progress to a few Briefs, which review catches before merge.",
@@ -168,7 +168,7 @@
     "decisions/D04-state-changes-by-a-cloud-agent.md": {
       "kind": "decision",
       "id": "impdec_01a2a02273db752e9236674ba0aeecb0",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "State changes a cloud agent can make",
         "body": "Local workers already have rules: the first claim moves the Issue to In progress, and a completed final report completes the Brief and moves the Issue to In review.\n\nCloud agents follow the same rules through the same functions. Starting claims the Issue. Finishing saves a final report. Blocked is a state of the handoff item and does not fail the Brief. Only the orchestrator that reviews and merges moves an Issue to Done.\n\nOne set of rules keeps counts and insights comparable, whoever did the work.",
@@ -178,7 +178,7 @@
     "decisions/D05-sessions-of-cloud-agents.md": {
       "kind": "decision",
       "id": "impdec_01a2a022749471bb9116dc565d73f4dc",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Sessions of cloud agents",
         "body": "`reconcile` and `endOrphanExecutions` end sessions that have no process and no recent activity, after 15 minutes to an hour. A cloud agent has no process that 876 can see, and is often quiet for longer.\n\nEach started item has a root Execution with a runtime binding of provider `handoff` and authority `external`. Cleanup jobs skip that provider. The Execution ends when the item finishes, or when the handoff closes or expires.\n\nThe Execution has no parent. The orchestrator that created the handoff is stored on the handoff.\n\n`endSessionDescendants` ends every child when a parent session ends, and the planning session normally ends right after the handoff.",
@@ -188,7 +188,7 @@
     "decisions/D06-silence-from-a-cloud-agent.md": {
       "kind": "decision",
       "id": "impdec_01a2a022754d71c699f47979375fc775",
-      "action": "created",
+      "action": "unchanged",
       "base": {
         "title": "Silence from a cloud agent",
         "body": "A cloud agent can stop, run out of usage or lose its key without telling anyone.\n\nShow what is known: the last message and the time since it. After 2 hours without a request, the card says \"No update for 2 h\" in the warning tone. Never show a cloud agent as running, and never end its work because it is quiet.\n\nA handoff without a key says \"No updates expected\".\n\nThe false \"running\" states in the live view come from guessing. The time since the last update is a fact.",
@@ -200,7 +200,26 @@
       "id": "pdoc_01a2a0225a21720abe0977640f5edf3c",
       "action": "unchanged",
       "base": {
-        "body": "# Runbook\n\n## Status\n\n| Phase | Brief | Issue | Branch | Worker | Status |\n| --- | --- | --- | --- | --- | --- |\n| 1 | 01 | PROJ-1181 | feature/cloud-agent-handoffs-01-records | Not chosen | Not started |\n| 2 | 02 | PROJ-1182 | feature/cloud-agent-handoffs-02-progress-api | Not chosen | Not started |\n| 3 | 03 | PROJ-1183 | feature/cloud-agent-handoffs-03-commands | Not chosen | Not started |\n| 4 | 04 | PROJ-1184 | feature/cloud-agent-handoffs-04-live-view | Not chosen | Not started |\n| 5 | 05 | PROJ-1185 | None | Docs worker | After the deploy |\n\n## Branches\n\n- Integration branch: `feature/cloud-agent-handoffs`.\n- Each phase branches from the one before and opens one pull request. The first targets the integration branch; each later one targets the previous phase's branch and is retargeted when that merges.\n- One pull request goes to `main` when phases 1 to 4 are merged.\n- `feature/ai-usage-ring-reliability` also changes `apps/api/src/modules/delivery`. Whichever reaches `main` second merges `main` first and reruns its tests.\n\n## Review\n\nThe orchestrator reviews every diff in full. Phase 2 needs the most care: check by hand that every `/handoff` route runs the key check, that no log contains a key, and that each cleanup job skips these sessions.\n\n## Release\n\n1. Agree the release owner with the other orchestrators.\n2. Back up the database and apply the migration.\n3. Deploy the API, then the web app, once.\n4. Rebuild the CLI and MCP on both machines.\n\n## Acceptance\n\n1. Create a handoff for one small Brief and paste the prompt into Claude Duet.\n2. Read each state in the live view: waiting, updated, blocked, finished.\n3. Confirm that the report is in Projects without an import, and the Issue is In review.\n4. Leave a started handoff quiet for more than an hour and confirm that its session is still open.\n5. Revoke the key and confirm that the next request returns 401.\n6. Try the key on an ordinary API route and confirm that it is refused.\n"
+        "body": "# Runbook\n\n## Status\n\n| Phase | Brief | Issue | Branch | Worker | Status |\n| --- | --- | --- | --- | --- | --- |\n| 1 | 01 | PROJ-1181 | feature/cloud-agent-handoffs-01-records | Claude Duet | Merged in #564 |\n| 2 | 02 | PROJ-1182 | feature/cloud-agent-handoffs-02-progress-api | Claude Duet | Merged in #566 |\n| 3 | 03 | PROJ-1183 | feature/cloud-agent-handoffs-03-commands | Claude Duet | Merged in #567 |\n| 4 | 04 | PROJ-1184 | feature/cloud-agent-handoffs-04-live-view | Claude Duet | Merged in #568 |\n| 4a | 04a | Child of phase 4 | feature/cloud-agent-handoffs | Claude Sonnet, high | Ready |\n| 5 | 05 | PROJ-1185 | None | Docs worker | After the deploy |\n\n## Branches\n\n- Integration branch: `feature/cloud-agent-handoffs`.\n- Each phase branches from the one before and opens one pull request. The first targets the integration branch; each later one targets the previous phase's branch and is retargeted when that merges.\n- One pull request goes to `main` when phases 1 to 4 are merged.\n- `feature/ai-usage-ring-reliability` also changes `apps/api/src/modules/delivery`. Whichever reaches `main` second merges `main` first and reruns its tests.\n\n## Review\n\nThe orchestrator reviews every diff in full. Phase 2 needs the most care: check by hand that every `/handoff` route runs the key check, that no log contains a key, and that each cleanup job skips these sessions.\n\n## Release\n\n1. Agree the release owner with the other orchestrators.\n2. Back up the database and apply the migration.\n3. Deploy the API, then the web app, once.\n4. Rebuild the CLI and MCP on both machines.\n\n## Acceptance\n\n1. Create a handoff for one small Brief and paste the prompt into Claude Duet.\n2. Read each state in the live view: waiting, updated, blocked, finished.\n3. Confirm that the report is in Projects without an import, and the Issue is In review.\n4. Leave a started handoff quiet for more than an hour and confirm that its session is still open.\n5. Revoke the key and confirm that the next request returns 401.\n6. Try the key on an ordinary API route and confirm that it is refused.\n"
+      }
+    },
+    "briefs/04a-handoffs-with-no-recorded-creator.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a0d4608b70498ea823ed532d8119",
+      "action": "unchanged",
+      "base": {
+        "title": "Handoffs with no recorded creator in the Mine filter",
+        "objective": "With Mine selected on the Agents page, a handoff with no recorded creator is shown, and the repository's instructions name the right repository.",
+        "body": "## Objective\n\nWith Mine selected on the Agents page, a handoff with no recorded creator is shown, and the repository's instructions name the right repository.\n\n## Scope\n\n- `src/features/agents/handoffs/handoff-status.ts`\n- `src/features/agents/handoffs/handoff-status.test.ts`\n- `src/features/agents/agents-page.handoffs.test.tsx`\n- `AGENTS.md`, lines 3 to 5 only\n\n## Requirements\n\n### 1. Filter\n\nA handoff made with a service key has `createdByUserId: null`. `filterHandoffs` ends with:\n\n```ts\n(filters.createdByUserId === null ||\n  handoff.createdByUserId === filters.createdByUserId)\n```\n\n`groupSessionsByUser` in `src/features/agents/fleet/group-by-user.ts` gives a session with no recorded user to the viewer (`session.userId ?? viewer.id`). Do the same here:\n\n| Filter `createdByUserId` | Handoff `createdByUserId` | Shown |\n| --- | --- | --- |\n| `null` (everyone) | anything | yes |\n| `user_1` | `user_1` | yes |\n| `user_1` | `null` | yes |\n| `user_1` | `user_2` | no |\n\nCorrect the comment on `HandoffFilters.createdByUserId` to match.\n\n### 2. Tests\n\n- `handoff-status.test.ts`: one case for each row of the table.\n- `agents-page.handoffs.test.tsx`: with Mine selected, a handoff with no creator is on the page and one made by another user is not. Correct any existing case that expects the old behaviour.\n\n### 3. Repository name\n\nThe first paragraph of `AGENTS.md` names `raheemja/876-projects` as the source of truth and calls `876-workspace/876-projects` retired. It is the other way round since 2026-12-19. Replace the first three sentences with exactly:\n\n```text\nThis standalone repository, `876-workspace/876-projects` on GitHub, is the only source of truth\nfor **876 Projects**. Open every branch and pull request here. `raheemja/876-projects` is an old\ncopy: never push or open pull requests there.\n```\n\nLeave the rest of the paragraph as it is.\n\n## Constraints\n\n- Change nothing else. Do not commit, push or switch branch.\n\n## Out of scope\n\nThe API, the SDK, the cards and the failing Docs tests, which are fixed on another branch.\n\n## Verification\n\n```bash\npnpm exec vitest run --config vitest.config.ts src/features/agents\npnpm exec tsc --noEmit\npnpm exec eslint src/features/agents\n```\n\nIf the typecheck reports missing generated types, build or generate them as the repository's scripts do, and say so.\n\n## Deliverables\n\nThe changes, the tests and the report with the exact result of each command.\n",
+        "size": null,
+        "parent": "04-cloud-agent-work-in-the-live-view",
+        "parentSections": [],
+        "scopePaths": [
+          "src/features/agents/handoffs/handoff-status.ts",
+          "src/features/agents/handoffs/handoff-status.test.ts",
+          "src/features/agents/agents-page.handoffs.test.tsx"
+        ],
+        "forbiddenPaths": []
       }
     }
   }
