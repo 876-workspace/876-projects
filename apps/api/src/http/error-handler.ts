@@ -36,6 +36,11 @@ export function errorHandler(
       description: 'Request body must be valid JSON.',
     })
   }
+  const limit = bodyLimit(error)
+  if (limit !== null)
+    return sendProjectsError(res, 'projects/request-too-large', {
+      params: { limit: Math.floor(limit / 1024) },
+    })
   if (error instanceof ZodError) {
     // Name the rejected field and log it: a bare "could not be processed"
     // hides whether a request body or a payload built by the server failed.
@@ -78,6 +83,12 @@ export function notFoundHandler(_req: Request, res: Response) {
     data: null,
     error: { code: notFound.code, message: notFound.message },
   })
+}
+
+/** The limit in bytes that a request body passed, or null for any other error. */
+function bodyLimit(error: unknown): number | null {
+  const { type, limit } = (error ?? {}) as { type?: unknown; limit?: unknown }
+  return type === 'entity.too.large' && typeof limit === 'number' ? limit : null
 }
 
 function isDatabaseBusy(error: unknown): boolean {

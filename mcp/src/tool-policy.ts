@@ -518,6 +518,10 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'execution.create': orchestratorWrite('execution.create'),
   'execution.get': read('run.read'),
   'execution.record_external': orchestratorWrite('execution.create'),
+  'work_handoff.get': read('run.read'),
+  'work_handoff.list': read('run.read'),
+  'work_handoff.create': orchestratorWrite('execution.create'),
+  'work_handoff.update': orchestratorWrite('execution.create'),
   'execution.review': orchestratorWrite(
     'delivery.review',
     'args.execution identifies the reviewed execution'

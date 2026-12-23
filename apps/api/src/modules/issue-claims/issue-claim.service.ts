@@ -9,6 +9,7 @@ import {
   moveForClaim,
   restoreAfterLapsedClaim,
 } from '../issues/index.js'
+import { isHandoffSession } from '../delivery/handoff-runtime.js'
 import { scopesOverlap } from '@876/projects/path-claims'
 
 /** A claim with no heartbeat for this long, whose session is gone, is released. */
@@ -317,7 +318,9 @@ export async function releaseLapsed(
           finishedAt: true,
           sessionOutcome: true,
           lastServerActivityAt: true,
-          runtimeBinding: { select: { runtimeStatus: true, heartbeatAt: true } },
+          runtimeBinding: {
+            select: { provider: true, runtimeStatus: true, heartbeatAt: true },
+          },
         },
       },
     },
@@ -343,6 +346,7 @@ export async function releaseLapsed(
       DEAD_RUNTIME_STATUSES.includes(execution.runtimeBinding.runtimeStatus)
     if (finished && beat <= cutoff) lapsed.push(claim)
     else if (finished) ended.push(claim.id)
+    else if (isHandoffSession(execution)) continue
     else if (beat <= cutoff && (processGone || silentSession(execution)))
       lapsed.push(claim)
   }

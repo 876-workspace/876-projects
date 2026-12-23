@@ -37,7 +37,14 @@ export function createApp(
     type: 'application/x-protobuf',
     limit: '4mb',
   })
+  // Takes any type here, so that the route can answer a wrong one in a sentence.
+  const reportText = express.text({ type: () => true, limit: '256kb' })
   app.use((req, res, next) => {
+    if (
+      req.method === 'POST' &&
+      /^\/handoff\/items\/[^/]+\/finish\/?$/i.test(req.path)
+    )
+      return reportText(req, res, next)
     if (req.method === 'POST' && req.path === '/webhooks/github')
       return githubRaw(req, res, next)
     if (req.method === 'POST' && /\/runtime\/otlp$/.test(req.path ?? ''))

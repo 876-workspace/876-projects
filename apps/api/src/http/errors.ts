@@ -930,6 +930,52 @@ export const PROJECTS_ERRORS = {
       'Brief {briefKey} is blocked by open Decision(s): {decisions}. Accept or reject the Decision(s) first, or pass allowOpenDecisions: true to override.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/work-handoff-not-found': {
+    message: 'The handoff could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/work-handoff-closed': {
+    message: 'This handoff is closed. Create a new one for unfinished Briefs.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/work-handoff-mixed-projects': {
+    message:
+      'The Briefs of one handoff must belong to one project. Create a handoff for each project.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/work-handoff-brief-taken': {
+    message:
+      'Brief {briefKey} is already with {agent}. Close that handoff first, or leave the Brief out.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/handoff-key-invalid': {
+    message: 'This key does not work. Ask for a new prompt.',
+    httpStatus: 401 as HttpStatusCode,
+  },
+  'projects/work-handoff-item-not-found': {
+    message:
+      'This handoff has no item with that number. Get /handoff to see its items.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/work-handoff-item-finished': {
+    message:
+      'Item {item} is already finished. Send finish again to replace its report, or go on with the next item.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/work-handoff-item-released': {
+    message:
+      'Item {item} was taken back. Stop work on it and go on with the next item.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/work-handoff-item-unavailable': {
+    message:
+      'Item {item} cannot start now. Say so in your final message and go on with the next item.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/request-too-large': {
+    message: 'The request is too large. Send at most {limit} KB.',
+    httpStatus: 413 as HttpStatusCode,
+  },
   'projects/capability-unavailable': {
     message: '{capability} is not available in this edition of 876 Projects.',
     httpStatus: 403 as HttpStatusCode,

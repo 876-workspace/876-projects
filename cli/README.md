@@ -198,6 +198,7 @@ Delegation in 876 Projects is handled by two first-class paths:
 Related commands:
 
 - `eight76 delegate`: Launch a managed worker.
+- `eight76 handoff`: Give Briefs to a cloud agent that cannot run `eight76`, and follow its work.
 - `eight76 wait`: Block asynchronously on the next terminal child event.
 - `eight76 children`: List child executions and their runtime status.
 - `eight76 cancel`: Cancel a managed execution.

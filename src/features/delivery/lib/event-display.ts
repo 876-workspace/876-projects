@@ -51,6 +51,7 @@ const DELIVERY_EVENT_LABELS: Record<DeliveryEventType, string> = {
   'delegation-token.issued': 'Delegation token issued',
   'delegation-token.rotated': 'Delegation token rotated',
   'delegation-token.revoked': 'Delegation token revoked',
+  'work-handoff.created': 'Handed to a cloud agent',
   'execution.reconciliation-finding': 'Runtime reconciliation finding',
   'execution-policy.allowed': 'Execution policy allowed the worker',
   'execution-policy.refused': 'Execution policy refused the worker',
