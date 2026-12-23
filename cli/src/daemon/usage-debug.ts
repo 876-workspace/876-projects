@@ -85,7 +85,7 @@ export async function diagnoseUsageReader(input: {
   )
   const timeoutMs = readerTimeoutMs(route.harness)
   out.log(
-    `reader ${route.harness} · install ${input.name} · account ${resolved.label} (${resolved.accountRef.slice(0, 8)}) · timeout ${timeoutMs / 1000}s`
+    `reader ${route.harness} · install ${input.name} · account ${resolved.label} (${resolved.accountRef}) · timeout ${timeoutMs / 1000}s`
   )
 
   let first: RunResult | undefined
