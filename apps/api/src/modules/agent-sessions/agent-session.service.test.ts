@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   findOpenRunByIssue: vi.fn(),
   reconcile: vi.fn(),
   reconcileOrphans: vi.fn(),
+  listOpenTenantIds: vi.fn(),
   endClosedRunExecutions: vi.fn(),
   endSessionDescendants: vi.fn(),
   findOpenByNativeRef: vi.fn(),
@@ -67,9 +68,9 @@ vi.mock('../run-tasks/index.js', async (importOriginal) => ({
   ).serializeTaskWorkers,
   createRunTaskInTransaction: mocks.task,
 }))
-const logged = vi.hoisted(() => ({ error: vi.fn() }))
+const logged = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn() }))
 vi.mock('../../platform/logger.js', () => ({
-  getLogger: () => ({ error: logged.error, warn: vi.fn(), info: vi.fn() }),
+  getLogger: () => ({ error: logged.error, warn: logged.warn, info: vi.fn() }),
 }))
 vi.mock('./agent-session.repository.js', async (importOriginal) => ({
   withAncestors: (
@@ -87,6 +88,7 @@ vi.mock('./agent-session.repository.js', async (importOriginal) => ({
   findOpenRunByIssue: mocks.findOpenRunByIssue,
   reconcile: mocks.reconcile,
   reconcileOrphans: mocks.reconcileOrphans,
+  listOpenTenantIds: mocks.listOpenTenantIds,
   endClosedRunExecutions: mocks.endClosedRunExecutions,
   endSessionDescendants: mocks.endSessionDescendants,
   findOpenByNativeRef: mocks.findOpenByNativeRef,
@@ -1790,28 +1792,77 @@ Without Projects access, return report for orchestrator to save, then:
     expect(sessions.map((session) => session.id)).toEqual(['orchestrator'])
     expect(sessions[0]?.children?.map((child) => child.id)).toEqual(['worker'])
   })
-  it('reads never reconcile inside their read transaction', async () => {
+  it.each([
+    ['list', () => service.list('org')],
+    ['single read', () => service.retrieve('org', 'a')],
+  ])('starts no reconcile from the %s', async (_name, read) => {
     rows.push(row('a'))
-    const log: string[] = []
-    mocks.transaction.mockImplementation(async (work) => {
-      log.push('open')
-      try {
-        return await work(tx)
-      } finally {
-        log.push('close')
-      }
-    })
-    mocks.reconcileOrphans.mockImplementation(async () => {
-      log.push('reconcile')
-      return []
-    })
-    await service.list('org')
-    await vi.waitFor(() => expect(mocks.reconcile).toHaveBeenCalledOnce())
-    // The read's transaction closes before the reconcile opens its own.
-    expect(log).toEqual(['open', 'close', 'open', 'reconcile', 'close'])
-    mocks.reconcile.mockClear()
-    await service.retrieve('org', 'a')
+    const result = await read()
+    // Lets any work the read left running reach its transaction.
+    await new Promise((resolve) => setImmediate(resolve))
+    expect(result.error).toBeNull()
+    expect(mocks.transaction).toHaveBeenCalledOnce()
+    expect(mocks.reconcileOrphans).not.toHaveBeenCalled()
     expect(mocks.reconcile).not.toHaveBeenCalled()
+  })
+  describe('reconcileOpenTenants', () => {
+    it('reconciles the other tenants when one fails, and logs the failure', async () => {
+      mocks.listOpenTenantIds.mockResolvedValue(['one', 'two', 'three'])
+      mocks.reconcileOrphans.mockImplementation(async (_tx, tenantId) => {
+        if (tenantId === 'two') throw new Error('connection reset')
+        return []
+      })
+      await service.reconcileOpenTenants()
+      expect(
+        mocks.reconcile.mock.calls.map(([, tenantId]) => tenantId)
+      ).toEqual(['one', 'three'])
+      expect(logged.error).toHaveBeenCalledOnce()
+      expect(logged.error).toHaveBeenCalledWith(
+        {
+          tenantId: 'two',
+          error_name: 'Error',
+          error_message: 'connection reset',
+        },
+        'agent-session-reconcile-failed'
+      )
+    })
+    it('reconciles one tenant at a time', async () => {
+      mocks.listOpenTenantIds.mockResolvedValue(['one', 'two'])
+      const log: string[] = []
+      mocks.transaction.mockImplementation(async (work) => {
+        log.push('open')
+        try {
+          return await work(tx)
+        } finally {
+          log.push('close')
+        }
+      })
+      await service.reconcileOpenTenants()
+      expect(log).toEqual(['open', 'close', 'open', 'close'])
+    })
+    it('opens no reconcile when no tenant has an open execution', async () => {
+      mocks.listOpenTenantIds.mockResolvedValue([])
+      await service.reconcileOpenTenants()
+      expect(mocks.transaction).not.toHaveBeenCalled()
+      expect(logged.warn).not.toHaveBeenCalled()
+    })
+    it('warns when the tenant limit may have left tenants out', async () => {
+      mocks.listOpenTenantIds.mockImplementation(async (limit: number) =>
+        Array.from({ length: limit }, (_, index) => `tenant-${index}`)
+      )
+      tx.$queryRaw.mockResolvedValue([{ locked: false }])
+      await service.reconcileOpenTenants()
+      expect(mocks.listOpenTenantIds).toHaveBeenCalledExactlyOnceWith(500)
+      expect(logged.warn).toHaveBeenCalledExactlyOnceWith(
+        { limit: 500 },
+        'agent-session-reconcile-tenant-limit-reached'
+      )
+    })
+    it('fails the run when the open tenants cannot be listed', async () => {
+      mocks.listOpenTenantIds.mockRejectedValue(new Error('down'))
+      await expect(service.reconcileOpenTenants()).rejects.toThrow('down')
+      expect(mocks.transaction).not.toHaveBeenCalled()
+    })
   })
   it('reconciles a tenant once per 30 seconds', async () => {
     tx.$queryRaw.mockResolvedValue([{ locked: true }])

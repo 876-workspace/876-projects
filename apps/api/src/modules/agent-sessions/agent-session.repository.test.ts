@@ -1,18 +1,20 @@
 import { describe, expect, it, vi } from 'vitest'
-const { updateMany, bindingUpdateMany, findMany } = vi.hoisted(() => ({
+const { updateMany, bindingUpdateMany, findMany, groupBy } = vi.hoisted(() => ({
   updateMany: vi.fn(),
   findMany: vi.fn(),
+  groupBy: vi.fn(),
   bindingUpdateMany: vi.fn(),
 }))
 vi.mock('../../db/index.js', () => ({
   prisma: {
-    execution: { updateMany, findMany },
+    execution: { updateMany, findMany, groupBy },
     executionRuntimeBinding: { updateMany: bindingUpdateMany },
   },
 }))
 import {
   touch,
   listOpenOnMachine,
+  listOpenTenantIds,
   listRun,
   reconcile,
   reconcileOrphans,
@@ -41,6 +43,16 @@ describe('agent session activity repository', () => {
     expect(args.select.runtimeBinding.select).toMatchObject({
       pid: true,
       pidStartTime: true,
+    })
+  })
+  it('groups unfinished executions by tenant in one bounded query', async () => {
+    groupBy.mockResolvedValue([{ tenantId: 'one' }, { tenantId: 'two' }])
+    expect(await listOpenTenantIds(2)).toEqual(['one', 'two'])
+    expect(groupBy).toHaveBeenCalledExactlyOnceWith({
+      by: ['tenantId'],
+      where: { finishedAt: null },
+      orderBy: { tenantId: 'asc' },
+      take: 2,
     })
   })
   it('only touches live session executions owned by the resolved tenant', async () => {
@@ -717,7 +729,11 @@ describe('withAncestors', () => {
       )
     )
     const all = await withAncestors(rows, load)
-    expect(all.map((row) => row.id)).toEqual(['worker', 'calling', 'orchestrator'])
+    expect(all.map((row) => row.id)).toEqual([
+      'worker',
+      'calling',
+      'orchestrator',
+    ])
     expect(load).toHaveBeenNthCalledWith(1, ['calling'])
     expect(load).toHaveBeenNthCalledWith(2, ['orchestrator'])
   })

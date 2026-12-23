@@ -310,10 +310,7 @@ const ANCESTOR_HOPS = 8
 /** Adds every missing ancestor of the given rows, a level at a time. */
 export async function withAncestors<
   Row extends { id: string; parentExecutionId: string | null },
->(
-  rows: Row[],
-  load: (ids: string[]) => Promise<Row[]>
-): Promise<Row[]> {
+>(rows: Row[], load: (ids: string[]) => Promise<Row[]>): Promise<Row[]> {
   const all = [...rows]
   const known = new Set(all.map((row) => row.id))
   for (let hop = 0; hop < ANCESTOR_HOPS; hop++) {
@@ -453,8 +450,7 @@ const RECONCILE_CHECKPOINT_LIMIT = 50
 
 export function buildServerRecoveryReport(
   cause: { executionId: string } & (
-    | { kind: 'lost' }
-    | { kind: 'terminal'; causeText: string }
+    { kind: 'lost' } | { kind: 'terminal'; causeText: string }
   )
 ): {
   title: string
@@ -486,6 +482,19 @@ export function buildServerRecoveryReport(
     `Inspect the working tree, then accept the changes after your own verification, finish them yourself, or ${restart}.`,
   ].join('\n')
   return { title, summary, bodyMarkdown }
+}
+
+/** Ids of the tenants with an unfinished execution, at most `limit`. */
+export async function listOpenTenantIds(limit: number): Promise<string[]> {
+  // groupBy, not `distinct`: Prisma applies `distinct` after it has loaded
+  // every open execution.
+  const rows = await prisma.execution.groupBy({
+    by: ['tenantId'],
+    where: { finishedAt: null },
+    orderBy: { tenantId: 'asc' },
+    take: limit,
+  })
+  return rows.map((row) => row.tenantId)
 }
 
 /**
