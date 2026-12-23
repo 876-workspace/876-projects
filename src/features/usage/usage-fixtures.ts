@@ -43,6 +43,7 @@ export function usageAccount(
     worstPercent: percents.length > 0 ? Math.max(...percents) : null,
     limits,
     unavailable: null,
+    unlimited: false,
     ...overrides,
   }
 }

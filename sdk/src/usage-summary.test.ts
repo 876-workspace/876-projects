@@ -82,6 +82,64 @@ describe('summarizeUsage', () => {
     expect(summary.headline).toBe('No AI accounts connected.')
   })
 
+  describe('tools without usage limits', () => {
+    const openCode = (machineId: string) =>
+      account({
+        accountRef: `opencode_${machineId}`,
+        label: 'OpenCode',
+        providerKey: 'opencode',
+        kind: 'install',
+        machines: [machineId],
+        installs: [
+          {
+            machineId,
+            harnessKey: 'opencode',
+            configLocation: '~/.local/share/opencode',
+          },
+        ],
+        windows: [],
+      })
+
+    it('shows OpenCode once, last, and takes the ring from an account with limits', () => {
+      const summary = summarizeUsage(
+        [openCode('machine_2'), account(), openCode('machine_1')],
+        NOW,
+        'UTC'
+      )
+      expect(summary.accounts).toHaveLength(2)
+      expect(summary.accounts[0]).toMatchObject({
+        name: 'claude2',
+        unlimited: false,
+      })
+      expect(summary.accounts[1]).toEqual({
+        accountRef: 'opencode_machine_1',
+        name: 'OpenCode',
+        providerKey: 'opencode',
+        harnessKey: 'opencode',
+        productName: 'OpenCode',
+        planName: null,
+        worstPercent: null,
+        limits: [],
+        unavailable: null,
+        unlimited: true,
+      })
+      expect(summary.ring).toMatchObject({
+        percent: 40,
+        providerKey: 'anthropic',
+      })
+      expect(summary.providers.map((entry) => entry.providerKey)).toEqual([
+        'anthropic',
+      ])
+    })
+
+    it('has an empty ring when OpenCode is all there is', () => {
+      const summary = summarizeUsage([openCode('machine_1')], NOW, 'UTC')
+      expect(summary.ring.percent).toBeNull()
+      expect(summary.accounts).toHaveLength(1)
+      expect(summary.accounts[0]?.unlimited).toBe(true)
+    })
+  })
+
   it('has no ring percent without a fresh reading', () => {
     const old = account({
       windows: [reading({ observedAt: NOW - 3600 })],

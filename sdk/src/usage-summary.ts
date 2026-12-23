@@ -1,4 +1,8 @@
-import { AI_PROVIDERS } from './shared/ai-branding/identity.js'
+import {
+  AI_HARNESSES,
+  AI_PROVIDERS,
+  resolveHarnessKey,
+} from './shared/ai-branding/identity.js'
 import {
   fleetAccountReadiness,
   forecastExhaustAt,
@@ -45,6 +49,8 @@ export type FleetUsageAccount = {
   /** Account-wide limits first (5-hour, then weekly, then others), then model-scoped by title. */
   limits: FleetUsageLimit[]
   unavailable: { reason: string } | null
+  /** True for a tool that has no usage limits, such as OpenCode with free models. */
+  unlimited: boolean
   /** The Vercel AI Gateway card, for accounts read from the gateway; its rows are also in `limits`. */
   gateway?: GatewayUsageCard | null
 }
@@ -63,7 +69,7 @@ export type FleetUsageSummary = {
     worstPercent: number | null
     tone: UsageTone
   }[]
-  /** Readable accounts by worst limit, then unavailable accounts. */
+  /** Readable accounts by worst limit, then unavailable accounts, then tools without limits. */
   accounts: FleetUsageAccount[]
   newestReadingAt: number | null
 }
@@ -227,9 +233,49 @@ function summarizeAccount(
           : null,
       limits,
       unavailable: unavailableReason ? { reason: unavailableReason } : null,
+      unlimited: false,
       ...(gateway ? { gateway } : {}),
     },
   }
+}
+
+/** An installed tool that was never read has nothing to limit, so it is shown as a tool. */
+function isUnlimitedTool(account: FleetAccount): boolean {
+  return (
+    account.kind === 'install' &&
+    !account.windows.some((reading) => !reading.cleared)
+  )
+}
+
+/** One entry per tool without limits, however many machines have it installed. */
+function summarizeUnlimitedTools(
+  accounts: readonly FleetAccount[]
+): FleetUsageAccount[] {
+  const byHarness = new Map<string, FleetUsageAccount>()
+  const ordered = accounts
+    .filter(isUnlimitedTool)
+    .sort((a, b) => a.accountRef.localeCompare(b.accountRef))
+  for (const account of ordered) {
+    const harnessKey = account.installs?.[0]?.harnessKey ?? account.providerKey
+    if (byHarness.has(harnessKey)) continue
+    const brandKey = resolveHarnessKey(harnessKey)
+    const name =
+      AI_HARNESSES.find((entry) => entry.key === brandKey)?.name ??
+      account.label
+    byHarness.set(harnessKey, {
+      accountRef: account.accountRef,
+      name,
+      providerKey: account.providerKey,
+      harnessKey,
+      productName: name,
+      planName: null,
+      worstPercent: null,
+      limits: [],
+      unavailable: null,
+      unlimited: true,
+    })
+  }
+  return [...byHarness.values()].sort((a, b) => a.name.localeCompare(b.name))
 }
 
 function joinNames(names: readonly string[]): string {
@@ -260,7 +306,9 @@ export function summarizeUsage(
   now: number,
   timeZone?: string
 ): FleetUsageSummary {
-  const built = accounts.map((account) => summarizeAccount(account, now))
+  const built = accounts
+    .filter((account) => !isUnlimitedTool(account))
+    .map((account) => summarizeAccount(account, now))
   const all = built.map((entry) => entry.summary)
   const readable = all
     .filter((entry) => entry.unavailable === null)
@@ -312,7 +360,11 @@ export function summarizeUsage(
     .flatMap((account) => account.windows.filter((row) => !row.cleared))
     .map((row) => row.observedAt)
   const newestReadingAt = newest.length > 0 ? Math.max(...newest) : null
-  const orderedAccounts = [...readable, ...unavailable]
+  const orderedAccounts = [
+    ...readable,
+    ...unavailable,
+    ...summarizeUnlimitedTools(accounts),
+  ]
 
   if (!worst) {
     const none = accounts.length === 0
