@@ -22,6 +22,7 @@ export const SalesReceiptSchema = z
     receiptAt: z.number().int(),
     discounts: z.array(DocumentDiscountSchema).optional(),
     opportunityId: z.string().nullable().optional(),
+    locationId: z.string().nullable().optional(),
     ...exchangeSnapshotFields,
   })
   .passthrough() satisfies z.ZodType<SalesReceipt>

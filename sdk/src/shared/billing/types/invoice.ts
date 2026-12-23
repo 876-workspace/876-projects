@@ -37,9 +37,10 @@ export interface DocumentLineCreateParams {
   description?: string | null
 
   /**
-   * The quantity of units for the line.
+   * The quantity of units for the line: a positive number or decimal string
+   * with up to four decimals.
    */
-  quantity?: number
+  quantity?: number | string
 
   /**
    * Unit amount in the smallest currency unit when overriding the catalog price.
