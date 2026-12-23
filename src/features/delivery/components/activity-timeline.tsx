@@ -12,7 +12,10 @@ function subjectHref(event: DeliveryEvent) {
     return `/runs/executions/${event.subjectId}`
   if (event.subjectType === 'report') return `/reports/runs/${event.subjectId}`
   if (event.subjectType === 'run') return `/runs/${event.runId}`
-  if (event.subjectType === 'delegation-token')
+  if (
+    event.subjectType === 'delegation-token' ||
+    event.subjectType === 'work-handoff'
+  )
     return `/runs/${event.runId}?section=executions#executions`
   const sections = {
     step: 'steps',
