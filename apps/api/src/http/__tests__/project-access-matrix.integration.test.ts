@@ -183,6 +183,7 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/code/github-user-links',
   '/v1/organizations/:organizationId/github/openapi',
   '/v1/organizations/:organizationId/delivery/fleet',
+  '/v1/organizations/:organizationId/delivery/fleet/accounts',
   '/v1/organizations/:organizationId/delivery/accounts',
   '/v1/organizations/:organizationId/delivery/accounts/:accountRef',
   '/v1/organizations/:organizationId/delivery/ai-plans',

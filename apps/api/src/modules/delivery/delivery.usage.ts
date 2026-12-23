@@ -32,6 +32,7 @@ import type {
   UsageSummaryQuery,
 } from '@876/projects'
 import { usageObservationInputSchema } from '@876/projects'
+import { USAGE_FRESH_SECONDS } from '@876/projects/usage-ledger'
 
 const ROLLUP_QUALITIES = ['reported', 'estimated']
 const MILLION = new Prisma.Decimal(1_000_000)
@@ -703,6 +704,17 @@ export async function recordLimitSnapshots(
     // An older reading (another session on the same account) never replaces a newer one.
     if (existing && (existing.observedAt > values.observedAt ||
       (existing.observedAt === values.observedAt && existing.cleared && !values.cleared))) continue
+    // One machine's failed read says nothing about a reading another machine took
+    // while that reading is fresh: it neither marks it nor replaces its percentage.
+    if (
+      existing &&
+      values.unreadableAt !== null &&
+      existing.observedOnMachineId !== values.observedOnMachineId &&
+      values.unreadableAt - existing.observedAt < BigInt(USAGE_FRESH_SECONDS) &&
+      (existing.observedAt === values.observedAt ||
+        (existing.usedPercent !== null && values.usedPercent === null))
+    )
+      continue
     // A failed read after the stored reading marks it; its times do not move.
     if (
       existing &&

@@ -131,7 +131,7 @@ export function formatKeepAliveStatus(
       const used = change
         ? ` · used ${change.usedPercentBefore ?? '?'}% → ${change.usedPercentAfter ?? '?'}%`
         : ''
-      return `${row.account} [${row.accountRef.slice(0, 8)}] ${row.bucket}: ${row.decision.action} · ${row.decision.reason} · last ping ${last}${used}`
+      return `${row.account} [${row.accountRef}] ${row.bucket}: ${row.decision.action} · ${row.decision.reason} · last ping ${last}${used}`
     })
     .join('\n')
 }

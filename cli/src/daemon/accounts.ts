@@ -13,6 +13,7 @@ import {
   ACCOUNT_KINDS,
   ACCOUNT_STATUSES,
   ACCOUNT_VISIBILITIES,
+  isAccountRef,
   type Account,
   type AccountInstance,
   type AccountKind,
@@ -40,6 +41,7 @@ import {
   codexAccountReference,
   readAccountState,
   setNamesSent,
+  type AccountState,
 } from './account-state.js'
 import type { DetectedPlan } from './plan-label.js'
 import { readMachineCredential } from './machine-monitor.js'
@@ -511,6 +513,11 @@ export async function readProviderAccountMetadata(input: {
   }
 }
 
+/**
+ * The reference every machine computes for one provider account. The identity
+ * read from the sign-in decides it; a saved reference is used only when no
+ * identity can be read, and only when it is a full reference.
+ */
 export function resolveAccountRefFromParts(input: {
   salt: string | null | undefined
   machineId: string | null | undefined
@@ -523,47 +530,30 @@ export function resolveAccountRefFromParts(input: {
   accountKey: string
   confidence?: LimitConfidence
 }): { accountRef: string | null; confidence: LimitConfidence } {
-  if (input.explicitAccountRef) {
-    return {
-      accountRef: input.explicitAccountRef,
-      confidence: input.confidence ?? 'high',
-    }
-  }
-  if (!input.salt) {
-    return {
-      accountRef: null,
-      confidence: input.confidence ?? 'low',
-    }
-  }
+  const saved = isAccountRef(input.explicitAccountRef)
+    ? input.explicitAccountRef
+    : null
+  const savedResult = {
+    accountRef: saved,
+    confidence: input.confidence ?? (saved ? 'high' : 'low'),
+  } as const
+  if (!input.salt) return savedResult
   const location = input.configLocation ?? input.accountKey
   const identity = input.hashIdentity ?? input.providerAccountId ?? null
-  if (input.kind === 'install') {
-    if (!input.machineId) {
-      return { accountRef: null, confidence: 'low' }
+  if (input.kind !== 'install') {
+    if (identity) {
+      return {
+        accountRef: computeAccountRef({
+          salt: input.salt,
+          providerKey: input.providerKey,
+          identity,
+        }),
+        confidence: input.confidence ?? 'high',
+      }
     }
-    return {
-      accountRef: computeInstallAccountRef({
-        salt: input.salt,
-        providerKey: input.providerKey,
-        machineId: input.machineId,
-        configLocation: location,
-      }),
-      confidence: input.confidence ?? 'high',
-    }
+    if (saved) return savedResult
   }
-  if (identity) {
-    return {
-      accountRef: computeAccountRef({
-        salt: input.salt,
-        providerKey: input.providerKey,
-        identity,
-      }),
-      confidence: input.confidence ?? 'high',
-    }
-  }
-  if (!input.machineId) {
-    return { accountRef: null, confidence: 'low' }
-  }
+  if (!input.machineId) return { accountRef: null, confidence: 'low' }
   return {
     accountRef: computeInstallAccountRef({
       salt: input.salt,
@@ -571,7 +561,7 @@ export function resolveAccountRefFromParts(input: {
       machineId: input.machineId,
       configLocation: location,
     }),
-    confidence: 'low',
+    confidence: input.kind === 'install' ? (input.confidence ?? 'high') : 'low',
   }
 }
 
@@ -1379,6 +1369,24 @@ export async function missingAccountConfig(
   return locations.size > 1 ? variable : null
 }
 
+/** Accounts whose malformed saved reference was already logged by this process. */
+const loggedMalformedRefs = new Set<string>()
+
+function logMalformedRef(
+  account: LocalAccountEntry,
+  log: ((message: string) => void) | undefined
+): void {
+  if (!log || !account.accountRef || isAccountRef(account.accountRef)) return
+  if (loggedMalformedRefs.has(account.accountKey)) return
+  loggedMalformedRefs.add(account.accountKey)
+  log(
+    `accounts: ignoring the saved reference for ${account.accountKey}; it is not a full reference`
+  )
+}
+
+/** Harnesses whose account identity is not personal, so it is read whatever the sign-in file setting says. */
+const UNGATED_IDENTITY_HARNESSES = new Set(['claude', 'codex'])
+
 export async function resolveAccountEntryRef(input: {
   homeDir: string
   account: LocalAccountEntry
@@ -1386,6 +1394,7 @@ export async function resolveAccountEntryRef(input: {
   salt?: string | null
   machineId?: string | null
   readMetadata?: boolean
+  log?: (message: string) => void
 }): Promise<{ accountRef: string | null; confidence: LimitConfidence }> {
   const cred =
     input.salt && input.machineId
@@ -1397,7 +1406,8 @@ export async function resolveAccountEntryRef(input: {
   let metadata: ProviderAccountMetadata | null = null
   if (
     input.instance?.configDir &&
-    (input.readMetadata !== false || input.instance.harness === 'codex')
+    (input.readMetadata !== false ||
+      UNGATED_IDENTITY_HARNESSES.has(input.instance.harness))
   ) {
     metadata = await readProviderAccountMetadata({
       harness: input.instance.harness,
@@ -1433,6 +1443,7 @@ export async function resolveAccountEntryRef(input: {
       confidence: 'high',
     }
   }
+  logMalformedRef(input.account, input.log)
   return resolveAccountRefFromParts({
     salt,
     machineId: machineIdValue,
@@ -1530,7 +1541,7 @@ export async function resolveRouteAccount(
     })
     return {
       label: route.account ?? account.label,
-      accountRef: resolved.accountRef ?? account.accountRef ?? fallbackLabel,
+      accountRef: resolved.accountRef ?? fallbackLabel,
       confidence: resolved.confidence,
       account,
       instance,
@@ -1600,7 +1611,7 @@ export async function resolveAccountTargetRef(
       machineId: options.machineId,
     })
     return {
-      accountRef: resolved.accountRef ?? byAccount.accountRef ?? target,
+      accountRef: resolved.accountRef ?? target,
       label: byAccount.label,
     }
   }
@@ -1617,11 +1628,48 @@ export async function resolveAccountTargetRef(
       machineId: options.machineId,
     })
     return {
-      accountRef: resolved.accountRef ?? account.accountRef ?? target,
+      accountRef: resolved.accountRef ?? target,
       label: account.label,
     }
   }
   return { accountRef: target, label: target }
+}
+
+/**
+ * The plan name the provider reports for an account, from the first source
+ * that has one. It outranks a saved `planLabel`; a chosen `planId` outranks both.
+ */
+export async function detectAccountPlanLabel(input: {
+  homeDir: string
+  accountRef: string | null
+  accountKey: string
+  instance?: LocalInstanceEntry
+  /** The install's profile, when the caller has already read it. */
+  profile?: { planLabel?: string }
+  state?: AccountState
+  detectedPlans?: Record<string, DetectedPlan>
+}): Promise<string | undefined> {
+  const configDir = input.instance?.configDir
+    ? expandConfigLocation(input.instance.configDir, input.homeDir)
+    : null
+  const profile =
+    input.profile ??
+    (input.instance && configDir
+      ? await readAccountProfile(input.instance.harness, configDir, {
+          includeEmail: false,
+        })
+      : {})
+  if (profile.planLabel) return profile.planLabel
+  const state = input.state ?? (await readAccountState(input.homeDir))
+  for (const plans of [input.detectedPlans, state.detectedPlans]) {
+    const plan =
+      (input.accountRef ? plans?.[input.accountRef] : undefined) ??
+      plans?.[input.accountKey]
+    if (plan) return plan.label
+  }
+  if (input.instance?.harness === 'codex' && configDir)
+    return (await readLatestCodexRolloutPlan(configDir)) ?? undefined
+  return undefined
 }
 
 export async function syncAccountsToApi(options: {
@@ -1673,6 +1721,7 @@ export async function syncAccountsToApi(options: {
       salt: options.salt,
       machineId: options.machineId,
       readMetadata: options.readSignInFiles === true,
+      log: options.log,
     })
     const accountRef = resolved.accountRef
     if (!accountRef) {
@@ -1690,15 +1739,15 @@ export async function syncAccountsToApi(options: {
             includeEmail: options.readSignInFiles === true,
           })
         : {}
-    const detectedPlanLabel =
-      route.planLabel ??
-      options.detectedPlans?.[accountRef]?.label ??
-      options.detectedPlans?.[account.accountKey]?.label ??
-      accountState.detectedPlans?.[accountRef]?.label ??
-      accountState.detectedPlans?.[account.accountKey]?.label ??
-      (firstInstance?.harness === 'codex' && expandedConfigDir
-        ? (await readLatestCodexRolloutPlan(expandedConfigDir)) ?? undefined
-        : undefined)
+    const detectedPlanLabel = await detectAccountPlanLabel({
+      homeDir: options.homeDir,
+      accountRef,
+      accountKey: account.accountKey,
+      instance: firstInstance,
+      profile: route,
+      state: accountState,
+      detectedPlans: options.detectedPlans,
+    })
     const result = await options.upsertAccount({
       accountRef,
       providerKey: account.providerKey,
@@ -1713,7 +1762,7 @@ export async function syncAccountsToApi(options: {
       ...(account.status ? { status: account.status } : {}),
       ...(account.planId !== undefined ? { planId: account.planId } : {}),
       ...(account.planLabel !== undefined || detectedPlanLabel
-        ? { planLabel: account.planLabel ?? detectedPlanLabel }
+        ? { planLabel: detectedPlanLabel ?? account.planLabel }
         : {}),
       ...(account.renew !== undefined ? { renew: account.renew } : {}),
       ...(account.renewsAt !== undefined ? { renewsAt: account.renewsAt } : {}),

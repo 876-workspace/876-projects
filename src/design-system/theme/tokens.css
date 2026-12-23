@@ -313,6 +313,8 @@
   --console-overlay-menu-row-h: 48px;
   --console-overlay-menu-width: 224px;
   --console-overlay-popover-width: 320px;
+  --console-overlay-popover-width-md: 400px;
+  --console-overlay-popover-max-h: 70dvh;
   --console-overlay-dialog-sm: 400px;
   --console-overlay-dialog-md: 560px;
   --console-overlay-dialog-lg: 720px;

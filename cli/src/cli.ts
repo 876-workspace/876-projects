@@ -528,7 +528,7 @@ function usage(out: CliOutput): number {
   )
   out.log('       eight76 mcp <discover|status|doctor|sync|ensure>')
   out.log('       eight76 docs <list|search|reference|errors|coverage|check> [--project <key>] [--json]')
-  out.log('       eight76 daemon <run|start|stop|status|install|uninstall>')
+  out.log('       eight76 daemon <run|start|stop|restart|status|install|uninstall>')
   out.log(
     '       eight76 heavy [--class check|test|build|deploy|migrate] [--memory <size>] [--key <key>] [--lock <scope>] [--on <machine>] [--commit <sha>] [--verify <name> [--kind <kind>] [--level <level>]] -- command…'
   )
@@ -2788,6 +2788,12 @@ export async function runCli(
   out: CliOutput
 ): Promise<number> {
   const [group, command, ...rest] = argv
+  // Needs no daemon, credentials or network: `daemon restart` runs it to see that a build works.
+  if (group === '--version') {
+    const { name, version, commit } = agentRuntimeProvenance()
+    out.log(`${name}@${version} (commit ${commit})`)
+    return 0
+  }
   const sync = (parentOverride?: { id: string; executionId: string }) =>
     syncOfflineExecutions(
       env.homeDir,

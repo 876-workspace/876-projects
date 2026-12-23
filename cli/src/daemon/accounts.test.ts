@@ -17,6 +17,8 @@ import {
   mapLocalInstance,
   readAccountsConfig,
   readProviderAccountMetadata,
+  resolveAccountEntryRef,
+  resolveAccountRefFromParts,
   resolveAccountTargetRef,
   resolveRouteAccount,
   syncAccountsToApi,
@@ -647,14 +649,14 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
           label: 'agy',
           providerKey: 'google',
           kind: 'subscription',
-          accountRef: 'acct_agy1',
+          accountRef: '1'.repeat(64),
         },
         agy2: {
           accountKey: 'agy2',
           label: 'agy2',
           providerKey: 'google',
           kind: 'subscription',
-          accountRef: 'acct_agy2',
+          accountRef: '2'.repeat(64),
         },
       },
       instances: {
@@ -679,7 +681,7 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       env: { HOME: agy2Home },
     })
     expect(withConfig.label).toBe('agy2')
-    expect(withConfig.accountRef).toBe('acct_agy2')
+    expect(withConfig.accountRef).toBe('2'.repeat(64))
   })
 
   it('registers a detected instance from an install CLAUDE_CONFIG_DIR and keeps usage on its identity', async () => {
@@ -1007,6 +1009,207 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       harness: 'claude',
       accountKey: 'personal',
       configDir: '~/.claude-account3',
+    })
+  })
+})
+
+describe('the reference of a provider account', () => {
+  const salt = 'tenant-salt-identity'
+  const saved = 'a'.repeat(64)
+  const malformed = 'a'.repeat(12)
+  const parts = {
+    salt,
+    machineId: 'machine-a',
+    providerKey: 'anthropic',
+    kind: 'subscription',
+    configLocation: '~/.claude',
+    accountKey: 'claude4',
+  } as const
+  const fromIdentity = computeAccountRef({
+    salt,
+    providerKey: 'anthropic',
+    identity: 'synth-claude-4',
+  })
+  const fromInstall = computeInstallAccountRef({
+    salt,
+    providerKey: 'anthropic',
+    machineId: 'machine-a',
+    configLocation: '~/.claude',
+  })
+
+  it.each([
+    ['no salt, full saved reference', { salt: null, hashIdentity: 'synth-claude-4', explicitAccountRef: saved }, saved, 'high'],
+    ['no salt, malformed saved reference', { salt: null, hashIdentity: 'synth-claude-4', explicitAccountRef: malformed }, null, 'low'],
+    ['install with a saved reference', { kind: 'install', explicitAccountRef: saved }, fromInstall, 'high'],
+    ['install with a readable identity', { kind: 'install', hashIdentity: 'synth-claude-4' }, fromInstall, 'high'],
+    ['identity over a full saved reference', { hashIdentity: 'synth-claude-4', explicitAccountRef: saved }, fromIdentity, 'high'],
+    ['identity over a malformed saved reference', { hashIdentity: 'synth-claude-4', explicitAccountRef: malformed }, fromIdentity, 'high'],
+    ['no identity, full saved reference', { explicitAccountRef: saved }, saved, 'high'],
+    ['no identity, malformed saved reference', { explicitAccountRef: malformed }, fromInstall, 'low'],
+    ['no identity, nothing saved', {}, fromInstall, 'low'],
+  ] as const)('%s', (_name, overrides, accountRef, confidence) => {
+    expect(resolveAccountRefFromParts({ ...parts, ...overrides })).toEqual({
+      accountRef,
+      confidence,
+    })
+  })
+
+  describe('from a sign-in', () => {
+    let home: string
+
+    beforeEach(async () => {
+      home = await mkdtemp(join(tmpdir(), '876-account-identity-'))
+      await mkdir(join(home, '.claude'), { recursive: true })
+      await writeFile(
+        join(home, '.claude', '.claude.json'),
+        JSON.stringify({
+          oauthAccount: {
+            accountUuid: 'synth-claude-4',
+            organizationType: 'claude_pro',
+          },
+        })
+      )
+    })
+
+    afterEach(async () => {
+      await rm(home, { recursive: true, force: true })
+    })
+
+    const account = {
+      accountKey: 'claude4',
+      label: 'claude4',
+      providerKey: 'anthropic',
+      kind: 'subscription',
+    } as const
+    const instance = {
+      id: 'claude4',
+      harness: 'claude',
+      accountKey: 'claude4',
+      configDir: '~/.claude',
+    }
+
+    it('is the same on two machines when one has a shortened reference saved', async () => {
+      const resolve = (machineId: string, accountRef?: string) =>
+        resolveAccountEntryRef({
+          homeDir: home,
+          account: { ...account, ...(accountRef ? { accountRef } : {}) },
+          instance,
+          salt,
+          machineId,
+          // The Claude account id is read even when sign-in files are not.
+          readMetadata: false,
+        })
+      const first = await resolve('machine-a')
+      const second = await resolve('machine-b', malformed)
+      expect(first.accountRef).toBe(fromIdentity)
+      expect(second.accountRef).toBe(first.accountRef)
+    })
+
+    it('logs an ignored reference once, without its value', async () => {
+      const log = vi.fn()
+      for (let index = 0; index < 2; index += 1)
+        await resolveAccountEntryRef({
+          homeDir: home,
+          account: {
+            ...account,
+            accountKey: 'claude-log',
+            accountRef: malformed,
+          },
+          instance,
+          salt,
+          machineId: 'machine-a',
+          log,
+        })
+      expect(log.mock.calls).toEqual([
+        [
+          'accounts: ignoring the saved reference for claude-log; it is not a full reference',
+        ],
+      ])
+    })
+
+    it('keeps an email identity behind the sign-in file setting', async () => {
+      await mkdir(join(home, '.gemini'), { recursive: true })
+      await writeFile(
+        join(home, '.gemini', 'google_accounts.json'),
+        JSON.stringify({ active: 'someone@example.com' })
+      )
+      const resolve = (readMetadata: boolean) =>
+        resolveAccountEntryRef({
+          homeDir: home,
+          account: {
+            accountKey: 'agy',
+            label: 'agy',
+            providerKey: 'google',
+            kind: 'subscription',
+            accountRef: saved,
+          },
+          instance: {
+            id: 'agy',
+            harness: 'agy',
+            accountKey: 'agy',
+            configDir: '~/.gemini',
+          },
+          salt,
+          machineId: 'machine-a',
+          readMetadata,
+        })
+      expect((await resolve(false)).accountRef).toBe(saved)
+      expect((await resolve(true)).accountRef).toBe(
+        computeAccountRef({
+          salt,
+          providerKey: 'google',
+          identity: 'someone@example.com',
+        })
+      )
+    })
+
+    async function syncedPlanLabel(
+      detectedPlans?: Record<string, { label: string; source: 'agy-quota' }>
+    ) {
+      await writeAccountsConfig(home, {
+        accounts: {
+          agy2: {
+            accountKey: 'agy2',
+            label: 'agy2',
+            providerKey: 'google',
+            kind: 'subscription',
+            planLabel: 'Free',
+          },
+        },
+        instances: {
+          agy2: {
+            id: 'agy2',
+            harness: 'agy',
+            accountKey: 'agy2',
+            configDir: '~/agy2-home/.gemini',
+          },
+        },
+      })
+      const upsertAccount = vi.fn(async () => null)
+      await syncAccountsToApi({
+        homeDir: home,
+        machineId: 'machine-a',
+        salt,
+        upsertAccount,
+        upsertInstance: async () => null,
+        detectedPlans,
+      })
+      const sent = upsertAccount.mock.calls.map(
+        ([input]: unknown[]) => input as { label: string; planLabel?: string }
+      )
+      return sent.find((input) => input.label === 'agy2')?.planLabel
+    }
+
+    it('sends the detected plan over a saved label', async () => {
+      expect(
+        await syncedPlanLabel({
+          agy2: { label: 'Google AI Pro', source: 'agy-quota' },
+        })
+      ).toBe('Google AI Pro')
+    })
+
+    it('sends the saved label when no plan is detected', async () => {
+      expect(await syncedPlanLabel()).toBe('Free')
     })
   })
 })

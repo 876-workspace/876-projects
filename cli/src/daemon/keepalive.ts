@@ -11,6 +11,7 @@ import type { HostEnvironment } from '../env.js'
 import {
   missingAccountConfig,
   readInstallRoutes,
+  detectAccountPlanLabel,
   resolveRouteAccount,
 } from './accounts.js'
 import type { BucketMap } from './buckets.js'
@@ -556,7 +557,13 @@ export async function listKeepAliveAccounts(
     )
     const key = `${route.harness}|${resolved.accountRef}`
     if (found.has(key)) continue
-    const plan = resolved.account?.planLabel
+    const plan =
+      (await detectAccountPlanLabel({
+        homeDir: host.homeDir,
+        accountRef: resolved.accountRef,
+        accountKey: resolved.account?.accountKey ?? name,
+        instance: resolved.instance,
+      })) ?? resolved.account?.planLabel
     found.set(key, {
       name,
       harness: route.harness,

@@ -590,6 +590,7 @@ describe('recordLimitSnapshots', () => {
       id: 'lmtsnap_1',
       observedAt: 5n,
       cleared: false,
+      observedOnMachineId: 'h',
       unreadableAt: null,
     })
     await recordLimitSnapshots('org', {
@@ -602,6 +603,59 @@ describe('recordLimitSnapshots', () => {
       data: { unreadableReason: 'auth-required', unreadableAt: 800n },
     })
     expect(m.recordReading).not.toHaveBeenCalled()
+  })
+
+  describe('a failed read', () => {
+    const readAt = 100_000
+    const stored = {
+      id: 'lmtsnap_1',
+      observedAt: BigInt(readAt),
+      cleared: false,
+      state: 'available',
+      usedPercent: 10,
+      used: null,
+      limit: null,
+      resetsAt: null,
+      observedOnMachineId: 'h',
+      unreadableAt: null,
+    }
+    const fail = async (
+      machine: string,
+      minutesLater: number,
+      overrides: Record<string, unknown> = {}
+    ) => {
+      m.snapshotUpdate.mockClear()
+      m.snapshotFind.mockResolvedValueOnce(stored)
+      await recordLimitSnapshots('org', {
+        snapshots: [
+          {
+            ...snapshot,
+            observedAt: readAt,
+            observedOnMachineId: machine,
+            unreadableReason: 'reader-failed',
+            unreadableAt: readAt + minutesLater * 60,
+            ...overrides,
+          },
+        ],
+      })
+      return m.snapshotUpdate.mock.calls.length
+    }
+
+    it.each([
+      ['another machine leaves a 5 minute old reading alone', 'other', 5, 0],
+      ['another machine marks a 20 minute old reading', 'other', 20, 1],
+      ['the same machine marks a 5 minute old reading', 'h', 5, 1],
+    ])('on %s', async (_name, machine, minutes, updates) => {
+      expect(await fail(machine, minutes)).toBe(updates)
+    })
+
+    it('on another machine does not replace a fresh percentage with an empty one', async () => {
+      const newer = { observedAt: readAt + 60, usedPercent: null }
+      expect(await fail('other', 5, newer)).toBe(0)
+      expect(m.recordReading).not.toHaveBeenCalled()
+      expect(await fail('other', 20, newer)).toBe(1)
+      expect(await fail('h', 5, newer)).toBe(1)
+    })
   })
 
   it('reports a window by when the provider produced it, whenever it was stored', () => {
@@ -814,6 +868,74 @@ describe('buildFleetAccounts', () => {
         row.status,
       ])
     ).toContainEqual(['lapsed', 'disabled'])
+  })
+
+  describe('a sign-in refusal', () => {
+    const refusal = (observedAt: number) =>
+      ({
+        harnessKey: 'agy',
+        accountRef: 'live',
+        model: null,
+        bucket: 'install:m1:~/.gemini',
+        status: 'suspended',
+        reason: 'auth',
+        resetAt: null,
+        observedAt,
+      }) as never
+    const live = (observedAt: number) =>
+      buildFleetAccounts({
+        accounts: [account('live', 'active')] as never,
+        snapshots: [reading('live', 199_000)],
+        suspendedRoutes: [refusal(observedAt)],
+        now: 200_000,
+      })[0]
+
+    it('no longer blocks the account once a good reading is newer', () => {
+      expect(live(198_000)).toMatchObject({
+        status: 'active',
+        suspendedModels: [],
+        nextAvailableAt: null,
+      })
+    })
+
+    it('blocks the account while it is the newest evidence', () => {
+      expect(live(199_500)).toMatchObject({
+        status: 'suspended',
+        suspendedModels: ['* (install:m1:~/.gemini)'],
+      })
+    })
+  })
+
+  describe('accounts no machine has', () => {
+    const gone = (overrides: Record<string, unknown>) =>
+      ({ ...account('gone', 'active'), instances: [], ...overrides }) as never
+    const listed = (
+      accounts: never[],
+      snapshots: ReturnType<typeof reading>[] = [],
+      includeDisabled = false
+    ) =>
+      buildFleetAccounts({
+        accounts,
+        snapshots,
+        suspendedRoutes: [],
+        includeDisabled,
+        now: 200_000,
+      }).map((row) => row.accountRef)
+
+    it('leaves out a subscription with no reading, unless disabled ones are asked for', () => {
+      expect(listed([gone({})])).toEqual([])
+      expect(listed([gone({})], [], true)).toEqual(['gone'])
+    })
+
+    it('leaves out a subscription whose readings are over a day old', () => {
+      expect(listed([gone({})], [reading('gone', 100_000)])).toEqual([])
+      expect(listed([gone({})], [reading('gone', 199_000)])).toEqual(['gone'])
+    })
+
+    it('keeps an API account and an account with a chosen plan', () => {
+      expect(listed([gone({ kind: 'api' })])).toEqual(['gone'])
+      expect(listed([gone({ planId: 'aipl_1' })])).toEqual(['gone'])
+    })
   })
 
   it('attaches the linked catalogue plan summary when present and null otherwise', () => {

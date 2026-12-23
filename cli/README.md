@@ -80,6 +80,7 @@ command still work.
 eight76 daemon run        # foreground (the service entry point is dist/daemon.js)
 eight76 daemon start      # ensure it is running, print the pid
 eight76 daemon stop
+eight76 daemon restart    # stop, then start the installed build; does nothing when that build does not run
 eight76 daemon status [--json]
 eight76 daemon install    # systemd user unit, or a launchd agent on macOS
 eight76 daemon uninstall
