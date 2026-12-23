@@ -94,7 +94,10 @@ export type HandoffFilters = {
   state: 'live' | 'ended' | 'all'
   harness: string
   projectId: string
-  /** Only handoffs this person made; null shows everyone's. */
+  /**
+   * Only handoffs this person made, and those with no recorded creator; null
+   * shows everyone's.
+   */
   createdByUserId: string | null
 }
 
@@ -110,6 +113,7 @@ export function filterHandoffs(
       (!harness || handoff.harness === harness) &&
       (!projectId || handoff.projectId === projectId) &&
       (filters.createdByUserId === null ||
-        handoff.createdByUserId === filters.createdByUserId)
+        (handoff.createdByUserId ?? filters.createdByUserId) ===
+          filters.createdByUserId)
   )
 }

@@ -174,7 +174,23 @@ describe('filterHandoffs', () => {
     expect(ids({ harness: ' Codex-Cloud ' })).toEqual(['closed'])
     expect(ids({ harness: 'claude-code' })).toEqual([])
     expect(ids({ projectId: 'prj_1' })).toEqual(['open'])
-    expect(ids({ createdByUserId: 'user_1' })).toEqual(['open'])
+    expect(ids({ createdByUserId: 'user_1' })).toEqual(['open', 'closed'])
+  })
+
+  it.each([
+    ['everyone, made by a person', null, 'user_2', true],
+    ['everyone, no recorded creator', null, null, true],
+    ['one person, made by them', 'user_1', 'user_1', true],
+    ['one person, no recorded creator', 'user_1', null, true],
+    ['one person, made by another', 'user_1', 'user_2', false],
+  ])('%s', (_name, viewer, creator, shown) => {
+    const result = filterHandoffs([handoff({ createdByUserId: creator })], {
+      state: 'live',
+      harness: '',
+      projectId: '',
+      createdByUserId: viewer,
+    })
+    expect(result).toHaveLength(shown ? 1 : 0)
   })
 
   it('reaches one day back', () => {

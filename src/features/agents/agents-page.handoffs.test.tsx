@@ -181,6 +181,26 @@ it('applies the project filter to both lists and the harness filter to the hando
   ).toBe(true)
 })
 
+it('keeps a handoff with no recorded creator under Mine', async () => {
+  show(
+    [],
+    [
+      handoff({ id: 'unknown', title: 'Unrecorded plan' }),
+      handoff({
+        id: 'other',
+        title: 'Teammate plan',
+        createdByUserId: 'user_other',
+      }),
+    ]
+  )
+  expect(group()).toHaveTextContent('Teammate plan')
+  const user = userEvent.setup()
+  await user.click(screen.getByRole('button', { name: 'Display' }))
+  await user.click(await screen.findByRole('button', { name: 'Mine' }))
+  expect(group()).toHaveTextContent('Unrecorded plan')
+  expect(screen.queryByText(/Teammate plan/)).toBeNull()
+})
+
 it('shows the menu only to people who can manage delivery', () => {
   show([], [handoff()])
   expect(screen.queryByRole('button', { name: /^Actions/ })).toBeNull()

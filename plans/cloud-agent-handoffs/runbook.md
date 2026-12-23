@@ -8,7 +8,7 @@
 | 2 | 02 | PROJ-1182 | feature/cloud-agent-handoffs-02-progress-api | Claude Duet | Merged in #566 |
 | 3 | 03 | PROJ-1183 | feature/cloud-agent-handoffs-03-commands | Claude Duet | Merged in #567 |
 | 4 | 04 | PROJ-1184 | feature/cloud-agent-handoffs-04-live-view | Claude Duet | Merged in #568 |
-| 4a | 04a | Child of phase 4 | feature/cloud-agent-handoffs | Claude Sonnet, high | Ready |
+| 4a | 04a | Child of phase 4 | feature/cloud-agent-handoffs | Claude Sonnet, high | Done |
 | 5 | 05 | PROJ-1185 | None | Docs worker | After the deploy |
 
 ## Branches
