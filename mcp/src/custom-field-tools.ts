@@ -32,16 +32,41 @@ const options = z
     'Option keys must be unique.'
   )
 const common = {
-  label: z.string().trim().min(1).max(100),
-  fieldType,
-  options: options.optional(),
-  required: z.boolean().optional(),
-  description: z.string().trim().nullable().optional(),
-  position: z.number().int().optional(),
-  typeIds: z.array(z.string().trim().min(1)).optional(),
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .describe('The name people see on the field.'),
+  fieldType: fieldType.describe('The kind of value the field holds.'),
+  options: options
+    .optional()
+    .describe('The choices of a select or multi-select field.'),
+  required: z
+    .boolean()
+    .optional()
+    .describe('Whether an Issue must have a value for the field.'),
+  description: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .describe('Help text shown with the field; null clears it.'),
+  position: z
+    .number()
+    .int()
+    .optional()
+    .describe('Where the field sorts among the other fields.'),
+  typeIds: z
+    .array(z.string().trim().min(1))
+    .optional()
+    .describe('Work item type IDs the field applies to; omit for every type.'),
 }
 const fieldId = z.string().trim().min(1).describe('The Issue custom field ID.')
-const create = z.strictObject({ key, ...common }).superRefine((input, ctx) => {
+const createKey = key.describe(
+  'A lowercase key with hyphens, unique in the workspace.'
+)
+const create = z.strictObject({ key: createKey, ...common }).superRefine((input, ctx) => {
   const select =
     input.fieldType === 'select' || input.fieldType === 'multi-select'
   if (select ? !input.options?.length : input.options !== undefined)
