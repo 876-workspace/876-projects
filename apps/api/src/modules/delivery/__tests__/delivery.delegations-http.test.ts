@@ -169,7 +169,7 @@ describe('delegations HTTP routes', () => {
     expect(res.status).toBe(200)
     expect(res.body.data).toEqual(recipe)
     expect(managed.buildLaunchRecipe).toHaveBeenCalledWith(
-      'org_1', 'exec_parent', input, null
+      'org_1', 'exec_parent', { ...input, warnings: [] }, null
     )
   })
 
