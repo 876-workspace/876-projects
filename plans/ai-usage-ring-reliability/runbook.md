@@ -4,7 +4,7 @@
 
 | Phase | Brief | Issue | Branch | Worker | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | 01 | PROJ-1046 | feature/ai-usage-ring-01-account-identity | Claude Duet | Not started |
+| 1 | 01 | PROJ-1046 | feature/ai-usage-ring-01-account-identity | Claude Duet | In review |
 | 2 | 02 | PROJ-1096 | feature/ai-usage-ring-02-sign-in-refusals | Claude Duet | Not started |
 | 3 | 03 | PROJ-1178 | feature/ai-usage-ring-03-daemon-restart | Claude Duet | Not started |
 | 4 | 04 | PROJ-1177 | feature/ai-usage-ring-04-accounts-read | Claude Duet | Not started |
