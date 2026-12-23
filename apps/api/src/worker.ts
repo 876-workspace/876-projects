@@ -56,9 +56,18 @@ async function syncAiCatalog(env: Env) {
     throw new Error('AI catalog sync failed for every source')
 }
 
+/** The hourly close of handoffs whose key expired more than a day ago. */
+async function closeExpiredHandoffs(env: Env) {
+  routeThroughHyperdrive(env)
+  const expiry = await import('./modules/work-handoffs/work-handoffs.expiry.js')
+  await expiry.closeExpiredHandoffs()
+}
+
 const worker = {
   async scheduled(_controller, env, context) {
+    // Each has its own promise, so that a failure of one never stops the other.
     context.waitUntil(syncAiCatalog(env))
+    context.waitUntil(closeExpiredHandoffs(env))
   },
   async fetch(request, env, context) {
     const started = Date.now()

@@ -210,6 +210,7 @@ export const DELIVERY_EVENT_SUBJECT_TYPES = [
   'development-link',
   'task',
   'delegation-token',
+  'work-handoff',
 ] as const
 export const deliveryEventSubjectTypeSchema = z.enum(
   DELIVERY_EVENT_SUBJECT_TYPES
@@ -263,6 +264,7 @@ export const DELIVERY_EVENT_TYPES = [
   'delegation-token.issued',
   'delegation-token.rotated',
   'delegation-token.revoked',
+  'work-handoff.created',
   'execution.reconciliation-finding',
   'execution-policy.allowed',
   'execution-policy.refused',

@@ -147,6 +147,8 @@ export const ENTITY_PREFIXES = {
   execution: 'agex_',
   delegationToken: 'delt_',
   delegationAccessRequest: 'dlar_',
+  workHandoff: 'who_',
+  workHandoffItem: 'whi_',
   executionReport: 'agexrpt_',
   executionReview: 'exrev_',
   reviewFinding: 'rfind_',

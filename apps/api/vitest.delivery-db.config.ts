@@ -43,6 +43,7 @@ export default defineConfig({
       'src/modules/delivery/__tests__/delivery.model-guidance.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.publication-refresh.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.one-brief.integration.test.ts',
+      'src/modules/work-handoffs/__tests__/*.integration.test.ts',
     ],
     maxWorkers: 1,
     env: {

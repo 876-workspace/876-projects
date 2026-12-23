@@ -15,8 +15,18 @@ import { AgentTrail } from './fleet/agent-trail'
 import { FleetFactsProvider } from './fleet/fleet-facts'
 import { SessionFleetLine } from './fleet/session-fleet-line'
 import { SessionTimeline } from './fleet/session-timeline'
+import { HandoffGroup } from './handoffs/handoff-group'
+import { filterHandoffs } from './handoffs/handoff-status'
+import {
+  useWorkHandoffs,
+  type InitialHandoffs,
+} from './handoffs/use-work-handoffs'
 import { groupSessionsByMachine } from './fleet/group-by-machine'
-import { groupSessionsByUser, type LiveViewScope } from './fleet/group-by-user'
+import {
+  groupSessionsByUser,
+  type LiveViewScope,
+  type UserGroup,
+} from './fleet/group-by-user'
 import type {
   LiveSnapshotRequest,
   LiveSnapshotResult,
@@ -156,6 +166,7 @@ export function AgentsPage({
   title,
   description,
   showFilters = true,
+  initialHandoffs,
 }: {
   initialSessions: AgentSession[]
   initialSelectedId?: string
@@ -167,6 +178,8 @@ export function AgentsPage({
   title?: string
   description?: string
   showFilters?: boolean
+  /** Work held by cloud agents; a page without it shows sessions only. */
+  initialHandoffs?: InitialHandoffs
 }) {
   const [filters, setFilters] = useState<AgentFilters>({
     state: 'live',
@@ -219,6 +232,15 @@ export function AgentsPage({
     fetchFleet,
     fleetInterval
   )
+  const outside = useWorkHandoffs(
+    initialHandoffs,
+    generatedAt,
+    filters.projectId
+  )
+  const handoffs = filterHandoffs(outside.handoffs, {
+    ...filters,
+    createdByUserId: scope === 'me' ? viewer.id : null,
+  })
   useEffect(() => {
     if (!selectedId) return
     const controller = new AbortController()
@@ -387,6 +409,69 @@ export function AgentsPage({
       <ActiveFilterChips chips={activeChips} onClearAll={clearFilters} />
     ) : undefined
 
+  const handoffGroup = (
+    <HandoffGroup
+      handoffs={handoffs}
+      now={outside.now}
+      failed={outside.failed}
+      canManage={initialHandoffs?.canManage ?? false}
+      onChanged={outside.change}
+    />
+  )
+  const userGroups = groupByMachine
+    ? []
+    : groupSessionsByUser(
+        roots,
+        fleet.data?.machines ?? [],
+        viewer,
+        scope,
+        live.now
+      )
+  const renderUser = (user: UserGroup) => (
+    <section
+      key={user.userId}
+      aria-label={`Agents of ${user.label}`}
+      data-testid="user-group"
+      className="space-y-4"
+    >
+      <h2 className="text-fg flex flex-wrap items-center gap-2 text-sm font-semibold">
+        {user.label}
+        <span className="text-fg-muted text-xs font-normal">
+          {user.running} running
+          {user.stalled ? ` · ${user.stalled} stalled` : ''}
+        </span>
+      </h2>
+      {user.projects.map((project) => (
+        <section
+          key={project.key}
+          aria-label={`${project.key} agents`}
+          className="space-y-3"
+        >
+          <h3 className="text-fg-muted text-xs font-medium">{project.key}</h3>
+          {project.machines.map((machineGroup) => (
+            <section
+              key={machineGroup.id ?? 'none'}
+              aria-label={`Sessions on ${machineGroup.label}`}
+              className="space-y-1"
+            >
+              <h4 className="text-fg-muted text-xs">{machineGroup.label}</h4>
+              <ul className="space-y-3">
+                {machineGroup.sessions.map((session) => (
+                  <AgentSessionRow
+                    key={session.id}
+                    session={session}
+                    now={live.now}
+                    onSelect={selectSession}
+                  />
+                ))}
+              </ul>
+            </section>
+          ))}
+        </section>
+      ))}
+    </section>
+  )
+
   return (
     <FleetFactsProvider fleet={fleet.data}>
       <div className="flex flex-col">
@@ -436,8 +521,8 @@ export function AgentsPage({
               </Link>
             </p>
           ) : null}
-          {roots.length ? (
-            groupByMachine ? (
+          <div className="space-y-6 empty:hidden">
+            {groupByMachine && roots.length ? (
               <div className="space-y-5">
                 {groupSessionsByMachine(roots, fleet.data?.machines ?? []).map(
                   (group) => (
@@ -472,65 +557,12 @@ export function AgentsPage({
                   )
                 )}
               </div>
-            ) : (
-              <div className="space-y-6">
-                {groupSessionsByUser(
-                  roots,
-                  fleet.data?.machines ?? [],
-                  viewer,
-                  scope,
-                  live.now
-                ).map((user) => (
-                  <section
-                    key={user.userId}
-                    aria-label={`Agents of ${user.label}`}
-                    data-testid="user-group"
-                    className="space-y-4"
-                  >
-                    <h2 className="text-fg flex flex-wrap items-center gap-2 text-sm font-semibold">
-                      {user.label}
-                      <span className="text-fg-muted text-xs font-normal">
-                        {user.running} running
-                        {user.stalled ? ` · ${user.stalled} stalled` : ''}
-                      </span>
-                    </h2>
-                    {user.projects.map((project) => (
-                      <section
-                        key={project.key}
-                        aria-label={`${project.key} agents`}
-                        className="space-y-3"
-                      >
-                        <h3 className="text-fg-muted text-xs font-medium">
-                          {project.key}
-                        </h3>
-                        {project.machines.map((machineGroup) => (
-                          <section
-                            key={machineGroup.id ?? 'none'}
-                            aria-label={`Sessions on ${machineGroup.label}`}
-                            className="space-y-1"
-                          >
-                            <h4 className="text-fg-muted text-xs">
-                              {machineGroup.label}
-                            </h4>
-                            <ul className="space-y-3">
-                              {machineGroup.sessions.map((session) => (
-                                <AgentSessionRow
-                                  key={session.id}
-                                  session={session}
-                                  now={live.now}
-                                  onSelect={selectSession}
-                                />
-                              ))}
-                            </ul>
-                          </section>
-                        ))}
-                      </section>
-                    ))}
-                  </section>
-                ))}
-              </div>
-            )
-          ) : !live.failed ? (
+            ) : null}
+            {userGroups.filter((user) => user.isMe).map(renderUser)}
+            {handoffGroup}
+            {userGroups.filter((user) => !user.isMe).map(renderUser)}
+          </div>
+          {roots.length === 0 && handoffs.length === 0 && !live.failed ? (
             <Card>
               <CardContent>
                 <Empty>

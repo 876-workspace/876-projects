@@ -389,6 +389,7 @@ model Brief {
   executions      Execution[]
   verifications   Verification[]
   delegationTokens DelegationToken[]
+  handoffItems     WorkHandoffItem[]
 
   @@unique([tenantId, id])
   @@unique([runId, key])
@@ -611,6 +612,7 @@ model Execution {
   traceArtifacts     AgentTraceArtifact[]
   usage              ExecutionUsage?
   delegationTokens   DelegationToken[]
+  handoffItems       WorkHandoffItem[]
   delegationClaims   DelegationClaim[]
   runtimeBinding       ExecutionRuntimeBinding?
   launchProvenance     ExecutionLaunchProvenance?
@@ -734,6 +736,85 @@ model DelegationToken {
   @@index([tenantId, briefId])
   @@index([tenantId, phaseId])
   @@map("projects_delegation_tokens")
+}
+
+/// Work given to a cloud agent that cannot run the CLI or MCP server. It exists
+/// before any Execution, so a DelegationToken (one Execution, four hours) does
+/// not fit. One key reports on every item.
+model WorkHandoff {
+  id                   String  @id
+  tenantId             String  @map("tenant_id")
+  projectId            String  @map("project_id")
+  /// The plan its Briefs share, if any.
+  planId               String? @map("plan_id")
+  title                String
+  harnessKey           String  @map("harness_key")
+  model                String
+  status               String  @default("open")
+  closeReason          String? @map("close_reason")
+  /// SHA-256 of the key; the key itself is never stored. Unique across tenants,
+  /// because the agent sends no organization.
+  keyHash              String? @unique @map("key_hash")
+  keyLastFour          String? @map("key_last_four")
+  keyExpiresAt         BigInt? @map("key_expires_at")
+  keyRevokedAt         BigInt? @map("key_revoked_at")
+  createdByUserId      String? @map("created_by_user_id")
+  createdByExecutionId String? @map("created_by_execution_id")
+  /// Last accepted request from the agent.
+  lastContactAt        BigInt? @map("last_contact_at")
+  rateWindowAt         BigInt? @map("rate_window_at")
+  rateCount            Int     @default(0) @map("rate_count")
+  closedAt             BigInt? @map("closed_at")
+  createdAt            BigInt  @map("created_at")
+  updatedAt            BigInt  @map("updated_at")
+
+  tenant  Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  project Project           @relation(fields: [tenantId, projectId], references: [tenantId, id], onDelete: Cascade)
+  plan    Plan?             @relation(fields: [tenantId, planId], references: [tenantId, id], onDelete: SetNull)
+  items   WorkHandoffItem[]
+
+  @@unique([tenantId, id])
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, projectId, createdAt])
+  @@index([tenantId, planId])
+  @@map("projects_work_handoffs")
+}
+
+/// One Brief of a handoff. The partial unique index
+/// `projects_work_handoff_items_open_brief_key` in the migration keeps a Brief
+/// in at most one open handoff.
+model WorkHandoffItem {
+  id             String  @id
+  tenantId       String  @map("tenant_id")
+  handoffId      String  @map("handoff_id")
+  briefId        String  @map("brief_id")
+  issueId        String? @map("issue_id")
+  position       Int
+  status         String  @default("waiting")
+  /// Set when the agent starts the item.
+  executionId    String? @map("execution_id")
+  /// Latest progress or blocked text.
+  message        String?
+  messageAt      BigInt? @map("message_at")
+  startedAt      BigInt? @map("started_at")
+  finishedAt     BigInt? @map("finished_at")
+  pullRequestUrl String? @map("pull_request_url")
+  createdAt      BigInt  @map("created_at")
+  updatedAt      BigInt  @map("updated_at")
+
+  tenant    Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  handoff   WorkHandoff @relation(fields: [tenantId, handoffId], references: [tenantId, id], onDelete: Cascade)
+  brief     Brief       @relation(fields: [tenantId, briefId], references: [tenantId, id], onDelete: Cascade)
+  issue     Issue?      @relation(fields: [tenantId, issueId], references: [tenantId, id], onDelete: SetNull)
+  execution Execution?  @relation(fields: [tenantId, executionId], references: [tenantId, id], onDelete: SetNull)
+
+  @@unique([tenantId, id])
+  @@unique([handoffId, position])
+  @@index([tenantId, handoffId])
+  @@index([tenantId, briefId])
+  @@index([tenantId, issueId])
+  @@index([tenantId, executionId])
+  @@map("projects_work_handoff_items")
 }
 
 model DelegationAccessRequest {

@@ -22,7 +22,8 @@ async function setup(options: { engagements?: Parameters<typeof createEngagement
     item('itm_res', '40000'),
     item('itm_pre', '60000'),
     item('itm_seat', '2500'),
-    item('itm_off', '5000', { isActive: false }),
+    item('itm_off', '5000', { status: 'archived' }),
+    item('itm_draft', '5000', { status: 'draft' }),
   ])
   const engagements = createEngagements(options.engagements)
   const catalog = createCatalogService({ prisma: () => prisma, billing: billing.billing, engagements })
@@ -113,9 +114,11 @@ describe('price links and resolved prices', () => {
     await expect(
       catalog.addPriceLink('org_a', menu.id, { billingItemId: 'itm_missing', pricing: 'fixed', unitLabel: null })
     ).rejects.toMatchObject({ status: 400, param: 'billingItemId' })
-    await expect(
-      catalog.addPriceLink('org_a', menu.id, { billingItemId: 'itm_off', pricing: 'fixed', unitLabel: null })
-    ).rejects.toMatchObject({ status: 400 })
+    for (const billingItemId of ['itm_off', 'itm_draft']) {
+      await expect(
+        catalog.addPriceLink('org_a', menu.id, { billingItemId, pricing: 'fixed', unitLabel: null })
+      ).rejects.toMatchObject({ status: 400, param: 'billingItemId' })
+    }
     await catalog.addPriceLink('org_a', menu.id, { billingItemId: 'itm_menu', pricing: 'fixed', unitLabel: null })
     await expect(
       catalog.addPriceLink('org_a', menu.id, { billingItemId: 'itm_menu', pricing: 'fixed', unitLabel: null })
@@ -370,6 +373,24 @@ describe('generation from a selection', () => {
     await expect(ctx.generation.generate('org_a', selection.id, sdk.clients, {})).rejects.toMatchObject({
       code: 'projects/delivery-library-billing-amount-missing',
     })
+  })
+
+  it.each(['draft', 'archived'] as const)('stops selling a linked item that is %s', async (status) => {
+    const ctx = await priced()
+    const sdk = createFakeSdk()
+    const selection = await ctx.catalog.createSelection('org_a', {
+      engagementId: 'eng_1',
+      offeringId: ctx.restaurant.id,
+      capabilities: [{ capabilityId: ctx.reservations.id, quantity: 1 }],
+    })
+    ctx.billing.setItem(item('itm_res', '40000', { status }))
+
+    const capabilities = (await ctx.catalog.getCatalog('org_a')).offerings.flatMap((entry) => entry.capabilities)
+    expect(capabilities.find((entry) => entry.id === ctx.reservations.id)!.prices[0]!.available).toBe(false)
+    await expect(ctx.generation.generate('org_a', selection.id, sdk.clients, {})).rejects.toMatchObject({
+      code: 'projects/delivery-library-billing-item-unavailable',
+    })
+    expect(ctx.billing.quoteCalls).toHaveLength(0)
   })
 
   it('turns a later selection change into a change order and never edits the baseline', async () => {

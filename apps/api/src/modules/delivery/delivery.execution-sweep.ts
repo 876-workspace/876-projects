@@ -1,6 +1,7 @@
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { TERMINAL_RUN_STATUSES } from './delivery.lifecycle.js'
+import { exceptHandoffSessions } from './handoff-runtime.js'
 
 /** Silence after which an execution nothing owns is ended as lost. */
 export const ORPHAN_SILENCE_SECONDS = 15n * 60n
@@ -98,7 +99,8 @@ async function endAll(
   where: Prisma.ExecutionWhereInput,
   timestamp: bigint,
   summary: string,
-  terminationReason: string
+  terminationReason: string,
+  runtimeStatus: 'lost' | 'cancelled' = 'lost'
 ): Promise<string[]> {
   const ended = await tx.execution.updateManyAndReturn({
     where,
@@ -125,10 +127,19 @@ async function endAll(
       runtimeStatus: { in: liveRuntimeStatuses },
     },
     data: {
-      runtimeStatus: 'lost',
+      runtimeStatus,
       runtimeUpdatedAt: timestamp,
       terminationReason,
     },
+  })
+  // A cloud agent's item cannot go on without its session: give the Brief back.
+  await tx.workHandoffItem.updateMany({
+    where: {
+      tenantId,
+      executionId: { in: endingIds },
+      status: { in: ['working', 'blocked'] },
+    },
+    data: { status: 'released', updatedAt: timestamp },
   })
   return endingIds
 }
@@ -213,6 +224,29 @@ export async function endRunExecutions(
 }
 
 /**
+ * Ends the open sessions of a handoff that closed. Nothing was lost: a person
+ * or the server took the work back. No report is written.
+ */
+export async function endHandoffExecutions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint,
+  executionIds: readonly string[],
+  detail: string
+): Promise<string[]> {
+  if (!executionIds.length) return []
+  return endAll(
+    tx,
+    tenantId,
+    { tenantId, ...open, id: { in: [...executionIds] } },
+    timestamp,
+    detail,
+    formatEndReason('canceled', detail),
+    'cancelled'
+  )
+}
+
+/**
  * Ends the open descendants of one session, at every depth, and nothing else.
  * Ending a session never ends another live session that shares its Run.
  */
@@ -277,6 +311,7 @@ export async function endOrphanExecutions(
       none: { ...open, run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } } },
     },
     AND: [
+      exceptHandoffSessions,
       { runtimeBinding: { isNot: liveRuntimeBinding(cutoff) } },
       {
         OR: [

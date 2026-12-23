@@ -4,6 +4,7 @@ import worker from './worker.js'
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(async () => new Response('ok')),
   runAiCatalogSync: vi.fn(),
+  closeExpiredHandoffs: vi.fn(async () => ({ closed: 0, failed: 0 })),
   initialize: vi.fn(),
   captureMessage: vi.fn(),
 }))
@@ -14,6 +15,9 @@ vi.mock('cloudflare:node', () => ({
 vi.mock('./index.js', () => ({ default: { listen: vi.fn() } }))
 vi.mock('./modules/ai-catalog/ai-catalog.sync-job.js', () => ({
   runAiCatalogSync: mocks.runAiCatalogSync,
+}))
+vi.mock('./modules/work-handoffs/work-handoffs.expiry.js', () => ({
+  closeExpiredHandoffs: mocks.closeExpiredHandoffs,
 }))
 vi.mock('@sentry/cloudflare', () => ({
   withSentry: (options: (env: unknown) => unknown, handler: typeof worker) => ({
@@ -66,7 +70,7 @@ describe('API worker instrumentation', () => {
     )
   })
 
-  describe('scheduled catalog sync', () => {
+  describe('scheduled work', () => {
     const controller = {
       cron: '0 * * * *',
       scheduledTime: 0,
@@ -88,7 +92,7 @@ describe('API worker instrumentation', () => {
       const { pending, context } = scheduledContext()
       await worker.scheduled(controller, {}, context)
       await Promise.all(pending)
-      expect(pending).toHaveLength(1)
+      expect(pending).toHaveLength(2)
       expect(mocks.runAiCatalogSync).toHaveBeenCalledOnce()
       expect(mocks.runAiCatalogSync).toHaveBeenCalledWith()
     })
@@ -104,6 +108,34 @@ describe('API worker instrumentation', () => {
       await expect(Promise.all(pending)).rejects.toThrow(
         'AI catalog sync failed for every source'
       )
+    })
+
+    it('closes expired handoffs, also when the catalog sync fails', async () => {
+      mocks.closeExpiredHandoffs.mockClear()
+      mocks.runAiCatalogSync.mockReset()
+      mocks.runAiCatalogSync.mockRejectedValue(new Error('down'))
+      const { pending, context } = scheduledContext()
+      await worker.scheduled(controller, {}, context)
+      const outcomes = await Promise.allSettled(pending)
+      expect(outcomes.map(({ status }) => status)).toEqual([
+        'rejected',
+        'fulfilled',
+      ])
+      expect(mocks.closeExpiredHandoffs).toHaveBeenCalledOnce()
+    })
+
+    it('syncs the catalog when closing handoffs fails', async () => {
+      mocks.closeExpiredHandoffs.mockRejectedValueOnce(new Error('down'))
+      mocks.runAiCatalogSync.mockReset()
+      mocks.runAiCatalogSync.mockResolvedValue({ acquired: false })
+      const { pending, context } = scheduledContext()
+      await worker.scheduled(controller, {}, context)
+      const outcomes = await Promise.allSettled(pending)
+      expect(outcomes.map(({ status }) => status)).toEqual([
+        'fulfilled',
+        'rejected',
+      ])
+      expect(mocks.runAiCatalogSync).toHaveBeenCalledOnce()
     })
   })
 })

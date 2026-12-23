@@ -24,6 +24,7 @@ model Plan {
   decisions    Decision[]
   coordinators PlanCoordinator[]
   documents    PlanDocument[]
+  workHandoffs WorkHandoff[]
 
   @@unique([projectId, key])
   @@index([tenantId, projectId, kind, status])
