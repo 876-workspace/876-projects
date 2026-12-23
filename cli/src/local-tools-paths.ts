@@ -26,3 +26,9 @@ export const localToolsSource = (
 export const localToolsPin = (
   env: Record<string, string | undefined> = process.env
 ) => env.EIGHT76_LOCAL_TOOLS_PIN?.trim() || undefined
+
+/** The installed `eight76` launcher people and the daemon start the CLI with. */
+export const eight76Launcher = (
+  homeDir: string,
+  env: Record<string, string | undefined> = process.env
+) => join(env.BIN_DIR?.trim() || join(homeDir, '.local', 'bin'), 'eight76')

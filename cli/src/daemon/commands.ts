@@ -1,5 +1,6 @@
 import { readFleetContext, formatFleetContext } from '../fleet-context.js'
 import { resolveDelegationApi } from './delegations.js'
+import { execFile } from 'node:child_process'
 import { existsSync, realpathSync } from 'node:fs'
 import { createPollBackoff } from './poll-backoff.js'
 import { rm } from 'node:fs/promises'
@@ -43,8 +44,8 @@ import {
   normalizeQueuedAdmission,
 } from './delegate-admission.js'
 import { daemonEntryOf } from './hook.js'
-import { runDaemon } from './index.js'
-import { localToolsRepo } from '../local-tools-paths.js'
+import { createLogger, runDaemon } from './index.js'
+import { eight76Launcher, localToolsRepo } from '../local-tools-paths.js'
 import { readRefreshRecord } from './local-tools-refresh.js'
 import {
   describeToolsStatus,
@@ -86,7 +87,7 @@ const flag = (args: string[], name: string) => {
   const index = args.indexOf(name)
   return index >= 0 ? args[index + 1] : undefined
 }
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 const DEFAULT_WAIT_MS = 30 * 60_000
 const API_POLL_MS = 5000
 const CANCEL_TIMEOUT_MS = 30_000
@@ -162,6 +163,200 @@ function signalPid(
   }
 }
 
+async function startDaemon(
+  env: HostEnvironment,
+  out: DaemonOutput,
+  daemonEntry: string,
+  deps: CommandDaemonDeps
+): Promise<number> {
+  const paths = daemonPaths(env.homeDir, process.env)
+  const holder = await readLock(paths.lock)
+  if (holder && (await isProcessAlive(holder.pid, holder.startTime))) {
+    const ping = await clientFor(env)
+      .call('ping', {}, 500)
+      .catch(() => null)
+    out.log(
+      ping
+        ? `daemon is already running, pid ${holder.pid}; refusing to start a second instance`
+        : `daemon process ${holder.pid} is already alive without a working socket; run eight76 daemon stop first`
+    )
+    return 1
+  }
+  // Prefer starting via the installed systemd user service when available
+  // so the daemon runs inside systemd --user instead of the caller's session.
+  if (
+    process.platform === 'linux' &&
+    !process.env.PROJECTS_DAEMON_DIR &&
+    existsSync(systemdUnitPath(env.homeDir))
+  ) {
+    const startedService = await execRunner('systemctl', [
+      '--user',
+      'start',
+      SYSTEMD_UNIT,
+    ]).then(
+      () => true,
+      () => false
+    )
+    if (startedService) {
+      const deadline = Date.now() + 2000
+      while (Date.now() < deadline) {
+        const ping = await clientFor(env)
+          .call('ping', {}, 500)
+          .catch(() => null)
+        if (ping) {
+          out.log(`daemon running, pid ${ping.pid}`)
+          return 0
+        }
+        await sleep(100)
+      }
+    }
+  }
+  const client = await (deps.ensureDaemon ?? ensureDaemon)({
+    homeDir: env.homeDir,
+    daemonEntry,
+    env: process.env,
+  })
+  const pingClient = client ?? (deps.clientFor ?? clientFor)(env)
+  const ping = await waitForDaemonPing(
+    () => pingClient.call('ping', {}, 500).catch(() => null),
+    {
+      timeoutMs: deps.pingTimeoutMs ?? DAEMON_START_PING_TIMEOUT_MS,
+      intervalMs: deps.pingIntervalMs ?? DAEMON_START_PING_INTERVAL_MS,
+      sleepFn: deps.sleep,
+      now: deps.now,
+    }
+  )
+  if (!ping) {
+    out.log('The daemon is not running and could not be started.')
+    return 1
+  }
+  out.log(`daemon running, pid ${ping.pid}`)
+  return 0
+}
+
+async function stopDaemon(
+  env: HostEnvironment,
+  out: DaemonOutput
+): Promise<number> {
+  const paths = daemonPaths(env.homeDir, process.env)
+  const holder = await readLock(paths.lock)
+  const externalPid =
+    holder !== null && holder.pid !== process.pid ? holder : null
+  const aliveBefore =
+    externalPid !== null &&
+    (await isProcessAlive(externalPid.pid, externalPid.startTime))
+  const socketOk = await clientFor(env)
+    .call('shutdown', {}, 1500)
+    .then(
+      () => true,
+      () => false
+    )
+  if (!socketOk && !aliveBefore) {
+    await rm(paths.socket, { force: true })
+    if (!holder || holder.pid !== process.pid)
+      await rm(paths.lock, { force: true })
+    out.log('daemon is not running')
+    return 0
+  }
+
+  let exited = await waitForDaemonExit(paths.lock, holder, 2500)
+  let signalSent: 'SIGTERM' | 'SIGKILL' | null = null
+  if (!exited && externalPid) {
+    if (signalPid(externalPid.pid, 'SIGTERM') === 'dead') {
+      exited = true
+    } else {
+      signalSent = 'SIGTERM'
+      exited = await waitForDaemonExit(paths.lock, externalPid, 2500)
+    }
+    if (!exited) {
+      if (signalPid(externalPid.pid, 'SIGKILL') === 'dead') {
+        exited = true
+      } else {
+        signalSent = 'SIGKILL'
+        exited = await waitForDaemonExit(paths.lock, externalPid, 1500)
+      }
+    }
+  }
+  if (!exited && externalPid) {
+    out.log(
+      `failed to stop daemon pid ${externalPid.pid} (${signalSent ?? 'shutdown'} timed out)`
+    )
+    return 1
+  }
+  await rm(paths.socket, { force: true })
+  if (!holder || holder.pid !== process.pid) {
+    await rm(paths.lock, { force: true })
+  }
+  out.log(
+    signalSent && externalPid
+      ? `daemon stopped (${signalSent}, pid ${externalPid.pid})`
+      : 'daemon stopping'
+  )
+  return 0
+}
+
+const VERSION_CHECK_TIMEOUT_MS = 10_000
+const RESTART_RETRY_MS = 2000
+
+/** Null when the installed build answers `--version`, else why it does not run. */
+export async function checkInstalledBuild(
+  launcher: string,
+  run: typeof execFile = execFile
+): Promise<string | null> {
+  return new Promise((resolve) => {
+    run(
+      launcher,
+      ['--version'],
+      { timeout: VERSION_CHECK_TIMEOUT_MS },
+      (error, _stdout, stderr) =>
+        resolve(error ? String(stderr).trim() || error.message : null)
+    )
+  })
+}
+
+export type RestartDeps = {
+  checkBuild: () => Promise<string | null>
+  stop: () => Promise<number>
+  start: () => Promise<number>
+  /** Whether a daemon answers, whoever started it. */
+  answers: () => Promise<boolean>
+  sleep: (ms: number) => Promise<void>
+  /** Writes to the daemon log, which outlives the terminal this runs in. */
+  log: (message: string) => Promise<void> | void
+}
+
+/**
+ * Stops the daemon and starts the installed build. A build that does not run
+ * leaves the running daemon alone.
+ */
+export async function restartDaemon(
+  out: DaemonOutput,
+  deps: RestartDeps
+): Promise<number> {
+  const problem = await deps.checkBuild()
+  if (problem !== null) {
+    const line = `daemon restart: the installed build does not run, so the running daemon was left alone: ${problem}`
+    out.log(line)
+    await deps.log(line)
+    return 1
+  }
+  const stopped = await deps.stop()
+  if (stopped !== 0) return stopped
+  // The service manager may have started the daemon first; that is a restart too.
+  const start = async () => {
+    const code = await deps.start()
+    return code !== 0 && (await deps.answers()) ? 0 : code
+  }
+  if ((await start()) === 0) return 0
+  await deps.sleep(RESTART_RETRY_MS)
+  const code = await start()
+  if (code !== 0)
+    await deps.log(
+      'daemon restart: the daemon was stopped and could not be started again; run eight76 daemon start'
+    )
+  return code
+}
+
 export async function commandDaemon(
   env: HostEnvironment,
   out: DaemonOutput,
@@ -171,8 +366,6 @@ export async function commandDaemon(
   const [action, ...rest] = args
   const json = rest.includes('--json')
   const daemonEntry = daemonEntryOf(process.argv[1] ?? '')
-  const makeClient = deps.clientFor ?? clientFor
-  const ensureDaemonFn = deps.ensureDaemon ?? ensureDaemon
   switch (action) {
     case 'run': {
       // A daemon started from inside a session must not hand that session's
@@ -208,127 +401,26 @@ export async function commandDaemon(
       }
       return 0
     }
-    case 'start': {
+    case 'start':
+      return startDaemon(env, out, daemonEntry, deps)
+    case 'stop':
+      return stopDaemon(env, out)
+    case 'restart': {
       const paths = daemonPaths(env.homeDir, process.env)
-      const holder = await readLock(paths.lock)
-      if (holder && (await isProcessAlive(holder.pid, holder.startTime))) {
-        const ping = await clientFor(env)
-          .call('ping', {}, 500)
-          .catch(() => null)
-        out.log(
-          ping
-            ? `daemon is already running, pid ${holder.pid}; refusing to start a second instance`
-            : `daemon process ${holder.pid} is already alive without a working socket; run eight76 daemon stop first`
-        )
-        return 1
-      }
-      // Prefer starting via the installed systemd user service when available
-      // so the daemon runs inside systemd --user instead of the caller's session.
-      if (
-        process.platform === 'linux' &&
-        !process.env.PROJECTS_DAEMON_DIR &&
-        existsSync(systemdUnitPath(env.homeDir))
-      ) {
-        const startedService = await execRunner('systemctl', [
-          '--user',
-          'start',
-          SYSTEMD_UNIT,
-        ]).then(
-          () => true,
-          () => false
-        )
-        if (startedService) {
-          const deadline = Date.now() + 2000
-          while (Date.now() < deadline) {
-            const ping = await clientFor(env)
-              .call('ping', {}, 500)
-              .catch(() => null)
-            if (ping) {
-              out.log(`daemon running, pid ${ping.pid}`)
-              return 0
-            }
-            await sleep(100)
-          }
-        }
-      }
-      const client = await ensureDaemonFn({
-        homeDir: env.homeDir,
-        daemonEntry,
-        env: process.env,
+      return restartDaemon(out, {
+        checkBuild: () => checkInstalledBuild(eight76Launcher(env.homeDir)),
+        stop: () => stopDaemon(env, out),
+        start: () => startDaemon(env, out, daemonEntry, deps),
+        answers: () =>
+          clientFor(env)
+            .call('ping', {}, 500)
+            .then(
+              () => true,
+              () => false
+            ),
+        sleep: deps.sleep ?? sleep,
+        log: createLogger(paths.log),
       })
-      const pingClient = client ?? makeClient(env)
-      const ping = await waitForDaemonPing(
-        () => pingClient.call('ping', {}, 500).catch(() => null),
-        {
-          timeoutMs: deps.pingTimeoutMs ?? DAEMON_START_PING_TIMEOUT_MS,
-          intervalMs: deps.pingIntervalMs ?? DAEMON_START_PING_INTERVAL_MS,
-          sleepFn: deps.sleep,
-          now: deps.now,
-        }
-      )
-      if (!ping) {
-        out.log('The daemon is not running and could not be started.')
-        return 1
-      }
-      out.log(`daemon running, pid ${ping.pid}`)
-      return 0
-    }
-    case 'stop': {
-      const paths = daemonPaths(env.homeDir, process.env)
-      const holder = await readLock(paths.lock)
-      const externalPid =
-        holder !== null && holder.pid !== process.pid ? holder : null
-      const aliveBefore =
-        externalPid !== null &&
-        (await isProcessAlive(externalPid.pid, externalPid.startTime))
-      const socketOk = await clientFor(env)
-        .call('shutdown', {}, 1500)
-        .then(
-          () => true,
-          () => false
-        )
-      if (!socketOk && !aliveBefore) {
-        await rm(paths.socket, { force: true })
-        if (!holder || holder.pid !== process.pid)
-          await rm(paths.lock, { force: true })
-        out.log('daemon is not running')
-        return 0
-      }
-
-      let exited = await waitForDaemonExit(paths.lock, holder, 2500)
-      let signalSent: 'SIGTERM' | 'SIGKILL' | null = null
-      if (!exited && externalPid) {
-        if (signalPid(externalPid.pid, 'SIGTERM') === 'dead') {
-          exited = true
-        } else {
-          signalSent = 'SIGTERM'
-          exited = await waitForDaemonExit(paths.lock, externalPid, 2500)
-        }
-        if (!exited) {
-          if (signalPid(externalPid.pid, 'SIGKILL') === 'dead') {
-            exited = true
-          } else {
-            signalSent = 'SIGKILL'
-            exited = await waitForDaemonExit(paths.lock, externalPid, 1500)
-          }
-        }
-      }
-      if (!exited && externalPid) {
-        out.log(
-          `failed to stop daemon pid ${externalPid.pid} (${signalSent ?? 'shutdown'} timed out)`
-        )
-        return 1
-      }
-      await rm(paths.socket, { force: true })
-      if (!holder || holder.pid !== process.pid) {
-        await rm(paths.lock, { force: true })
-      }
-      out.log(
-        signalSent && externalPid
-          ? `daemon stopped (${signalSent}, pid ${externalPid.pid})`
-          : 'daemon stopping'
-      )
-      return 0
     }
     case 'status': {
       const client = clientFor(env)
@@ -411,7 +503,7 @@ export async function commandDaemon(
       return 0
     }
     default:
-      out.log('Usage: eight76 daemon <run|start|stop|status|install|uninstall>')
+      out.log('Usage: eight76 daemon <run|start|stop|restart|status|install|uninstall>')
       return 2
   }
 }
