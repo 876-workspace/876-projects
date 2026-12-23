@@ -1,4 +1,5 @@
 import { createAgentSessionRouter } from '../modules/agent-sessions/index.js'
+import { createWorkHandoffsRouter } from '../modules/work-handoffs/index.js'
 import { createAgentConfigurationRouter } from '../modules/agent-configuration/agent-configuration.routes.js'
 import { Router } from 'express'
 import {
@@ -254,6 +255,7 @@ export function buildRoutes(
   router.use('/v1/organizations/:organizationId', createSuggestionsRouter())
   router.use('/v1/organizations/:organizationId', createHarnessSessionRouter())
   router.use('/v1/organizations/:organizationId', createAgentSessionRouter())
+  router.use('/v1/organizations/:organizationId', createWorkHandoffsRouter())
   router.use('/v1/organizations/:organizationId', createAgentCaptureRouter())
   router.use('/v1/organizations/:organizationId', createAiCatalogRouter())
   router.use('/v1/organizations/:organizationId', createRunTaskRouter())

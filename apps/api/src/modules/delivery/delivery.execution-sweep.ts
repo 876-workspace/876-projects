@@ -98,7 +98,8 @@ async function endAll(
   where: Prisma.ExecutionWhereInput,
   timestamp: bigint,
   summary: string,
-  terminationReason: string
+  terminationReason: string,
+  runtimeStatus: 'lost' | 'cancelled' = 'lost'
 ): Promise<string[]> {
   const ended = await tx.execution.updateManyAndReturn({
     where,
@@ -125,7 +126,7 @@ async function endAll(
       runtimeStatus: { in: liveRuntimeStatuses },
     },
     data: {
-      runtimeStatus: 'lost',
+      runtimeStatus,
       runtimeUpdatedAt: timestamp,
       terminationReason,
     },
@@ -209,6 +210,29 @@ export async function endRunExecutions(
       'auto-ended',
       'The pull request merged and the Run was finalized.'
     )
+  )
+}
+
+/**
+ * Ends the open sessions of a handoff that closed. Nothing was lost: a person
+ * or the server took the work back. No report is written.
+ */
+export async function endHandoffExecutions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint,
+  executionIds: readonly string[],
+  detail: string
+): Promise<string[]> {
+  if (!executionIds.length) return []
+  return endAll(
+    tx,
+    tenantId,
+    { tenantId, ...open, id: { in: [...executionIds] } },
+    timestamp,
+    detail,
+    formatEndReason('canceled', detail),
+    'cancelled'
   )
 }
 

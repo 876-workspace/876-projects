@@ -930,6 +930,24 @@ export const PROJECTS_ERRORS = {
       'Brief {briefKey} is blocked by open Decision(s): {decisions}. Accept or reject the Decision(s) first, or pass allowOpenDecisions: true to override.',
     httpStatus: 409 as HttpStatusCode,
   },
+  'projects/work-handoff-not-found': {
+    message: 'The handoff could not be found.',
+    httpStatus: 404 as HttpStatusCode,
+  },
+  'projects/work-handoff-closed': {
+    message: 'This handoff is closed. Create a new one for unfinished Briefs.',
+    httpStatus: 409 as HttpStatusCode,
+  },
+  'projects/work-handoff-mixed-projects': {
+    message:
+      'The Briefs of one handoff must belong to one project. Create a handoff for each project.',
+    httpStatus: 422 as HttpStatusCode,
+  },
+  'projects/work-handoff-brief-taken': {
+    message:
+      'Brief {briefKey} is already with {agent}. Close that handoff first, or leave the Brief out.',
+    httpStatus: 409 as HttpStatusCode,
+  },
   'projects/capability-unavailable': {
     message: '{capability} is not available in this edition of 876 Projects.',
     httpStatus: 403 as HttpStatusCode,
