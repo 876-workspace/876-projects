@@ -53,6 +53,7 @@ it('creates exact minor-unit draft invoices through the existing SDK contract', 
     status: 'DRAFT',
     subtotalAmount: '27021597764222979',
     totalAmount: '27021597764222986',
+    lines: [{ quantity: '3' }],
   })
   repository.get.mockResolvedValue({ data: result.data })
   expect((await invoices.retrieve('org_local', result.data!.id)).data?.id).toBe(

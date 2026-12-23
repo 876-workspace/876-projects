@@ -154,12 +154,29 @@ const instKey = (k: {
 vi.mock('../delivery.locks-repository.js', () => ({
   list: vi.fn(async () => []),
 }))
+vi.mock('../delivery.fleet-repository.js', async () => {
+  const { fleetReadFrom } = await import('../__fixtures__/fleet-read.js')
+  const machines = await import('../delivery.machine-repository.js')
+  const accounts = await import('../delivery.accounts-repository.js')
+  const { listRouteHealth } = await import('../delivery.repository.js')
+  return fleetReadFrom({
+    machines: machines.listMachines,
+    bindings: () => [],
+    limits: machines.listLimitSnapshots,
+    locks: () => [],
+    accounts: (tenantId) => accounts.listAccounts(tenantId),
+    routes: (tenantId, now) =>
+      listRouteHealth(tenantId, { active: true, nowSeconds: BigInt(now) }),
+  })
+})
 
 vi.mock('../../../db/index.js', () => {
   const database = {
     $transaction: async <T>(run: (tx: unknown) => Promise<T>): Promise<T> =>
       run(database),
     $executeRaw: vi.fn(async () => 0),
+    // The usage history, which these tests leave empty.
+    $queryRaw: vi.fn(async () => [{ sections: '{"series":[],"leases":[]}' }]),
     harnessInstallation: {
       findMany: vi.fn(async (): Promise<{ id: string }[]> => []),
     },

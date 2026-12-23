@@ -41,15 +41,14 @@ import {
   resolveEnabledTenant,
   type ServiceResult,
 } from './delivery.service.js'
-import * as accountsRepository from './delivery.accounts-repository.js'
-import * as locksRepository from './delivery.locks-repository.js'
 import { serializeOperationLock } from './delivery.locks-service.js'
 import * as repository from './delivery.machine-repository.js'
 import * as deliveryRepository from './delivery.repository.js'
 import { toUsageLimitReading } from './delivery.quota-windows.js'
-import { listRouteHealth } from './delivery.route-health-service.js'
+import { serializeRouteHealth } from './delivery.route-health-service.js'
 import { acquireCollectionLeases } from './delivery.usage-history.js'
 import type { FleetViewer } from './delivery.fleet-access.js'
+import { readFleet, type FleetBindingRow } from './delivery.fleet-repository.js'
 import {
   buildViewAccounts,
   readFleetAccounts,
@@ -78,9 +77,7 @@ type MachineRow = Omit<ListedMachineRow, 'enrollments' | 'harnessInstallations'>
   enrollments?: ListedMachineRow['enrollments']
   harnessInstallations?: ListedMachineRow['harnessInstallations']
 }
-type BindingRow = Awaited<
-  ReturnType<typeof repository.listActiveBindings>
->[number]
+type BindingRow = FleetBindingRow
 
 type AccountLookupEntry = { accountRef: string; label: string }
 type AccountLookup = {
@@ -587,23 +584,9 @@ export async function fleetStatus(
 ): Promise<ServiceResult<FleetStatus>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  const [allRows, routes, allBindings, allLimits, allLocks, allAccounts] =
-    await Promise.all([
-      repository.listMachines(tenant.data.id),
-      listRouteHealth(organizationId, { active: true }, now),
-      repository.listActiveBindings(tenant.data.id),
-      repository.listLimitSnapshots(tenant.data.id),
-      locksRepository.list(tenant.data.id),
-      accountsRepository.listAccounts(tenant.data.id),
-    ])
-  if (routes.error) return routes
+  const fleet = await readFleet(tenant.data.id, now)
   const view = viewFleet(
-    {
-      machines: allRows,
-      accounts: allAccounts,
-      limits: allLimits,
-      routes: routes.data,
-    },
+    { ...fleet, routes: fleet.routes.map(serializeRouteHealth) },
     viewer,
     now
   )
@@ -615,7 +598,7 @@ export async function fleetStatus(
     limits,
     suspendedRoutes,
   } = view
-  const bindings = allBindings
+  const bindings = fleet.bindings
     .filter(
       (binding) =>
         binding.machineId !== null && visibleMachineIds.has(binding.machineId)
@@ -624,7 +607,7 @@ export async function fleetStatus(
       ...binding,
       machineId: canonicalIdOf(binding.machineId!),
     }))
-  const locks = allLocks
+  const locks = fleet.locks
     .filter((lock) => visibleMachineIds.has(lock.machineId))
     .map((lock) => ({ ...lock, machineId: canonicalIdOf(lock.machineId) }))
   const selected = machine ? selectMatchingMachines(rows, machine) : rows

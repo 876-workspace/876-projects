@@ -39,10 +39,14 @@ function routeThroughHyperdrive(env: Env) {
   process.env.PROJECTS_DATABASE_URL = url.toString()
 }
 
+/** The cron triggers in wrangler.jsonc, which must list the same strings. */
+const HOURLY_CRON = '0 * * * *'
+const MINUTE_CRON = '* * * * *'
+
 /**
- * The hourly catalog sync (the cron trigger in wrangler.jsonc). It runs the
- * same work as GET /internal/ai-catalog/sync, under the same advisory lock,
- * without starting the Express application.
+ * The hourly catalog sync. It runs the same work as
+ * GET /internal/ai-catalog/sync, under the same advisory lock, without
+ * starting the Express application.
  */
 async function syncAiCatalog(env: Env) {
   routeThroughHyperdrive(env)
@@ -63,11 +67,28 @@ async function closeExpiredHandoffs(env: Env) {
   await expiry.closeExpiredHandoffs()
 }
 
+/** The one-minute end of orphaned and stale agent sessions. */
+async function reconcileAgentSessions(env: Env) {
+  routeThroughHyperdrive(env)
+  const { reconcileOpenTenants } =
+    await import('./modules/agent-sessions/agent-session.service.js')
+  await reconcileOpenTenants()
+}
+
 const worker = {
-  async scheduled(_controller, env, context) {
+  async scheduled(controller, env, context) {
     // Each has its own promise, so that a failure of one never stops the other.
-    context.waitUntil(syncAiCatalog(env))
-    context.waitUntil(closeExpiredHandoffs(env))
+    switch (controller.cron) {
+      case HOURLY_CRON:
+        context.waitUntil(syncAiCatalog(env))
+        context.waitUntil(closeExpiredHandoffs(env))
+        return
+      case MINUTE_CRON:
+        context.waitUntil(reconcileAgentSessions(env))
+        return
+      default:
+        throw new Error(`No scheduled job for the cron "${controller.cron}"`)
+    }
   },
   async fetch(request, env, context) {
     const started = Date.now()
