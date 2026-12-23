@@ -1,11 +1,12 @@
 import type { AcquireOperationLock, OperationLockLease } from '@876/projects/agent-daemon'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
 export const RELEASE_LOCK_PREFIX = 'release:repo:'
 
 type LockDb = Pick<typeof prisma, '$queryRaw' | '$executeRaw'>
 
-type LockRow = {
+export type LockRow = {
   scope: string; holderExecutionId: string; machineId: string
   fencingToken: bigint; expiresAt: bigint
 }
@@ -54,8 +55,7 @@ export async function release(tenantId: string, input: OperationLockLease, db: L
   return changed > 0
 }
 
-export async function list(tenantId: string) {
-  return prisma.$queryRaw<LockRow[]>`
+export const heldLocks = (tenantId: string) => Prisma.sql`
     SELECT scope, holder_execution_id AS "holderExecutionId", "machineId",
       fencing_token AS "fencingToken", expires_at AS "expiresAt"
     FROM projects_operation_locks WHERE tenant_id = ${tenantId}
@@ -63,6 +63,9 @@ export async function list(tenantId: string) {
       AND expires_at > floor(extract(epoch from statement_timestamp()))::bigint
     ORDER BY scope LIMIT 200
   `
+
+export async function list(tenantId: string) {
+  return prisma.$queryRaw<LockRow[]>(heldLocks(tenantId))
 }
 
 /** Lock the lease row for a fenced queue transaction without extending its duration. */

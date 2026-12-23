@@ -167,6 +167,58 @@ export const retrieve = (
     where: { tenantId, id, ...sessionExecution },
     include: sessionInclude,
   })
+
+/** What starting under a session reads of it, before and after locking it. */
+const parentSelect = {
+  id: true,
+  runId: true,
+  delegationDepth: true,
+  finishedAt: true,
+  sessionOutcome: true,
+  run: {
+    select: {
+      projectId: true,
+      issueId: true,
+      delegationMaxDepth: true,
+      createdByUserId: true,
+    },
+  },
+} satisfies Prisma.ExecutionSelect
+export type SessionParentRow = Prisma.ExecutionGetPayload<{
+  select: typeof parentSelect
+}>
+export const retrieveParent = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string
+) =>
+  tx.execution.findFirst({
+    where: { tenantId, id, ...sessionExecution },
+    select: parentSelect,
+  })
+
+/** What a repeated start reads of the session it finds. */
+const openSessionSelect = {
+  id: true,
+  tenantId: true,
+  runId: true,
+  parentExecutionId: true,
+  briefId: true,
+  sessionStage: true,
+  identitySources: true,
+  run: {
+    select: {
+      projectId: true,
+      issueId: true,
+      issue: { select: { creatorActorId: true } },
+    },
+  },
+  assignedTasks: { select: { id: true }, take: 1 },
+} satisfies Prisma.ExecutionSelect
+export type OpenSessionRow = Prisma.ExecutionGetPayload<{
+  select: typeof openSessionSelect
+}>
+
 /** Most rows one listing loads, so memory never grows with the tenant's history. */
 export const SESSION_LIST_LIMIT = 2000
 
@@ -206,7 +258,7 @@ export const findOpenByNativeRef = (
       run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
     },
     orderBy: [{ startedAt: 'desc' }, { createdAt: 'desc' }, { id: 'desc' }],
-    include: sessionInclude,
+    select: openSessionSelect,
   })
 
 /** Most open sessions one machine's orphan check reads. */
@@ -250,85 +302,6 @@ export const listOpenOnMachine = (tenantId: string, machineId: string) =>
     },
   })
 
-/**
- * The session rows a tree is built from: every open session plus those that
- * ended inside the window (`endedSince`), newest first and capped. With no
- * window, the newest SESSION_LIST_LIMIT rows. Never the tenant's whole history.
- */
-export const list = (
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  endedSince?: bigint,
-  projectIds?: readonly string[]
-) =>
-  tx.execution.findMany({
-    where: {
-      tenantId,
-      AND: [
-        sessionExecution,
-        ...(projectIds
-          ? [{ run: { projectId: { in: [...projectIds] } } }]
-          : []),
-        ...(endedSince === undefined
-          ? []
-          : [
-              {
-                OR: [{ finishedAt: null }, { finishedAt: { gte: endedSince } }],
-              },
-            ]),
-      ],
-    },
-    include: sessionInclude,
-    orderBy: [
-      ...(endedSince === undefined
-        ? []
-        : [{ finishedAt: { sort: 'desc' as const, nulls: 'first' as const } }]),
-      { createdAt: 'desc' },
-      { id: 'desc' },
-    ],
-    take: SESSION_LIST_LIMIT,
-  })
-/**
- * Rows by id, for the ancestors of listed sessions that the ended-window cut
- * left out: without them a live worker loses its orchestrator in the tree.
- */
-export const byIds = (
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  ids: readonly string[]
-) =>
-  ids.length === 0
-    ? Promise.resolve([])
-    : tx.execution.findMany({
-        where: { tenantId, id: { in: [...ids] }, ...sessionExecution },
-        include: sessionInclude,
-      })
-
-/** Ancestor hops `withAncestors` follows; lineage deeper than this is rare. */
-const ANCESTOR_HOPS = 8
-
-/** Adds every missing ancestor of the given rows, a level at a time. */
-export async function withAncestors<
-  Row extends { id: string; parentExecutionId: string | null },
->(rows: Row[], load: (ids: string[]) => Promise<Row[]>): Promise<Row[]> {
-  const all = [...rows]
-  const known = new Set(all.map((row) => row.id))
-  for (let hop = 0; hop < ANCESTOR_HOPS; hop++) {
-    const missing = [
-      ...new Set(
-        all
-          .map((row) => row.parentExecutionId)
-          .filter((id): id is string => Boolean(id) && !known.has(id!))
-      ),
-    ]
-    if (missing.length === 0) break
-    const found = await load(missing)
-    for (const id of missing) known.add(id)
-    for (const row of found) all.push(row)
-    if (found.length === 0) break
-  }
-  return all
-}
 export const reports = (
   tx: Prisma.TransactionClient,
   tenantId: string,
