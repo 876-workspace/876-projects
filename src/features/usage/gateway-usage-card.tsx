@@ -9,7 +9,7 @@ import {
 } from '@876/projects/contracts'
 import { FleetBadge, type FleetTone } from '@/features/fleet/fleet-badge'
 import { cn } from '@/lib/utils'
-import { UsedMeter } from './used-meter'
+import { UsageLimitBlock } from './usage-limit-block'
 
 const STATE: Record<GatewayUsageState, { label: string; tone: FleetTone }> = {
   available: { label: 'Available', tone: 'good' },
@@ -83,36 +83,25 @@ function GatewayRow({
     <li
       data-testid="gateway-usage-row"
       data-kind={row.kind}
-      className="min-w-0 py-1.5"
+      className="min-w-0 py-4 first:pt-0 last:pb-0"
     >
-      <div className="flex min-w-0 items-center justify-between gap-3">
-        <span className="text-fg text-small min-w-0 truncate">{row.title}</span>
-        <span className="text-fg text-small shrink-0 font-medium tabular-nums">
-          {row.exhausted
+      <UsageLimitBlock
+        title={row.title}
+        share={
+          row.exhausted
             ? 'Limit reached'
             : percent === null
               ? null
-              : `${formatGatewayPercent(percent)} used`}
-        </span>
-      </div>
-      {percent !== null ? (
-        <div className="flex pt-1">
-          <UsedMeter
-            usedPercent={percent}
-            tone={row.exhausted ? 'negative' : usedTone(percent)}
-            label={`${row.title}: ${formatGatewayPercent(percent)} used`}
-          />
-        </div>
-      ) : null}
-      <p className="text-fg-muted text-caption pt-1 tabular-nums">
-        {rowNumbers(row, now)}
-      </p>
-      {previous ? (
-        <p className="text-fg-muted text-caption tabular-nums">{previous}</p>
-      ) : null}
-      <p className="text-fg-muted text-caption tabular-nums">
-        {rowTiming(row, now, timeZone)}
-      </p>
+              : `${formatGatewayPercent(percent)} used`
+        }
+        percent={percent}
+        tone={row.exhausted ? 'negative' : usedTone(percent)}
+        muted={row.status !== 'fresh'}
+      >
+        <p>{rowNumbers(row, now)}</p>
+        {previous ? <p>{previous}</p> : null}
+        <p>{rowTiming(row, now, timeZone)}</p>
+      </UsageLimitBlock>
     </li>
   )
 }
@@ -139,7 +128,7 @@ export function GatewayUsageCard({
     <section
       data-testid="gateway-usage-card"
       aria-label={`${card.title}: ${card.accountName}`}
-      className={cn('flex min-w-0 flex-col gap-1', className)}
+      className={cn('flex min-w-0 flex-col gap-4', className)}
     >
       <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
         <h3 className="text-fg text-small min-w-0 truncate font-medium">
@@ -152,7 +141,7 @@ export function GatewayUsageCard({
           {state.label}
         </FleetBadge>
       </header>
-      <ul className="divide-divider divide-y">
+      <ul className="divide-divider flex flex-col divide-y">
         {card.rows.map((row) => (
           <GatewayRow key={row.kind} row={row} now={now} timeZone={timeZone} />
         ))}
