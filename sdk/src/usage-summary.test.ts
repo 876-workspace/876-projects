@@ -131,9 +131,7 @@ describe('summarizeUsage', () => {
         percent: 40,
         providerKey: 'anthropic',
       })
-      expect(summary.providers.map((entry) => entry.providerKey)).toEqual([
-        'anthropic',
-      ])
+      expect(summary.counts).toEqual({ read: 1, total: 1 })
     })
 
     it('has an empty ring when OpenCode is all there is', () => {
@@ -157,6 +155,20 @@ describe('summarizeUsage', () => {
     })
     expect(summary.headline).toBe('No recent usage readings.')
     expect(summary.accounts[0]?.limits[0]?.status).toBe('stale')
+  })
+
+  it('counts the accounts that were read, without paused ones', () => {
+    const as = (accountRef: string, state?: string) =>
+      account({
+        accountRef,
+        ...(state ? { readiness: { state } as FleetAccount['readiness'] } : {}),
+      })
+    const summary = summarizeUsage(
+      [as('a'), as('b', 'signed-out'), as('c', 'not-read'), as('d', 'paused')],
+      NOW,
+      'UTC'
+    )
+    expect(summary.counts).toEqual({ read: 1, total: 3 })
   })
 
   it('marks a fresh reading as not old', () => {
@@ -395,7 +407,7 @@ describe('settleUsageSummary', () => {
       'codex',
       'claude2',
     ])
-    expect(summary.providers[0]?.providerKey).toBe('openai')
+    expect(summary.counts).toEqual({ read: 1, total: 2 })
     expect(summary.headline).toBe('Codex is at 20% of its 5-hour limit.')
   })
 
