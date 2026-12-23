@@ -1595,6 +1595,24 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     refParam: 'check',
     legacy: 'verification_update',
   },
+  'work_handoff.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'work_handoff.get': {
+    route: 'read',
+    effect: 'read',
+    refParam: 'handoffId',
+  },
+  'work_handoff.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'work_handoff.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'handoffId',
+  },
   'work_item_type.archive': {
     route: 'write',
     effect: 'write',
