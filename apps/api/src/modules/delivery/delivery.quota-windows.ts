@@ -236,6 +236,23 @@ function computeNextAvailableAt(params: {
 
 const ORPHAN_READING_MAX_AGE_SECONDS = 24 * 60 * 60
 
+/** An account no machine has, nobody pays for by plan or API, and nothing has read lately. */
+function isAbandoned(
+  accounts: readonly AccountWithInstancesRow[],
+  windows: readonly UsageLimitReading[],
+  now: number
+): boolean {
+  return (
+    accounts.every(
+      (row) =>
+        (row.instances ?? []).length === 0 && row.kind !== 'api' && !row.planId
+    ) &&
+    windows.every(
+      (window) => now - window.observedAt > ORPHAN_READING_MAX_AGE_SECONDS
+    )
+  )
+}
+
 function buildGroupedAccounts(params: {
   accounts: AccountWithInstancesRow[]
   snapshots: QuotaSnapshotRow[]
@@ -243,8 +260,8 @@ function buildGroupedAccounts(params: {
   plansById?: ReadonlyMap<string, AccountPlanSummary>
   includeEmptyAccounts: boolean
   includeDisabled?: boolean
-  /** Leaves out references that have readings but no account row and nothing recent. */
-  dropOrphanReadings?: boolean
+  /** Leaves out accounts that no longer exist anywhere; `includeDisabled` keeps them. */
+  dropAbandoned?: boolean
   now: number
 }): AccountSummaryGroup[] {
   const accountsByRef = new Map<string, AccountWithInstancesRow[]>()
@@ -294,13 +311,9 @@ function buildGroupedAccounts(params: {
       compareReadingsByTightness(a, b, params.now)
     )
     if (
-      params.dropOrphanReadings &&
-      !account &&
-      windows.length > 0 &&
-      windows.every(
-        (window) =>
-          params.now - window.observedAt > ORPHAN_READING_MAX_AGE_SECONDS
-      )
+      params.dropAbandoned &&
+      !params.includeDisabled &&
+      isAbandoned(matchingAccounts, windows, params.now)
     )
       continue
     const routes = (routesByRef.get(accountRef) ?? []).filter(
@@ -453,7 +466,7 @@ export function buildFleetAccounts(params: {
   return buildGroupedAccounts({
     ...params,
     includeEmptyAccounts: true,
-    dropOrphanReadings: true,
+    dropAbandoned: true,
   })
 }
 

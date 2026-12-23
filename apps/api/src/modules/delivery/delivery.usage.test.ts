@@ -816,6 +816,38 @@ describe('buildFleetAccounts', () => {
     ).toContainEqual(['lapsed', 'disabled'])
   })
 
+  describe('accounts no machine has', () => {
+    const gone = (overrides: Record<string, unknown>) =>
+      ({ ...account('gone', 'active'), instances: [], ...overrides }) as never
+    const listed = (
+      accounts: never[],
+      snapshots: ReturnType<typeof reading>[] = [],
+      includeDisabled = false
+    ) =>
+      buildFleetAccounts({
+        accounts,
+        snapshots,
+        suspendedRoutes: [],
+        includeDisabled,
+        now: 200_000,
+      }).map((row) => row.accountRef)
+
+    it('leaves out a subscription with no reading, unless disabled ones are asked for', () => {
+      expect(listed([gone({})])).toEqual([])
+      expect(listed([gone({})], [], true)).toEqual(['gone'])
+    })
+
+    it('leaves out a subscription whose readings are over a day old', () => {
+      expect(listed([gone({})], [reading('gone', 100_000)])).toEqual([])
+      expect(listed([gone({})], [reading('gone', 199_000)])).toEqual(['gone'])
+    })
+
+    it('keeps an API account and an account with a chosen plan', () => {
+      expect(listed([gone({ kind: 'api' })])).toEqual(['gone'])
+      expect(listed([gone({ planId: 'aipl_1' })])).toEqual(['gone'])
+    })
+  })
+
   it('attaches the linked catalogue plan summary when present and null otherwise', () => {
     const googlePro = {
       id: 'aipl_google_pro',
