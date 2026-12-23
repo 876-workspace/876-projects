@@ -23,6 +23,7 @@ import {
   buildServerRecoveryReport,
   STALLED_CHILD_SECONDS,
 } from './agent-session.repository.js'
+import { exceptHandoffSessions } from '../delivery/handoff-runtime.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 describe('agent session activity repository', () => {
   it('reads only open session executions bound to one machine in one tenant, narrowed and capped', async () => {
@@ -106,6 +107,7 @@ describe('agent session activity repository', () => {
       runtimeBinding: null,
       // A sub-agent is never stale while its parent is open; it ends on its own stop.
       AND: [
+        exceptHandoffSessions,
         {
           OR: [
             { parentExecutionId: null },
@@ -173,6 +175,7 @@ describe('agent session activity repository', () => {
       runtimeBinding: null,
       // Only children whose parent is still live; the hour rule covers the rest.
       parent: { is: { finishedAt: null, sessionOutcome: null } },
+      AND: [exceptHandoffSessions],
       OR: [
         { lastServerActivityAt: { lte: 20_000n - STALLED_CHILD_SECONDS } },
         {
@@ -371,6 +374,7 @@ describe('agent session activity repository', () => {
       },
     ])
     expect(lostBranch.AND).toEqual([
+      exceptHandoffSessions,
       {
         OR: [
           { lastServerActivityAt: null },
@@ -633,6 +637,7 @@ describe('session sweeps and bounded listing', () => {
       .mockResolvedValueOnce([{ id: 'closed' }])
       .mockResolvedValueOnce([{ id: 'orphan' }])
     const expire = vi.fn().mockResolvedValue({ count: 0 })
+    const release = vi.fn().mockResolvedValue({ count: 0 })
     const tx = {
       $queryRaw: vi
         .fn()
@@ -650,6 +655,7 @@ describe('session sweeps and bounded listing', () => {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
       },
       delegationAccessRequest: { updateMany: expire },
+      workHandoffItem: { updateMany: release },
     } as unknown as Prisma.TransactionClient
     expect(await reconcileOrphans(tx, 'tenant', 10_000n)).toEqual([
       'closed',
@@ -663,6 +669,14 @@ describe('session sweeps and bounded listing', () => {
         status: 'pending',
       },
       data: { status: 'expired', decidedAt: 10_000n },
+    })
+    expect(release).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        executionId: { in: ['closed'] },
+        status: { in: ['working', 'blocked'] },
+      },
+      data: { status: 'released', updatedAt: 10_000n },
     })
   })
 

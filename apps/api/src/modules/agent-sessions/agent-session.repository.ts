@@ -15,6 +15,7 @@ import {
   endSessionDescendants,
   endOrphanExecutions,
 } from '../delivery/delivery.execution-sweep.js'
+import { exceptHandoffSessions } from '../delivery/handoff-runtime.js'
 
 // Include launcher-created workers and roots whose session metadata is absent.
 // Session-enabled Runs are the boundary; a partial row set can invent roots.
@@ -532,6 +533,7 @@ export async function reconcile(
     ...unobserved,
     runtimeBinding: null,
     AND: [
+      exceptHandoffSessions,
       {
         OR: [
           { parentExecutionId: null },
@@ -558,6 +560,7 @@ export async function reconcile(
     ...unobserved,
     runtimeBinding: null,
     parent: { is: { finishedAt: null, sessionOutcome: null } },
+    AND: [exceptHandoffSessions],
     ...silentSince(staleChildCutoff),
   } satisfies Prisma.ExecutionWhereInput
   // Closing an Issue never ends its workers (PROJ-107): a live Execution
@@ -571,6 +574,7 @@ export async function reconcile(
     sessionOutcome: null,
     status: { in: ['queued', 'running'] },
     AND: [
+      exceptHandoffSessions,
       {
         OR: [
           { lastServerActivityAt: null },
@@ -609,6 +613,7 @@ export async function reconcile(
           },
         }
       : {}),
+    AND: [exceptHandoffSessions],
     runtimeBinding: {
       is: {
         runtimeStatus: {
