@@ -46,10 +46,27 @@ describe('describeToolsStatus', () => {
 
   it('recommends a daemon restart when the running build differs from the installed one', () => {
     const s = describeToolsStatus({ ...base, running: B })
-    expect(s.recommendations).toEqual(['eight76 daemon stop && eight76 daemon start'])
+    expect(s.recommendations).toEqual(['eight76 daemon restart'])
+    expect(s.restartFailed).toBe(false)
     expect(
       describeToolsStatus({ ...base, running: 'unknown' }).recommendations
     ).toEqual([])
+  })
+
+  it('says when the automatic restart into the installed build did not take effect', () => {
+    const line = 'automatic restart did not take effect; see daemon.log'
+    const status = (running: string, restartAttemptedSha: string | null) =>
+      formatToolsStatus(
+        describeToolsStatus({
+          ...base,
+          running,
+          refresh: { ...emptyRefreshRecord(), restartAttemptedSha },
+        })
+      )
+    expect(status(B, A)).toContain(line)
+    expect(status(B, 'c'.repeat(40))).not.toContain(line)
+    expect(status(B, null)).not.toContain(line)
+    expect(status(A, A)).not.toContain(line)
   })
 
   it('does not present a failed refresh older than a later build as current', () => {
