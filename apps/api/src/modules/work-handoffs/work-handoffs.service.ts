@@ -319,6 +319,11 @@ export async function closeLockedHandoff(
   timestamp: bigint
 ): Promise<repository.WorkHandoffRow> {
   const { tenantId, id } = row
+  await repository.lockSessions(
+    tx,
+    tenantId,
+    row.items.flatMap(({ executionId }) => executionId ?? [])
+  )
   const executionIds = await repository.releaseOpenItems(
     tx,
     tenantId,
