@@ -1,12 +1,14 @@
 # Themed first paint and streamed frame in Projects
 
-Issue: PROJ-1192 · Repository: 876-projects · Report: `reports/02-streamed-frame-in-projects.md`
+Issue: PROJ-1192 · Report: `plans/instant-app-loading/reports/02-streamed-frame-in-projects.md`
 
 ## Objective
 
 The first bytes of a signed-in page carry the theme, the background colour and the frame skeleton. Access is confirmed after that, and before any page content. Follow D06.
 
 ## Scope
+
+Repository `876-workspace/876-projects`.
 
 - `src/app/layout.tsx`, `src/app/manifest.ts`
 - `src/app/(app)/layout.tsx`, `src/app/(app)/_components/signed-in-frame.tsx` (new)

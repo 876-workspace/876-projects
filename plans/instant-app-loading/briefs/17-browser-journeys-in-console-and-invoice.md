@@ -1,12 +1,14 @@
 # Browser journeys in Console and Invoice
 
-Issue: INV-679 · Repository: 876 · Report: `reports/17-browser-journeys-in-console-and-invoice.md`
+Issue: INV-679 · Report: `plans/instant-app-loading/reports/17-browser-journeys-in-console-and-invoice.md`
 
 ## Objective
 
 The same behaviour is proved for Console and Invoice, with the service worker on, and INV-453's loading journeys are covered.
 
 ## Scope
+
+Repository `876-workspace/876`.
 
 - `e2e/loading/`: config, journeys, fixtures
 - `apps/invoice/src/lib/clients/e2e-fetch.ts` and its Console equivalent, if one is needed

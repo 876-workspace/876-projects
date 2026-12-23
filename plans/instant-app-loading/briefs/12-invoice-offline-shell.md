@@ -1,12 +1,14 @@
 # Offline app shell in Invoice
 
-Issue: INV-676 · Repository: 876 · Report: `reports/12-invoice-offline-shell.md`
+Issue: INV-676 · Report: `plans/instant-app-loading/reports/12-invoice-offline-shell.md`
 
 ## Objective
 
 Opening Invoice on a device that has visited before shows its themed frame and the right skeleton at once, with no customer, financial or organization data stored. An update never interrupts unsaved work. Follow D01, D02, D03 and D09.
 
 ## Scope
+
+Repository `876-workspace/876`.
 
 - `apps/invoice/src/app-shell/config.tsx` (new)
 - Delete `apps/invoice/src/app/sw.ts`, `sw.test.ts` and `public/offline.html`

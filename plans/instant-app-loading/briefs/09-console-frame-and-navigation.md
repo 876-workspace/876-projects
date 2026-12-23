@@ -1,12 +1,14 @@
 # Streamed frame and navigation feedback in Console
 
-Issue: CON-233 · Repository: 876 · Report: `reports/09-console-frame-and-navigation.md`
+Issue: CON-233 · Report: `plans/instant-app-loading/reports/09-console-frame-and-navigation.md`
 
 ## Objective
 
 Console's first bytes carry its themed frame skeleton, a tapped destination answers at once, and access is still confirmed before any protected content. Follow D04, D05 and D06.
 
 ## Scope
+
+Repository `876-workspace/876`.
 
 - `apps/console/src/app/layout.tsx`, `src/app/(app)/layout.tsx`, `src/app/(app)/@sidebar/`, `src/app/(app)/@mobilenav/`
 - `apps/console/src/components/shell/`

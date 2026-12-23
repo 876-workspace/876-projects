@@ -1,12 +1,14 @@
 # Independent Home sections in Invoice
 
-Issue: INV-677 · Repository: 876 · Report: `reports/13-invoice-home-sections.md`
+Issue: INV-677 · Report: `plans/instant-app-loading/reports/13-invoice-home-sections.md`
 
 ## Objective
 
 Invoice Home shows its heading at once and each tile as its own data arrives. Figures do not change.
 
 ## Scope
+
+Repository `876-workspace/876`.
 
 - `apps/invoice/src/app/(app)/page.tsx`, `_components/insight-renderers`, `_lib/home-context`
 - `packages/ui/src/dashboard/` only if a tile cannot have its own boundary there

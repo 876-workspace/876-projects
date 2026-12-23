@@ -1,12 +1,14 @@
 # Page load and navigation measurements in Projects
 
-Issue: PROJ-1191 · Repository: 876-projects · Report: `reports/01-measurements-in-projects.md`
+Issue: PROJ-1191 · Report: `plans/instant-app-loading/reports/01-measurements-in-projects.md`
 
 ## Objective
 
 Every later phase can be judged on numbers: whether a request met a loaded Worker, how long access took, and when a person saw the frame, the response to a tap, and the data.
 
 ## Scope
+
+Repository `876-workspace/876-projects`.
 
 - `worker.ts`
 - `src/lib/performance/` (new)

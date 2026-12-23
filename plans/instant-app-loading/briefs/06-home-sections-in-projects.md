@@ -1,12 +1,14 @@
 # Independent Home sections in Projects
 
-Issue: PROJ-1196 · Repository: 876-projects · Report: `reports/06-home-sections-in-projects.md`
+Issue: PROJ-1196 · Report: `plans/instant-app-loading/reports/06-home-sections-in-projects.md`
 
 ## Objective
 
 Each part of Home appears as soon as its own data arrives, and one slow or failed part never holds back or removes another.
 
 ## Scope
+
+Repository `876-workspace/876-projects`.
 
 - `src/app/(app)/page.tsx`, `src/app/(app)/_components/home-data.tsx`
 - `src/features/home/` and its tests

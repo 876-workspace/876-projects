@@ -1,12 +1,14 @@
 # Route skeletons and navigation feedback in Projects
 
-Issue: PROJ-1194 · Repository: 876-projects · Report: `reports/04-navigation-feedback-in-projects.md`
+Issue: PROJ-1194 · Report: `plans/instant-app-loading/reports/04-navigation-feedback-in-projects.md`
 
 ## Objective
 
 Every tap answers at once: the chosen item becomes active, and if the page is not ready its skeleton appears. Follow D04 and D05.
 
 ## Scope
+
+Repository `876-workspace/876-projects`.
 
 - `src/lib/navigation/` (new): store, commit watcher, route list
 - `src/components/shell/route-skeletons/` (new)

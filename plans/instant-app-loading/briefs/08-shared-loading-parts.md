@@ -1,12 +1,14 @@
 # Shared loading and offline parts
 
-Issue: UI-9 · Repository: 876 · Report: `reports/08-shared-loading-parts.md`
+Issue: UI-9 · Report: `plans/instant-app-loading/reports/08-shared-loading-parts.md`
 
 ## Objective
 
 Console and Invoice can take the first paint, navigation feedback, route skeletons, offline shell and Worker timing from shared packages, giving only their own routes, skeletons and colours.
 
 ## Scope
+
+Repository `876-workspace/876`.
 
 - `packages/ui/src/components/`: `first-paint-style.tsx`, `theme-script.tsx`, `nav-progress.tsx`, `service-worker-registration.tsx`
 - `packages/ui/src/navigation/` (new), `packages/ui/src/app-shell/` (new)

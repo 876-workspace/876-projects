@@ -1,12 +1,14 @@
 # Worker start time and size in Console
 
-Issue: CON-235 · Repository: 876 · Report: `reports/14-console-worker-start.md`
+Issue: CON-235 · Report: `plans/instant-app-loading/reports/14-console-worker-start.md`
 
 ## Objective
 
 Console's Worker starts in 700 ms or less in the start check, down from 896 ms, and cannot grow back unnoticed.
 
 ## Scope
+
+Repository `876-workspace/876`.
 
 - `apps/console/next.config.ts`, `open-next.config.ts`, `scripts/build-workers.mjs`
 - `scripts/workers/` (shared build step and bundle check)

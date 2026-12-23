@@ -1,12 +1,14 @@
 # Loading, navigation and offline app guide
 
-Issue: PROJ-1199 · Repositories: both · Report: `reports/18-loading-and-offline-guide.md`
+Issue: PROJ-1199 · Report: `plans/instant-app-loading/reports/18-loading-and-offline-guide.md`
 
 ## Objective
 
 Someone adding a page to an 876 app can get loading, navigation and offline behaviour right from one guide, and the rules in both repositories agree with the code.
 
 ## Scope
+
+Both repositories.
 
 - `.agents/rules/` in both repositories: `navigation-performance.md`, `data-loading.md`, and the performance index
 - Drafts for the guide in `plans/instant-app-loading/guidance/`, for the orchestrator to publish in 876 Projects

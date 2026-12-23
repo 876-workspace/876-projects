@@ -1,12 +1,14 @@
 # Worker start time and size in Projects
 
-Issue: PROJ-1197 · Repository: 876-projects · Report: `reports/07-worker-start-in-projects.md`
+Issue: PROJ-1197 · Report: `plans/instant-app-loading/reports/07-worker-start-in-projects.md`
 
 ## Objective
 
 A cold Projects Worker answers much sooner. Find what the time is spent on, remove what is not needed, and keep it from growing back.
 
 ## Scope
+
+Repository `876-workspace/876-projects`.
 
 - `open-next.config.ts`, `next.config.ts`, `wrangler.jsonc`, `worker.ts`
 - `src/instrumentation.ts`, server-side Sentry setup

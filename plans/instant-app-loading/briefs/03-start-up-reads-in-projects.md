@@ -1,12 +1,14 @@
 # Combined start-up reads in Projects
 
-Issue: PROJ-1193 · Repository: 876-projects · Report: `reports/03-start-up-reads-in-projects.md`
+Issue: PROJ-1193 · Report: `plans/instant-app-loading/reports/03-start-up-reads-in-projects.md`
 
 ## Objective
 
 The signed-in frame needs at most four rounds of reads, no read happens twice, and everything the frame needs from the Projects API comes in one request. Follow D08.
 
 ## Scope
+
+Repository `876-workspace/876-projects`.
 
 - `src/lib/auth/context.ts`, `src/lib/auth/access-context.ts`, `src/lib/clients/platform-app.ts`, `src/lib/teams/actor.ts`, `src/lib/triage/summary.ts`
 - `src/app/(app)/_components/signed-in-frame.tsx`, `src/components/shell/shell.tsx`

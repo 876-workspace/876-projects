@@ -1,12 +1,14 @@
 # Offline app shell in Projects
 
-Issue: PROJ-1195 · Repository: 876-projects · Report: `reports/05-offline-shell-in-projects.md`
+Issue: PROJ-1195 · Report: `plans/instant-app-loading/reports/05-offline-shell-in-projects.md`
 
 ## Objective
 
 Opening Projects on a device that has visited before shows the themed frame and the right skeleton at once, online or offline. The real page then loads from the network exactly as it does today. Follow D01, D02, D03 and D09.
 
 ## Scope
+
+Repository `876-workspace/876-projects`.
 
 - `src/app-shell/` (new): shell document, styles entry, browser script, worker source
 - `scripts/app-shell/build.mjs` (new) and its tests

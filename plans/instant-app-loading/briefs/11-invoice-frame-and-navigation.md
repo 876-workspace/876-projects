@@ -1,12 +1,14 @@
 # Streamed frame and navigation feedback in Invoice
 
-Issue: INV-675 · Repository: 876 · Report: `reports/11-invoice-frame-and-navigation.md`
+Issue: INV-675 · Report: `plans/instant-app-loading/reports/11-invoice-frame-and-navigation.md`
 
 ## Objective
 
 Invoice's first bytes carry its themed frame skeleton, a tapped destination answers at once, and access is still confirmed before any financial content. Follow D04, D05, D06 and D08.
 
 ## Scope
+
+Repository `876-workspace/876`.
 
 - `apps/invoice/src/app/layout.tsx`, `src/app/manifest.ts`, `src/app/(app)/layout.tsx`
 - Section layouts under `src/app/(app)`: invoices, customers, quotes, items, payments, expenses, sales receipts, recurring invoices, credit notes, refunds, price lists, requests, time tracking, sales, settings

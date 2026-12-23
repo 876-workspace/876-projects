@@ -1,12 +1,14 @@
 # Offline app shell in Console
 
-Issue: CON-234 · Repository: 876 · Report: `reports/10-console-offline-shell.md`
+Issue: CON-234 · Report: `plans/instant-app-loading/reports/10-console-offline-shell.md`
 
 ## Objective
 
 Opening Console on a device that has visited before shows its themed frame and the right skeleton at once, with nothing about any operator, person or organization stored. Follow D01, D02, D03 and D09.
 
 ## Scope
+
+Repository `876-workspace/876`.
 
 - `apps/console/src/app-shell/config.tsx` (new)
 - `apps/console/package.json` build scripts, `.gitignore`, `public/_headers`, `public/pwa/connection.txt` (new)

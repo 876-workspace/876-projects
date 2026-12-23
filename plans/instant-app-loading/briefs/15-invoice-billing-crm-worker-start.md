@@ -1,12 +1,14 @@
 # Worker start time in Invoice, Billing and CRM
 
-Issue: INV-678 · Repository: 876 · Report: `reports/15-invoice-billing-crm-worker-start.md`
+Issue: INV-678 · Report: `plans/instant-app-loading/reports/15-invoice-billing-crm-worker-start.md`
 
 ## Objective
 
 The three Workers behind an Invoice page start with much less work. Billing and CRM use under 300 ms of CPU from cold, and Invoice at most 60% of today's.
 
 ## Scope
+
+Repository `876-workspace/876`.
 
 - `apps/invoice/next.config.ts`, `open-next.config.ts`
 - `apps/billing-api/src/worker.ts`, `src/index.ts`, route registration, `wrangler.jsonc`

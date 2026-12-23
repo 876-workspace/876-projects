@@ -1,12 +1,14 @@
 # Browser journeys in Projects
 
-Issue: PROJ-1198 · Repository: 876-projects · Report: `reports/16-browser-journeys-in-projects.md`
+Issue: PROJ-1198 · Report: `plans/instant-app-loading/reports/16-browser-journeys-in-projects.md`
 
 ## Objective
 
 Automated tests prove that the installed app opens, moves, goes offline and updates as designed, with the service worker switched on.
 
 ## Scope
+
+Repository `876-workspace/876-projects`.
 
 - `tests/ui/projects/loading/` (new): config, fixtures, specs
 - A CI job beside the existing browser specs, if CI runs them
