@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798058797,
+  "project": "PROJ",
+  "planId": "wpg_01a2a4a7c3a77581bc07b003b726d108",
+  "runId": "imprun_01a2a4a7ca47722497db78be0c37a8ac",
+  "issueId": "iss_01a2a49f46ac707fba1e4925fa465217",
+  "issue": "PROJ-1207",
+  "goal": "projects-api-compute",
+  "goalId": "ms_01a2a49e9d7976edb7be437a2985e2bc",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2a4a7c3a77581bc07b003b726d108",
+      "action": "created",
+      "base": {
+        "title": "Projects API load after the session read work",
+        "body": "## Summary\n\n`876-projects-api` used 8,803 CPU-s of the account's 12,902 (68%) in the 24 h to 2026-12-23 20:00 UTC. `GET /delivery/agent-sessions/:id` alone was 4,256 CPU-s (28,584 calls, 149 ms each).\n\nPROJ-1206 (Compute used by the Projects API, plan `plans/projects-api-compute`, branches `perf/api-session-reads` and `perf/fewer-tool-calls`) is making that read cheap, adding a status view and ETag, writing only on change, and cutting calls from the CLI, hooks and MCP server. This plan covers what its Briefs leave:\n\n- Every session read and list starts a tenant reconcile in `waitUntil`, billed to the read. Its 30 s throttle is per isolate.\n- The session list (683 ms each), start (719 ms) and fleet (116 ms) build whole Run trees.\n- The daemon reads each watched session separately every 15 s.\n\nMeasured CPU by route (Workers observability, 24 h):\n\n| Route | Calls | CPU-s | ms/call |\n| --- | --- | --- | --- |\n| `GET /delivery/agent-sessions/:id` | 28,584 | 4,256 | 149 |\n| `POST /delivery/agent-sessions/:id/update` | 11,452 | 553 | 48 |\n| `GET /delivery/agent-sessions` | 409 | 279 | 683 |\n| `GET /delivery/fleet` | 2,401 | 278 | 116 |\n| `POST /delivery/agent-sessions` | 68 | 49 | 719 |\n\n## Decisions\n\n- [Session reconcile on the Worker cron](decisions/D01-session-reconcile-on-the-worker-cron.md)\n- [Batched status read for the daemon](decisions/D02-batched-status-read-for-the-daemon.md)\n\n## Phases\n\n| Phase | Name | Issue | Brief | Starts |\n| --- | --- | --- | --- | --- |\n| 1 | Session reconcile on the Worker cron | PROJ-1207 | briefs/01-session-reconcile-on-the-worker-cron.md | now |\n| 2 | Session reads without whole Run trees | PROJ-1210 | briefs/02-session-reads-without-run-trees.md | after PROJ-1206 is merged into `main` |\n| 3 | Batched daemon session polls | PROJ-1208 | briefs/03-batched-daemon-session-polls.md | after PROJ-1206 is merged into `main` |\n| 4 | Agent session polling and API load guide | PROJ-1211 | briefs/04-session-polling-guide.md | after the deploy |\n\nPhases 1 to 3 are built by Claude Duet; Phase 4 by Gemini Neon. Each Duet phase works on `perf/projects-api-load-follow-ups-NN-<slug>` from `perf/projects-api-load-follow-ups` and opens a pull request into it. Before Phases 2 and 3, Duet merges `origin/main` into the integration branch. The orchestrator reviews and merges each phase, opens one pull request into `main`, deploys once and measures.\n\n## Risks\n\n- **Overlap with PROJ-1206.** Phases 2 and 3 start by reading what PROJ-1206 merged and do only what is left; each report lists what was already done.\n- **Reconcile latency.** A one-minute cron is well inside the 10-minute lost threshold.\n- **Presence regressions.** Cancel, quota waiting and terminal detection keep their tests.\n\n## Verification\n\n- Each phase runs the test files its Brief names and the typecheck of the packages it touches.\n- The full typecheck runs once on the integration branch before the pull request into `main`.\n- After the deploy, the orchestrator re-runs the Workers analytics and observability queries for 24 h and writes `reports/deploy-and-measure.md`.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a2a49e9d7976edb7be437a2985e2bc",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2a49f46ac707fba1e4925fa465217",
+      "action": "updated"
+    },
+    "briefs/01-session-reconcile-on-the-worker-cron.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a4a7d509705fb1e2b2c0b1844d67",
+      "action": "created",
+      "base": {
+        "title": "Session reconcile on the Worker cron",
+        "objective": "Take the tenant reconcile off session reads and run it from the Worker cron, so reads stop paying for it.",
+        "body": "## Objective\n\nTake the tenant reconcile off session reads and run it from the Worker cron, so reads stop paying for it.\n\n## Current code\n\n- `apps/api/src/modules/agent-sessions/agent-session.service.ts`: `retrieve()` (about line 1962) and `list()` (about line 2766) call `scheduleReconcile(ownerTenantId)`. `scheduleReconcile()` (about line 2757) runs `void keepAlive(reconcileTenantIfDue(tenantId))`. `reconcileTenantIfDue()` (about line 2721) has a 30 s in-memory throttle (`RECONCILE_INTERVAL_MS`, `lastReconcileAt`), runs `reconcileExpiredDelegateCommands`, then `reconcileSessions` under `pg_try_advisory_xact_lock`, then `checkpointEnded`.\n- `apps/api/src/worker.ts`: `scheduled()` (about line 67) runs `syncAiCatalog(env)` and `closeExpiredHandoffs(env)`, each with `routeThroughHyperdrive(env)` and a dynamic import. The exported default wraps it with Sentry.\n- `apps/api/wrangler.jsonc`: `\"triggers\": { \"crons\": [\"0 * * * *\"] }`.\n- `apps/api/src/modules/code/code.reconcile-schedule.ts` has a different `scheduleReconcile`; leave it alone.\n- Tests: `agent-session.service.test.ts` (about line 1818 onward) covers `reconcileTenantIfDue`.\n\n## Requirements\n\n1. Add `\"* * * * *\"` to the crons. In `scheduled(controller, …)`, branch on `controller.cron`: `\"0 * * * *\"` runs the two hourly jobs as today; `\"* * * * *\"` runs the reconcile job. Each job keeps its own `context.waitUntil` so one failure never stops another.\n2. Add `reconcileOpenTenants()` in the agent-sessions module: one bounded query for the distinct tenant ids that have an execution with no `finishedAt` (read the Prisma schema in `apps/api/prisma/schema/delivery.prisma` for the column names), then `reconcileTenantIfDue(tenantId)` for each, one at a time, each failure logged by name and message and isolated.\n3. Remove `scheduleReconcile()` from `retrieve()` and `list()` and delete the function if nothing else uses it. Keep the throttle and the advisory lock.\n4. Check every other caller of `reconcileTenantIfDue` and keep the ones on writes.\n\n## Behaviour table\n\n| Situation | Before | After |\n| --- | --- | --- |\n| Session read or list | starts a reconcile in `waitUntil` when the isolate's throttle allows | no reconcile |\n| Stale session | ended on a later read-triggered reconcile | ended by the cron within about a minute |\n| Two cron runs overlap | n/a | the advisory lock lets one through |\n| One tenant's reconcile throws | n/a | logged; other tenants still run |\n| Hourly catalog sync and handoff expiry | every hour | every hour, not every minute |\n\n## Tests\n\n- Reads no longer call the reconcile (mock and assert).\n- `scheduled()` with each cron string runs only its jobs.\n- `reconcileOpenTenants()` with three tenants where one throws: the other two run, the error is logged.\n- Existing reconcile tests still pass.\n\n## Scope\n\n`apps/api/src/modules/agent-sessions/**`, `apps/api/src/worker.ts`, `apps/api/wrangler.jsonc` (crons only).\n\n## Constraints\n\n- Do all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.\n- No compatibility path; delete the read-time scheduling outright.\n- No migrations. If the open-tenants query needs an index, say so in the report.\n- Do not touch the single session read's body or the status view: PROJ-1206 changes them.\n\n## Verification\n\nIn `apps/api`: `npx vitest run` on the touched and new test files, then `NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit`. Report each command with its result.\n\n## Deliverables\n\nConventional commits on the phase branch, a pull request into `perf/projects-api-load-follow-ups`, and the report: Summary, Changes, Changed files, Verification table, Deviations, Known limitations, Follow-up actions.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-session-reads-without-run-trees.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a4a7d93373789944139e25e5f3ca",
+      "action": "created",
+      "base": {
+        "title": "Session reads without whole Run trees",
+        "objective": "Make the session list, start, fleet and (if still needed) single reads cost what they return, not the size of the Run.",
+        "body": "## Objective\n\nMake the session list, start, fleet and (if still needed) single reads cost what they return, not the size of the Run.\n\n| Route | Calls/day | CPU-s | ms/call |\n| --- | --- | --- | --- |\n| `GET /delivery/agent-sessions` | 409 | 279 | 683 |\n| `GET /delivery/fleet` | 2,401 | 278 | 116 |\n| `POST /delivery/agent-sessions` (start) | 68 | 49 | 719 |\n| `GET /delivery/agent-sessions/:id` | 28,584 | 4,256 | 149 (before PROJ-1206) |\n\n## First: what PROJ-1206 already did\n\nRead `plans/projects-api-compute/reports/01-session-reads-report.md` and its merged diff (`git log --merges origin/main -- apps/api/src/modules/agent-sessions`). List in your report which of the requirements below it already covers, and do only the rest.\n\n## Current code (before PROJ-1206)\n\n- `mapped()` (`agent-session.service.ts`, about line 442): `repository.listRun()` (`agent-session.repository.ts`, about line 110) loads every execution in the Run; `treeWithReports()` adds reports; `telemetryLostExecutions()` loads runtime bindings; `findSession()` returns one node. `retrieve()` and `start()` (about line 1483) return it.\n- `list()` (about line 2766): `repository.list()` then `repository.withAncestors()` (about line 311).\n- Fleet: `GET /delivery/fleet` in `apps/api/src/modules/delivery/delivery.routes.ts` (about line 129), `machines.fleet`.\n\n## Requirements\n\n1. Query-count and timing tests with a Run of 300 executions over 3 levels, using `apps/api/src/db/query-count.ts`; record before numbers per route.\n2. **Single read** (only if PROJ-1206 left it loading the Run): load the session, its direct children and its ancestor chain, with reports and bindings for those rows only.\n3. **Start:** return the single read instead of the whole tree.\n4. **List:** bound every query, compute counts and rollups in SQL, load reports and bindings only for returned rows.\n5. **Fleet:** remove per-machine and per-session N+1 queries.\n6. Every response keeps its shape and values: an equality test runs old against new on the same fixture before you delete the old path.\n7. Targets: single read at most 6 queries and constant in Run size; list and fleet at most 8 queries.\n\n## Constraints\n\n- Do all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.\n- No compatibility paths; no migrations (report a missing index instead).\n- Do not change the status view, ETag handling or write paths from PROJ-1206 except to reuse them.\n\n## Verification\n\nIn `apps/api`: `npx vitest run` on the agent-session, delivery and new test files, then `NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit`. Report each command with its result.\n\n## Deliverables\n\nConventional commits, a pull request into `perf/projects-api-load-follow-ups`, and the report (Summary, Changes, Changed files, Verification table, Deviations, Known limitations, Follow-up actions) with query counts before and after per route.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-batched-daemon-session-polls.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a4a7dd0276078201a6d4e3e06ad9",
+      "action": "created",
+      "base": {
+        "title": "Batched daemon session polls",
+        "objective": "The daemon reads all the sessions it watches with one request per tick instead of one request per session every 15 s.",
+        "body": "## Objective\n\nThe daemon reads all the sessions it watches with one request per tick instead of one request per session every 15 s.\n\n## First: what PROJ-1206 already did\n\nRead `plans/projects-api-compute/reports/01-session-reads-report.md` and `02-fewer-tool-calls-report.md` and the merged diffs in `cli/src/daemon/` and `apps/api/src/modules/agent-sessions/`. If the daemon already polls through one batched status request at 30 s or slower, write the report saying so, with file and line, and stop.\n\n## Current code (before PROJ-1206)\n\n- `cli/src/daemon/engine.ts`: timing defaults `startupPollMs: 30_000`, `sessionPollMs: 15_000` (about line 188). `watchStartup` (about line 3679) and `watchWorkerSession` (about line 3739) call `this.options.api()?.session(entry.executionId)` per entry from the tick loop (about line 3604). They read `processStatus`, `endedAt`, `state`, `endReason.detail` (`serverCancellationReason`, about line 205), `isRemoteSessionTerminal` (about line 346), `lastActivityAt`, `runtimeSummary.lastActivityAt`, `runtimeSummary.waiting`, `activity.at`.\n- `cli/src/daemon/api.ts`: `session()` and `sessionLookup()` (about line 633).\n\n## Requirements\n\n1. **Server:** if PROJ-1206's status view reads one session per request, add `POST /v1/organizations/:org/delivery/agent-sessions/status` with `{ ids }` (1 to 50 unique ids), returning the same status fields per readable id from one query. Register it before `/:sessionId`. Ids the caller cannot read under the single read's rules are omitted. Add `agentSessions.status(org, ids)` to the SDK.\n2. **Daemon:** `sessionPollMs: 30_000`. Each tick, collect the due entries from `watchStartup` and `watchWorkerSession`, skip entries with local harness activity in the last 30 s, read them in one call (chunks of 50), then run the existing per-entry logic on each result. A failed batch changes no entry and retries next tick. Remove the per-entry reads you replace.\n\n## Behaviour table\n\n| Situation | Before | After |\n| --- | --- | --- |\n| 10 watched sessions, idle | 40 reads a minute | at most 2 requests a minute |\n| Server cancels a session | seen within 15 s or via the command channel | within 30 s or via the command channel |\n| Quota waiting | seen within 15 s | within 30 s |\n| Session ended on server | remembered as an ended dependency | same |\n| Batch request fails | n/a | no change; retried next tick |\n\n## Tests\n\nAPI: validation (0, 51 and duplicate ids), another tenant's id omitted, a worker token limited as the single read limits it, field equality with the single read, at most 3 queries for 50 ids. CLI: one request per tick for N entries, skip on fresh activity, cancel, terminal and quota handling through the batch, a failed batch.\n\n## Scope\n\n`apps/api/src/modules/agent-sessions/**`, `sdk/src/**`, `cli/src/daemon/**`.\n\n## Constraints\n\n- Do all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.\n- No compatibility path; no migrations.\n- Do not change hooks, MCP or the web.\n\n## Verification\n\n`npx vitest run` on the touched test files in `apps/api`, `sdk` and `cli`; `pnpm build` in `sdk`; `npx tsc --noEmit` in all three. Report each command with its result, and a before/after table of requests per minute for one daemon watching 10 sessions, counted in tests.\n\n## Deliverables\n\nConventional commits, a pull request into `perf/projects-api-load-follow-ups`, and the report: Summary, Changes, Changed files, Verification table, Deviations, Known limitations, Follow-up actions.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-session-polling-guide.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a4a7e197711fa3b1e40e22e79c17",
+      "action": "created",
+      "base": {
+        "title": "Agent session polling and API load guide",
+        "objective": "One guide for engineers changing `cli/`, `mcp/` or `apps/api` session code: how agents report and read session state, and what each call costs.",
+        "body": "## Objective\n\nOne guide for engineers changing `cli/`, `mcp/` or `apps/api` session code: how agents report and read session state, and what each call costs.\n\n## Requirements\n\n- Read the merged code of PROJ-1206 and of Phases 1 to 3 here, and their reports, first.\n- Cover: the status view and batched status read; the full read; daemon poll intervals and skip rules; hook coalescing; client caches; liveness writes; the reconcile cron; per-route costs from `reports/deploy-and-measure.md`.\n- Stripe-style page with one table of intervals and caches. Publish with the `docs.write` workflow; no docs files in the repository.\n\n## Verification\n\nEvery interval, route and path in the guide matches `main`.\n\n## Deliverables\n\nThe published page and `plans/projects-api-load-follow-ups/reports/04-session-polling-guide.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-session-reconcile-on-the-worker-cron.md": {
+      "kind": "decision",
+      "id": "impdec_01a2a4a7e5d9705787ddd44825dd1c55",
+      "action": "created",
+      "base": {
+        "title": "Session reconcile on the Worker cron",
+        "body": "# Session reconcile on the Worker cron\n\nEvery session read and list calls `scheduleReconcile()`, which runs `reconcileTenantIfDue()` in `waitUntil`; that CPU is billed to the read, and its 30 s throttle lives in isolate memory, so it runs on many isolates. The reconcile runs from a one-minute Worker cron for each tenant with an open execution, under the existing advisory lock, and reads stop scheduling it, because stale sessions then end within about a minute, well inside the 10-minute lost threshold.\n\n## Alternatives\n\n- Keep it on reads with a KV-backed throttle: still billed to reads, and adds a KV read to each.\n- A Durable Object alarm: new paid infrastructure for a job a cron already does.",
+        "consequences": ""
+      }
+    },
+    "decisions/D02-batched-status-read-for-the-daemon.md": {
+      "kind": "decision",
+      "id": "impdec_01a2a4a7e7227480bda5fe14f1b2610c",
+      "action": "created",
+      "base": {
+        "title": "Batched status read for the daemon",
+        "body": "# Batched status read for the daemon\n\nThe daemon reads each watched session separately every 15 s. It reads all of them with one request per tick, at 30 s, through a batched form of PROJ-1206's status view (`POST /delivery/agent-sessions/status` with up to 50 ids, or the batched form PROJ-1206 provides), skipping sessions with local harness activity in the last 30 s. A cancel that misses the daemon command channel then takes up to 30 s instead of 15 s; no stale or lost threshold changes.",
+        "consequences": ""
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a2a4a7c4af7413a12bdbe566769346",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n| Phase | Status | Worker | Notes |\n| --- | --- | --- | --- |\n| Phase 1 | handed to Duet | Claude Duet | PROJ-1207, starts now |\n| Phase 2 | waits for PROJ-1206 merge | Claude Duet | PROJ-1210 |\n| Phase 3 | waits for PROJ-1206 merge | Claude Duet | PROJ-1208 |\n| Full typecheck | planned | orchestrator | integration branch, once |\n| Deploy | planned | release owner | API once, with PROJ-1206 if both are ready |\n| Measure | planned | orchestrator | 24 h after deploy |\n| Phase 4 | planned | Gemini Neon | PROJ-1211 |\n"
+      }
+    }
+  }
+}
