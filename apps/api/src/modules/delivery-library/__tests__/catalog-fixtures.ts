@@ -162,7 +162,7 @@ export const item = (
   id,
   name: `Item ${id}`,
   unit: null,
-  isActive: true,
+  status: 'active',
   defaultSellingAmount: amount,
   defaultSellingCurrency: amount === null ? null : 'USD',
   ...overrides,

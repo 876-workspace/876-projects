@@ -9,7 +9,8 @@ export type CatalogBillingItem = {
   id: string
   name: string
   unit: string | null
-  isActive: boolean
+  /** Only an active item is offered or sold. */
+  status: 'draft' | 'active' | 'archived'
   /** Minor-unit integer string, or a major-unit decimal such as "12.50". Never stored by the catalog. */
   defaultSellingAmount: string | null
   defaultSellingCurrency: string | null
