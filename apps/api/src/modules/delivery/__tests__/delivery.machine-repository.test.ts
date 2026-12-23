@@ -6,6 +6,7 @@ const { tx, database } = vi.hoisted(() => {
     execution: { findMany: vi.fn(), updateManyAndReturn: vi.fn() },
     executionRuntimeBinding: { findMany: vi.fn(), updateMany: vi.fn() },
     delegationAccessRequest: { updateMany: vi.fn() },
+    workHandoffItem: { updateMany: vi.fn() },
     machine: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     machineEnrollment: { findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     runDispatchItem: { findMany: vi.fn(), updateMany: vi.fn() },

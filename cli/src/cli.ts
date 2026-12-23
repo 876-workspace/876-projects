@@ -519,7 +519,7 @@ async function commandEnsure(
 
 function usage(out: CliOutput): number {
   out.log(
-    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog|executions>'
+    'Usage: eight76 <login|connect|setup|doctor|hook|mcp|daemon|fleet|heavy|claim|wait|children|reparent|cancel|accounts|models|recipe|delegate|handoff|run|usage|resume|restart|t3|guidance|knowledge|software|docs|commits|plans|release|deploy|routing|policy|repos|projects|labels|catalog|executions>'
   )
   out.log('       eight76 connect [--url <origin>] [--device]')
   out.log('       eight76 login --org <id> [--project <key>] [--url <origin>]')
@@ -2957,6 +2957,14 @@ export async function runCli(
   if (group === 'executions') {
     const { commandExecutions } = await import('./executions-command.js')
     return commandExecutions(
+      env,
+      out,
+      [command, ...rest].filter((v): v is string => typeof v === 'string')
+    )
+  }
+  if (group === 'handoff') {
+    const { commandHandoff } = await import('./handoff-command.js')
+    return commandHandoff(
       env,
       out,
       [command, ...rest].filter((v): v is string => typeof v === 'string')

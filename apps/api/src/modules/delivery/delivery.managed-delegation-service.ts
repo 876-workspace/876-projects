@@ -130,7 +130,70 @@ async function resolveTaskIssue(
   return null
 }
 
-async function openOrFindRunForIssue(
+type BriefAttemptPlacement = {
+  /** The Brief moves to the Run of this attempt. */
+  moving: boolean
+  stepId: string | null
+  continuationOfExecutionId: string | null
+  /** The status and issue time an unissued Brief takes with its first attempt. */
+  issuing: { status: string; issuedAt: bigint } | null
+}
+
+/** Checks that a Brief may start an attempt in `run`, and what that changes. */
+export async function prepareBriefAttempt(
+  tenantId: string,
+  brief: NonNullable<Awaited<ReturnType<typeof repository.retrieveBrief>>>,
+  run: RunRow,
+  options: { timestamp: bigint; allowOpenDecisions?: boolean }
+): Promise<ServiceResult<BriefAttemptPlacement>> {
+  const placementError = await validateBriefPlacement(tenantId, brief, run)
+  if (placementError !== null) return { data: null, error: placementError }
+
+  const moving = brief.runId !== run.id
+  const stepId = moving ? null : brief.stepId
+  if (options.allowOpenDecisions !== true) {
+    const blockers = await findOpenDecisionBlockersForBrief(tenantId, {
+      id: brief.id,
+      runId: run.id,
+      phaseId: brief.phaseId ?? null,
+      stepId,
+    })
+    if (blockers.length > 0) {
+      return {
+        data: null,
+        error: getError('projects/brief-blocked-by-decision', {
+          params: {
+            briefKey: brief.key,
+            decisions: formatOpenDecisionBlockerList(blockers),
+          },
+          details: { briefId: brief.id, briefKey: brief.key, blockers },
+        }),
+      }
+    }
+  }
+  const priorAttempts = await repository.listBriefExecutions(tenantId, brief.id)
+  return {
+    data: {
+      moving,
+      stepId,
+      continuationOfExecutionId: resolveLatestBriefAttemptId(priorAttempts),
+      issuing:
+        brief.status === 'draft' || brief.issuedAt === null
+          ? {
+              status: brief.status === 'draft' ? 'ready' : brief.status,
+              issuedAt:
+                brief.issuedAt !== null
+                  ? BigInt(brief.issuedAt)
+                  : options.timestamp,
+            }
+          : null,
+    },
+    error: null,
+  }
+}
+
+/** The Issue's open Run, or a new one; null when the Issue has no project. */
+export async function openOrFindRunForIssue(
   tenantId: string,
   issue: NonNullable<Awaited<ReturnType<typeof resolveIssue>>>,
   title: string,
@@ -457,63 +520,27 @@ export async function createDelegation(
     const immutable = closedDelegationRunError(targetRun, parent.runId)
     if (immutable !== null) return { data: null, error: immutable }
 
-    const placementError = await validateBriefPlacement(
-      tenantId,
-      brief,
-      targetRun
-    )
-    if (placementError !== null) return { data: null, error: placementError }
-
-    const movingBrief = brief.runId !== targetRun.id
-    const targetBriefStepId = movingBrief ? null : brief.stepId
-
-    if (body.allowOpenDecisions !== true) {
-      const blockers = await findOpenDecisionBlockersForBrief(tenantId, {
-        id: brief.id,
-        runId: targetRun.id,
-        phaseId: brief.phaseId ?? null,
-        stepId: targetBriefStepId,
-      })
-      if (blockers.length > 0) {
-        return {
-          data: null,
-          error: getError('projects/brief-blocked-by-decision', {
-            params: {
-              briefKey: brief.key,
-              decisions: formatOpenDecisionBlockerList(blockers),
-            },
-            details: {
-              briefId: brief.id,
-              briefKey: brief.key,
-              blockers,
-            },
-          }),
-        }
-      }
-    }
-
-    const priorAttempts = await repository.listBriefExecutions(
-      tenantId,
-      brief.id
-    )
-    continuationOfExecutionId = resolveLatestBriefAttemptId(priorAttempts)
+    const attempt = await prepareBriefAttempt(tenantId, brief, targetRun, {
+      timestamp,
+      allowOpenDecisions: body.allowOpenDecisions,
+    })
+    if (attempt.error !== null) return attempt
+    continuationOfExecutionId = attempt.data.continuationOfExecutionId
     briefId = brief.id
     briefTitle = brief.title
     briefKey = brief.key
     briefSize = (brief.size as BriefSize | null) ?? null
-    briefStepId = targetBriefStepId
+    briefStepId = attempt.data.stepId
     briefScopePaths = brief.scopePaths
     briefDataLevel = (brief.dataLevel as DataLevel | null) ?? null
     role = body.role ?? roleForBriefKind(brief.kind)
-
-    if (movingBrief) {
+    if (attempt.data.moving) {
       placeBrief = { briefId: brief.id, updatedAt: timestamp }
     }
-    if (brief.status === 'draft' || brief.issuedAt === null) {
+    if (attempt.data.issuing) {
       updateBrief = {
         id: brief.id,
-        status: brief.status === 'draft' ? 'ready' : brief.status,
-        issuedAt: brief.issuedAt !== null ? BigInt(brief.issuedAt) : timestamp,
+        ...attempt.data.issuing,
         updatedAt: timestamp,
       }
     }

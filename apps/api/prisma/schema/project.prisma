@@ -90,6 +90,7 @@ model Project {
   lifecycleStates      LifecycleState[]
   lifecycleTransitions LifecycleTransition[]
   behaviourChanges     BehaviourChange[]
+  workHandoffs         WorkHandoff[]
   glossaryTerms        GlossaryTerm[]
   walkthroughs         Walkthrough[]
 

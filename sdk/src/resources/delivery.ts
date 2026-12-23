@@ -30,6 +30,7 @@ import {
   createFleetResource,
   createMachinesResource,
 } from './machines.js'
+import { createWorkHandoffsResource } from './work-handoffs.js'
 import {
   accountInstanceSchema,
   accountKeepAliveResultSchema,
@@ -2122,6 +2123,7 @@ export function createDeliveryResource(
     },
     fleet: createFleetResource(runtime, base),
     machines: createMachinesResource(runtime, base),
+    workHandoffs: createWorkHandoffsResource(runtime, base),
     daemonCommands: createDaemonCommandsResource(runtime, base),
     aiPlans: createAiPlansResource(runtime, base),
     subscriptions: createAccountSubscriptionsResource(runtime, base),

@@ -1885,12 +1885,16 @@ export async function getBriefContext(
         target.heading,
         ...target.synonyms,
       ])
-      const found = extracted.find((item) => item.text !== null)
-      if (found && found.text !== null && !isEmptyNote(found.text)) {
+      // A report may spread one topic over several of its headings, and one that
+      // says "none" must not hide another that says something.
+      const texts = extracted
+        .map((item) => item.text)
+        .filter((text): text is string => text !== null && !isEmptyNote(text))
+      if (texts.length > 0) {
         dependencyNotes.push({
           briefKey: depBrief.key,
           heading: target.heading,
-          text: found.text.slice(0, 1500),
+          text: texts.join('\n\n').slice(0, 1500),
         })
       }
     }

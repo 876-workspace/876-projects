@@ -393,6 +393,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       importJobId: string
       accessRequestId: string
       delegationTokenId: string
+      handoffId: string
     }
 
     let pub!: ProjectFixture
@@ -1020,6 +1021,30 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       )
       if (mintedForFixture.error) throw new Error(mintedForFixture.error.message)
       const delegationTokenId = mintedForFixture.data.id
+      const handoffId = generateId('workHandoff')
+      await prisma.workHandoff.create({
+        data: {
+          id: handoffId,
+          tenantId: TENANT_ID,
+          projectId,
+          planId,
+          title: `Handoff of ${name}`,
+          harnessKey: 'claude-duet',
+          model: 'example-model',
+          createdAt: now,
+          updatedAt: now,
+          items: {
+            create: {
+              id: generateId('workHandoffItem'),
+              briefId,
+              issueId,
+              position: 1,
+              createdAt: now,
+              updatedAt: now,
+            },
+          },
+        },
+      })
       const accessRequestId = generateId('delegationAccessRequest')
       await prisma.delegationAccessRequest.create({
         data: {
@@ -1110,6 +1135,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         importJobId,
         accessRequestId,
         delegationTokenId,
+        handoffId,
       }
     }
 
@@ -1489,6 +1515,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         ':initiativeId': initiativeId,
         ':sessionId': target.executionId,
         ':requestId': target.accessRequestId,
+        ':handoffId': target.handoffId,
         ':moduleId': target.customModuleId,
         ':recordId': target.customModuleRecordId,
         ':number': '1',
@@ -1599,6 +1626,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             path === '/v1/organizations/:organizationId/review-findings/:id' ||
             path === '/v1/organizations/:organizationId/delivery/agent-sessions/:sessionId' ||
             path === '/v1/organizations/:organizationId/delivery/access-requests/:requestId' ||
+            path === '/v1/organizations/:organizationId/delivery/work-handoffs/:handoffId' ||
             path === '/v1/organizations/:organizationId/automation-rules/:id' ||
             path === '/v1/organizations/:organizationId/custom-modules/:moduleId' ||
             path === '/v1/organizations/:organizationId/custom-modules/:moduleId/records' ||
@@ -1873,6 +1901,15 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         checkLeak: (text, hidden) => {
           expect(text).not.toContain(hidden.id)
           expect(text).not.toContain(hidden.executionId)
+        },
+      },
+      {
+        routeTemplate:
+          '/v1/organizations/:organizationId/delivery/work-handoffs',
+        path: () => `/v1/organizations/${ORG_ID}/delivery/work-handoffs?state=all`,
+        checkLeak: (text, hidden, hiddenName) => {
+          expect(text).not.toContain(hidden.handoffId)
+          expect(text).not.toContain(hiddenName)
         },
       },
       {
