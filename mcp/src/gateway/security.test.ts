@@ -56,7 +56,14 @@ const NEW_PROJECT_RECORD_OPERATIONS = new Set([
   'plan.list',
 ])
 
+/** Doc writes a worker may call since the profiles went; its pages stay drafts. */
+const WORKER_DOC_DRAFT_OPERATIONS = new Set([
+  'docs.annotate_error',
+  'docs.write',
+])
+
 const legacyAllowsWorker = (op: Operation): boolean => {
+  if (WORKER_DOC_DRAFT_OPERATIONS.has(op.id)) return true
   const entry = MCP_TOOL_POLICY[op.registeredName]
   if (!entry) return false
   if (!ROLE_CAPABILITIES.worker.includes(entry.capability)) return false

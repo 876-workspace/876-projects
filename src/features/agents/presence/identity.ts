@@ -34,6 +34,9 @@ const PROVIDER_PATTERNS: readonly [RegExp, string][] = [
 ]
 
 const HARNESS_PATTERNS: readonly [RegExp, string][] = [
+  // Cloud agents come before the products they are named after.
+  [/^claude[-\s]duet$/i, 'claude-duet'],
+  [/^codex[-\s]cloud$/i, 'codex-cloud'],
   [/claude/i, 'claude-code'],
   [/codex/i, 'codex-cli'],
   [/open[-\s]?code/i, 'opencode'],
@@ -169,7 +172,9 @@ export function resolvePresenceIdentity({
     ? firstMatch(HARNESS_PATTERNS, rawHarness)!
     : resolveHarnessKey(rawHarness)
   const harnessIconKey =
-    resolveBrandIcon(`harnesses/${harnessKey}`)?.iconKey ?? null
+    resolveBrandIcon(`harnesses/${harnessKey}`)?.iconKey ??
+    base.harness.iconKey ??
+    null
   const harnessName = !rawHarness
     ? UNKNOWN_HARNESS
     : (harnessLabels[harnessKey] ??

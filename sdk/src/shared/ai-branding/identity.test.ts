@@ -253,3 +253,18 @@ describe('resolveModelLogoKey', () => {
     ).toBeNull()
   })
 })
+
+describe('cloud agents', () => {
+  it.each([
+    ['claude-duet', 'Claude Duet', 'harnesses/claude-code'],
+    ['codex-cloud', 'Codex cloud', 'harnesses/codex-cli'],
+  ])('shows %s with the mark of its parent product', (key, name, iconKey) => {
+    expect(resolveAiIdentity({ harness: key }).harness).toEqual({
+      key,
+      name,
+      iconKey,
+    })
+    // 876 cannot launch it, so nobody can pick it as a harness.
+    expect(AI_HARNESSES.map((entry) => entry.key)).not.toContain(key)
+  })
+})

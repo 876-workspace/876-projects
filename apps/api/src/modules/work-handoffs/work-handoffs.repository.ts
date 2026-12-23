@@ -166,6 +166,8 @@ export function listHandoffs(
   query: {
     state: WorkHandoffStatus | 'all'
     projectId?: string
+    /** Unix seconds: leaves out handoffs that closed before this. */
+    closedAfter?: number
     limit: number
   },
   readableProjectIds?: ReadonlySet<string>
@@ -176,6 +178,14 @@ export function listHandoffs(
       ...(query.state === 'all' ? {} : { status: query.state }),
       AND: [
         query.projectId ? { projectId: query.projectId } : {},
+        query.closedAfter === undefined
+          ? {}
+          : {
+              OR: [
+                { closedAt: null },
+                { closedAt: { gte: BigInt(query.closedAfter) } },
+              ],
+            },
         readableProjectIds
           ? { projectId: { in: [...readableProjectIds] } }
           : {},
@@ -211,6 +221,32 @@ export function updateHandoff(
     data,
     include: handoffInclude,
   })
+}
+
+/**
+ * Locks the sessions of these items: their Runs, then the sessions, in the
+ * order every other writer uses. Always before the items themselves, because a
+ * Run that closes changes its sessions first and their items after.
+ */
+export async function lockSessions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionIds: string[]
+): Promise<void> {
+  if (!executionIds.length) return
+  await tx.$queryRaw(Prisma.sql`
+    SELECT id FROM projects_runs
+    WHERE tenant_id = ${tenantId} AND id IN (
+      SELECT run_id FROM projects_executions
+      WHERE tenant_id = ${tenantId} AND id IN (${Prisma.join(executionIds)})
+    )
+    ORDER BY id FOR UPDATE
+  `)
+  await tx.$queryRaw(Prisma.sql`
+    SELECT id FROM projects_executions
+    WHERE tenant_id = ${tenantId} AND id IN (${Prisma.join(executionIds)})
+    ORDER BY id FOR UPDATE
+  `)
 }
 
 /** Releases the items an agent has not finished and returns their Executions. */

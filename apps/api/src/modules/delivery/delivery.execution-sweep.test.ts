@@ -47,6 +47,7 @@ function tx(
     machine: { findMany: findMachines },
     executionRuntimeBinding: { updateMany: binding, findMany: findBindings },
     delegationAccessRequest: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
+    workHandoffItem: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
   } as unknown as Prisma.TransactionClient
   return { client, findMany, findMachines, update, binding, findBindings }
 }
@@ -163,7 +164,11 @@ describe('execution sweep', () => {
       'foreign',
     ])
     expect(findMachines).toHaveBeenCalledWith({
-      where: { tenantId: 'tenant', lastHeartbeatAt: { gt: 9_100n } },
+      where: {
+        tenantId: 'tenant',
+        retiredAt: null,
+        lastHeartbeatAt: { gt: 9_100n },
+      },
       select: { id: true, observedProcesses: true },
     })
 

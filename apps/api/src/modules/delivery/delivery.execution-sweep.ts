@@ -1,6 +1,7 @@
 import { formatEndReason } from '@876/projects/agent-end-reason'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { TERMINAL_RUN_STATUSES } from './delivery.lifecycle.js'
+import { exceptHandoffSessions } from './handoff-runtime.js'
 
 /** Silence after which an execution nothing owns is ended as lost. */
 export const ORPHAN_SILENCE_SECONDS = 15n * 60n
@@ -130,6 +131,15 @@ async function endAll(
       runtimeUpdatedAt: timestamp,
       terminationReason,
     },
+  })
+  // A cloud agent's item cannot go on without its session: give the Brief back.
+  await tx.workHandoffItem.updateMany({
+    where: {
+      tenantId,
+      executionId: { in: endingIds },
+      status: { in: ['working', 'blocked'] },
+    },
+    data: { status: 'released', updatedAt: timestamp },
   })
   return endingIds
 }
@@ -301,6 +311,7 @@ export async function endOrphanExecutions(
       none: { ...open, run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } } },
     },
     AND: [
+      exceptHandoffSessions,
       { runtimeBinding: { isNot: liveRuntimeBinding(cutoff) } },
       {
         OR: [

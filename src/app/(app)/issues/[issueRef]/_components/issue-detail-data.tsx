@@ -36,6 +36,7 @@ import { getIssueVisibility } from '@/lib/visibility'
 
 import { IssueActivityTimeline } from './issue-activity.js'
 import { IssueFavoriteAction } from '@/features/projects/components/issue-favorites-data'
+import { IssueHandoffData } from './issue-handoff-data.js'
 import { IssueHeader } from './issue-header.js'
 import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { IssueDeliveryProjectionData } from './issue-delivery-projection-data.js'
@@ -606,6 +607,7 @@ function IssueDeliverySections({
         issueRef={issueRef}
         projection={projection}
       >
+        <IssueHandoffData orgId={orgId} issueRef={issueRef} />
         <IssueDeliveryProjectionData
           orgId={orgId}
           issueRef={issueRef}

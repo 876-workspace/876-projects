@@ -6,6 +6,7 @@ import type {
 } from '@876/projects/contracts'
 import { evaluateReport, type ReportFinding } from '@876/projects/guidance'
 import { briefKindSchema, researchSourcesSchema } from '@876/projects/contracts'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
@@ -318,19 +319,39 @@ export async function advanceIssuesForFinalReport(
   })
 }
 
+type WrittenExecutionReport = {
+  result: ServiceResult<ExecutionReport>
+  /** Moves the Brief and the Issues on. Call it once the report is committed. */
+  settle: () => Promise<void>
+}
+
 export async function createExecutionReport(
   organizationId: string,
   executionId: string,
   body: CreateExecutionReportBody
 ): Promise<ServiceResult<ExecutionReport>> {
-  if (body.status === 'final' && body.result == null) {
-    return {
-      data: null,
-      error: getError('projects/execution-report-result-required'),
-    }
-  }
+  const written = await writeExecutionReport(organizationId, executionId, body)
+  await written.settle()
+  return written.result
+}
+
+/** Writes the report alone, inside the caller's transaction when it gives one. */
+export async function writeExecutionReport(
+  organizationId: string,
+  executionId: string,
+  body: CreateExecutionReportBody,
+  transaction?: Prisma.TransactionClient
+): Promise<WrittenExecutionReport> {
+  const refused = (
+    error: NonNullable<ServiceResult<ExecutionReport>['error']>
+  ): WrittenExecutionReport => ({
+    result: { data: null, error },
+    settle: async () => {},
+  })
+  if (body.status === 'final' && body.result == null)
+    return refused(getError('projects/execution-report-result-required'))
   const tenant = await resolveEnabledTenant(organizationId)
-  if (tenant.error !== null) return tenant
+  if (tenant.error !== null) return refused(tenant.error)
   let kind: ExecutionReportKind | undefined
   let createdFinal = false
   let executionBriefId: string | null = null
@@ -504,37 +525,37 @@ export async function createExecutionReport(
         },
         error: null,
       }
-    }
+    },
+    transaction
   )
-  if (result?.data && createdFinal && executionBriefId) {
-    await cascadeExecutionReportFinalSafely(
-      tenant.data.id,
-      executionId,
-      result.data.result
-    )
-  }
-  if (result?.data && result.data.kind === 'recovery') {
-    const { recordRecoveryContinuationNoteSafely } =
-      await import('../plans/index.js')
-    await recordRecoveryContinuationNoteSafely(tenant.data.id, executionId, {
-      summary: result.data.summary,
-      bodyMarkdown: result.data.bodyMarkdown,
-    })
-  }
-  if (result?.data && createdFinal) {
-    await advanceIssuesForFinalReport(
-      tenant.data.id,
-      organizationId,
-      executionId,
-      result.data.result
-    )
-  }
-  return (
-    result ?? {
-      data: null,
-      error: getError('projects/execution-not-found'),
+  const settle = async () => {
+    if (result?.data && createdFinal && executionBriefId) {
+      await cascadeExecutionReportFinalSafely(
+        tenant.data.id,
+        executionId,
+        result.data.result
+      )
     }
-  )
+    if (result?.data && result.data.kind === 'recovery') {
+      const { recordRecoveryContinuationNoteSafely } =
+        await import('../plans/index.js')
+      await recordRecoveryContinuationNoteSafely(tenant.data.id, executionId, {
+        summary: result.data.summary,
+        bodyMarkdown: result.data.bodyMarkdown,
+      })
+    }
+    if (result?.data && createdFinal) {
+      await advanceIssuesForFinalReport(
+        tenant.data.id,
+        organizationId,
+        executionId,
+        result.data.result
+      )
+    }
+  }
+  return result
+    ? { result, settle }
+    : refused(getError('projects/execution-not-found'))
 }
 
 export async function retrieveExecutionReport(

@@ -427,7 +427,8 @@ describe('execution report domain', () => {
     expect(mocks.reports.withReportWrite).toHaveBeenCalledWith(
       'tenant_1',
       'agex_1',
-      expect.any(Function)
+      expect.any(Function),
+      undefined
     )
   })
 

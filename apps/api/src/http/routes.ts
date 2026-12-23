@@ -1,5 +1,8 @@
 import { createAgentSessionRouter } from '../modules/agent-sessions/index.js'
-import { createWorkHandoffsRouter } from '../modules/work-handoffs/index.js'
+import {
+  createHandoffAgentRouter,
+  createWorkHandoffsRouter,
+} from '../modules/work-handoffs/index.js'
 import { createAgentConfigurationRouter } from '../modules/agent-configuration/agent-configuration.routes.js'
 import { Router } from 'express'
 import {
@@ -176,6 +179,8 @@ export function buildRoutes(
   runsRouter.use(createAiCatalogRouter())
   runsRouter.use(createRunTaskRouter())
   router.use('/v1/organizations/:organizationId/runs', runsRouter)
+  // Cloud agents sign in with a handoff key, never with a service token.
+  router.use('/handoff', createHandoffAgentRouter())
   router.use(createLocalAuthRouter())
   router.use(createAuthMethodsRouter())
   router.use(createServiceTokenRouter())

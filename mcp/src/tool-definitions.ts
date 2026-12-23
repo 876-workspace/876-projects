@@ -68,6 +68,16 @@ import {
   handleExecutionCreate,
   handleExecutionRecordExternal,
   executionRecordExternalSchema,
+  handleWorkHandoffCreate,
+  handleWorkHandoffGet,
+  handleWorkHandoffList,
+  handleWorkHandoffUpdate,
+  workHandoffCreateSchema,
+  workHandoffGetSchema,
+  workHandoffListOutputSchema,
+  workHandoffListSchema,
+  workHandoffOutputSchema,
+  workHandoffUpdateSchema,
   handleExecutionReport,
   handleExecutionReportGet,
   handleExecutionReportSubmit,
@@ -1886,6 +1896,58 @@ export function registerProjectTools(
       annotations: { ...CREATE_ANNOTATIONS, idempotentHint: true },
     },
     withToolErrorBoundary((args) => handleExecutionRecordExternal(client, config, args))
+  )
+
+  server.registerTool(
+    'work_handoff.get',
+    {
+      description:
+        'Read one handoff to a cloud agent: the state, last message and pull request of each Brief. The key is never shown again.',
+      inputSchema: workHandoffGetSchema,
+      outputSchema: workHandoffOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleWorkHandoffGet(client, config, args))
+  )
+
+  server.registerTool(
+    'work_handoff.list',
+    {
+      description:
+        'List the work that cloud agents such as Claude Duet or Codex cloud hold, newest first. Open handoffs by default.',
+      inputSchema: workHandoffListSchema,
+      outputSchema: workHandoffListOutputSchema,
+      annotations: READ_ONLY_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) => handleWorkHandoffList(client, config, args))
+  )
+
+  server.registerTool(
+    'work_handoff.create',
+    {
+      description:
+        'Hand Briefs to a cloud agent that cannot run eight76 or this MCP server. Returns the prompt a person pastes into that agent, with a key it reports progress with. The key is shown only this once, so pass the prompt on in full and store it nowhere. This does not start the agent.',
+      inputSchema: workHandoffCreateSchema,
+      outputSchema: workHandoffOutputSchema,
+      annotations: CREATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkHandoffCreate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'work_handoff.update',
+    {
+      description:
+        'Change a handoff to a cloud agent: replace its key and get the prompt again, revoke its key, or close it so that its unfinished Briefs can go to another agent.',
+      inputSchema: workHandoffUpdateSchema,
+      outputSchema: workHandoffOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkHandoffUpdate(client, config, args)
+    )
   )
 
   server.registerTool(

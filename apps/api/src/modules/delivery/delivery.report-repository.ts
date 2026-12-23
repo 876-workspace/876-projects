@@ -45,9 +45,10 @@ export type ReportUpdate = Pick<ExecutionReportRow, 'status' | 'updatedAt'> &
 export async function withReportWrite<T>(
   tenantId: string,
   executionId: string,
-  operation: (store: ReportWriteStore) => Promise<T>
+  operation: (store: ReportWriteStore) => Promise<T>,
+  transaction?: Prisma.TransactionClient
 ): Promise<T | null> {
-  return prisma.$transaction(async (tx) => {
+  const write = async (tx: Prisma.TransactionClient) => {
     const locked = await tx.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT r.id FROM projects_runs r
       JOIN projects_executions e ON e.run_id = r.id
@@ -155,7 +156,8 @@ export async function withReportWrite<T>(
       },
       txClient: tx,
     })
-  })
+  }
+  return transaction ? write(transaction) : prisma.$transaction(write)
 }
 
 export type ReportWriteStore = {
