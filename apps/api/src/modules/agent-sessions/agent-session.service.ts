@@ -23,7 +23,6 @@ import {
   type ProjectsErrorCode,
 } from '../../http/errors.js'
 import { withErrorField, type ServiceResult } from '../../http/result.js'
-import { keepAlive } from '../../http/shared-cache.js'
 import { generateId } from '../../platform/ids.js'
 import { getLogger } from '../../platform/logger.js'
 import {
@@ -1960,15 +1959,11 @@ export async function start(
   })
 }
 export async function retrieve(organizationId: string, id: string) {
-  let ownerTenantId = ''
-  const result = await execute(organizationId, async (tx, tenantId) => {
-    ownerTenantId = tenantId
+  return execute(organizationId, async (tx, tenantId) => {
     const row = await repository.retrieve(tx, tenantId, id)
     if (!row) return fail('agent-sessions/not-found', { param: 'sessionId' })
     return mapped(tx, tenantId, id, row.runId)
   })
-  scheduleReconcile(ownerTenantId)
-  return result
 }
 
 /**
@@ -2712,9 +2707,9 @@ export function resetReconcileThrottle() {
 
 /**
  * Ends orphaned and stale sessions for a tenant, in its own short transaction
- * and never inside a read. Skips when this isolate ran it within the interval
- * or another request holds the tenant's advisory lock. Failures are swallowed:
- * the next read retries.
+ * and never from a read. Skips when this isolate ran it within the interval
+ * or another run holds the tenant's advisory lock. Failures are logged and
+ * swallowed: the next cron run retries.
  */
 const log = getLogger('agent-sessions')
 
@@ -2753,10 +2748,22 @@ export async function reconcileTenantIfDue(tenantId: string) {
   }
 }
 
-/** Starts a due reconcile after a read without delaying its response. */
-function scheduleReconcile(tenantId: string) {
-  if (!tenantId) return
-  void keepAlive(reconcileTenantIfDue(tenantId))
+/** Most tenants one cron run reconciles, so its query stays bounded. */
+const OPEN_TENANT_LIMIT = 500
+
+/**
+ * Reconciles every tenant with an open execution, one at a time (the
+ * one-minute cron). A tenant's failure is logged by reconcileTenantIfDue and
+ * never stops the others; a failure to list the tenants fails the run.
+ */
+export async function reconcileOpenTenants(): Promise<void> {
+  const tenantIds = await repository.listOpenTenantIds(OPEN_TENANT_LIMIT)
+  if (tenantIds.length === OPEN_TENANT_LIMIT)
+    log.warn(
+      { limit: OPEN_TENANT_LIMIT },
+      'agent-session-reconcile-tenant-limit-reached'
+    )
+  for (const tenantId of tenantIds) await reconcileTenantIfDue(tenantId)
 }
 
 /**
@@ -2768,9 +2775,7 @@ export async function list(
   query: ListAgentSessionsQuery = {},
   readableProjectIds?: ReadonlySet<string>
 ) {
-  let ownerTenantId = ''
   const result = await execute(organizationId, async (tx, tenantId) => {
-    ownerTenantId = tenantId
     const isLiveList = query.state !== 'all' && query.state !== 'ended'
     const rows = await repository.withAncestors(
       await repository.list(
@@ -2823,6 +2828,5 @@ export async function list(
     }
   })
   void pruneUsageHistoryIfDue(now())
-  scheduleReconcile(ownerTenantId)
   return result
 }

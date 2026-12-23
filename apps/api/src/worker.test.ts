@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   fetch: vi.fn(async () => new Response('ok')),
   runAiCatalogSync: vi.fn(),
   closeExpiredHandoffs: vi.fn(async () => ({ closed: 0, failed: 0 })),
+  reconcileOpenTenants: vi.fn(async () => undefined),
   initialize: vi.fn(),
   captureMessage: vi.fn(),
 }))
@@ -18,6 +19,9 @@ vi.mock('./modules/ai-catalog/ai-catalog.sync-job.js', () => ({
 }))
 vi.mock('./modules/work-handoffs/work-handoffs.expiry.js', () => ({
   closeExpiredHandoffs: mocks.closeExpiredHandoffs,
+}))
+vi.mock('./modules/agent-sessions/agent-session.service.js', () => ({
+  reconcileOpenTenants: mocks.reconcileOpenTenants,
 }))
 vi.mock('@sentry/cloudflare', () => ({
   withSentry: (options: (env: unknown) => unknown, handler: typeof worker) => ({
@@ -71,10 +75,11 @@ describe('API worker instrumentation', () => {
   })
 
   describe('scheduled work', () => {
-    const controller = {
-      cron: '0 * * * *',
-      scheduledTime: 0,
-    } as unknown as Parameters<typeof worker.scheduled>[0]
+    const controllerFor = (cron: string) =>
+      ({ cron, scheduledTime: 0 }) as unknown as Parameters<
+        typeof worker.scheduled
+      >[0]
+    const controller = controllerFor('0 * * * *')
     const scheduledContext = () => {
       const pending: Promise<unknown>[] = []
       return {
@@ -95,6 +100,40 @@ describe('API worker instrumentation', () => {
       expect(pending).toHaveLength(2)
       expect(mocks.runAiCatalogSync).toHaveBeenCalledOnce()
       expect(mocks.runAiCatalogSync).toHaveBeenCalledWith()
+    })
+
+    it('runs only the catalog sync and the handoff close every hour', async () => {
+      mocks.reconcileOpenTenants.mockClear()
+      mocks.closeExpiredHandoffs.mockClear()
+      mocks.runAiCatalogSync.mockReset()
+      mocks.runAiCatalogSync.mockResolvedValue({ acquired: false })
+      const { pending, context } = scheduledContext()
+      await worker.scheduled(controller, {}, context)
+      await Promise.all(pending)
+      expect(mocks.runAiCatalogSync).toHaveBeenCalledOnce()
+      expect(mocks.closeExpiredHandoffs).toHaveBeenCalledOnce()
+      expect(mocks.reconcileOpenTenants).not.toHaveBeenCalled()
+    })
+
+    it('runs only the agent session reconcile every minute', async () => {
+      mocks.reconcileOpenTenants.mockClear()
+      mocks.closeExpiredHandoffs.mockClear()
+      mocks.runAiCatalogSync.mockReset()
+      const { pending, context } = scheduledContext()
+      await worker.scheduled(controllerFor('* * * * *'), {}, context)
+      await Promise.all(pending)
+      expect(pending).toHaveLength(1)
+      expect(mocks.reconcileOpenTenants).toHaveBeenCalledOnce()
+      expect(mocks.runAiCatalogSync).not.toHaveBeenCalled()
+      expect(mocks.closeExpiredHandoffs).not.toHaveBeenCalled()
+    })
+
+    it('fails on a cron trigger that has no job', async () => {
+      const { pending, context } = scheduledContext()
+      await expect(
+        worker.scheduled(controllerFor('5 * * * *'), {}, context)
+      ).rejects.toThrow('No scheduled job for the cron "5 * * * *"')
+      expect(pending).toEqual([])
     })
 
     it('fails the run when every source failed', async () => {
