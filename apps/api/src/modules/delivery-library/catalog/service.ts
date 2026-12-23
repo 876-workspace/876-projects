@@ -368,7 +368,7 @@ export function createCatalogService(deps: CatalogServiceDeps) {
           itemName: item?.name ?? null,
           unitAmount: item?.defaultSellingAmount ?? null,
           currency: item?.defaultSellingCurrency ?? null,
-          available: Boolean(item?.isActive),
+          available: item?.status === 'active',
         }
       })
     )
@@ -613,7 +613,7 @@ export function createCatalogService(deps: CatalogServiceDeps) {
       if (!item) {
         throw invalid('The Billing item could not be found.', 'billingItemId')
       }
-      if (!item.isActive) throw invalid('The Billing item is inactive.', 'billingItemId')
+      if (item.status !== 'active') throw invalid('The Billing item is inactive.', 'billingItemId')
       const duplicate = await db().capabilityPrice.findFirst({
         where: { tenantId, capabilityId, billingItemId: input.billingItemId },
       })
@@ -811,7 +811,7 @@ export function createCatalogService(deps: CatalogServiceDeps) {
       if (capability.prices.length === 0) unpricedCapabilityIds.push(capability.id)
       for (const price of capability.prices) {
         const item = await resolveItem(price.billingItemId)
-        if (!item || !item.isActive) {
+        if (!item || item.status !== 'active') {
           throw new CatalogError(
             422,
             'projects/delivery-library-billing-item-unavailable',
