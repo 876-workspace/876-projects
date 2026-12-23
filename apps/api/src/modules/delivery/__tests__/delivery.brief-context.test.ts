@@ -794,13 +794,8 @@ describe('brief context builder (05c)', () => {
     expect(data.dependencyNotes).toEqual([
       {
         briefKey: '05b-brief-snapshots',
-        heading: 'Not done',
-        text: 'Context builder consumers remain for 05c.',
-      },
-      {
-        briefKey: '05b-brief-snapshots',
-        heading: 'Notes for the orchestrator',
-        text: 'Use briefSnapshotSchema when reading briefRow.snapshot.',
+        heading: 'Follow-up actions',
+        text: 'Context builder consumers remain for 05c.\n\nUse briefSnapshotSchema when reading briefRow.snapshot.',
       },
     ])
     expect(data.settings).toEqual(childBrief.snapshot.preferences)
@@ -810,7 +805,7 @@ describe('brief context builder (05c)', () => {
       '## Parent Brief\n\n05-briefs-and-context "Brief size, child Briefs, snapshots and the Brief Context Builder". This Brief implements these sections of it:\n\n### B\n\nSection B intro.\n\n### B.1\n\nNested under B.',
       '## Shared rules\n\nUse pnpm only. Never run tsc in root.',
       '## Binding Decisions\n\n- D02 Pin Decision revisions on Briefs (revision 1): Store pinned revisions in snapshot. Superseded by D03; ask the orchestrator before relying on it.',
-      '## From earlier phases\n\n- 05b-brief-snapshots: Not done: Context builder consumers remain for 05c.\n- 05b-brief-snapshots: Notes for the orchestrator: Use briefSnapshotSchema when reading briefRow.snapshot.',
+      '## From earlier phases\n\n- 05b-brief-snapshots: Follow-up actions: Context builder consumers remain for 05c.\n\nUse briefSnapshotSchema when reading briefRow.snapshot.',
       '## Settings for this Brief\n\nProject settings: writing: concise · briefs: exhaustive',
     ].join('\n\n')
 
@@ -896,7 +891,7 @@ describe('brief context builder (05c)', () => {
     expect(result.data?.dependencyNotes).toEqual([
       {
         briefKey: 'dep-brief',
-        heading: 'Notes for the orchestrator',
+        heading: 'Follow-up actions',
         text: 'Keep the migration order.',
       },
     ])
