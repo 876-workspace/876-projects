@@ -326,6 +326,17 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         expect(await ids(`?projectId=${project.id}`)).toEqual([
           elsewhere.handoff.id,
         ])
+        const closedAt = (await get('?state=closed')).body.data.data[0].closedAt
+        expect(await ids(`?state=all&closedAfter=${closedAt}`)).toEqual([
+          elsewhere.handoff.id,
+          open.handoff.id,
+          closed.handoff.id,
+        ])
+        expect(await ids(`?state=all&closedAfter=${closedAt + 1}`)).toEqual([
+          elsewhere.handoff.id,
+          open.handoff.id,
+        ])
+        expect((await get('?closedAfter=yesterday')).status).toBe(400)
         const limited = await get('?state=all&limit=1')
         expect(limited.body.data).toMatchObject({
           object: 'list',

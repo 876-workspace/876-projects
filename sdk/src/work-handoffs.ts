@@ -83,6 +83,8 @@ export const WORK_HANDOFF_LIST_MAX = 100
 export type ListWorkHandoffsQuery = {
   state?: WorkHandoffStatus | 'all'
   projectId?: string
+  /** Unix seconds: leaves out handoffs that closed before this. */
+  closedAfter?: number
   limit?: number
 }
 

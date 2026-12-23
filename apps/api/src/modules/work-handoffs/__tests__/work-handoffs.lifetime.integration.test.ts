@@ -13,6 +13,7 @@ import { disconnectDb, prisma } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
 import { nowUnixSeconds } from '../../../platform/timestamps.js'
 import { reconcile } from '../../agent-sessions/agent-session.repository.js'
+import { countActiveAgentSessions } from '../../agent-sessions/agent-session.service.js'
 import {
   endClosedRunExecutions,
   endOrphanExecutions,
@@ -123,6 +124,43 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     const isOpen = async (id: string) =>
       (await prisma.execution.findUniqueOrThrow({ where: { id } }))
         .finishedAt === null
+
+    it('stays out of the live list and the running count', async () => {
+      const { session } = await started()
+      const row = await prisma.execution.findUniqueOrThrow({
+        where: { id: session.id },
+      })
+      const local = await ordinary(row.runId, {
+        provider: 'local',
+        runtimeStatus: 'running',
+      })
+      const at = now()
+      await prisma.execution.update({
+        where: { id: local },
+        data: { startedAt: at, createdAt: at, lastServerActivityAt: at },
+      })
+      await prisma.executionRuntimeBinding.update({
+        where: { executionId: local },
+        data: { runtimeUpdatedAt: at, heartbeatAt: at },
+      })
+      const list = async (state: string) =>
+        (
+          await request(app)
+            .get(
+              `/v1/organizations/${workspace.organizationId}/delivery/agent-sessions?state=${state}`
+            )
+            .set(SERVICE_HEADERS)
+            .expect(200)
+        ).body.data.sessions.map(({ id }: { id: string }) => id)
+      expect(await list('live')).toEqual([local])
+      expect((await list('all')).sort()).toEqual([local, session.id].sort())
+      expect(
+        await countActiveAgentSessions({
+          tenantId: workspace.tenantId,
+          now: nowUnixSeconds(),
+        })
+      ).toBe(1)
+    })
 
     describe('cleanup jobs', () => {
       it('the orphan sweep skips a quiet cloud session and ends an ordinary one', async () => {

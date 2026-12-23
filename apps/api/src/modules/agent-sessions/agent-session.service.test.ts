@@ -1694,6 +1694,39 @@ Without Projects access, return report for orchestrator to save, then:
     expect(tree.map((session) => session.id)).toEqual(['orchestrator'])
     expect(tree[0]!.children?.map((session) => session.id)).toContain('worker')
   })
+  it('leaves a cloud agent out of the live list and keeps it in all and ended', async () => {
+    const handoff = {
+      provider: 'handoff',
+      authority: 'projects',
+      runtimeStatus: 'running',
+      heartbeatAt: null,
+      runtimeUpdatedAt: timestamp,
+    }
+    rows.push(
+      row('local'),
+      row('cloud', { runtimeBinding: handoff }),
+      row('cloud-child', {
+        parentExecutionId: 'local',
+        delegationDepth: 1,
+        runtimeBinding: handoff,
+      }),
+      row('cloud-ended', {
+        finishedAt: timestamp,
+        sessionOutcome: 'completed',
+        runtimeBinding: handoff,
+      })
+    )
+    const ids = async (state?: 'live' | 'ended' | 'all') =>
+      (await service.list('org', { state })).data!.sessions.map(({ id }) => id)
+    expect(await ids('live')).toEqual(['local'])
+    expect(await ids()).toEqual(['local'])
+    expect(
+      (await service.list('org')).data!.sessions[0]!.children ?? []
+    ).toEqual([])
+    expect((await ids('all')).sort()).toEqual(['cloud', 'cloud-ended', 'local'])
+    expect(await ids('ended')).toEqual(['cloud-ended'])
+    expect((await service.retrieve('org', 'cloud')).data?.id).toBe('cloud')
+  })
   it('lists every live top-level session of one Run even when the oldest one ended (PROJ-261)', async () => {
     rows.push(
       row('dead-oldest', {
