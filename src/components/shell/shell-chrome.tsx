@@ -6,8 +6,11 @@ import type { AppSwitcherApp } from '@/components/ui/components/app-switcher'
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 import type { SidebarUserMenuUser } from '@/components/ui/components/sidebar-user-menu'
 import type { ProjectsUiFeatures } from '@/types/features'
+import type { UsageViewer } from '@/types/usage'
 
 export type ShellChrome = {
+  /** Who is signed in to which organization, for data kept on this device. */
+  viewer?: UsageViewer
   user: SidebarUserMenuUser
   userRole?: string | null
   currentOrg: OrgSwitcherOrg

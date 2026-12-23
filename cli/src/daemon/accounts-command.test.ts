@@ -290,6 +290,78 @@ describe('eight76 accounts CLI commands', () => {
     expect(listText.lines.join('\n')).toContain('env=OPENROUTER_API_KEY t3=t3_or_1')
   })
 
+  it.each([[['a'.repeat(12)]], [[]]])(
+    'refuses --account-ref %j and saves nothing',
+    async (value) => {
+      const out = collector()
+      expect(
+        await commandAccounts(env, out, [
+          'add',
+          'claude4',
+          '--provider',
+          'anthropic',
+          '--account-ref',
+          ...value,
+        ])
+      ).toBe(1)
+      expect(out.lines).toEqual([
+        'accountRef must be the full 64-character reference.',
+      ])
+      expect((await readAccountsConfig(home)).accounts).toEqual({})
+    }
+  )
+
+  it('prints full references in list and detect', async () => {
+    await seedOwnerAccountsFixture(home)
+    const expected = computeAccountRef({
+      salt: 'tenant-salt-fixture',
+      providerKey: 'anthropic',
+      identity: 'synth-claude-1',
+    })
+    const detected = collector()
+    await commandAccounts(env, detected, ['detect', '--apply'], {
+      resolveProjectApi: async () => null,
+    })
+    expect(detected.lines.join('\n')).toContain(`ref=${expected}`)
+    const listed = collector()
+    await commandAccounts(env, listed, ['list'])
+    expect(listed.lines.join('\n')).toContain(`ref=${expected}`)
+  })
+
+  it('sends the detected plan, not a saved label, when an account is disabled', async () => {
+    await seedOwnerAccountsFixture(home)
+    await writeFile(
+      join(home, '.claude', '.claude.json'),
+      JSON.stringify({
+        oauthAccount: {
+          accountUuid: 'synth-claude-1',
+          organizationType: 'claude_pro',
+        },
+      })
+    )
+    await commandAccounts(env, collector(), [
+      'add',
+      'claude',
+      '--provider',
+      'anthropic',
+      '--plan',
+      'Free',
+    ], { resolveProjectApi: async () => null })
+    const upsert = vi.fn(async () => ({ data: {}, error: null }))
+    await commandAccounts(env, collector(), ['disable', 'claude'], {
+      resolveProjectApi: async () =>
+        ({
+          organizationId: 'org_1',
+          projects: { delivery: { accounts: { upsert } } },
+        }) as never,
+    })
+    const [, body] = upsert.mock.calls[0] as unknown as [
+      string,
+      { planLabel: string },
+    ]
+    expect(body.planLabel).toBe('pro')
+  })
+
   it('rejects secret values in add/map/set-window and invalid numeric/state options', async () => {
     const secretAdd = collector()
     expect(

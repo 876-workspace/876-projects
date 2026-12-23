@@ -1,40 +1,46 @@
 'use client'
 
 import { useRef, useState } from 'react'
-import { cn } from '@/lib/utils'
+import type { UsageViewer } from '@/types/usage'
 import { UsageRing } from './usage-ring'
 import { UsageSheet } from './usage-sheet'
 import { useUsageSummary } from './use-usage-summary'
 
 /**
  * The usage control: the ring and the sheet it opens. On phones it sits in
- * the top bar's status slot. Renders nothing until the server has answered,
- * for viewers who may not see the fleet, and when there are no accounts.
- * With accounts but no fresh reading the ring is dashed.
+ * the top bar's status slot. It keeps its place while usage loads and when it
+ * cannot be loaded, and renders nothing only for a viewer who may not see the
+ * fleet or when there are no accounts. Key it on the viewer.
  */
-export function UsageControl({ className }: { className?: string }) {
-  const { summary, now, timeZone, refresh, refreshing } = useUsageSummary()
+export function UsageControl({
+  viewer,
+  className,
+}: {
+  viewer: UsageViewer
+  className?: string
+}) {
+  const usage = useUsageSummary(viewer)
   const [open, setOpen] = useState(false)
   const anchor = useRef<HTMLButtonElement>(null)
-  if (!summary || summary.accounts.length === 0) return null
+  if (usage.phase === 'denied' || usage.summary?.accounts.length === 0)
+    return null
   return (
     <>
       <UsageRing
         ref={anchor}
-        summary={summary}
+        summary={usage.summary}
+        phase={usage.phase}
+        old={usage.old}
+        now={usage.now}
         onOpen={() => setOpen(true)}
         aria-haspopup="dialog"
         aria-expanded={open}
-        className={cn(className)}
+        className={className}
       />
       <UsageSheet
-        summary={summary}
-        now={now}
-        timeZone={timeZone}
+        usage={usage}
         open={open}
         onOpenChange={setOpen}
-        onRefresh={refresh}
-        refreshing={refreshing}
         anchor={anchor}
       />
     </>

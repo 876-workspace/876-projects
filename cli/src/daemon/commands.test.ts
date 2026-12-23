@@ -13,10 +13,14 @@ import {
   commandChildren,
   commandDaemon,
   commandWait,
+  checkInstalledBuild,
+  restartDaemon,
   terminalLine,
+  type RestartDeps,
 } from './commands.js'
 import { runDaemon, type RunningDaemon } from './index.js'
 import { localToolsRefreshFile } from './local-tools-refresh.js'
+import { acquireLock } from './lock.js'
 
 let home: string
 let daemon: RunningDaemon | null
@@ -931,6 +935,94 @@ describe('commandDaemon start ping retry (PROJ-706)', () => {
     expect(clock).toBe(10_000)
     expect(sleeps.length).toBe(40)
     expect(lines).toEqual(['The daemon is not running and could not be started.'])
+  })
+})
+
+describe('restartDaemon', () => {
+  const setup = (overrides: Partial<RestartDeps> = {}) => {
+    const calls: string[] = []
+    const deps: RestartDeps = {
+      checkBuild: async () => null,
+      stop: async () => (calls.push('stop'), 0),
+      start: async () => (calls.push('start'), 0),
+      answers: async () => false,
+      sleep: async (ms) => void calls.push(`sleep ${ms}`),
+      log: vi.fn(),
+      ...overrides,
+    }
+    return { deps, calls }
+  }
+
+  it('stops the daemon, then starts it', async () => {
+    const { deps, calls } = setup()
+    expect(await restartDaemon(out, deps)).toBe(0)
+    expect(calls).toEqual(['stop', 'start'])
+  })
+
+  it('leaves the running daemon alone when the installed build does not run', async () => {
+    const { deps, calls } = setup({ checkBuild: async () => 'SyntaxError' })
+    expect(await restartDaemon(out, deps)).toBe(1)
+    expect(calls).toEqual([])
+    expect(lines.join('\n')).toContain('SyntaxError')
+    expect(deps.log).toHaveBeenCalledWith(
+      expect.stringContaining('SyntaxError')
+    )
+  })
+
+  it('starts nothing when the daemon does not stop', async () => {
+    const { deps, calls } = setup({ stop: async () => 3 })
+    expect(await restartDaemon(out, deps)).toBe(3)
+    expect(calls).toEqual([])
+  })
+
+  it('tries a failed start once more, then logs it and returns its code', async () => {
+    const codes = [1, 0]
+    const recovered = setup({ start: async () => codes.shift()! })
+    expect(await restartDaemon(out, recovered.deps)).toBe(0)
+    expect(recovered.calls).toEqual(['stop', 'sleep 2000'])
+    expect(recovered.deps.log).not.toHaveBeenCalled()
+
+    const start = vi.fn(async () => 1)
+    const failed = setup({ start })
+    expect(await restartDaemon(out, failed.deps)).toBe(1)
+    expect(start).toHaveBeenCalledTimes(2)
+    expect(failed.deps.log).toHaveBeenCalledOnce()
+  })
+
+  it('counts a daemon the service manager started first as restarted', async () => {
+    const { deps, calls } = setup({
+      start: async () => 1,
+      answers: async () => true,
+    })
+    expect(await restartDaemon(out, deps)).toBe(0)
+    expect(calls).toEqual(['stop'])
+  })
+
+  it('cannot leave two daemons: only one start gets the lock', async () => {
+    const lock = join(home, 'restart.lock')
+    const claims = await Promise.all([acquireLock(lock), acquireLock(lock)])
+    expect(claims.filter(Boolean)).toHaveLength(1)
+    expect(await acquireLock(lock)).toBe(false)
+  })
+
+  it('checks the installed build with --version and a time limit', async () => {
+    const run = vi.fn((...args: unknown[]) => {
+      const done = args[3] as (
+        error: Error | null,
+        stdout: string,
+        stderr: string
+      ) => void
+      done(run.mock.calls.length === 1 ? null : new Error('exit 1'), '', '')
+    })
+    const check = () => checkInstalledBuild('/bin/eight76', run as never)
+    expect(await check()).toBeNull()
+    expect(run).toHaveBeenCalledWith(
+      '/bin/eight76',
+      ['--version'],
+      { timeout: 10_000 },
+      expect.any(Function)
+    )
+    expect(await check()).toBe('exit 1')
   })
 })
 

@@ -42,6 +42,8 @@ export type LocalToolsRefreshRecord = {
   catalogSyncedSha: string | null
   /** When the last agent-tools build (manual or scheduled) finished, epoch ms. */
   buildCompletedAt?: number | null
+  /** The installed commit the daemon last tried to restart into; each is tried once. */
+  restartAttemptedSha: string | null
 }
 
 /** The heavy lock was not granted: another build holds the host. */
@@ -60,6 +62,7 @@ export const emptyRefreshRecord = (): LocalToolsRefreshRecord => ({
   failedSha: null,
   knowledgeSyncedSha: null,
   catalogSyncedSha: null,
+  restartAttemptedSha: null,
 })
 
 export const localToolsRefreshFile = (daemonDir: string) =>
@@ -86,6 +89,17 @@ async function writeRefreshRecord(
   await mkdir(dirname(file), { recursive: true, mode: 0o700 })
   await writeFile(`${file}.tmp`, JSON.stringify(record), { mode: 0o600 })
   await rename(`${file}.tmp`, file)
+}
+
+/** Remembers that the daemon is about to restart into `commit`. */
+export async function recordRestartAttempt(
+  daemonDir: string,
+  commit: string
+): Promise<void> {
+  await writeRefreshRecord(daemonDir, {
+    ...(await readRefreshRecord(daemonDir)),
+    restartAttemptedSha: commit,
+  })
 }
 
 export function formatRefreshRecord(record: LocalToolsRefreshRecord): string {
@@ -360,6 +374,7 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
         failedSha: null,
         knowledgeSyncedSha: record.knowledgeSyncedSha,
         catalogSyncedSha: record.catalogSyncedSha,
+        restartAttemptedSha: record.restartAttemptedSha,
       }
       await writeRefreshRecord(deps.daemonDir, next)
       lastNotice.delete('tools')
@@ -419,17 +434,25 @@ export function heavyQueueLock(queue: HeavyQueue) {
   }
 }
 
-/** Starts the periodic check; returns a stop function. */
+/**
+ * Starts the periodic check; returns a stop function. `afterCheck` runs at the
+ * end of every tick, whatever the check returned, so it also sees a build made
+ * by hand. It never runs once the daemon is stopping.
+ */
 export function startLocalToolsRefresh(
   check: () => Promise<RefreshOutcome>,
-  log: (message: string) => void
+  log: (message: string) => void,
+  afterCheck?: () => Promise<unknown>
 ) {
   let running = false
+  let stopped = false
   const tick = () => {
     if (running) return
     running = true
     check()
       .catch((error) => log(`local tools refresh error: ${message(error)}`))
+      .then(() => (stopped ? undefined : afterCheck?.()))
+      .catch((error) => log(`daemon restart error: ${message(error)}`))
       .finally(() => {
         running = false
       })
@@ -439,6 +462,7 @@ export function startLocalToolsRefresh(
   first.unref?.()
   timer.unref?.()
   return () => {
+    stopped = true
     clearTimeout(first)
     clearInterval(timer)
   }

@@ -4,6 +4,7 @@ import { request } from '../request.js'
 import type { RequestOptions } from '../types.js'
 import type { Runtime } from '../runtime.js'
 import {
+  fleetAccountListSchema,
   fleetStatusSchema,
   collectionLeaseSchema,
   machineCommandSchema,
@@ -173,6 +174,25 @@ export function createFleetResource(
           signal: query.signal,
         },
         fleetStatusSchema
+      )
+    },
+    /** The accounts `retrieve` returns, without machines, agents or locks. */
+    accounts(
+      organizationId: string,
+      query: RequestOptions & {
+        /** Also list accounts the owner has disabled. */
+        includeDisabled?: boolean
+      } = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/fleet/accounts`,
+          query: query.includeDisabled ? { includeDisabled: 'true' } : {},
+          signal: query.signal,
+        },
+        fleetAccountListSchema
       )
     },
   }

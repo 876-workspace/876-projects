@@ -815,6 +815,11 @@ export class HeavyQueue {
     }))
   }
 
+  /** Whether a job this queue admitted is running or one waits; jobs it only observes are not its own. */
+  hasActiveJobs(): boolean {
+    return this.jobs.size > 0 || this.waiters.size > 0
+  }
+
   tick(): Promise<void> {
     if (this.stopped) return Promise.resolve()
     if (!this.ticking)

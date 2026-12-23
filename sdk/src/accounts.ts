@@ -44,12 +44,30 @@ export type AccountKeepAliveResult = z.infer<
   typeof accountKeepAliveResultSchema
 >
 
+/** Finds an account by any stored reference, malformed ones included. */
 export const accountRefInputSchema = z
   .string()
   .trim()
   .min(1)
   .max(200)
   .refine((value) => !value.includes('|'), 'accountRef must not contain "|".')
+
+/** Every computed account reference is a SHA-256 digest in lowercase hex. */
+export const ACCOUNT_REF_PATTERN = /^[0-9a-f]{64}$/
+
+export const INVALID_ACCOUNT_REF_MESSAGE =
+  'accountRef must be the full 64-character reference.'
+
+export const isAccountRef = (
+  value: string | null | undefined
+): value is string =>
+  typeof value === 'string' && ACCOUNT_REF_PATTERN.test(value)
+
+/** The reference a write may store; reads and deletes keep the looser schema so a malformed record can still be found. */
+const writtenAccountRefSchema = z
+  .string()
+  .trim()
+  .regex(ACCOUNT_REF_PATTERN, INVALID_ACCOUNT_REF_MESSAGE)
 
 const maskedAccountNameSchema = z
   .string()
@@ -130,7 +148,7 @@ export const accountListSchema = z.object({
 export type AccountList = z.infer<typeof accountListSchema>
 
 export const upsertAccountInputSchema = z.strictObject({
-  accountRef: accountRefInputSchema,
+  accountRef: writtenAccountRefSchema,
   ownerUserId: z.string().trim().min(1).max(200).nullable().optional(),
   visibility: accountVisibilitySchema.optional(),
   providerKey: z.string().trim().min(1).max(100),
@@ -180,7 +198,7 @@ export const listAccountsQuerySchema = z.strictObject({
 export type ListAccountsQuery = z.input<typeof listAccountsQuerySchema>
 
 export const upsertAccountInstanceInputSchema = z.strictObject({
-  accountRef: accountRefInputSchema,
+  accountRef: writtenAccountRefSchema,
   machineId: z.string().trim().min(1).max(200),
   harnessKey: z.string().trim().min(1).max(100),
   configLocation: z.string().trim().min(1).max(500),

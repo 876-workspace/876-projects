@@ -110,6 +110,18 @@ describe('heavy admission decision table', () => {
 })
 
 describe('HeavyQueue', () => {
+  it('has active jobs while one runs or waits, and none once they finish', async () => {
+    const { queue } = setup()
+    expect(queue.hasActiveJobs()).toBe(false)
+    const running = await queue.enqueue(request())
+    const waiting = await queue.enqueue(request({ key: 'other:test' }))
+    expect([running.state, waiting.state]).toEqual(['admitted', 'queued'])
+    await queue.finish(running.id)
+    expect(queue.hasActiveJobs()).toBe(true)
+    await queue.finish(waiting.id)
+    expect(queue.hasActiveJobs()).toBe(false)
+  })
+
   it('admits ordinary work without waiting for an unreachable activity API', async () => {
     const { queue, activity } = setup()
     let release!: () => void

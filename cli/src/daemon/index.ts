@@ -98,9 +98,14 @@ import {
   createLocalToolsRefresher,
   execCommandRunner,
   heavyQueueLock,
+  readRefreshRecord,
+  recordRestartAttempt,
   startLocalToolsRefresh,
 } from './local-tools-refresh.js'
+import { createRestartSpawner, maybeRestart } from './self-restart.js'
+import { readInstalledTools } from './tools-status.js'
 import {
+  eight76Launcher,
   localToolsPin,
   localToolsRepo,
   localToolsSource,
@@ -824,6 +829,16 @@ export async function runDaemon(
         })
     },
   })
+  /** Delegations being prepared, before the engine knows about their launch. */
+  let startingDelegations = 0
+  const beginDelegation: typeof startDelegation = async (context) => {
+    startingDelegations += 1
+    try {
+      return await startDelegation(context)
+    } finally {
+      startingDelegations -= 1
+    }
+  }
   let finish!: () => void
   const commandChannel = startCommandChannel({
     api,
@@ -881,7 +896,7 @@ export async function runDaemon(
           error: 'No Projects credentials.',
         }
       }
-      return startDelegation({
+      return beginDelegation({
         ...delegationContext(resolvedApi),
         executionId: command.payload.executionId,
         cwd: command.payload.cwd,
@@ -1120,7 +1135,7 @@ export async function runDaemon(
       const api = await delegationApi()
       if (!api)
         throw new RequestError('no-credentials', 'No Projects credentials.')
-      return startDelegation({
+      return beginDelegation({
         ...delegationContext(api),
         executionId: params.executionId,
         cwd: params.cwd,
@@ -1266,23 +1281,41 @@ export async function runDaemon(
   tickOffline()
   heavy.start()
   cleanup.start()
+  const toolsRepo = localToolsRepo(options.homeDir, options.env)
+  const launcher = eight76Launcher(options.homeDir, options.env)
   stopLocalTools = startLocalToolsRefresh(
     createLocalToolsRefresher({
-      repo: localToolsRepo(options.homeDir, options.env),
+      repo: toolsRepo,
       source: localToolsSource(options.homeDir, options.env),
       pin: localToolsPin(options.env),
-      launcher: join(
-        (options.env ?? process.env).BIN_DIR?.trim() ||
-          join(options.homeDir, '.local', 'bin'),
-        'eight76'
-      ),
+      launcher,
       projectRef: (options.env ?? process.env).EIGHT76_LOCAL_TOOLS_PROJECT,
       daemonDir: paths.dir,
       run: execCommandRunner,
       withLock: heavyQueueLock(heavy),
       log: (message) => void log(message),
     }),
-    (message) => void log(message)
+    (message) => void log(message),
+    () =>
+      maybeRestart({
+        runningCommit: options.commit ?? 'unknown',
+        installedCommit: async () =>
+          (await readInstalledTools(toolsRepo)).installed?.commit ?? null,
+        isIdle: () =>
+          startingDelegations === 0 &&
+          !running.hasActiveStarts() &&
+          !heavy.hasActiveJobs(),
+        attempted: async () =>
+          (await readRefreshRecord(paths.dir)).restartAttemptedSha,
+        recordAttempt: (commit) => recordRestartAttempt(paths.dir, commit),
+        spawnRestart: createRestartSpawner({
+          launcher,
+          logFile: paths.log,
+          env: options.env ?? process.env,
+          log: (message) => void log(message),
+        }),
+        log: (message) => void log(message),
+      })
   )
   await log(`daemon ${options.version} started, pid ${process.pid}`)
   return { stopped, stop }
