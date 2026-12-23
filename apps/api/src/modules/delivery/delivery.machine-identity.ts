@@ -30,6 +30,17 @@ export function latestTimestamp(
   return a >= b ? a : b
 }
 
+const MACHINE_ONLINE_TTL_SECONDS = 180
+
+/** Whether the machine reported within the last three minutes. */
+export function isMachineOnline(
+  row: Pick<MachineIdentityRow, 'sampledAt' | 'lastHeartbeatAt'>,
+  now: number
+): boolean {
+  const freshAt = latestTimestamp(row.lastHeartbeatAt, row.sampledAt)
+  return freshAt !== null && now - Number(freshAt) <= MACHINE_ONLINE_TTL_SECONDS
+}
+
 /** Extracts live Execution IDs and PIDs from a Machine's `observedProcesses` JSON. */
 export function observedProcessIds(observedProcesses: unknown): {
   executionIds: Set<string>

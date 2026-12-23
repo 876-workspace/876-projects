@@ -835,9 +835,40 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
     await enrollMachine('org_1', makeEnrollment('mach_1', 'box-a'), null)
     const app = createTestApp()
     const hdr = { 'x-876-service-token': 'platform' }
+    const httpRef = 'a'.repeat(64)
+
+    for (const body of [
+      {
+        path: 'accounts',
+        providerKey: 'anthropic',
+        label: 'Short',
+        kind: 'subscription',
+      },
+      {
+        path: 'account-instances',
+        machineId: 'mach_1',
+        harnessKey: 'claude',
+        configLocation: '~/.claude',
+      },
+    ]) {
+      const { path, ...input } = body
+      const refused = await request(app)
+        .post(`${base}/${path}`)
+        .set(hdr)
+        .send({ ...input, accountRef: 'a'.repeat(12) })
+      expect(refused.status).toBeGreaterThanOrEqual(400)
+      expect(JSON.stringify(refused.body)).toContain(
+        'accountRef must be the full 64-character reference.'
+      )
+    }
+    // A malformed stored record can still be looked up.
+    const lookup = await request(app)
+      .get(`${base}/accounts/${'a'.repeat(12)}`)
+      .set(hdr)
+    expect(lookup.status).toBe(404)
 
     const created = await request(app).post(`${base}/accounts`).set(hdr).send({
-      accountRef: 'ref_http_1',
+      accountRef: httpRef,
       providerKey: 'anthropic',
       label: 'Work Claude',
       kind: 'subscription',
@@ -846,7 +877,7 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
     })
     expect(created.status).toBe(200)
     expect(created.body.data).toMatchObject({
-      accountRef: 'ref_http_1',
+      accountRef: httpRef,
       label: 'Work Claude',
       visibility: 'organization',
       status: 'active',
@@ -858,7 +889,7 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
       .post(`${base}/account-instances`)
       .set(hdr)
       .send({
-        accountRef: 'ref_http_1',
+        accountRef: httpRef,
         machineId: 'mach_1',
         harnessKey: 'claude',
         configLocation: '~/.claude',
@@ -866,14 +897,14 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
       })
     expect(inst.status).toBe(200)
     expect(inst.body.data).toMatchObject({
-      accountRef: 'ref_http_1',
+      accountRef: httpRef,
       machineId: 'mach_1',
       t3InstanceId: 't3_1',
     })
     expect(inst.body.data).not.toHaveProperty('tenantId')
 
     const patched = await request(app)
-      .patch(`${base}/accounts/ref_http_1`)
+      .patch(`${base}/accounts/${httpRef}`)
       .set(hdr)
       .send({
         label: 'Work Claude Max',
@@ -888,7 +919,7 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
     })
 
     const retrieved = await request(app)
-      .get(`${base}/accounts/ref_http_1`)
+      .get(`${base}/accounts/${httpRef}`)
       .set(hdr)
     expect(retrieved.status).toBe(200)
     expect(retrieved.body.data.instances).toHaveLength(1)
@@ -902,7 +933,7 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
     expect(missingUpdate.error?.code).toBe('projects/account-not-found')
 
     const missingMachine = await upsertAccountInstance('org_1', {
-      accountRef: 'ref_http_1',
+      accountRef: httpRef,
       machineId: 'mach_missing',
       harnessKey: 'claude',
       configLocation: '~/.claude',
@@ -1069,6 +1100,32 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
       expect(result.data?.planLabel).toBe('pro')
     })
 
+    it('follows a new reported plan, but never over a plan someone chose', async () => {
+      const account = {
+        accountRef: 'ref_upgraded',
+        providerKey: 'anthropic',
+        label: 'claude',
+        kind: 'subscription',
+      } as const
+      const planId = (key: string) =>
+        store.aiPlans.find((plan) => plan.key === key)!.id
+      await upsertAccount('org_1', { ...account, planLabel: 'pro' })
+      const upgraded = await upsertAccount('org_1', {
+        ...account,
+        planLabel: 'max',
+      })
+      expect(upgraded.data?.planId).toBe(planId('claude-max'))
+
+      await updateAccount('org_1', account.accountRef, {
+        planId: planId('claude-pro'),
+      })
+      for (const planLabel of ['max', 'ultra']) {
+        const synced = await upsertAccount('org_1', { ...account, planLabel })
+        expect(synced.data?.planId).toBe(planId('claude-pro'))
+        expect(synced.data?.planLabel).toBe(planLabel)
+      }
+    })
+
     it('keeps planLabel "free" with null planId for google accounts', async () => {
       const result = await upsertAccount('org_1', {
         accountRef: 'ref_google_free',
@@ -1081,6 +1138,13 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
       expect(result.data?.planLabel).toBe('free')
       expect(result.data?.planId).toBeNull()
 
+      await enrollMachine('org_1', makeEnrollment('mach_1', 'box-a'), null)
+      await upsertAccountInstance('org_1', {
+        accountRef: 'ref_google_free',
+        machineId: 'mach_1',
+        harnessKey: 'agy',
+        configLocation: '~/.gemini',
+      })
       const fleet = await fleetStatus('org_1', undefined, 5000)
       const fleetAccount = fleet.data?.accounts.find(
         (account) => account.accountRef === 'ref_google_free'

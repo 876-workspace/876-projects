@@ -71,6 +71,27 @@ export async function fleet(req: Request, res: Response) {
   )
 }
 
+export async function fleetAccounts(req: Request, res: Response) {
+  const { organizationId } = organization.parse(req.params)
+  const { includeDisabled } = z
+    .object({ includeDisabled: z.enum(['true', 'false']).optional() })
+    .parse(req.query)
+  const result = await service.fleetAccounts(
+    organizationId,
+    { userId: getActorUserId(req, res) },
+    { includeDisabled: includeDisabled === 'true' }
+  )
+  return sendProjectsResult(
+    res,
+    result.error
+      ? result
+      : {
+          data: { object: 'fleet_accounts' as const, accounts: result.data },
+          error: null,
+        }
+  )
+}
+
 export async function drain(req: Request, res: Response) {
   const { organizationId, machineId } = machineParams.parse(req.params)
   const { draining } = z

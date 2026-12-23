@@ -5,6 +5,8 @@ import {
   type AccountKind,
   type AccountStatus,
   type AccountVisibility,
+  INVALID_ACCOUNT_REF_MESSAGE,
+  isAccountRef,
 } from '@876/projects/accounts'
 import { LIMIT_STATES, type LimitState } from '@876/projects/usage-ledger'
 import { randomUUID } from 'node:crypto'
@@ -18,6 +20,7 @@ import {
   attachDetectedInstances,
   siblingRootSandbox,
   defaultProviderForHarness,
+  detectAccountPlanLabel,
   detectAccounts,
   mapLocalInstance,
   readAccountsConfig,
@@ -28,6 +31,7 @@ import {
   upsertLocalAccount,
   writeAccountsConfig,
   type LocalAccountEntry,
+  type LocalInstanceEntry,
 } from './accounts.js'
 import {
   commandAccountKeepAlive,
@@ -177,11 +181,20 @@ async function syncToApi(
   })
 }
 
-function upsertServerAccount(
+async function upsertServerAccount(
   api: AccountsApi,
+  homeDir: string,
   accountRef: string,
-  entry: LocalAccountEntry
+  entry: LocalAccountEntry,
+  instance: LocalInstanceEntry | undefined
 ) {
+  const planLabel =
+    (await detectAccountPlanLabel({
+      homeDir,
+      accountRef,
+      accountKey: entry.accountKey,
+      instance,
+    })) ?? entry.planLabel
   return api.projects.delivery.accounts.upsert(api.organizationId, {
     accountRef,
     providerKey: entry.providerKey,
@@ -189,7 +202,8 @@ function upsertServerAccount(
     kind: entry.kind,
     ...(entry.visibility ? { visibility: entry.visibility } : {}),
     ...(entry.status ? { status: entry.status } : {}),
-    ...(entry.planLabel ? { planLabel: entry.planLabel } : {}),
+    ...(entry.planId !== undefined ? { planId: entry.planId } : {}),
+    ...(planLabel ? { planLabel } : {}),
     ...(entry.renew ? { renew: entry.renew } : {}),
     ...(entry.notes ? { notes: entry.notes } : {}),
   } as never)
@@ -251,7 +265,7 @@ export async function commandAccounts(
         }
         for (const account of accounts) {
           out.log(
-            `${account.accountKey}: ${account.label} (${account.providerKey}, ${account.kind}, ${account.status ?? 'active'}, confidence=${account.confidence}${account.accountRef ? `, ref=${account.accountRef.slice(0, 12)}` : ''})`
+            `${account.accountKey}: ${account.label} (${account.providerKey}, ${account.kind}, ${account.status ?? 'active'}, confidence=${account.confidence}${account.accountRef ? `, ref=${account.accountRef}` : ''})`
           )
           for (const instance of account.instances) {
             const loc = instance.configDir
@@ -304,6 +318,10 @@ export async function commandAccounts(
         const providerAccountId =
           flagValue(rest, '--provider-account-id') ?? null
         const explicitRef = flagValue(rest, '--account-ref') ?? null
+        if (rest.includes('--account-ref') && !isAccountRef(explicitRef)) {
+          out.log(INVALID_ACCOUNT_REF_MESSAGE)
+          return 1
+        }
         const planLabel = flagValue(rest, '--plan') ?? null
         const renew = flagValue(rest, '--renew') ?? null
         const notes = flagValue(rest, '--notes') ?? null
@@ -346,9 +364,13 @@ export async function commandAccounts(
         if (resolved.accountRef) {
           const api = await getProjectApi(env.homeDir).catch(() => null)
           if (api) {
-            await upsertServerAccount(api, resolved.accountRef, entry).catch(
-              () => null
-            )
+            await upsertServerAccount(
+              api,
+              env.homeDir,
+              resolved.accountRef,
+              entry,
+              instance
+            ).catch(() => null)
           }
         }
         if (json) {
@@ -698,12 +720,13 @@ export async function commandAccounts(
         const entry = { ...account, status }
         await upsertLocalAccount(env, entry)
         const cred = await readMachineCredential(env.homeDir)
+        const instance = Object.values(config.instances).find(
+          (item) => item.accountKey === accountKey
+        )
         const resolved = await resolveAccountEntryRef({
           homeDir: env.homeDir,
           account: entry,
-          instance: Object.values(config.instances).find(
-            (item) => item.accountKey === accountKey
-          ),
+          instance,
           salt: cred?.accountRefSalt ?? null,
           machineId: cred?.machineId ?? null,
         })
@@ -714,8 +737,10 @@ export async function commandAccounts(
           if (api) {
             const result = await upsertServerAccount(
               api,
+              env.homeDir,
               resolved.accountRef,
-              entry
+              entry,
+              instance
             ).catch((error: unknown) => ({ data: null, error }))
             synced = !result.error
             failure =
@@ -791,7 +816,7 @@ export async function commandAccounts(
         }
         for (const item of proposed) {
           out.log(
-            `${item.id}: harness=${item.harness} provider=${item.providerKey} kind=${item.kind} location=${item.configLocation} confidence=${item.confidence}${item.accountRef ? ` ref=${item.accountRef.slice(0, 12)}` : ''}`
+            `${item.id}: harness=${item.harness} provider=${item.providerKey} kind=${item.kind} location=${item.configLocation} confidence=${item.confidence}${item.accountRef ? ` ref=${item.accountRef}` : ''}`
           )
         }
         if (apply) {

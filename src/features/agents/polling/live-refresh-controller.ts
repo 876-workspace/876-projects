@@ -36,6 +36,8 @@ export class LiveRefreshController<T> {
       fetchSnapshot(args: LiveSnapshotRequest): Promise<LiveSnapshotResult<T>>
       apply(update: LiveRefreshUpdate<T>): void
       intervalMs(): number
+      /** Delays after consecutive failures; the normal interval applies after the last. */
+      retryDelaysMs?: readonly number[]
       visible(): boolean
       online(): boolean
       observe?(event: LiveRefreshEvent): void
@@ -53,6 +55,7 @@ export class LiveRefreshController<T> {
       authRequired: false,
       failure: deps.initialFreshness === 'error' ? 'server' : null,
       status: null,
+      failures: 0,
     }
     if (deps.initialServerNow !== null) this.lastSuccessMs = Date.now()
   }
@@ -147,6 +150,7 @@ export class LiveRefreshController<T> {
             freshness: 'error',
             failure: 'invalid-response',
             status: 304,
+            failures: this.state.failures + 1,
           })
           return
         }
@@ -160,6 +164,7 @@ export class LiveRefreshController<T> {
           authRequired: false,
           failure: null,
           status: result.kind === 'ok' ? 200 : 304,
+          failures: 0,
         })
         if (reason !== 'poll')
           this.deps.observe?.({
@@ -174,6 +179,11 @@ export class LiveRefreshController<T> {
           authRequired: result.kind === 'auth',
           failure: result.kind === 'auth' ? 'auth' : (result.cause ?? 'server'),
           status: result.status ?? null,
+          // A refusal is an answer, so it waits out the normal interval.
+          failures:
+            result.kind === 'auth' && result.status === 403
+              ? 0
+              : this.state.failures + 1,
         })
         this.deps.observe?.({
           event: 'failure',
@@ -189,6 +199,7 @@ export class LiveRefreshController<T> {
         freshness: this.deps.online() ? 'error' : 'offline',
         failure: 'transport',
         status: null,
+        failures: this.state.failures + 1,
       })
       this.deps.observe?.({
         event: 'failure',
@@ -216,6 +227,7 @@ export class LiveRefreshController<T> {
       freshness: this.deps.online() ? 'stale' : 'offline',
       failure: 'timeout',
       status: null,
+      failures: this.state.failures + 1,
     })
     this.deps.observe?.({
       event,
@@ -230,7 +242,9 @@ export class LiveRefreshController<T> {
     clearTimeout(this.poll)
     this.poll = undefined
     if (this.disposed || this.paused || !this.deps.visible()) return
-    const base = this.deps.intervalMs()
+    const base =
+      this.deps.retryDelaysMs?.[this.state.failures - 1] ??
+      this.deps.intervalMs()
     this.poll = setTimeout(
       () => {
         this.poll = undefined
@@ -299,6 +313,7 @@ export class LiveRefreshController<T> {
       inFlightSince: null,
       failure: null,
       status: null,
+      failures: 0,
     })
     this.request('manual')
     return true
