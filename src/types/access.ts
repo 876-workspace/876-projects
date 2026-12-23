@@ -8,6 +8,14 @@ export type ApiContext =
   | { response: Response; orgId?: undefined; userId?: undefined }
   | { response: null; orgId: string; userId: string }
 
+/** `ApiContext` plus whether each reported module is available. */
+export type ApiAccess<Reported extends string = never> =
+  | Extract<ApiContext, { response: Response }>
+  | (Extract<ApiContext, { response: null }> &
+      ([Reported] extends [never]
+        ? unknown
+        : { modules: Record<Reported, boolean> }))
+
 export type CrmAccessViewer = {
   membershipId: string
   userId: string

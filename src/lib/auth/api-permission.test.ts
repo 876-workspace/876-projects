@@ -108,6 +108,31 @@ describe('independent API access planes', () => {
       ).response?.status
     ).toBe(403)
   })
+  it('reports a module that is off without requiring it', async () => {
+    expect(
+      await requireApiAccess({ ...requirement, report: ['usage-dashboards'] })
+    ).toEqual({
+      response: null,
+      orgId: 'org_1',
+      userId: 'usr_1',
+      modules: { 'usage-dashboards': false },
+    })
+    context.modules = ['delivery', 'usage-dashboards']
+    expect(
+      await requireApiAccess({ ...requirement, report: ['usage-dashboards'] })
+    ).toMatchObject({ modules: { 'usage-dashboards': true } })
+  })
+  it('still refuses a requirement that names no permission', async () => {
+    context.modules = ['delivery', 'usage-dashboards']
+    expect(
+      (
+        await requireApiAccess({
+          module: 'usage-dashboards',
+          report: ['usage-dashboards'],
+        })
+      ).response?.status
+    ).toBe(403)
+  })
   it('reports an unavailable access resolver as 503', async () => {
     mocks.resolve.mockResolvedValueOnce({
       status: 'unavailable',
