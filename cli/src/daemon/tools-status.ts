@@ -31,10 +31,14 @@ export type ToolsStatus = {
   lastRefresh: string
   /** True when a failed scheduled refresh is older than the installed build. */
   refreshSuperseded: boolean
+  /** True when the daemon tried to restart into the installed build and still runs the old one. */
+  restartFailed: boolean
   recommendations: string[]
 }
 
-const same = (a: string, b: string) => a.startsWith(b) || b.startsWith(a)
+/** Whether two commits are one, when either may be shortened. */
+export const sameCommit = (a: string, b: string) =>
+  a.startsWith(b) || b.startsWith(a)
 
 export function describeToolsStatus(input: ToolsStatusInput): ToolsStatus {
   const { installed, running, originMain, refresh } = input
@@ -47,22 +51,25 @@ export function describeToolsStatus(input: ToolsStatusInput): ToolsStatus {
   const lastRefresh = superseded
     ? `${formatRefreshRecord(refresh)} (superseded by the build installed later)`
     : formatRefreshRecord(refresh)
-  const recommendations: string[] = []
-  if (installed && originMain && !same(installed.commit, originMain))
-    recommendations.push(`pnpm --dir ${input.repo} agent-tools:build`)
-  else if (
-    installed &&
-    running &&
+  const outdated =
+    installed !== null &&
+    running !== null &&
     running !== 'unknown' &&
-    !same(installed.commit, running)
-  )
-    recommendations.push('eight76 daemon stop && eight76 daemon start')
+    !sameCommit(installed.commit, running)
+  const recommendations: string[] = []
+  if (installed && originMain && !sameCommit(installed.commit, originMain))
+    recommendations.push(`pnpm --dir ${input.repo} agent-tools:build`)
+  else if (outdated) recommendations.push('eight76 daemon restart')
   return {
     installed: installed?.commit ?? null,
     running,
     originMain,
     lastRefresh,
     refreshSuperseded: superseded,
+    restartFailed:
+      outdated &&
+      refresh.restartAttemptedSha !== null &&
+      sameCommit(installed.commit, refresh.restartAttemptedSha),
     recommendations,
   }
 }
@@ -74,6 +81,8 @@ export function formatToolsStatus(status: ToolsStatus): string[] {
     `running daemon build: ${short(status.running)}`,
     `last scheduled refresh: ${status.lastRefresh}`,
   ]
+  if (status.restartFailed)
+    lines.push('automatic restart did not take effect; see daemon.log')
   if (status.recommendations.length > 0) {
     lines.push('Recommended action:')
     lines.push(...status.recommendations)

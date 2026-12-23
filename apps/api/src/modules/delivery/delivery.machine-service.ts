@@ -2,7 +2,6 @@ import { createHash, randomBytes } from 'node:crypto'
 import { uuidv7Hex } from '@876/projects/shared/core/lib/id/index'
 import {
   cleanupReportSchema,
-  fleetAccountReadiness,
   fleetReadyNow,
   machineFactsSchema,
   harnessInstallationSchema,
@@ -15,6 +14,7 @@ import {
   stopCandidateSchema,
   type CleanupReport,
   type EnrollMachine,
+  type FleetAccount,
   type FleetAgent,
   type FleetStatus,
   type Machine,
@@ -41,40 +41,25 @@ import {
   resolveEnabledTenant,
   type ServiceResult,
 } from './delivery.service.js'
-import { loadAccountPlansByIds } from './delivery.account-plan.js'
 import * as accountsRepository from './delivery.accounts-repository.js'
 import * as locksRepository from './delivery.locks-repository.js'
 import { serializeOperationLock } from './delivery.locks-service.js'
 import * as repository from './delivery.machine-repository.js'
 import * as deliveryRepository from './delivery.repository.js'
-import {
-  buildFleetAccounts,
-  toUsageLimitReading,
-} from './delivery.quota-windows.js'
+import { toUsageLimitReading } from './delivery.quota-windows.js'
 import { listRouteHealth } from './delivery.route-health-service.js'
+import { acquireCollectionLeases } from './delivery.usage-history.js'
+import type { FleetViewer } from './delivery.fleet-access.js'
 import {
-  acquireCollectionLeases,
-  readAccountTrends,
-} from './delivery.usage-history.js'
-import {
-  canSee,
-  hiddenAccountRefs,
-  type FleetViewer,
-} from './delivery.fleet-access.js'
+  buildViewAccounts,
+  readFleetAccounts,
+  viewFleet,
+} from './delivery.fleet-accounts.js'
 import {
   canonicalizeMachines,
+  isMachineOnline,
   latestTimestamp,
 } from './delivery.machine-identity.js'
-
-const MACHINE_ONLINE_TTL_SECONDS = 180
-
-export function isMachineOnline(
-  row: Pick<MachineRow, 'sampledAt' | 'lastHeartbeatAt'>,
-  now = nowUnixSeconds()
-): boolean {
-  const freshAt = latestTimestamp(row.lastHeartbeatAt, row.sampledAt)
-  return freshAt !== null && now - Number(freshAt) <= MACHINE_ONLINE_TTL_SECONDS
-}
 
 export function selectMatchingMachines(
   rows: MachineRow[],
@@ -612,28 +597,24 @@ export async function fleetStatus(
       accountsRepository.listAccounts(tenant.data.id),
     ])
   if (routes.error) return routes
-  // Private machines, accounts and their usage never leave the service for other users.
-  const visibleRows = allRows.filter((row) => canSee(viewer, row))
-  const { machines: rows, aliasToCanonical } = canonicalizeMachines(
-    visibleRows,
-    { isOnline: (row) => isMachineOnline(row, now) }
+  const view = viewFleet(
+    {
+      machines: allRows,
+      accounts: allAccounts,
+      limits: allLimits,
+      routes: routes.data,
+    },
+    viewer,
+    now
   )
-  const visibleMachineIds = new Set(visibleRows.map((row) => row.id))
-  const canonicalIdOf = (id: string) => aliasToCanonical.get(id) ?? id
-  const accounts = allAccounts
-    .filter((account) => canSee(viewer, account))
-    .map((account) => ({
-      ...account,
-      instances: account.instances.map((instance) => ({
-        ...instance,
-        machineId: canonicalIdOf(instance.machineId),
-      })),
-    }))
-  const hiddenRefs = hiddenAccountRefs(viewer, allAccounts)
-  const limits =
-    hiddenRefs.size > 0
-      ? allLimits.filter((row) => !hiddenRefs.has(row.accountRef))
-      : allLimits
+  const {
+    machines: rows,
+    visibleMachineIds,
+    canonicalIdOf,
+    accounts,
+    limits,
+    suspendedRoutes,
+  } = view
   const bindings = allBindings
     .filter(
       (binding) =>
@@ -691,44 +672,12 @@ export async function fleetStatus(
       )
     }
   }
-  const suspendedRoutes = routes.data.filter(
-    (route) =>
-      route.status === 'suspended' &&
-      (!route.accountRef ||
-        route.accountRef === '*' ||
-        !hiddenRefs.has(route.accountRef))
-  )
   const clearedWindows = limits
     .filter((row) => row.cleared)
     .map((row) => toUsageLimitReading(row, now))
-  const planIds = accounts
-    .map((account) => account.planId)
-    .filter((id): id is string => Boolean(id))
-  const [trends, plansById] = await Promise.all([
-    readAccountTrends(
-      tenant.data.id,
-      accounts.map((account) => account.accountRef),
-      now
-    ),
-    loadAccountPlansByIds(tenant.data.id, planIds),
-  ])
-  const fleetAccounts = buildFleetAccounts({
-    accounts,
-    snapshots: limits,
-    suspendedRoutes,
-    plansById,
+  const accountViews = await buildViewAccounts(tenant.data.id, view, {
     includeDisabled: options.includeDisabled,
     now,
-  }).map((account) => {
-    const trend = trends.get(account.accountRef)
-    return {
-      ...account,
-      history: trend?.history ?? [],
-      collector: trend?.collector && visibleMachineIds.has(trend.collector.machineId)
-        ? trend.collector
-        : null,
-      readiness: fleetAccountReadiness(account, suspendedRoutes, now),
-    }
   })
   return {
     data: {
@@ -753,14 +702,30 @@ export async function fleetStatus(
       }),
       suspendedRoutes,
       ...(clearedWindows.length ? { clearedWindows } : {}),
-      accounts: fleetAccounts,
+      accounts: accountViews,
       readyNow: fleetReadyNow(
-        { accounts: fleetAccounts, suspendedRoutes },
+        { accounts: accountViews, suspendedRoutes },
         now
       ),
     },
     error: null,
   }
+}
+
+/** The fleet's accounts alone; see `readFleetAccounts`. */
+export async function fleetAccounts(
+  organizationId: string,
+  viewer?: FleetViewer,
+  options: { includeDisabled?: boolean; now?: number } = {}
+): Promise<ServiceResult<FleetAccount[]>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  return readFleetAccounts({
+    organizationId,
+    tenantId: tenant.data.id,
+    viewer,
+    ...options,
+  })
 }
 
 export async function resolveAvailableTargetMachine(

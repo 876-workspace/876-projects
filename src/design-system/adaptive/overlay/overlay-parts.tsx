@@ -25,7 +25,7 @@ export function OverlayCloseButton({
   })
 }
 
-/** The grouped capsule at the right of a sheet's header (refresh, info). */
+/** The grouped capsule at the right of a sheet's or popover's header (refresh, info). */
 export function OverlayHeaderCapsule({
   actions,
 }: {
@@ -47,8 +47,15 @@ export function OverlayHeaderCapsule({
             <button
               type="button"
               aria-label={action.label}
-              onClick={action.onSelect}
-              className="ds-overlay-capsule-button"
+              aria-busy={action.busy || undefined}
+              aria-disabled={action.busy || undefined}
+              aria-expanded={action.pressed}
+              onClick={action.busy ? undefined : action.onSelect}
+              className={cn(
+                'ds-overlay-capsule-button',
+                action.busy &&
+                  '[&_svg]:animate-spin motion-reduce:[&_svg]:animate-none'
+              )}
             >
               {action.icon}
             </button>

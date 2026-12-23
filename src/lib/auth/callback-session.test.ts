@@ -111,8 +111,9 @@ describe('hasEstablishedSession', () => {
 
   it('treats an identity outage as no established session', async () => {
     fetchMock.mockResolvedValueOnce(new Response('down', { status: 503 }))
+    // A cookie of its own: an accepted one is remembered for 30 seconds.
     await expect(
-      hasEstablishedSession(requestWith({ 'host-session': 'sealed' }))
+      hasEstablishedSession(requestWith({ 'host-session': 'outage' }))
     ).resolves.toBe(false)
   })
 })

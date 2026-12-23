@@ -127,6 +127,11 @@ export function createDeliveryRouter(): Router {
     machines.runCleanup
   )
   router.get('/delivery/fleet', machineOperator, machines.fleet)
+  router.get(
+    '/delivery/fleet/accounts',
+    machineOperator,
+    machines.fleetAccounts
+  )
   router.use(createDaemonCommandsRouter())
   router.post('/delivery/accounts', machineOperator, accounts.upsertAccount)
   router.get('/delivery/accounts', machineOperator, accounts.listAccounts)

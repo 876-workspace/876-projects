@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type {
   LiveSnapshotResult,
   LiveRefreshUpdate,
@@ -22,7 +22,7 @@ const success = (
   serverNow,
   etag: '"current"',
 })
-function setup() {
+function setup(options: { retryDelaysMs?: readonly number[] } = {}) {
   const fetchSnapshot = vi
     .fn<
       (request: LiveSnapshotRequest) => Promise<LiveSnapshotResult<string[]>>
@@ -40,6 +40,7 @@ function setup() {
     intervalMs,
     initialFreshness: 'fresh',
     initialServerNow: 1000,
+    ...options,
   })
   return {
     c,
@@ -239,4 +240,106 @@ it('classifies auth/offline failures without replacing data', async () => {
   s.c.request('online')
   await vi.advanceTimersByTimeAsync(75)
   expect(s.state()).toMatchObject({ freshness: 'fresh', authRequired: false })
+})
+
+describe('retry delays', () => {
+  const RETRY = { retryDelaysMs: [2_000, 5_000, 10_000, 20_000] }
+  const MINUTE = 60_000
+
+  /** Seconds between each request and the one before it. */
+  async function gaps(
+    s: ReturnType<typeof setup>,
+    count: number
+  ): Promise<number[]> {
+    const at: number[] = []
+    const answer = s.fetchSnapshot.getMockImplementation()!
+    s.fetchSnapshot.mockImplementation((request) => {
+      at.push(Date.now())
+      return answer(request)
+    })
+    s.intervalMs.mockReturnValue(MINUTE)
+    s.c.request('mount')
+    await vi.advanceTimersByTimeAsync(75 + count * MINUTE + 1_000)
+    s.c.dispose()
+    return at
+      .slice(1, count + 1)
+      .map((time, index) => Math.round((time - at[index]!) / 1000))
+  }
+
+  it('retries a failure after 2, 5, 10 and 20 s, then every minute', async () => {
+    const s = setup(RETRY)
+    s.fetchSnapshot.mockResolvedValue({ kind: 'error', status: 503 })
+    expect(await gaps(s, 6)).toEqual([2, 5, 10, 20, 60, 60])
+  })
+
+  it.each([
+    ['a thrown request', () => Promise.reject(new TypeError('network'))],
+    [
+      'an ended session',
+      () => Promise.resolve({ kind: 'auth' as const, status: 401 }),
+    ],
+    [
+      'an unusable 304',
+      () =>
+        Promise.resolve({
+          kind: 'not-modified' as const,
+          etag: null,
+          serverNow: 1000,
+        }),
+    ],
+  ])('counts %s as a failure', async (_name, answer) => {
+    const s = setup(RETRY)
+    s.fetchSnapshot.mockImplementation(answer)
+    expect(await gaps(s, 2)).toEqual([2, 5])
+  })
+
+  it('counts a timeout as a failure', async () => {
+    const s = setup(RETRY)
+    s.intervalMs.mockReturnValue(MINUTE)
+    s.fetchSnapshot.mockReturnValueOnce(new Promise(() => {}))
+    s.c.request('mount')
+    await vi.advanceTimersByTimeAsync(10_075)
+    expect(s.state().failures).toBe(1)
+    await vi.advanceTimersByTimeAsync(2_001)
+    expect(s.fetchSnapshot).toHaveBeenCalledTimes(2)
+  })
+
+  it('starts over after a success', async () => {
+    const s = setup(RETRY)
+    s.fetchSnapshot
+      .mockResolvedValueOnce({ kind: 'error' })
+      .mockResolvedValueOnce({ kind: 'error' })
+      .mockResolvedValueOnce(success())
+      .mockResolvedValue({ kind: 'error' })
+    s.intervalMs.mockReturnValue(MINUTE)
+    s.c.request('mount')
+    await vi.advanceTimersByTimeAsync(75 + 2_000 + 5_000 + 2)
+    expect(s.state()).toMatchObject({ failures: 0, freshness: 'fresh' })
+    await vi.advanceTimersByTimeAsync(MINUTE + 1)
+    expect(s.state().failures).toBe(1)
+    await vi.advanceTimersByTimeAsync(2_001)
+    expect(s.state().failures).toBe(2)
+  })
+
+  it('starts over when the page brings newer data', async () => {
+    const s = setup(RETRY)
+    s.fetchSnapshot.mockResolvedValueOnce({ kind: 'error' })
+    s.c.request('mount')
+    await vi.advanceTimersByTimeAsync(75)
+    expect(s.state().failures).toBe(1)
+    s.c.adoptSeed(2000)
+    expect(s.state().failures).toBe(0)
+  })
+
+  it('waits the normal interval after a refusal', async () => {
+    const s = setup(RETRY)
+    s.fetchSnapshot.mockResolvedValue({ kind: 'auth', status: 403 })
+    expect(await gaps(s, 2)).toEqual([60, 60])
+  })
+
+  it('keeps the normal interval without the option', async () => {
+    const s = setup()
+    s.fetchSnapshot.mockResolvedValue({ kind: 'error' })
+    expect(await gaps(s, 2)).toEqual([60, 60])
+  })
 })

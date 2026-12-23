@@ -53,6 +53,14 @@ it.each([
   expect(out.lines.join('\n')).not.toContain('eight76 agent')
 })
 
+it('prints its version without a daemon, credentials or network', async () => {
+  const out = collector()
+  expect(await runCli(['--version'], await emptyEnv(), out)).toBe(0)
+  expect(out.lines).toEqual([
+    expect.stringMatching(/^@876\/agent-runtime@\S+ \(commit \S+\)$/),
+  ])
+})
+
 describe('eight76 mcp', () => {
   it('previews forced rewrites without changing JSON or TOML registrations', async () => {
     const env = await emptyEnv()

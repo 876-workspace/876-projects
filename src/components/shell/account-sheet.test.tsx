@@ -141,7 +141,8 @@ describe('AccountSheet', () => {
     ).toHaveAttribute('href', '/workspaces/new')
   })
 
-  it('signs out via POST /api/auth/logout', async () => {
+  it('signs out via POST /api/auth/logout and forgets stored usage', async () => {
+    localStorage.setItem('876:usage-summary:org_1:usr_1', '{}')
     const actor = await openSheet()
     await actor.click(screen.getByRole('button', { name: 'Sign out' }))
 
@@ -149,6 +150,9 @@ describe('AccountSheet', () => {
       expect(mocks.request).toHaveBeenCalledWith('/api/auth/logout', {
         method: 'POST',
       })
+    )
+    await waitFor(() =>
+      expect(localStorage.getItem('876:usage-summary:org_1:usr_1')).toBeNull()
     )
   })
 })

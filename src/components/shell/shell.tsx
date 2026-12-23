@@ -126,9 +126,13 @@ export async function Shell({
       : []),
   ]
 
+  const viewer = { orgId, userId }
+  const viewerKey = JSON.stringify([orgId, userId])
+
   return (
     <ShellChromeProvider
       value={{
+        viewer,
         user,
         userRole,
         currentOrg,
@@ -204,13 +208,14 @@ export async function Shell({
                             <div className="ds-float-strip-inner">
                               {showUsageRing ? (
                                 <RegularOnly>
-                                  <UsageControl />
+                                  <UsageControl
+                                    key={viewerKey}
+                                    viewer={viewer}
+                                  />
                                 </RegularOnly>
                               ) : null}
                               {canTrackTime ? (
-                                <GlobalTimer
-                                  key={JSON.stringify([orgId, userId])}
-                                />
+                                <GlobalTimer key={viewerKey} />
                               ) : null}
                             </div>
                           </div>
@@ -227,7 +232,7 @@ export async function Shell({
                           status={
                             showUsageRing ? (
                               <CompactOnly>
-                                <UsageControl />
+                                <UsageControl key={viewerKey} viewer={viewer} />
                               </CompactOnly>
                             ) : null
                           }
