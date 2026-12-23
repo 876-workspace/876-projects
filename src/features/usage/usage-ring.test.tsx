@@ -18,7 +18,7 @@ it('colours the ring by how close the limit is', () => {
   const { container, rerender } = render(
     <UsageRing summary={USAGE_FIXTURES.allFresh} />
   )
-  expect(container.querySelector('[data-tone="neutral"]')).not.toBeNull()
+  expect(container.querySelector('[data-tone="info"]')).not.toBeNull()
   rerender(<UsageRing summary={USAGE_FIXTURES.codexRunningOut} />)
   expect(container.querySelector('[data-tone="negative"]')).not.toBeNull()
 })
@@ -71,4 +71,16 @@ it('does not repeat the age of an older reading', () => {
       name: 'Usage: Claude limit 85% used, read 1 hour ago',
     })
   ).toBeTruthy()
+})
+
+it.each([7, 85, 100])('writes %i in full', (percent) => {
+  render(
+    <UsageRing
+      summary={{
+        ...USAGE_FIXTURES.claudeOnTrack,
+        ring: { ...USAGE_FIXTURES.claudeOnTrack.ring, percent },
+      }}
+    />
+  )
+  expect(screen.getByRole('button').textContent).toBe(String(percent))
 })

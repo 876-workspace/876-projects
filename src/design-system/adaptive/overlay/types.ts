@@ -12,12 +12,16 @@ export type OverlayPresentation =
 
 export type OverlaySize = 'sm' | 'md' | 'lg'
 
-/** A button in the grouped capsule at the top right of a sheet's header. */
+/** A button in the grouped capsule at the top right of a sheet's or popover's header. */
 export type OverlayHeaderAction = {
   id: string
   label: string
   icon: ActionIcon
   onSelect: () => void
+  /** Spins the icon and ignores presses while the action runs. */
+  busy?: boolean
+  /** For an action that shows or hides something: whether it is shown. */
+  pressed?: boolean
 }
 
 /**
@@ -48,9 +52,12 @@ export interface OverlayProps {
   anchor?: React.RefObject<HTMLElement | null>
   /** Sheet heights as fractions of the viewport; [0.5, 1] for inspectors, [1] for pickers. */
   detents?: readonly number[]
-  /** Grouped capsule at the top right of a sheet (refresh, info). */
+  /**
+   * Grouped capsule at the top right of a sheet or a picker's popover
+   * (refresh, info). The popover then keeps its header while the body scrolls.
+   */
   headerActions?: readonly OverlayHeaderAction[]
-  /** Dialog width. */
+  /** Dialog width; `md` also widens a picker's popover. */
   size?: OverlaySize
   /** Main button; see `OverlaySubmit`. */
   submit?: OverlaySubmit

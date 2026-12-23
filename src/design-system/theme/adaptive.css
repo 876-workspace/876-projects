@@ -146,7 +146,8 @@ html[data-perf='lite'] {
   }
   .ds-overlay-close:hover,
   .ds-overlay-capsule-button:hover,
-  .ds-overlay-capsule-button:active {
+  .ds-overlay-capsule-button:active,
+  .ds-overlay-capsule-button[aria-expanded='true'] {
     background: var(--console-hover);
   }
   .ds-overlay-close:focus-visible,
@@ -390,6 +391,30 @@ html[data-perf='lite'] {
     gap: 8px;
     overflow-y: auto;
     padding: 12px;
+  }
+  .ds-overlay-popover[data-size='md'] {
+    width: var(--console-overlay-popover-width-md);
+  }
+  /* A popover with actions keeps its header; only the body scrolls. */
+  .ds-overlay-popover[data-actions] {
+    max-height: min(
+      var(--available-height),
+      var(--console-overlay-popover-max-h)
+    );
+    overflow: hidden;
+  }
+  .ds-overlay-popover[data-actions] > .ds-overlay-body {
+    margin: 0 -12px -12px;
+    padding: 0 12px 12px;
+    overflow-y: auto;
+  }
+  .ds-overlay-popover-header {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-inline-start: 4px;
   }
   .ds-overlay-popover-title {
     padding-inline: 4px;

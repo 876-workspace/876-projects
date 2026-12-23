@@ -70,11 +70,8 @@ export type FleetUsageSummary = {
     old: boolean
   }
   headline: string
-  providers: {
-    providerKey: string
-    worstPercent: number | null
-    tone: UsageTone
-  }[]
+  /** Accounts with a fresh reading, of those that could have one: tools without limits and paused accounts are left out. */
+  counts: { read: number; total: number }
   /** Readable accounts by worst limit, then unavailable accounts, then tools without limits. */
   accounts: FleetUsageAccount[]
   newestReadingAt: number | null
@@ -181,9 +178,10 @@ function summarizeLimit(
 }
 
 const NOT_READ_LATELY = 'Not read lately'
+const PAUSED = 'Paused'
 
 const UNAVAILABLE_REASON: Record<string, string> = {
-  paused: 'Paused',
+  paused: PAUSED,
   'signed-out': 'Signed out',
   'not-read': NOT_READ_LATELY,
   'no-reading': 'No reading yet',
@@ -243,7 +241,7 @@ function mostUsed(candidates: readonly Candidate[]): Candidate | null {
   )
 }
 
-/** What the accounts' limits add up to: their order, provider totals and the ring. */
+/** What the accounts' limits add up to: their order, how many were read and the ring. */
 function totalsOf(accounts: readonly FleetUsageAccount[], now: number) {
   const byName = (a: FleetUsageAccount, b: FleetUsageAccount) =>
     a.name.localeCompare(b.name)
@@ -262,16 +260,14 @@ function totalsOf(accounts: readonly FleetUsageAccount[], now: number) {
     ...accounts.filter((entry) => entry.unlimited).sort(byName),
   ]
 
-  const providers = [...new Set(readable.map((entry) => entry.providerKey))]
-    .map((providerKey) => {
-      const percents = readable
-        .filter((entry) => entry.providerKey === providerKey)
-        .map((entry) => entry.worstPercent)
-        .filter((value): value is number => value !== null)
-      const worstPercent = percents.length > 0 ? Math.max(...percents) : null
-      return { providerKey, worstPercent, tone: usedTone(worstPercent) }
-    })
-    .sort((a, b) => (b.worstPercent ?? -1) - (a.worstPercent ?? -1))
+  const counted = limited.filter(
+    (entry) => entry.unavailable?.reason !== PAUSED
+  )
+  const read = counted.filter(
+    (entry) =>
+      entry.unavailable === null &&
+      entry.limits.some((limit) => limit.status === 'fresh')
+  )
 
   const fresh: Candidate[] = readable.flatMap((account) =>
     freshLimits(account).map((limit) => ({ account, limit }))
@@ -285,7 +281,7 @@ function totalsOf(accounts: readonly FleetUsageAccount[], now: number) {
     )
   return {
     accounts: ordered,
-    providers,
+    counts: { read: read.length, total: counted.length },
     /** Every limit the headline may speak of. */
     fresh,
     worst,
@@ -359,11 +355,11 @@ export function settleUsageSummary(
       worstPercent: worstFreshPercent({ ...account, limits }),
     }
   })
-  const { accounts, providers, ring, worst } = totalsOf(settled, now)
+  const { accounts, counts, ring, worst } = totalsOf(settled, now)
   return {
     ...summary,
     accounts,
-    providers,
+    counts,
     ring,
     headline: !changed
       ? summary.headline
@@ -480,8 +476,8 @@ function lowerFirst(text: string): string {
 
 /**
  * One compact summary of every fleet account's limits: the ring (the single
- * most-used account-wide limit, from an older reading when none is fresh), a one-sentence headline, provider
- * totals and each account with its limits.
+ * most-used account-wide limit, from an older reading when none is fresh), a one-sentence headline, how many
+ * accounts were read and each account with its limits.
  */
 export function summarizeUsage(
   accounts: readonly FleetAccount[],
@@ -492,7 +488,7 @@ export function summarizeUsage(
     .filter((account) => !isUnlimitedTool(account))
     .map((account) => summarizeAccount(account, now))
   const exhausted = new Set(built.flatMap((entry) => [...entry.exhausted]))
-  const { ring, providers, fresh, worst, ...totals } = totalsOf(
+  const { ring, counts, fresh, worst, ...totals } = totalsOf(
     [
       ...built.map((entry) => entry.summary),
       ...summarizeUnlimitedTools(accounts),
@@ -504,7 +500,7 @@ export function summarizeUsage(
     .map((row) => row.observedAt)
   const summary = {
     ring,
-    providers,
+    counts,
     accounts: totals.accounts,
     newestReadingAt: readings.length > 0 ? Math.max(...readings) : null,
   }

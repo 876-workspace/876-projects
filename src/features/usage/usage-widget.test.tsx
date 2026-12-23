@@ -18,6 +18,8 @@ it('draws the usage sheet content inline without a ring', () => {
     'Codex runs out'
   )
   expect(screen.queryByTestId('usage-ring')).toBeNull()
+  expect(screen.queryByText('Usage')).toBeNull()
+  expect(screen.getByText('Most used')).toBeTruthy()
 })
 
 it.each([
@@ -33,4 +35,11 @@ it('says when no accounts are connected', () => {
   mocks.hook.mockReturnValue(usageState({ summary: USAGE_FIXTURES.empty }))
   render(<UsageWidget title="AI usage" size="standard" />)
   expect(screen.getByText('No AI accounts connected.')).toBeTruthy()
+})
+
+it('drops the most-used label at compact size', () => {
+  mocks.hook.mockReturnValue(usageState({ summary: USAGE_FIXTURES.fleet }))
+  render(<UsageWidget title="AI usage" size="compact" />)
+  expect(screen.queryByText('Most used')).toBeNull()
+  expect(screen.getByTestId('usage-sheet-account')).toBeTruthy()
 })
