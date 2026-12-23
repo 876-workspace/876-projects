@@ -7,7 +7,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { USAGE_FIXTURES, USAGE_NOW } from './usage-fixtures'
+import { USAGE_FIXTURES, USAGE_NOW, usageState } from './usage-fixtures'
 import { UsageSheetBody } from './usage-sheet-body'
 
 afterEach(cleanup)
@@ -90,19 +90,46 @@ it('drops the full usage link while usage dashboards are off', () => {
   expect(screen.queryByRole('link', { name: 'All usage' })).toBeNull()
 })
 
-it('opens the popover from the ring on desktop', async () => {
+it('says when the latest request failed', () => {
+  body({ refreshFailed: true })
+  expect(screen.getByText('Read 2 min ago · Could not refresh')).toBeTruthy()
+})
+
+async function sheet(overrides: Parameters<typeof usageState>[0]) {
   const { UsageSheet } = await import('./usage-sheet')
   const anchor = { current: document.createElement('button') }
   document.body.append(anchor.current)
   render(
     <UsageSheet
-      summary={USAGE_FIXTURES.allFresh}
-      now={USAGE_NOW}
-      timeZone="UTC"
+      usage={usageState(overrides)}
       open
       onOpenChange={() => {}}
       anchor={anchor}
     />
   )
+}
+
+it('opens the popover from the ring on desktop', async () => {
+  await sheet({ summary: USAGE_FIXTURES.allFresh })
   expect(await screen.findByTestId('usage-sheet-body')).toBeTruthy()
+})
+
+it('shows placeholders while the first summary loads', async () => {
+  await sheet({ phase: 'loading' })
+  expect(await screen.findByTestId('usage-sheet-loading')).toBeTruthy()
+})
+
+it('offers a retry when usage could not be loaded', async () => {
+  const refresh = vi.fn()
+  await sheet({ phase: 'failed', refresh })
+  expect(await screen.findByText('Usage could not be loaded.')).toBeTruthy()
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+  expect(refresh).toHaveBeenCalledOnce()
+})
+
+it('says that usage waits for the connection', async () => {
+  await sheet({ phase: 'failed', offline: true })
+  expect(
+    await screen.findByText('You are offline. Usage loads when you reconnect.')
+  ).toBeTruthy()
 })

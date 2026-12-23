@@ -5,7 +5,6 @@ import Link from 'next/link'
 import {
   formatAgo,
   formatWhen,
-  type FleetUsageSummary,
   type FleetUsageAccount,
   type FleetUsageLimit,
 } from '@876/projects/contracts'
@@ -13,6 +12,7 @@ import { AiBrandIcon, HarnessMark } from '@/ai/branding/react/ai-brand-icon'
 import { providerIdentity } from '@/features/fleet/fleet-view-model'
 import { InfoIcon, RefreshCw } from '@/components/ui/icons'
 import { cn } from '@/lib/utils'
+import type { UsageSummaryResponse } from '@/types/usage'
 import { GatewayUsageCard } from './gateway-usage-card'
 import { UsageRingGraphic } from './usage-ring'
 import { UsedMeter } from './used-meter'
@@ -160,15 +160,17 @@ export function UsageSheetBody({
   timeZone,
   onRefresh,
   refreshing = false,
+  refreshFailed = false,
   showHeader = true,
   inset = false,
 }: {
-  /** `allUsage` is false when the usage dashboards module is off. */
-  summary: FleetUsageSummary & { allUsage?: boolean }
+  summary: UsageSummaryResponse
   now: number
   timeZone?: string
   onRefresh?: () => void
   refreshing?: boolean
+  /** The latest request failed, so the summary is an earlier one. */
+  refreshFailed?: boolean
   showHeader?: boolean
   /** Leave room at the start of the header for the phone sheet's close button. */
   inset?: boolean
@@ -302,6 +304,7 @@ export function UsageSheetBody({
           {summary.newestReadingAt !== null
             ? `Read ${formatAgo(summary.newestReadingAt, now)}`
             : 'No readings yet'}
+          {refreshFailed ? ' · Could not refresh' : null}
         </span>
         {summary.allUsage === false ? null : (
           <Link href="/fleet/usage" className="text-fg hover:underline">

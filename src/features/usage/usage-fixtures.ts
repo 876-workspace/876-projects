@@ -4,6 +4,7 @@ import {
   type FleetUsageAccount,
   type FleetUsageLimit,
 } from '@876/projects/contracts'
+import type { UsageSummaryState } from '@/types/usage'
 
 /** Thursday 2026-12-10 15:00 UTC. */
 export const USAGE_NOW = Date.UTC(2026, 11, 10, 15, 0, 0) / 1000
@@ -21,6 +22,7 @@ export function usageLimit(
     tone: usedTone(usedPercent),
     resetsAt: USAGE_NOW + 3 * 3600,
     runsOutAt: null,
+    readAt: USAGE_NOW - 120,
     status: 'fresh',
     ...overrides,
   }
@@ -67,6 +69,8 @@ function summaryOf(
         percent === null
           ? 'Usage: no recent readings'
           : `Usage: ${worst?.productName} limit ${percent}% used`,
+      readAt: percent === null ? null : USAGE_NOW - 120,
+      old: false,
     },
     headline: 'On track. All accounts should reach their resets.',
     providers: providerKeys.map((providerKey) => {
@@ -80,6 +84,26 @@ function summaryOf(
     }),
     accounts,
     newestReadingAt: USAGE_NOW - 120,
+    ...overrides,
+  }
+}
+
+/** What `useUsageSummary` returns; a summary makes it ready unless told otherwise. */
+export function usageState(
+  overrides: Partial<UsageSummaryState> = {}
+): UsageSummaryState {
+  const summary = overrides.summary ?? null
+  return {
+    summary,
+    phase: summary ? 'ready' : 'loading',
+    old: false,
+    refreshFailed: false,
+    receivedAt: summary ? USAGE_NOW : null,
+    offline: false,
+    refreshing: false,
+    refresh: () => {},
+    now: USAGE_NOW,
+    timeZone: 'UTC',
     ...overrides,
   }
 }
@@ -141,6 +165,8 @@ export const USAGE_FIXTURES = {
       providerKey: null,
       accountRef: null,
       label: 'Usage: no recent readings',
+      readAt: null,
+      old: false,
     },
     headline: 'No AI accounts connected.',
     newestReadingAt: null,

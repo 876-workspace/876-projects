@@ -1,33 +1,27 @@
 'use client'
 
 import type { RefObject } from 'react'
-import type { FleetUsageSummary } from '@876/projects/contracts'
 import { useIsCompact } from '@/design-system/adaptive/environment/use-size-class'
 import { Overlay } from '@/design-system/adaptive/overlay/overlay'
+import type { UsageSummaryState } from '@/types/usage'
 import { UsageSheetBody } from './usage-sheet-body'
+import { UsageSheetStatus } from './usage-sheet-status'
 
 /**
  * The usage sheet the ring opens (Console D04): a picker, so a bottom sheet
  * on phones, at 62% height and draggable to full, and a popover anchored to
- * the ring on wider screens. Both render `UsageSheetBody`.
+ * the ring on wider screens. Both render `UsageSheetBody`, or why there is no
+ * usage to show.
  */
 export function UsageSheet({
-  summary,
-  now,
-  timeZone,
+  usage,
   open,
   onOpenChange,
-  onRefresh,
-  refreshing,
   anchor,
 }: {
-  summary: FleetUsageSummary
-  now: number
-  timeZone?: string
+  usage: UsageSummaryState
   open: boolean
   onOpenChange: (open: boolean) => void
-  onRefresh?: () => void
-  refreshing?: boolean
   /** The ring the popover grows out of. */
   anchor: RefObject<HTMLElement | null>
 }) {
@@ -43,14 +37,24 @@ export function UsageSheet({
       anchor={anchor}
       detents={[0.62, 1]}
     >
-      <UsageSheetBody
-        summary={summary}
-        now={now}
-        timeZone={timeZone}
-        onRefresh={onRefresh}
-        refreshing={refreshing}
-        inset={compact}
-      />
+      {usage.summary ? (
+        <UsageSheetBody
+          summary={usage.summary}
+          now={usage.now}
+          timeZone={usage.timeZone}
+          onRefresh={usage.refresh}
+          refreshing={usage.refreshing}
+          refreshFailed={usage.refreshFailed}
+          inset={compact}
+        />
+      ) : (
+        <UsageSheetStatus
+          phase={usage.phase === 'loading' ? 'loading' : 'failed'}
+          offline={usage.offline}
+          refreshing={usage.refreshing}
+          onRetry={usage.refresh}
+        />
+      )}
     </Overlay>
   )
 }

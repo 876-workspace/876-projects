@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, expect, it, vi } from 'vitest'
-import { USAGE_FIXTURES, USAGE_NOW } from './usage-fixtures'
+import { USAGE_FIXTURES, usageState } from './usage-fixtures'
 
 const mocks = vi.hoisted(() => ({ hook: vi.fn() }))
 vi.mock('./use-usage-summary', () => ({ useUsageSummary: mocks.hook }))
@@ -10,19 +10,27 @@ const { UsageWidget } = await import('./usage-widget')
 afterEach(cleanup)
 
 it('draws the usage sheet content inline without a ring', () => {
-  mocks.hook.mockReturnValue({
-    summary: USAGE_FIXTURES.codexRunningOut,
-    now: USAGE_NOW,
-    timeZone: 'UTC',
-    refresh: () => {},
-    refreshing: false,
-    error: false,
-    denied: false,
-    loading: false,
-  })
+  mocks.hook.mockReturnValue(
+    usageState({ summary: USAGE_FIXTURES.codexRunningOut })
+  )
   render(<UsageWidget title="AI usage" size="standard" />)
   expect(screen.getByTestId('usage-sheet-headline').textContent).toContain(
     'Codex runs out'
   )
   expect(screen.queryByTestId('usage-ring')).toBeNull()
+})
+
+it.each([
+  ['denied', 'You do not have access to fleet usage.'],
+  ['failed', 'Usage could not be loaded.'],
+] as const)('explains a %s read', (phase, message) => {
+  mocks.hook.mockReturnValue(usageState({ phase }))
+  render(<UsageWidget title="AI usage" size="standard" />)
+  expect(screen.getByText(message)).toBeTruthy()
+})
+
+it('says when no accounts are connected', () => {
+  mocks.hook.mockReturnValue(usageState({ summary: USAGE_FIXTURES.empty }))
+  render(<UsageWidget title="AI usage" size="standard" />)
+  expect(screen.getByText('No AI accounts connected.')).toBeTruthy()
 })
