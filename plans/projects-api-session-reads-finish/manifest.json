@@ -1,0 +1,105 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798067510,
+  "project": "PROJ",
+  "planId": "wpg_01a2a52cc68c767f801d636f4bada51f",
+  "runId": "imprun_01a2a52ccb1472b8920c336530c14ebc",
+  "issueId": "iss_01a2a52b7d2273a1aa4216c603d23079",
+  "issue": "PROJ-1213",
+  "goal": "projects-api-compute",
+  "goalId": "ms_01a2a49e9d7976edb7be437a2985e2bc",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2a52cc68c767f801d636f4bada51f",
+      "action": "created",
+      "base": {
+        "title": "Finish the cheap agent session read",
+        "body": "## Summary\n\n`876-projects-api` used 8,803 CPU-s of the account's 12,902 (68%) in the 24 h to 2026-12-23 20:00 UTC. `GET /delivery/agent-sessions/:id` alone was 4,256 CPU-s (28,584 calls, 149 ms each).\n\nTwo pieces are already live in `main` (#572, deployed as version `0e0faf64`): the reconcile on a one-minute cron, and bounded session list, start and fleet reads. #571 also added `sessionById()` in `apps/api/src/modules/agent-sessions/agent-session.service.ts`, which reads one session, its lineage and its children without the rest of its Run.\n\nPROJ-1206 started the rest with two workers. Their unfinished, unreviewed changes are on two seed branches, snapshotted on 2026-12-23 at about 23:05 UTC:\n\n| Seed branch | From | Contents | State |\n| --- | --- | --- | --- |\n| `wip/session-reads-api` | PROJ-1206 API worker (`/root/wt/pc-api`) | `view=status` and ETag on the single read, a runtime repository, runtime ingest and heartbeat write changes, measurement harness in `apps/api/src/__measure__/` | Unfinished; no report; based on `a06c10159`, before #571 and #572 |\n| `wip/session-reads-cli` | PROJ-1206 CLI worker (`/root/wt/pc-cli`) | Shared hook cache, combined session updates, daemon worker reads every 120 s, one token store, 5-minute configuration cache | Partial report: 59% fewer requests in a modelled hour (target 70%), idle start up to 60 s |\n\nClaude Duet builds every phase of this plan, start to finish.\n\n## Decisions\n\n- [Idle machine start time](decisions/D01-idle-machine-start-time.md)\n- [Seed branches as starting points](decisions/D02-seed-branches-as-starting-points.md)\n\n## Phases\n\n| Phase | Name | Issue | Brief |\n| --- | --- | --- | --- |\n| 1 | Cheap agent session read | PROJ-1213 | briefs/01-cheap-session-read.md |\n| 2 | Fewer calls from the CLI, hooks and MCP server | PROJ-1214 | briefs/02-fewer-tool-calls.md |\n| 3 | Agent session polling and API load guide | PROJ-1211 | briefs/03-session-polling-guide.md |\n\nPhase 2 starts after Phase 1's pull request is open: it rebases on the Phase 1 branch so the CLI can use the status view. Phase 3 is written from the merged code of Phases 1 and 2.\n\nBranches: the integration branch is `perf/session-reads-finish`, from `main`. Each phase works on `perf/session-reads-finish-NN-<slug>` and opens a pull request into it. The orchestrator reviews and merges each, opens one pull request into `main`, deploys once and measures.\n\n## Risks\n\n- **Seed code is unreviewed.** Both seed branches are partial worker output. Each phase reviews what it takes, keeps what is right and deletes the rest.\n- **Conflicts with `main`.** The API seed predates #571 and #572 and touches the same service, repository and usage-history files. Phase 1 merges `main` into it first and resolves by keeping #571's loaders.\n- **Presence regressions.** Cancel, quota waiting, terminal detection and lost timing keep their tests in every phase.\n- **Later updates.** The activity line can arrive up to 60 s later and a server cancel up to 30 s later (CLI seed); D01 bounds idle start at 60 s.\n\n## Verification\n\n- Each phase runs the test files its Brief names and the typecheck of the packages it touches.\n- The full API, SDK, CLI and MCP typecheck runs once on the integration branch before the pull request into `main`.\n- After the deploy, the orchestrator re-runs the Workers analytics and observability queries for 24 h and writes `reports/deploy-and-measure.md`.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a2a49e9d7976edb7be437a2985e2bc",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2a52b7d2273a1aa4216c603d23079",
+      "action": "updated"
+    },
+    "briefs/01-cheap-session-read.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a52cd1e471939d9cede5c2ec2b0d",
+      "action": "created",
+      "base": {
+        "title": "Cheap agent session read",
+        "objective": "The single agent session read and the liveness writes cost at least 70% less CPU, with the same answers for callers that need the whole session.",
+        "body": "## Objective\n\nThe single agent session read and the liveness writes cost at least 70% less CPU, with the same answers for callers that need the whole session.\n\n| Route | Calls/day | CPU-s | ms/call |\n| --- | --- | --- | --- |\n| `GET /delivery/agent-sessions/:id` | 28,584 | 4,256 | 149 |\n| `POST /delivery/agent-sessions/:id/update` | 11,452 | 553 | 48 |\n| `POST /runtime/events` | 2,883 | 266 | 92 |\n| `POST /delivery/machines/:m/heartbeat` | 2,852 | 232 | 81 |\n| `POST /delivery/executions/:id/runtime-update` | 2,973 | 192 | 65 |\n\n## Start from\n\n1. Create your branch from `perf/session-reads-finish`, then `git merge origin/wip/session-reads-api`. Resolve conflicts in favour of `main`'s #571 code (`sessionById`, `treesOf`, `agent-session.tree-repository.ts`, `delivery.fleet-repository.ts`, `delivery.usage-history.ts`), then re-apply the seed's intent on top.\n2. Delete `apps/api/.before/` if present. Keep `apps/api/src/__measure__/` only if it runs and is useful; otherwise delete it.\n3. Read every seed change and list in your report what you kept, changed and dropped.\n\n## Current code\n\n- `retrieve()` in `agent-session.service.ts` still calls `mapped()`, which loads the whole Run (`repository.listRun`, `treeWithReports`). `sessionById()` (added by #571, used by start) reads only lineage and children with three statements.\n- Seed: `view=status` on `GET /delivery/agent-sessions/:id` (`agent-session.schemas.ts`, `agent-session.controller.ts`, `service.status()`), ETag from a revision, SDK `retrieveStatus` and `AgentSessionStatus` (`sdk/src/resources/agent-sessions.ts`, `sdk/src/types/agent-sessions.ts`); `agent-session.runtime.repository.ts`; write changes in `runtime.ingest.service.ts`, `runtime.projection.service.ts`, `delivery.machine-repository.ts`, `delivery.commands-service.ts`.\n- Authorization for the route: `apps/api/src/modules/delivery/delivery.worker-authorization.ts` (around line 332) may read the session again; remove that second read if it does.\n- Helpers: `apps/api/src/db/query-count.ts`, `apps/api/src/platform/request-memo.ts`, `apps/api/src/db/json-sections.ts`.\n\n## Requirements\n\n1. **Measure first** with query-count tests and timings on local PostgreSQL for each route above, before and after. Say where the time goes: queries, Zod validation of the answer, serialization, authorization.\n2. **Full read:** `retrieve()` uses `sessionById()` instead of `mapped()`. The answer is identical: add an equality test against `mapped()` on a Run of 300 executions before deleting `mapped()` if nothing else uses it.\n3. **Status view:** `view=status` returns identity, parent, state, process status, end reason, stage, current task, last activity, the quota wait and a revision, from at most 2 statements, with no Run tree.\n4. **Conditional read:** an `ETag` from the revision on both views; `If-None-Match` with the current revision answers `304` after the cheapest check that proves it, without loading the rest.\n5. **Writes only on change:** session updates, heartbeats, runtime updates and runtime events skip the write when stored values already match, except the timestamps stale and lost detection read. Combine several events of one request into one write. A machine or session reads as lost at the same moment as today.\n6. **Authorization** is unchanged for every caller: a worker reads only what it may read today. Test another organization's session, a worker that may not read it, and a reader that may.\n7. No version field, alias or compatibility path.\n\n## Behaviour table\n\n| Situation | Before | After |\n| --- | --- | --- |\n| Full read of a session in a Run of 300 | loads all 300 | loads lineage and children only; same answer |\n| `view=status` | n/a | state fields and revision, at most 2 statements |\n| Same revision with `If-None-Match` | full answer | `304`, no body |\n| Unchanged heartbeat | writes the row | writes only the liveness timestamp |\n| Session silent past the lost threshold | marked lost | marked lost at the same moment |\n\n## Tests\n\nEquality with `mapped()`; status view fields; `304` and changed-revision `200`; another organization; a worker without access; unchanged heartbeat still counts as alive; two concurrent updates; query counts constant in Run size.\n\n## Constraints\n\n- Do all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.\n- Scope: `apps/api/**` and `sdk/src/**`. Do not change `cli/` or `mcp/` (Phase 2).\n- No migrations unless an index is needed; if so, create it without locking a table in use and say why.\n\n## Verification\n\nIn `apps/api`: `npx vitest run src/modules/agent-sessions src/modules/delivery src/modules/runtime src/db`, the database tests you add on local PostgreSQL, and `NODE_OPTIONS=--max-old-space-size=8192 npx tsc --noEmit`. In `sdk`: touched tests, `pnpm build`, `npx tsc --noEmit`. Report each command with its result, and the before/after table per route.\n\n## Deliverables\n\nConventional commits, a pull request into `perf/session-reads-finish`, and the report: Summary, Changes, Changed files, Verification table, Deviations, Known limitations, Follow-up actions.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-fewer-tool-calls.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a52cd4f975f599d4ceb19b3b5d82",
+      "action": "created",
+      "base": {
+        "title": "Fewer calls from the CLI, hooks and MCP server",
+        "objective": "Our own tools make at least 70% fewer requests to the Projects API for the same work, and queued work starts on an idle machine within 60 s (D01).",
+        "body": "## Objective\n\nOur own tools make at least 70% fewer requests to the Projects API for the same work, and queued work starts on an idle machine within 60 s (D01).\n\n## Start from\n\n1. `git merge origin/wip/session-reads-cli`, resolving against `main` and Phase 1.\n2. Read the seed's report: `plans/projects-api-compute/reports/02-fewer-tool-calls-report.md` (on the seed branch). It models 2,476 to 1,006 requests (59%) in one hour of an orchestrator with three workers, and lists what still arrives later.\n3. Review every seed change; list what you kept, changed and dropped.\n\n## What the seed already does\n\n- Shared on-disk cache (`cli/src/local-cache.ts`): a burst of hooks makes one read; session views kept 60 s.\n- Combined session updates (`cli/src/session-updates.ts`, `cli/src/daemon/session-update-flush.ts`): activity at most once a minute, plan changes within 15 s, the last always sent.\n- Daemon worker reads every 120 s (`cli/src/daemon/engine.ts` `sessionPollMs`); command poll at most 30 s while workers run.\n- One service-token store for hooks, daemon, CLI and MCP; agent configuration and runtime capabilities kept 5 minutes.\n- State reads in hooks and MCP go through `readSessionState` (`cli/src/session-state.ts`).\n\n## Requirements\n\n1. **Use Phase 1:** `readSessionState` and the daemon's worker poll call `view=status` with `If-None-Match`, so unchanged sessions cost a `304`.\n2. **Reach 70%:** recount the same modelled hour with the request-counting harness the seed used. If still under 70%, apply the seed report's follow-ups in this order until it is met: activity line at most every 2 minutes; capture events flushed every 60 s; command poll 60 s while busy; notices read every 60 s. Stop when 70% is reached and report what each step cost in delay.\n3. **Idle start (D01):** command polling backs off to at most 60 s when idle and resets on activity or a new command. Test that queued work starts within 60 s.\n4. A killed process leaves no stale cache that hides a change: test it.\n5. Fix `delegate-cli.test.ts` if it still expects behaviour from before `310405fbc`.\n\n## Behaviour table\n\n| Situation | Seed | After |\n| --- | --- | --- |\n| Burst of 50 hooks | one read | one read |\n| Unchanged session polled | full read every 120 s | `304` every 120 s |\n| Idle machine gets queued work | up to 60 s | up to 60 s |\n| Requests in the modelled hour | 1,006 (59% fewer) | at most 743 (70% fewer) |\n\n## Constraints\n\n- Do all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.\n- Scope: `cli/**`, `mcp/**`, `sdk/src/**` only where the client needs it. Do not change `apps/api` except a test fixture.\n- No compatibility path for old CLIs.\n\n## Verification\n\n`npx vitest run` in `cli` and `mcp` (CLI had 79 failures at `HEAD` before the seed: report the count before and after and fix any you introduce), `npx tsc --noEmit` in `cli`, `mcp` and `sdk`, eslint on changed files. Report each command with its result and the request table before and after.\n\n## Deliverables\n\nConventional commits, a pull request into `perf/session-reads-finish`, and the report: Summary, Changes, Changed files, Verification table, Deviations, Known limitations, Follow-up actions.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-session-polling-guide.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a52cd7c974119738ec858001e63c",
+      "action": "created",
+      "base": {
+        "title": "Agent session polling and API load guide",
+        "objective": "One guide for engineers changing `cli/`, `mcp/` or `apps/api` session code: how agents report and read session state, and what each call costs.",
+        "body": "## Objective\n\nOne guide for engineers changing `cli/`, `mcp/` or `apps/api` session code: how agents report and read session state, and what each call costs.\n\n## Requirements\n\n- Read the merged code and the reports of Phases 1 and 2, and of `plans/projects-api-load-follow-ups`.\n- Cover: the full read and the status view; ETag and `304`; daemon poll intervals and skip rules; the hook cache and combined updates; token and configuration caches with their delays; liveness writes and when they skip; the reconcile cron; per-route costs before and after.\n- Stripe-style page: short sections, one table of intervals and caches, SDK call examples.\n- Write the page as Markdown in the report file under a `## Guide` heading. Do not add docs files elsewhere in the repository; the orchestrator publishes it to 876 Projects.\n\n## Constraints\n\nDo all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.\n\n## Verification\n\nEvery interval, route and path in the guide matches the integration branch.\n\n## Deliverables\n\nA pull request into `perf/session-reads-finish` containing only the report file.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-idle-machine-start-time.md": {
+      "kind": "decision",
+      "id": "impdec_01a2a52cda717201832a8a42b6f847a6",
+      "action": "created",
+      "base": {
+        "title": "Idle machine start time",
+        "body": "# Idle machine start time\n\nPROJ-1206 asked for queued work to start on an idle machine within 10 s, which needs either frequent polling or a push signal from the API. Queued work starts within 60 s on an idle machine, through command polling that backs off to 60 s when idle and resets on activity, because a push channel is new infrastructure and 10 s polling would undo most of the saving. A push signal can be planned separately if 60 s proves too slow.\n\n## Alternatives\n\n- Poll every 10 s while idle: about 8,600 extra requests a day per machine.\n- Durable Object or long-poll push: new infrastructure and a new failure mode.",
+        "consequences": ""
+      }
+    },
+    "decisions/D02-seed-branches-as-starting-points.md": {
+      "kind": "decision",
+      "id": "impdec_01a2a52cdb4f7386bdfd52d137828d82",
+      "action": "created",
+      "base": {
+        "title": "Seed branches as starting points",
+        "body": "# Seed branches as starting points\n\nPROJ-1206's two workers left useful but unfinished changes in another orchestrator's worktrees. Their snapshots are committed as `wip/session-reads-api` and `wip/session-reads-cli`, and Phases 1 and 2 start by merging them, because rebuilding that work would cost hours. Each phase owns the result: it reviews every seed change, keeps what is right, deletes the rest, and its pull request contains no `wip` commit message unless squashed into conventional commits.",
+        "consequences": ""
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a2a52cc75075abb9635ba640a6a72f",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n| Phase | Status | Worker | Notes |\n| --- | --- | --- | --- |\n| Phase 1 | handed to Duet | Claude Duet | PROJ-1213; starts from `wip/session-reads-api` |\n| Phase 2 | handed to Duet | Claude Duet | PROJ-1214; after Phase 1's pull request opens; starts from `wip/session-reads-cli` |\n| Phase 3 | handed to Duet | Claude Duet | PROJ-1211; after Phases 1 and 2 merge |\n| Full typecheck | planned | orchestrator | integration branch, once |\n| Deploy | planned | orchestrator | API once; CLI rebuild on both machines |\n| Measure | planned | orchestrator | 24 h after deploy |\n| Publish guide | planned | orchestrator | `docs.write` from Phase 3's report |\n"
+      }
+    }
+  }
+}
