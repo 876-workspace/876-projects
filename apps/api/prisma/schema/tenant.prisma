@@ -170,6 +170,8 @@ model Tenant {
   issueFingerprints               IssueFingerprint[]
   uncommittedWork                 UncommittedWork[]
   delegationTokens                DelegationToken[]
+  workHandoffs                    WorkHandoff[]
+  workHandoffItems                WorkHandoffItem[]
   delegationAccessRequests        DelegationAccessRequest[]
   dispatchItems                   RunDispatchItem[]
   dispatchAttempts                RunDispatchAttempt[]
