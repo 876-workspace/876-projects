@@ -315,7 +315,34 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'write',
     legacy: 'correction_create',
   },
+  'custom_field.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'custom_field.delete': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'fieldId',
+  },
+  'custom_field.list': {
+    route: 'read',
+    effect: 'read',
+  },
+  'custom_field.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'fieldId',
+  },
   'custom_module.create': {
+    route: 'write',
+    effect: 'write',
+  },
+  'custom_module.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'custom_modules_list',
+  },
+  'custom_module_field.create': {
     route: 'write',
     effect: 'write',
   },
@@ -323,23 +350,9 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'read',
     effect: 'read',
   },
-  'custom_module_field.create': {
-    route: 'write',
-    effect: 'write',
-  },
   'custom_record.create': {
     route: 'write',
     effect: 'write',
-  },
-  'custom_record.update': {
-    route: 'write',
-    effect: 'write',
-    refParam: 'record',
-  },
-  'custom_module.list': {
-    route: 'read',
-    effect: 'read',
-    legacy: 'custom_modules_list',
   },
   'custom_record.get': {
     route: 'read',
@@ -352,6 +365,11 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     legacy: 'custom_records_list',
   },
+  'custom_record.update': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'record',
+  },
   'cycle.create': {
     route: 'write',
     effect: 'write',
@@ -360,24 +378,6 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     route: 'write',
     effect: 'write',
     refParam: 'cycle',
-  },
-  'custom_field.list': {
-    route: 'read',
-    effect: 'read',
-  },
-  'custom_field.create': {
-    route: 'write',
-    effect: 'write',
-  },
-  'custom_field.update': {
-    route: 'write',
-    effect: 'write',
-    refParam: 'fieldId',
-  },
-  'custom_field.delete': {
-    route: 'write',
-    effect: 'write',
-    refParam: 'fieldId',
   },
   'cycle.get': {
     route: 'read',
@@ -1096,6 +1096,7 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
   'plan.get': {
     route: 'read',
     effect: 'read',
+    refParam: 'planId',
     legacy: 'plan_get',
   },
   'plan.history': {
@@ -1594,44 +1595,44 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     refParam: 'check',
     legacy: 'verification_update',
   },
-  'work_item_type.list': {
-    route: 'read',
-    effect: 'read',
-    legacy: 'work_item_types_list',
+  'work_item_type.archive': {
+    route: 'write',
+    effect: 'write',
+    refParam: 'typeId',
   },
   'work_item_type.create': {
     route: 'write',
     effect: 'write',
+  },
+  'work_item_type.list': {
+    route: 'read',
+    effect: 'read',
+    legacy: 'work_item_types_list',
   },
   'work_item_type.update': {
     route: 'write',
     effect: 'write',
     refParam: 'typeId',
   },
-  'work_item_type.archive': {
+  'workflow_state.archive': {
     route: 'write',
     effect: 'write',
-    refParam: 'typeId',
+    refParam: 'stateId',
+  },
+  'workflow_state.create': {
+    route: 'write',
+    effect: 'write',
   },
   'workflow_state.list': {
     route: 'read',
     effect: 'read',
     legacy: 'workflow_states_list',
   },
-  'workflow_state.create': {
-    route: 'write',
-    effect: 'write',
-  },
-  'workflow_state.update': {
-    route: 'write',
-    effect: 'write',
-    refParam: 'stateId',
-  },
   'workflow_state.reorder': {
     route: 'write',
     effect: 'write',
   },
-  'workflow_state.archive': {
+  'workflow_state.update': {
     route: 'write',
     effect: 'write',
     refParam: 'stateId',
