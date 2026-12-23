@@ -41,6 +41,7 @@ import {
 import { liveClaimWhere } from '../issue-claims/issue-claim.reads.js'
 import { claimRefusalsEnabled } from '../issue-claims/issue-claim.enforcement.js'
 import type { ServiceResult } from '../delivery/delivery.service.js'
+import { exceptHandoffSessions } from '../delivery/handoff-runtime.js'
 import {
   decideClaim,
   exitState,
@@ -1436,6 +1437,7 @@ export async function executionBoard(
       where: {
         tenantId,
         OR: [{ parentExecutionId: null }, { role: 'orchestrator' }],
+        ...exceptHandoffSessions,
         finishedAt: null,
         sessionOutcome: null,
         status: { in: ['queued', 'running'] },

@@ -181,6 +181,7 @@ export const listOpenForMetrics = (
       tenantId,
       status: 'running',
       ...sessionExecution,
+      AND: [exceptHandoffSessions],
       run: {
         ...(projectIds ? { projectId: { in: [...projectIds] } } : {}),
         ...(createdByUserId ? { createdByUserId } : {}),

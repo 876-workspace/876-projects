@@ -166,6 +166,8 @@ export function listHandoffs(
   query: {
     state: WorkHandoffStatus | 'all'
     projectId?: string
+    /** Unix seconds: leaves out handoffs that closed before this. */
+    closedAfter?: number
     limit: number
   },
   readableProjectIds?: ReadonlySet<string>
@@ -176,6 +178,14 @@ export function listHandoffs(
       ...(query.state === 'all' ? {} : { status: query.state }),
       AND: [
         query.projectId ? { projectId: query.projectId } : {},
+        query.closedAfter === undefined
+          ? {}
+          : {
+              OR: [
+                { closedAt: null },
+                { closedAt: { gte: BigInt(query.closedAfter) } },
+              ],
+            },
         readableProjectIds
           ? { projectId: { in: [...readableProjectIds] } }
           : {},

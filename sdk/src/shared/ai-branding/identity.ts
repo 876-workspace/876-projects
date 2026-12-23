@@ -27,6 +27,23 @@ const harnessNames: Record<string, string> = {
   // Historical executions remain displayable; this is not an active catalog entry.
   'gemini-cli': 'Gemini CLI (legacy)',
 }
+/**
+ * Agents that run outside a machine 876 can see. They have no mark of their own
+ * and use their parent product's. Left out of the selectable harnesses, since
+ * 876 cannot launch them.
+ */
+const CLOUD_AGENTS: readonly HarnessEntry[] = [
+  {
+    key: 'claude-duet',
+    name: 'Claude Duet',
+    iconKey: 'harnesses/claude-code',
+  },
+  {
+    key: 'codex-cloud',
+    name: 'Codex cloud',
+    iconKey: 'harnesses/codex-cli',
+  },
+]
 const aliases: Record<string, string> = {
   codex: 'codex-cli',
   'codex-cli': 'codex-cli',
@@ -255,7 +272,9 @@ export function resolveAiIdentity({
           name: harnessNames[harnessKey]!,
           iconKey: 'harnesses/gemini-cli',
         }
-      : AI_HARNESSES.find((entry) => entry.key === harnessKey)
+      : [...AI_HARNESSES, ...CLOUD_AGENTS].find(
+          (entry) => entry.key === harnessKey
+        )
   const rawModel = model?.trim() ?? ''
   const family = AI_MODEL_FAMILIES.find((entry) => entry.pattern.test(rawModel))
   const provider = AI_PROVIDERS.find(
