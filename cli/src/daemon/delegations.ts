@@ -109,6 +109,7 @@ import {
 } from './usage-preflight.js'
 import { accessWarnings, resolveLaunchAccess } from './launch/access.js'
 import { issueLaunchToken } from './launch/token.js'
+import { delegationReader } from './independent.js'
 import {
   endReasonFor,
   rejectReasonForRexError,
@@ -437,12 +438,11 @@ export async function startDelegation(
   const execution = executionResult.data
   // `--after` is recorded with the Execution when the delegation is created;
   // every start path reads it here so none can launch the worker early.
-  const recorded = execution.parentExecutionId
-    ? await projects.delivery.delegations.list(
-        organizationId,
-        execution.parentExecutionId,
-        { taskId: executionId }
-      )
+  const reader = delegationReader(execution, executionId)
+  const recorded = reader
+    ? await projects.delivery.delegations.list(organizationId, reader, {
+        taskId: executionId,
+      })
     : null
   const snapshot = recorded?.data?.data.find(
     (status) => status.executionId === executionId

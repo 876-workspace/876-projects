@@ -319,6 +319,10 @@ export function AgentRow({
   const meta = identityLine(execution)
   const harness = shownHarness(execution)
   const name = rowName(execution)
+  // An orchestrator under another one is not read as one of its plain workers.
+  const nestedOrchestrator =
+    execution.depth > 0 &&
+    execution.role?.trim().toLowerCase() === 'orchestrator'
   return (
     <div
       data-testid="agent-identity"
@@ -339,7 +343,7 @@ export function AgentRow({
         >
           {titleNode ?? name}
         </p>
-        {harness || meta ? (
+        {harness || meta || nestedOrchestrator ? (
           <p
             data-testid="worker-meta"
             title={meta || undefined}
@@ -367,6 +371,14 @@ export function AgentRow({
               </>
             ) : meta ? (
               <span>{meta}</span>
+            ) : null}
+            {nestedOrchestrator ? (
+              <span
+                data-testid="agent-role"
+                className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium"
+              >
+                Orchestrator
+              </span>
             ) : null}
           </p>
         ) : null}

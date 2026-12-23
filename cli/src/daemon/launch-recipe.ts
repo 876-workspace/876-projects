@@ -21,6 +21,7 @@ import {
   headlessAccessFor,
 } from '../harnesses/command.js'
 import type { DelegationApi } from './delegations.js'
+import { delegationReader } from './independent.js'
 import { buildWorkerPreamble } from './launch/worker-prompt.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
 import {
@@ -149,7 +150,8 @@ export async function buildLaunchRecipe(input: {
       `Projects could not read execution: ${executionResult.error.message}`
     )
   const execution = executionResult.data
-  if (!execution.briefId || !execution.parentExecutionId)
+  const launcherId = delegationReader(execution, executionId)
+  if (!execution.briefId || !launcherId)
     throw new LaunchRecipeError(
       'invalid-request',
       'Recipe requires a delegated Brief and parent execution.',
@@ -157,11 +159,9 @@ export async function buildLaunchRecipe(input: {
     )
   const [briefResult, recorded, routing, run] = await Promise.all([
     projects.delivery.briefs.retrieve(organizationId, execution.briefId),
-    projects.delivery.delegations.list(
-      organizationId,
-      execution.parentExecutionId,
-      { taskId: executionId }
-    ),
+    projects.delivery.delegations.list(organizationId, launcherId, {
+      taskId: executionId,
+    }),
     projects.agentConfiguration.routing(organizationId),
     projects.delivery.runs.retrieve(organizationId, execution.runId),
   ])
@@ -396,7 +396,7 @@ export async function buildLaunchRecipe(input: {
     : null
   const issued = await api.launch.issueDelegationToken(executionId, {
     ttlSeconds,
-    createdByExecutionId: execution.parentExecutionId,
+    createdByExecutionId: execution.parentExecutionId ?? undefined,
     additionalCapabilities: input.grants,
     capabilities: input.capabilities,
   })
@@ -504,7 +504,7 @@ export async function buildLaunchRecipe(input: {
     })
     const recipe = await projects.delivery.delegations.recipe(
       organizationId,
-      execution.parentExecutionId,
+      launcherId,
       draft
     )
     if (recipe.error)

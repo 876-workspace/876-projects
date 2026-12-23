@@ -768,6 +768,11 @@ export function mapSession(
     rootId,
     parentId: row.parentExecutionId,
     depth: row.delegationDepth,
+    ...(row.launchedByExecutionId && !row.parentExecutionId
+      ? {
+          launchedBy: { sessionId: row.launchedByExecutionId, title: null },
+        }
+      : {}),
     projectId: row.run.projectId,
     issueId: issue.id,
     issueKey: unplanned ? null : issue.identifier,

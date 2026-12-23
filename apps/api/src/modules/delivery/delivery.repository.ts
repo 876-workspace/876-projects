@@ -3955,7 +3955,7 @@ export async function revokeDelegationToken(
 export async function refreshDelegationToken(
   tenantId: string,
   id: string,
-  parentExecutionId: string,
+  parentExecutionId: string | undefined,
   now: bigint,
   expiresAt: bigint
 ) {
@@ -3963,13 +3963,21 @@ export async function refreshDelegationToken(
     where: {
       id,
       tenantId,
-      createdByExecutionId: parentExecutionId,
+      createdByExecutionId: parentExecutionId ?? null,
       revokedAt: null,
       expiresAt: { gt: now },
       execution: {
         tenantId,
         status: { in: ['queued', 'running'] },
-        parentExecutionId,
+        // A worker moved to the top level keeps the token its launcher made.
+        ...(parentExecutionId
+          ? {
+              OR: [
+                { parentExecutionId },
+                { launchedByExecutionId: parentExecutionId },
+              ],
+            }
+          : { parentExecutionId: null }),
       },
     },
     data: { expiresAt },
@@ -5361,8 +5369,21 @@ export async function listDelegationSnapshotsByParent(
   const rows = await prisma.execution.findMany({
     where: {
       tenantId,
-      parentExecutionId,
-      ...(taskId ? { id: taskId } : {}),
+      // The unfiltered list is this session's workers only. Asked for one
+      // delegation, its launcher also reads an independent launch, and a
+      // top-level execution reads its own.
+      ...(taskId
+        ? {
+            id: taskId,
+            OR: [
+              { parentExecutionId },
+              { launchedByExecutionId: parentExecutionId },
+              ...(taskId === parentExecutionId
+                ? [{ parentExecutionId: null }]
+                : []),
+            ],
+          }
+        : { parentExecutionId }),
     },
     include: delegationSnapshotInclude,
     orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
@@ -5383,7 +5404,7 @@ export async function createManagedDelegation(params: {
     scopePaths: string[]
     forbiddenPaths: string[]
     dataLevel?: string | null
-    authorExecutionId: string
+    authorExecutionId: string | null
     issuedAt: bigint
     createdAt: bigint
     updatedAt: bigint
@@ -5404,7 +5425,8 @@ export async function createManagedDelegation(params: {
     assignedIssueId: string | null
     stepId: string | null
     briefId: string
-    parentExecutionId: string
+    parentExecutionId: string | null
+    launchedByExecutionId: string | null
     delegationDepth: number
     sourceRef: string | null
     sessionTitle: string | null
@@ -5456,15 +5478,16 @@ export async function createManagedDelegation(params: {
   return withRunTransaction(params.tenantId, params.runId, async (tx, run) => {
     if (isTerminalRunStatus(run.status)) return null
 
-    const openChildren = await tx.execution.count({
-      where: {
-        tenantId: params.tenantId,
-        parentExecutionId: params.execution.parentExecutionId,
-        status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
-      },
-    })
-    if (openChildren >= params.maxOpenChildren)
-      throw new OpenChildLimitReachedError()
+    const launcherId =
+      params.execution.parentExecutionId ??
+      params.execution.launchedByExecutionId
+    if (launcherId) {
+      const openChildren = await tx.execution.count({
+        where: openSlotWhere(params.tenantId, launcherId),
+      })
+      if (openChildren >= params.maxOpenChildren)
+        throw new OpenChildLimitReachedError()
+    }
 
     if (params.newBrief) {
       const position = await tx.brief.count({
@@ -5527,10 +5550,13 @@ export async function createManagedDelegation(params: {
               subjectType: 'brief',
               subjectId: params.newBrief.id,
               briefId: params.newBrief.id,
-              executionId: params.newBrief.authorExecutionId,
+              // A launch with no launcher is recorded as the launched one's own.
+              executionId:
+                params.newBrief.authorExecutionId ?? params.execution.id,
               eventType: 'brief.created',
               actorType: 'execution',
-              actorExecutionId: params.newBrief.authorExecutionId,
+              actorExecutionId:
+                params.newBrief.authorExecutionId ?? params.execution.id,
               metadata: {
                 key: params.newBrief.key,
                 status: 'ready',
@@ -5920,17 +5946,25 @@ export async function markExecutionNoticesSeen(params: {
   return { seen: matchingIds, count: matchingIds.length }
 }
 
+/**
+ * The open executions that take one of a launcher's worker slots: its workers
+ * and the independent orchestrators it launched.
+ */
+const openSlotWhere = (tenantId: string, launcherId: string) =>
+  ({
+    tenantId,
+    OR: [
+      { parentExecutionId: launcherId },
+      { launchedByExecutionId: launcherId },
+    ],
+    status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
+  }) satisfies Prisma.ExecutionWhereInput
+
 export async function countOpenChildren(
   tenantId: string,
-  parentExecutionId: string
+  launcherId: string
 ): Promise<number> {
-  return prisma.execution.count({
-    where: {
-      tenantId,
-      parentExecutionId,
-      status: { notIn: [...TERMINAL_EXECUTION_STATUS_LIST] },
-    },
-  })
+  return prisma.execution.count({ where: openSlotWhere(tenantId, launcherId) })
 }
 
 export async function findOpenParentExecutionIds(params: {

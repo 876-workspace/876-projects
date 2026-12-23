@@ -1425,3 +1425,90 @@ describe('callingIdentity', () => {
     })
   })
 })
+
+describe('eight76 run --independent', () => {
+  const env = { PROJECTS_PARENT_SESSION: 'claude-code:sess-orch' }
+  beforeEach(() => {
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
+  })
+
+  it('records the caller as launcher and starts a session with no parent', async () => {
+    const { run, create, tmuxCalls, issueDelegationToken, call, runtimeUpdate } =
+      setup()
+
+    expect(
+      await run(
+        '--attach',
+        ...acct('claude2'),
+        '--name',
+        'own',
+        '--brief',
+        'impbrf_1',
+        '--independent'
+      )
+    ).toBe(0)
+
+    expect(create.mock.calls[0]![1]).toMatchObject({
+      independent: true,
+      parentExecutionId: 'exe_parent',
+      role: 'orchestrator',
+    })
+    expect(tmuxCalls[0]!.setEnv).not.toHaveProperty('PROJECTS_PARENT_SESSION')
+    expect(tmuxCalls[0]!.env.PROJECTS_PARENT_SESSION).toBeUndefined()
+    expect(tmuxCalls[0]!.unsetEnv).toContain('PROJECTS_PARENT_SESSION')
+    expect(
+      issueDelegationToken.mock.calls[0]![1].createdByExecutionId
+    ).toBeUndefined()
+    expect(runtimeUpdate.mock.calls[0]![2].parentExecutionId).toBeUndefined()
+    const watch = call.mock.calls.find(([method]) => method === 'watch.register')
+    expect(watch![1].parentExecutionId).toBeUndefined()
+  })
+
+  it('launches with no calling session and starts none for it', async () => {
+    const { run, create, lines } = setup({ parent: undefined })
+
+    expect(
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'own',
+        '--brief',
+        'impbrf_1',
+        '--independent'
+      )
+    ).toBe(0)
+
+    expect(create.mock.calls[0]![1]).not.toHaveProperty('parentExecutionId')
+    expect(lines.join('\n')).not.toContain('nested under')
+  })
+
+  it('keeps an orchestrator nested without the option and says so', async () => {
+    const { run, create, lines } = setup()
+
+    expect(
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'nested',
+        '--brief',
+        'impbrf_1',
+        '--role',
+        'orchestrator'
+      )
+    ).toBe(0)
+
+    expect(create.mock.calls[0]![1]).not.toHaveProperty('independent')
+    expect(lines).toContain(
+      'This orchestrator is nested under exe_parent. Pass --independent to launch it at the top level.'
+    )
+  })
+
+  it('cannot be combined with --parent', () => {
+    expect(
+      parseRunArgs(
+        ['--name', 'n', '--brief', 'b', '--parent', 'p', '--independent'],
+        cwd
+      )
+    ).toEqual({ error: '--independent cannot be combined with --parent.' })
+  })
+})

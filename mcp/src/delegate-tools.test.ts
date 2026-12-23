@@ -391,6 +391,52 @@ describe('MCP delegate tools', () => {
     )
   })
 
+  it('asks for an independent launch without naming a role', async () => {
+    const { client: operator } = createClient()
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+    const createSpy = vi
+      .spyOn(operator.delivery.delegations, 'create')
+      .mockResolvedValue({
+        data: null,
+        error: { code: 'projects/forbidden', message: 'no' },
+      } as never)
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      {
+        ...config,
+        principal: {
+          role: 'orchestrator',
+          grant: {
+            executionId: 'agex_parent_123',
+            runId: 'run_123',
+            issueIds: [],
+          },
+          capabilities: null,
+          expiresAt: 9999999999,
+        },
+      },
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    await callOperation(registry, 'delegate.start', {
+      brief: 'impbrf_own',
+      independent: true,
+    })
+
+    const sent = createSpy.mock.calls[0]![1]
+    expect(sent).toMatchObject({
+      parentExecutionId: 'agex_parent_123',
+      briefId: 'impbrf_own',
+      independent: true,
+    })
+    expect(sent.role).toBeUndefined()
+  })
+
   it('returns the same recipe when the daemon is unreachable', async () => {
     const { client: operator } = createClient()
 

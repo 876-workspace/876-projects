@@ -2264,7 +2264,7 @@ export function createDeliveryResource(
       refresh(
         organizationId: string,
         tokenId: string,
-        input: { parentExecutionId: string; ttlSeconds: number },
+        input: { parentExecutionId?: string; ttlSeconds: number },
         options: RequestOptions = {}
       ) {
         return request(

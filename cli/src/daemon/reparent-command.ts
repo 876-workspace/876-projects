@@ -10,11 +10,12 @@ export type ReparentDeps = {
 }
 
 const USAGE =
-  'Usage: eight76 reparent <executionId> [--parent <executionId>] [--json]'
+  'Usage: eight76 reparent <executionId> [--parent <executionId> | --independent] [--json]'
 
 /**
- * `eight76 reparent <executionId> [--parent <id>]`: moves a running worker
- * under the right orchestrator. Without --parent the new parent is the calling
+ * `eight76 reparent <executionId> [--parent <id> | --independent]`: moves a
+ * running worker under the right orchestrator, or with --independent it and its
+ * own workers to the top level. Without either the new parent is the calling
  * session (the same resolution `eight76 run` uses). The API owner-checks it:
  * your own credentials only, live sessions of one project, no cycles.
  */
@@ -25,6 +26,7 @@ export async function commandReparent(
   deps: ReparentDeps = {}
 ): Promise<number> {
   const json = args.includes('--json')
+  const independent = args.includes('--independent')
   const parentIndex = args.indexOf('--parent')
   const explicitParent =
     parentIndex >= 0 ? args[parentIndex + 1]?.trim() || undefined : undefined
@@ -32,7 +34,7 @@ export async function commandReparent(
     (arg, index) =>
       !arg.startsWith('--') && (parentIndex < 0 || index !== parentIndex + 1)
   )
-  if (!executionId || (parentIndex >= 0 && !explicitParent)) {
+  if (!executionId || (parentIndex >= 0 && (!explicitParent || independent))) {
     out.log(USAGE)
     return 2
   }
@@ -44,11 +46,14 @@ export async function commandReparent(
     )
     return code
   }
-  const parentId = await (
-    deps.callingExecutionId ??
-    ((explicit?: string) => resolveCallingExecutionId(env.homeDir, explicit))
-  )(explicitParent)
-  if (!parentId)
+  const parentId = independent
+    ? null
+    : await (
+        deps.callingExecutionId ??
+        ((explicit?: string) =>
+          resolveCallingExecutionId(env.homeDir, explicit))
+      )(explicitParent)
+  if (!independent && !parentId)
     return fail(
       'No calling session found: pass --parent <executionId> or start your session first.',
       2
@@ -67,7 +72,10 @@ export async function commandReparent(
   out.log(
     json
       ? JSON.stringify({ ok: true, executionId, parentExecutionId: parentId })
-      : `${executionId} now runs under ${parentId}.`
+      : parentId
+        ? `${executionId} now runs under ${parentId}.`
+        : // TODO(guidance): confirmation of a move to the top level.
+          `${executionId} now runs at the top level.`
   )
   return 0
 }
