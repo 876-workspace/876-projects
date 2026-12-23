@@ -12,8 +12,8 @@ describe('Worker redirect error compatibility', () => {
   })
 })
 
-describe('API Worker catalog sync schedule', () => {
-  it('has an hourly cron trigger for the scheduled handler', () => {
+describe('API Worker cron schedule', () => {
+  it('has the hourly and one-minute cron triggers of the scheduled handler', () => {
     const config = readFileSync(
       new URL('../../../../wrangler.jsonc', import.meta.url),
       'utf8'
@@ -21,6 +21,6 @@ describe('API Worker catalog sync schedule', () => {
     const triggers = config.match(
       /"triggers"\s*:\s*\{\s*"crons"\s*:\s*(\[[^\]]*\])/
     )
-    expect(JSON.parse(triggers![1]!)).toEqual(['0 * * * *'])
+    expect(JSON.parse(triggers![1]!)).toEqual(['0 * * * *', '* * * * *'])
   })
 })

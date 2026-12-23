@@ -467,46 +467,6 @@ export function revokeMachine(
 export const ACTIVE_BINDING_STATUSES = ['starting', 'connected', 'running']
 
 /**
- * Bindings still marked running on a machine, for the fleet agents section.
- * The service splits them into live and stuck by heartbeat and by the
- * machine's own process scan.
- */
-export function listActiveBindings(tenantId: string) {
-  return prisma.executionRuntimeBinding.findMany({
-    where: {
-      tenantId,
-      machineId: { not: null },
-      runtimeStatus: { in: ACTIVE_BINDING_STATUSES },
-    },
-    select: {
-      executionId: true,
-      machineId: true,
-      provider: true,
-      authority: true,
-      harness: true,
-      model: true,
-      account: true,
-      pid: true,
-      threadRef: true,
-      runRef: true,
-      runtimeStatus: true,
-      heartbeatAt: true,
-      runtimeUpdatedAt: true,
-      execution: {
-        select: {
-          runId: true,
-          startedAt: true,
-          createdAt: true,
-          finishedAt: true,
-          sessionTitle: true,
-          sessionActivityTitle: true,
-        },
-      },
-    },
-  })
-}
-
-/**
  * Marks the given bindings lost, re-checking in the write that each is still
  * marked running and silent since `cutoff`, so a binding that heartbeats in
  * between is left alone.

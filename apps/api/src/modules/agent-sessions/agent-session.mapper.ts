@@ -148,7 +148,7 @@ const EVENT_SOURCE_MAP: Record<string, AgentSessionRuntime['source']> = {
   rex: 'rex',
 }
 
-const TOOL_ITEM_KINDS = new Set(['tool_call', 'command', 'mcp_call', 'edit'])
+export const TOOL_ITEM_KINDS = new Set(['tool_call', 'command', 'mcp_call', 'edit'])
 const MAX_RECENT_FILES = 10
 
 const END_REASON_TO_END_CLASS: Partial<Record<StoredEndReason, EndClass>> = {

@@ -1,24 +1,23 @@
 import { describe, expect, it, vi } from 'vitest'
-const { updateMany, bindingUpdateMany, findMany } = vi.hoisted(() => ({
+const { updateMany, bindingUpdateMany, findMany, groupBy } = vi.hoisted(() => ({
   updateMany: vi.fn(),
   findMany: vi.fn(),
+  groupBy: vi.fn(),
   bindingUpdateMany: vi.fn(),
 }))
 vi.mock('../../db/index.js', () => ({
   prisma: {
-    execution: { updateMany, findMany },
+    execution: { updateMany, findMany, groupBy },
     executionRuntimeBinding: { updateMany: bindingUpdateMany },
   },
 }))
 import {
   touch,
   listOpenOnMachine,
+  listOpenTenantIds,
   listRun,
   reconcile,
   reconcileOrphans,
-  list,
-  SESSION_LIST_LIMIT,
-  withAncestors,
   accessRequests,
   buildServerRecoveryReport,
   STALLED_CHILD_SECONDS,
@@ -41,6 +40,16 @@ describe('agent session activity repository', () => {
     expect(args.select.runtimeBinding.select).toMatchObject({
       pid: true,
       pidStartTime: true,
+    })
+  })
+  it('groups unfinished executions by tenant in one bounded query', async () => {
+    groupBy.mockResolvedValue([{ tenantId: 'one' }, { tenantId: 'two' }])
+    expect(await listOpenTenantIds(2)).toEqual(['one', 'two'])
+    expect(groupBy).toHaveBeenCalledExactlyOnceWith({
+      by: ['tenantId'],
+      where: { finishedAt: null },
+      orderBy: { tenantId: 'asc' },
+      take: 2,
     })
   })
   it('only touches live session executions owned by the resolved tenant', async () => {
@@ -678,61 +687,5 @@ describe('session sweeps and bounded listing', () => {
       },
       data: { status: 'released', updatedAt: 10_000n },
     })
-  })
-
-  it('list never loads more than the cap, and only recent history when windowed', async () => {
-    const findMany = vi.fn().mockResolvedValue([])
-    const tx = {
-      execution: { findMany },
-    } as unknown as Prisma.TransactionClient
-    await list(tx, 'tenant', 123n)
-    const args = findMany.mock.calls[0]![0] as {
-      take: number
-      where: { AND: unknown[] }
-    }
-    expect(args.take).toBe(SESSION_LIST_LIMIT)
-    expect(
-      JSON.stringify(args.where.AND, (_k, v) =>
-        typeof v === 'bigint' ? v.toString() : v
-      )
-    ).toContain('"finishedAt":{"gte":"123"}')
-    await list(tx, 'tenant')
-    expect(
-      (findMany.mock.calls[1]![0] as { where: { AND: unknown[] } }).where.AND
-    ).toHaveLength(1)
-  })
-})
-
-describe('withAncestors', () => {
-  type Row = { id: string; parentExecutionId: string | null }
-  it('loads the ended orchestrator of a live worker so the worker stays nested', async () => {
-    const rows: Row[] = [{ id: 'worker', parentExecutionId: 'calling' }]
-    const load = vi.fn(async (ids: string[]): Promise<Row[]> =>
-      ids.flatMap((id): Row[] =>
-        id === 'calling'
-          ? [{ id: 'calling', parentExecutionId: 'orchestrator' }]
-          : id === 'orchestrator'
-            ? [{ id: 'orchestrator', parentExecutionId: null }]
-            : []
-      )
-    )
-    const all = await withAncestors(rows, load)
-    expect(all.map((row) => row.id)).toEqual(['worker', 'calling', 'orchestrator'])
-    expect(load).toHaveBeenNthCalledWith(1, ['calling'])
-    expect(load).toHaveBeenNthCalledWith(2, ['orchestrator'])
-  })
-
-  it('stops when a parent cannot be found and never asks twice', async () => {
-    const load = vi.fn(async (_ids: string[]): Promise<Row[]> => [])
-    const all = await withAncestors<Row>(
-      [
-        { id: 'a', parentExecutionId: 'gone' },
-        { id: 'b', parentExecutionId: 'gone' },
-      ],
-      load
-    )
-    expect(all).toHaveLength(2)
-    expect(load).toHaveBeenCalledTimes(1)
-    expect(load).toHaveBeenCalledWith(['gone'])
   })
 })
