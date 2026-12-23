@@ -8,7 +8,7 @@
 | 2 | 02 | PROJ-1096 | feature/ai-usage-ring-02-sign-in-refusals | Claude Duet | In review |
 | 3 | 03 | PROJ-1178 | feature/ai-usage-ring-03-daemon-restart | Claude Duet | In review |
 | 4 | 04 | PROJ-1177 | feature/ai-usage-ring-04-accounts-read | Claude Duet | In review |
-| 5 | 05 | PROJ-1176 | feature/ai-usage-ring-05-ring-states | Claude Duet | Not started |
+| 5 | 05 | PROJ-1176 | feature/ai-usage-ring-05-ring-states | Claude Duet | In review |
 | 6 | 06 | PROJ-1179 | feature/ai-usage-ring-06-sheet-design | Claude Duet | Not started |
 | 7 | 07 | PROJ-1180 | None | Docs worker | After the deploy |
 
