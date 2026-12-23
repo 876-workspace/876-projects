@@ -34,11 +34,10 @@ Measured CPU by route (Workers observability, 24 h):
 | Phase | Name | Issue | Brief | Starts |
 | --- | --- | --- | --- | --- |
 | 1 | Session reconcile on the Worker cron | PROJ-1207 | briefs/01-session-reconcile-on-the-worker-cron.md | now |
-| 2 | Session reads without whole Run trees | PROJ-1210 | briefs/02-session-reads-without-run-trees.md | after PROJ-1206 is merged into `main` |
-| 3 | Batched daemon session polls | PROJ-1208 | briefs/03-batched-daemon-session-polls.md | after PROJ-1206 is merged into `main` |
+| 2 | Session reads without whole Run trees | PROJ-1210 | briefs/02-session-reads-without-run-trees.md | now (list, start and fleet only) |
 | 4 | Agent session polling and API load guide | PROJ-1211 | briefs/04-session-polling-guide.md | after the deploy |
 
-Phases 1 to 3 are built by Claude Duet; Phase 4 by Gemini Neon. Each Duet phase works on `perf/projects-api-load-follow-ups-NN-<slug>` from `perf/projects-api-load-follow-ups` and opens a pull request into it. Before Phases 2 and 3, Duet merges `origin/main` into the integration branch. The orchestrator reviews and merges each phase, opens one pull request into `main`, deploys once and measures.
+Phases 1 and 2 are built by Claude Duet; Phase 4 by Gemini Neon. The batched daemon poll was dropped on 2026-12-23: PROJ-1206 raises `sessionPollMs` from 15 s to 120 s, which removes most of those reads. Each Duet phase works on `perf/projects-api-load-follow-ups-NN-<slug>` from `perf/projects-api-load-follow-ups` and opens a pull request into it. The orchestrator reviews and merges each phase, opens one pull request into `main`, deploys once and measures.
 
 ## Risks
 

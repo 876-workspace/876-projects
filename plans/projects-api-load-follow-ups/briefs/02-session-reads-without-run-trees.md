@@ -1,21 +1,20 @@
 # Session reads without whole Run trees
 
-Issue: PROJ-1210. Branch: `perf/projects-api-load-follow-ups-02-session-reads` from `perf/projects-api-load-follow-ups`, **after PROJ-1206 is merged into `main`**: first merge `origin/main` into the integration branch. Report: `plans/projects-api-load-follow-ups/reports/02-session-reads-without-run-trees.md`. Read `plan.md` first.
+Issue: PROJ-1210. Branch: `perf/projects-api-load-follow-ups-02-session-reads` from `perf/projects-api-load-follow-ups`. Start now; do not wait for PROJ-1206. Report: `plans/projects-api-load-follow-ups/reports/02-session-reads-without-run-trees.md`. Read `plan.md` first.
 
 ## Objective
 
-Make the session list, start, fleet and (if still needed) single reads cost what they return, not the size of the Run.
+Make the session list, start and fleet reads cost what they return, not the size of the Run. Leave the single read (`GET /delivery/agent-sessions/:id`, `retrieve()`) alone: PROJ-1206 is rewriting it on `perf/api-session-reads`.
 
 | Route | Calls/day | CPU-s | ms/call |
 | --- | --- | --- | --- |
 | `GET /delivery/agent-sessions` | 409 | 279 | 683 |
 | `GET /delivery/fleet` | 2,401 | 278 | 116 |
 | `POST /delivery/agent-sessions` (start) | 68 | 49 | 719 |
-| `GET /delivery/agent-sessions/:id` | 28,584 | 4,256 | 149 (before PROJ-1206) |
 
-## First: what PROJ-1206 already did
+## Overlap with PROJ-1206
 
-Read `plans/projects-api-compute/reports/01-session-reads-report.md` and its merged diff (`git log --merges origin/main -- apps/api/src/modules/agent-sessions`). List in your report which of the requirements below it already covers, and do only the rest.
+PROJ-1206 is changing `retrieve()`, `agent-session.mapper.ts` and the single-read schemas at the same time. Keep your changes inside `list()`, `start()`, the fleet handler and new helpers; do not reformat or move code you do not need to change, so the two branches merge cleanly. If `origin/main` gains PROJ-1206 while you work, merge it in.
 
 ## Current code (before PROJ-1206)
 
@@ -26,12 +25,12 @@ Read `plans/projects-api-compute/reports/01-session-reads-report.md` and its mer
 ## Requirements
 
 1. Query-count and timing tests with a Run of 300 executions over 3 levels, using `apps/api/src/db/query-count.ts`; record before numbers per route.
-2. **Single read** (only if PROJ-1206 left it loading the Run): load the session, its direct children and its ancestor chain, with reports and bindings for those rows only.
+2. **Shared loader:** add a helper that loads one session, its direct children and its ancestor chain, with reports and bindings for those rows only. Use it for start; do not switch `retrieve()` to it.
 3. **Start:** return the single read instead of the whole tree.
 4. **List:** bound every query, compute counts and rollups in SQL, load reports and bindings only for returned rows.
 5. **Fleet:** remove per-machine and per-session N+1 queries.
 6. Every response keeps its shape and values: an equality test runs old against new on the same fixture before you delete the old path.
-7. Targets: single read at most 6 queries and constant in Run size; list and fleet at most 8 queries.
+7. Targets: start at most 6 queries and constant in Run size; list and fleet at most 8 queries.
 
 ## Constraints
 

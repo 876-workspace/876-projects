@@ -2,9 +2,9 @@
 
 | Phase | Status | Worker | Notes |
 | --- | --- | --- | --- |
-| Phase 1 | handed to Duet | Claude Duet | PROJ-1207, starts now |
-| Phase 2 | waits for PROJ-1206 merge | Claude Duet | PROJ-1210 |
-| Phase 3 | waits for PROJ-1206 merge | Claude Duet | PROJ-1208 |
+| Phase 1 | merged into integration (#570) | Claude Duet | PROJ-1207 |
+| Phase 2 | handed to Duet | Claude Duet | PROJ-1210, list, start and fleet only |
+| Phase 3 | dropped | | PROJ-1208 canceled: covered by PROJ-1206's 120 s poll |
 | Full typecheck | planned | orchestrator | integration branch, once |
 | Deploy | planned | release owner | API once, with PROJ-1206 if both are ready |
 | Measure | planned | orchestrator | 24 h after deploy |
