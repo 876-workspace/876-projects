@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
-  byIds: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []),
   issue: vi.fn(),
   run: vi.fn(),
   execution: vi.fn(),
@@ -72,14 +71,10 @@ const logged = vi.hoisted(() => ({ error: vi.fn(), warn: vi.fn() }))
 vi.mock('../../platform/logger.js', () => ({
   getLogger: () => ({ error: logged.error, warn: logged.warn, info: vi.fn() }),
 }))
-vi.mock('./agent-session.repository.js', async (importOriginal) => ({
-  withAncestors: (
-    await importOriginal<typeof import('./agent-session.repository.js')>()
-  ).withAncestors,
-  byIds: mocks.byIds,
+vi.mock('./agent-session.repository.js', () => ({
   transaction: mocks.transaction,
   retrieve: mocks.retrieve,
-  list: mocks.list,
+  retrieveParent: mocks.retrieve,
   listOpenForMetrics: mocks.listOpenForMetrics,
   listRun: mocks.listRun,
   reports: mocks.reports,
@@ -94,6 +89,48 @@ vi.mock('./agent-session.repository.js', async (importOriginal) => ({
   findOpenByNativeRef: mocks.findOpenByNativeRef,
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
+}))
+// The queries themselves run against Postgres in session-tree.integration.test.ts.
+vi.mock('./agent-session.tree-repository.js', () => {
+  const outline = (row: SessionRow) => ({ row, lastMcpActivityAt: null })
+  return {
+    listOutlines: async (...args: unknown[]) =>
+      ((await mocks.list(...args)) as SessionRow[]).map(outline),
+    lineageOutlines: async (tx: unknown, tenantId: string, id: string) => {
+      const session = (await mocks.retrieve(tx, tenantId, id)) as SessionRow
+      const found = (await mocks.listRun(
+        tx,
+        tenantId,
+        session.runId
+      )) as SessionRow[]
+      return { outlines: found.map(outline), attempts: found }
+    },
+    sessionDetails: async (
+      tx: unknown,
+      tenantId: string,
+      { ids }: { ids: string[] }
+    ) => ({
+      // Outlines are whole rows here, so none is replaced.
+      rows: new Map(),
+      telemetryLost: new Set(),
+      reports: await mocks.reports(tx, tenantId, ids),
+      accessRequests: await mocks.accessRequests(tx, tenantId, ids),
+      stageEvents: await mocks.stageEvents(tx, tenantId, ids),
+      runtimeInputs: new Map(),
+    }),
+  }
+})
+vi.mock('../delivery/delivery.run-evidence.js', () => ({
+  listRunEvidence: async () => ({
+    milestones: await mocks.milestones(),
+    attempts: await mocks.attempts(),
+  }),
+}))
+vi.mock('../delivery/delivery.milestone-service.js', () => ({
+  deriveRunMilestones: (_org: string, _runs: string[], found: unknown) => found,
+}))
+vi.mock('../delivery/delivery.attempt-service.js', () => ({
+  deriveRunAttempts: (_runs: string[], found: unknown) => found,
 }))
 import * as service from './agent-session.service.js'
 import type { SessionRow } from './agent-session.mapper.js'
@@ -618,7 +655,6 @@ describe('agent sessions', () => {
     expect(result.data?.sessions[0]?.children?.[0]?.milestones).toEqual(
       milestones
     )
-    expect(mocks.milestones).toHaveBeenCalledWith('tenant', ['run'], tx)
   })
   it("lists only the session's own attempt from the Run's attempts", async () => {
     rows.push(row('root'))
@@ -652,7 +688,6 @@ describe('agent sessions', () => {
         briefId: null,
       },
     ])
-    expect(mocks.attempts).toHaveBeenCalledWith('tenant', ['run'], tx)
   })
   it('numbers attempts per Execution by its restarts, never sharing them with siblings', async () => {
     rows.push(
@@ -759,9 +794,9 @@ describe('agent sessions', () => {
         },
       },
     ])
-    const result = await service.list('org', { state: 'all' })
-    expect(result.data?.sessions[0]?.state).toBe('active')
-    expect(result.data?.sessions[0]?.progressStatus).toBe('telemetry_lost')
+    const result = await service.retrieve('org', 'root')
+    expect(result.data?.state).toBe('active')
+    expect(result.data?.progressStatus).toBe('telemetry_lost')
   })
   it('allows a newly started observer time to send its first heartbeat', async () => {
     rows.push(row('root'))
@@ -777,8 +812,8 @@ describe('agent sessions', () => {
         },
       },
     ])
-    const result = await service.list('org', { state: 'all' })
-    expect(result.data?.sessions[0]?.progressStatus).toBe('reported')
+    const result = await service.retrieve('org', 'root')
+    expect(result.data?.progressStatus).toBe('reported')
   })
   it('keeps progress reported when any expected observer heartbeat is fresh', async () => {
     rows.push(row('root'))
@@ -802,8 +837,8 @@ describe('agent sessions', () => {
         },
       },
     ])
-    const result = await service.list('org', { state: 'all' })
-    expect(result.data?.sessions[0]?.progressStatus).toBe('reported')
+    const result = await service.retrieve('org', 'root')
+    expect(result.data?.progressStatus).toBe('reported')
   })
   it('never marks telemetry lost without an expected capability or after ending', async () => {
     rows.push(
@@ -830,14 +865,10 @@ describe('agent sessions', () => {
         },
       },
     ])
-    const result = await service.list('org', { state: 'all' })
-    const byId = new Map(
-      result.data?.sessions
-        .flatMap((s) => [s, ...(s.children ?? [])])
-        .map((s) => [s.id, s])
-    )
-    expect(byId.get('root')?.progressStatus).toBe('reported')
-    expect(byId.get('ended')?.progressStatus).toBe('unknown')
+    const root = await service.retrieve('org', 'root')
+    const ended = await service.retrieve('org', 'ended')
+    expect(root.data?.progressStatus).toBe('reported')
+    expect(ended.data?.progressStatus).toBe('unknown')
   })
   it('reports no progress for a live execution with stale plan activity and unknown once idle', async () => {
     rows.push(
@@ -1775,18 +1806,12 @@ Without Projects access, return report for orchestrator to save, then:
         runId: 'run-2',
         parentExecutionId: 'orchestrator',
         delegationDepth: 1,
+      }),
+      row('orchestrator', {
+        finishedAt: timestamp - 100_000n,
+        sessionOutcome: 'completed',
+        role: 'orchestrator',
       })
-    )
-    mocks.byIds.mockImplementationOnce(async (...args: unknown[]) =>
-      (args[2] as string[]).includes('orchestrator')
-        ? [
-            row('orchestrator', {
-              finishedAt: timestamp - 100_000n,
-              sessionOutcome: 'completed',
-              role: 'orchestrator',
-            }),
-          ]
-        : []
     )
     const sessions = (await service.list('org')).data?.sessions ?? []
     expect(sessions.map((session) => session.id)).toEqual(['orchestrator'])
@@ -2090,24 +2115,11 @@ describe('session activity', () => {
     expect(mapSession(stored, 'root', Date.now()).activity).toBeUndefined()
   })
 
-  it('batches projection, item, and runtime event queries for 20 listed sessions in a fixed query count', async () => {
+  it('batches projection, item, and runtime event queries for a Run of 20 sessions in a fixed query count', async () => {
     const count = 20
     const sessionRows = Array.from({ length: count }, (_, idx) =>
       row(`exec-${idx}`, {
-        runId: `run-${idx}`,
-        run: {
-          id: `run-${idx}`,
-          projectId: 'project',
-          issueId: `issue-${idx}`,
-          title: `Task ${idx}`,
-          issue: {
-            id: `issue-${idx}`,
-            identifier: `PRJ-${idx + 1}`,
-            title: `Task ${idx}`,
-            goalId: null,
-          },
-          steps: [],
-        },
+        ...(idx > 0 ? { parentExecutionId: 'exec-0', delegationDepth: 1 } : {}),
         lastServerActivityAt: timestamp + BigInt(idx),
       })
     )
@@ -2183,10 +2195,10 @@ describe('session activity', () => {
       },
     ])
 
-    const result = await service.list('org', { limit: 50 })
+    const result = await service.retrieve('org', 'exec-0')
 
     expect(result.error).toBeNull()
-    expect(result.data?.sessions).toHaveLength(20)
+    expect(result.data?.children).toHaveLength(19)
     expect(tx.executionRuntimeProjection.findMany).toHaveBeenCalledTimes(1)
     expect(tx.executionItem.findMany).toHaveBeenCalledTimes(1)
     expect(tx.runtimeEvent.findMany).toHaveBeenCalledTimes(1)
@@ -2241,8 +2253,7 @@ describe('session activity', () => {
       orderBy: [{ occurredAt: 'desc' }, { receivedAt: 'desc' }, { id: 'desc' }],
     })
 
-    const first = result.data?.sessions.find((s) => s.id === 'exec-0')
-    expect(first?.runtimeSummary).toMatchObject({
+    expect(result.data?.runtimeSummary).toMatchObject({
       source: 'stream',
       observerHealth: 'healthy',
       currentTool: { name: 'Edit', category: 'editing' },
@@ -2250,18 +2261,11 @@ describe('session activity', () => {
       tokens: { in: 120, out: 30, cached: 10 },
     })
 
-    const last = result.data?.sessions.find((s) => s.id === 'exec-19')
+    const last = result.data?.children?.find((s) => s.id === 'exec-19')
     expect(last?.runtimeSummary).toMatchObject({
       source: 'none',
       observerHealth: 'degraded',
       waiting: { reason: 'input', detail: 'Awaiting reply' },
-    })
-
-    const single = await service.retrieve('org', 'exec-0')
-    expect(single.data?.runtimeSummary).toMatchObject({
-      source: 'stream',
-      observerHealth: 'healthy',
-      currentTool: { name: 'Edit', category: 'editing' },
     })
   })
 
@@ -2695,13 +2699,14 @@ describe('session activity', () => {
   describe('bounded live listing (defect E)', () => {
     it('loads only open and recently ended rows, never the whole history', async () => {
       await service.list('org', {})
-      const since = mocks.list.mock.calls.at(-1)![2] as bigint
-      expect(since).toBe(timestamp - 24n * 60n * 60n)
+      expect(mocks.list).toHaveBeenLastCalledWith(tx, 'tenant', {
+        endedSince: timestamp - 24n * 60n * 60n,
+      })
     })
 
     it('lists ended history without a window but capped by the repository', async () => {
       await service.list('org', { state: 'ended' })
-      expect(mocks.list.mock.calls.at(-1)![2]).toBeUndefined()
+      expect(mocks.list).toHaveBeenLastCalledWith(tx, 'tenant', {})
     })
   })
 
