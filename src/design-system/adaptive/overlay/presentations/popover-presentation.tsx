@@ -4,14 +4,15 @@ import * as React from 'react'
 import { Menu } from '@base-ui/react/menu'
 import { Popover } from '@base-ui/react/popover'
 
-import { OverlayBody } from '../overlay-parts'
+import { OverlayBody, OverlayHeaderCapsule } from '../overlay-parts'
 import type { PresentationProps } from '../types'
 import { finalFocusTo } from './shared'
 
 /**
  * Anchored popover. A `menu` is a Base UI Menu (role="menu", arrow keys,
  * typeahead) that grows out of its anchor's corner; a `picker` is a Popover
- * with a title.
+ * with a title, and with `headerActions` a header that stays while the body
+ * scrolls.
  */
 export function PopoverPresentation({
   id,
@@ -21,6 +22,8 @@ export function PopoverPresentation({
   title,
   description,
   anchor,
+  headerActions = [],
+  size,
   loading,
   returnFocus,
   interceptLinks,
@@ -68,13 +71,24 @@ export function PopoverPresentation({
             data-console-ds=""
             data-overlay-id={id}
             data-intent={intent}
+            data-size={size}
+            data-actions={headerActions.length > 0 || undefined}
             finalFocus={finalFocusTo(returnFocus)}
             onClickCapture={interceptLinks}
             className="ds-overlay-popover"
           >
-            <Popover.Title className="ds-overlay-popover-title">
-              {title}
-            </Popover.Title>
+            {headerActions.length > 0 ? (
+              <div className="ds-overlay-popover-header">
+                <Popover.Title className="ds-overlay-title">
+                  {title}
+                </Popover.Title>
+                <OverlayHeaderCapsule actions={headerActions} />
+              </div>
+            ) : (
+              <Popover.Title className="ds-overlay-popover-title">
+                {title}
+              </Popover.Title>
+            )}
             {description ? (
               <Popover.Description className="sr-only">
                 {description}

@@ -200,4 +200,70 @@ describe('Overlay', () => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     )
   })
+
+  it('keeps a plain title on a popover without actions', async () => {
+    render(
+      <Overlay
+        id="test.picker"
+        intent="picker"
+        open
+        onOpenChange={() => {}}
+        title="Status"
+      >
+        <p>Body text</p>
+      </Overlay>
+    )
+    const popover = await screen.findByRole('dialog', { name: 'Status' })
+    expect(popover.querySelector('.ds-overlay-popover-title')).toHaveTextContent(
+      'Status'
+    )
+    expect(popover).not.toHaveAttribute('data-actions')
+    expect(
+      popover.querySelector('[data-slot="overlay-header-actions"]')
+    ).toBeNull()
+  })
+
+  it('draws header actions beside the title of a popover', async () => {
+    const user = userEvent.setup()
+    const onRefresh = vi.fn()
+    const onAbout = vi.fn()
+    render(
+      <Overlay
+        id="test.picker"
+        intent="picker"
+        open
+        onOpenChange={() => {}}
+        title="Usage"
+        headerActions={[
+          {
+            id: 'refresh',
+            label: 'Refresh',
+            icon: createActionIcon(ConsoleActionPencil),
+            onSelect: onRefresh,
+            busy: true,
+          },
+          {
+            id: 'about',
+            label: 'About',
+            icon: createActionIcon(ConsoleActionTrash),
+            onSelect: onAbout,
+            pressed: true,
+          },
+        ]}
+      >
+        <p>Body text</p>
+      </Overlay>
+    )
+    const popover = await screen.findByRole('dialog', { name: 'Usage' })
+    expect(popover).toHaveAttribute('data-actions')
+    expect(screen.getAllByText('Usage')).toHaveLength(1)
+    const refresh = screen.getByRole('button', { name: 'Refresh' })
+    expect(refresh).toHaveAttribute('aria-busy', 'true')
+    await user.click(refresh)
+    expect(onRefresh).not.toHaveBeenCalled()
+    const about = screen.getByRole('button', { name: 'About' })
+    expect(about).toHaveAttribute('aria-expanded', 'true')
+    await user.click(about)
+    expect(onAbout).toHaveBeenCalledOnce()
+  })
 })

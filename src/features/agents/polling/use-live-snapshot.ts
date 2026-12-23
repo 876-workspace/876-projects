@@ -22,8 +22,10 @@ export function useLiveSnapshot<T>(
   fetchSnapshot: (
     request: LiveSnapshotRequest
   ) => Promise<LiveSnapshotResult<T>>,
-  intervalMs: (data: T) => number
+  intervalMs: (data: T) => number,
+  options?: { retryDelaysMs?: readonly number[] }
 ) {
+  const retryDelaysMs = options?.retryDelaysMs
   const [initialClock] = useState(generatedAt)
   const [now, setNow] = useNow(initialClock, enabled)
   const [data, setData] = useState(initialData)
@@ -38,6 +40,7 @@ export function useLiveSnapshot<T>(
     authRequired: false,
     failure: initialStatus === 'error' ? 'server' : null,
     status: null,
+    failures: 0,
   })
   const currentData = useRef(data)
   const controller = useRef<LiveRefreshController<T> | null>(null)
@@ -57,6 +60,7 @@ export function useLiveSnapshot<T>(
       initialServerNow: initial.generatedAt,
       fetchSnapshot,
       intervalMs: () => intervalMs(currentData.current),
+      retryDelaysMs,
       visible: () => !document.hidden && !idle,
       online: () => navigator.onLine,
       apply: ({ data: next, serverNow, ...state }) => {
@@ -150,7 +154,7 @@ export function useLiveSnapshot<T>(
       window.removeEventListener('pageshow', pageshow)
       window.removeEventListener('pagehide', hidden)
     }
-  }, [enabled, fetchSnapshot, intervalMs, setNow])
+  }, [enabled, fetchSnapshot, intervalMs, retryDelaysMs, setNow])
 
   useEffect(() => {
     if (seed.current === initialData) return

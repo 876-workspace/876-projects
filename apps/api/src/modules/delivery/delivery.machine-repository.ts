@@ -203,6 +203,26 @@ export function listMachines(tenantId: string) {
   })
 }
 
+/** Every machine with only what identifies it and decides who may see it, for reads that need no heartbeat facts. */
+export function listMachineIdentities(tenantId: string) {
+  return prisma.machine.findMany({
+    where: { tenantId, retiredAt: null },
+    select: {
+      id: true,
+      label: true,
+      osFingerprint: true,
+      lastHeartbeatAt: true,
+      sampledAt: true,
+      updatedAt: true,
+      createdAt: true,
+      ownerUserId: true,
+      visibility: true,
+      enrollments: { select: { revokedAt: true } },
+    },
+    orderBy: [{ label: 'asc' }, { id: 'asc' }],
+  })
+}
+
 /** The usage ledger: one row per account, bucket and window, whichever machine read it. */
 export function listLimitSnapshots(tenantId: string) {
   return prisma.agentLimitSnapshot.findMany({

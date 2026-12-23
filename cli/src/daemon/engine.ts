@@ -78,12 +78,14 @@ import { queueHeartbeats, HEARTBEAT_MS } from './heartbeat.js'
 import type { Journal } from './journal.js'
 import type { Delivery, Outbox, QueuedOp } from './outbox.js'
 import {
+  detectScopeSupport,
   pruneRunLogs,
   readLogTail,
   runLogPath,
   spawnManaged,
   terminateGroup,
   workerScopeUnit,
+  type ScopeSupport,
   type Spawned,
 } from './processes.js'
 import { guardedPath } from './guard-bin.js'
@@ -266,6 +268,8 @@ export type EngineOptions = {
   maxWorkersProvider?: () => Promise<number | undefined>
   /** Give each worker its own systemd scope so a daemon crash leaves it running. */
   workerScopes?: boolean
+  /** Which systemd manager can give a worker its own scope; tests inject it. */
+  scopeSupport?: () => ScopeSupport
   /** Whether the kernel log names the worker's processes or scope in an out-of-memory kill; tests inject it. */
   oomKilled?: (target: OomTarget, sinceMs: number) => Promise<boolean>
   /** The process table, for the live-children check; tests inject it. */
@@ -4483,6 +4487,28 @@ export class Engine {
       endReason: entry.endReason,
       reportId: entry.reportId ?? entry.recoveryReportId,
     }
+  }
+
+  /**
+   * Whether a restart now would interrupt a worker: one that is starting, or
+   * one running as this daemon's own child because the machine cannot give it
+   * a scope. A worker in its own scope, and a launch that is only waiting for
+   * a dependency or a slot, both carry on under the next daemon.
+   */
+  hasActiveStarts(): boolean {
+    if (
+      this.launchRequests.size > 0 ||
+      this.spawning.size > 0 ||
+      this.admittingEntries.size > 0
+    )
+      return true
+    const scoped =
+      this.options.workerScopes === true &&
+      (this.options.scopeSupport ?? detectScopeSupport)() !== null
+    return (
+      !scoped &&
+      this.entries().some((entry) => entry.managed && entry.phase === 'running')
+    )
   }
 
   processes() {

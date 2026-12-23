@@ -13,7 +13,7 @@ import { getProjectsApiContext } from './api-context.js'
 import { shouldReauthenticate } from './reauth.js'
 import { getAuthSession, isSignedSession } from './session.js'
 
-import type { ApiContext } from '@/types/access'
+import type { ApiAccess, ApiContext } from '@/types/access'
 
 type ResolvedApiAccess =
   | {
@@ -93,14 +93,20 @@ export async function requireApiPermission(
 
 /**
  * Requires commercial module entitlement(s) and a user permission. A composed
- * report may list several modules; every listed module is required.
+ * report may list several modules; every listed module is required. Modules in
+ * `report` are never required: the answer says whether each one is available,
+ * so a route needs one access call for both.
  */
-export async function requireApiAccess(requirement: {
+export async function requireApiAccess<
+  const Reported extends string = never,
+>(requirement: {
   module: string | readonly string[]
   permission?: string
   anyPermission?: readonly string[]
   feature?: string
-}): Promise<ApiContext> {
+  /** Modules to report on without requiring them. */
+  report?: readonly Reported[]
+}): Promise<ApiAccess<Reported>> {
   const access = await resolveApiAccess()
   if (access.response) return access
 
@@ -137,5 +143,18 @@ export async function requireApiAccess(requirement: {
   )
     return { response: apiJson({ error: 'Forbidden.' }, { status: 403 }) }
 
-  return { response: null, orgId: access.orgId, userId: access.userId }
+  const reported = requirement.report && {
+    modules: Object.fromEntries(
+      requirement.report.map((module) => [
+        module,
+        canAccessModule(access.context, module),
+      ])
+    ),
+  }
+  return {
+    response: null,
+    orgId: access.orgId,
+    userId: access.userId,
+    ...reported,
+  } as ApiAccess<Reported>
 }

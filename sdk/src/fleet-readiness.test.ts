@@ -228,6 +228,64 @@ describe('fleetAccountReadiness', () => {
     expect(fleetAccountReadiness(value, [], NOW).state).toBe('signed-out')
   })
 
+  describe.each([
+    ['the account', null],
+    ['one install', 'install:mch_a:~/.x'],
+  ])('a refusal of %s', (_name, bucket) => {
+    it.each([
+      ['has no reading after it', null, 'signed-out'],
+      ['is newer than the last good reading', 90, 'signed-out'],
+      ['is as old as the last good reading', 100, 'signed-out'],
+      ['is older than the last good reading', 101, 'ready'],
+    ])('%s', (_case, lastGoodAt, state) => {
+      const at = (time: number) => NOW - 200 + time
+      const value = account({
+        windows:
+          lastGoodAt === null
+            ? [
+                reading({
+                  observedAt: at(90),
+                  unreadableReason: 'reader-failed',
+                  unreadableAt: at(150),
+                }),
+              ]
+            : [reading({ observedAt: at(lastGoodAt) })],
+      })
+      const refusal = route({ bucket, observedAt: at(100) })
+      expect(fleetAccountReadiness(value, [refusal], NOW).state).toBe(state)
+    })
+  })
+
+  it('counts a reading taken after the last failed read as good', () => {
+    const value = account({
+      windows: [
+        reading({
+          observedAt: NOW - 10,
+          unreadableReason: 'auth-required',
+          unreadableAt: NOW - 20,
+        }),
+      ],
+    })
+    expect(fleetAccountReadiness(value, [route()], NOW).state).toBe('ready')
+  })
+
+  it('stays signed out when every window needed a sign-in after its reading', () => {
+    const value = account({
+      windows: ['five_hour', 'weekly'].map((windowKind) =>
+        reading({
+          windowKind,
+          observedAt: NOW - 60,
+          unreadableReason: 'auth-required',
+          unreadableAt: NOW - 10,
+        })
+      ),
+    })
+    expect(
+      fleetAccountReadiness(value, [route({ observedAt: NOW - 120 })], NOW)
+        .state
+    ).toBe('signed-out')
+  })
+
   it('separates never read, not read lately and paused', () => {
     expect(fleetAccountReadiness(account({ windows: [] }), [], NOW).state).toBe(
       'no-reading'
@@ -253,6 +311,13 @@ describe('fleetAccountReadiness', () => {
 })
 
 describe('fleetReadyNow', () => {
+  it('counts an account as ready again once it reads after a refusal', () => {
+    const accounts = [account({ windows: [reading({ observedAt: NOW - 5 })] })]
+    expect(
+      fleetReadyNow({ accounts, suspendedRoutes: [route()] }, NOW)[0]
+    ).toMatchObject({ readyOn: ['Claude A'], attention: [] })
+  })
+
   it('groups by harness, with the soonest account to open when none is ready', () => {
     const groups = fleetReadyNow(
       {

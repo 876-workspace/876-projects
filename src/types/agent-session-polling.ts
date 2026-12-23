@@ -34,6 +34,8 @@ export type LiveRefreshDiagnostics = {
   failure:
     'auth' | 'timeout' | 'transport' | 'invalid-response' | 'server' | null
   status: number | null
+  /** Consecutive failed requests; a refusal (403) is not one. */
+  failures: number
 }
 
 export type LiveRefreshUpdate<T> = LiveRefreshDiagnostics & {

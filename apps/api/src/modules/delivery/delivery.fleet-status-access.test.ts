@@ -105,7 +105,14 @@ const baseAccount = {
   notes: null,
   createdAt: 100n,
   updatedAt: 100n,
-  instances: [],
+  instances: [
+    {
+      machineId: 'mch_shared',
+      harnessKey: 'claude',
+      profileKey: null,
+      enabled: true,
+    },
+  ],
 }
 
 const baseLimit = {

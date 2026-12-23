@@ -91,6 +91,26 @@ function nullableTimestamp(
   return value === null ? null : toDbUnixSeconds(value)
 }
 
+/**
+ * The catalogue plan a reported label stands for, or `undefined` to leave the
+ * stored plan alone. A stored plan that its own stored label does not lead to
+ * was chosen by a person, so a newly reported label never replaces it.
+ */
+async function planIdForReportedLabel(
+  existing: repository.AccountRow | null,
+  providerKey: string,
+  planLabel: string
+): Promise<string | null | undefined> {
+  if (existing?.planId) {
+    const fromStoredLabel = await resolveAccountPlan({
+      providerKey: existing.providerKey,
+      planLabel: existing.planLabel,
+    })
+    if (fromStoredLabel?.id !== existing.planId) return undefined
+  }
+  return (await resolveAccountPlan({ providerKey, planLabel }))?.id ?? null
+}
+
 export async function upsertAccount(
   organizationId: string,
   input: UpsertAccountInput,
@@ -121,12 +141,11 @@ export async function upsertAccount(
     input.planId !== undefined
       ? input.planId
       : typeof input.planLabel === 'string'
-        ? ((
-            await resolveAccountPlan({
-              providerKey: input.providerKey,
-              planLabel: input.planLabel,
-            })
-          )?.id ?? null)
+        ? await planIdForReportedLabel(
+            await repository.findAccountByRef(tenant.data.id, input.accountRef),
+            input.providerKey,
+            input.planLabel
+          )
         : undefined
   const row = await repository.upsertAccount({
     id: generateId('account'),
