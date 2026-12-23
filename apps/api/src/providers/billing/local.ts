@@ -86,7 +86,7 @@ async function invoiceFetch(
     description: line.description ?? '',
     unit: null,
     position,
-    quantity: line.quantity,
+    quantity: String(line.quantity),
     unitAmount: line.unitAmount,
     taxAmount: line.taxAmount,
     discountAmount: line.discountAmount,

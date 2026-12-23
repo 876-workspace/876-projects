@@ -108,6 +108,7 @@ const STATUS_LABELS: Record<string, string> = {
   draft: 'Draft',
   requested: 'Requested',
   SENT: 'Sent',
+  PENDING_APPROVAL: 'Pending approval',
   OPEN: 'Open',
   PARTIALLY_PAID: 'Partially paid',
   OVERDUE: 'Overdue',

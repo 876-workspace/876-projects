@@ -508,8 +508,10 @@ export async function PortalInvoicesData({
             {invoice.invoiceId}
           </span>
           <span className="text-fg-muted text-caption">
-            {invoice.status} · {invoice.billedHours.toFixed(1)} hours ·{' '}
-            {invoice.entryCount}{' '}
+            {invoice.status === 'PENDING_APPROVAL'
+              ? 'Pending approval'
+              : invoice.status}{' '}
+            · {invoice.billedHours.toFixed(1)} hours · {invoice.entryCount}{' '}
             {invoice.entryCount === 1 ? 'entry' : 'entries'}
           </span>
         </li>

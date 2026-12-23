@@ -1,6 +1,20 @@
 import type { LateFeeCalculationType, TaxBehavior } from './enums.js'
 import type { MinorAmount } from './common.js'
 import type { CustomFieldValues } from './custom-field.js'
+import type { ExchangeSnapshot } from './exchange-snapshot.js'
+
+/** What one promotion took off one saved document line. */
+export interface DocumentDiscount {
+  object: 'document_discount'
+  id: string
+  lineId: string
+  promotionId: string
+  couponId: string
+  name: string
+  code: string | null
+  /** Integer minor units, part of the line's discount amount. */
+  amount: string
+}
 
 /**
  * A line used when creating a quote or invoice.
@@ -396,6 +410,7 @@ export interface DeletedInvoice {
 export interface InvoiceListParams {
   status?:
     | 'DRAFT'
+    | 'PENDING_APPROVAL'
     | 'OPEN'
     | 'SENT'
     | 'PARTIALLY_PAID'
@@ -410,7 +425,7 @@ export interface InvoiceListParams {
  * A tenant invoice resource returned by the list endpoint.
  * The API guarantees object/id and uses a passthrough shape for forward compat.
  */
-export type Invoice = {
+export type Invoice = ExchangeSnapshot & {
   customFields: CustomFieldValues
   object: 'invoice'
   id: string
@@ -499,12 +514,20 @@ export interface DeletedQuote {
 }
 
 /** Full invoice returned by retrieve, including immutable line snapshots. */
-export interface InvoiceDetail {
+export interface InvoiceDetail extends ExchangeSnapshot {
+  /** What promotions took off the lines; part of each line's discount. */
+  discounts?: DocumentDiscount[]
+  billingProjectId?: string | null
+  /** ID of the CRM deal the document belongs to, or null. */
+  opportunityId?: string | null
+  /** Stock location the document sells from; null uses the default. */
+  locationId?: string | null
   object: 'invoice'
   id: string
   number: string
   status:
     | 'DRAFT'
+    | 'PENDING_APPROVAL'
     | 'OPEN'
     | 'SENT'
     | 'PARTIALLY_PAID'
@@ -602,7 +625,8 @@ export interface InvoiceLine {
   variantId: string | null
   priceId: string | null
   description: string
-  quantity: number
+  /** Decimal string with up to four decimals, e.g. `"2.5"`. */
+  quantity: string
   position: number
   unitAmount: string
   taxAmount: string

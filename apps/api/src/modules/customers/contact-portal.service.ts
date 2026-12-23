@@ -56,7 +56,11 @@ export const PORTAL_CHANGE_ORDER_STATUSES = [
   'closed',
 ] as const
 
-const HIDDEN_INVOICE_STATUSES = new Set(['DRAFT', 'VOID'])
+const HIDDEN_INVOICE_STATUSES = new Set([
+  'DRAFT',
+  'PENDING_APPROVAL',
+  'VOID',
+])
 
 const submitRequestSchema = z.strictObject({
   subject: z.string().trim().min(1).max(300),

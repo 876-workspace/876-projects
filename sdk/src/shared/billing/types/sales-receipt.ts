@@ -1,5 +1,6 @@
 import type { List, MinorAmount } from './common.js'
-import type { DocumentLineCreateParams } from './invoice.js'
+import type { DocumentDiscount, DocumentLineCreateParams } from './invoice.js'
+import type { ExchangeSnapshot } from './exchange-snapshot.js'
 import type { TaxBehavior } from './enums.js'
 import type { CustomFieldValues } from './custom-field.js'
 
@@ -72,7 +73,11 @@ export interface SalesReceiptListParams {
   customerId?: string
 }
 
-export type SalesReceipt = {
+export type SalesReceipt = ExchangeSnapshot & {
+  /** What promotions took off the lines; on single-receipt retrieval. */
+  discounts?: DocumentDiscount[]
+  /** ID of the CRM deal the document belongs to, or null. */
+  opportunityId?: string | null
   customFields: CustomFieldValues
   object: 'sales_receipt'
   id: string
