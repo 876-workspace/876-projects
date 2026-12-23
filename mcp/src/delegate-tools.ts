@@ -25,6 +25,7 @@ import {
   RexLaunchError,
   REX_UNAVAILABLE_HINT,
   type HostEnvironment,
+  readSessionState,
 } from '@876/agent-runtime'
 
 import {
@@ -246,6 +247,10 @@ export function formatDelegationStatusLines(child: DelegationStatus): string {
   return lines.join('\n')
 }
 
+/** How long a synchronous wait goes between API reads: doubling to the cap. */
+const WAIT_LIST_MIN_MS = 5_000
+const WAIT_LIST_MAX_MS = 30_000
+
 const TERMINAL_STATUSES = new Set([
   'completed',
   'partial',
@@ -329,8 +334,17 @@ export async function waitForDelegationTerminal(options: {
         ? await options.getDaemonClient()
         : null
 
+  // The daemon answers for local workers at once; the API is asked on a
+  // backoff (5 s, doubling to 30 s) for remote workers and questions.
+  let listDelayMs = WAIT_LIST_MIN_MS
+  let listDueAt = Date.now() + listDelayMs
   while (Date.now() - started < timeoutMs) {
-    const slice = Math.min(5000, timeoutMs - (Date.now() - started))
+    const slice = Math.min(
+      5000,
+      timeoutMs - (Date.now() - started),
+      Math.max(25, listDueAt - Date.now())
+    )
+    let ended = false
 
     if (daemonClient) {
       try {
@@ -346,6 +360,7 @@ export async function waitForDelegationTerminal(options: {
           event?.runtimeStatus &&
           DAEMON_TERMINAL_RUNTIME.has(event.runtimeStatus)
         ) {
+          ended = true
           const result = actionable(
             await list({ taskId: event.executionId ?? taskId })
           )
@@ -359,8 +374,11 @@ export async function waitForDelegationTerminal(options: {
       await pause(slice)
     }
 
+    if (!ended && Date.now() < listDueAt) continue
     const result = actionable(await list({ taskId }))
     if (result) return { ...result, waitTimedOut: false }
+    listDelayMs = Math.min(WAIT_LIST_MAX_MS, listDelayMs * 2)
+    listDueAt = Date.now() + listDelayMs
   }
 
   const items = await list({ taskId })
@@ -578,7 +596,8 @@ export function registerDelegateTools(
       }
 
       if (!configuredCaller) {
-        const session = await client.agentSessions.retrieve(
+        const session = await readSessionState(
+          client.agentSessions,
           config.organizationId,
           parentExecutionId
         )
@@ -882,7 +901,8 @@ export function registerDelegateTools(
       let authority: string | null = null
 
       try {
-        const sessionRes = await client.agentSessions.retrieve(
+        const sessionRes = await readSessionState(
+          client.agentSessions,
           config.organizationId,
           taskId
         )

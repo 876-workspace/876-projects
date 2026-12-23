@@ -13,15 +13,22 @@ import { resumeEnv } from './child-env.js'
 import type { DaemonApi, DaemonCommand } from './api.js'
 import type { RemoteHeavyJobOutcome } from './remote-job.js'
 import {
+  CAPABILITIES_TTL_MS,
+  COMMAND_POLL_BUSY_MAX_MS,
   COMMAND_POLL_MIN_MS,
+  COMMAND_POLL_WARM_MS,
+  COMMAND_WARM_WINDOW_MS,
   REPORT_MIN_INTERVAL_MS,
   createPollBackoff,
 } from './poll-backoff.js'
 
 /**
- * Idle polls back off from 5 s to 60 s; any command or local activity resets
- * to 5 s. Delegate admission treats a daemon as polling for
- * REMOTE_DAEMON_POLL_STALE_SECONDS, which stays above this cap.
+ * Idle polls back off from 15 s to 60 s; any command or local activity resets
+ * to 15 s. Work started on this machine reaches the daemon over its socket and
+ * never waits for a poll. Work from elsewhere waits at most 60 s on an idle
+ * machine, 30 s while workers run here and 9 s for five minutes after the last
+ * remote command. Delegate admission treats a daemon as polling for
+ * REMOTE_DAEMON_POLL_STALE_SECONDS, which stays above the longest interval.
  */
 export { POLL_MAX_MS as COMMAND_POLL_MAX_MS } from './poll-backoff.js'
 
@@ -129,11 +136,14 @@ export function startCommandChannel(options: {
    * from the last poll resets the backoff to 15 s.
    */
   activitySignature?: () => string
+  /** True while managed workers run here, so a cancel is picked up sooner. */
+  busy?: () => boolean
   now?: () => number
 }) {
   const backoff = createPollBackoff({ minMs: COMMAND_POLL_MIN_MS })
   const nowMs = options.now ?? Date.now
   let lastActivity: string | undefined
+  let lastCommandAt: number | null = null
   let capabilities: {
     at: number
     value: RuntimeCapabilitiesLike | null
@@ -181,10 +191,11 @@ export function startCommandChannel(options: {
         const api = options.api()
         if (options.isDraining?.()) return
         if (!api?.commands || !api.ackCommand) return
-        // Capabilities change rarely: ask at most once a minute.
+        // Capabilities change rarely. A failed read is retried after a minute.
         if (
           !capabilities ||
-          nowMs() - capabilities.at >= REPORT_MIN_INTERVAL_MS
+          nowMs() - capabilities.at >=
+            (capabilities.value ? CAPABILITIES_TTL_MS : REPORT_MIN_INTERVAL_MS)
         )
           capabilities = {
             at: nowMs(),
@@ -203,7 +214,10 @@ export function startCommandChannel(options: {
           options.machineId,
           controller.signal
         )
-        if (commands?.length) backoff.reset()
+        if (commands?.length) {
+          backoff.reset()
+          lastCommandAt = nowMs()
+        }
         for (const command of commands ?? []) {
           if (controller.signal.aborted) break
           if (command.kind === 'cancel') {
@@ -365,6 +379,16 @@ export function startCommandChannel(options: {
     await run
   }
   let timer: ReturnType<typeof setTimeout> | undefined
+  const nextDelay = () => {
+    let delay = backoff.next()
+    if (options.busy?.()) delay = Math.min(delay, COMMAND_POLL_BUSY_MAX_MS)
+    if (
+      lastCommandAt !== null &&
+      nowMs() - lastCommandAt < COMMAND_WARM_WINDOW_MS
+    )
+      delay = Math.min(delay, COMMAND_POLL_WARM_MS)
+    return delay
+  }
   const schedule = () => {
     if (controller.signal.aborted) return
     if (timer) clearTimeout(timer)
@@ -375,7 +399,7 @@ export function startCommandChannel(options: {
     }
     timer = setTimeout(
       () => void tick().finally(schedule),
-      options.intervalMs ?? backoff.next()
+      options.intervalMs ?? nextDelay()
     )
     timer.unref?.()
   }

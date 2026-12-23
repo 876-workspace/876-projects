@@ -467,8 +467,14 @@ describe('daemon command-channel', () => {
 describe('daemon command-channel idle backoff', () => {
   afterEach(() => vi.useRealTimers())
 
-  function idleChannel(extra: { activitySignature?: () => string } = {}) {
-    const commands = vi.fn(async () => [])
+  function idleChannel(
+    extra: {
+      activitySignature?: () => string
+      busy?: () => boolean
+      commands?: () => Promise<unknown[]>
+    } = {}
+  ) {
+    const commands = vi.fn(extra.commands ?? (async () => []))
     const capabilities = vi.fn(async () => ({ remoteContinue: true }))
     const channel = startCommandChannel({
       machineId: 'machine-uuid',
@@ -480,7 +486,8 @@ describe('daemon command-channel idle backoff', () => {
         }) as unknown as DaemonApi,
       launchResume: vi.fn(),
       log: vi.fn(),
-      ...extra,
+      activitySignature: extra.activitySignature,
+      busy: extra.busy,
     })
     return { channel, commands, capabilities }
   }
@@ -515,6 +522,33 @@ describe('daemon command-channel idle backoff', () => {
     channel.markActivity()
     await vi.advanceTimersByTimeAsync(15_000)
     expect(commands).toHaveBeenCalledTimes(4)
+    channel.stop()
+  })
+
+  it('never waits more than 30 s between polls while workers run here', async () => {
+    vi.useFakeTimers()
+    const { channel, commands } = idleChannel({ busy: () => true })
+    await vi.advanceTimersByTimeAsync(15_000 + 30_000 * 4)
+    expect(commands).toHaveBeenCalledTimes(5)
+    channel.stop()
+  })
+
+  it('picks up remote work on an idle machine within 60 s, and what follows within 10 s', async () => {
+    vi.useFakeTimers()
+    const queued: unknown[][] = []
+    const { channel, commands } = idleChannel({
+      commands: async () => queued.shift() ?? [],
+    })
+    // Ten idle minutes: one poll a minute.
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(commands.mock.calls.length).toBeLessThanOrEqual(12)
+    const idle = commands.mock.calls.length
+    queued.push([{ id: 'dcmd_1', kind: 'unknown', payload: {} }])
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(commands.mock.calls.length).toBeGreaterThan(idle)
+    const warm = commands.mock.calls.length
+    await vi.advanceTimersByTimeAsync(9_000)
+    expect(commands.mock.calls.length).toBeGreaterThan(warm)
     channel.stop()
   })
 })

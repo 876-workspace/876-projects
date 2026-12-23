@@ -47,6 +47,8 @@ import {
 import { ObserverTokens } from './taps/observer-tokens.js'
 import { readAccountsConfig, syncAccountsToApi } from './accounts.js'
 import { createChangeThrottle } from './poll-backoff.js'
+import { startSessionUpdateFlush } from './session-update-flush.js'
+import { supersedeSessionUpdate } from '../session-updates.js'
 import type { DetectedPlan } from './plan-label.js'
 import { importProfiles, legacyProfilesPath } from './import-profiles.js'
 import { machineConfig, machineId } from './machine.js'
@@ -439,6 +441,10 @@ export async function runDaemon(
       return match ? { jobClass: match.jobClass, key: match.key } : null
     },
     activity: async (id, text, isRunning) => {
+      // An older activity line still held must not arrive after this one.
+      await supersedeSessionUpdate(options.homeDir, id, ['activity']).catch(
+        () => undefined
+      )
       await api()?.activity?.(id, text, isRunning)
     },
     warn: (message) => void log(message),
@@ -548,6 +554,8 @@ export async function runDaemon(
       },
     }
   )
+  /** Set once the notice cache exists. */
+  let clearNotices: () => void = () => {}
   outbox = new Outbox(
     paths.outbox,
     async (op) => {
@@ -574,8 +582,12 @@ export async function runDaemon(
           ])
         lastApiError = message
       },
-      onDelivered: (op, result) =>
-        void running.onDelivered(op, { ok: true, ...result }),
+      onDelivered: (op, result) => {
+        // A worker's report or end makes a notice for its parent: ask again.
+        if (op.kind === 'report' || op.kind === 'end-session')
+          clearNotices()
+        void running.onDelivered(op, { ok: true, ...result })
+      },
     }
   )
   let lastApiError: string | null = null
@@ -638,6 +650,7 @@ export async function runDaemon(
   })
   machine.rexFacts = () => rex.facts
   const noticesCache = createDaemonNoticesCache(delegationApi)
+  clearNotices = () => noticesCache.clear()
   const delegationContext = (api: DelegationApi) => ({
     api,
     engine: running,
@@ -857,6 +870,12 @@ export async function runDaemon(
             .join(',')
         : '',
     isDraining: () => machine.isDraining,
+    busy: () =>
+      Boolean(
+        running
+          ?.processes()
+          .some((process) => process.managed && process.phase === 'running')
+      ),
     log: (message) => void log(message),
     launchResume: resumeLauncher(async (executionId) => {
       const session = await api()?.session(executionId)
@@ -924,6 +943,7 @@ export async function runDaemon(
   let stopping: Promise<void> | null = null
   let stopLocalTools: () => void = () => {}
   let stopOfflineSync: () => void = () => {}
+  let stopSessionUpdates: () => void = () => {}
   let quotaTimer: ReturnType<typeof setTimeout> | undefined
   let stopSignInChecks: () => void = () => {}
   let offlineSync: Promise<boolean | void> | undefined
@@ -947,6 +967,7 @@ export async function runDaemon(
     (stopping ??= (async () => {
       try {
         stopOfflineSync()
+        stopSessionUpdates()
         clearTimeout(quotaTimer)
         keepAlive.stop()
         stopSignInChecks()
@@ -1281,6 +1302,9 @@ export async function runDaemon(
   tickOffline()
   heavy.start()
   cleanup.start()
+  stopSessionUpdates = startSessionUpdateFlush(options.homeDir, (message) =>
+    void log(message)
+  )
   const toolsRepo = localToolsRepo(options.homeDir, options.env)
   const launcher = eight76Launcher(options.homeDir, options.env)
   stopLocalTools = startLocalToolsRefresh(

@@ -17,7 +17,7 @@ describe('createDaemonNoticesCache', () => {
     seenAt: null,
   })
 
-  it('proxies API with 10 s cache for notices.unseen', async () => {
+  it('proxies API with a 30 s cache for notices.unseen', async () => {
     let currentTime = 1_000_000
     const now = () => currentTime
 
@@ -57,14 +57,14 @@ describe('createDaemonNoticesCache', () => {
       signal: expect.anything(),
     })
 
-    // Call 2: after 5s (within 10s TTL), hits cache, does NOT call API
+    // Call 2: after 5s (within the 30s TTL), hits cache, does NOT call API
     currentTime += 5_000
     const res2 = await cache.unseen('exec_parent')
     expect(res2.notices).toHaveLength(2)
     expect(listMock).toHaveBeenCalledTimes(1)
 
-    // Call 3: after 11s (TTL expired), calls API
-    currentTime += 6_000 // total +11s
+    // Call 3: after 31s (TTL expired), calls API
+    currentTime += 26_000 // total +31s
     listMock.mockResolvedValueOnce({
       data: {
         object: 'list',

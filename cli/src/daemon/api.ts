@@ -57,6 +57,10 @@ import {
   readCredentials,
 } from '../integration/credentials.js'
 import {
+  createFileServiceTokenStore,
+  retryRejectedServiceToken,
+} from '../integration/service-token-store.js'
+import {
   createLaunchProjectsClient,
   type LaunchProjectsClient,
   type LaunchResult,
@@ -862,9 +866,16 @@ export async function resolveDaemonCredentials(
       baseUrl: stored.projectsApiUrl,
       organizationId: stored.organizationId,
       userId: stored.userId || null,
+      // Shared with hooks, the MCP server and other commands: one exchange
+      // serves every process until the token expires or is rejected.
       credential: createProjectsServiceCredential({
         secretKey: stored.apiKey,
         baseUrl: stored.projectsApiUrl,
+        tokenStore: createFileServiceTokenStore({
+          homeDir,
+          baseUrl: stored.projectsApiUrl,
+          secretKey: stored.apiKey,
+        }),
       }),
     }
   const connect = await readConnectAccessToken(homeDir).catch(() => null)
@@ -970,7 +981,11 @@ export async function resolveDaemonApi(
   homeDir: string
 ): Promise<DaemonApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
-  const fetcher = createRetryAfterFetch()
+  if (!credentials) return null
+  const fetcher = retryRejectedServiceToken(
+    credentials.credential,
+    createRetryAfterFetch()
+  )
   return credentials
     ? createDaemonApi(
         createDaemonHttpApi({
@@ -1002,7 +1017,10 @@ export async function resolveVerificationApi(
         createDaemonHttpApi({
           ...credentials,
           client: cliClientIdentity(),
-          fetch: createRetryAfterFetch(),
+          fetch: retryRejectedServiceToken(
+            credentials.credential,
+            createRetryAfterFetch()
+          ),
         })
       )
     : null

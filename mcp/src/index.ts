@@ -1,9 +1,12 @@
+import { homedir } from 'node:os'
+
 import { serveStdio } from '@modelcontextprotocol/server/stdio'
 
 import { mcpClientIdentity, mcpStaleBuildWarning } from './build-info.js'
 import { loadConfig, missingUserNote } from './config.js'
 import { setIdentityNote } from './format.js'
 import { DelegationError, resolveDelegationPrincipal } from './principal.js'
+import { enableSharedLocalState } from './service-credential.js'
 import {
   buildLabel,
   configureRequestGuard,
@@ -21,6 +24,7 @@ async function main() {
     return
   }
   const config = await loadConfig()
+  enableSharedLocalState(homedir())
   const client = buildProjectsOperatorClient(config)
   try {
     const principal = await resolveDelegationPrincipal(client, config)

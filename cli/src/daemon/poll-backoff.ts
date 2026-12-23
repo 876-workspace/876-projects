@@ -4,6 +4,13 @@ export const POLL_MIN_MS = 5_000
 export const COMMAND_POLL_MIN_MS = 15_000
 /** Longest delay between command polls while idle. */
 export const POLL_MAX_MS = 60_000
+/** While this machine has managed workers, a cancel is picked up this soon. */
+export const COMMAND_POLL_BUSY_MAX_MS = 30_000
+/** Just after remote work arrived, more is likely: pick it up within 10 s. */
+export const COMMAND_POLL_WARM_MS = 9_000
+export const COMMAND_WARM_WINDOW_MS = 5 * 60_000
+/** Runtime capabilities are asked for again after this long. */
+export const CAPABILITIES_TTL_MS = 5 * 60_000
 /** Unchanged reports (capabilities, accounts) go out at most this often. */
 export const REPORT_MIN_INTERVAL_MS = 60_000
 

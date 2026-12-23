@@ -186,7 +186,9 @@ export const DEFAULT_TIMING: EngineTiming = {
   startupNoticeMs: DEFAULT_STARTUP_NOTICE_MS,
   startupWindowMs: 240_000,
   startupPollMs: 30_000,
-  sessionPollMs: 15_000,
+  // A backstop only: a cancel arrives on the command channel and the harness
+  // log and tap already show activity and quota refusals.
+  sessionPollMs: 120_000,
   reportWaitMs: 30_000,
   reportPollMs: 5000,
   killGraceMs: 10_000,

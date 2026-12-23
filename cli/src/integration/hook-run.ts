@@ -422,11 +422,15 @@ async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
       PROJECTS_DELEGATION_TOKEN,
     } = deps.env
     return PROJECTS_API_URL && PROJECTS_ORGANIZATION_ID
-      ? createHookSessionApi({
-          projectsApiUrl: PROJECTS_API_URL,
-          organizationId: PROJECTS_ORGANIZATION_ID,
-          delegationToken: PROJECTS_DELEGATION_TOKEN,
-        })
+      ? createHookSessionApi(
+          {
+            projectsApiUrl: PROJECTS_API_URL,
+            organizationId: PROJECTS_ORGANIZATION_ID,
+            delegationToken: PROJECTS_DELEGATION_TOKEN,
+          },
+          undefined,
+          deps.homeDir
+        )
       : null
   }
   const legacy = await readCredentials(deps.homeDir)
@@ -438,15 +442,19 @@ async function resolveApi(deps: HookDeps): Promise<HookSessionApi | null> {
     const organizationId = connect?.session.organizationId
     if (!connect || !organizationId) return null
     const baseUrl = connect.session.projectsApiUrl ?? connect.session.origin
-    return createHookClient({
-      projectsApiUrl: baseUrl,
-      organizationId,
-      credential: createConnectServiceCredential(() =>
-        readConnectAccessToken(deps.homeDir).then(
-          (read) => read?.accessToken ?? null
-        )
-      ),
-    })
+    return createHookClient(
+      {
+        projectsApiUrl: baseUrl,
+        organizationId,
+        credential: createConnectServiceCredential(() =>
+          readConnectAccessToken(deps.homeDir).then(
+            (read) => read?.accessToken ?? null
+          )
+        ),
+      },
+      undefined,
+      { homeDir: deps.homeDir }
+    )
   } catch {
     return null
   }
@@ -538,7 +546,7 @@ export function isRootSession(
 }
 
 /** The fleet digest is re-read at most this often; between reads a prompt costs no network. */
-export const FLEET_CHECK_MS = 60_000
+export const FLEET_CHECK_MS = 3 * 60_000
 
 /** The longest a hook waits for the fleet digest before it fails open. */
 export const FLEET_READ_TIMEOUT_MS = 800
@@ -800,8 +808,8 @@ async function handle(
     )
     return { t3Thread: isT3 }
   }
-  // At most one send per agent each 30 s. The server throttles activity too;
-  // this keeps tool hooks from queueing a request per tool call.
+  // A client that combines updates times every send itself. Otherwise, at most
+  // one send per agent each 30 s, so tool hooks do not post per tool call.
   type Live = {
     text: string
     kind: AgentActivityKind
@@ -811,8 +819,9 @@ async function handle(
   const touch = async (target: string, activity?: Live, force = false) => {
     if (!api) return
     const elapsed = Date.now() - (state.sent?.[target] ?? 0)
-    if (!force && elapsed < TOUCH_INTERVAL_MS) return
+    if (!force && !api.coalesces && elapsed < TOUCH_INTERVAL_MS) return
     await api.update(target, activity ? { activity } : {})
+    if (api.coalesces) return
     await commit((latest) => {
       latest.sent = { ...latest.sent, [target]: Date.now() }
       for (const key of Object.keys(latest.sent).slice(0, -50))

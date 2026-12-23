@@ -14,6 +14,14 @@ import { promisify } from 'node:util'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
 import type { Credentials } from './credentials.js'
+import { cachedRead, dropCached, writeCached } from '../local-cache.js'
+import { readSessionState, type AgentSessionState } from '../session-state.js'
+import {
+  flushSessionUpdate,
+  isRefusedSessionUpdate,
+  queueSessionUpdate,
+  SessionUpdateRefusedError,
+} from '../session-updates.js'
 import { cliClientIdentity } from '../version.js'
 import {
   createFileServiceTokenStore,
@@ -39,6 +47,8 @@ export interface HookEndInput {
   endDetail?: string
 }
 export interface HookSessionApi {
+  /** True when `update` combines and times sends itself, so callers must not drop any. */
+  readonly coalesces?: boolean
   inspectIdentity?(id: string): Promise<{ nativeRef: string | null; model: string | null; effort: string | null }>
   connected(id: string): Promise<void>
   recover(id: string, cwd: string): Promise<void>
@@ -95,6 +105,61 @@ const REQUEST_TIMEOUT_MS = 3000
 /** Starting a root session also creates its Issue and Run, which can take several seconds. */
 const START_TIMEOUT_MS = 8000
 
+/** How long hooks trust what another hook read about a session. */
+export const SESSION_VIEW_TTL_MS = 60_000
+/** A sub-agent burst shares one read of its parent's children. */
+const WORKERS_VIEW_TTL_MS = 2_000
+/** An ended session never reopens. */
+const ENDED_VIEW_TTL_MS = 24 * 60 * 60_000
+
+/** What hooks need to know about a session, and all that is kept on disk. */
+type SessionView = {
+  found: boolean
+  open: boolean
+  parentId: string | null
+  hasReport: boolean
+  nativeRef: string | null
+  model: string | null
+  effort: string | null
+  workers: { id: string; startedAt: number; briefTitle?: string }[]
+}
+
+const MISSING_SESSION: SessionView = {
+  found: false,
+  open: false,
+  parentId: null,
+  hasReport: false,
+  nativeRef: null,
+  model: null,
+  effort: null,
+  workers: [],
+}
+
+function sessionView(id: string, session: AgentSessionState): SessionView {
+  return {
+    found: true,
+    open: session.endedAt == null && session.state !== 'ended',
+    parentId: session.parentId ?? null,
+    hasReport: Boolean(session.report),
+    nativeRef: session.nativeRef ?? null,
+    model: session.identity?.model?.value ?? null,
+    effort: session.identity?.reasoningEffort?.value ?? null,
+    workers: (session.children ?? [])
+      .filter(
+        (child) =>
+          child.parentId === id &&
+          child.state !== 'ended' &&
+          child.endedAt == null &&
+          child.identity.role === 'worker'
+      )
+      .map((child) => ({
+        id: child.id,
+        startedAt: Date.parse(child.startedAt),
+        briefTitle: child.assignment?.brief?.title,
+      })),
+  }
+}
+
 /** Constructs the Projects SDK client for one organization + credential. */
 export interface HookClientConfig {
   projectsApiUrl: string
@@ -105,7 +170,12 @@ export interface HookClientConfig {
 /** Harness hooks use the same Projects SDK as the web and MCP adapters. */
 export function createHookClient(
   config: HookClientConfig,
-  fetchImpl: typeof fetch = createRetryAfterFetch()
+  fetchImpl: typeof fetch = createRetryAfterFetch(),
+  /**
+   * The machine's shared files. With them, reads are shared between hook
+   * processes and updates are combined; without them every call goes out.
+   */
+  local?: { homeDir: string; selfFlush?: boolean }
 ): HookSessionApi {
   const projectsFor = (id?: string) =>
     createProjectsClient({
@@ -128,15 +198,68 @@ export function createHookClient(
       throw new Error(result.error?.message ?? 'Projects returned no data')
     return result.data
   }
-  return {
-    async inspectIdentity(id) {
-      const session = unwrap(
-        await projectsFor(id).agentSessions.retrieve(org, id, options())
+  const viewName = (id: string) =>
+    `session:${config.projectsApiUrl}:${org}:${id}`
+  const fetchView = async (id: string): Promise<SessionView> => {
+    const result = await readSessionState(
+      projects.agentSessions,
+      org,
+      id,
+      options()
+    )
+    if (result.error) {
+      if (result.error.code === 'agent-sessions/not-found')
+        return MISSING_SESSION
+      throw new Error(result.error.message)
+    }
+    return sessionView(id, unwrap(result))
+  }
+  const view = (id: string, maxAgeMs = SESSION_VIEW_TTL_MS) =>
+    local
+      ? cachedRead<SessionView>({
+          homeDir: local.homeDir,
+          name: viewName(id),
+          ttlMs: (value) => (value.open ? maxAgeMs : ENDED_VIEW_TTL_MS),
+          read: () => fetchView(id),
+        })
+      : fetchView(id)
+  /** Before a change: a process killed midway leaves no old answer behind. */
+  const forget = async (id: string) => {
+    if (local)
+      await dropCached(local.homeDir, viewName(id)).catch(() => undefined)
+  }
+  const remember = async (id: string, value: SessionView) => {
+    if (local)
+      await writeCached(local.homeDir, viewName(id), value).catch(
+        () => undefined
       )
+  }
+  const sendUpdate = async (
+    id: string,
+    input: Parameters<typeof projects.agentSessions.update>[2]
+  ) => {
+    await forget(id)
+    const result = await projectsFor(id).agentSessions.update(
+      org,
+      id,
+      input,
+      options()
+    )
+    if (result.error && isRefusedSessionUpdate(result.error.code))
+      throw new SessionUpdateRefusedError(result.error.message)
+    const session = unwrap(result)
+    if (session.identity && session.children)
+      await remember(id, sessionView(id, session))
+  }
+  return {
+    coalesces: Boolean(local),
+    async inspectIdentity(id) {
+      const session = await view(id)
+      if (!session.found) throw new Error('Agent session not found')
       return {
-        nativeRef: session.nativeRef ?? null,
-        model: session.identity.model.value ?? null,
-        effort: session.identity.reasoningEffort.value ?? null,
+        nativeRef: session.nativeRef,
+        model: session.model,
+        effort: session.effort,
       }
     },
     async connected(id) {
@@ -150,10 +273,9 @@ export function createHookClient(
       )
     },
     async recover(id, cwd) {
-      const session = unwrap(
-        await projects.agentSessions.retrieve(org, id, options())
-      )
-      if (!session.parentId || session.report) return
+      // Read fresh: the worker may have filed its report a moment ago.
+      const session = await view(id, 0)
+      if (!session.parentId || session.hasReport) return
       let diffStat = ''
       try {
         diffStat = (
@@ -183,6 +305,11 @@ export function createHookClient(
       )
     },
     async start(input) {
+      const parentId =
+        input.parent && 'sessionId' in input.parent
+          ? input.parent.sessionId
+          : undefined
+      if (parentId) await forget(parentId)
       const data = unwrap(
         await projects.agentSessions.start(
           org,
@@ -193,27 +320,20 @@ export function createHookClient(
       return { id: data.session.id }
     },
     async update(id, input) {
-      unwrap(
-        await projectsFor(id).agentSessions.update(org, id, input, options())
+      if (!local) return sendUpdate(id, input)
+      await queueSessionUpdate(
+        {
+          homeDir: local.homeDir,
+          organizationId: org,
+          selfFlush: local.selfFlush,
+        },
+        id,
+        input,
+        sendUpdate
       )
     },
     async listWorkers(parentId) {
-      const parent = unwrap(
-        await projects.agentSessions.retrieve(org, parentId, options())
-      )
-      return (parent.children ?? [])
-        .filter(
-          (c) =>
-            c.parentId === parentId &&
-            c.state !== 'ended' &&
-            c.endedAt == null &&
-            c.identity.role === 'worker'
-        )
-        .map((c) => ({
-          id: c.id,
-          startedAt: Date.parse(c.startedAt),
-          briefTitle: c.assignment?.brief?.title,
-        }))
+      return (await view(parentId, WORKERS_VIEW_TTL_MS)).workers
     },
     async unseenNotices(id, timeoutMs) {
       return unwrap(
@@ -238,15 +358,17 @@ export function createHookClient(
       return readFleetDigest(projects, org, { executionId })
     },
     async isOpen(id) {
-      const result = await projects.agentSessions.retrieve(org, id, options())
-      if (result.error) {
-        if (result.error.code === 'agent-sessions/not-found') return false
-        throw new Error(result.error.message)
-      }
-      return result.data.endedAt == null && result.data.state !== 'ended'
+      return (await view(id)).open
     },
     async end(id, input) {
+      // The last held plan or activity goes out before the session closes.
+      if (local)
+        await flushSessionUpdate(local.homeDir, id, sendUpdate).catch(
+          () => undefined
+        )
+      await forget(id)
       unwrap(await projectsFor(id).agentSessions.end(org, id, input, options()))
+      await remember(id, { ...MISSING_SESSION, found: true })
     },
   }
 }
@@ -261,7 +383,10 @@ export type HookDelegationCredentials = {
 export function createHookSessionApi(
   credentials: Credentials | HookDelegationCredentials,
   fetchImpl: typeof fetch = createRetryAfterFetch(),
-  /** When set, issued service tokens persist across hook processes. */
+  /**
+   * When set, issued service tokens, session reads and pending updates are
+   * shared across hook processes.
+   */
   homeDir?: string
 ): HookSessionApi {
   const credential: ServiceCredential =
@@ -291,6 +416,9 @@ export function createHookSessionApi(
       organizationId: credentials.organizationId,
       credential,
     },
-    retryRejectedServiceToken(credential, fetchImpl)
+    retryRejectedServiceToken(credential, fetchImpl),
+    homeDir === undefined
+      ? undefined
+      : { homeDir, selfFlush: 'delegationToken' in credentials }
   )
 }

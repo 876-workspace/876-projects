@@ -902,10 +902,11 @@ export async function commandWait(
       : pollMs
   let iteration = 0
   // The local daemon answers every slice; the server is asked on a backoff
-  // (checkStep, doubling to 6x) that restarts when local processes change.
+  // (checkStep, doubling to 12x, a minute) that restarts when local processes
+  // change.
   const remoteBackoff = createPollBackoff({
     minMs: checkStep,
-    maxMs: checkStep * 6,
+    maxMs: checkStep * 12,
   })
   let remoteDueAt = 0
   let remoteCache: AgentSession[] = []

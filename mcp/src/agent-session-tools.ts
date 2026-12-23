@@ -3,6 +3,9 @@ import {
   OFFLINE_EXECUTION_ENV,
   readOfflineExecution,
   readProjectManifest,
+  flushSessionUpdate,
+  readSessionState,
+  supersedeSessionUpdate,
 } from '@876/agent-runtime'
 import { docsRequirementLine } from './docs-requirement-line.js'
 import {
@@ -164,7 +167,11 @@ async function isEndableDirectChild(
   parentId: string,
   childId: string
 ): Promise<boolean> {
-  const r = await client.agentSessions.retrieve(organizationId, childId)
+  const r = await readSessionState(
+    client.agentSessions,
+    organizationId,
+    childId
+  )
   if (r.error || r.data.parentId !== parentId) return false
   const status = r.data.processStatus
   return !status || !LIVE_PROCESS_STATUSES.has(status)
@@ -777,7 +784,7 @@ export function registerAgentSessionTools(
             const boundId =
               binding?.organizationId === org ? binding.sessionId : undefined
             const bound = boundId
-              ? await client.agentSessions.retrieve(org, boundId)
+              ? await readSessionState(client.agentSessions, org, boundId)
               : null
             if (bound?.error) return toolError(bound.error)
             const openBinding = bound?.data?.state !== 'ended' ? bound?.data : null
@@ -874,7 +881,11 @@ export function registerAgentSessionTools(
               const currentBound =
                 openBinding?.id === boundSession
                   ? { data: openBinding, error: null }
-                  : await client.agentSessions.retrieve(org, boundSession)
+                  : await readSessionState(
+                      client.agentSessions,
+                      org,
+                      boundSession
+                    )
               if (currentBound.error)
                 return toolError(
                   'auth/forbidden-capability',
@@ -1306,6 +1317,21 @@ export function registerAgentSessionTools(
               ? { projectId: a.project }
               : { projectKey: a.project }
             : {}
+        // What the hooks still hold must not arrive after this call: drop what
+        // this update replaces, and send the rest before an end.
+        if (name === 'session.update')
+          await supersedeSessionUpdate(
+            homedir(),
+            id,
+            (['title', 'tasks', 'note'] as const).filter(
+              (field) => a[field] !== undefined
+            )
+          ).catch(() => undefined)
+        else
+          await flushSessionUpdate(homedir(), id, async (target, input) => {
+            const sent = await client.agentSessions.update(org, target, input)
+            if (sent.error) throw new Error(sent.error.message)
+          }).catch(() => undefined)
         const r =
           name === 'session.update'
             ? await withSessionActivity(id, () =>
