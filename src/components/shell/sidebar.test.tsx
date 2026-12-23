@@ -5,6 +5,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
@@ -15,6 +16,9 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/projects',
   useRouter: () => ({ push: vi.fn() }),
 }))
+
+const mocks = vi.hoisted(() => ({ request: vi.fn() }))
+vi.mock('@/lib/client/request', () => ({ request: mocks.request }))
 
 import { AppShell } from '@/design-system/layout/app-shell'
 import { CONSOLE_SIDEBAR_COOKIE } from '@/design-system/layout/sidebar-cookie'
@@ -250,5 +254,24 @@ describe('Sidebar', () => {
     expect(
       screen.getByRole('menuitem', { name: 'Sign out' })
     ).toBeInTheDocument()
+  })
+
+  it('forgets stored usage when the user signs out', async () => {
+    mocks.request.mockResolvedValue({ data: null, error: null })
+    localStorage.setItem('876:usage-summary:org-1:usr-1', '{}')
+    renderSidebar()
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Account: Taylor Jones' })
+    )
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Sign out' }))
+
+    await waitFor(() =>
+      expect(
+        localStorage.getItem('876:usage-summary:org-1:usr-1')
+      ).toBeNull()
+    )
+    expect(mocks.request).toHaveBeenCalledWith('/api/auth/logout', {
+      method: 'POST',
+    })
   })
 })
