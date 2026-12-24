@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => {
     },
     machine: {
       findMany: vi.fn(),
+      findUnique: vi.fn(),
     },
     execution: {
       findMany: vi.fn(),
@@ -77,6 +78,7 @@ describe('execution-request.service (PROJ-246)', () => {
     mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
     mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
     mocks.tx.machine.findMany.mockResolvedValue([])
+    mocks.tx.machine.findUnique.mockResolvedValue(null)
     mocks.tx.execution.findMany.mockResolvedValue([])
     mocks.tx.executionRuntimeBinding.findMany.mockResolvedValue([])
     mocks.tx.issueClaim.findFirst.mockResolvedValue(null)
@@ -152,6 +154,24 @@ describe('execution-request.service (PROJ-246)', () => {
         ageSeconds: 600,
       }),
     ])
+  })
+
+  it('cannot claim work after retirement even if authorization preceded retirement', async () => {
+    mocks.tx.machine.findUnique.mockResolvedValueOnce({ retiredAt: BigInt(now) })
+    expect(await claimExecutionRequest(tenantId, 'mch_retired', {
+      capacity: { maxWorkers: 2, availableMb: 4000, pressure: 0 },
+      live: [],
+      holds: [],
+    }, now)).toEqual({ claimed: null, waiting: [], ended: [] })
+    expect(mocks.tx.runDispatchItem.findMany).not.toHaveBeenCalled()
+  })
+
+  it('restricts the live board to machines that have not been retired', async () => {
+    const board = await executionBoard(tenantId, undefined, now)
+    expect(mocks.prisma.machine.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tenantId, retiredAt: null },
+    }))
+    expect(board.machines).toEqual([])
   })
 
   it('lists a Rex admission row with runtime, harness, model, block ref and memory', async () => {
@@ -327,6 +347,52 @@ describe('execution-request.service (PROJ-246)', () => {
       expect.objectContaining({
         where: expect.objectContaining({ id: 'rdi_child' }),
         data: expect.objectContaining(expectedUpdate),
+      })
+    )
+  })
+
+  it('holds a request when daemon workers fill the slots without board reservations', async () => {
+    const waitingRow = {
+      id: 'rdi_child',
+      tenantId,
+      runId: 'run_child',
+      parentExecutionId: 'agex_parent',
+      issueId: 'iss_1',
+      taskId: 'agex_child',
+      spec: { join: true },
+      state: 'requested',
+      memoryMb: 1500,
+      attemptCount: 0,
+      createdAt: BigInt(now - 30),
+    }
+    mocks.tx.runDispatchItem.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([waitingRow])
+    mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 1 })
+
+    const result = await claimExecutionRequest(
+      tenantId,
+      'mch_1',
+      {
+        capacity: { workers: 3, maxWorkers: 3, availableMb: 4000, pressure: 0 },
+        live: [],
+        holds: [],
+        keys: ['agex_child'],
+      },
+      now
+    )
+
+    expect(result.claimed).toBeNull()
+    expect(mocks.tx.runDispatchItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ id: 'rdi_child' }),
+        data: expect.objectContaining({
+          state: 'queued',
+          reasonCode: 'MACHINE_AT_CAPACITY',
+          reasonDetail: '3 workers hold the machine\'s 3 slots',
+        }),
       })
     )
   })
@@ -1694,7 +1760,12 @@ describe('execution-request.service (PROJ-246)', () => {
       updatedAt: BigInt(now - 10),
       createdAt: BigInt(now - 1000),
       observedProcesses: [],
-      snapshot: { availableMemoryBytes: 4096 * 1024 * 1024, memoryPressure: 0 },
+      snapshot: {
+        sampledAt: now - 10,
+        availableMemoryBytes: 4096 * 1024 * 1024,
+        memoryPressure: 0,
+        workerHeadroom: { workers: 1, maxWorkers: 3 },
+      },
       facts: { cpuCount: 8, totalMemoryBytes: 16384 * 1024 * 1024 },
       draining: false,
       enrollments: [{ revokedAt: null }],
@@ -1713,6 +1784,13 @@ describe('execution-request.service (PROJ-246)', () => {
         ownerUserId: 'usr_b',
         visibility: 'private',
         observedProcesses: [{ pid: 9, executionId: null, harness: 'claude' }],
+      }),
+      machine({
+        id: 'mch_unsampled',
+        label: 'unsampled',
+        ownerUserId: 'usr_a',
+        visibility: 'organization',
+        snapshot: null,
       }),
     ])
     mocks.prisma.runDispatchItem.findMany.mockResolvedValueOnce([
@@ -1827,8 +1905,16 @@ describe('execution-request.service (PROJ-246)', () => {
     const shared = board.machines.find((m) => m.machineId === 'mch_shared')!
     expect(shared).toMatchObject({
       freeMemoryMb: 4096,
-      slotsFree: 4,
+      slotsFree: 2,
+      workerHeadroom: { workers: 1, maxWorkers: 3 },
+      memorySampledAt: now - 10,
       acceptingWork: true,
+    })
+    expect(board.machines.find((m) => m.machineId === 'mch_unsampled')).toMatchObject({
+      freeMemoryMb: null,
+      memorySampledAt: null,
+      slotsFree: null,
+      workerHeadroom: null,
     })
     expect(shared.orchestrators).toEqual([
       expect.objectContaining({

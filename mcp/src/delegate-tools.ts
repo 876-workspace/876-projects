@@ -760,6 +760,18 @@ export function registerDelegateTools(
       }
 
       const items = listRes.data?.data ?? []
+      if (input.taskId) {
+        const record = items.find((item) => item.taskId === input.taskId) ?? items[0]
+        if (!record)
+          return toolError(
+            'projects/execution-not-found',
+            `Task ${input.taskId} is not one of your delegated children. Read any Execution with projects_read resource execution action get.`
+          )
+        return toolSuccess(formatDelegationStatusLines(record), {
+          delegation: record,
+          delegations: [record],
+        })
+      }
       if (items.length === 0) {
         return toolSuccess('No delegated children found.', { delegations: [] })
       }

@@ -417,7 +417,9 @@ export async function enrollMachine(
         message:
           result === 'fingerprint-conflict'
             ? 'Machine ID belongs to a different OS fingerprint. The ~/.876 directory may have been copied; enroll this machine with its own machine-id.'
-            : 'Existing machine credential is missing, invalid or revoked.',
+            : result === 'retired'
+              ? 'Machine has been retired.'
+              : 'Existing machine credential is missing, invalid or revoked.',
       }),
     }
   const accountRefSalt = await ensureTenantAccountRefSalt(tenant.data.id)
@@ -722,7 +724,9 @@ export async function fleetStatus(
     return {
       ...account,
       history: trend?.history ?? [],
-      collector: trend?.collector ?? null,
+      collector: trend?.collector && visibleMachineIds.has(trend.collector.machineId)
+        ? trend.collector
+        : null,
       readiness: fleetAccountReadiness(account, suspendedRoutes, now),
     }
   })
@@ -835,6 +839,20 @@ export async function drainMachine(
     BigInt(now)
   )
   return { data: serializeMachine(row, now), error: null }
+}
+
+export async function retireMachine(
+  organizationId: string,
+  machine: string
+): Promise<ServiceResult<{ retired: boolean }>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error) return tenant
+  const result = await repository.retireMachine(tenant.data.id, machine, BigInt(nowUnixSeconds()))
+  if (result === 'not-found')
+    return { data: null, error: getError('projects/machine-not-found') }
+  if (result === 'ambiguous')
+    return { data: null, error: getError('projects/machine-ambiguous') }
+  return { data: { retired: true }, error: null }
 }
 
 export async function revokeMachine(

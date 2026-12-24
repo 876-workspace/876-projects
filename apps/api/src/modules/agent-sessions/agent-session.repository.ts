@@ -286,6 +286,50 @@ export const list = (
     ],
     take: SESSION_LIST_LIMIT,
   })
+/**
+ * Rows by id, for the ancestors of listed sessions that the ended-window cut
+ * left out: without them a live worker loses its orchestrator in the tree.
+ */
+export const byIds = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  ids: readonly string[]
+) =>
+  ids.length === 0
+    ? Promise.resolve([])
+    : tx.execution.findMany({
+        where: { tenantId, id: { in: [...ids] }, ...sessionExecution },
+        include: sessionInclude,
+      })
+
+/** Ancestor hops `withAncestors` follows; lineage deeper than this is rare. */
+const ANCESTOR_HOPS = 8
+
+/** Adds every missing ancestor of the given rows, a level at a time. */
+export async function withAncestors<
+  Row extends { id: string; parentExecutionId: string | null },
+>(
+  rows: Row[],
+  load: (ids: string[]) => Promise<Row[]>
+): Promise<Row[]> {
+  const all = [...rows]
+  const known = new Set(all.map((row) => row.id))
+  for (let hop = 0; hop < ANCESTOR_HOPS; hop++) {
+    const missing = [
+      ...new Set(
+        all
+          .map((row) => row.parentExecutionId)
+          .filter((id): id is string => Boolean(id) && !known.has(id!))
+      ),
+    ]
+    if (missing.length === 0) break
+    const found = await load(missing)
+    for (const id of missing) known.add(id)
+    for (const row of found) all.push(row)
+    if (found.length === 0) break
+  }
+  return all
+}
 export const reports = (
   tx: Prisma.TransactionClient,
   tenantId: string,

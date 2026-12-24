@@ -137,6 +137,8 @@ describe('eight76 fleet board', () => {
           label: 'hz-main',
           online: true,
           freeMemoryMb: 4096,
+          memorySampledAt: 0,
+          workerHeadroom: { workers: 2, maxWorkers: 3 },
           slotsFree: 1,
           acceptingWork: true,
           orchestrators: [
@@ -166,7 +168,7 @@ describe('eight76 fleet board', () => {
       ],
     })
     expect(text).toContain(
-      'hz-main (online): 4096 MB free, 1 slot free, 0 running, 0 waiting, 1 orchestrator'
+      'hz-main (online): 4096 MB free (machine snapshot at 1970-01-01T00:00:00.000Z), 1 slot free, workers 2 of 3, 0 running, 0 waiting, 1 orchestrator'
     )
     expect(text).toMatch(/orchestrator\s+PROJ-300\s+agex_bob 60s.*Bob$/m)
     expect(text).toContain('Private machine mch_priv (online): 2 running')
