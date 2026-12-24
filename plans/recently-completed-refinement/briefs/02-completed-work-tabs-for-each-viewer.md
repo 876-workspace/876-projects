@@ -19,6 +19,14 @@ Edit only:
 
 Reuse, do not change: `listMyWorkTeamScope` (`apps/api/src/modules/teams/teams.service.ts`, returns `{ readable, member }` team ids for a principal), the view preference route `src/app/api/view-preferences/[resource]/route.ts`, `sdk/src/preferences/view-preferences.ts`, the view selector in `src/design-system/data/view-heading.tsx` for menu and pin patterns. Do not commit.
 
+## Running beside Phase 1
+
+Owner, 2026-12-24: Phases 1 and 2 run in parallel on separate branches; the orchestrator merges this branch onto Phase 1 afterwards. So:
+
+- Do not change the row shape, grouping, attribution or row rendering; Phase 1 owns them. Touch only the scope schema, the `scopes` list, scope filters, the route, `home-data.tsx` and the card's tab row and preference handling.
+- Phase 1 adds `runCreatedByUserId` and `personId` to the attributed SQL rows. If they are not there on your branch, add `run_created_by_user_id` to `closerProjection` yourself (join `projects_runs` on the closing execution's `run_id`) with the same name, so the merge is a duplicate, not a conflict.
+- Keep the tab row and preference code in their own component (`src/features/home/recently-completed-tabs.tsx`) so the card file changes as little as possible.
+
 ## Current code
 
 - `completedScopeSchema = z.enum(['everyone','projects','mine'])`. `visibility()` in the repository adds `i.assignee_user_id = :user` for `mine` and an `EXISTS projects_project_members` check for `projects`.

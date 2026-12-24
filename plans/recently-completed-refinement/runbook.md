@@ -6,12 +6,12 @@ Branch `feature/recently-completed-refinement` in `876-projects`, worktree `/roo
 
 | Phase | Worker | Status | Commit |
 | --- | --- | --- | --- |
-| 1 Work-first rows grouped by goal or project (PROJ-1219) | Gemini Neon high (Codex out until reset) | Not started | — |
-| 2 Completed work tabs for each viewer (PROJ-1220) | Gemini Neon high | Not started | — |
+| 1 Work-first rows grouped by goal or project (PROJ-1219) | Claude Sonnet high, claude3 | Not started | — |
+| 2 Completed work tabs for each viewer (PROJ-1220) | Claude Sonnet high, claude2, branch `feature/recently-completed-tabs`, parallel with Phase 1 | Not started | — |
 | 3 Goal and release rows and the quiet-day window (PROJ-1221) | Gemini Neon high | Not started | — |
 | 4 Recently completed card documentation (PROJ-1222) | Gemini Hydrogen | Not started | — |
 
-Worker order follows the fleet rules: Codex Sol first (exhausted until 2026-12-26), then Gemini Neon, then Claude Sonnet high on claude3. Visual work never goes to Codex cloud.
+Owner, 2026-12-24: main Claude and Codex are out; Phases 1 and 2 run in parallel on claude3 and claude2 (Sonnet high). Phase 2 is merged onto Phase 1 by the orchestrator. Visual work never goes to Codex cloud.
 
 ## Steps per phase
 
