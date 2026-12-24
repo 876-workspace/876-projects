@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   resolveIssue: vi.fn(),
   milestones: vi.fn(async () => new Map()),
   attempts: vi.fn(async () => new Map()),
+  telemetryLost: vi.fn(() => new Set<string>()),
 }))
 vi.mock('../delivery/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../delivery/index.js')>()
@@ -75,6 +76,9 @@ vi.mock('./agent-session.repository.js', () => ({
   transaction: mocks.transaction,
   retrieve: mocks.retrieve,
   retrieveParent: mocks.retrieve,
+  retrieveUpdated: mocks.retrieve,
+  placeOf: mocks.retrieve,
+  lastMcpActivity: async () => new Map(),
   listOpenForMetrics: mocks.listOpenForMetrics,
   listRun: mocks.listRun,
   reports: mocks.reports,
@@ -97,7 +101,12 @@ vi.mock('./agent-session.tree-repository.js', () => {
     listOutlines: async (...args: unknown[]) =>
       ((await mocks.list(...args)) as SessionRow[]).map(outline),
     lineageOutlines: async (tx: unknown, tenantId: string, id: string) => {
-      const session = (await mocks.retrieve(tx, tenantId, id)) as SessionRow
+      const session = (await mocks.retrieve(
+        tx,
+        tenantId,
+        id
+      )) as SessionRow | null
+      if (!session) return { outlines: [], attempts: [] }
       const found = (await mocks.listRun(
         tx,
         tenantId,
@@ -112,7 +121,7 @@ vi.mock('./agent-session.tree-repository.js', () => {
     ) => ({
       // Outlines are whole rows here, so none is replaced.
       rows: new Map(),
-      telemetryLost: new Set(),
+      telemetryLost: mocks.telemetryLost(),
       reports: await mocks.reports(tx, tenantId, ids),
       accessRequests: await mocks.accessRequests(tx, tenantId, ids),
       stageEvents: await mocks.stageEvents(tx, tenantId, ids),
@@ -133,6 +142,12 @@ vi.mock('../delivery/delivery.attempt-service.js', () => ({
   deriveRunAttempts: (_runs: string[], found: unknown) => found,
 }))
 import * as service from './agent-session.service.js'
+
+/** The session of a read, without its revision. */
+const retrieve = async (organizationId: string, id: string) => {
+  const { data, error } = await service.retrieve(organizationId, id)
+  return { data: data?.session ?? null, error }
+}
 import type { SessionRow } from './agent-session.mapper.js'
 import { mapSession, sessionTree } from './agent-session.mapper.js'
 const timestamp = 1792800000n
@@ -277,7 +292,7 @@ const tx = {
   workItemType: { findFirst: vi.fn() },
   run: { update: vi.fn(), updateMany: vi.fn() },
   issueClaim: { updateMany: vi.fn() },
-  execution: { update: vi.fn() },
+  execution: { update: vi.fn(), updateMany: vi.fn() },
   machine: { findMany: vi.fn(), findUnique: vi.fn() },
   executionRuntimeBinding: {
     findFirst: vi.fn(),
@@ -417,6 +432,14 @@ beforeEach(() => {
       )
     )
   )
+  tx.execution.updateMany.mockImplementation(({ where, data }) => {
+    const open = rows.filter(
+      (row) =>
+        row.id === where.id && !row.finishedAt && row.sessionOutcome === null
+    )
+    for (const row of open) Object.assign(row, data)
+    return { count: open.length }
+  })
   tx.runTask.update.mockImplementation(({ where, data }) => {
     const task = rows
       .flatMap((row) => row.assignedTasks)
@@ -781,93 +804,17 @@ describe('agent sessions', () => {
     ])
   })
 
-  it('marks a silent telemetry observer as telemetry lost while server activity stays live', async () => {
-    rows.push(row('root'))
-    tx.runtimeSessionBinding.findMany.mockResolvedValue([
-      {
-        executionId: 'root',
-        endedAt: null,
-        observer: {
-          stoppedAt: null,
-          capabilitiesJson: [{ capability: 'turns', expected: true }],
-          lastHeartbeatAt: timestamp - 301n,
-        },
-      },
-    ])
-    const result = await service.retrieve('org', 'root')
-    expect(result.data?.state).toBe('active')
-    expect(result.data?.progressStatus).toBe('telemetry_lost')
-  })
-  it('allows a newly started observer time to send its first heartbeat', async () => {
-    rows.push(row('root'))
-    tx.runtimeSessionBinding.findMany.mockResolvedValue([
-      {
-        executionId: 'root',
-        endedAt: null,
-        observer: {
-          stoppedAt: null,
-          startedAt: timestamp,
-          capabilitiesJson: [{ capability: 'turns', expected: true }],
-          lastHeartbeatAt: null,
-        },
-      },
-    ])
-    const result = await service.retrieve('org', 'root')
-    expect(result.data?.progressStatus).toBe('reported')
-  })
-  it('keeps progress reported when any expected observer heartbeat is fresh', async () => {
-    rows.push(row('root'))
-    tx.runtimeSessionBinding.findMany.mockResolvedValue([
-      {
-        executionId: 'root',
-        endedAt: null,
-        observer: {
-          stoppedAt: null,
-          capabilitiesJson: [{ capability: 'turns', expected: true }],
-          lastHeartbeatAt: timestamp - 301n,
-        },
-      },
-      {
-        executionId: 'root',
-        endedAt: null,
-        observer: {
-          stoppedAt: null,
-          capabilitiesJson: [{ capability: 'turns', expected: true }],
-          lastHeartbeatAt: timestamp,
-        },
-      },
-    ])
-    const result = await service.retrieve('org', 'root')
-    expect(result.data?.progressStatus).toBe('reported')
-  })
-  it('never marks telemetry lost without an expected capability or after ending', async () => {
+  it('shows lost telemetry on a session that is still active, never on an ended one', async () => {
     rows.push(
       row('root'),
       row('ended', { sessionOutcome: 'completed', finishedAt: timestamp })
     )
-    tx.runtimeSessionBinding.findMany.mockResolvedValue([
-      {
-        executionId: 'root',
-        endedAt: null,
-        observer: {
-          stoppedAt: null,
-          capabilitiesJson: [{ capability: 'turns', expected: false }],
-          lastHeartbeatAt: timestamp - 301n,
-        },
-      },
-      {
-        executionId: 'ended',
-        endedAt: null,
-        observer: {
-          stoppedAt: null,
-          capabilitiesJson: [{ capability: 'turns', expected: true }],
-          lastHeartbeatAt: timestamp - 301n,
-        },
-      },
-    ])
-    const root = await service.retrieve('org', 'root')
-    const ended = await service.retrieve('org', 'ended')
-    expect(root.data?.progressStatus).toBe('reported')
+    mocks.telemetryLost.mockReturnValueOnce(new Set(['root', 'ended']))
+    mocks.telemetryLost.mockReturnValueOnce(new Set(['root', 'ended']))
+    const root = await retrieve('org', 'root')
+    const ended = await retrieve('org', 'ended')
+    expect(root.data?.state).toBe('active')
+    expect(root.data?.progressStatus).toBe('telemetry_lost')
     expect(ended.data?.progressStatus).toBe('unknown')
   })
   it('reports no progress for a live execution with stale plan activity and unknown once idle', async () => {
@@ -1102,7 +1049,7 @@ describe('agent sessions', () => {
         parent: { sessionId: id },
       })
       expect(child.data!.session.identity.role).toBe('implementer')
-      expect((await service.retrieve('org', id)).data!.identity.role).toBe(
+      expect((await retrieve('org', id)).data!.identity.role).toBe(
         role ?? 'orchestrator'
       )
       const childId = child.data!.session.id
@@ -1132,7 +1079,7 @@ Without Projects access, return report for orchestrator to save, then:
       other: { enabled: true },
       changedPaths: ['a', 'b'],
     })
-    expect((await service.retrieve('org', 'root')).data!.changedPaths).toEqual([
+    expect((await retrieve('org', 'root')).data!.changedPaths).toEqual([
       'a',
       'b',
     ])
@@ -1181,9 +1128,7 @@ Without Projects access, return report for orchestrator to save, then:
       submittedAt: new Date(Number(timestamp + 20n) * 1000).toISOString(),
     })
     expect(result.data?.sessions[0]?.children?.[0]?.report).toBeNull()
-    expect((await service.retrieve('org', 'root')).data?.report?.id).toBe(
-      'partial'
-    )
+    expect((await retrieve('org', 'root')).data?.report?.id).toBe('partial')
   })
   it.each(['completed', 'failed', 'cancelled', 'handed_off'] as const)(
     'closes open assigned tasks when a session ends %s',
@@ -1659,7 +1604,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect(
       (await service.list('org', { state: 'all', limit: 1 })).data?.sessions
     ).toHaveLength(1)
-    expect((await service.retrieve('org', 'child')).data?.rootId).toBe('live')
+    expect((await retrieve('org', 'child')).data?.rootId).toBe('live')
   })
   it('uses the same liveness projection for the running metric and live tree', async () => {
     const binding = (status: string, heartbeatAt: bigint) => ({
@@ -1758,7 +1703,7 @@ Without Projects access, return report for orchestrator to save, then:
     ).toEqual([])
     expect((await ids('all')).sort()).toEqual(['cloud', 'cloud-ended', 'local'])
     expect(await ids('ended')).toEqual(['cloud-ended'])
-    expect((await service.retrieve('org', 'cloud')).data?.id).toBe('cloud')
+    expect((await retrieve('org', 'cloud')).data?.id).toBe('cloud')
   })
   it('lists every live top-level session of one Run even when the oldest one ended (PROJ-261)', async () => {
     rows.push(
@@ -1819,7 +1764,7 @@ Without Projects access, return report for orchestrator to save, then:
   })
   it.each([
     ['list', () => service.list('org')],
-    ['single read', () => service.retrieve('org', 'a')],
+    ['single read', () => retrieve('org', 'a')],
   ])('starts no reconcile from the %s', async (_name, read) => {
     rows.push(row('a'))
     const result = await read()
@@ -2072,7 +2017,7 @@ Without Projects access, return report for orchestrator to save, then:
     expect((await service.update('org', 'ended', {})).error?.code).toBe(
       'agent-sessions/ended'
     )
-    expect((await service.retrieve('org', 'unknown')).error?.code).toBe(
+    expect((await retrieve('org', 'unknown')).error?.code).toBe(
       'agent-sessions/not-found'
     )
   })
@@ -2113,160 +2058,6 @@ describe('session activity', () => {
     const stored = rows.find((entry) => entry.id === 'root')!
     expect(stored.sessionActivityText ?? null).toBeNull()
     expect(mapSession(stored, 'root', Date.now()).activity).toBeUndefined()
-  })
-
-  it('batches projection, item, and runtime event queries for a Run of 20 sessions in a fixed query count', async () => {
-    const count = 20
-    const sessionRows = Array.from({ length: count }, (_, idx) =>
-      row(`exec-${idx}`, {
-        ...(idx > 0 ? { parentExecutionId: 'exec-0', delegationDepth: 1 } : {}),
-        lastServerActivityAt: timestamp + BigInt(idx),
-      })
-    )
-    rows.push(...sessionRows)
-
-    tx.executionRuntimeProjection.findMany.mockResolvedValue([
-      {
-        executionId: 'exec-0',
-        tenantId: 'tenant',
-        observerHealth: 'healthy',
-        nativeSessionState: 'active',
-        runtimeActivity: 'working',
-        currentActivity: 'Editing',
-        currentActivityAt: timestamp + 50n,
-        coverageJson: null,
-        lastRuntimeEventAt: timestamp + 50n,
-        lastMcpActivityAt: null,
-        quotaStateJson: null,
-        openTurnId: 'turn-0',
-        openTurnStartedAt: timestamp + 10n,
-        approvalRequestedAt: null,
-        approvalDecidedAt: null,
-        quotaExhaustedAt: null,
-        updatedAt: timestamp + 50n,
-      },
-      {
-        executionId: 'exec-19',
-        tenantId: 'tenant',
-        observerHealth: 'degraded',
-        nativeSessionState: 'awaiting-input',
-        runtimeActivity: 'waiting',
-        currentActivity: 'Awaiting reply',
-        currentActivityAt: timestamp + 70n,
-        coverageJson: null,
-        lastRuntimeEventAt: timestamp + 70n,
-        lastMcpActivityAt: null,
-        quotaStateJson: null,
-        openTurnId: null,
-        openTurnStartedAt: null,
-        approvalRequestedAt: null,
-        approvalDecidedAt: null,
-        quotaExhaustedAt: null,
-        updatedAt: timestamp + 70n,
-      },
-    ])
-    tx.executionItem.findMany.mockResolvedValue([
-      {
-        id: 'item-0',
-        executionId: 'exec-0',
-        kind: 'edit',
-        title: 'Edit',
-        status: 'in_progress',
-        startedAt: timestamp + 40n,
-        endedAt: null,
-        safeAttributesJson: {
-          toolName: 'Edit',
-          commandCategory: 'editing',
-          filePaths: ['src/index.ts'],
-        },
-        modelCall: { tokensIn: 120, tokensOut: 30, tokensCached: 10 },
-      },
-    ])
-    tx.runtimeEvent.findMany.mockResolvedValue([
-      {
-        id: 'ev-0',
-        executionId: 'exec-0',
-        kind: 'tool.started',
-        occurredAt: timestamp + 50n,
-        receivedAt: timestamp + 50n,
-        source: 'native-log',
-        safeAttributesJson: null,
-        archivedPayload: { safeAttributesJson: { provenance: 'stream' } },
-      },
-    ])
-
-    const result = await service.retrieve('org', 'exec-0')
-
-    expect(result.error).toBeNull()
-    expect(result.data?.children).toHaveLength(19)
-    expect(tx.executionRuntimeProjection.findMany).toHaveBeenCalledTimes(1)
-    expect(tx.executionItem.findMany).toHaveBeenCalledTimes(1)
-    expect(tx.runtimeEvent.findMany).toHaveBeenCalledTimes(1)
-    expect(tx.runtimeSessionBinding.findMany).toHaveBeenCalledTimes(1)
-
-    const expectedIds = sessionRows.map((entry) => entry.id)
-    expect(tx.executionRuntimeProjection.findMany).toHaveBeenCalledWith({
-      where: { tenantId: 'tenant', executionId: { in: expectedIds } },
-      select: {
-        executionId: true,
-        observerHealth: true,
-        nativeSessionState: true,
-        currentActivity: true,
-        currentActivityAt: true,
-        lastRuntimeEventAt: true,
-        lastMcpActivityAt: true,
-        quotaStateJson: true,
-        openTurnStartedAt: true,
-        approvalRequestedAt: true,
-        approvalDecidedAt: true,
-        quotaExhaustedAt: true,
-      },
-    })
-    expect(tx.executionItem.findMany).toHaveBeenCalledWith({
-      where: { tenantId: 'tenant', executionId: { in: expectedIds } },
-      select: {
-        id: true,
-        executionId: true,
-        kind: true,
-        title: true,
-        status: true,
-        startedAt: true,
-        endedAt: true,
-        safeAttributesJson: true,
-        modelCall: {
-          select: { tokensIn: true, tokensOut: true, tokensCached: true },
-        },
-      },
-      orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
-    })
-    expect(tx.runtimeEvent.findMany).toHaveBeenCalledWith({
-      where: { tenantId: 'tenant', executionId: { in: expectedIds } },
-      select: {
-        executionId: true,
-        kind: true,
-        occurredAt: true,
-        receivedAt: true,
-        source: true,
-        safeAttributesJson: true,
-        archivedPayload: { select: { safeAttributesJson: true } },
-      },
-      orderBy: [{ occurredAt: 'desc' }, { receivedAt: 'desc' }, { id: 'desc' }],
-    })
-
-    expect(result.data?.runtimeSummary).toMatchObject({
-      source: 'stream',
-      observerHealth: 'healthy',
-      currentTool: { name: 'Edit', category: 'editing' },
-      filesTouched: { count: 1, recent: ['src/index.ts'] },
-      tokens: { in: 120, out: 30, cached: 10 },
-    })
-
-    const last = result.data?.children?.find((s) => s.id === 'exec-19')
-    expect(last?.runtimeSummary).toMatchObject({
-      source: 'none',
-      observerHealth: 'degraded',
-      waiting: { reason: 'input', detail: 'Awaiting reply' },
-    })
   })
 
   it('attaches threadRef, runRef, and machineId to runtime binding on session start', async () => {
@@ -2927,7 +2718,7 @@ describe('session activity', () => {
       description: expect.stringContaining('project'),
     })
 
-    const missing = await service.retrieve('org', 'missing-session')
+    const missing = await retrieve('org', 'missing-session')
     expect(missing.error).toMatchObject({
       code: 'agent-sessions/not-found',
       param: 'sessionId',
@@ -3800,6 +3591,7 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       startedAt: timestamp,
     })
     const findMany = vi.fn().mockResolvedValueOnce([{ id: 'sub-open' }])
+    const sharedUpdateMany = tx.execution.updateMany
     const updateMany = vi.fn().mockResolvedValue({ count: 1 })
     ;(
       tx.execution as unknown as {
@@ -3877,7 +3669,7 @@ describe('moving a no-Issue bucket session to a real Issue (PROJ-243)', () => {
       )
     } finally {
       delete (tx.execution as unknown as { findMany?: unknown }).findMany
-      delete (tx.execution as unknown as { updateMany?: unknown }).updateMany
+      tx.execution.updateMany = sharedUpdateMany
     }
   })
 })

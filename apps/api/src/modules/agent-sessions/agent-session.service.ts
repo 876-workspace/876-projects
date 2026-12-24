@@ -1,6 +1,9 @@
+import { createHash } from 'node:crypto'
+import { isDeepStrictEqual } from 'node:util'
 import type {
   AgentSession,
   AgentSessionStartResult,
+  AgentSessionStatus,
   StartAgentSessionInput,
   UpdateAgentSessionInput,
   EndAgentSessionInput,
@@ -17,6 +20,7 @@ import { formatEndReason } from '@876/projects/agent-end-reason'
 import { parseNativeRef } from '@876/projects/agent-lineage'
 import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { Prisma } from '../../db/generated/prisma/client.js'
+import { digestedSections, type SectionReader } from '../../db/json-sections.js'
 import {
   getError,
   type ErrorOptions,
@@ -30,10 +34,7 @@ import {
   createRunInTransaction,
   createExecutionInTransaction,
   recordDeliveryEvent,
-  listExecutionStageEvents,
   countExecutionStageEvents,
-  readRunMilestones,
-  readRunAttempts,
   expirePendingAccessRequests,
   isTerminalExecutionStatus,
   reconcileExpiredDelegateCommands,
@@ -68,9 +69,9 @@ import {
   sessionInclude,
   sessionTree,
   mapSession,
-  type RuntimeEventInput,
+  mapSessionStatus,
+  NO_PROGRESS_MS,
   type RuntimeInputs,
-  type RuntimeItemInput,
   type SessionRow,
 } from './agent-session.mapper.js'
 
@@ -167,12 +168,10 @@ const lockedSession = (
   tenantId: string,
   id: string,
   param = 'sessionId'
-) => lockedRow(tx, tenantId, id, param, repository.retrieve)
+) => lockedRow(tx, tenantId, id, param, repository.retrieve, repository.placeOf)
 
 async function lockedRow<
-  Row extends Pick<SessionRow, 'runId' | 'finishedAt' | 'sessionOutcome'> & {
-    run: { issueId: string }
-  },
+  Row extends Pick<SessionRow, 'finishedAt' | 'sessionOutcome'>,
 >(
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -182,9 +181,15 @@ async function lockedRow<
     tx: Prisma.TransactionClient,
     tenantId: string,
     id: string
-  ) => Promise<Row | null>
+  ) => Promise<Row | null>,
+  /** Names what to lock, before anything is locked. */
+  locate: (
+    tx: Prisma.TransactionClient,
+    tenantId: string,
+    id: string
+  ) => Promise<{ runId: string; run: { issueId: string } } | null>
 ): Promise<Row> {
-  const existing = await load(tx, tenantId, id)
+  const existing = await locate(tx, tenantId, id)
   if (!existing) return fail('agent-sessions/not-found', { param })
   // Use the delivery lock order: Issue, Run, then Executions.
   await tx.$queryRaw(
@@ -255,6 +260,123 @@ function identityPatch(
   data.identitySources = sources
   return data
 }
+/** True when a plan step would leave its stored task exactly as it is. */
+const isSameTask = (
+  old: UpdatedRow['assignedTasks'][number],
+  next: { title: string; status: string; position: number; issueId?: string }
+) =>
+  old.title === next.title &&
+  old.status === next.status &&
+  old.position === next.position &&
+  (next.issueId === undefined || old.issueId === next.issueId)
+
+/** The columns of a session that an update compares and writes. */
+type UpdatedRow = repository.UpdatedSessionRow
+
+/** What an update sets on the session itself, apart from its clocks. */
+function reportedColumns(
+  row: UpdatedRow,
+  input: UpdateAgentSessionInput,
+  timestamp: bigint
+): Prisma.ExecutionUncheckedUpdateInput {
+  const nativeRef = input.identity ? input.identityNativeRef : undefined
+  return {
+    sessionStage: input.stage,
+    sessionTitle: input.title,
+    sessionNote: input.note,
+    ...(input.activity ? activityColumns(input.activity, timestamp) : {}),
+    ...(nativeRef && !row.nativeRef ? { nativeRef } : {}),
+    ...identityPatch(input.identity, row),
+  }
+}
+
+/** Fails when the reported identity belongs to another native session. */
+function checkIdentityOwner(row: UpdatedRow, input: UpdateAgentSessionInput) {
+  const nativeRef = input.identity ? input.identityNativeRef : undefined
+  if (
+    nativeRef &&
+    (row.nativeRef
+      ? row.nativeRef !== nativeRef
+      : row.runtimeBinding?.pid != null &&
+        row.runtimeBinding.pid !== input.identityNativePid)
+  )
+    fail('projects/invalid-request', {
+      param: 'identityNativeRef',
+      description: 'Identity belongs to a different native session.',
+    })
+}
+
+/** True when an update reports only what is already recorded. */
+function changesNothing(
+  row: UpdatedRow,
+  input: UpdateAgentSessionInput,
+  timestamp: bigint
+): boolean {
+  if (input.parentId !== undefined && input.parentId !== row.parentExecutionId)
+    return false
+  const stored: Record<string, unknown> = {
+    ...row,
+    // A stage never set reads as implementing.
+    sessionStage: row.sessionStage ?? 'implementing',
+  }
+  for (const [column, value] of Object.entries(
+    reportedColumns(row, input, timestamp)
+  )) {
+    // When the activity was seen is a clock, which is always written.
+    if (value === undefined || column === 'sessionActivityAt') continue
+    if (!isDeepStrictEqual(stored[column], value)) return false
+  }
+  if (!input.tasks) return true
+  const planStatus = {
+    done: 'completed',
+    in_progress: 'in-progress',
+    pending: 'pending',
+    skipped: 'skipped',
+  } as const
+  return (
+    input.tasks.length === row.assignedTasks.length &&
+    input.tasks.every(
+      (task, position) =>
+        // Either of these can do more than change the task.
+        task.issueId === undefined &&
+        task.workerExecutionIds === undefined &&
+        isSameTask(row.assignedTasks[position]!, {
+          title: task.title,
+          status: planStatus[task.status],
+          position,
+        })
+    )
+  )
+}
+
+/**
+ * Records that an open session was heard from: the clocks that decide when it
+ * reads as idle, stalled, without progress or lost, when its activity was last
+ * seen, and nothing else. Answers false when the session has ended.
+ */
+async function recordSessionHeard(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string,
+  activity: UpdateAgentSessionInput['activity'],
+  timestamp: bigint
+): Promise<boolean> {
+  const { sessionActivityAt } = activity
+    ? activityColumns(activity, timestamp)
+    : {}
+  const heard = await tx.execution.updateMany({
+    where: { tenantId, id, finishedAt: null, sessionOutcome: null },
+    data: {
+      lastServerActivityAt: timestamp,
+      lastSessionUpdateAt: timestamp,
+      sessionActivityAt,
+    },
+  })
+  if (heard.count === 0) return false
+  await refreshObservedRuntimeHeartbeat(tx, tenantId, id, timestamp)
+  return true
+}
+
 async function replaceTasks(
   tx: Prisma.TransactionClient,
   row: SessionRow,
@@ -341,6 +463,15 @@ async function replaceTasks(
         : null
     const completedAt = status === 'completed' ? timestamp : null
     const canceledAt = null
+    if (
+      old &&
+      task.workerExecutionIds === undefined &&
+      isSameTask(old, { ...task, status, position })
+    ) {
+      // Its clocks and revision move only when the task does.
+      kept.push(old.id)
+      continue
+    }
     if (old) {
       await tx.runTask.update({
         where: { id: old.id },
@@ -443,6 +574,7 @@ async function replaceTasks(
       data: { role: 'orchestrator', updatedAt: timestamp },
     })
   }
+  if (remaining.length === 0) return
   await tx.runTask.deleteMany({
     where: {
       tenantId: row.tenantId,
@@ -461,28 +593,6 @@ function findSession(
     if (child) return child
   }
 }
-async function mapped(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  id: string,
-  runId?: string
-) {
-  // Read one Run's tree, never the tenant's whole history.
-  const treeRunId =
-    runId ?? (await repository.retrieve(tx, tenantId, id))?.runId
-  if (!treeRunId)
-    return fail('agent-sessions/not-found', { param: 'sessionId' })
-  const rows = await repository.listRun(tx, tenantId, treeRunId)
-  const result = findSession(await treeWithReports(tx, tenantId, rows), id)
-  if (result) return result
-  if (runId) {
-    // The session moved Runs: read it by id, then its own Run's tree.
-    const moved = await repository.retrieve(tx, tenantId, id)
-    if (moved && moved.runId !== runId)
-      return mapped(tx, tenantId, id, moved.runId)
-  }
-  return fail('agent-sessions/not-found', { param: 'sessionId' })
-}
 /**
  * Five minutes without an observer heartbeat is lost harness telemetry. An
  * execution is "Telemetry lost" only when it has at least one live binding
@@ -490,155 +600,12 @@ async function mapped(
  * silent; harnesses that never report telemetry are never "lost".
  */
 export const TELEMETRY_LOST_MS = 5 * 60_000
-async function telemetryLostExecutions(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  rows: SessionRow[]
-): Promise<Set<string>> {
-  const bindings = await tx.runtimeSessionBinding.findMany({
-    where: {
-      tenantId,
-      executionId: { in: rows.map((row) => row.id) },
-      endedAt: null,
-    },
-    include: { observer: true },
-  })
-  const expectFresh = (observer: (typeof bindings)[number]['observer']) => {
-    const capabilities = observer.capabilitiesJson
-    return (
-      !observer.stoppedAt &&
-      Array.isArray(capabilities) &&
-      capabilities.some(
-        (capability) =>
-          capability !== null &&
-          typeof capability === 'object' &&
-          (capability as { expected?: unknown }).expected === true
-      )
-    )
-  }
-  const fresh = new Map<string, boolean[]>()
-  for (const binding of bindings) {
-    if (!binding.executionId || !expectFresh(binding.observer)) continue
-    const healthy =
-      Date.now() -
-        Number(binding.observer.lastHeartbeatAt ?? binding.observer.startedAt) *
-          1000 <
-      TELEMETRY_LOST_MS
-    fresh.set(binding.executionId, [
-      ...(fresh.get(binding.executionId) ?? []),
-      healthy,
-    ])
-  }
-  return new Set(
-    [...fresh]
-      .filter(([, heartbeats]) => heartbeats.every((healthy) => !healthy))
-      .map(([executionId]) => executionId)
-  )
-}
-async function loadRuntimeInputs(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  executionIds: string[],
-  includeDetails = true
-): Promise<ReadonlyMap<string, RuntimeInputs>> {
-  const byExecution = new Map<
-    string,
-    {
-      projection: RuntimeInputs['projection']
-      items: RuntimeItemInput[]
-      events: RuntimeEventInput[]
-    }
-  >()
-  if (executionIds.length === 0) return byExecution
-
-  const projections = await tx.executionRuntimeProjection.findMany({
-    where: { tenantId, executionId: { in: executionIds } },
-    select: {
-      executionId: true,
-      observerHealth: true,
-      nativeSessionState: true,
-      currentActivity: true,
-      currentActivityAt: true,
-      lastRuntimeEventAt: true,
-      lastMcpActivityAt: true,
-      quotaStateJson: true,
-      openTurnStartedAt: true,
-      approvalRequestedAt: true,
-      approvalDecidedAt: true,
-      quotaExhaustedAt: true,
-    },
-  })
-  const items = includeDetails
-    ? await tx.executionItem.findMany({
-        where: { tenantId, executionId: { in: executionIds } },
-        select: {
-          id: true,
-          executionId: true,
-          kind: true,
-          title: true,
-          status: true,
-          startedAt: true,
-          endedAt: true,
-          safeAttributesJson: true,
-          modelCall: {
-            select: { tokensIn: true, tokensOut: true, tokensCached: true },
-          },
-        },
-        orderBy: [{ startedAt: 'desc' }, { id: 'desc' }],
-      })
-    : []
-  const runtimeEvents = includeDetails
-    ? await tx.runtimeEvent.findMany({
-        where: { tenantId, executionId: { in: executionIds } },
-        select: {
-          executionId: true,
-          kind: true,
-          occurredAt: true,
-          receivedAt: true,
-          source: true,
-          safeAttributesJson: true,
-          archivedPayload: { select: { safeAttributesJson: true } },
-        },
-        orderBy: [
-          { occurredAt: 'desc' },
-          { receivedAt: 'desc' },
-          { id: 'desc' },
-        ],
-      })
-    : []
-
-  const ensure = (executionId: string) => {
-    const existing = byExecution.get(executionId)
-    if (existing) return existing
-    const created = {
-      projection: null as RuntimeInputs['projection'],
-      items: [] as RuntimeItemInput[],
-      events: [] as RuntimeEventInput[],
-    }
-    byExecution.set(executionId, created)
-    return created
-  }
-
-  for (const projection of projections) {
-    ensure(projection.executionId).projection = projection
-  }
-  for (const item of items) {
-    if (!item.executionId) continue
-    ensure(item.executionId).items.push(item)
-  }
-  for (const event of runtimeEvents) {
-    if (!event.executionId) continue
-    const { archivedPayload, ...details } = event
-    ensure(event.executionId).events.push({
-      ...details,
-      safeAttributesJson:
-        details.safeAttributesJson ??
-        archivedPayload?.safeAttributesJson ??
-        null,
-    })
-  }
-  return byExecution
-}
+/** Runtime inputs for a session that is only dated and filtered. */
+const mcpActivityOnly = (lastMcpActivityAt: bigint | null): RuntimeInputs => ({
+  projection: { lastMcpActivityAt } as RuntimeInputs['projection'],
+  items: [],
+  events: [],
+})
 
 export async function listActiveAgentSessions(input: {
   tenantId: string
@@ -653,11 +620,10 @@ export async function listActiveAgentSessions(input: {
       input.projectIds,
       input.createdByUserId
     )
-    const runtime = await loadRuntimeInputs(
+    const mcpActivity = await repository.lastMcpActivity(
       tx,
       input.tenantId,
-      rows.map((row) => row.id),
-      false
+      rows.map((row) => row.id)
     )
     return rows.filter((row) =>
       isActiveAgentSession(
@@ -668,7 +634,7 @@ export async function listActiveAgentSessions(input: {
           null,
           [],
           null,
-          runtime.get(row.id) ?? null
+          mcpActivityOnly(mcpActivity.get(row.id) ?? null)
         ),
         input.now * 1000
       )
@@ -684,33 +650,27 @@ export async function countActiveAgentSessions(
 
 /** What a tree shows beyond its rows, already read by the caller. */
 type LoadedTreeInputs = Omit<treeRepository.SessionDetails, 'rows'> & {
-  milestones: Awaited<ReturnType<typeof readRunMilestones>>
-  attempts: Awaited<ReturnType<typeof readRunAttempts>>
+  milestones: ReturnType<typeof deriveRunMilestones>
+  attempts: ReturnType<typeof deriveRunAttempts>
   /** The moment every session of the tree is judged at, in milliseconds. */
   at: number
 }
 
-async function treeWithReports(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
+/** The trees of the given rows, with the work each session shows. */
+export function treeWithReports(
   rows: SessionRow[],
-  loaded?: LoadedTreeInputs
-) {
+  loaded: LoadedTreeInputs
+): AgentSession[] {
   if (!rows.length) return []
-  const executionIds = rows.map((row) => row.id)
-  const telemetryLost =
-    loaded?.telemetryLost ?? (await telemetryLostExecutions(tx, tenantId, rows))
-  const reports =
-    loaded?.reports ?? (await repository.reports(tx, tenantId, executionIds))
-  const accessRequests =
-    loaded?.accessRequests ??
-    (await repository.accessRequests(tx, tenantId, executionIds, now()))
-  const events =
-    loaded?.stageEvents ??
-    (await listExecutionStageEvents(tx, tenantId, executionIds))
-  const runtimeInputs =
-    loaded?.runtimeInputs ??
-    (await loadRuntimeInputs(tx, tenantId, executionIds))
+  const {
+    telemetryLost,
+    reports,
+    accessRequests,
+    stageEvents: events,
+    runtimeInputs,
+    milestones,
+    attempts,
+  } = loaded
   const histories = new Map<string, NonNullable<AgentSession['stageHistory']>>()
   const ids = new Set(rows.map((row) => row.id))
   for (const event of events) {
@@ -738,23 +698,9 @@ async function treeWithReports(
     if (!preferred.has(report.executionId))
       preferred.set(report.executionId, report)
   }
-  const milestones =
-    loaded?.milestones ??
-    (await readRunMilestones(
-      tenantId,
-      [...new Set(rows.map((row) => row.runId))],
-      tx
-    ))
-  const attempts =
-    loaded?.attempts ??
-    (await readRunAttempts(
-      tenantId,
-      [...new Set(rows.map((row) => row.runId))],
-      tx
-    ))
   const tree = sessionTree(
     rows,
-    loaded?.at ?? Date.now(),
+    loaded.at,
     new Map(
       [...preferred].map(([id, report]) => [
         id,
@@ -852,11 +798,7 @@ const outlineTree = (
     new Map(
       outlines.map(({ row, lastMcpActivityAt }) => [
         row.id,
-        {
-          projection: { lastMcpActivityAt } as RuntimeInputs['projection'],
-          items: [],
-          events: [],
-        },
+        mcpActivityOnly(lastMcpActivityAt),
       ])
     )
   )
@@ -876,41 +818,69 @@ function briefAttemptNumbers(
   return numbers
 }
 
+type ChosenSessions = {
+  /** Place the sessions in their trees. */
+  outlines: readonly treeRepository.SessionOutline[]
+  /** The sessions that will be returned. */
+  shownIds: ReadonlySet<string>
+  /** The sessions whose names decide theirs. */
+  contextIds: readonly string[]
+  attempts: readonly treeRepository.BriefAttemptRow[]
+  /** The moment every session is judged at, in milliseconds. */
+  at: number
+}
+
+/** What the trees of chosen sessions show, in two statements. */
+async function readShown(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  { outlines, shownIds, contextIds, at }: ChosenSessions,
+  /** Reads in place of `readSections`, to digest what is read. */
+  digesting?: SectionReader
+) {
+  const details = await treeRepository.sessionDetails(
+    tx,
+    tenantId,
+    {
+      ids: [...shownIds],
+      contextIds,
+      timestamp: BigInt(Math.floor(at / 1000)),
+      telemetryLostSeconds: TELEMETRY_LOST_MS / 1000,
+      ...(digesting ? { quietSeconds: NO_PROGRESS_MS / 1000 } : {}),
+    },
+    digesting
+  )
+  const shown = outlines.filter(({ row }) => shownIds.has(row.id))
+  const runIds = [...new Set(shown.map(({ row }) => row.runId))]
+  const evidence = await listRunEvidence(
+    tx,
+    tenantId,
+    { runIds, executionIds: [...shownIds] },
+    digesting
+  )
+  return { details, evidence, runIds }
+}
+
 /**
- * The full trees of chosen sessions. `outlines` place them, `shownIds` are the
- * sessions that will be returned and `contextIds` the ones whose names decide
- * theirs. Costs three statements however large the Run or the tenant is.
+ * The full trees of chosen sessions. Costs two statements however large the
+ * Run or the tenant is.
  */
 async function treesOf(
   tx: Prisma.TransactionClient,
   tenantId: string,
   organizationId: string,
-  input: {
-    outlines: readonly treeRepository.SessionOutline[]
-    shownIds: ReadonlySet<string>
-    contextIds: readonly string[]
-    attempts: readonly treeRepository.BriefAttemptRow[]
-    at: number
-  }
+  chosen: ChosenSessions,
+  digesting?: SectionReader
 ): Promise<AgentSession[]> {
-  const { outlines, shownIds, at } = input
-  if (shownIds.size === 0) return []
-  const details = await treeRepository.sessionDetails(tx, tenantId, {
-    ids: [...shownIds],
-    contextIds: input.contextIds,
-    timestamp: BigInt(Math.floor(at / 1000)),
-    telemetryLostSeconds: TELEMETRY_LOST_MS / 1000,
-  })
-  const shown = outlines.filter(({ row }) => shownIds.has(row.id))
-  const runIds = [...new Set(shown.map(({ row }) => row.runId))]
-  const evidence = await listRunEvidence(tx, tenantId, {
-    runIds,
-    executionIds: [...shownIds],
-  })
-  const tree = await treeWithReports(
+  if (chosen.shownIds.size === 0) return []
+  const { details, evidence, runIds } = await readShown(
     tx,
     tenantId,
-    outlines.map(({ row }) => details.rows.get(row.id) ?? row),
+    chosen,
+    digesting
+  )
+  const tree = treeWithReports(
+    chosen.outlines.map(({ row }) => details.rows.get(row.id) ?? row),
     {
       ...details,
       milestones: deriveRunMilestones(
@@ -919,13 +889,45 @@ async function treesOf(
         evidence.milestones
       ),
       attempts: deriveRunAttempts(runIds, evidence.attempts),
-      at,
+      at: chosen.at,
     }
   )
-  const numbers = briefAttemptNumbers(input.attempts)
+  const numbers = briefAttemptNumbers(chosen.attempts)
   for (const session of flatten(tree))
     session.attempt = numbers.get(session.id) ?? null
   return tree
+}
+
+/** Chooses one session with everything under it, in one statement. */
+async function chooseSession(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string
+): Promise<ChosenSessions & { shown: AgentSession[] }> {
+  const at = Date.now()
+  const { outlines, attempts } = await treeRepository.lineageOutlines(
+    tx,
+    tenantId,
+    id
+  )
+  const placed = flatten(outlineTree(outlines, at))
+  const target = placed.find((session) => session.id === id)
+  if (!target) return fail('agent-sessions/not-found', { param: 'sessionId' })
+  const shown = flatten([target])
+  return {
+    outlines,
+    attempts,
+    at,
+    shown,
+    shownIds: new Set(shown.map((session) => session.id)),
+    contextIds: target.parentId
+      ? placed.flatMap((session) =>
+          session.id === target.parentId || session.parentId === target.parentId
+            ? [session.id]
+            : []
+        )
+      : [],
+  }
 }
 
 /**
@@ -938,30 +940,16 @@ async function sessionById(
   organizationId: string,
   id: string
 ): Promise<AgentSession> {
-  const at = Date.now()
-  const { outlines, attempts } = await treeRepository.lineageOutlines(
-    tx,
-    tenantId,
-    id
-  )
-  const placed = flatten(outlineTree(outlines, at))
-  const target = placed.find((session) => session.id === id)
-  if (!target) return fail('agent-sessions/not-found', { param: 'sessionId' })
-  const tree = await treesOf(tx, tenantId, organizationId, {
-    outlines,
-    shownIds: new Set(flatten([target]).map((session) => session.id)),
-    contextIds: target.parentId
-      ? placed.flatMap((session) =>
-          session.id === target.parentId || session.parentId === target.parentId
-            ? [session.id]
-            : []
-        )
-      : [],
-    attempts,
-    at,
-  })
-  return findSession(tree, id)!
+  const chosen = await chooseSession(tx, tenantId, id)
+  return findSession(await treesOf(tx, tenantId, organizationId, chosen), id)!
 }
+
+const revisionOf = (value: unknown) =>
+  createHash('sha256')
+    .update(JSON.stringify(value))
+    .digest('base64url')
+    .slice(0, 22)
+
 type SessionAttempt = NonNullable<AgentSession['attempts']>[number]
 
 /**
@@ -1872,6 +1860,7 @@ export async function start(
           tenantId,
           input.parent.sessionId,
           'parent.sessionId',
+          repository.retrieveParent,
           repository.retrieveParent
         )
       } else {
@@ -1886,6 +1875,7 @@ export async function start(
             tenantId,
             openParent.id,
             'parent.nativeRef',
+            repository.retrieveParent,
             repository.retrieveParent
           )
         } else {
@@ -2136,12 +2126,66 @@ export async function start(
     tenant
   )
 }
-export async function retrieve(organizationId: string, id: string) {
+/**
+ * One session and its revision. The revision covers the rows the answer is
+ * built from and what time alone changes in it (`state`, `progressStatus`).
+ * With `isKnown`, the database first digests those rows without sending them,
+ * and a known revision comes back with no session.
+ */
+export async function retrieve(
+  organizationId: string,
+  id: string,
+  isKnown?: (revision: string) => boolean
+): Promise<ServiceResult<{ session: AgentSession | null; revision: string }>> {
   return execute(organizationId, async (tx, tenantId) => {
-    const row = await repository.retrieve(tx, tenantId, id)
-    if (!row) return fail('agent-sessions/not-found', { param: 'sessionId' })
-    return mapped(tx, tenantId, id, row.runId)
+    const chosen = await chooseSession(tx, tenantId, id)
+    const numbers = briefAttemptNumbers(chosen.attempts)
+    const revise = (digests: readonly string[]) =>
+      revisionOf([
+        chosen.shown.map((session) => [
+          session.id,
+          session.parentId,
+          session.rootId,
+          session.state,
+          numbers.get(session.id),
+        ]),
+        digests,
+      ])
+    if (isKnown) {
+      const { unread, digests } = digestedSections()
+      await readShown(tx, tenantId, chosen, unread)
+      const revision = revise(digests)
+      if (isKnown(revision)) return { session: null, revision }
+    }
+    const { whole, digests } = digestedSections()
+    const tree = await treesOf(tx, tenantId, organizationId, chosen, whole)
+    return { session: findSession(tree, id)!, revision: revise(digests) }
   })
+}
+
+/**
+ * The state of one session, for callers that poll it: the values the whole
+ * session shows, read in one statement without its tree. The revision digests
+ * the answer itself, so it changes exactly when the answer does.
+ */
+export async function status(
+  organizationId: string,
+  id: string
+): Promise<ServiceResult<AgentSessionStatus>> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error)
+    return {
+      data: null,
+      error: withErrorField(tenant.error, 'organizationId'),
+    }
+  const row = await treeRepository.sessionStatus(tenant.data.id, id)
+  if (!row)
+    return {
+      data: null,
+      error: getError('agent-sessions/not-found', { param: 'sessionId' }),
+    }
+  const answer = mapSessionStatus(row, Date.now())
+  return { data: { ...answer, revision: revisionOf(answer) }, error: null }
 }
 
 /**
@@ -2282,21 +2326,29 @@ export async function update(
     return grant?.allowed ?? false
   }
   return execute(organizationId, async (tx, tenantId) => {
-    const row = await lockedSession(tx, tenantId, id)
-    const nativeRef = input.identity ? input.identityNativeRef : undefined
-    if (
-      nativeRef &&
-      (row.nativeRef
-        ? row.nativeRef !== nativeRef
-        : row.runtimeBinding?.pid != null &&
-          row.runtimeBinding.pid !== input.identityNativePid)
-    )
-      fail('projects/invalid-request', {
-        param: 'identityNativeRef',
-        description: 'Identity belongs to a different native session.',
-      })
-
     const timestamp = now()
+    // Most updates repeat what is recorded. Those need no lock on the Run: the
+    // clocks they write hold whatever another update changes meanwhile.
+    if (!targetContext) {
+      const current = await repository.retrieveUpdated(tx, tenantId, id)
+      if (current && !current.finishedAt && !current.sessionOutcome) {
+        checkIdentityOwner(current, input)
+        if (
+          changesNothing(current, input, timestamp) &&
+          (await recordSessionHeard(
+            tx,
+            tenantId,
+            id,
+            input.activity,
+            timestamp
+          ))
+        )
+          return sessionById(tx, tenantId, organizationId, id)
+      }
+    }
+    const row = await lockedSession(tx, tenantId, id)
+    checkIdentityOwner(row, input)
+
     let moved: { runId: string; projectId: string; issueId: string } | null =
       null
     let reboundFromTaskIssue = false
@@ -2428,24 +2480,16 @@ export async function update(
       await reparent(tx, tenantId, row, input.parentId)
     const stageChanged =
       input.stage && input.stage !== (row.sessionStage ?? 'implementing')
-    const activity = input.activity
-      ? activityColumns(input.activity, timestamp)
-      : {}
     const previousRunId = row.runId
     const previousIssueId = row.run.issueId
     await tx.execution.update({
       where: { id },
       data: {
         ...(moved ? { runId: moved.runId, assignedIssueId: null } : {}),
-        sessionStage: input.stage,
-        sessionTitle: input.title,
-        sessionNote: input.note,
-        ...activity,
+        ...reportedColumns(row, input, timestamp),
         lastServerActivityAt: timestamp,
         lastSessionUpdateAt: timestamp,
         updatedAt: timestamp,
-        ...(nativeRef && !row.nativeRef ? { nativeRef } : {}),
-        ...identityPatch(input.identity, row),
       },
     })
     if (moved) {
@@ -2541,7 +2585,7 @@ export async function update(
         : { ...row, role: input.identity?.role ?? row.role }
       await replaceTasks(tx, taskRow, input.tasks, timestamp, taskIssues)
     }
-    return mapped(tx, tenantId, id, moved?.runId ?? row.runId)
+    return sessionById(tx, tenantId, organizationId, id)
   })
 }
 /**
@@ -2614,7 +2658,7 @@ export async function end(
     }
     if (input.outcome === 'completed' && row.role === 'orchestrator') {
       const unfinished = unfinishedChildren(
-        await mapped(tx, tenantId, id, row.runId)
+        await sessionById(tx, tenantId, organizationId, id)
       )
       const acknowledgements = input.acknowledgements ?? []
       if (
@@ -2772,7 +2816,7 @@ export async function end(
         )
       }
     }
-    return mapped(tx, tenantId, id, row.runId)
+    return sessionById(tx, tenantId, organizationId, id)
   })
   if (result.error === null) {
     await checkpointEnded(ownerTenantId, [id, ...closedRunExecutions])

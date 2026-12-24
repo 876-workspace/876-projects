@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AgentSession } from '@876/projects/contracts'
-import { disconnectDb } from '../../../db/index.js'
+import { disconnectDb, prisma } from '../../../db/index.js'
 import { withDatabaseQueryCount } from '../../../db/query-count.js'
 import * as service from '../agent-session.service.js'
+import { readSessionFromWholeRun } from './whole-run-read.js'
 import {
   createSessionTreeFixture,
   deleteSessionTreeFixture,
@@ -71,12 +72,9 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       await disconnectDb()
     }, 60_000)
 
-    /** The same session through the whole-Run read, which `retrieve` still is. */
-    const wholeRunRead = async (organizationId: string, id: string) => {
-      const read = await service.retrieve(organizationId, id)
-      expect(read.error).toBeNull()
-      return canonical(read.data!)
-    }
+    /** The same session read the long way, by queries of its own. */
+    const wholeRunRead = async (fixture: SessionTreeFixture, id: string) =>
+      canonical(await readSessionFromWholeRun(fixture.tenantId, id))
     const listed = async (
       fixture: SessionTreeFixture,
       query: Parameters<typeof service.list>[1]
@@ -91,7 +89,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       expect(sessions.length).toBeGreaterThan(8)
       for (const session of sessions)
         expect(canonical(session)).toEqual(
-          await wholeRunRead(small.organizationId, session.id)
+          await wholeRunRead(small, session.id)
         )
       // The comparison means something only if the fixture shows this work.
       const all = flatten(sessions)
@@ -109,7 +107,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
     })
 
     it('lists the workers of one session as the whole-Run read shows them', async () => {
-      const parent = await wholeRunRead(small.organizationId, small.workerId)
+      const parent = await wholeRunRead(small, small.workerId)
       const workers = await listed(small, {
         state: 'all',
         parentId: small.workerId,
@@ -120,6 +118,147 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         workers.map(canonical).toSorted((a, b) => a.id.localeCompare(b.id))
       ).toEqual(parent.children)
     })
+
+    const sessionIds = async ({ tenantId }: SessionTreeFixture) =>
+      (
+        await prisma.execution.findMany({
+          where: { tenantId },
+          select: { id: true },
+          orderBy: { id: 'asc' },
+        })
+      ).map((execution) => execution.id)
+    const retrieved = async (fixture: SessionTreeFixture, id: string) => {
+      const read = await service.retrieve(fixture.organizationId, id)
+      return read.data
+    }
+
+    it('retrieves every session as the whole-Run read shows it', async () => {
+      let compared = 0
+      for (const id of await sessionIds(small)) {
+        const read = await retrieved(small, id)
+        // An Execution that is no session has no answer in either read.
+        if (!read) continue
+        expect(canonical(read.session!)).toEqual(await wholeRunRead(small, id))
+        compared++
+      }
+      expect(compared).toBeGreaterThan(20)
+    }, 60_000)
+
+    it('retrieves sessions of a Run of 300 as the whole-Run read shows them', async () => {
+      const ids = await sessionIds(large)
+      const sample = [
+        large.workerId,
+        ...ids.filter((_, index) => index % 37 === 0),
+      ]
+      for (const id of sample) {
+        const read = await retrieved(large, id)
+        if (read)
+          expect(canonical(read.session!)).toEqual(
+            await wholeRunRead(large, id)
+          )
+      }
+    }, 60_000)
+
+    it('retrieves a session with the same statements whatever its Run holds', async () => {
+      const counts = []
+      for (const fixture of [small, large]) {
+        const read = (isKnown?: () => boolean) =>
+          measured(() =>
+            service.retrieve(fixture.organizationId, fixture.workerId, isKnown)
+          )
+        const whole = await read()
+        const unchanged = await read(() => true)
+        const changed = await read(() => false)
+        expect(unchanged.result.data?.session).toBeNull()
+        expect(changed.result.data?.session).toEqual(whole.result.data?.session)
+        const status = await measured(() =>
+          service.status(fixture.organizationId, fixture.workerId)
+        )
+        expect(status.result.error).toBeNull()
+        counts.push([
+          whole.queries,
+          unchanged.queries,
+          changed.queries,
+          status.queries,
+        ])
+      }
+      // Two of each are the lookup of the tenant and its delivery module.
+      expect(counts).toEqual([
+        [6, 6, 8, 3],
+        [6, 6, 8, 3],
+      ])
+    })
+
+    it('answers the status of every session with the values the whole session has', async () => {
+      let compared = 0
+      for (const id of await sessionIds(small)) {
+        const read = await retrieved(small, id)
+        const status = await service.status(small.organizationId, id)
+        if (!read) {
+          expect(status.error?.code).toBe('agent-sessions/not-found')
+          continue
+        }
+        const session = read.session!
+        const { object, revision, quotaWait, ...shared } = status.data!
+        expect(object).toBe('agent_session_status')
+        expect(revision).toMatch(/^[\w-]{22}$/)
+        const { metadata: _metadata, ...runtime } = session.runtime ?? {}
+        expect(shared).toEqual({
+          id: session.id,
+          runId: session.runId,
+          parentId: session.parentId,
+          projectId: session.projectId,
+          briefId: session.briefId,
+          nativeRef: session.nativeRef,
+          identity: session.identity,
+          state: session.state,
+          executionStatus: session.executionStatus,
+          processStatus: session.processStatus,
+          processAuthority: session.processAuthority,
+          runtime: session.runtime ? runtime : null,
+          outcome: session.outcome,
+          endReason: session.endReason,
+          stage: session.stage,
+          currentTask: session.currentTask,
+          lastActivityAt: session.lastActivityAt,
+          endedAt: session.endedAt,
+        })
+        const waiting = session.runtimeSummary?.waiting
+        expect(quotaWait).toEqual(
+          waiting?.reason === 'quota'
+            ? { since: waiting.since, detail: waiting.detail }
+            : null
+        )
+        compared++
+      }
+      expect(compared).toBeGreaterThan(20)
+    }, 60_000)
+
+    it('never keeps a revision when time alone changed the answer', async () => {
+      const ids = (await sessionIds(small)).filter(
+        (_, index) => index % 3 === 0
+      )
+      const seen = new Map<string, string>()
+      let turned = 0
+      try {
+        // Across every threshold: active, no progress, lost telemetry, idle.
+        for (const minutes of [0, 2, 4, 6, 14, 16, 31, 61, 130]) {
+          vi.mocked(Date.now).mockReturnValue((at + minutes * 60) * 1000)
+          for (const id of ids) {
+            const read = await retrieved(small, id)
+            if (!read) continue
+            const answer = JSON.stringify(read.session)
+            const before = seen.get(`${id} ${read.revision}`)
+            if (before !== undefined) expect(answer).toBe(before)
+            else if (minutes > 0) turned++
+            seen.set(`${id} ${read.revision}`, answer)
+          }
+        }
+      } finally {
+        vi.mocked(Date.now).mockReturnValue(at * 1000)
+      }
+      expect(turned).toBeGreaterThan(5)
+    }, 60_000)
 
     it('narrows a listing by state, project and limit', async () => {
       const all = await listed(small, { state: 'all', limit: 200 })
@@ -178,7 +317,7 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           )
           expect(result.error).toBeNull()
           expect(canonical(result.data!.session)).toEqual(
-            await wholeRunRead(fixture.organizationId, result.data!.session.id)
+            await wholeRunRead(fixture, result.data!.session.id)
           )
           expect(milliseconds).toBeLessThan(3_000)
           ;(counts[name] ??= []).push(queries)

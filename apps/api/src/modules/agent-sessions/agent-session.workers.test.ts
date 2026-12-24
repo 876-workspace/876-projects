@@ -84,6 +84,8 @@ it('refuses foreign, sibling or already-linked workers before changing links', a
       tenantId: 'tenant',
       parentExecutionId: 'parent',
       id: { in: ['worker'] },
+      // A worker already linked to this task is not written again.
+      OR: [{ taskId: null }, { taskId: { not: 'task' } }],
     },
     data: { taskId: 'task', updatedAt: 2n },
   })

@@ -181,6 +181,10 @@ export const listSchema = object({
   harness: z.string().min(1).optional(),
   limit: z.coerce.number().int().min(1).optional(),
 })
+/** `view=status` answers the session's state alone. */
+export const retrieveSchema = z.object({
+  view: z.enum(['status']).optional(),
+})
 export const paramsSchema = z.object({
   organizationId: z.string().min(1),
   sessionId: z.string().min(1),

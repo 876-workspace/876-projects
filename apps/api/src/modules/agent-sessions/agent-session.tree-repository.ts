@@ -3,7 +3,12 @@ import {
   runtimeEventKindSchema,
 } from '@876/projects/runtime/envelope'
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { bigints, readSections } from '../../db/json-sections.js'
+import { prisma } from '../../db/index.js'
+import {
+  bigints,
+  readSections,
+  type SectionReader,
+} from '../../db/json-sections.js'
 import { TERMINAL_EXECUTION_STATUS_LIST } from '../delivery/delivery.lifecycle.js'
 import {
   TOOL_ITEM_KINDS,
@@ -12,12 +17,16 @@ import {
   type RuntimeItemInput,
   type RuntimeProjectionInput,
   type SessionRow,
+  type StatusRow,
 } from './agent-session.mapper.js'
 import {
   SESSION_LIST_LIMIT,
   type accessRequests,
   type reports,
 } from './agent-session.repository.js'
+
+const WORK_EVENT_KINDS =
+  runtimeEventKindSchema.options.filter(isWorkEvidenceKind)
 
 /** Lineage hops followed up or down; a deeper tree is cut, as it always was. */
 const LINEAGE_HOPS = 10
@@ -321,6 +330,88 @@ export async function lineageOutlines(
   }
 }
 
+/** Everything the status answer of one session reads, in one statement. */
+export async function sessionStatus(
+  tenantId: string,
+  id: string
+): Promise<StatusRow | null> {
+  type Binding = NonNullable<SessionRow['runtimeBinding']>
+  type Record = Omit<StatusRow, 'run' | 'runtimeBinding'> & {
+    runStatus: string
+    projectId: string
+    heartbeatAt: bigint | null
+    runtimeUpdatedAt: bigint | null
+    binding: Omit<Binding, 'heartbeatAt' | 'runtimeUpdatedAt' | 'metadata'>
+  }
+  const [row] = await prisma.$queryRaw<Record[]>(Prisma.sql`
+    SELECT e.id, e.run_id AS "runId", e.brief_id AS "briefId",
+      CASE WHEN e.parent_execution_id IS NOT NULL OR e.delegation_depth = 0
+        THEN e.parent_execution_id
+        ELSE (SELECT e.id FROM projects_executions child
+          JOIN projects_executions e
+            ON e.tenant_id = child.tenant_id AND e.run_id = child.run_id
+          WHERE child.tenant_id = ${tenantId} AND child.id = ${id}
+            AND e.parent_execution_id IS NULL AND e.delegation_depth = 0
+            AND ${isSessionExecution}
+          ORDER BY (e.finished_at IS NULL AND e.session_outcome IS NULL) DESC,
+            coalesce(e.started_at, e.created_at), e.id
+          LIMIT 1)
+      END AS "parentId",
+      e.native_ref AS "nativeRef", e.status, e.role,
+      e.session_outcome AS "sessionOutcome", e.session_stage AS "sessionStage",
+      e.termination_reason AS "terminationReason",
+      e.started_at AS "startedAt", e.created_at AS "createdAt",
+      e.finished_at AS "finishedAt",
+      e.last_server_activity_at AS "lastServerActivityAt",
+      e.identity_sources AS "identitySources", e.harness_key AS "harnessKey",
+      e.harness_version AS "harnessVersion", e.model_key AS "modelKey",
+      e.raw_model_identifier AS "rawModelIdentifier",
+      e.reasoning_effort AS "reasoningEffort",
+      e.raw_reasoning_effort AS "rawReasoningEffort",
+      r.status AS "runStatus", r.project_id AS "projectId",
+      b.heartbeat_at AS "heartbeatAt",
+      b.runtime_updated_at AS "runtimeUpdatedAt",
+      CASE WHEN b.execution_id IS NOT NULL THEN json_build_object(
+        'provider', b.provider, 'authority', b.authority, 'harness', b.harness,
+        'model', b.model, 'reasoningEffort', b.reasoning_effort,
+        'accessMode', b.access_mode, 'threadRef', b.thread_ref,
+        'runRef', b.run_ref, 'machineId', b.machine_id, 'pid', b.pid,
+        'pidStartTime', b.pid_start_time, 'runtimeStatus', b.runtime_status,
+        'attemptNumber', b.attempt_number,
+        'previousRuntimeBindingId', b.previous_runtime_binding_id,
+        'restartReason', b.restart_reason) END AS binding,
+      p.last_mcp_activity_at AS "lastMcpActivityAt",
+      p.quota_exhausted_at AS "quotaExhaustedAt",
+      p.quota_state_json AS "quotaStateJson",
+      p.quota_exhausted_at IS NOT NULL AND EXISTS (
+        SELECT 1 FROM projects_runtime_events v
+        WHERE v.tenant_id = e.tenant_id AND v.execution_id = e.id
+          AND v.occurred_at > p.quota_exhausted_at
+          AND v.kind = ANY(${WORK_EVENT_KINDS}::text[])
+      ) AS "workedSinceQuota",
+      (SELECT json_build_object('title', t.title, 'status', t.status,
+          'activeForm', t.active_form)
+        FROM projects_run_tasks t
+        WHERE t.tenant_id = e.tenant_id AND t.assigned_execution_id = e.id
+          AND t.status IN ('in-progress', 'in_progress')
+        ORDER BY t.position, t.id LIMIT 1) AS "openTask"
+    FROM projects_executions e ${outlineJoins}
+    WHERE e.tenant_id = ${tenantId} AND e.id = ${id} AND ${isSessionExecution}`)
+  if (!row) return null
+  const { runStatus, projectId, binding, ...session } = row
+  const { heartbeatAt, runtimeUpdatedAt, ...own } = session
+  return {
+    ...own,
+    run: { status: runStatus, projectId },
+    runtimeBinding: binding && {
+      ...binding,
+      heartbeatAt,
+      runtimeUpdatedAt,
+      metadata: null,
+    },
+  }
+}
+
 type ReportRow = Awaited<ReturnType<typeof reports>>[number]
 type AccessRequestRow = Awaited<ReturnType<typeof accessRequests>>[number]
 type StageEventRow = {
@@ -381,9 +472,6 @@ type ProjectionDates =
   | 'approvalDecidedAt'
   | 'quotaExhaustedAt'
 
-const WORK_EVENT_KINDS =
-  runtimeEventKindSchema.options.filter(isWorkEvidenceKind)
-
 /** The first of the named attributes that is a JSON number, as the mapper picks it. */
 const numberAttribute = (...keys: string[]) =>
   Prisma.sql`CASE ${Prisma.join(
@@ -411,9 +499,13 @@ export async function sessionDetails(
     contextIds?: readonly string[]
     timestamp: bigint
     telemetryLostSeconds: number
-  }
+    /** Set by a reader that digests: silence decides `progressStatus`. */
+    quietSeconds?: number
+  },
+  read: SectionReader = readSections
 ): Promise<SessionDetails> {
-  const found = await readSections<{
+  const found = await read<{
+    quiet: { id: string }
     executions: ExecutionRecord
     runs: RunRecord
     issues: IssueRecord
@@ -442,6 +534,18 @@ export async function sessionDetails(
   }>(
     tx,
     {
+      // Read for a digest alone: time by itself turns `progressStatus`.
+      quiet:
+        input.quietSeconds === undefined
+          ? Prisma.sql`SELECT NULL AS id WHERE false`
+          : Prisma.sql`
+        SELECT e.id FROM shown e
+        WHERE e.detailed AND ${input.timestamp} - greatest(
+          coalesce(e.started_at, e.created_at), e.last_session_update_at,
+          (SELECT max(t.updated_at) FROM projects_run_tasks t
+            WHERE t.tenant_id = ${tenantId} AND t.assigned_execution_id = e.id)
+        ) >= ${input.quietSeconds}
+        ORDER BY e.id`,
       executions: Prisma.sql`
         SELECT e.id, e.run_id AS "runId", e.parent_execution_id AS "parentExecutionId",
           e.delegation_depth AS "delegationDepth", e.role, e.status,

@@ -2,6 +2,7 @@ import { Router, type Request } from 'express'
 import { prisma } from '../../db/index.js'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireModules } from '../../http/module-access.js'
+import { memoizeRequest } from '../../platform/request-memo.js'
 import * as issues from '../issues/index.js'
 import * as projects from '../projects/index.js'
 import {
@@ -17,11 +18,19 @@ async function projectIdForSessionParam(
 ): Promise<string | null> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant) return null
-  const exec = await prisma.execution.findFirst({
-    where: { tenantId: tenant.id, id: String(req.params.sessionId ?? '') },
-    select: { run: { select: { projectId: true } } },
+  const id = String(req.params.sessionId ?? '')
+  // More than one guard can ask within a request. Asked of the Run, so that
+  // the Project comes back in one statement.
+  return memoizeRequest(`session-project:${tenant.id}:${id}`, async () => {
+    const run = await prisma.run.findFirst({
+      where: {
+        tenantId: tenant.id,
+        executions: { some: { tenantId: tenant.id, id } },
+      },
+      select: { projectId: true },
+    })
+    return run?.projectId ?? null
   })
-  return exec?.run?.projectId ?? null
 }
 
 async function projectIdForSessionStartBody(
