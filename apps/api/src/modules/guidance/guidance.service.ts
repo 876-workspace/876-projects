@@ -548,11 +548,7 @@ export async function modelGuidanceForExecution(
   try {
     const tenant = await resolveEnabledTenant(organizationId)
     if (tenant.error) {
-      log.error('Failed to resolve tenant for model guidance', {
-        organizationId,
-        executionId: input.executionId,
-        error: tenant.error,
-      })
+      log.error({ organizationId, executionId: input.executionId, error: tenant.error }, 'Failed to resolve tenant for model guidance')
       return { model: null, guidance: [], status: 'failed' }
     }
     if (!(await modelGuidanceEnabled(organizationId))) {
@@ -560,11 +556,7 @@ export async function modelGuidanceForExecution(
     }
     const execution = await retrieveExecution(organizationId, input.executionId)
     if (execution.error) {
-      log.error('Failed to retrieve execution for model guidance', {
-        organizationId,
-        executionId: input.executionId,
-        error: execution.error,
-      })
+      log.error({ organizationId, executionId: input.executionId, error: execution.error }, 'Failed to retrieve execution for model guidance')
       return { model: null, guidance: [], status: 'failed' }
     }
     const identity = await modelIdentity(tenant.data.id, execution.data, true)
@@ -630,11 +622,7 @@ export async function modelGuidanceForExecution(
       status: sortedGuides.length > 0 ? 'delivered' : 'none',
     }
   } catch (error) {
-    log.error('Failed to resolve model guidance for execution', {
-      error,
-      organizationId,
-      executionId: input.executionId,
-    })
+    log.error({ error, organizationId, executionId: input.executionId }, 'Failed to resolve model guidance for execution')
     return { model: null, guidance: [], status: 'failed' }
   }
 }
@@ -1255,7 +1243,6 @@ export async function proposeUpstream(
     ? await repository.findRepositoryMeta(organizationId, input.repository)
     : null
   const repositoryLabel =
-    repoMeta?.fullName ||
     repoMeta?.name ||
     repoMeta?.url ||
     input.repository ||

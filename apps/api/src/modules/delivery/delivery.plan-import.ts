@@ -525,7 +525,8 @@ export async function importPlanningFolder(
   }
 
   const parsed = parsePlanningFolder(input.files)
-  if (!parsed.plan) {
+  const plan = parsed.plan
+  if (!plan) {
     return {
       data: null,
       error: getError('projects/plan-import-invalid', {
@@ -801,7 +802,7 @@ export async function importPlanningFolder(
     organizationId,
     projectId,
     async () => [
-      { document: 'plan.md', templateKey: 'plan', body: parsed.plan.body },
+      { document: 'plan.md', templateKey: 'plan', body: plan.body },
       ...parsed.briefs.map((brief) => ({
         document: brief.path,
         templateKey: brief.size === 'small' ? 'brief-small' : 'brief',
@@ -813,8 +814,8 @@ export async function importPlanningFolder(
   if (completeness.error) return completeness
 
   const cleanedPlan = {
-    title: parsed.plan.title,
-    body: stripFileHeaderMetadata(parsed.plan.body),
+    title: plan.title,
+    body: stripFileHeaderMetadata(plan.body),
   }
 
   let planId: string | null = null
@@ -886,7 +887,7 @@ export async function importPlanningFolder(
       })
     )
     const remotePlan = {
-      title: retrieved.data.title ?? existingPlan.title ?? parsed.plan.title,
+      title: retrieved.data.title ?? existingPlan.title ?? plan.title,
       body: retrieved.data.page.body,
     }
     const resolved = await reconcileContent(
@@ -1081,7 +1082,7 @@ export async function importPlanningFolder(
         () =>
           issuesService.create(organizationId, {
             projectId,
-            title: parsed.plan.title,
+            title: plan.title,
             ...(goalId ? { goalId } : {}),
           })
       )
@@ -1213,7 +1214,7 @@ export async function importPlanningFolder(
         'run-create',
         () =>
           deliveryService.createRun(organizationId, issueId, {
-            title: parsed.plan.title,
+            title: plan.title,
             sourceRef: handedOverFrom
               ? `${runSourceRef}:handover:${handedOverFrom.id}`
               : runSourceRef,
@@ -1361,7 +1362,7 @@ export async function importPlanningFolder(
       continue
     }
     const phaseTitle =
-      parsed.plan.phaseNames?.[pb.number] ||
+      plan.phaseNames?.[pb.number] ||
       pb.title
         .replace(/^(?:Phase\s+\d+[:\s—–-]*|\d+[\s—–-]+)\s*/i, '')
         .trim() ||
@@ -1999,6 +2000,7 @@ export async function importPlanningFolder(
               { planId },
               {
                 title: d.title,
+                kind: 'decision',
                 bodyMarkdown: decisionContent.body,
                 consequencesMarkdown: d.sections.consequences || undefined,
                 status: importedStatus,
@@ -2288,7 +2290,7 @@ export async function importPlanningFolder(
           role: 'implementer',
           harnessKey: report.worker.harness,
           rawModelIdentifier: report.worker.model,
-          reasoningEffort: effort,
+          reasoningEffort: effort === 'off' ? 'none' : effort,
           rawReasoningEffort: report.worker.effort ?? undefined,
           sourceRef: execSourceRef,
         },

@@ -3,6 +3,7 @@ import {
   guidanceResolveInputSchema,
   systemGuidanceSeed,
 } from '@876/projects/guidance'
+import { resolvedGuidance } from './guidance.test-support.js'
 
 const repository = vi.hoisted(() => ({
   list: vi.fn(),
@@ -22,7 +23,14 @@ const repository = vi.hoisted(() => ({
 }))
 vi.mock('./guidance.repository.js', () => repository)
 const delivery = vi.hoisted(() => ({
-  resolveEnabledTenant: vi.fn(async () => ({
+  resolveEnabledTenant: vi.fn<
+    (
+      ...args: unknown[]
+    ) => Promise<{
+      data: { id: string } | null
+      error: { code: string; message: string } | null
+    }>
+  >(async () => ({
     data: { id: 'ten_a' },
     error: null,
   })),
@@ -45,6 +53,9 @@ vi.mock('../ai-catalog/index.js', () => catalog)
 
 const { setProvidersForTest } = await import('../../providers/index.js')
 const service = await import('./guidance.service.js')
+const resolveGuidance = async (
+  ...args: Parameters<typeof service.resolve>
+) => resolvedGuidance(await service.resolve(...args))
 
 const capabilities = (modelGuidance: boolean) => ({
   getCapabilities: async () => ({ modelGuidance }),
@@ -173,7 +184,7 @@ describe('Model guidance in Community', () => {
     expect(repository.draft).not.toHaveBeenCalled()
   })
   it('returns no model guide and no unresolved warning', async () => {
-    const result = await service.resolve(
+    const result = await resolveGuidance(
       'org_a',
       parse({
         model: 'gemini-3.8-flash-high',
@@ -239,7 +250,7 @@ describe('Model guidance in Cloud', () => {
       },
       error: null,
     })
-    const result = await service.resolve(
+    const result = await resolveGuidance(
       'org_a',
       parse({ executionId: 'exe_1' })
     )
@@ -256,7 +267,7 @@ describe('Model guidance in Cloud', () => {
     )
   })
   it('matches input.model without an execution, exposes identity, and does not record exposure', async () => {
-    const result = await service.resolve(
+    const result = await resolveGuidance(
       'org_a',
       parse({ model: 'gemini-3.8-flash-high' })
     )
@@ -275,7 +286,7 @@ describe('Model guidance in Cloud', () => {
     expect(repository.recordExposure).not.toHaveBeenCalled()
   })
   it('warns with MODEL_UNRESOLVED and exposes unresolved identity when input.model is unknown', async () => {
-    const result = await service.resolve('org_a', parse({ model: 'unknown-x' }))
+    const result = await resolveGuidance('org_a', parse({ model: 'unknown-x' }))
     if ('code' in result) throw new Error('unexpected error')
     expect(result.model).toEqual({
       requested: 'unknown-x',
@@ -292,7 +303,7 @@ describe('Model guidance in Cloud', () => {
     expect(repository.recordExposure).not.toHaveBeenCalled()
   })
   it('resolves targets and warns once for an unknown model', async () => {
-    const result = await service.resolve(
+    const result = await resolveGuidance(
       'org_a',
       parse({
         targets: [
@@ -336,7 +347,7 @@ describe('Model guidance in Cloud', () => {
       }
       return unknown
     })
-    const result = await service.resolve(
+    const result = await resolveGuidance(
       'org_a',
       parse({ model: 'openrouter/anthropic/claude-3-7-sonnet' })
     )
@@ -368,7 +379,7 @@ describe('Model guidance in Cloud', () => {
       }
       return unknown
     })
-    const result = await service.resolve(
+    const result = await resolveGuidance(
       'org_a',
       parse({
         executionId: 'exe_1',
@@ -389,7 +400,7 @@ describe('Model guidance in Cloud', () => {
     expect(targetSlugs).not.toContain('models/gemini-flash')
   })
   it('never records catalog observations', async () => {
-    await service.resolve(
+    await resolveGuidance(
       'org_a',
       parse({ model: 'gemini-3.8-flash-high', targets: [{ model: 'x' }] })
     )

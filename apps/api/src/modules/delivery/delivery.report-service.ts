@@ -488,7 +488,7 @@ export async function createExecutionReport(
       if (store.execution.parentExecutionId) {
         await produceChildReportNotice({
           tenantId: tenant.data.id,
-          execution: store.execution,
+          execution: { ...store.execution, parentExecutionId: store.execution.parentExecutionId ?? null, taskId: store.execution.taskId ?? null },
           report: row,
           timestamp,
           txClient: store.txClient,
@@ -815,7 +815,10 @@ export async function readMachineScanFacts(
           status: check.status,
           summary: check.summary,
         })),
-      changedPaths: attribution.data.paths.map((p) => p.path),
+      changedPaths:
+        'paths' in attribution.data
+          ? attribution.data.paths.map((p) => p.path)
+          : [],
     },
     error: null,
   }

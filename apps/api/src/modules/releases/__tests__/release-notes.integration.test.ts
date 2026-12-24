@@ -337,7 +337,7 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
         releases.prepare(
           ORG,
           projectId,
-          { unit: unit.id, version: '0.1.0' },
+          { unit: unit.id },
           ACTOR
         )
       )
@@ -514,7 +514,7 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
         releases.prepare(
           ORG,
           projectId,
-          { unit: unit.id, version: '0.2.0' },
+          { unit: unit.id },
           ACTOR
         )
       )
@@ -709,7 +709,7 @@ describe.skipIf(!process.env.PROJECTS_RELEASES_DB_TESTS)(
         releases.prepare(
           ORG,
           projectId,
-          { unit: producerUnit.id, version: '2.0.0' },
+          { unit: producerUnit.id },
           ACTOR
         )
       )

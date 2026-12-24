@@ -688,7 +688,7 @@ describe('Review 11 route & service access regressions (Wave 2)', () => {
     })
     await retrieveHomeDashboard(
       ORG,
-      { assigneeUserId: GUEST_PERSON.userId, includeDelivery: false },
+      { assigneeUserId: GUEST_PERSON.userId },
       ['issues'],
       { scope, actor: guestAgent }
     )

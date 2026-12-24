@@ -17,8 +17,6 @@ export type HostedProviderLoader = (specifier: string) => Promise<unknown>
 // A literal specifier lets Workers builds bundle the package, which Wrangler
 // resolves through the alias in wrangler.jsonc. The Node build keeps it
 // external (tsup.config.ts) and loads it from the release's node_modules.
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore The private package is installed beside a hosted release only.
 const importPackage: HostedProviderLoader = () =>
   import('@876/projects-provider-876')
 

@@ -1,3 +1,4 @@
+import { formatProjectDecisionNumber } from '@876/projects/decision-mentions'
 import { prisma } from '../../db/index.js'
 import { ownerEntitiesForPaths } from './docs.requirements.repository.js'
 
@@ -176,8 +177,8 @@ export function listRunDecisions(tenantId: string, runIds: string[]) {
   if (runIds.length === 0) return Promise.resolve([])
   return prisma.decision.findMany({
     where: { tenantId, runId: { in: runIds } },
-    select: { id: true, displayId: true, title: true, runId: true },
+    select: { id: true, number: true, title: true, runId: true },
     orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     take: MAX_DECISIONS,
-  })
+  }).then((rows) => rows.map(({ number, ...row }) => ({ ...row, displayId: number === null ? null : formatProjectDecisionNumber(number) })))
 }

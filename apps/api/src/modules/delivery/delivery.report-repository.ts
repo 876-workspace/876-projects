@@ -177,7 +177,7 @@ export type ReportWriteStore = {
     runtimeBinding?: { harness?: string | null; model?: string | null } | null
     brief?: { key: string; title: string } | null
   }
-  run: { id: string; tenantId: string; status: string }
+  run: { id: string; tenantId: string; status: string; projectId: string }
   report(id: string): Promise<ExecutionReportRow | null>
   source(sourceRef: string): Promise<ExecutionReportRow | null>
   hasReports(): Promise<boolean>

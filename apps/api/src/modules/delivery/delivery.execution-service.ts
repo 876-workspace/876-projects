@@ -937,6 +937,7 @@ export async function updateExecution(
       data: null,
       error: getError('projects/execution-not-found'),
     }
+  if (!existing.runId) return { data: null, error: getError('projects/verification-not-found') }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
@@ -1139,6 +1140,7 @@ export async function submitExecutionReport(
       data: null,
       error: getError('projects/execution-not-found'),
     }
+  if (!existing.runId) return { data: null, error: getError('projects/verification-not-found') }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
   const immutable = assertRunMutable(run.data)
@@ -1223,6 +1225,7 @@ export async function acceptExecution(
       data: null,
       error: getError('projects/execution-not-found'),
     }
+  if (!existing.runId) return { data: null, error: getError('projects/verification-not-found') }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
   if (actor.acceptedByUserId && actor.acceptedByExecutionId)
@@ -1456,6 +1459,7 @@ export async function retrieveCheck(
   const fingerprint = query?.fingerprint
   if (fingerprint === undefined)
     return { data: serializeVerification(row), error: null }
+  if (!row.runId) return { data: serializeCheckWithFreshness(row, fingerprint, 'allowed'), error: null }
   const run = await resolveRun(tenantId, row.runId)
   const verificationReuse =
     run.error === null
@@ -1487,6 +1491,7 @@ export async function updateCheck(
       data: null,
       error: getError('projects/verification-not-found'),
     }
+  if (!existing.runId) return { data: null, error: getError('projects/verification-not-found') }
   const run = await resolveRun(tenantId, existing.runId)
   if (run.error !== null) return run
   if (body.executionId !== null && body.executionId !== undefined) {
@@ -1874,7 +1879,7 @@ export async function joinBriefAttempt(
         briefStatusUpdate,
         ...(body.requireBriefRun ? { requireBriefRun: true } : {}),
         updatedAt: timestamp,
-        afterAttach: (tx) => claimForBrief(tx, caller!.id),
+        afterAttach: async (tx) => { await claimForBrief(tx, caller!.id) },
       })
     } catch (error) {
       const claimRefused = claimRefusal(error)

@@ -217,12 +217,12 @@ export async function deliveredGuidance(
     try {
       // No executionId: resolving with one records an exposure for every
       // revision, before the worker has seen any of them.
-      const resolveResult = await resolveGuidanceService(organizationId, {
+      const resolveResult = await resolveGuidanceService(organizationId, guidanceResolveInputSchema.parse({
         channel: 'stable',
         role: 'worker',
         workIntent,
         projectId: run.data.projectId,
-      })
+      }))
       if (!('code' in resolveResult)) {
         const all = [
           ...resolveResult.required,

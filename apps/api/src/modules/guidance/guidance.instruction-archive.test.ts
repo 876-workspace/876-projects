@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createHash } from 'node:crypto'
-import type { GuidanceArtifact } from '@876/projects/guidance'
+import {
+  guidanceResolveInputSchema,
+  type GuidanceArtifact,
+} from '@876/projects/guidance'
+import { resolvedGuidance } from './guidance.test-support.js'
 
 const mocks = vi.hoisted(() => ({
   projectFindFirst: vi.fn(),
@@ -71,6 +75,9 @@ const {
 } = await import('./guidance.instruction-archive.js')
 
 const service = await import('./guidance.service.js')
+const resolveGuidance = async (
+  ...args: Parameters<typeof service.resolve>
+) => resolvedGuidance(await service.resolve(...args))
 
 const makeArtifact = (
   slug: string,
@@ -404,10 +411,13 @@ describe('guidance instruction archive API', () => {
       },
     ])
 
-    const resolved = await service.resolve('org_1', {
-      projectId: 'prj_1',
-      workIntent: 'implementation',
-    })
+    const resolved = await resolveGuidance(
+      'org_1',
+      guidanceResolveInputSchema.parse({
+        projectId: 'prj_1',
+        workIntent: 'implementation',
+      })
+    )
 
     const allResolvedSlugs = [
       ...resolved.required.map((g) => g.slug),

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CreateDecisionBody } from '../delivery.schemas.js'
 
 const mocks = vi.hoisted(() => ({
   createDecision: vi.fn(),
@@ -62,7 +63,27 @@ const { createDecision, updateDecision, retrieveDecisionByNumber } =
   await import('../delivery.plan-service.js')
 const { createScopedDecision } = await import('../delivery.phase-service.js')
 
-type TestDecision = Record<string, unknown>
+type DecisionInput = Omit<CreateDecisionBody, 'kind'> &
+  Partial<Pick<CreateDecisionBody, 'kind'>>
+const scopedDecision = (
+  organizationId: string,
+  scope: Parameters<typeof createScopedDecision>[1],
+  body: DecisionInput,
+  options?: Parameters<typeof createScopedDecision>[3]
+) =>
+  createScopedDecision(
+    organizationId,
+    scope,
+    { kind: 'decision', ...body },
+    options
+  )
+const runDecision = (
+  organizationId: string,
+  runId: string,
+  body: DecisionInput,
+  options?: Parameters<typeof createDecision>[3]
+) => createDecision(organizationId, runId, { kind: 'decision', ...body }, options)
+type TestDecision = Record<string, unknown> & { number?: number; currentRevision?: number }
 type TestRevision = Record<string, unknown>
 const reviewer = { actorUserId: 'usr_reviewer', verifiedPersonId: 'usr_reviewer' }
 
@@ -189,7 +210,7 @@ describe('decision service (04b)', () => {
   })
 
   it('shares the project sequence across plans and runs, with a separate sequence in another project', async () => {
-    const d1 = await createScopedDecision(
+    const d1 = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       { title: 'Decision 1', bodyMarkdown: 'Markdown 1' }
@@ -197,7 +218,7 @@ describe('decision service (04b)', () => {
     expect(d1.error).toBeNull()
     expect(d1.data?.number).toBe(1)
 
-    const d2 = await createScopedDecision(
+    const d2 = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       { title: 'Decision 2', bodyMarkdown: 'Markdown 2' }
@@ -205,7 +226,7 @@ describe('decision service (04b)', () => {
     expect(d2.error).toBeNull()
     expect(d2.data?.number).toBe(2)
 
-    const d3 = await createScopedDecision(
+    const d3 = await scopedDecision(
       'org_1',
       { planId: 'plan_B' },
       { title: 'Decision 3', bodyMarkdown: 'Markdown 3' }
@@ -213,14 +234,14 @@ describe('decision service (04b)', () => {
     expect(d3.error).toBeNull()
     expect(d3.data?.number).toBe(3)
 
-    const d4 = await createDecision('org_1', 'run_1', {
+    const d4 = await runDecision('org_1', 'run_1', {
       title: 'Run Decision 1',
       bodyMarkdown: 'Markdown 4',
     })
     expect(d4.error).toBeNull()
     expect(d4.data?.number).toBe(4)
 
-    const d5 = await createDecision('org_1', 'run_1', {
+    const d5 = await runDecision('org_1', 'run_1', {
       title: 'Run Decision 2',
       bodyMarkdown: 'Markdown 5',
     })
@@ -231,7 +252,7 @@ describe('decision service (04b)', () => {
       data: { id: 'run_2', projectId: 'prj_2', issueId: 'iss_2' },
       error: null,
     })
-    const d6 = await createDecision('org_1', 'run_2', {
+    const d6 = await runDecision('org_1', 'run_2', {
       title: 'Other Project Run Decision 1',
       bodyMarkdown: 'Markdown 6',
     })
@@ -240,7 +261,7 @@ describe('decision service (04b)', () => {
   })
 
   it('shows the project number and the Plan key, when present', async () => {
-    const res = await createScopedDecision(
+    const res = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       { title: 'Decision 1', bodyMarkdown: 'Markdown 1' }
@@ -249,7 +270,7 @@ describe('decision service (04b)', () => {
     expect(res.data?.displayId).toBe('#0001')
     expect(res.data?.planKey).toBe('KEY_plan_A')
 
-    const runRes = await createDecision('org_1', 'run_1', {
+    const runRes = await runDecision('org_1', 'run_1', {
       title: 'Run Decision 1',
       bodyMarkdown: 'Markdown 1',
     })
@@ -259,7 +280,7 @@ describe('decision service (04b)', () => {
   })
 
   it('3. create writes revision 1 with the text fields', async () => {
-    const res = await createScopedDecision(
+    const res = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       {
@@ -298,7 +319,7 @@ describe('decision service (04b)', () => {
   })
 
   it('4. update with a changed bodyMarkdown and a revisionNote writes revision 2 and sets currentRevision to 2; update with only status writes no revision; update with an unchanged title writes no revision', async () => {
-    const created = await createScopedDecision(
+    const created = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       {
@@ -347,7 +368,7 @@ describe('decision service (04b)', () => {
   })
 
   it('5. transitions: proposed->accepted OK and sets decidedAt; accepted->proposed -> projects/decision-transition-invalid; rejected->accepted -> invalid; accepted->superseded without supersededById -> existing error; with a target in another project -> projects/decision-supersede-invalid', async () => {
-    const created = await createScopedDecision(
+    const created = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       { title: 'Decision 1', bodyMarkdown: 'Markdown 1' }
@@ -378,7 +399,7 @@ describe('decision service (04b)', () => {
     )
 
     // rejected -> accepted -> invalid
-    const rejectedDec = await createScopedDecision(
+    const rejectedDec = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       { title: 'Decision To Reject', bodyMarkdown: 'Markdown' }
@@ -457,7 +478,7 @@ describe('decision service (04b)', () => {
   })
 
   it('6. create with status superseded -> invalid with from: new', async () => {
-    const resRun = await createDecision('org_1', 'run_1', {
+    const resRun = await runDecision('org_1', 'run_1', {
       title: 'Superseded Decision',
       bodyMarkdown: 'Markdown',
       status: 'superseded',
@@ -467,7 +488,7 @@ describe('decision service (04b)', () => {
       'A new Decision cannot become superseded'
     )
 
-    const resScoped = await createScopedDecision(
+    const resScoped = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       {
@@ -483,7 +504,7 @@ describe('decision service (04b)', () => {
   })
 
   it('7. imported accepted create: provenance: imported, decidedAt null', async () => {
-    const res = await createDecision('org_1', 'run_1', {
+    const res = await runDecision('org_1', 'run_1', {
       title: 'Imported Decision',
       bodyMarkdown: 'Imported ADR',
       status: 'accepted',
@@ -531,7 +552,7 @@ describe('decision service (04b)', () => {
   })
 
   it('9. staleness: text revision marks linked docs; status proposed->accepted does not; superseded and rejected mark docs (10a)', async () => {
-    const created = await createScopedDecision(
+    const created = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       { title: 'Decision Stale Test', bodyMarkdown: 'Initial Markdown' }
@@ -555,7 +576,7 @@ describe('decision service (04b)', () => {
     mocks.markDecisionDocsStale.mockClear()
 
     // Target decision for superseding
-    const target = await createScopedDecision(
+    const target = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       { title: 'Successor Decision', bodyMarkdown: 'New Way' }
@@ -573,7 +594,7 @@ describe('decision service (04b)', () => {
     mocks.markDecisionDocsStale.mockClear()
 
     // Rejecting a proposed decision: DOES mark docs stale
-    const toReject = await createScopedDecision(
+    const toReject = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       { title: 'Decision To Reject', bodyMarkdown: 'Reject Me' }
@@ -587,7 +608,7 @@ describe('decision service (04b)', () => {
   })
 
   it('10. pending supersede link on a proposed Decision stores supersededById without changing status and validates the target', async () => {
-    const older = await createScopedDecision(
+    const older = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       {
@@ -596,7 +617,7 @@ describe('decision service (04b)', () => {
         bodyMarkdown: 'Original choice',
       }
     )
-    const newer = await createScopedDecision(
+    const newer = await scopedDecision(
       'org_1',
       { planId: 'plan_A' },
       {

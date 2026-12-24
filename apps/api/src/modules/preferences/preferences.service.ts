@@ -382,10 +382,7 @@ export async function applyProfile(
   for (const [key, value] of Object.entries(profile.values)) {
     const definition = findPreferenceDefinition(key, definitions)
     if (!definition) {
-      getLogger('preferences').warn('Unknown preference key in profile', {
-        profile: profileKey,
-        key,
-      })
+      getLogger('preferences').warn({ profile: profileKey, key }, 'Unknown preference key in profile')
       skipped.push(key)
       continue
     }
@@ -427,11 +424,7 @@ export async function applyProfile(
       result !== null &&
       'code' in result
     ) {
-      getLogger('preferences').warn('Failed to set profile preference', {
-        organizationId,
-        key,
-        error: result,
-      })
+      getLogger('preferences').warn({ organizationId, key, error: result }, 'Failed to set profile preference')
       skipped.push(key)
     } else {
       applied.push(key)

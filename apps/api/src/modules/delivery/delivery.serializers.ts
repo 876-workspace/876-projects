@@ -275,6 +275,7 @@ export type ExecutionRow = {
   nativeRef?: string | null
   continuationOfExecutionId?: string | null
   continuationNote?: string | null
+  sessionTitle?: string | null
   sourceRef: string | null
   identitySources?: unknown
   modelProviderKey: string | null

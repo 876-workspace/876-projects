@@ -211,7 +211,7 @@ async function reviewMergeCloseout(
     if (viewer.denied) return undefined
     const [readableTeamIds, flags] = await Promise.all([
       readableTeamIdsFor(viewer),
-      isEffectiveAdmin(viewer) ? new Set<never>() : resolveTeamFlags(organizationId),
+      isEffectiveAdmin(viewer) ? new Set<string>() : resolveTeamFlags(organizationId),
     ])
     const result = await listOpenMergeCloseout(tenantId, {
       readableProjectIds, readableTeamIds,

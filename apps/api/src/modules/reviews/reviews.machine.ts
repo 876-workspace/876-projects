@@ -106,7 +106,7 @@ export async function runMachineScan(
     return { data: { created: 0, skipped, reviewId: null }, error: null }
   }
 
-  const nowSec = nowUnixSeconds()
+  const nowSec = BigInt(nowUnixSeconds())
   const reviewId = generateId('executionReview')
   const created = await repository.createReviewWithFindings(
     {

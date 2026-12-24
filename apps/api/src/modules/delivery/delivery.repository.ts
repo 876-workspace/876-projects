@@ -26,7 +26,7 @@ import { prisma } from '../../db/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
 import { releaseForExecutions } from '../issue-claims/index.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
-import { deliveryEventData } from './delivery.event-repository.js'
+import { createDeliveryEvent, deliveryEventData } from './delivery.event-repository.js'
 import { allocateDecisionNumber } from './delivery.decision-number.repository.js'
 import { flagDecisionDependentsForReview } from './delivery.decision-dependents.repository.js'
 import {
@@ -5405,8 +5405,7 @@ export async function createManagedDelegation(params: {
           params.newBrief.createdAt
         ),
       })
-      await tx.deliveryEvent.create({
-        data: deliveryEventData(
+      await createDeliveryEvent(deliveryEventData(
           params.tenantId,
           run.projectId,
           params.execution.assignedIssueId ?? run.issueId,
@@ -5426,8 +5425,7 @@ export async function createManagedDelegation(params: {
             },
             occurredAt: params.newBrief.createdAt,
           }
-        ),
-      })
+        ), tx)
     } else {
       await placeBriefTreeInRunTx(tx, {
         tenantId: params.tenantId,
@@ -5521,8 +5519,7 @@ export async function createManagedDelegation(params: {
       },
     })
 
-    await tx.deliveryEvent.create({
-      data: deliveryEventData(
+    await createDeliveryEvent(deliveryEventData(
         params.tenantId,
         run.projectId,
         params.execution.assignedIssueId ?? run.issueId,
@@ -5545,8 +5542,7 @@ export async function createManagedDelegation(params: {
           },
           occurredAt: params.execution.createdAt,
         }
-      ),
-    })
+      ), tx)
 
     await params.afterCreate?.(tx)
 

@@ -827,8 +827,6 @@ export async function formatModelGuidance(
     if (!body) {
       const seedEntry = systemGuidanceSeed.find(
         (s) =>
-          s.artifact.id === item.guidanceId ||
-          s.revision.id === item.revisionId ||
           s.artifact.slug === item.slug
       )
       if (seedEntry) body = seedEntry.revision.bodyMarkdown
@@ -1293,12 +1291,7 @@ export async function getBriefContext(
                 (finding as { requirement?: string | null }).requirement ??
                 (criterion ? String(criterion.text) : undefined)
               const description =
-                typeof finding.descriptionMarkdown === 'string'
-                  ? finding.descriptionMarkdown
-                  : typeof (finding as { description?: string }).description ===
-                      'string'
-                    ? (finding as { description: string }).description
-                    : ''
+                finding.descriptionMarkdown ?? ''
               return {
                 id: finding.id,
                 label: `F${String(finding.position + 1).padStart(2, '0')}`,
@@ -1667,7 +1660,7 @@ export async function getBriefContext(
           .join('\n\n')
 
   const snapshot = effectiveBriefRow.snapshot
-    ? briefSnapshotSchema.catch(null).parse(effectiveBriefRow.snapshot)
+    ? briefSnapshotSchema.nullable().catch(null).parse(effectiveBriefRow.snapshot)
     : null
   const size =
     (briefRow.size as 'small' | 'medium' | 'large' | null | undefined) ?? null
@@ -2008,13 +2001,10 @@ export async function getBriefContext(
           await recordBriefGuidanceExposure(
             options.executionId,
             formatted.deliveredRevisionIds,
-            runData?.harnessKey ?? undefined
+            undefined
           )
         } catch (err) {
-          log.warn('Failed to record guidance exposure for brief context', {
-            executionId: options.executionId,
-            error: err,
-          })
+          log.warn({ executionId: options.executionId, error: err }, 'Failed to record guidance exposure for brief context')
         }
       }
     } else if (

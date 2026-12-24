@@ -28,6 +28,7 @@ const prismaMock = vi.hoisted(() => ({
   guidanceVersion: { findMany: vi.fn() },
   verification: { create: vi.fn() },
   $transaction: vi.fn(),
+  $queryRaw: vi.fn(),
 }))
 
 let publishedVersionCounter = 0
@@ -187,7 +188,7 @@ describe('guidance sync API', () => {
     prismaMock.$transaction.mockImplementation(
       async (cb: (tx: typeof prismaMock) => Promise<unknown>) => cb(prismaMock)
     )
-    prismaMock.$queryRaw = vi.fn().mockResolvedValue([])
+    prismaMock.$queryRaw.mockResolvedValue([])
     prismaMock.guidanceArtifact.findUnique.mockResolvedValue(makeArtifactRow())
     prismaMock.guidanceArtifact.findUniqueOrThrow.mockResolvedValue(
       makeArtifactRow()

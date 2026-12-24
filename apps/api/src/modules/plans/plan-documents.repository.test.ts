@@ -177,7 +177,7 @@ describe.runIf(process.env.PROJECTS_PLANS_DB_TESTS === '1')(
           body: 'hello',
           now: Number(stamp),
         }
-        const write = (value: typeof input) =>
+        const write = (value: Parameters<typeof putPlanDocument>[0]) =>
           prisma.$transaction((tx) => upsertPlanDocument(tx, value))
         expect(await write(input)).toBe('created')
         expect(await write({ ...input, now: input.now + 1 })).toBe('unchanged')

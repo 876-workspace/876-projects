@@ -102,6 +102,6 @@ export async function canSharePublicly(
     leads.length === 1 &&
     lead?.team.status === 'active' &&
     lead.team.retiredAt === null &&
-    parsed.data.teamIds.includes(lead.teamId)
+    parsed.data.teamIds.some((id) => id === lead.teamId)
   )
 }

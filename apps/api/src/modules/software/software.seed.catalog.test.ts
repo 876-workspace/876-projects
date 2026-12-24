@@ -63,6 +63,7 @@ const input = {
   commit: COMMIT,
   complete: true,
   application: { key: 'acme', name: 'Acme' },
+  roots: [],
   entities: [
     {
       key: 'late-fees',
@@ -70,7 +71,7 @@ const input = {
       kind: 'module' as const,
       profile: 'generic' as const,
       path: 'apps/api/src/modules/late-fees',
-      sourceKind: 'modules-catalog',
+      sourceKind: 'modules-catalog' as const,
     },
   ],
 }
@@ -161,7 +162,7 @@ describe('catalog discovery through the structural seed', () => {
             state: 'current',
             path: 'apps/api/src/modules/old',
             commit: 'c'.repeat(40),
-            sourceKind: 'modules-catalog',
+            sourceKind: 'modules-catalog' as const,
             repositoryId: 'repo_1',
           },
         },
@@ -174,7 +175,7 @@ describe('catalog discovery through the structural seed', () => {
             state: 'current',
             path: 'x',
             commit: null,
-            sourceKind: 'modules-catalog',
+            sourceKind: 'modules-catalog' as const,
             repositoryId: 'repo_2',
           },
         },

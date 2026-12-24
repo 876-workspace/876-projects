@@ -224,6 +224,7 @@ export async function getProjectVerificationRollup(
 
   // Map verification checks to trace rows
   for (const chk of checks) {
+    if (!chk.run) continue
     const isGitHub =
       chk.evidenceProvenance === 'github' ||
       chk.kind === 'github-check' ||

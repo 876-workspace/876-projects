@@ -184,7 +184,14 @@ async function lockedSession(
 export function activityColumns(
   input: NonNullable<UpdateAgentSessionInput['activity']>,
   timestamp: bigint
-): Prisma.ExecutionUpdateInput {
+): Pick<
+  Prisma.ExecutionUpdateInput,
+  | 'sessionActivityText'
+  | 'sessionActivityKind'
+  | 'sessionActivitySource'
+  | 'sessionActivityTitle'
+  | 'sessionActivityAt'
+> {
   const text = sanitizeActivityText(input.text)
   if (!text) return {}
   const observed =
@@ -204,12 +211,20 @@ export function activityColumns(
 function identityPatch(
   identity: StartAgentSessionInput['identity'],
   existing?: SessionRow
-): Prisma.ExecutionUpdateInput {
+): Pick<
+  Prisma.ExecutionUpdateInput,
+  | 'harnessKey'
+  | 'harnessVersion'
+  | 'rawModelIdentifier'
+  | 'rawReasoningEffort'
+  | 'role'
+  | 'identitySources'
+> {
   if (!identity) return {}
   const sources = {
     ...((existing?.identitySources ?? {}) as Record<string, string>),
   }
-  const data: Prisma.ExecutionUpdateInput = {}
+  const data: ReturnType<typeof identityPatch> = {}
   const source = identity.source ?? 'reported'
   const columns = {
     harness: 'harnessKey',

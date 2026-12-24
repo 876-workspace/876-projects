@@ -13,6 +13,7 @@ import {
   upsertRouteHealth,
 } from '../delivery.route-health-service.js'
 
+      if (!briefId) throw new Error('Expected created Brief')
 const stamp = 1700000000n
 const tenantId = 'managed_delegations_test_tenant'
 const organizationId = 'managed_delegations_test_org'

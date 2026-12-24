@@ -242,9 +242,9 @@ describe('provider and local seed record IDs', () => {
     expectUuidV7(first.data!.id, 'inv')
     expectUuidV7(second.data!.id, 'inv')
     expect(first.data!.id < second.data!.id).toBe(true)
-    expectUuidV7(first.data!.lines[0]!.id, 'il')
-    expectUuidV7(first.data!.lines[1]!.id, 'il')
-    expect(first.data!.lines[0]!.id < first.data!.lines[1]!.id).toBe(true)
+    expectUuidV7(first.data!.lines![0]!.id, 'il')
+    expectUuidV7(first.data!.lines![1]!.id, 'il')
+    expect(first.data!.lines![0]!.id < first.data!.lines![1]!.id).toBe(true)
   })
 
   it('generates monotonic UUIDv7 IDs in local identity, OIDC and seed-local-admin', async () => {

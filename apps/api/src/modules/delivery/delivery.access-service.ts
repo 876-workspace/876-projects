@@ -82,13 +82,13 @@ export async function createAccessRequest(
     )) ?? execution
   await produceChildQuestionNotice({
     tenantId: tenant.data.id,
-    execution: execContext,
+    execution: { ...execContext, taskId: execContext.taskId ?? null },
     request: {
       id: request.id,
       capability: input.capability,
       reason: input.reason,
     },
-    issueKey: issue.data.key ?? input.issueId,
+    issueKey: issue.data.identifier,
   })
   return { data: { id: request.id, status: request.status }, error: null }
 }

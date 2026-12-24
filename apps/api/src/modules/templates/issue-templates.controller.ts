@@ -138,7 +138,7 @@ async function createFromTemplate(
   const template = await service.retrieveIssueTemplate(organizationId, templateId)
   if (template.error) return sendProjectsResult(res, template)
   const teamId = body.teamId ?? template.data.teamId ?? undefined
-  if (identity && teamId && !(await teams.canCreateIssueForTeam(identity.principal, teamId)))
+  if (identity?.principal && teamId && !(await teams.canCreateIssueForTeam(identity.principal, teamId)))
     return sendProjectsError(res, 'projects/issue-not-found')
   const sessionUserId = getSessionUserId(res)
   return sendProjectsResult(
@@ -198,7 +198,7 @@ export const createIssueWithTemplate: RequestHandler = guard(async (req, res) =>
   const identity = await identityFor(req, res)
   let resolvedTemplateId = templateId ?? null
   if (!resolvedTemplateId && body.teamId) {
-    const audience = identity ? await teams.teamIssueAudience(identity.principal, body.teamId) : 'members'
+    const audience = identity?.principal ? await teams.teamIssueAudience(identity.principal, body.teamId) : 'members'
     resolvedTemplateId = await service.resolveDefaultIssueTemplateId(params.organizationId, body.teamId, audience)
   }
   if (resolvedTemplateId)

@@ -1,4 +1,4 @@
-import type { Prisma } from '../../db/generated/prisma/index.js'
+import type { Prisma } from '../../db/generated/prisma/client.js'
 import { getError } from '../../http/errors.js'
 import { generateId } from '../../platform/ids.js'
 import {

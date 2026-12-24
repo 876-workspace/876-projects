@@ -993,6 +993,7 @@ export * from './docs-reference-format.js'
 export * from './types/docs-policy.js'
 export * from './types/docs-contracts.js'
 
+export type { Attribution, CommitRecord, PathAttributionItem } from './types.js'
 export * from './docs-templates.js'
 export * from './docs-classify.js'
 export * from './docs-rules.js'

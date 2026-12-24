@@ -205,7 +205,7 @@ vi.mock('./reviews.repository.js', () => ({
       remediations: FindingRemediationRow[] = []
     ) => {
       reviewsStore.push({ ...review })
-      remediationsStore.push(...remediations.map((r) => ({ ...r })))
+      remediationsStore.push(...remediations!.map((r) => ({ ...r })))
       const createdFindings = findings.map((f) => ({ ...f }))
       findingsStore.push(...createdFindings)
       return {
@@ -259,7 +259,7 @@ vi.mock('./reviews.repository.js', () => ({
     }
   ),
   createRemediations: vi.fn(async (remediations: FindingRemediationRow[]) => {
-    const created = remediations.map((r) => ({ ...r }))
+    const created = remediations!.map((r) => ({ ...r }))
     remediationsStore.push(...created)
     return created
   }),
@@ -338,7 +338,7 @@ vi.mock('./reviews.repository.js', () => ({
         updatedAt: params.nowSec,
       }
       attemptsStore.push(attempt)
-      const createdRemediations = params.remediations.map((r) => ({ ...r }))
+      const createdRemediations = params.remediations!.map((r) => ({ ...r }))
       remediationsStore.push(...createdRemediations)
       return { attempt, remediations: createdRemediations }
     }
@@ -378,6 +378,19 @@ vi.mock('./reviews.repository.js', () => ({
 
 import * as repository from './reviews.repository.js'
 import * as service from './reviews.service.js'
+import { executionReviewSubmitSchema } from '@876/projects/reviews'
+import type { z } from 'zod'
+
+const submitReview = (
+  organizationId: string,
+  actor: Parameters<typeof service.submitExecutionReview>[1],
+  body: z.input<typeof executionReviewSubmitSchema>
+) =>
+  service.submitExecutionReview(
+    organizationId,
+    actor,
+    executionReviewSubmitSchema.parse(body)
+  )
 import * as runTasks from '../run-tasks/index.js'
 
 describe('reviews.service', () => {
@@ -423,7 +436,7 @@ describe('reviews.service', () => {
 
   // 1. Submit with two findings creates one review and two findings with positions 0 and 1 and the Execution's briefId.
   it('1. submit with two findings creates one review and two findings with positions 0 and 1 and the Execution briefId', async () => {
-    const result = await service.submitExecutionReview(
+    const result = await submitReview(
       'org_1',
       { userId: 'usr_1', executionId: 'agex_reviewer' },
       {
@@ -467,7 +480,7 @@ describe('reviews.service', () => {
 
   // 2. Submit with zero findings and accepted creates a review only.
   it('2. submit with zero findings and accepted creates a review only', async () => {
-    const result = await service.submitExecutionReview(
+    const result = await submitReview(
       'org_1',
       { userId: 'usr_1', executionId: 'agex_reviewer' },
       {
@@ -506,7 +519,7 @@ describe('reviews.service', () => {
       ],
     }
 
-    const first = await service.submitExecutionReview(
+    const first = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       payload
@@ -515,7 +528,7 @@ describe('reviews.service', () => {
     expect(reviewsStore).toHaveLength(1)
     expect(findingsStore).toHaveLength(2)
 
-    const second = await service.submitExecutionReview(
+    const second = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       payload
@@ -528,7 +541,7 @@ describe('reviews.service', () => {
 
   // 4. accepted with a major finding → projects/review-open-blocking-findings; with a minor finding → success.
   it('4. accepted with a major finding → projects/review-open-blocking-findings; with minor → success', async () => {
-    const blocked = await service.submitExecutionReview(
+    const blocked = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       {
@@ -547,7 +560,7 @@ describe('reviews.service', () => {
     expect(blocked.error?.code).toBe('projects/review-open-blocking-findings')
     expect(reviewsStore).toHaveLength(0)
 
-    const success = await service.submitExecutionReview(
+    const success = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       {
@@ -569,7 +582,7 @@ describe('reviews.service', () => {
 
   // 5. Reviewer execution equal to reviewed execution → projects/review-self-review.
   it('5. reviewer execution equal to reviewed execution → projects/review-self-review', async () => {
-    const result = await service.submitExecutionReview(
+    const result = await submitReview(
       'org_1',
       { executionId: 'agex_123' },
       {
@@ -587,9 +600,10 @@ describe('reviews.service', () => {
     mockExecution = {
       id: 'agex_other',
       tenantId: 'other_tenant',
+      briefId: null,
     }
 
-    const result = await service.submitExecutionReview(
+    const result = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       {
@@ -609,7 +623,7 @@ describe('reviews.service', () => {
     )
 
     await expect(
-      service.submitExecutionReview(
+      submitReview(
         'org_1',
         { executionId: 'agex_reviewer' },
         {
@@ -655,7 +669,7 @@ describe('reviews.service', () => {
       path: 'src/util.ts',
     }
 
-    const result = await service.submitExecutionReview(
+    const result = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       {
@@ -704,7 +718,7 @@ describe('reviews.service', () => {
 
   // 10. reviewedRevision omitted → stored null and returned null.
   it('10. reviewedRevision omitted → stored null and returned null', async () => {
-    const result = await service.submitExecutionReview(
+    const result = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       {
@@ -720,7 +734,7 @@ describe('reviews.service', () => {
   // 11. A finding body containing a fake token (a fixture constant such as ghp_ plus 36 characters) is refused and nothing is written.
   it('11. finding body containing a fake token (ghp_ + 36 chars) is refused and nothing is written', async () => {
     const fakeToken = 'ghp_' + 'A'.repeat(36)
-    const result = await service.submitExecutionReview(
+    const result = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       {
@@ -745,7 +759,7 @@ describe('reviews.service', () => {
   })
 
   it('11b. a commit SHA and a file path in a finding are not mistaken for secrets', async () => {
-    const result = await service.submitExecutionReview(
+    const result = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       {
@@ -767,7 +781,7 @@ describe('reviews.service', () => {
   })
 
   it('11c. a submit that loses the sourceRef race returns the first review', async () => {
-    const first = await service.submitExecutionReview(
+    const first = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       { execution: 'agex_123', verdict: 'accepted', sourceRef: 'race-1' }
@@ -782,7 +796,7 @@ describe('reviews.service', () => {
     vi.mocked(repository.createReviewWithFindings).mockRejectedValueOnce(
       new Error('Unique constraint failed')
     )
-    const second = await service.submitExecutionReview(
+    const second = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       { execution: 'agex_123', verdict: 'accepted', sourceRef: 'race-1' }
@@ -795,10 +809,10 @@ describe('reviews.service', () => {
   // 12. briefContentHash equals the sha256 of the Brief body; a Brief-less Execution stores null.
   it('12. briefContentHash equals the sha256 of the Brief body; Brief-less Execution stores null', async () => {
     const expectedHash = createHash('sha256')
-      .update(mockBrief.bodyMarkdown)
+       .update(mockBrief!.bodyMarkdown)
       .digest('hex')
 
-    const withBrief = await service.submitExecutionReview(
+    const withBrief = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       {
@@ -815,7 +829,7 @@ describe('reviews.service', () => {
       tenantId: 'tenant_1',
       briefId: null,
     }
-    const noBrief = await service.submitExecutionReview(
+    const noBrief = await submitReview(
       'org_1',
       { executionId: 'agex_reviewer' },
       {
@@ -839,7 +853,7 @@ describe('reviews.service', () => {
 
   describe('17c: corrections, remediation history and finding status', () => {
     async function seedTwoFindings() {
-      const submitted = await service.submitExecutionReview(
+      const submitted = await submitReview(
         'org_1',
         { executionId: 'agex_reviewer' },
         {
@@ -959,7 +973,7 @@ describe('reviews.service', () => {
       expect(verified.error).toBeNull()
       expect(verified.data?.status).toBe('verified')
       expect(verified.data?.remediations).toHaveLength(3)
-      expect(verified.data?.remediations.map((r) => r.outcome)).toEqual([
+      expect(verified.data?.remediations!.map((r) => r.outcome)).toEqual([
         'attempted',
         'addressed',
         'verified',
@@ -969,7 +983,7 @@ describe('reviews.service', () => {
         execution: 'agex_123',
       })
       const listedF1 = listed.data?.find((f) => f.id === f1.id)
-      expect(listedF1?.remediations.map((r) => r.outcome)).toEqual([
+      expect(listedF1?.remediations!.map((r) => r.outcome)).toEqual([
         'attempted',
         'addressed',
         'verified',
@@ -1016,7 +1030,7 @@ describe('reviews.service', () => {
       )
       expect(secondAddress.error).toBeNull()
       expect(secondAddress.data?.status).toBe('addressed')
-      expect(secondAddress.data?.remediations.map((r) => r.outcome)).toEqual([
+      expect(secondAddress.data?.remediations!.map((r) => r.outcome)).toEqual([
         'addressed',
         'unsuccessful',
         'addressed',
@@ -1619,7 +1633,7 @@ describe('reviews.service', () => {
 
   describe('final fix pass: references, atomicity and filters', () => {
     async function seedFinding() {
-      const submitted = await service.submitExecutionReview(
+      const submitted = await submitReview(
         'org_1',
         { executionId: 'agex_reviewer' },
         {
@@ -1849,7 +1863,7 @@ describe('reviews.service', () => {
       ).mock.calls[0]
       expect(findings.map((f) => f.status)).toEqual(['addressed', 'verified'])
       expect(
-        remediations.map((r) => [r.findingId, r.outcome, r.executionId])
+        remediations!.map((r) => [r.findingId, r.outcome, r.executionId])
       ).toEqual([
         [findings[0].id, 'addressed', 'agex_fix_1'],
         [findings[1].id, 'addressed', 'agex_123'],

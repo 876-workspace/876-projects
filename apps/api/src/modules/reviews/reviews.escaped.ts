@@ -107,7 +107,7 @@ export async function recordEscapedDefect(
     }
   }
 
-  const nowSec = nowUnixSeconds()
+  const nowSec = BigInt(nowUnixSeconds())
   const reviewId = generateId('executionReview')
   const finding: repository.ReviewFindingRow = {
     id: generateId('reviewFinding'),

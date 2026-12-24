@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto'
 import { prisma } from '../../db/index.js'
 import {
   guidanceApplicabilitySchema,
+  guidanceArtifactInputSchema,
   type InstructionArchiveInput,
   type InstructionArchiveResult,
 } from '@876/projects/guidance'
@@ -147,7 +148,7 @@ export async function archiveInstructions(
 
     if (!existing) {
       const created = await repository.create(
-        {
+        guidanceArtifactInputSchema.parse({
           slug,
           name: file.path,
           description: `Mirrored from ${file.path}`,
@@ -163,7 +164,7 @@ export async function archiveInstructions(
           sourceRevision: body.revision,
           sourceChecksum: checksum,
           sourceSyncedAt: now,
-        },
+        }),
         actor
       )
       const summary = extractCardSummary(file.content, file.path)

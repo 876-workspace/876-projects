@@ -68,7 +68,7 @@ async function canReadIssue(
   reach: ProjectReach
 ): Promise<boolean> {
   const target = await retrieveIssue(organizationId, issueRef)
-  if (target.error) return false
+  if (target.error || !target.data.projectId) return false
   return (
     target.data.projectId === grant.projectId ||
     (await reach(target.data.projectId, 'read'))
@@ -86,7 +86,7 @@ async function canWriteIssue(
   while (ref && !seen.has(ref)) {
     seen.add(ref)
     const issue = await retrieveIssue(organizationId, ref)
-    if (issue.error) return false
+    if (issue.error || !issue.data.projectId) return false
     if (issue.data.projectId !== grant.projectId) {
       // A credential holding a capability beyond its role set reaches every
       // project its launcher can reach; plain workers stay in the Run project.
@@ -236,7 +236,7 @@ async function authorizeGrantedWorkerRequest(
   }
   const allowedIssueRead = async (issueRef: string) => {
     const issue = await retrieveIssue(input.organizationId, issueRef)
-    if (issue.error) return false
+    if (issue.error || !issue.data.projectId) return false
     if (issue.data.projectId !== grant.projectId)
       return (
         allowed('issue.read') && (await reach(issue.data.projectId, 'read'))

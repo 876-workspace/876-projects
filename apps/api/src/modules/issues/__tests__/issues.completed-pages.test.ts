@@ -11,7 +11,7 @@ beforeEach(() => {
 describe('Closed issue list keyset paging', () => {
   it('orders the first page and resolves a later anchor only inside the same tenant and read scope', async () => {
     const opts = {
-      order: 'completed' as const,
+      includeDeleted: false, order: 'completed' as const,
       limit: 2,
       readableProjectIds: ['project_1'],
       allowUnassignedWorkspace: false,
@@ -63,7 +63,7 @@ describe('Closed issue list keyset paging', () => {
     db.findFirst.mockResolvedValue(null)
     await expect(
       list('tenant_1', {
-        order: 'completed',
+        includeDeleted: false, order: 'completed',
         limit: 2,
         startingAfter: 'hidden',
       })
@@ -75,7 +75,7 @@ describe('Closed issue list keyset paging', () => {
     db.findFirst.mockResolvedValue({ id: 'old', completedAt: null })
     db.findMany.mockResolvedValue([{ id: 'near' }, { id: 'far' }])
     const rows = await list('tenant_1', {
-      order: 'completed',
+      includeDeleted: false, order: 'completed',
       limit: 2,
       endingBefore: 'old',
     })

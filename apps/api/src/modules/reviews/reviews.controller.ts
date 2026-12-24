@@ -30,7 +30,7 @@ function actorOf(req: Request, res: Response): service.ReviewActor {
 }
 
 export async function submit(req: Request, res: Response) {
-  const organizationId = req.params.organizationId
+  const organizationId = z.string().parse(req.params.organizationId)
   const body = executionReviewSubmitSchema.parse(req.body)
   const actor = actorOf(req, res)
   const result = await service.submitExecutionReview(
@@ -46,7 +46,7 @@ const listReviewsQuery = z.object({
 })
 
 export async function listReviews(req: Request, res: Response) {
-  const organizationId = req.params.organizationId
+  const organizationId = z.string().parse(req.params.organizationId)
   const query = listReviewsQuery.parse(req.query)
   const result = await service.listReviews(organizationId, query.execution)
   return sendProjectsResult(res, result)
@@ -64,7 +64,7 @@ const listFindingsQuery = z.object({
 })
 
 export async function listFindings(req: Request, res: Response) {
-  const organizationId = req.params.organizationId
+  const organizationId = z.string().parse(req.params.organizationId)
   const query = listFindingsQuery.parse(req.query)
   const scope = getRequestProjectAccessScope(res)
   const readableProjectIds =
@@ -78,15 +78,15 @@ export async function listFindings(req: Request, res: Response) {
 }
 
 export async function retrieveFinding(req: Request, res: Response) {
-  const organizationId = req.params.organizationId
-  const id = req.params.id
+  const organizationId = z.string().parse(req.params.organizationId)
+  const id = z.string().parse(req.params.id)
   const result = await service.retrieveFinding(organizationId, id)
   return sendProjectsResult(res, result)
 }
 
 export async function updateFinding(req: Request, res: Response) {
-  const organizationId = req.params.organizationId
-  const id = req.params.id
+  const organizationId = z.string().parse(req.params.organizationId)
+  const id = z.string().parse(req.params.id)
   const body = updateFindingSchema.parse(req.body)
   const actor = actorOf(req, res)
   const result = await service.updateFinding(organizationId, actor, id, body)
@@ -94,7 +94,7 @@ export async function updateFinding(req: Request, res: Response) {
 }
 
 export async function createCorrection(req: Request, res: Response) {
-  const organizationId = req.params.organizationId
+  const organizationId = z.string().parse(req.params.organizationId)
   const body = createCorrectionSchema.parse(req.body)
   const actor = actorOf(req, res)
   const result = await service.createCorrection(organizationId, actor, body)
@@ -102,8 +102,8 @@ export async function createCorrection(req: Request, res: Response) {
 }
 
 export async function classifyReport(req: Request, res: Response) {
-  const organizationId = req.params.organizationId
-  const reportId = req.params.reportId
+  const organizationId = z.string().parse(req.params.organizationId)
+  const reportId = z.string().parse(req.params.reportId)
   const result = await service.classifyReport(organizationId, reportId)
   return sendProjectsResult(res, result)
 }
@@ -114,7 +114,7 @@ export async function quality(req: Request, res: Response) {
   const readableProjectIds =
     scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   const result = await qualityService.modelQuality(
-    req.params.organizationId,
+    z.string().parse(req.params.organizationId),
     query,
     readableProjectIds
   )
@@ -127,7 +127,7 @@ export async function unreviewed(req: Request, res: Response) {
   const readableProjectIds =
     scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   const result = await qualityService.unreviewedExecutions(
-    req.params.organizationId,
+    z.string().parse(req.params.organizationId),
     query,
     readableProjectIds
   )
@@ -140,7 +140,7 @@ export async function patterns(req: Request, res: Response) {
   const readableProjectIds =
     scope && !scope.unrestricted ? [...scope.readableIds] : undefined
   const result = await patternsService.findingPatterns(
-    req.params.organizationId,
+    z.string().parse(req.params.organizationId),
     query,
     readableProjectIds
   )
@@ -148,14 +148,14 @@ export async function patterns(req: Request, res: Response) {
 }
 
 export async function machineScan(req: Request, res: Response) {
-  const result = await runMachineScan(req.params.organizationId, req.params.id)
+  const result = await runMachineScan(z.string().parse(req.params.organizationId), z.string().parse(req.params.id))
   return sendProjectsResult(res, result)
 }
 
 export async function recordEscaped(req: Request, res: Response) {
   const body = escapedDefectRecordSchema.parse(req.body)
   const result = await recordEscapedDefect(
-    req.params.organizationId,
+    z.string().parse(req.params.organizationId),
     actorOf(req, res),
     body
   )

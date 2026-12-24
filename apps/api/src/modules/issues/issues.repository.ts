@@ -206,10 +206,7 @@ export type IssueNumberAllocation = {
   number: number
 }
 
-export type IssueTransactionClient = Omit<
-  typeof prisma,
-  '$connect' | '$disconnect' | '$extends' | '$on' | '$transaction' | '$use'
->
+export type IssueTransactionClient = Prisma.TransactionClient
 
 export type IssueOrderScopeRow = {
   id: string

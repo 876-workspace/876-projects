@@ -727,12 +727,11 @@ export async function findRepositoryMeta(
 ): Promise<{
   id: string
   name: string
-  fullName: string | null
   url: string | null
 } | null> {
   const byId = await prisma.repository.findFirst({
     where: { tenantId, id: repositoryRef },
-    select: { id: true, name: true, fullName: true, url: true },
+    select: { id: true, name: true, url: true },
   })
   if (byId) return byId
 
@@ -740,7 +739,7 @@ export async function findRepositoryMeta(
   if (!normalized) return null
   const repos = await prisma.repository.findMany({
     where: { tenantId, url: { not: null } },
-    select: { id: true, name: true, fullName: true, url: true },
+    select: { id: true, name: true, url: true },
   })
   return (
     repos.find((repo) => repo.url && normalizeRemoteUrl(repo.url) === normalized) ??

@@ -701,12 +701,12 @@ export async function getDraftContext(
   }))
 
   const verifications: UpdateDraftContext['verifications'] = [
-    ...checks.map((row): UpdateDraftContext['verifications'][number] => ({
+    ...checks.filter((row) => row.run !== null).map((row): UpdateDraftContext['verifications'][number] => ({
       id: row.id,
       recordId: row.id,
       kind: 'check',
-      projectId: row.run.projectId,
-      issueId: row.run.issueId,
+      projectId: row.run!.projectId,
+      issueId: row.run!.issueId,
       runId: row.runId,
       name: row.name,
       status: row.status,

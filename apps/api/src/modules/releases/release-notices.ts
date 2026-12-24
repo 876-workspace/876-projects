@@ -120,7 +120,7 @@ export async function missingChangesetNotices(input: {
       const existing = await prisma.changeEntry.findMany({
         where: {
           tenantId: input.tenantId,
-          projectId: input.projectId,
+          releaseUnit: { projectId: input.projectId },
           executionId: input.executionId,
           releaseUnitId: { in: [...filesByUnit.keys()] },
         },
