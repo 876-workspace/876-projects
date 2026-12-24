@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import {
+  isStorablePlan,
   normalizeAgyTier,
   normalizeClaudePlan,
   normalizeCodexPlan,
+  normalizeGrokPlan,
 } from './plan-label.js'
 
 describe('plan-label normalization', () => {
@@ -128,6 +130,33 @@ describe('plan-label normalization', () => {
       expect(normalizeAgyTier('')).toBeNull()
       expect(normalizeAgyTier('max')).toBeNull()
       expect(normalizeAgyTier('custom-tier')).toBeNull()
+    })
+  })
+
+  describe('normalizeGrokPlan', () => {
+    it('keeps the provider spelling of a tier', () => {
+      expect(normalizeGrokPlan('SuperGrok')).toBe('SuperGrok')
+      expect(normalizeGrokPlan('  SuperGrok  ')).toBe('SuperGrok')
+    })
+
+    it('rejects a tier that is not a short name', () => {
+      expect(normalizeGrokPlan('')).toBeNull()
+      expect(normalizeGrokPlan('Super Grok')).toBeNull()
+      expect(normalizeGrokPlan('hidden@example.com')).toBeNull()
+      expect(normalizeGrokPlan(20)).toBeNull()
+    })
+
+    it('stores a Grok tier and refuses other sources outside the known set', () => {
+      expect(
+        isStorablePlan({ label: 'SuperGrok', source: 'grok-billing' })
+      ).toBe(true)
+      expect(
+        isStorablePlan({ label: ' SuperGrok', source: 'grok-billing' })
+      ).toBe(false)
+      expect(
+        isStorablePlan({ label: 'Token Pass', source: 'vercel-gateway' })
+      ).toBe(false)
+      expect(isStorablePlan({ label: 'pro', source: 'agy-quota' })).toBe(true)
     })
   })
 })

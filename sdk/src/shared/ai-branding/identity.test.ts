@@ -13,6 +13,7 @@ describe('canonical AI identity', () => {
   })
   it.each([
     ['codex', 'Codex', 'harnesses/codex-cli'],
+    ['grok', 'Grok Build', 'harnesses/grok-build'],
     [' Codex CLI ', 'Codex', 'harnesses/codex-cli'],
     ['CLAUDE_CODE', 'Claude Code', 'harnesses/claude-code'],
     ['muse', 'Muse Code', 'harnesses/muse-code'],
@@ -145,9 +146,7 @@ describe('resolveModelLogoKey', () => {
     expect(resolveModelLogoKey({ model: 'deepseek-r1' })).toBe(
       'providers/deepseek'
     )
-    expect(resolveModelLogoKey({ model: 'hy-flash' })).toBe(
-      'providers/tencent'
-    )
+    expect(resolveModelLogoKey({ model: 'hy-flash' })).toBe('providers/tencent')
     expect(resolveModelLogoKey({ model: 'tencent/hy4-flash' })).toBe(
       'providers/tencent'
     )
@@ -236,15 +235,9 @@ describe('resolveModelLogoKey', () => {
   })
 
   it('returns null when resolved logos are absent from the manifest', () => {
-    expect(
-      resolveModelLogoKey({ model: 'gemini-4-neon' }, {})
-    ).toBeNull()
-    expect(
-      resolveModelLogoKey({ model: 'gpt-6-luna' }, {})
-    ).toBeNull()
-    expect(
-      resolveModelLogoKey({ iconKey: 'models/nonexistent' })
-    ).toBeNull()
+    expect(resolveModelLogoKey({ model: 'gemini-4-neon' }, {})).toBeNull()
+    expect(resolveModelLogoKey({ model: 'gpt-6-luna' }, {})).toBeNull()
+    expect(resolveModelLogoKey({ iconKey: 'models/nonexistent' })).toBeNull()
     expect(
       resolveModelLogoKey({
         model: 'unknown-model',

@@ -72,5 +72,16 @@
     "suggestedPing": {
       "model": "claude-sonnet-5-5-low"
     }
+  },
+  {
+    "harness": "grok",
+    "models": ["*"],
+    "bucket": "grok",
+    "windows": [
+      {
+        "kind": "weekly",
+        "minutes": 10080
+      }
+    ]
   }
 ]

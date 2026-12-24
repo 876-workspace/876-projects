@@ -19,6 +19,8 @@ import {
   readClaudeSession,
   readClaudeUsage,
   readCodexRollout,
+  grokPrincipalId,
+  readGrokBilling,
   readOpenRouterUsage,
   readVercelGatewayUsage,
   readVercelGatewayUsageWithLabel,
@@ -30,19 +32,42 @@ const FIXTURES_DIR = join(__dirname, '__fixtures__', 'usage')
 describe('usage-readers', () => {
   it('maps noisy agy usage output to independent Claude/GPT and Gemini buckets', () => {
     const bucket = (name: string, remaining_fraction: number) => ({
-      name, buckets: [{ window: 'weekly', remaining_fraction }],
+      name,
+      buckets: [{ window: 'weekly', remaining_fraction }],
     })
-    const json = JSON.stringify({ command: { data: { groups: [
-      bucket('Claude and GPT models', 0),
-      bucket('Gemini Flash', 0.5),
-      bucket('Gemini Pro Orchestrator', 0.75),
-    ] } } })
-    expect(readAgyUsage(`loading\n${json}\ndone`, { accountRef: 'agy2', observedAt: 1000 }))
-      .toEqual([
-        expect.objectContaining({ bucket: 'claude', state: 'exhausted', usedPercent: 100 }),
-        expect.objectContaining({ bucket: 'gemini', state: 'available', usedPercent: 50 }),
-        expect.objectContaining({ bucket: 'gemini', state: 'available', usedPercent: 25 }),
-      ])
+    const json = JSON.stringify({
+      command: {
+        data: {
+          groups: [
+            bucket('Claude and GPT models', 0),
+            bucket('Gemini Flash', 0.5),
+            bucket('Gemini Pro Orchestrator', 0.75),
+          ],
+        },
+      },
+    })
+    expect(
+      readAgyUsage(`loading\n${json}\ndone`, {
+        accountRef: 'agy2',
+        observedAt: 1000,
+      })
+    ).toEqual([
+      expect.objectContaining({
+        bucket: 'claude',
+        state: 'exhausted',
+        usedPercent: 100,
+      }),
+      expect.objectContaining({
+        bucket: 'gemini',
+        state: 'available',
+        usedPercent: 50,
+      }),
+      expect.objectContaining({
+        bucket: 'gemini',
+        state: 'available',
+        usedPercent: 25,
+      }),
+    ])
   })
 
   it('parses live agy /usage JSON with Gemini Models and Claude/GPT groups, skipping disabled windows and epoch-0 resets', () => {
@@ -100,7 +125,10 @@ describe('usage-readers', () => {
       },
       usage: { input_tokens: 0, output_tokens: 0 },
     })
-    const rows = readAgyUsage(livePayload, { accountRef: 'agy-live', observedAt: 2000 })
+    const rows = readAgyUsage(livePayload, {
+      accountRef: 'agy-live',
+      observedAt: 2000,
+    })
     expect(rows).toEqual([
       expect.objectContaining({
         bucket: 'gemini',
@@ -325,7 +353,9 @@ describe('usage-readers', () => {
     expect(readAgyTier(withTier('ultra'))).toBe('ultra')
     expect(readAgyTier(withTier('secret-tier'))).toBeNull()
     expect(
-      readAgyTier(JSON.stringify({ command: { name: 'usage', data: { groups: [] } } }))
+      readAgyTier(
+        JSON.stringify({ command: { name: 'usage', data: { groups: [] } } })
+      )
     ).toBeNull()
   })
 
@@ -627,7 +657,9 @@ describe('usage-readers', () => {
   })
 
   it('readOpenRouterUsage returns [] when env var is missing or API returns errors', async () => {
-    const fetchMock = vi.fn(async () => new Response('unauthorized', { status: 401 }))
+    const fetchMock = vi.fn(
+      async () => new Response('unauthorized', { status: 401 })
+    )
     expect(
       await readOpenRouterUsage({
         machineId: 'm_1',
@@ -653,15 +685,21 @@ describe('usage-readers', () => {
 
   const LIVE_CREDITS =
     '{"balance":"0","token_pass":{"granted":"5","remaining":"4.9451796392","resets_at":"2027-01-19T08:00:00.000Z","window":{"limit":"1","resets_at":"2026-12-20T00:02:50.423Z","started_at":"2026-12-19T19:02:50.423Z","used":"0.0548203608"}},"total_used":"0.0548203608"}'
-  const gatewayRead = (body: unknown, extra: Partial<Parameters<typeof readVercelGatewayUsage>[0]> = {}) =>
+  const gatewayRead = (
+    body: unknown,
+    extra: Partial<Parameters<typeof readVercelGatewayUsage>[0]> = {}
+  ) =>
     readVercelGatewayUsage({
       machineId: 'm_1',
       accountRef: 'vercel-ref-1',
       apiKeyEnv: 'SYNTH_KEY',
       env: { SYNTH_KEY: 'synthetic' },
       observedAt: Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000),
-      fetch: vi.fn(async () =>
-        new Response(typeof body === 'string' ? body : JSON.stringify(body), { status: 200 })
+      fetch: vi.fn(
+        async () =>
+          new Response(typeof body === 'string' ? body : JSON.stringify(body), {
+            status: 200,
+          })
       ) as typeof fetch,
       ...extra,
     })
@@ -670,11 +708,15 @@ describe('usage-readers', () => {
 
   it('readVercelGatewayUsage reads the live credits response as four separate rows at full precision', async () => {
     const fakeSecret = 'synthetic-vercel-gateway-key'
-    const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
-      expect(String(url)).toBe('https://ai-gateway.example.test/v1/credits')
-      expect(new Headers(init?.headers).get('authorization')).toBe(`Bearer ${fakeSecret}`)
-      return new Response(LIVE_CREDITS, { status: 200 })
-    })
+    const fetchMock = vi.fn(
+      async (url: string | URL | Request, init?: RequestInit) => {
+        expect(String(url)).toBe('https://ai-gateway.example.test/v1/credits')
+        expect(new Headers(init?.headers).get('authorization')).toBe(
+          `Bearer ${fakeSecret}`
+        )
+        return new Response(LIVE_CREDITS, { status: 200 })
+      }
+    )
 
     const rows = await gatewayRead(LIVE_CREDITS, {
       machineId: 'm_vercel_1',
@@ -744,13 +786,24 @@ describe('usage-readers', () => {
           limit: '1',
           used: '0.04',
           started_at: new Date((observedAt - 3600) * 1000).toISOString(),
-          resets_at: new Date((observedAt - 3600 + hours * 3600) * 1000).toISOString(),
+          resets_at: new Date(
+            (observedAt - 3600 + hours * 3600) * 1000
+          ).toISOString(),
         },
       },
     })
-    expect(windowRow(await gatewayRead(span(5)))).toMatchObject({ windowKind: 'five_hour', windowMinutes: 300 })
-    expect(windowRow(await gatewayRead(span(24)))).toMatchObject({ windowKind: 'daily', windowMinutes: 1440 })
-    expect(windowRow(await gatewayRead(span(4)))).toMatchObject({ windowKind: 'window_240m', windowMinutes: 240 })
+    expect(windowRow(await gatewayRead(span(5)))).toMatchObject({
+      windowKind: 'five_hour',
+      windowMinutes: 300,
+    })
+    expect(windowRow(await gatewayRead(span(24)))).toMatchObject({
+      windowKind: 'daily',
+      windowMinutes: 1440,
+    })
+    expect(windowRow(await gatewayRead(span(4)))).toMatchObject({
+      windowKind: 'window_240m',
+      windowMinutes: 240,
+    })
   })
 
   it('readVercelGatewayUsage reads an idle Token Pass window as five hours', async () => {
@@ -766,13 +819,17 @@ describe('usage-readers', () => {
       resetsAt: null,
       state: 'available',
     })
-    expect(rows.find((row) => row.rawId === 'vercel-gateway:pass')).toMatchObject({
+    expect(
+      rows.find((row) => row.rawId === 'vercel-gateway:pass')
+    ).toMatchObject({
       used: 0.4394721456,
       limit: 5,
     })
     // Absent times mean the same as null ones.
     expect(
-      windowRow(await gatewayRead({ token_pass: { window: { limit: '1', used: '0' } } }))
+      windowRow(
+        await gatewayRead({ token_pass: { window: { limit: '1', used: '0' } } })
+      )
     ).toMatchObject({ windowKind: 'five_hour', windowMinutes: 300 })
   })
 
@@ -786,21 +843,45 @@ describe('usage-readers', () => {
       { limit: '1', used: '0.04', resets_at: iso(observedAt + 12 * 3600) },
       { limit: '1', used: '0.04', started_at: iso(observedAt - 3600) },
       // A tier or plan name is no evidence either.
-      { limit: '1', used: '0.04', resets_at: iso(observedAt + 3 * 3600), tier: 'token_pass', duration: 300 },
+      {
+        limit: '1',
+        used: '0.04',
+        resets_at: iso(observedAt + 3 * 3600),
+        tier: 'token_pass',
+        duration: 300,
+      },
       // A string that does not parse is not the same as no time.
       { limit: '1', used: '0.04', started_at: 'soon', resets_at: 'later' },
       { limit: '1', used: '0.04', started_at: 'soon', resets_at: null },
     ])
       expect(
         windowRow(
-          await gatewayRead({ token_pass: { granted: '5', remaining: '4.96', tier: 'token pass', plan: 'standard', window } }, { observedAt })
+          await gatewayRead(
+            {
+              token_pass: {
+                granted: '5',
+                remaining: '4.96',
+                tier: 'token pass',
+                plan: 'standard',
+                window,
+              },
+            },
+            { observedAt }
+          )
         )
       ).toMatchObject({ windowKind: 'unknown', windowMinutes: null })
     // A span that runs backwards is unknown too.
     expect(
       windowRow(
         await gatewayRead({
-          token_pass: { window: { limit: '1', used: '0', started_at: iso(observedAt), resets_at: iso(observedAt - 60) } },
+          token_pass: {
+            window: {
+              limit: '1',
+              used: '0',
+              started_at: iso(observedAt),
+              resets_at: iso(observedAt - 60),
+            },
+          },
         })
       )
     ).toMatchObject({ windowKind: 'unknown', windowMinutes: null })
@@ -813,11 +894,23 @@ describe('usage-readers', () => {
         granted: '5',
         remaining: '0',
         resets_at: '2027-01-19T08:00:00Z',
-        window: { limit: '1', used: '1', started_at: '2026-12-19T19:00:00Z', resets_at: '2026-12-20T00:00:00Z' },
+        window: {
+          limit: '1',
+          used: '1',
+          started_at: '2026-12-19T19:00:00Z',
+          resets_at: '2026-12-20T00:00:00Z',
+        },
       },
     })
-    expect(windowRow(rows)).toMatchObject({ used: 1, limit: 1, usedPercent: 100, state: 'exhausted' })
-    expect(rows.find((row) => row.rawId === 'vercel-gateway:pass')).toMatchObject({
+    expect(windowRow(rows)).toMatchObject({
+      used: 1,
+      limit: 1,
+      usedPercent: 100,
+      state: 'exhausted',
+    })
+    expect(
+      rows.find((row) => row.rawId === 'vercel-gateway:pass')
+    ).toMatchObject({
       used: 5,
       limit: 5,
       state: 'exhausted',
@@ -831,13 +924,24 @@ describe('usage-readers', () => {
       token_pass: {
         granted: '5',
         remaining: '4.99996',
-        window: { limit: '1', used: '0.00004', started_at: '2026-12-19T19:00:00Z', resets_at: '2026-12-20T00:00:00Z' },
+        window: {
+          limit: '1',
+          used: '0.00004',
+          started_at: '2026-12-19T19:00:00Z',
+          resets_at: '2026-12-20T00:00:00Z',
+        },
       },
     })
     expect(windowRow(rows)).toMatchObject({ used: 0.00004, usedPercent: 0.004 })
-    expect(rows.find((row) => row.rawId === 'vercel-gateway:pass')).toMatchObject({ used: 0.00004, limit: 5 })
-    expect(rows.find((row) => row.rawId === 'vercel-gateway:balance')).toMatchObject({ limit: 1.23456789012 })
-    expect(rows.find((row) => row.rawId === 'vercel-gateway:total')).toMatchObject({ used: 0.00004 })
+    expect(
+      rows.find((row) => row.rawId === 'vercel-gateway:pass')
+    ).toMatchObject({ used: 0.00004, limit: 5 })
+    expect(
+      rows.find((row) => row.rawId === 'vercel-gateway:balance')
+    ).toMatchObject({ limit: 1.23456789012 })
+    expect(
+      rows.find((row) => row.rawId === 'vercel-gateway:total')
+    ).toMatchObject({ used: 0.00004 })
   })
 
   it('readVercelGatewayUsage reads only the balance rows when token_pass is absent or null', async () => {
@@ -846,14 +950,24 @@ describe('usage-readers', () => {
       { balance: '12.5', total_used: '3.25', token_pass: null },
     ]) {
       const rows = await gatewayRead(body)
-      expect(rows.map((row) => row.rawId)).toEqual(['vercel-gateway:balance', 'vercel-gateway:total'])
-      expect(rows[0]).toMatchObject({ windowKind: 'balance', limit: 12.5, used: null, state: 'available' })
+      expect(rows.map((row) => row.rawId)).toEqual([
+        'vercel-gateway:balance',
+        'vercel-gateway:total',
+      ])
+      expect(rows[0]).toMatchObject({
+        windowKind: 'balance',
+        limit: 12.5,
+        used: null,
+        state: 'available',
+      })
       expect(rows[1]).toMatchObject({ windowKind: 'total_used', used: 3.25 })
     }
   })
 
   it('readVercelGatewayUsage skips fetching without a key and returns [] on 401', async () => {
-    const fetchMock = vi.fn(async () => new Response('unauthorized', { status: 401 }))
+    const fetchMock = vi.fn(
+      async () => new Response('unauthorized', { status: 401 })
+    )
     const input = {
       machineId: 'm_1',
       accountRef: 'vercel-ref-1',
@@ -863,26 +977,56 @@ describe('usage-readers', () => {
     expect(await readVercelGatewayUsage({ ...input, env: {} })).toEqual([])
     expect(fetchMock).not.toHaveBeenCalled()
     expect(
-      await readVercelGatewayUsage({ ...input, env: { SYNTH_KEY: 'synthetic' } })
+      await readVercelGatewayUsage({
+        ...input,
+        env: { SYNTH_KEY: 'synthetic' },
+      })
     ).toEqual([])
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
   describe('readVercelGatewayUsageWithLabel ok', () => {
-    const input = { machineId: 'm_1', accountRef: 'vercel-ref-1', apiKeyEnv: 'SYNTH_KEY', observedAt: 1000 }
-    const answer = (response: () => Response | Promise<Response>, env: Record<string, string> = { SYNTH_KEY: 'synthetic' }) =>
-      readVercelGatewayUsageWithLabel({ ...input, env, fetch: vi.fn(async () => response()) as typeof fetch })
+    const input = {
+      machineId: 'm_1',
+      accountRef: 'vercel-ref-1',
+      apiKeyEnv: 'SYNTH_KEY',
+      observedAt: 1000,
+    }
+    const answer = (
+      response: () => Response | Promise<Response>,
+      env: Record<string, string> = { SYNTH_KEY: 'synthetic' }
+    ) =>
+      readVercelGatewayUsageWithLabel({
+        ...input,
+        env,
+        fetch: vi.fn(async () => response()) as typeof fetch,
+      })
 
     it('is true for a parsed response, even one with no rows', async () => {
-      expect(await answer(() => new Response(LIVE_CREDITS, { status: 200 }))).toMatchObject({ ok: true })
-      expect(await answer(() => new Response('{}', { status: 200 }))).toMatchObject({ ok: true, rows: [], passLabel: 'AI Gateway credits' })
+      expect(
+        await answer(() => new Response(LIVE_CREDITS, { status: 200 }))
+      ).toMatchObject({ ok: true })
+      expect(
+        await answer(() => new Response('{}', { status: 200 }))
+      ).toMatchObject({ ok: true, rows: [], passLabel: 'AI Gateway credits' })
     })
 
     it('is false for a missing key, a network error, a non-ok status and a body that is not JSON', async () => {
-      expect(await answer(() => new Response(LIVE_CREDITS), {})).toMatchObject({ ok: false, rows: [] })
-      expect(await answer(() => { throw new Error('offline') })).toMatchObject({ ok: false, rows: [] })
+      expect(await answer(() => new Response(LIVE_CREDITS), {})).toMatchObject({
+        ok: false,
+        rows: [],
+      })
+      expect(
+        await answer(() => {
+          throw new Error('offline')
+        })
+      ).toMatchObject({ ok: false, rows: [] })
       for (const status of [401, 429, 500])
-        expect(await answer(() => new Response(LIVE_CREDITS, { status }))).toMatchObject({ ok: false, rows: [] })
-      expect(await answer(() => new Response('<html>', { status: 200 }))).toMatchObject({ ok: false, rows: [] })
+        expect(
+          await answer(() => new Response(LIVE_CREDITS, { status }))
+        ).toMatchObject({ ok: false, rows: [] })
+      expect(
+        await answer(() => new Response('<html>', { status: 200 }))
+      ).toMatchObject({ ok: false, rows: [] })
     })
   })
 
@@ -890,10 +1034,138 @@ describe('usage-readers', () => {
     const rows = await gatewayRead({
       token_pass: {
         granted: '5',
-        window: { limit: '1', started_at: '2026-12-19T19:00:00Z', resets_at: '2026-12-20T00:00:00Z' },
+        window: {
+          limit: '1',
+          started_at: '2026-12-19T19:00:00Z',
+          resets_at: '2026-12-20T00:00:00Z',
+        },
       },
     })
-    expect(windowRow(rows)).toMatchObject({ used: null, limit: 1, usedPercent: null })
-    expect(rows.find((row) => row.rawId === 'vercel-gateway:pass')).toMatchObject({ used: null, limit: 5, usedPercent: null })
+    expect(windowRow(rows)).toMatchObject({
+      used: null,
+      limit: 1,
+      usedPercent: null,
+    })
+    expect(
+      rows.find((row) => row.rawId === 'vercel-gateway:pass')
+    ).toMatchObject({ used: null, limit: 5, usedPercent: null })
+  })
+
+  it('reads a SuperGrok weekly window and ignores prepaid balance', () => {
+    const end = '2026-12-31T17:34:23.407+00:00'
+    const parsed = readGrokBilling(
+      {
+        config: {
+          creditUsagePercent: 20,
+          currentPeriod: {
+            type: 'USAGE_PERIOD_TYPE_WEEKLY',
+            start: '2026-12-24T17:34:23.407+00:00',
+            end,
+          },
+          prepaidBalance: { val: 0 },
+        },
+        subscription_tier: 'SuperGrok',
+      },
+      { accountRef: 'grok-ref', observedAt: 1000 }
+    )
+    expect(parsed.ok).toBe(true)
+    if (!parsed.ok) return
+    expect(parsed.plan).toEqual({ label: 'SuperGrok', source: 'grok-billing' })
+    expect(parsed.row).toMatchObject({
+      harnessKey: 'grok',
+      accountRef: 'grok-ref',
+      bucket: 'grok',
+      windowKind: 'weekly',
+      windowMinutes: 10080,
+      rawId: 'grok-weekly',
+      unit: 'percent',
+      used: 20,
+      limit: 100,
+      usedPercent: 20,
+      state: 'available',
+      resetsAt: Math.floor(Date.parse(end) / 1000),
+    })
+    expect(JSON.stringify(parsed.row)).not.toContain('prepaid')
+  })
+
+  it('fails a Grok billing answer that has no usage percent', () => {
+    expect(
+      readGrokBilling({ config: {} }, { accountRef: 'g', observedAt: 1 })
+    ).toEqual({
+      ok: false,
+      message: 'The billing response had no usage percent',
+    })
+    expect(readGrokBilling(null, { accountRef: 'g', observedAt: 1 }).ok).toBe(
+      false
+    )
+  })
+
+  it('marks a full Grok window exhausted and times any other period from its dates', () => {
+    const spent = readGrokBilling(
+      {
+        config: {
+          creditUsagePercent: 100,
+          currentPeriod: {
+            type: 'USAGE_PERIOD_TYPE_WEEKLY',
+            end: '2026-12-31T00:00:00Z',
+          },
+        },
+        subscription_tier: 'nope tier',
+      },
+      { accountRef: 'g', observedAt: 1 }
+    )
+    expect(spent.ok && spent.row.state).toBe('exhausted')
+    expect(spent.ok && spent.plan).toBeNull()
+    const start = '2026-12-01T00:00:00Z'
+    const end = '2026-12-03T00:00:00Z'
+    const other = readGrokBilling(
+      {
+        config: {
+          creditUsagePercent: 4,
+          currentPeriod: { type: 'USAGE_PERIOD_TYPE_CUSTOM', start, end },
+        },
+      },
+      { accountRef: 'g', observedAt: 1 }
+    )
+    expect(other.ok && other.row).toMatchObject({
+      windowKind: '2880m',
+      windowMinutes: 2880,
+      resetsAt: Math.floor(Date.parse(end) / 1000),
+    })
+    const unknown = readGrokBilling(
+      { config: { creditUsagePercent: 4, currentPeriod: { end } } },
+      { accountRef: 'g', observedAt: 1 }
+    )
+    expect(unknown.ok && unknown.row).toMatchObject({
+      windowKind: 'unknown',
+      windowMinutes: null,
+    })
+  })
+
+  it('uses a team id only for a team principal and never an email', () => {
+    expect(
+      grokPrincipalId({
+        principalType: 'Team',
+        teamId: 'team-1',
+        principalId: 'user-1',
+        email: 'hidden@example.com',
+      })
+    ).toBe('team-1')
+    expect(
+      grokPrincipalId({
+        principalType: 'User',
+        principalId: 'user-1',
+        email: 'hidden@example.com',
+        firstName: 'Hidden',
+        profileImageUrl: 'https://example.com/a',
+      })
+    ).toBe('user-1')
+    expect(
+      grokPrincipalId({
+        principalType: 'User',
+        principalId: 'hidden@example.com',
+      })
+    ).toBeNull()
+    expect(grokPrincipalId({ principalId: 'user-1' })).toBe('user-1')
   })
 })
