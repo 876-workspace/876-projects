@@ -9,7 +9,7 @@ Branch `feature/recently-completed-refinement` in `876-projects`, worktree `/roo
 | 1 Work-first rows grouped by goal or project (PROJ-1219) | Claude Sonnet high, claude3 | Done | 3d07b70bd |
 | 2 Completed work tabs for each viewer (PROJ-1220) | Claude Sonnet high, claude2, branch `feature/recently-completed-tabs`, parallel with Phase 1 | Done; merged with Phase 2a test fix | 5afdaf719, 0070c4b83 |
 | 3 Goal and release rows and the quiet-day window (PROJ-1221) | Claude Sonnet high, claude3; polish 3a on claude3 | Done | 7b2ecc287, 7b557a788 |
-| 4 Recently completed card documentation (PROJ-1222) | Claude Sonnet high, claude2 (owner: Sonnet accounts only) | Running | — |
+| 4 Recently completed card documentation (PROJ-1222) | Claude Sonnet high, claude2 (owner: Sonnet accounts only) | Done; draft page `feature:home/recently-completed` | 27162798c |
 
 Owner, 2026-12-24: main Claude and Codex are out; Phases 1 and 2 run in parallel on claude3 and claude2 (Sonnet high). Phase 2 is merged onto Phase 1 by the orchestrator. Visual work never goes to Codex cloud.
 
@@ -43,3 +43,5 @@ Owner, 2026-12-24: main Claude and Codex are out; Phases 1 and 2 run in parallel
 2026-12-24, fixture page at 390 px and 1280 px, light and dark. Desktop is clean. At 390 px the model name truncated when faces were present and overlapping avatars clipped initials; both fixes are requirement 0 of Phase 3.
 
 After Phase 3 (390 px and desktop, light and dark): model name and avatar initials fixed. Phase 3a: release rows use the tag icon from release pages; the count line keeps each number with its word.
+
+Phase 4 review found a goal could vanish when its row missed the five places; Phase 3b fixes it on claude3. D04 now says admins see the teams they belong to.

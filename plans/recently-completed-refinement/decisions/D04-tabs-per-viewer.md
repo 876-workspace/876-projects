@@ -10,7 +10,7 @@ The owner: replace Everyone, My projects, Mine and See all; start with Mine; one
 
 | Viewer | Tabs | Opens on |
 | --- | --- | --- |
-| Admin (unrestricted project scope) | Everyone, Mine, each team | Everyone |
+| Admin (unrestricted project scope) | Everyone, Mine, each team they belong to | Everyone |
 | Member with teams | For you, Mine, each team | For you |
 | Member without a team | For you, Mine | For you |
 
