@@ -2,6 +2,7 @@ import 'server-only'
 
 import { createProjectsServiceClient } from '@876/projects/service'
 
+import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 import { fetchAsVerifiedProjectsActor } from '@/lib/clients/projects'
 import { getServiceCredential } from '@/lib/clients/credential'
 
@@ -26,7 +27,22 @@ export function serviceWithRoleKeys(roleKeys: readonly string[], options: { atte
   const baseFetch: typeof fetch = options.attestPerson
     ? fetchAsVerifiedProjectsActor
     : globalThis.fetch.bind(globalThis)
-  const fetchWithRoles: typeof fetch = (input, init) => {
+  const fetchWithRoles: typeof fetch = async (input, init) => {
+    if (options.attestPerson) {
+      // Without a verified person the call would run with the app's own rights.
+      const session = await getAuthSession()
+      if (!isSignedSession(session) || !session.accessToken)
+        return Response.json(
+          {
+            data: null,
+            error: {
+              code: 'projects/unauthorized',
+              message: 'Sign in again to load workspace records.',
+            },
+          },
+          { status: 401 }
+        )
+    }
     const headers = new Headers(init?.headers)
     headers.set('x-app-role-keys', headerValue)
     return baseFetch(input, { ...init, headers })
