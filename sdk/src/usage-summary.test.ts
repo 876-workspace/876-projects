@@ -369,6 +369,85 @@ describe('summarizeUsage', () => {
   })
 })
 
+describe('an account read from the Vercel AI Gateway', () => {
+  const row = (overrides: Partial<UsageLimitReading>) =>
+    reading({
+      harnessKey: 'codex',
+      accountRef: 'acct_gateway',
+      bucket: 'vercel-gateway',
+      unit: 'usd',
+      usedPercent: null,
+      ...overrides,
+    })
+
+  const gateway = account({
+    accountRef: 'acct_gateway',
+    label: 'deepseek',
+    providerKey: 'openai',
+    installs: [
+      {
+        machineId: 'machine_1',
+        harnessKey: 'codex',
+        configLocation: '~/.codex-deepseek',
+      },
+    ],
+    windows: [
+      row({
+        rawId: 'vercel-gateway:window',
+        used: 0,
+        limit: 1,
+        usedPercent: 0,
+      }),
+      row({
+        rawId: 'vercel-gateway:pass',
+        bucket: 'vercel-gateway:pass',
+        windowKind: 'monthly',
+        windowMinutes: null,
+        used: 0.4394721456,
+        limit: 5,
+        usedPercent: 8.789442912,
+      }),
+      row({
+        rawId: 'vercel-gateway:balance',
+        bucket: 'vercel-gateway:balance',
+        windowKind: 'balance',
+        windowMinutes: null,
+        limit: 0,
+      }),
+      row({
+        rawId: 'vercel-gateway:total',
+        bucket: 'vercel-gateway:total',
+        windowKind: 'total_used',
+        windowMinutes: null,
+        used: 0.4394721456,
+      }),
+    ],
+  })
+
+  it('is named for the gateway and rings its monthly limit', () => {
+    const summary = summarizeUsage([gateway], NOW, 'UTC')
+    expect(summary.accounts[0]).toMatchObject({
+      name: 'deepseek',
+      providerKey: 'vercel',
+      harnessKey: null,
+      productName: 'Vercel AI Gateway',
+    })
+    expect(summary.ring).toMatchObject({
+      percent: 9,
+      providerKey: 'vercel',
+      label: 'Usage: Vercel AI Gateway monthly limit 9% used',
+    })
+  })
+
+  it('is a different product from a Codex account', () => {
+    const summary = summarizeUsage([gateway, codex()], NOW, 'UTC')
+    expect(summary.accounts.map((entry) => entry.productName).sort()).toEqual([
+      'Codex',
+      'Vercel AI Gateway',
+    ])
+  })
+})
+
 describe('settleUsageSummary', () => {
   const RESET = NOW + 600
   const stored = () =>

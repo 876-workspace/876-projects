@@ -753,7 +753,30 @@ describe('usage-readers', () => {
     expect(windowRow(await gatewayRead(span(4)))).toMatchObject({ windowKind: 'window_240m', windowMinutes: 240 })
   })
 
-  it('readVercelGatewayUsage never guesses a window length without both timestamps', async () => {
+  it('readVercelGatewayUsage reads an idle Token Pass window as five hours', async () => {
+    const idle =
+      '{"balance":"0","token_pass":{"granted":"5","remaining":"4.5605278544","resets_at":"2027-01-19T08:00:00.000Z","window":{"limit":"1","resets_at":null,"started_at":null,"used":"0"}},"total_used":"0.4394721456"}'
+    const rows = await gatewayRead(idle)
+    expect(windowRow(rows)).toMatchObject({
+      windowKind: 'five_hour',
+      windowMinutes: 300,
+      used: 0,
+      limit: 1,
+      usedPercent: 0,
+      resetsAt: null,
+      state: 'available',
+    })
+    expect(rows.find((row) => row.rawId === 'vercel-gateway:pass')).toMatchObject({
+      used: 0.4394721456,
+      limit: 5,
+    })
+    // Absent times mean the same as null ones.
+    expect(
+      windowRow(await gatewayRead({ token_pass: { window: { limit: '1', used: '0' } } }))
+    ).toMatchObject({ windowKind: 'five_hour', windowMinutes: 300 })
+  })
+
+  it('readVercelGatewayUsage never guesses a window length from one timestamp or an unreadable one', async () => {
     const observedAt = Math.floor(Date.parse('2026-12-19T21:00:00Z') / 1000)
     const iso = (seconds: number) => new Date(seconds * 1000).toISOString()
     for (const window of [
@@ -764,6 +787,9 @@ describe('usage-readers', () => {
       { limit: '1', used: '0.04', started_at: iso(observedAt - 3600) },
       // A tier or plan name is no evidence either.
       { limit: '1', used: '0.04', resets_at: iso(observedAt + 3 * 3600), tier: 'token_pass', duration: 300 },
+      // A string that does not parse is not the same as no time.
+      { limit: '1', used: '0.04', started_at: 'soon', resets_at: 'later' },
+      { limit: '1', used: '0.04', started_at: 'soon', resets_at: null },
     ])
       expect(
         windowRow(

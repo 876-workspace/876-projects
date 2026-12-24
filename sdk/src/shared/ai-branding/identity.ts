@@ -100,6 +100,7 @@ export const AI_PROVIDERS: readonly ProviderEntry[] = [
   { key: 'xiaomi', name: 'Xiaomi', iconKey: 'providers/xiaomi' },
   { key: 'stepfun', name: 'StepFun', iconKey: 'providers/stepfun' },
   { key: 'meituan', name: 'Meituan', iconKey: 'providers/meituan' },
+  { key: 'vercel', name: 'Vercel AI Gateway', iconKey: 'providers/vercel' },
 ]
 
 export const AI_MODEL_FAMILIES: readonly ModelFamily[] = [
