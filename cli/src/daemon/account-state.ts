@@ -2,11 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { chmod, mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
-import {
-  isDetectedPlanSource,
-  isKnownPlanLabel,
-  type DetectedPlan,
-} from './plan-label.js'
+import { isStorablePlan, type DetectedPlan } from './plan-label.js'
 
 /** What the daemon remembers about accounts between runs; holds no secrets. */
 export type AccountState = {
@@ -16,7 +12,15 @@ export type AccountState = {
   codexRefs: Record<string, string>
   /** Normalized plan labels observed by usage readers, keyed by accountRef. */
   detectedPlans?: Record<string, DetectedPlan>
+  /**
+   * Grok principal ids keyed by config directory, with the auth.json stamp they
+   * were read against. The id is not an email, name or picture.
+   */
+  grokIdentities?: Record<string, { id: string; stamp: string }>
 }
+
+const GROK_ID_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/
+const GROK_STAMP_RE = /^\d+:\d+(?:\.\d+)?$/
 
 const CODEX_REF_RE = /^codexref_[0-9a-f]{16}$/
 
@@ -32,13 +36,14 @@ export async function readAccountState(homeDir: string): Promise<AccountState> {
       if (typeof ref === 'string' && CODEX_REF_RE.test(ref))
         codexRefs[dir] = ref
     const detectedPlans: Record<string, DetectedPlan> = {}
-    for (const [accountRef, entry] of Object.entries(raw?.detectedPlans ?? {})) {
+    for (const [accountRef, entry] of Object.entries(
+      raw?.detectedPlans ?? {}
+    )) {
       if (
         entry &&
         typeof entry === 'object' &&
         !Array.isArray(entry) &&
-        isKnownPlanLabel((entry as Record<string, unknown>).label) &&
-        isDetectedPlanSource((entry as Record<string, unknown>).source)
+        isStorablePlan(entry as { label: unknown; source: unknown })
       ) {
         const record = entry as Record<string, unknown>
         detectedPlans[accountRef] = {
@@ -47,10 +52,24 @@ export async function readAccountState(homeDir: string): Promise<AccountState> {
         }
       }
     }
+    const grokIdentities: Record<string, { id: string; stamp: string }> = {}
+    for (const [dir, entry] of Object.entries(raw?.grokIdentities ?? {})) {
+      if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue
+      const record = entry as Record<string, unknown>
+      if (
+        typeof record.id === 'string' &&
+        GROK_ID_RE.test(record.id) &&
+        typeof record.stamp === 'string' &&
+        GROK_STAMP_RE.test(record.stamp)
+      ) {
+        grokIdentities[dir] = { id: record.id, stamp: record.stamp }
+      }
+    }
     return {
       namesSent: raw?.namesSent === true,
       codexRefs,
       ...(Object.keys(detectedPlans).length > 0 ? { detectedPlans } : {}),
+      ...(Object.keys(grokIdentities).length > 0 ? { grokIdentities } : {}),
     }
   } catch {
     return { namesSent: false, codexRefs: {} }
@@ -102,8 +121,8 @@ export async function mergeDetectedPlans(
   homeDir: string,
   updates: Record<string, DetectedPlan>
 ): Promise<boolean> {
-  const validEntries = Object.entries(updates).filter(
-    ([, plan]) => isKnownPlanLabel(plan.label) && isDetectedPlanSource(plan.source)
+  const validEntries = Object.entries(updates).filter(([, plan]) =>
+    isStorablePlan(plan)
   )
   if (validEntries.length === 0) return false
   const state = await readAccountState(homeDir)
@@ -112,7 +131,11 @@ export async function mergeDetectedPlans(
   const next: Record<string, DetectedPlan> = { ...existing }
   for (const [accountRef, plan] of validEntries) {
     const current = existing[accountRef]
-    if (!current || current.label !== plan.label || current.source !== plan.source) {
+    if (
+      !current ||
+      current.label !== plan.label ||
+      current.source !== plan.source
+    ) {
       next[accountRef] = { label: plan.label, source: plan.source }
       changed = true
     }
@@ -120,4 +143,36 @@ export async function mergeDetectedPlans(
   if (!changed) return false
   await writeAccountState(homeDir, { ...state, detectedPlans: next })
   return true
+}
+
+/** The principal last read for a Grok directory, or null when none was kept. */
+export async function readGrokIdentity(
+  homeDir: string,
+  resolvedDir: string
+): Promise<{ id: string; stamp: string } | null> {
+  const state = await readAccountState(homeDir)
+  return state.grokIdentities?.[resolvedDir] ?? null
+}
+
+/**
+ * Keeps a Grok principal with its install. Refuses anything that is not an
+ * opaque id, so an email, name or picture cannot be written.
+ */
+export async function rememberGrokIdentity(
+  homeDir: string,
+  resolvedDir: string,
+  id: string,
+  stamp: string
+): Promise<void> {
+  if (!GROK_ID_RE.test(id) || !GROK_STAMP_RE.test(stamp)) return
+  const state = await readAccountState(homeDir)
+  const current = state.grokIdentities?.[resolvedDir]
+  if (current?.id === id && current.stamp === stamp) return
+  await writeAccountState(homeDir, {
+    ...state,
+    grokIdentities: {
+      ...state.grokIdentities,
+      [resolvedDir]: { id, stamp },
+    },
+  })
 }

@@ -31,7 +31,12 @@ import {
 } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
-import { catalogHarnessKey, type HarnessId } from '../harness.js'
+import {
+  catalogHarnessKey,
+  launchHarnessId,
+  type HarnessId,
+} from '../harness.js'
+import { findBinary } from '../harnesses/shared.js'
 import { forwardCodexMcpEnv } from '../harnesses/command.js'
 import {
   CHILD_SCOPED_VARS,
@@ -40,10 +45,7 @@ import {
   buildChildEnv,
 } from './child-env.js'
 import { resolveCallingExecutionId } from './commands.js'
-import {
-  resolveDelegationApi,
-  type DelegationApi,
-} from './delegations.js'
+import { resolveDelegationApi, type DelegationApi } from './delegations.js'
 import { resolveLaunchCapabilities } from './launch/access.js'
 import { buildWorkerPreamble } from './launch/worker-prompt.js'
 import { daemonEntryOf } from './hook.js'
@@ -342,8 +344,7 @@ export function buildInteractiveHarnessCommand(
     options.push(launch.modelFlags[0], trimmedModel)
   }
   if (input.effort) {
-    if (launch.effortFlags[0])
-      options.push(launch.effortFlags[0], input.effort)
+    if (launch.effortFlags[0]) options.push(launch.effortFlags[0], input.effort)
     else if (launch.configEffortFlags[0]) {
       options.push(
         launch.configEffortFlags[0],
@@ -460,6 +461,15 @@ async function resolveAttachTarget(
       error: '--attach needs --model and either --harness or --account.',
     }
   try {
+    const availableHarnesses = Array.isArray(env.pathDirs)
+      ? (
+          await Promise.all(
+            Object.entries(HARNESS_LAUNCH_PROFILES).map(async ([id, config]) =>
+              (await findBinary(env, config.binaries)) ? id : null
+            )
+          )
+        ).filter((id): id is string => id !== null)
+      : undefined
     const resolved = mapResolvedLaunch(
       resolveLaunchTarget({
         target: {
@@ -468,6 +478,7 @@ async function resolveAttachTarget(
           account: args.account,
         },
         accounts: await readAccountsForLaunch(env, args.account),
+        ...(availableHarnesses ? { availableHarnesses } : {}),
       })
     )
     if (resolved.route.runtime === 't3')
@@ -766,11 +777,7 @@ async function runAttached(
       ? { PROJECTS_DAEMON_DIR: daemonPaths(env.homeDir, process.env).dir }
       : {}),
   }
-  const childEnv = buildChildEnv(
-    process.env,
-    injection,
-    target.route.env ?? {}
-  )
+  const childEnv = buildChildEnv(process.env, injection, target.route.env ?? {})
   if (childEnv.error) {
     await markAttachFailed(api, executionId, parentExecutionId, childEnv.error)
     logError(out, args.json, executionId, childEnv.error)
@@ -1054,7 +1061,7 @@ export async function createParentOrchestratorExecution(
  */
 export async function commandRun(
   env: HostEnvironment,
-  out: { log(message: string): void },
+  out: { log(message: string): void; error?(message: string): void },
   argv: string[],
   deps: RunDeps = {}
 ): Promise<number> {
@@ -1078,16 +1085,50 @@ export async function commandRun(
     out.log('No credentials: run eight76 login or connect first.')
     return 1
   }
-  if (args.model) {
+  const note = (message: string) => {
+    if (args.json) (out.error ?? console.error)(message)
+    else out.log(message)
+  }
+  if (selectedProfile?.warning) note(`Warning: ${selectedProfile.warning}`)
+  let harness: string | undefined = args.harness
+  let model: string | undefined = args.model
+  // The saved account or a tool named as `--account` picks the list the model
+  // is checked against. It is not copied onto the request: the account already
+  // names the install.
+  let checkHarness = harness
+  if (!checkHarness && args.account) {
+    const namedTool = launchHarnessId(args.account)
+    if (namedTool) checkHarness = namedTool
+    else {
+      const accounts = await readAccountsConfig(env.homeDir).catch(() => null)
+      const instance = Object.values(accounts?.instances ?? {}).find(
+        (item) => item.id === args.account || item.accountKey === args.account
+      )
+      if (instance)
+        checkHarness = launchHarnessId(instance.harness) ?? instance.harness
+    }
+  }
+  if (checkHarness || (model && !args.account)) {
     const resolved = await resolveLaunchModel(env.homeDir, api, {
-      harness: args.harness,
-      model: args.model,
+      ...(checkHarness ? { harness: checkHarness } : {}),
+      ...(model ? { model } : {}),
     })
     if (!resolved.ok) {
       logError(out, args.json, undefined, resolved.error)
       return 2
     }
-    args.model = resolved.model
+    if (resolved.warning) note(`Warning: ${resolved.warning}`)
+    if (resolved.note) note(resolved.note)
+    if (
+      !parsed.harness &&
+      !selectedProfile?.profile?.harness &&
+      !args.account &&
+      resolved.harness
+    )
+      harness = resolved.harness
+    if (model && !resolved.omitModelFlag && resolved.model)
+      model = resolved.model
+    if (resolved.omitModelFlag) model = undefined
   }
   let parentExecutionId =
     args.parent ??
@@ -1096,9 +1137,9 @@ export async function commandRun(
     )()) ??
     null
   const target = {
-    ...(args.harness ? { harness: args.harness } : {}),
+    ...(harness ? { harness } : {}),
     ...(args.account ? { account: args.account } : {}),
-    ...(args.model ? { model: args.model } : {}),
+    ...(model ? { model } : {}),
     ...(args.effort ? { effort: args.effort } : {}),
   }
   // `--name` is the tmux/internal name; the title people read comes from the
@@ -1145,14 +1186,7 @@ export async function commandRun(
       ...(args.attach
         ? {
             sessionName: args.name,
-            attach: async ({
-              command,
-              cwd,
-              env,
-              injection,
-              route,
-              prompt,
-            }) => {
+            attach: async ({ command, cwd, env, injection, route, prompt }) => {
               const interactive = buildInteractiveHarnessCommand({
                 harness: route.harness,
                 model: route.model,
@@ -1232,7 +1266,11 @@ export async function commandRun(
   }
   let attachTarget: ResolvedAttachTarget | undefined
   if (args.attach) {
-    const resolved = await resolveAttachTarget(env, args)
+    const resolved = await resolveAttachTarget(env, {
+      ...args,
+      ...(harness ? { harness } : {}),
+      ...(model ? { model } : {}),
+    })
     if ('error' in resolved) {
       out.log(resolved.error)
       return 1

@@ -1,8 +1,9 @@
 import { readAccountsConfig } from './daemon/accounts.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
+import { resolveHarnessModels } from './daemon/preflight.js'
 import type { HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
-import { launchHarnessId } from './harness.js'
+import { launchHarnessId, type HarnessId } from './harness.js'
 import {
   launchableModels,
   loadCatalog,
@@ -23,6 +24,8 @@ export type ModelListing = {
   status: CatalogModel['status']
   efforts: string[]
   runnable: boolean
+  /** `tool` when only the tool reports it, `catalog+tool` when both do. */
+  source: 'catalog' | 'tool' | 'catalog+tool'
 }
 
 /**
@@ -75,7 +78,20 @@ export async function commandModels(
   ))
     local.add(launchHarnessId(instance.harness) ?? instance.harness)
 
-  const listing: ModelListing[] = [
+  const toolIds = new Map<string, string>()
+  const wantedId = wanted ? launchHarnessId(wanted) : undefined
+  if (wantedId) {
+    const reported = await resolveHarnessModels(
+      wantedId as HarnessId,
+      undefined,
+      env
+    ).catch(() => null)
+    for (const id of reported ?? []) {
+      const key = id.toLowerCase()
+      if (!toolIds.has(key)) toolIds.set(key, id)
+    }
+  }
+  const catalogRows: ModelListing[] = [
     ...new Set(models.map((model) => model.harness)),
   ]
     .sort()
@@ -89,8 +105,29 @@ export async function commandModels(
         status: model.status,
         efforts: model.efforts,
         runnable: local.has(name),
+        source: (toolIds.has(model.id.toLowerCase())
+          ? 'catalog+tool'
+          : 'catalog') as ModelListing['source'],
       }))
     )
+  const catalogIds = new Set(catalogRows.map((row) => row.id.toLowerCase()))
+  const toolOnly: ModelListing[] =
+    wanted && wantedId
+      ? [...toolIds.entries()]
+          .filter(([key]) => !catalogIds.has(key))
+          .sort(([, left], [, right]) => left.localeCompare(right))
+          .map(([, id]) => ({
+            harness: wanted,
+            id,
+            displayName: null,
+            alias: null,
+            status: 'active' as const,
+            efforts: [],
+            runnable: local.has(wanted),
+            source: 'tool' as const,
+          }))
+      : []
+  const listing = [...catalogRows, ...toolOnly]
   if (json) {
     out.log(JSON.stringify({ ok: true, models: listing }, null, 2))
     return 0
@@ -98,7 +135,7 @@ export async function commandModels(
   if (!listing.length) {
     out.log(
       wanted
-        ? `No catalog models for harness ${wanted}.`
+        ? `No models for harness ${wanted}.`
         : 'The AI catalog has no models for this organization.'
     )
     return 0
@@ -111,8 +148,14 @@ export async function commandModels(
         `${current}${row.runnable ? '' : ' (not runnable on this machine)'}`
       )
     }
+    const fromTool =
+      row.source === 'tool'
+        ? '  from the tool'
+        : row.source === 'catalog+tool'
+          ? '  from the catalog and the tool'
+          : ''
     out.log(
-      `  ${row.id}  alias=${row.alias ?? '-'}  efforts=${row.efforts.join(',') || '-'}${row.status === 'active' ? '' : `  [${row.status}]`}${row.displayName ? `  ${row.displayName}` : ''}`
+      `  ${row.id}  alias=${row.alias ?? '-'}  efforts=${row.efforts.join(',') || '-'}${row.status === 'active' ? '' : `  [${row.status}]`}${row.displayName ? `  ${row.displayName}` : ''}${fromTool}`
     )
   }
   return 0

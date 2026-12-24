@@ -81,6 +81,7 @@ const HARNESS_PRODUCT: Record<string, string> = {
   claude: 'Claude',
   codex: 'Codex',
   agy: 'Gemini',
+  grok: 'Grok',
 }
 
 function productName(providerKey: string, harnessKey: string | null): string {

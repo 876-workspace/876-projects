@@ -2,7 +2,9 @@ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { AiHarnessModel } from '@876/projects/ai-runtime'
 import { describeApiError, type ApiErrorBody } from './api-error.js'
-import { launchHarnessId } from './harness.js'
+import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
+import { harnessDisplayName, launchHarnessId } from './harness.js'
+import { isValidModelToken } from './model-token.js'
 
 /** How long a fetched catalog is trusted before the next launch refreshes it. */
 export const CATALOG_CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -232,79 +234,411 @@ export function matchModel(
   )
 }
 
-/** The plain error for an unknown or retired model, listing what is valid. */
-export function unknownModelMessage(
-  models: CatalogModel[],
+/** One installed tool's own model list, as `resolveHarnessModels` reports it. */
+export type ToolModelList = {
+  harness: string
+  models: readonly string[]
+  /** Set when the tool's list marks a default. */
+  defaultModel?: string | null
+  installed?: boolean
+}
+
+/**
+ * The one model check. The catalog supplies a match and aliases. It never
+ * refuses. A model neither the catalog nor the named tool lists is passed
+ * through with one warning.
+ */
+export type LaunchModelChoice =
+  | {
+      ok: true
+      harness: string | undefined
+      /** Catalog id, tool id, typed model, or the recorded default. Empty when nothing is recorded. */
+      id: string
+      rawModelIdentifier: string
+      /** When true, do not pass a model flag. `id` is the recorded default or empty. */
+      omitModelFlag: boolean
+      warning?: string
+      note?: string
+    }
+  | { ok: false; error: string }
+
+function toolHasModel(tool: ToolModelList, model: string): string | undefined {
+  const wanted = model.trim().toLowerCase()
+  return tool.models.find((entry) => entry.toLowerCase() === wanted)
+}
+
+function retiredCatalogModel(
+  models: readonly CatalogModel[],
   harness: string,
   requested: string
-): string {
-  const valid = launchableModels(models, harness)
-  const retired = models.some(
+): boolean {
+  const wanted = requested.trim().toLowerCase()
+  return models.some(
     (model) =>
       model.harness === harness &&
       model.status === 'retired' &&
-      (model.id === requested || model.rawModelIdentifier === requested)
+      (model.id.toLowerCase() === wanted ||
+        model.rawModelIdentifier.toLowerCase() === wanted)
   )
-  const aliases = [
-    ...new Set(
-      valid
-        .filter((model) => model.status === 'active' && model.alias)
-        .map((model) => model.alias!)
-    ),
-  ]
-  return [
-    `${retired ? 'Model' : 'Unknown model'} "${requested}" ${retired ? 'is retired' : 'is not in the AI catalog'} for harness ${harness}. Nothing was launched.`,
-    `Valid models: ${valid.map((model) => model.id).join(', ') || '(none)'}.`,
-    ...(aliases.length ? [`Family aliases: ${aliases.join(', ')}.`] : []),
-    'Run `eight76 models` to list them.',
-  ].join(' ')
+}
+
+function reportedModels(
+  tools: readonly ToolModelList[],
+  harness: string
+): string {
+  const tool = tools.find((entry) => entry.harness === harness)
+  const models = tool?.models ?? []
+  return models.length ? models.join(', ') : '(none)'
+}
+
+export function chooseLaunchModel(input: {
+  catalog: readonly CatalogModel[]
+  tools: readonly ToolModelList[]
+  /** Installed tool ids named when a model matches none of them. */
+  installedTools: readonly string[]
+  /** Account-backed harnesses, preferred when a catalog model matches several tools. */
+  preferredHarnesses?: readonly string[]
+  harness?: string
+  model?: string
+}): LaunchModelChoice {
+  const requested = input.model?.trim()
+  if (requested && !isValidModelToken(requested))
+    return { ok: false, error: `Invalid model "${input.model}".` }
+  const harness = input.harness
+    ? (launchHarnessId(input.harness) ?? input.harness)
+    : undefined
+  const preferred = new Set(input.preferredHarnesses ?? [])
+  const installed = new Set([
+    ...input.installedTools,
+    ...input.tools
+      .filter((tool) => tool.installed !== false)
+      .map((tool) => tool.harness),
+  ])
+
+  if (harness) {
+    if (!requested) {
+      const tool = input.tools.find((entry) => entry.harness === harness)
+      const recorded =
+        tool?.defaultModel && isValidModelToken(tool.defaultModel)
+          ? tool.defaultModel
+          : ''
+      return {
+        ok: true,
+        harness,
+        id: recorded,
+        rawModelIdentifier: recorded,
+        omitModelFlag: true,
+      }
+    }
+    const hit = matchModel([...input.catalog], harness, requested)
+    if (hit)
+      return {
+        ok: true,
+        harness: hit.harness,
+        id: hit.id,
+        rawModelIdentifier: hit.rawModelIdentifier,
+        omitModelFlag: false,
+        ...(hit.id !== requested
+          ? { note: `Model ${requested} resolved to ${hit.id}.` }
+          : {}),
+      }
+    const listed = toolHasModel(
+      input.tools.find((entry) => entry.harness === harness) ?? {
+        harness,
+        models: [],
+      },
+      requested
+    )
+    if (listed)
+      return {
+        ok: true,
+        harness,
+        id: listed,
+        rawModelIdentifier: listed,
+        omitModelFlag: false,
+      }
+    const retired = retiredCatalogModel(input.catalog, harness, requested)
+    const reported = reportedModels(input.tools, harness)
+    return {
+      ok: true,
+      harness,
+      id: requested,
+      rawModelIdentifier: requested,
+      omitModelFlag: false,
+      warning: retired
+        ? `Model "${requested}" is retired for harness ${harness}. Launching it as typed. Models ${harness} reports: ${reported}.`
+        : `Model "${requested}" is not in the AI catalog or the models ${harness} reports. Launching it as typed. Models ${harness} reports: ${reported}.`,
+    }
+  }
+
+  if (!requested)
+    return {
+      ok: true,
+      harness: undefined,
+      id: '',
+      rawModelIdentifier: '',
+      omitModelFlag: true,
+    }
+
+  const harnesses = [...new Set(input.catalog.map((entry) => entry.harness))]
+  const matches = harnesses.flatMap((id) => {
+    const hit = matchModel([...input.catalog], id, requested)
+    return hit ? [hit] : []
+  })
+  if (matches.length) {
+    const chosen =
+      matches.find((hit) => preferred.has(hit.harness)) ??
+      matches.find((hit) => installed.has(hit.harness)) ??
+      matches[0]!
+    return {
+      ok: true,
+      harness: chosen.harness,
+      id: chosen.id,
+      rawModelIdentifier: chosen.rawModelIdentifier,
+      omitModelFlag: false,
+      ...(chosen.id !== requested
+        ? { note: `Model ${requested} resolved to ${chosen.id}.` }
+        : {}),
+    }
+  }
+
+  const holders = input.tools.filter(
+    (tool) => tool.installed !== false && toolHasModel(tool, requested)
+  )
+  if (holders.length === 1) {
+    const listed = toolHasModel(holders[0]!, requested)!
+    return {
+      ok: true,
+      harness: holders[0]!.harness,
+      id: listed,
+      rawModelIdentifier: listed,
+      omitModelFlag: false,
+    }
+  }
+  if (holders.length > 1) {
+    const names = holders.map((tool) => harnessDisplayName(tool.harness))
+    return {
+      ok: false,
+      error: `Model "${requested}" is listed by more than one installed tool (${names.join(', ')}). Choose one with --harness.`,
+    }
+  }
+  const names = [...installed].map((id) => harnessDisplayName(id))
+  return {
+    ok: false,
+    error: `Unknown model "${requested}". Choose an installed tool with --harness. Installed tools: ${names.join(', ') || 'none'}.`,
+  }
 }
 
 export type ModelResolution =
-  { ok: true; model: string; note?: string } | { ok: false; error: string }
+  | {
+      ok: true
+      model: string
+      harness?: string
+      note?: string
+      warning?: string
+      omitModelFlag?: boolean
+    }
+  | { ok: false; error: string }
+
+type ToolProbe = {
+  models: string[] | null
+  defaultModel: string | null
+}
+
+async function probeToolModels(
+  env: HostEnvironment,
+  harness: string
+): Promise<ToolProbe | null> {
+  const id = launchHarnessId(harness)
+  if (!id) return null
+  const { resolveHarnessModels, readHarnessDefaultModel } =
+    await import('./daemon/preflight.js')
+  if (typeof resolveHarnessModels !== 'function') return null
+  const models = await resolveHarnessModels(id, undefined, env)
+  const defaultModel =
+    typeof readHarnessDefaultModel === 'function'
+      ? await readHarnessDefaultModel(id, undefined, env)
+      : null
+  return { models, defaultModel }
+}
+
+async function installedHarnessIds(env: HostEnvironment): Promise<string[]> {
+  const [{ findBinary }, { HARNESS_LAUNCH_PROFILES }] = await Promise.all([
+    import('./harnesses/shared.js'),
+    import('@876/projects/ai-catalog/seed'),
+  ])
+  const found: string[] = []
+  for (const [id, profile] of Object.entries(HARNESS_LAUNCH_PROFILES)) {
+    if (await findBinary(env, profile.binaries)) found.push(id)
+  }
+  return found
+}
+
+async function preferredHarnessIds(homeDir: string): Promise<string[]> {
+  const { readAccountsConfig } = await import('./daemon/accounts.js')
+  if (typeof readAccountsConfig !== 'function') return []
+  const accounts = await readAccountsConfig(homeDir).catch(() => null)
+  if (!accounts) return []
+  return [
+    ...new Set(
+      Object.values(accounts.instances)
+        .map((instance) => launchHarnessId(instance.harness))
+        .filter((id): id is NonNullable<typeof id> => Boolean(id))
+    ),
+  ]
+}
+
+/**
+ * Catalog plus the named tool's own list. Used by `resolveLaunchModel`,
+ * `resolveRecipeModel` and the offline launch.
+ */
+export async function resolveCheckedLaunchModel(
+  homeDir: string,
+  api: CatalogApi,
+  input: { harness?: string; model?: string },
+  options: {
+    refresh?: boolean
+    env?: HostEnvironment
+    /** `cache` reads the on-disk catalog and does not fetch. Offline launch uses it. */
+    source?: 'cache' | 'network'
+  } = {}
+): Promise<LaunchModelChoice> {
+  const requested = input.model?.trim()
+  if (requested && !isValidModelToken(requested))
+    return { ok: false, error: `Invalid model "${input.model}".` }
+  if (!requested && !input.harness)
+    return {
+      ok: true,
+      harness: undefined,
+      id: '',
+      rawModelIdentifier: '',
+      omitModelFlag: true,
+    }
+  const env =
+    options.env ?? hostEnvironmentFromProcess({ ...process.env, HOME: homeDir })
+  let loaded: LoadedCatalog
+  let unreachable = false
+  if (options.source === 'cache') {
+    loaded = {
+      models: await readCachedCatalogModels(homeDir),
+      fromCache: true,
+    }
+  } else {
+    try {
+      loaded = await loadCatalog(homeDir, api, {
+        ...(options.refresh ? { refresh: true } : {}),
+      })
+    } catch {
+      unreachable = true
+      loaded = { models: [], fromCache: false }
+    }
+  }
+  const harness = input.harness
+    ? (launchHarnessId(input.harness) ?? input.harness)
+    : undefined
+  if (
+    options.source !== 'cache' &&
+    !unreachable &&
+    requested &&
+    harness &&
+    !matchModel(loaded.models, harness, requested) &&
+    loaded.fromCache &&
+    !options.refresh
+  ) {
+    try {
+      loaded = await loadCatalog(homeDir, api, { refresh: true })
+    } catch {
+      unreachable = true
+    }
+  }
+  // A catalog that cannot be read must not be described as missing the model,
+  // and a launch must not wait on the tool's own list to learn that.
+  if (unreachable && requested && harness)
+    return {
+      ok: true,
+      harness,
+      id: requested,
+      rawModelIdentifier: requested,
+      omitModelFlag: false,
+    }
+  const catalogHit = Boolean(
+    requested &&
+    (harness
+      ? matchModel(loaded.models, harness, requested)
+      : [...new Set(loaded.models.map((entry) => entry.harness))].some((id) =>
+          matchModel(loaded.models, id, requested)
+        ))
+  )
+  const needTools = Boolean(
+    (harness && !requested) || (requested && !catalogHit)
+  )
+  const needNames = Boolean(requested && !harness)
+  const installed = needNames
+    ? await installedHarnessIds(env).catch(() => [] as string[])
+    : []
+  const preferred =
+    needNames || needTools
+      ? await preferredHarnessIds(homeDir).catch(() => [] as string[])
+      : []
+  const tools: ToolModelList[] = []
+  if (needTools) {
+    const targets = harness
+      ? [harness]
+      : [...new Set([...installed, ...preferred])]
+    for (const id of targets) {
+      const probed = await probeToolModels(env, id).catch(() => null)
+      if (!probed) continue
+      tools.push({
+        harness: launchHarnessId(id) ?? id,
+        models: probed.models ?? [],
+        defaultModel: probed.defaultModel,
+        installed: true,
+      })
+    }
+  }
+  return chooseLaunchModel({
+    catalog: loaded.models,
+    tools,
+    installedTools: installed,
+    preferredHarnesses: preferred,
+    ...(harness ? { harness } : {}),
+    ...(requested ? { model: requested } : {}),
+  })
+}
 
 /**
  * Resolve `--model` or a profile's model before a launch reserves anything.
- * Passes the request through when there is nothing to check against: no
- * harness, an unreachable catalog, or a harness the catalog does not list.
- * A miss refreshes a cached catalog once before failing.
+ * A named tool keeps a model the catalog lacks, with one warning when the
+ * tool does not list it either. A miss refreshes a cached catalog once.
  */
 export async function resolveLaunchModel(
   homeDir: string,
   api: CatalogApi,
   input: { harness?: string; model?: string }
 ): Promise<ModelResolution> {
-  const { model } = input
-  if (!model || !input.harness) return { ok: true, model: model ?? '' }
-  const harness = launchHarnessId(input.harness) ?? input.harness
-  let loaded: LoadedCatalog
-  try {
-    loaded = await loadCatalog(homeDir, api)
-  } catch {
-    return { ok: true, model }
-  }
-  let hit = matchModel(loaded.models, harness, model)
-  if (!hit && loaded.fromCache) {
-    try {
-      loaded = await loadCatalog(homeDir, api, { refresh: true })
-      hit = matchModel(loaded.models, harness, model)
-    } catch {
-      return { ok: true, model }
-    }
-  }
-  if (hit)
-    return {
-      ok: true,
-      model: hit.id,
-      ...(hit.id !== model
-        ? { note: `Model ${model} resolved to ${hit.id}.` }
-        : {}),
-    }
-  if (!loaded.models.some((entry) => entry.harness === harness))
-    return { ok: true, model }
+  const decision = await resolveCheckedLaunchModel(homeDir, api, input)
+  if (!decision.ok) return decision
   return {
-    ok: false,
-    error: unknownModelMessage(loaded.models, harness, model),
+    ok: true,
+    model: decision.omitModelFlag ? '' : decision.id,
+    ...(decision.harness ? { harness: decision.harness } : {}),
+    ...(decision.note ? { note: decision.note } : {}),
+    ...(decision.warning ? { warning: decision.warning } : {}),
+    ...(decision.omitModelFlag ? { omitModelFlag: true } : {}),
+  }
+}
+
+/** The on-disk catalog, if a launch cached one. An offline launch reads this and does not fetch. */
+export async function readCachedCatalogModels(
+  homeDir: string
+): Promise<CatalogModel[]> {
+  try {
+    const cache = JSON.parse(
+      await readFile(catalogCachePath(homeDir), 'utf8')
+    ) as CatalogCache
+    return Array.isArray(cache.models) ? cache.models : []
+  } catch {
+    return []
   }
 }
 
@@ -332,7 +666,10 @@ export async function resolveModelFamilies(input: {
 }): Promise<Record<string, string | null>> {
   const now = input.now ?? Date.now()
   const path = modelFamilyCachePath(input.homeDir)
-  let cache: FamilyCache = { organizationId: input.organizationId, families: {} }
+  let cache: FamilyCache = {
+    organizationId: input.organizationId,
+    families: {},
+  }
   try {
     const stored = JSON.parse(await readFile(path, 'utf8')) as FamilyCache
     if (

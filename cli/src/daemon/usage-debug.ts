@@ -18,6 +18,16 @@ import { profileEnvironment } from './usage-snapshot.js'
 
 const OUTPUT_LINES = 10
 const LINE_MAX = 300
+const SECRET_ENV_NAME = /token|secret|password|credential|authorization/i
+
+/** Names only. Grok's check must not print a secret-looking name either. */
+function displayedEnvNames(names: string[], harness: string): string {
+  const shown =
+    harness === 'grok'
+      ? names.map((name) => (SECRET_ENV_NAME.test(name) ? '[withheld]' : name))
+      : names
+  return [...shown].sort().join(', ') || 'none'
+}
 
 /** The text a harness wraps in its JSON answer (`result` or `response`), else the output itself. */
 function answerOf(output: string): string {
@@ -94,18 +104,21 @@ export async function diagnoseUsageReader(input: {
     const started = Date.now()
     const result = await input.run(command, options)
     first ??= result
+    // Grok's protocol answer can name the signed-in person. The parsed
+    // reading is printed below; the raw output is not.
+    const outputLines = route.harness === 'grok' ? ['  [withheld]'] : null
     out.log(
       [
         `argv: ${JSON.stringify(command)}`,
         `binary: ${await binaryPath(command[0]!, childEnv, host.pathSeparator)}`,
         `cwd: ${options.cwd ?? process.cwd()}`,
-        `env set by the install: ${Object.keys(options.env).sort().join(', ') || 'none'}`,
-        `env passed: ${Object.keys(childEnv).sort().join(', ')}`,
+        `env set by the install: ${displayedEnvNames(Object.keys(options.env), route.harness)}`,
+        `env passed: ${displayedEnvNames(Object.keys(childEnv), route.harness)}`,
         `exit: ${result.exitCode ?? 'none'} · ${Date.now() - started} ms · timed out: ${result.timedOut ? 'yes' : 'no'} · spawn error: ${result.spawnError ?? 'none'}`,
         'stdout:',
-        ...firstLines(result.stdout),
+        ...(outputLines ?? firstLines(result.stdout)),
         'stderr:',
-        ...firstLines(result.stderr),
+        ...(outputLines ?? firstLines(result.stderr)),
       ].join('\n')
     )
     return result
@@ -125,7 +138,17 @@ export async function diagnoseUsageReader(input: {
   )
   if (result.status === 'read') {
     out.log(
-      `result: read · ${result.rows.map((row) => `${row.bucket}/${row.windowKind} ${row.usedPercent ?? '?'}% used`).join(', ') || 'no windows'}`
+      `result: read · ${
+        result.rows
+          .map((row) => {
+            const reset =
+              row.resetsAt === null
+                ? 'unknown'
+                : new Date(row.resetsAt * 1000).toISOString()
+            return `${row.bucket}/${row.windowKind} ${row.usedPercent ?? '?'}% used, resets ${reset}`
+          })
+          .join(', ') || 'no windows'
+      }`
     )
     return 0
   }
