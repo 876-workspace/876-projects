@@ -154,7 +154,22 @@ export async function recordRexBinding(
 export async function launchRexRecipe(
   input: LaunchRexRecipeInput
 ): Promise<LaunchRexRecipeResult> {
-  const started = await startRexRecipe(input)
+  const started = await startRexRecipe(input).catch(async (error: unknown) => {
+    const detail = error instanceof RexLaunchError
+      ? `${error.kind}: ${error.message}`
+      : error instanceof Error ? error.message : String(error)
+    await input.projects.delivery.delegation.runtimeUpdate(
+      input.organizationId, input.executionId, {
+        provider: 'rex',
+        authority: 'projects',
+        runtimeStatus: 'startup_failed',
+        endReason: 'startup-failed',
+        endDetail: detail.slice(0, 900),
+        endClass: 'crash',
+      }
+    ).catch(() => undefined)
+    throw error
+  })
   const binding = await recordRexBinding({ ...input, ...started })
   return {
     ...started,

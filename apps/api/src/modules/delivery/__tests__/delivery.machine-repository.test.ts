@@ -6,14 +6,17 @@ const { tx, database } = vi.hoisted(() => {
     execution: { findMany: vi.fn(), updateManyAndReturn: vi.fn() },
     executionRuntimeBinding: { findMany: vi.fn(), updateMany: vi.fn() },
     delegationAccessRequest: { updateMany: vi.fn() },
-    machine: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn() },
+    machine: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     machineEnrollment: { findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
     runDispatchItem: { findMany: vi.fn(), updateMany: vi.fn() },
     runDispatchAttempt: { updateMany: vi.fn() },
+    accountCollectionLease: { deleteMany: vi.fn() },
   }
   return {
     tx,
     database: {
+      machine: tx.machine,
+      account: { findMany: vi.fn(), findUnique: vi.fn() },
       $transaction: vi.fn(async (run: (client: typeof tx) => unknown) =>
         run(tx)
       ),
@@ -23,8 +26,12 @@ const { tx, database } = vi.hoisted(() => {
 vi.mock('../../../db/index.js', () => ({ prisma: database }))
 import {
   enrollMachine,
+  listMachines,
+  retireMachine,
   recordMachineHeartbeat,
 } from '../delivery.machine-repository.js'
+
+import { listAccounts, findAccountByRef } from '../delivery.accounts-repository.js'
 
 const facts = {
   os: 'linux',
@@ -60,6 +67,48 @@ beforeEach(() => {
 })
 
 describe('delivery.machine repository', () => {
+  it('retires a machine by label and revokes its credentials without deleting history', async () => {
+    tx.machine.findMany.mockResolvedValueOnce([{ id: 'machine' }])
+    expect(await retireMachine('tenant', 'worker-1', 1000n)).toBe('retired')
+    expect(tx.machine.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant', id: 'machine', retiredAt: null },
+      data: { retiredAt: 1000n, draining: true, updatedAt: 1000n },
+    })
+    expect(tx.machineEnrollment.updateMany).toHaveBeenCalledWith({
+      where: { tenantId: 'tenant', machineId: 'machine', revokedAt: null },
+      data: { revokedAt: 1000n },
+    })
+    expect(tx.runDispatchItem.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('refuses ambiguous retirement targets', async () => {
+    tx.machine.findMany.mockResolvedValueOnce([{ id: 'first' }, { id: 'second' }])
+    expect(await retireMachine('tenant', 'worker-1', 1000n)).toBe('ambiguous')
+    expect(tx.machine.updateMany).not.toHaveBeenCalled()
+  })
+
+  it('excludes retired machine installs from account reads', async () => {
+    await listAccounts('tenant')
+    await findAccountByRef('tenant', 'account')
+    for (const query of [database.account.findMany, database.account.findUnique]) {
+      expect(query).toHaveBeenCalledWith(expect.objectContaining({
+        include: { instances: { where: { machine: { retiredAt: null } }, orderBy: { createdAt: 'asc' } } },
+      }))
+    }
+  })
+
+  it('excludes retired machines from fleet listings and rejects fresh heartbeats and enrollment', async () => {
+    await listMachines('tenant')
+    expect(tx.machine.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tenantId: 'tenant', retiredAt: null },
+    }))
+    tx.machine.findUnique.mockResolvedValue({ retiredAt: 999n })
+    expect(await enrollMachine(input)).toBe('retired')
+    expect(await recordMachineHeartbeat('tenant', 'machine', {}, 1000n)).toBeNull()
+    expect(tx.machine.upsert).not.toHaveBeenCalled()
+    expect(tx.machine.update).not.toHaveBeenCalled()
+  })
+
   it('coalesces an empty heartbeat while the previous sample is fresh', async () => {
     const machine = {
       lastHeartbeatAt: 9995n,

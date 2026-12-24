@@ -66,6 +66,7 @@ describe('Planning folder CLI (eight76 plans)', () => {
   })
 
   afterEach(() => {
+    vi.useRealTimers()
     vi.restoreAllMocks()
     if (fs.existsSync(tempDir)) {
       fs.rmSync(tempDir, { recursive: true, force: true })
@@ -229,6 +230,34 @@ describe('Planning folder CLI (eight76 plans)', () => {
       expect(list).not.toHaveBeenCalled()
       expect(create).not.toHaveBeenCalled()
       expect(fs.existsSync(path.join(tempDir, 'manifest.json'))).toBe(false)
+    })
+
+    it('reports progress and safe retry guidance when the first import group times out', async () => {
+      vi.useFakeTimers()
+      fs.writeFileSync(path.join(tempDir, 'plan.md'), '# Plan\n')
+      const create = vi.fn(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 65_000))
+        return { data: null, error: { code: 'network/timeout', message: 'Import timed out' } }
+      })
+      const api = {
+        organizationId: 'org_1',
+        projects: { delivery: { planImports: { create } } },
+      } as unknown as DelegationApi
+      const print = vi.fn()
+      const result = plansImportCommand([tempDir, '--project', 'prj_1'], { cwd: tempDir, api, print })
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(print).toHaveBeenCalledWith(`Importing ${path.basename(tempDir)}: waiting for group 1 of 1 to finish…`)
+      await vi.advanceTimersByTimeAsync(55_000)
+      expect(await result).toBe(1)
+      expect(create).toHaveBeenCalledTimes(1)
+      expect(print).toHaveBeenCalledWith('network/timeout')
+      expect(print).toHaveBeenCalledWith('The server may still be importing this group. Wait for it to finish before retrying. Imported records are matched by source reference.')
+      expect(print).toHaveBeenCalledWith('Check whether the first import created an Issue. If it did, use its key with --issue when retrying to avoid creating a duplicate.')
+      expect(print).toHaveBeenCalledWith('You can safely rerun the import with the same folder and Issue.')
+      expect(fs.existsSync(path.join(tempDir, 'manifest.json'))).toBe(false)
+      const prints = print.mock.calls.length
+      await vi.advanceTimersByTimeAsync(10_000)
+      expect(print).toHaveBeenCalledTimes(prints)
     })
 
     it('with mocked SDK: prints exact summary line and conflict/staged lines, writes manifest with ids, and returns 0 / 3 / 1', async () => {

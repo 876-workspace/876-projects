@@ -26,6 +26,7 @@ import { machineConfig, machineId } from './machine.js'
 const USAGE = [
   'Usage: eight76 fleet status [--local] [--json]',
   '       eight76 fleet board [--local] [--json]',
+  '       eight76 fleet retire <machine>',
   '       eight76 fleet drain <machine> [--off]',
   '       eight76 fleet stop <machine> <pid>:<startTime> [--yes]',
   '       eight76 fleet cleanup [--run <runId>] [--on <machine> | --all]',
@@ -70,6 +71,51 @@ const READY_ACCOUNT_LABELS: Record<FleetAccountReadiness['state'], string> = {
   'no-reading': 'no reading yet',
 }
 
+/** Provider keys some installs report under their harness name. */
+const PROVIDER_OF_HARNESS: Record<string, string> = {
+  claude: 'anthropic',
+  'claude-code': 'anthropic',
+  codex: 'openai',
+  agy: 'google',
+  gemini: 'google',
+}
+
+type FleetAccountEntry = FleetStatus['accounts'][number]
+
+/** An account entry that is known to the provider: it has a plan, a reading or a reader. */
+function linked(account: FleetAccountEntry, now: number): boolean {
+  return Boolean(
+    account.plan?.name ||
+      account.planLabel?.trim() ||
+      account.windows.length > 0 ||
+      (account.collector && account.collector.expiresAt > now)
+  )
+}
+
+/**
+ * Fleet accounts grouped as one row per provider account: entries with the
+ * same name under the same provider are one account seen from different
+ * installs. The linked entry (with a plan, a reading or a reader) leads; the
+ * other entries are installs not linked to it yet.
+ */
+export function groupFleetAccounts(
+  accounts: readonly FleetAccountEntry[],
+  now: number
+): { account: FleetAccountEntry; unlinked: FleetAccountEntry[] }[] {
+  const groups = new Map<string, FleetAccountEntry[]>()
+  for (const account of accounts) {
+    const provider =
+      PROVIDER_OF_HARNESS[account.providerKey] ?? account.providerKey
+    const name = (account.displayName?.trim() || account.label).toLowerCase()
+    const key = `${provider}\0${name}`
+    groups.set(key, [...(groups.get(key) ?? []), account])
+  }
+  return [...groups.values()].map((entries) => {
+    const lead = entries.find((entry) => linked(entry, now)) ?? entries[0]!
+    return { account: lead, unlinked: entries.filter((entry) => entry !== lead) }
+  })
+}
+
 function fleetAccountLines(fleet: FleetStatus, now: number) {
   const machines = new Map(fleet.machines.map((machine) => [machine.id, machine]))
   const label = (id: string) => {
@@ -77,7 +123,7 @@ function fleetAccountLines(fleet: FleetStatus, now: number) {
     if (!machine) return 'unknown machine'
     return `${machine.label} (${!machine.online ? 'offline' : machine.draining ? 'draining' : 'online'})`
   }
-  return fleet.accounts.map((account) => {
+  return groupFleetAccounts(fleet.accounts, now).map(({ account, unlinked }) => {
     const state = fleetAccountReadiness(account, fleet.suspendedRoutes, now)
     const plan = account.plan?.name || account.planLabel?.trim() || 'plan unknown'
     const placement = [...new Set(account.machines)].map(label)
@@ -87,7 +133,19 @@ function fleetAccountLines(fleet: FleetStatus, now: number) {
     const opens = state.opensAt === null
       ? ''
       : ` · next known availability ${new Date(state.opensAt * 1000).toISOString()}`
-    return `  ${account.displayName?.trim() || account.label} (${account.providerKey}) · ${plan} · ${READY_ACCOUNT_LABELS[state.state]}${opens} · machines: ${placement.join(', ') || 'none'} · ${lease}`
+    const linkedHere = new Set(account.machines)
+    const notLinked = [
+      ...new Set(
+        unlinked.flatMap((entry) =>
+          entry.machines.filter((id) => !linkedHere.has(id))
+        )
+      ),
+    ].map(label)
+    const unlinkedNote = unlinked.length
+      ? ` · install not linked to this account: ${notLinked.join(', ') || 'no machine reported'}`
+      : ''
+    const provider = PROVIDER_OF_HARNESS[account.providerKey] ?? account.providerKey
+    return `  ${account.displayName?.trim() || account.label} (${provider}) · ${plan} · ${READY_ACCOUNT_LABELS[state.state]}${opens} · machines: ${placement.join(', ') || 'none'} · ${lease}${unlinkedNote}`
   })
 }
 
@@ -223,9 +281,14 @@ export function formatExecutionBoard(board: ExecutionBoard): string {
         ? `, ${observed.length} observed${observedMemoryMb > 0 ? ` (${observedMemoryMb} MB)` : ''}`
         : ''
     const capacity = [
-      machine.freeMemoryMb != null ? `${machine.freeMemoryMb} MB free` : null,
+      machine.freeMemoryMb != null
+        ? `${machine.freeMemoryMb} MB free (machine snapshot${machine.memorySampledAt == null ? ', time unknown' : ` at ${new Date(machine.memorySampledAt * 1000).toISOString()}`})`
+        : null,
       machine.slotsFree != null
         ? `${machine.slotsFree} slot${machine.slotsFree === 1 ? '' : 's'} free`
+        : null,
+      machine.workerHeadroom
+        ? `workers ${machine.workerHeadroom.workers}${machine.workerHeadroom.maxWorkers == null ? '' : ` of ${machine.workerHeadroom.maxWorkers}`}`
         : null,
       machine.acceptingWork === false ? 'not accepting work' : null,
     ]
@@ -356,6 +419,30 @@ export async function commandFleet(
       return 0
     } catch {
       out.log(`${self.label}: daemon is not running`)
+      return 1
+    }
+  }
+
+  if (action === 'retire') {
+    const [machine, ...flags] = rest
+    if (!machine || machine.startsWith('-') || flags.length) {
+      out.log(USAGE)
+      return 1
+    }
+    const api = await resolveApi(homeDir)
+    if (!api?.retireMachine) {
+      out.log('No Projects credentials.')
+      return 1
+    }
+    try {
+      if (!(await api.retireMachine(machine))) {
+        out.log(`${machine}: retirement failed.`)
+        return 1
+      }
+      out.log(`${machine}: retired.`)
+      return 0
+    } catch (error) {
+      out.log(error instanceof Error ? error.message : 'Machine retirement failed.')
       return 1
     }
   }

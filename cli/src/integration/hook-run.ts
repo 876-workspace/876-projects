@@ -885,7 +885,10 @@ async function handle(
               : projectKey
                 ? { projectKey }
                 : {}),
-          identity: identityOf(harness, state),
+          identity: rootConversationIdentity(
+            identityOf(harness, state),
+            Boolean(parent) || isWorkerLaunchEnv(deps.env)
+          ),
           ...(t3.threadRef ? { threadRef: t3.threadRef } : {}),
           ...(t3.t3Thread ? { t3Thread: true } : {}),
           ...(machineId ? { machineId } : {}),
@@ -1845,6 +1848,21 @@ function identityOf(harness: string, state: SessionState) {
     ...(state.role ? { role: state.role } : {}),
     source: 'observed' as const,
   }
+}
+
+/**
+ * A conversation the hook starts on its own (no parent, no launcher) is the
+ * orchestrator of everything it launches: the live view, the fleet board and
+ * the session list all read that role, so it is recorded on start.
+ */
+export function rootConversationIdentity<
+  T extends { harness: string; role?: string },
+>(
+  identity: T,
+  hasLauncherOrParent: boolean
+): T {
+  if (hasLauncherOrParent || identity.role) return identity
+  return { ...identity, role: 'orchestrator' }
 }
 
 function eventApi(

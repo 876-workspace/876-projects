@@ -21,7 +21,7 @@ import {
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './root-sandbox.js'
 import { findBinary } from '../harnesses/shared.js'
 import { launchHarnessId } from '../harness.js'
-import { ACCOUNT_CONFIG_VARIABLES, readAccountsConfig } from './accounts.js'
+import { ACCOUNT_CONFIG_VARIABLES, readAccountsForLaunch } from './accounts.js'
 import {
   mapResolvedLaunch,
   resolveLaunchTarget,
@@ -102,7 +102,7 @@ export async function launchOffline(
     let cwd = resolve(options.cwd)
     if (!(await stat(cwd).catch(() => null))?.isDirectory())
       throw new Error(`Working directory does not exist: ${cwd}`)
-    const accounts = await readAccountsConfig(env.homeDir)
+    const accounts = await readAccountsForLaunch(env, request.target?.account)
     const localModels: Record<string, string[]> = {}
     for (const instance of Object.values(accounts.instances)) {
       const harness = launchHarnessId(instance.harness)
