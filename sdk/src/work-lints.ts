@@ -285,6 +285,41 @@ const modelMentionPattern = new RegExp(
   `\\b(?:${modelName}|[\\w@.-]+\\.service(?![.\\w-]))\\b`,
   'gi'
 )
+/** Sections that report what was observed; their text is evidence, not run settings. */
+const evidenceHeading =
+  /^(?:actual(?:\s+behaviou?r)?|observed(?:\s+behaviou?r)?|environment|evidence|steps\s+to\s+reproduce|reproduction|logs?|output|what\s+happened)\b/i
+
+type RecordSection = { heading: string | null; text: string; evidence: boolean }
+
+/**
+ * A description split at its Markdown headings. Quoted evidence (fenced code,
+ * inline code and block quotes) is blanked out of every section, so only the
+ * record's own prose is checked for run details.
+ */
+function recordSections(text: string): RecordSection[] {
+  const sections: RecordSection[] = []
+  let current: RecordSection = { heading: null, text: '', evidence: false }
+  let fenced = false
+  for (const line of text.split('\n')) {
+    if (/^\s*(?:```|~~~)/.test(line)) {
+      fenced = !fenced
+      continue
+    }
+    if (fenced) continue
+    const heading = /^#{1,6}\s+(.+?)\s*#*\s*$/.exec(line)?.[1]
+    if (heading) {
+      sections.push(current)
+      const name = heading.replace(/[*_`:]+/g, '').trim()
+      current = { heading: name, text: '', evidence: evidenceHeading.test(name) }
+      continue
+    }
+    if (/^\s*>/.test(line)) continue
+    current.text += `${line.replace(/`[^`\n]*`/g, ' ')}\n`
+  }
+  sections.push(current)
+  return sections.filter((section) => section.text.trim())
+}
+
 const outcomeClaim =
   /\b(?:deployed and verified|works|match(?:es)? the code|audited|is complete|are complete|tests pass)\s*[.!]?$/i
 
@@ -412,29 +447,39 @@ export function checkRecordWriting(
     }
 
     if (kind !== 'brief') {
-      const notes = new Set(
-        runNotePatterns.flatMap((pattern) =>
-          [...text.matchAll(pattern)].map((match) => match[0])
+      // Evidence sections and quotes describe observed agents, not this record's run.
+      const sections =
+        field === 'description'
+          ? recordSections(text).filter((section) => !section.evidence)
+          : [{ heading: null, text, evidence: false }]
+      for (const section of sections) {
+        const where = section.heading
+          ? `the "${section.heading}" section`
+          : `the ${field}`
+        const notes = new Set(
+          runNotePatterns.flatMap((pattern) =>
+            [...section.text.matchAll(pattern)].map((match) => match[0])
+          )
         )
-      )
-      for (const note of notes) {
-        findings.push({
-          severity: 'error',
-          field,
-          message: `RECORD_RUN_DETAIL: move ${JSON.stringify(note)} to run settings — see projects/writing`,
-        })
-      }
-      const mentions = new Set(
-        [...text.matchAll(modelMentionPattern)]
-          .map((match) => match[0])
-          .filter((mention) => ![...notes].some((n) => n.includes(mention)))
-      )
-      for (const mention of mentions) {
-        findings.push({
-          severity: 'warning',
-          field,
-          message: `RECORD_MODEL_MENTION: ${JSON.stringify(mention)} belongs in run settings unless the work is about it — see projects/writing`,
-        })
+        for (const note of notes) {
+          findings.push({
+            severity: 'error',
+            field,
+            message: `RECORD_RUN_DETAIL: move ${JSON.stringify(note)} from ${where} to run settings, or quote it as evidence — see projects/writing`,
+          })
+        }
+        const mentions = new Set(
+          [...section.text.matchAll(modelMentionPattern)]
+            .map((match) => match[0])
+            .filter((mention) => ![...notes].some((n) => n.includes(mention)))
+        )
+        for (const mention of mentions) {
+          findings.push({
+            severity: 'warning',
+            field,
+            message: `RECORD_MODEL_MENTION: ${JSON.stringify(mention)} in ${where} belongs in run settings unless the work is about it — see projects/writing`,
+          })
+        }
       }
     }
 

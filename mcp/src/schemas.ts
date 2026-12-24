@@ -3137,9 +3137,28 @@ const briefParentSectionsField = z
 
 export const briefsListSchema = z
   .object({
-    run: deliveryRunRef('Run ID.'),
+    run: deliveryRunRef('Run ID.').optional(),
+    plan: trimmedString
+      .max(200)
+      .optional()
+      .describe("Plan slug or ID; lists the Briefs of the Plan's pinned Runs."),
+    project: trimmedString
+      .max(200)
+      .optional()
+      .describe('Project ID or key; needed with plan.'),
+    q: trimmedString
+      .max(200)
+      .optional()
+      .describe('Only Briefs whose title or key contains this text.'),
   })
   .strict()
+  .refine((args) => Boolean(args.run) !== Boolean(args.plan), {
+    message: 'Pass run, or plan with project.',
+  })
+  .refine((args) => !args.plan || Boolean(args.project), {
+    message: 'project is required with plan.',
+    path: ['project'],
+  })
 export const briefsCreateSchema = z
   .object({
     kind: briefKindSchema

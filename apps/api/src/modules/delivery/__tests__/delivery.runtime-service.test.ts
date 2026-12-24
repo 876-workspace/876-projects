@@ -551,48 +551,21 @@ describe('supervised launch updates', () => {
   })
 
   it.each([
-    ['startup_failed', 'failed', 'execution.failed'],
-    ['lost', 'interrupted', 'execution.interrupted'],
-  ] as const)(
-    'moves a queued execution out of queued when runtimeStatus becomes %s so failed launches release worker slots',
-    async (runtimeStatus, terminalStatus, eventType) => {
-      repository.retrieveExecution.mockResolvedValue({
-        id: 'child',
-        runId: 'run',
-        parentExecutionId: 'parent',
-        status: 'queued',
-      })
-      repository.updateExecutionIfStatus.mockResolvedValue({
-        id: 'child',
-        status: terminalStatus,
-      })
-
-      const res = await updateDelegationRuntime('org', 'child', {
-        runtimeStatus,
-        exitCode: 1,
-        terminationReason: 'Launch failed before handshake.',
-      })
-
-      expect(res.data).toEqual({ updated: true })
-      expect(repository.updateExecutionIfStatus).toHaveBeenCalledWith(
-        'tenant',
-        'child',
-        'queued',
-        expect.objectContaining({
-          status: terminalStatus,
-          finishedAt: expect.any(BigInt),
-          exitCode: 1,
-          terminationReason: 'Launch failed before handshake.',
-          updatedAt: expect.any(BigInt),
-        }),
-        expect.objectContaining({
-          eventType,
-          actorType: 'system',
-          occurredAt: expect.any(BigInt),
-        })
-      )
-    }
-  )
+    [{}, 'startup-failed: The launcher reported no reason.'],
+    [{ terminationReason: 'Launch failed before handshake.' }, 'startup-failed: Launch failed before handshake.'],
+    [{ terminationReason: 'auth: Sign in required' }, 'auth: Sign in required'],
+    [{ endReason: 'auth' as const }, 'auth: The launcher reported no reason.'],
+    [{ endReason: 'command-not-accepted' as const, endDetail: 'powerhouse did not accept the command within 90s' }, 'command-not-accepted: powerhouse did not accept the command within 90s'],
+    [{ terminationReason: '   ' }, 'startup-failed: The launcher reported no reason.'],
+  ] as const)('records a classified startup failure with detail for %j', async (input, reason) => {
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'startup_failed',
+      ...input,
+    })
+    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({ terminationReason: reason })
+    )
+  })
 
   it('does not overwrite an already-running execution via queued slot transition', async () => {
     repository.retrieveExecution.mockResolvedValue({

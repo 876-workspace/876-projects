@@ -399,3 +399,25 @@ describe('resolveParentSessionExecution (PROJ-210)', () => {
     expect(findLiveSessionByNativeRef(tree, 'claude-code:none')).toBeNull()
   })
 })
+
+describe('harness from the environment', () => {
+  it('names the harness a process runs under', async () => {
+    const { harnessFromEnv } = await import('./agent-lineage.js')
+    expect(harnessFromEnv({ CLAUDECODE: '1' })).toBe('claude-code')
+    expect(harnessFromEnv({ CODEX_THREAD_ID: 't' })).toBe('codex')
+    expect(harnessFromEnv({ OPENCODE: '1' })).toBe('opencode')
+    expect(harnessFromEnv({})).toBeUndefined()
+  })
+
+  it('builds the conversation ref only when the harness exports its session id', async () => {
+    const { nativeRefFromEnv } = await import('./agent-lineage.js')
+    expect(
+      nativeRefFromEnv({ CLAUDECODE: '1', CLAUDE_CODE_SESSION_ID: 'abc' })
+    ).toBe('claude-code:abc')
+    expect(nativeRefFromEnv({ CODEX_THREAD_ID: 'thread-1' })).toBe(
+      'codex:thread-1'
+    )
+    expect(nativeRefFromEnv({ CLAUDECODE: '1' })).toBeUndefined()
+    expect(nativeRefFromEnv({ MUSE_SESSION_ID: 'm' })).toBeUndefined()
+  })
+})

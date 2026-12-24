@@ -150,6 +150,7 @@ import {
   toolSuccess,
   type ToolResult,
 } from './format.js'
+import { planIdForSlug } from './plan-lookup.js'
 import {
   activityListSchema,
   customModuleCreateSchema,
@@ -3438,15 +3439,55 @@ export async function handleBriefsList(
 ): Promise<ToolResult> {
   const parsed = briefsListSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.briefs.list(
-    config.organizationId,
-    parsed.data.run
-  )
-  if (result.error !== null) return toolError(result.error)
-  return toolSuccess(formatBriefList(result.data), {
-    briefs: result.data.data,
-    totalCount: result.data.total_count,
-    hasMore: result.data.has_more,
+  const { run, plan, project, q } = parsed.data
+  let runIds = run ? [run] : []
+  if (plan && project) {
+    // A slug match wins; otherwise the value is taken as the Plan ID.
+    const found = await planIdForSlug(
+      client,
+      config.organizationId,
+      project,
+      plan
+    )
+    if (!found.ok) return toolError(found.error)
+    const planned = await client.plans.retrieve(
+      config.organizationId,
+      project,
+      found.planId ?? plan
+    )
+    if (planned.error)
+      return found.planId
+        ? toolError(planned.error)
+        : toolError(
+            'projects/not-found',
+            `No Plan with slug or ID ${plan} in project ${project}.`
+          )
+    runIds = planned.data.pinnedRuns.map((pinned) => pinned.id)
+  }
+  const lists = []
+  for (const runId of runIds) {
+    const result = await client.delivery.briefs.list(
+      config.organizationId,
+      runId
+    )
+    if (result.error !== null) return toolError(result.error)
+    lists.push(result.data)
+  }
+  const needle = q?.toLowerCase()
+  const briefs = lists
+    .flatMap((list) => list.data)
+    .filter(
+      (brief) =>
+        !needle ||
+        brief.title.toLowerCase().includes(needle) ||
+        brief.key.toLowerCase().includes(needle)
+    )
+  const hasMore = lists.some((list) => list.has_more)
+  const filtered = Boolean(needle) || lists.length !== 1
+  return toolSuccess(formatBriefList({ ...lists[0]!, data: briefs }), {
+    briefs,
+    totalCount: filtered ? briefs.length : (lists[0]?.total_count ?? null),
+    hasMore,
   })
 }
 

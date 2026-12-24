@@ -46,6 +46,8 @@ export type ClientRequestInit = {
   credentials?: RequestCredentials | undefined
   /** Retry transient transport failures. Defaults to a small retry budget. */
   retry?: ClientRetryOptions | false | undefined
+  /** Deadline for a long-running operation, in place of the ordinary HTTP deadlines. */
+  timeoutMs?: number | undefined
 }
 
 export type ClientRetryOptions = {
@@ -256,7 +258,8 @@ export async function sendClientRequest(
                   status: response.status,
                   payload,
                 } as const
-              }
+              },
+              init.timeoutMs
             )
             if (
               !shouldRetryStatus(init.method, result.status) ||
@@ -276,7 +279,7 @@ export async function sendClientRequest(
         }
         return offline
       },
-      PROJECTS_API_TOTAL_TIMEOUT_MS
+      init.timeoutMs ?? PROJECTS_API_TOTAL_TIMEOUT_MS
     )
   } catch (error) {
     return error instanceof ProjectsApiTimeoutError
