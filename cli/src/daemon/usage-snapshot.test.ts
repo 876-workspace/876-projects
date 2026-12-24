@@ -10,6 +10,7 @@ import { bucketStatus, normalizeLedgerRow, UsageLedger } from './usage-ledger.js
 import type { InstallRoute } from './launch-target.js'
 import { writeAccountsConfig } from './accounts.js'
 import { collectUsageSnapshot, formatUsageSnapshot, usageRefreshDelay, usageWakeDelay, wakeChangedSignIns, type UsageReaderState } from './usage-snapshot.js'
+import { installRefusalRecord, installScope } from './account-refusal.js'
 import type { UsageReaderDeps } from './usage-preflight.js'
 
 const row = normalizeLedgerRow({
@@ -65,11 +66,10 @@ describe('usage snapshots', () => {
   })
 
   it('clears a server-only refusal only after a newer authenticated local read', async () => {
-    const serverRoutes = [{
-      id: 'route_1', scopeKey: 'agy|agy1|*|*', harnessKey: 'agy', accountRef: 'agy1',
-      model: null, bucket: null, status: 'suspended', reason: 'auth', detail: 'Not logged in',
-      resetAt: null, observedByExecutionId: null, observedAt: 1200, createdAt: 1200, updatedAt: 1200,
-    }] satisfies AgentRouteHealth[]
+    const serverRoutes = [installRefusalRecord({
+      harness: 'agy', accountRef: 'agy1', install: installScope(undefined, 'agy', { HOME: home }, home),
+      detail: 'Not logged in', observedAt: 1200, observedByExecutionId: null,
+    })] satisfies AgentRouteHealth[]
     const options = { routes, serverRoutes, record: true, now: () => 1500 }
     reader.mockResolvedValueOnce({ status: 'auth-required' })
     const failed = await collectUsageSnapshot(deps, options)
@@ -84,6 +84,16 @@ describe('usage snapshots', () => {
     expect(await deps.ledger.routes()).toEqual([
       expect.objectContaining({ accountRef: 'agy1', status: 'healthy', observedAt: 1500 }),
     ])
+  })
+
+  it('shows no refusal for a sign-in failure on another machine’s install of the account', async () => {
+    const serverRoutes = [installRefusalRecord({
+      harness: 'agy', accountRef: 'agy1', install: 'install:hz-main:~/.gemini',
+      detail: 'Not logged in', observedAt: 1200, observedByExecutionId: null,
+    })]
+    reader.mockResolvedValueOnce({ status: 'auth-required' })
+    const view = await collectUsageSnapshot(deps, { routes, serverRoutes, record: true, now: () => 1500 })
+    expect(view.snapshot.accounts[0]?.refusal).toBeNull()
   })
 
   it('reads an account only when the server grants this machine its lease', async () => {

@@ -85,7 +85,12 @@ import {
   readDelegationAccess,
   unverifiedAccessMessage,
 } from './delegation-access.js'
-import { accountRefusal, clearAccountRefusal } from './account-refusal.js'
+import {
+  accountRefusal,
+  describeInstall,
+  installScope,
+  otherInstallRefusals,
+} from './account-refusal.js'
 import { isRouteSuspended } from './route-suspension.js'
 import {
   LaunchTargetError,
@@ -555,11 +560,29 @@ export async function startDelegation(
     ...(usage.suspendedRoutes ?? []),
     ...(await usage.ledger.routes().catch(() => [])),
   ]
+  const localMachine = usage.machineId ?? (await readMachineId(options.homeDir))
   const refusals = candidates.flatMap((candidate) => {
+    const install = installScope(
+      localMachine,
+      candidate.route.harness,
+      candidate.route.env,
+      host.homeDir
+    )
+    // Another install's sign-in failure never blocks this one: say so and go on.
+    for (const other of otherInstallRefusals(
+      knownRoutes,
+      candidate.route.harness,
+      candidate.accountRef,
+      install
+    ))
+      warnings.push(
+        `${candidate.name}: the install at ${describeInstall(other.bucket ?? '')} was refused sign-in at ${new Date(other.observedAt * 1000).toISOString()}; this install is not affected.`
+      )
     const record = accountRefusal(
       knownRoutes,
       candidate.route.harness,
-      candidate.accountRef
+      candidate.accountRef,
+      install
     )
     return record ? [{ candidate, record }] : []
   })

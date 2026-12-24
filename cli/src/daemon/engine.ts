@@ -46,6 +46,7 @@ import {
   availableMemoryMb,
   DEFAULT_MIN_MEMORY_MB,
   capacityWarnings,
+  lowMemoryWarning,
   workerAdmissionHold,
   WORKER_MEMORY_WARMUP_MS,
   memoryPressure,
@@ -358,7 +359,7 @@ export function localReasonCode(
   reason: string
 ): 'MACHINE_AT_CAPACITY' | 'DEPENDENCY_PENDING' | null {
   if (reason.startsWith('waiting for')) return 'DEPENDENCY_PENDING'
-  if (/workers? running|^memory headroom |^memory pressure /.test(reason))
+  if (/workers? running|^memory pressure /.test(reason))
     return 'MACHINE_AT_CAPACITY'
   return null
 }
@@ -1983,9 +1984,6 @@ export class Engine {
     parentExecutionId: string | null
     exceptEntryId?: string
   }): LaunchAdmissionNumbers {
-    const workers =
-      this.runningWorkerCount(input.dead, this.options.externalWorkers?.() ?? 0) +
-      this.reservedSpawns(input.exceptEntryId ?? '').length
     const queuedEntries = this.entries().filter(
       (other) => other.phase === 'queued'
     )
@@ -1999,11 +1997,19 @@ export class Engine {
     return {
       availableMb: input.availableMb,
       requiredMb: input.requiredMb,
-      workers,
-      maxWorkers: this.maxWorkers ?? null,
+      ...this.workerHeadroom(input.dead, input.exceptEntryId),
       pressure: input.pressure,
       queuedCount: queuedEntries.length,
       ...(input.parentExecutionId ? { orchestratorQueued } : {}),
+    }
+  }
+
+  private workerHeadroom(dead: ReadonlySet<Entry>, exceptEntryId = '') {
+    return {
+      workers:
+        this.runningWorkerCount(dead, this.options.externalWorkers?.() ?? 0) +
+        this.reservedSpawns(exceptEntryId).length,
+      maxWorkers: this.maxWorkers ?? null,
     }
   }
 
@@ -2242,6 +2248,7 @@ export class Engine {
   }
 
   async admissionContext() {
+    await this.refreshMaxWorkers()
     const [availableMb, dead, pressure] = await Promise.all([
       availableMemoryMb(this.options.readMeminfo),
       this.deadWorkerEntries(),
@@ -2273,6 +2280,7 @@ export class Engine {
     return {
       capacity: {
         maxWorkers: this.maxWorkers ?? 256,
+        workers: this.workerHeadroom(dead).workers,
         availableMb: Math.max(0, availableMb - this.reservedMemoryMb()),
         pressure,
       },
@@ -2600,6 +2608,12 @@ export class Engine {
           })
           continue
         }
+        const lowMemory = lowMemoryWarning({
+          availableMb: numbers.availableMb ?? availableMb,
+          requiredMb: entry.launch.minMemoryMb,
+          reservedMb: this.reservedMemoryMb(entry.id),
+        })
+        if (lowMemory) this.options.log(`${entry.id}: ${lowMemory}`)
         const reservedMb = entry.launch.minMemoryMb
         this.spawning.add(entry.id)
         try {
@@ -2749,18 +2763,17 @@ export class Engine {
 
   /** How many workers run on this machine against its limit, and the memory left for the next one. */
   async headroom() {
-    const [, deadWorkers, availableMb] = await Promise.all([
+    const [, deadWorkers, memory] = await Promise.all([
       this.refreshMaxWorkers(),
       this.deadWorkerEntries(),
-      availableMemoryMb(this.options.readMeminfo),
+      availableMemoryMb(this.options.readMeminfo).then((availableMb) => ({
+        availableMb,
+        memorySampledAt: Math.floor(this.now() / 1000),
+      })),
     ])
     return {
-      workers: this.runningWorkerCount(
-        deadWorkers,
-        this.options.externalWorkers?.() ?? 0
-      ),
-      maxWorkers: this.maxWorkers ?? null,
-      availableMb,
+      ...this.workerHeadroom(deadWorkers),
+      ...memory,
     }
   }
 

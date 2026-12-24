@@ -6,11 +6,7 @@ import type {
 } from '@876/projects/agent-daemon'
 
 import { localReasonCode } from './engine.js'
-import {
-  capacityWarnings,
-  DEFAULT_MIN_MEMORY_MB,
-  heavyConcurrencyLimit,
-} from './queue.js'
+import { capacityWarnings, DEFAULT_MIN_MEMORY_MB } from './queue.js'
 
 const HOLDING_STATES = new Set([
   'reserved',
@@ -24,12 +20,6 @@ function stripTrailingSlashes(value: string): string {
   const trimmed = value.trim()
   if (trimmed === '/') return '/'
   return trimmed.replace(/\/+$/, '')
-}
-
-export function estimateMachineMaxWorkers(machine: Machine): number | null {
-  const facts = machine.facts
-  if (!facts?.cpuCount) return null
-  return heavyConcurrencyLimit(facts.cpuCount)
 }
 
 export type MachineCapacityEvaluation = {
@@ -51,22 +41,15 @@ export function evaluateMachineCapacity(
       ? Math.floor(machine.snapshot.availableMemoryBytes / 1024 / 1024)
       : null
   const boardMachine = board?.machines.find(
-    (entry) => entry.machineId === machine.id || entry.label === machine.label
+    (entry) => entry.machineId === machine.id
   )
   const requests = boardMachine?.requests ?? []
   const holding = requests.filter((req) => HOLDING_STATES.has(req.state))
   const waiting = requests.filter((req) => WAITING_STATES.has(req.state))
-  const managedRunning = machine.agents.filter(
-    (agent) =>
-      agent.provenance === 'managed' &&
-      (agent.state === 'running' ||
-        agent.state === 'starting' ||
-        agent.state === 'connected')
-  ).length
-  const workers = boardMachine
-    ? Math.max(holding.length, managedRunning)
-    : managedRunning
-  const maxWorkers = estimateMachineMaxWorkers(machine)
+  const headroom =
+    boardMachine?.workerHeadroom ?? machine.snapshot?.workerHeadroom
+  const workers = Math.max(headroom?.workers ?? 0, holding.length)
+  const maxWorkers = headroom?.maxWorkers ?? null
   const pressure = machine.snapshot?.memoryPressure ?? null
   const queuedCount = boardMachine
     ? waiting.length

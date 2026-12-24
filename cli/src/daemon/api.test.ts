@@ -281,6 +281,48 @@ describe('createDaemonApi deliver', () => {
     })
   })
 
+  it('resends a heartbeat without the facts an older server rejects and reports what it dropped', async () => {
+    const postMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        data: null,
+        error: { message: 'Invalid facts.runtimes: Unrecognized key: "runtimes"' },
+      })
+      .mockResolvedValueOnce({
+        data: { draining: false, repositories: [] },
+        error: null,
+      })
+    const downgrades: string[][] = []
+    const api = createDaemonApi({ ...fakeHttp(), post: postMock }, null, {
+      onHeartbeatDowngrade: (dropped) => downgrades.push(dropped),
+    })
+    const body = {
+      sampledAt: 1000,
+      facts: { os: 'linux', runtimes: [{ kind: 'rex' }] },
+    }
+    await expect(
+      api.machineHeartbeat?.('mach_1', 'cred_1', body as never)
+    ).resolves.toEqual({ draining: false, repositories: [] })
+    expect(postMock.mock.calls[1]![1]).toEqual({
+      sampledAt: 1000,
+      facts: { os: 'linux' },
+    })
+    expect(body.facts.runtimes).toHaveLength(1)
+    expect(downgrades).toEqual([['facts.runtimes']])
+  })
+
+  it('does not retry a heartbeat refused for any other reason', async () => {
+    const postMock = vi.fn().mockResolvedValue({
+      data: null,
+      error: { message: 'Machine token revoked' },
+    })
+    const api = createDaemonApi({ ...fakeHttp(), post: postMock })
+    await expect(
+      api.machineHeartbeat?.('mach_1', 'cred_1', { sampledAt: 1 })
+    ).rejects.toThrow('Machine heartbeat: Machine token revoked')
+    expect(postMock).toHaveBeenCalledTimes(1)
+  })
+
   it('upserts accounts and account instances via daemon HTTP endpoints', async () => {
     const postMock = vi
       .fn()
@@ -825,5 +867,32 @@ describe('fleet release queue board read', () => {
     expect(await api.executionBoard?.()).toEqual(board)
     expect(await createDaemonApi(operator).executionBoard?.()).toEqual(board)
     expect(signed.get).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('withoutUnrecognizedKeys', () => {
+  it('drops the named keys from the named object, several at a time', async () => {
+    const { withoutUnrecognizedKeys } = await import('./api.js')
+    expect(
+      withoutUnrecognizedKeys(
+        { facts: { os: 'linux', a: 1, b: 2 } },
+        'Invalid facts: Unrecognized keys: "a", "b"'
+      )
+    ).toEqual({ body: { facts: { os: 'linux' } }, dropped: ['facts.a', 'facts.b'] })
+    expect(withoutUnrecognizedKeys({ facts: {} }, 'Invalid facts.x: Unrecognized key: "x"')).toBeNull()
+    expect(withoutUnrecognizedKeys({}, 'Rate limited')).toBeNull()
+  })
+})
+
+describe('machine heartbeat contract', () => {
+  it("parses this daemon's facts, Rex runtime included, with the heartbeat schema the server enforces", async () => {
+    const { machineHeartbeatSchema } = await import('@876/projects/contracts')
+    const { machineFacts } = await import('./machine.js')
+    const facts = {
+      ...(await machineFacts(tmpdir())),
+      runtimes: [{ kind: 'rex' as const, version: '1.0.1', apiRevision: 31, healthy: true }],
+    }
+    const parsed = machineHeartbeatSchema.safeParse({ sampledAt: 1, facts })
+    expect(parsed.error?.issues ?? []).toEqual([])
   })
 })

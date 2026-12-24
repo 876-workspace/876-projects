@@ -80,6 +80,7 @@ describe('eight76 delegate launch recipe', () => {
   let home: string
   let env: HostEnvironment
   let create: ReturnType<typeof vi.fn>
+  let runtimeUpdate: ReturnType<typeof vi.fn>
 
   beforeEach(async () => {
     vi.clearAllMocks()
@@ -105,12 +106,14 @@ describe('eight76 delegate launch recipe', () => {
       },
       error: null,
     })
+    runtimeUpdate = vi.fn(async () => ({ data: { updated: true }, error: null }))
     apiMock.resolveDelegationApi.mockResolvedValue({
       organizationId: 'org_test',
       projects: {
         agentSessions: { retrieve: vi.fn() },
         delivery: {
           delegations: { create },
+          delegation: { runtimeUpdate },
           briefs: { retrieve: vi.fn() },
         },
       },
@@ -169,14 +172,76 @@ describe('eight76 delegate launch recipe', () => {
       })
     )
     expect(out.lines).toHaveLength(1)
-    expect(JSON.parse(out.lines[0]!)).toMatchObject({
-      ...recipeFixture(home),
+    const result = JSON.parse(out.lines[0]!)
+    expect(result).toEqual({
+      ok: true,
       state: 'running',
+      executionId: 'agex_child_rex',
+      label: 'agex_child_rex',
+      machine: 'fixture',
+      machineId: 'machine_cli',
+      route: recipeFixture(home).route,
+      cwd: home,
+      after: ['agex_dependency'],
       blockRef: 'block:rex_cli',
       pid: 123,
-      machineId: 'machine_cli',
       bindingPending: false,
+      warnings: [],
     })
+    expect(out.lines[0]).not.toContain('secret.json')
+  })
+
+  it('prints usage readings only with --usage and turns a failed quota check into one warning', async () => {
+    const usage = [
+      {
+        account: 'codex',
+        window: 'five_hour',
+        usedPercent: 100,
+        state: 'exhausted' as const,
+        readAt: '2026-12-20T00:00:00Z',
+        stale: false,
+      },
+    ]
+    const withQuota = {
+      ...recipeFixture(home),
+      checks: [{ name: 'quota', ok: false, message: 'codex is exhausted.' }],
+      advice: { ...recipeFixture(home).advice, usage },
+    }
+    recipeMock.buildLaunchRecipe.mockResolvedValueOnce(withQuota)
+    const quiet = collector()
+    expect(
+      await runCli(['delegate', '--task', 'x', '--runtime', 'rex', '--cwd', home, '--json'], env, quiet)
+    ).toBe(0)
+    const compact = JSON.parse(quiet.lines[0]!)
+    expect(compact.warnings).toEqual(['codex is exhausted.'])
+    expect(compact).not.toHaveProperty('advice')
+    expect(compact).not.toHaveProperty('checks')
+
+    recipeMock.buildLaunchRecipe.mockResolvedValueOnce(withQuota)
+    const detailed = collector()
+    expect(
+      await runCli(['delegate', '--task', 'x', '--runtime', 'rex', '--cwd', home, '--usage'], env, detailed)
+    ).toBe(0)
+    expect(JSON.parse(detailed.lines[0]!)).toMatchObject({
+      checks: withQuota.checks,
+      advice: { usage },
+    })
+  })
+
+  it('prints exactly one JSON document even when more than one result is logged', async () => {
+    const { withOneJsonDocument } = await import('../cli.js')
+    const out = collector()
+    const code = await withOneJsonDocument(out, async (inner) => {
+      inner.log(JSON.stringify({ ok: true, state: 'running' }))
+      inner.log('Rex printed a note')
+      inner.log(JSON.stringify({ ok: false, error: 'Rex refused the block.' }))
+      return 1
+    })
+    expect(code).toBe(1)
+    expect(out.lines).toEqual([
+      JSON.stringify({ ok: false, error: 'Rex refused the block.' }),
+    ])
+    expect(out.errors).toEqual(['Rex printed a note'])
   })
 
   it('reports a pending binding in the single result document', async () => {
@@ -192,6 +257,16 @@ describe('eight76 delegate launch recipe', () => {
     expect(code).toBe(0)
     expect(out.lines).toHaveLength(1)
     expect(JSON.parse(out.lines[0]!)).toMatchObject({ state: 'running', bindingPending: true })
+  })
+
+  it('records preflight failure after creating the execution', async () => {
+    recipeMock.buildLaunchRecipe.mockRejectedValueOnce(new Error('Route refused'))
+    const out = collector()
+    expect(await runCli(['delegate', '--task', 'Start in Rex', '--cwd', home], env, out)).toBe(1)
+    expect(runtimeUpdate).toHaveBeenCalledWith('org_test', 'agex_child_rex', {
+      runtimeStatus: 'startup_failed', endReason: 'startup-failed', endDetail: 'Recipe preflight failed: Route refused', endClass: 'crash',
+    })
+    expect(rexLauncherMock.launchRexRecipe).not.toHaveBeenCalled()
   })
 
   it('prints the recipe as prepared without launching', async () => {

@@ -28,15 +28,25 @@ function setup(
     failOn?: string
     lockBusy?: boolean
     projectRef?: string
+    pin?: string
+    pinned?: string
+    repo?: string
+    source?: string
+    launcher?: string
   } = {}
 ) {
   const calls: string[] = []
-  const run = vi.fn(async (file: string, args: string[]) => {
+  const run = vi.fn(async (file: string, args: string[], _cwd?: string) => {
     const line = [file, ...args].join(' ')
     calls.push(line)
     if (opts.failOn && line.startsWith(opts.failOn)) throw new Error('boom')
     if (line === 'git rev-parse origin/main') return `${opts.head ?? HEAD}\n`
-    if (line === 'git rev-parse HEAD') return `${opts.head ?? HEAD}\n`
+    if (opts.pin && line === `git rev-parse --verify ${opts.pin}^{commit}`) {
+      if (!opts.pinned) throw new Error('unknown revision')
+      return `${opts.pinned}\n`
+    }
+    if (line === 'git rev-parse HEAD')
+      return `${opts.pinned ?? opts.head ?? HEAD}\n`
     if (line === 'git rev-parse --abbrev-ref HEAD')
       return `${opts.branch ?? 'main'}\n`
     if (line.startsWith('git status')) return opts.dirty ?? ''
@@ -49,7 +59,10 @@ function setup(
     return work()
   })
   const check = createLocalToolsRefresher({
-    repo: dir,
+    repo: opts.repo ?? dir,
+    ...(opts.source ? { source: opts.source } : {}),
+    ...(opts.pin ? { pin: opts.pin } : {}),
+    ...(opts.launcher ? { launcher: opts.launcher } : {}),
     projectRef: opts.projectRef,
     daemonDir: dir,
     run,
@@ -57,7 +70,7 @@ function setup(
     log: (m) => logs.push(m),
     now: () => 1000,
   })
-  return { calls, logs, withLock, check }
+  return { calls, logs, withLock, check, run }
 }
 
 const seedBuilt = async () => {
@@ -82,7 +95,7 @@ describe('local tools refresh', () => {
         !c.startsWith('git fetch')
     )
     expect(steps).toEqual([
-      'git pull --ff-only origin main',
+      `git merge --ff-only ${HEAD}`,
       'pnpm install --frozen-lockfile',
       'pnpm agent-tools:build',
       'eight76 mcp sync',
@@ -103,12 +116,78 @@ describe('local tools refresh', () => {
     expect(t.withLock).not.toHaveBeenCalled()
   })
 
-  it('skips when the branch is not main', async () => {
+  it('skips when the tools checkout is on a named branch other than main', async () => {
     await seedBuilt()
     const t = setup({ branch: 'feature/x' })
     expect(await t.check()).toBe('skipped')
     expect(t.logs[0]).toContain('feature/x')
-    expect(t.calls.some((c) => c.startsWith('git pull'))).toBe(false)
+    expect(t.calls.some((c) => c.startsWith('git merge') || c.startsWith('git checkout'))).toBe(false)
+  })
+
+  it('moves its own detached checkout to origin/main and rebuilds it', async () => {
+    await seedBuilt()
+    const t = setup({ branch: 'HEAD' })
+    expect(await t.check()).toBe('refreshed')
+    expect(t.calls).toContain(`git checkout --detach ${HEAD}`)
+    expect(t.run.mock.calls.every(([, , cwd]) => cwd === dir)).toBe(true)
+  })
+
+  it('creates the tools checkout from the shared checkout and never builds in the shared one', async () => {
+    await seedBuilt()
+    const shared = join(dir, 'shared')
+    const { mkdir } = await import('node:fs/promises')
+    await mkdir(shared)
+    const tools = join(dir, 'tools')
+    const t = setup({ repo: tools, source: shared, branch: 'HEAD' })
+    t.run.mockImplementation(async (file: string, args: string[], cwd?: string) => {
+      const line = [file, ...args].join(' ')
+      t.calls.push(`${cwd === shared ? 'shared' : 'tools'}: ${line}`)
+      if (line.startsWith('git worktree add')) await mkdir(tools)
+      if (line === 'git rev-parse origin/main' || line === 'git rev-parse HEAD') return `${HEAD}\n`
+      if (line === 'git rev-parse --abbrev-ref HEAD') return 'HEAD\n'
+      if (line.startsWith('git diff')) return 'cli/src/a.ts\n'
+      return ''
+    })
+    expect(await t.check()).toBe('refreshed')
+    expect(t.calls.filter((c) => c.startsWith('shared:'))).toEqual([
+      'shared: git fetch origin main',
+      `shared: git worktree add --detach ${tools} origin/main`,
+    ])
+    expect(t.calls).toContain('tools: pnpm agent-tools:build')
+    expect(t.logs).toContain(`local tools refresh: created ${tools} from ${shared}`)
+  })
+
+  it('builds the pinned commit instead of origin/main', async () => {
+    await seedBuilt()
+    const pinned = 'd'.repeat(40)
+    const t = setup({ pin: 'v-pinned', pinned })
+    expect(await t.check()).toBe('refreshed')
+    expect(t.calls).toContain(`git checkout --detach ${pinned}`)
+    expect(t.calls.some((c) => c.startsWith('git merge'))).toBe(false)
+    expect(await readRefreshRecord(dir)).toMatchObject({ builtSha: pinned })
+    const again = setup({ pin: 'v-pinned', pinned })
+    expect(await again.check()).toBe('up-to-date')
+  })
+
+  it('builds nothing when the pin does not resolve', async () => {
+    await seedBuilt()
+    const t = setup({ pin: 'missing-ref' })
+    expect(await t.check()).toBe('skipped')
+    expect(t.logs.some((line) => line.includes('missing-ref'))).toBe(true)
+    expect(t.withLock).not.toHaveBeenCalled()
+  })
+
+  it('says once when the installed launcher runs another checkout', async () => {
+    await seedBuilt()
+    const { writeFile } = await import('node:fs/promises')
+    const launcher = join(dir, 'eight76')
+    await writeFile(launcher, "#!/usr/bin/env bash\nrecorded='/root/projects/876-projects'\n")
+    const t = setup({ launcher, head: BUILT })
+    await t.check()
+    await t.check()
+    const notes = t.logs.filter((line) => line.includes('/root/projects/876-projects'))
+    expect(notes).toHaveLength(1)
+    expect(notes[0]).toContain(join(dir, 'scripts', 'agent-tools', 'install.sh'))
   })
 
   it('skips changes outside the tool sources', async () => {
@@ -200,6 +279,16 @@ describe('local tools refresh', () => {
     expect(t.calls.some((call) => call.startsWith('eight76 software sync'))).toBe(false)
     expect(t.logs.some((line) => line.includes('EIGHT76_LOCAL_TOOLS_PROJECT'))).toBe(true)
     expect(await readRefreshRecord(dir)).toMatchObject({ catalogSyncedSha: null })
+  })
+
+  it('logs the missing catalog project once, even between other skip notices', async () => {
+    await seedBuilt()
+    const t = setup({ changed: 'cli/package.json\n', branch: 'feature/x' })
+    for (let tick = 0; tick < 4; tick++) await t.check()
+    expect(
+      t.logs.filter((line) => line.includes('EIGHT76_LOCAL_TOOLS_PROJECT'))
+    ).toHaveLength(1)
+    expect(t.logs.filter((line) => line.includes('feature/x'))).toHaveLength(1)
   })
 
   it('records nothing as a failure when an agent-tools build holds the lock', async () => {
