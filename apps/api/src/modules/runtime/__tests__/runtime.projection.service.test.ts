@@ -52,7 +52,16 @@ beforeEach(() => {
   mocks.upsertProjection.mockImplementation(async (data: unknown) => data)
 })
 
-describe('foldEventIntoProjection', () => {
+async function fold(
+  input: Parameters<typeof service.foldEventsIntoProjection>[2][number]
+) {
+  await service.foldEventsIntoProjection(tenantId, 'agex_1', [input])
+  return mocks.upsertProjection.mock.calls.at(-1)![0] as ReturnType<
+    typeof projectionRow
+  >
+}
+
+describe('foldEventsIntoProjection', () => {
   it.each([
     ['tool.completed', 2100, 2000n],
     ['model.completed', 1900, 2000n],
@@ -64,7 +73,7 @@ describe('foldEventIntoProjection', () => {
       mocks.retrieveProjection.mockResolvedValue(
         projectionRow({ quotaExhaustedAt: 2000n })
       )
-      const result = await service.foldEventIntoProjection(tenantId, 'agex_1', {
+      const result = await fold({
         kind,
         occurredAt,
         safeAttributes: {},
@@ -78,7 +87,7 @@ describe('foldEventIntoProjection', () => {
   it('folds tool activity with a current-activity line', async () => {
     mocks.retrieveProjection.mockResolvedValue(projectionRow())
 
-    const row = await service.foldEventIntoProjection(tenantId, 'agex_1', {
+    const row = await fold({
       kind: 'tool.completed',
       occurredAt: Math.floor(Date.now() / 1000),
       safeAttributes: { toolName: 'vitest' },
@@ -94,18 +103,14 @@ describe('foldEventIntoProjection', () => {
   it('tracks approval and quota requests until decided', async () => {
     mocks.retrieveProjection.mockResolvedValue(projectionRow())
 
-    const requested = await service.foldEventIntoProjection(
-      tenantId,
-      'agex_1',
-      {
-        kind: 'approval.requested',
-        occurredAt: 2000,
-        safeAttributes: {},
-        openTurnId: null,
-        openTurnStartedAt: null,
-        observerHealth: 'healthy',
-      }
-    )
+    const requested = await fold({
+      kind: 'approval.requested',
+      occurredAt: 2000,
+      safeAttributes: {},
+      openTurnId: null,
+      openTurnStartedAt: null,
+      observerHealth: 'healthy',
+    })
     expect(requested.runtimeActivity).toBe('awaiting-approval')
     expect(requested.approvalRequestedAt).toBe(2000n)
 
@@ -113,7 +118,7 @@ describe('foldEventIntoProjection', () => {
       ...projectionRow(),
       approvalRequestedAt: 2000n,
     })
-    const quota = await service.foldEventIntoProjection(tenantId, 'agex_1', {
+    const quota = await fold({
       kind: 'quota.exhausted',
       occurredAt: Math.floor(Date.now() / 1000),
       safeAttributes: {},
@@ -127,7 +132,7 @@ describe('foldEventIntoProjection', () => {
   it('maps session boundaries to native session state', async () => {
     mocks.retrieveProjection.mockResolvedValue(projectionRow())
 
-    const row = await service.foldEventIntoProjection(tenantId, 'agex_1', {
+    const row = await fold({
       kind: 'session.idle',
       occurredAt: 2000,
       safeAttributes: {},

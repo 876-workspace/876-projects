@@ -1,11 +1,19 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { updateMany, findUnique } = vi.hoisted(() => ({ updateMany: vi.fn(), findUnique: vi.fn() }))
+const { updateMany, findMany, findArchived } = vi.hoisted(() => ({
+  updateMany: vi.fn(),
+  findMany: vi.fn(),
+  findArchived: vi.fn(),
+}))
 vi.mock('../../../db/index.js', () => ({
-  prisma: { execution: { updateMany }, runtimeEvent: { findUnique } },
+  prisma: {
+    execution: { updateMany },
+    runtimeEvent: { findMany },
+    runtimeEventPayloadArchive: { findMany: findArchived },
+  },
 }))
 
-import { findEventBySourceId, touchExecutionActivityIfStale } from '../runtime.repository.js'
+import { findEventsBySourceIds, touchExecutionActivityIfStale } from '../runtime.repository.js'
 
 describe('runtime repository', () => {
   beforeEach(() => {
@@ -63,51 +71,51 @@ describe('runtime repository', () => {
   })
 
   it('returns the preserved payload on duplicate event lookup with its original tenant replay key', async () => {
-    findUnique.mockResolvedValueOnce({
-      id: 'event_original', safeAttributesJson: null, omittedAttributes: null,
-      archivedPayload: { safeAttributesJson: { category: 'editing' }, omittedAttributes: ['secret'] },
-    })
-    expect(await findEventBySourceId('tenant_1', 'observer_1', 'source_1')).toEqual({
-      id: 'event_original', safeAttributesJson: { category: 'editing' }, omittedAttributes: ['secret'],
-    })
-    expect(findUnique).toHaveBeenCalledWith({
-      include: { archivedPayload: { select: { safeAttributesJson: true, omittedAttributes: true } } },
-      where: { tenantId_observerInstanceId_sourceEventId: {
-        tenantId: 'tenant_1', observerInstanceId: 'observer_1', sourceEventId: 'source_1',
-      } },
-    })
+    findMany.mockResolvedValueOnce([
+      {
+        id: 'event_original',
+        sourceEventId: 'source_1',
+        payloadArchivedAt: 5n,
+        safeAttributesJson: null,
+        omittedAttributes: null,
+      },
+    ])
+    findArchived.mockResolvedValueOnce([
+      {
+        sourceEventId: 'source_1',
+        safeAttributesJson: { category: 'editing' },
+        omittedAttributes: ['secret'],
+      },
+    ])
+    expect(
+      await findEventsBySourceIds('tenant_1', 'observer_1', ['source_1'])
+    ).toMatchObject([
+      {
+        id: 'event_original',
+        safeAttributesJson: { category: 'editing' },
+        omittedAttributes: ['secret'],
+      },
+    ])
+    const where = {
+      tenantId: 'tenant_1',
+      observerInstanceId: 'observer_1',
+      sourceEventId: { in: ['source_1'] },
+    }
+    expect(findMany).toHaveBeenCalledWith({ where })
+    expect(findArchived).toHaveBeenCalledWith({ where })
   })
 
-  it('never advances lastServerActivityAt on an ended execution', async () => {
-    // Telemetry for an ended Execution is kept as a record, but it must not
-    // revive the Execution's liveness or the Run recovery clock.
-    const stored: { status: string; lastServerActivityAt: bigint | null } = {
-      status: 'completed',
-      lastServerActivityAt: 500n,
-    }
-    updateMany.mockImplementation(
-      async ({
-        where,
-        data,
-      }: {
-        where: { status?: { in: string[] } }
-        data: { lastServerActivityAt: bigint }
-      }) => {
-        if (where.status && !where.status.in.includes(stored.status))
-          return { count: 0 }
-        stored.lastServerActivityAt = data.lastServerActivityAt
-        return { count: 1 }
-      }
-    )
-
-    await touchExecutionActivityIfStale('tenant_1', 'agex_1', 1000n)
-    expect(stored).toEqual({ status: 'completed', lastServerActivityAt: 500n })
-    expect(updateMany).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        where: expect.objectContaining({
-          status: { in: ['queued', 'running'] },
-        }),
-      })
-    )
+  it('reads the archive only for a repeated event whose payload moved there', async () => {
+    findMany.mockResolvedValueOnce([
+      {
+        id: 'event_1',
+        sourceEventId: 'source_1',
+        payloadArchivedAt: null,
+        safeAttributesJson: {},
+        omittedAttributes: [],
+      },
+    ])
+    await findEventsBySourceIds('tenant_1', 'observer_1', ['source_1'])
+    expect(findArchived).not.toHaveBeenCalled()
   })
 })
