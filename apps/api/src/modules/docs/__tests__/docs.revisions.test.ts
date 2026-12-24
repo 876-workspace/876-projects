@@ -176,6 +176,10 @@ describe('publishDraft', () => {
       revision: revisionRow({ state: 'published' }),
       sections: [],
     })
+    mocks.revisions.publishRevision.mockResolvedValueOnce({
+      revision: revisionRow({ state: 'published' }),
+      sections: [],
+    })
     const published = await service.publishDraft('org_1', 'prj_1', 'drv_0', {
       mergeRevision: 'sha',
     })
