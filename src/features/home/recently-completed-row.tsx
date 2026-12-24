@@ -1,14 +1,15 @@
 'use client'
 
 import Link from 'next/link'
-import { useId, useState } from 'react'
+import { useId, useState, type SVGProps } from 'react'
 import {
   createIssueFilter,
   encodeIssueFilterParam,
   type RecentlyCompleted,
 } from '@876/projects/contracts'
-import { ModelName } from '@/ai/catalog/model-name'
-import { HashtagIcon, RectangleStackIcon, TagIcon } from '@/components/ui/icons'
+import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
+import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
+import { CheckCircleIcon, TagIcon } from '@/components/ui/icons'
 import {
   Avatar,
   AvatarFallback,
@@ -17,7 +18,6 @@ import {
   AvatarImage,
 } from '@/design-system/primitives/avatar'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
-import { ProjectMark } from '@/features/projects/project-mark'
 import { cn } from '@/lib/utils'
 import './recently-completed-row.css'
 
@@ -51,26 +51,45 @@ function IssueLink({ issue }: { issue: Issue }) {
   )
 }
 
-function ContributorStack({ people, peopleCount }: Attribution) {
+/** "A and B", "A, B and C". */
+function listNames(names: string[]): string {
+  if (names.length <= 1) return names[0] ?? ''
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`
+}
+
+function peopleLabel({ people, peopleCount }: Attribution): string | null {
   const first = people[0]
   if (!first) return null
   const others = peopleCount - 1
-  const label =
-    others > 0
-      ? `${first.name} and ${others} ${others === 1 ? 'other' : 'others'}`
-      : first.name
+  return others > 0
+    ? `${first.name} and ${others} ${others === 1 ? 'other' : 'others'}`
+    : first.name
+}
+
+/** Who and what did the work, for the attribution's accessible name. */
+function attributionLabel(attribution: Attribution): string | null {
+  const { models, modelCount, team, teamCount } = attribution
+  const who =
+    peopleLabel(attribution) ??
+    (teamCount > 1 ? `${teamCount} teams` : (team?.name ?? null))
+  const extra = modelCount - models.length
+  const modelNames = models.map((model) => model.name)
+  if (extra > 0)
+    modelNames.push(`${extra} other ${extra === 1 ? 'model' : 'models'}`)
+  const what = modelNames.length ? listNames(modelNames) : null
+  if (who && what) return `${who}, with ${what}`
+  return who ?? (what ? `With ${what}` : null)
+}
+
+function ContributorStack({ people, peopleCount }: Attribution) {
+  if (!people.length) return null
   const hidden = peopleCount - people.length
   return (
-    <span
-      role="img"
-      aria-label={label}
-      title={label}
-      className="inline-flex shrink-0"
-    >
+    <span aria-hidden data-slot="row-people" className="inline-flex shrink-0">
       {/* A small overlap and thin ring keep every initial readable. */}
       <AvatarGroup className="-space-x-1 *:data-[slot=avatar]:ring-1">
         {people.map((person) => (
-          <Avatar key={person.userId} className="size-[18px]">
+          <Avatar key={person.userId} className="size-[18px] shrink-0">
             {person.avatar ? <AvatarImage alt="" src={person.avatar} /> : null}
             <AvatarFallback className="text-[0.5rem]">
               {initials(person.name)}
@@ -78,7 +97,7 @@ function ContributorStack({ people, peopleCount }: Attribution) {
           </Avatar>
         ))}
         {hidden > 0 ? (
-          <AvatarGroupCount className="size-[18px] text-[0.5rem] ring-1">
+          <AvatarGroupCount className="size-[18px] shrink-0 text-[0.5rem] ring-1">
             +{hidden}
           </AvatarGroupCount>
         ) : null}
@@ -107,61 +126,66 @@ function TeamMark({ team }: { team: NonNullable<Attribution['team']> }) {
   )
 }
 
+/** One logo per distinct brand, resolved the way `ModelName` resolves it. */
+function ModelLogos({ models, modelCount }: Attribution) {
+  const logos = new Map<string, { iconKey: string | null; name: string }>()
+  for (const model of models) {
+    const iconKey =
+      resolveModelLogoKey({ model: model.key }) ??
+      resolveModelLogoKey({ model: model.name })
+    const id = iconKey ?? `name:${model.name}`
+    if (!logos.has(id)) logos.set(id, { iconKey, name: model.name })
+  }
+  if (!logos.size) return null
+  const hidden = modelCount - models.length
+  return (
+    <span
+      aria-hidden
+      data-slot="row-models"
+      className="inline-flex shrink-0 items-center gap-1"
+    >
+      {[...logos.values()].slice(0, 3).map(({ iconKey, name }) => (
+        <AiBrandIcon
+          key={iconKey ?? name}
+          iconKey={iconKey}
+          name={name}
+          size={16}
+        />
+      ))}
+      {hidden > 0 ? <span className="shrink-0">+{hidden}</span> : null}
+    </span>
+  )
+}
+
 /**
- * Time and model on the left, the people and team on the right, never wrapped.
- * The left never shrinks; on the right the label gives way before the faces.
+ * The time on the left; hard right, the faces then the model logos. No names
+ * are shown, so the line never wraps; the group's label names everyone.
  */
 function RowMeta({ row, now }: { row: Row; now: number }) {
-  const { people, models, modelCount, team, teamCount } = row.attribution
-  const model = models[0]
-  const label =
-    teamCount > 1 ? `${teamCount} teams` : (team?.name ?? people[0]?.name)
-  const mark = people.length ? (
-    <ContributorStack {...row.attribution} />
-  ) : team ? (
-    <TeamMark team={team} />
-  ) : null
+  const { people, team } = row.attribution
+  const label = attributionLabel(row.attribution)
   const iso = new Date(row.completedAt * 1000).toISOString()
 
   return (
-    <div className="text-fg-muted mt-1 flex min-w-0 items-center justify-between gap-2 text-xs">
-      <div className="flex shrink-0 items-center gap-1.5">
-        <time dateTime={iso} title={iso} className="shrink-0 tabular-nums">
-          {formatCompactRelativeTime(row.completedAt, now)}
-        </time>
-        {model ? (
-          <span
-            data-slot="row-model"
-            className="flex shrink-0 items-center gap-1"
-          >
-            <ModelName
-              modelKey={model.key}
-              name={model.name}
-              size={14}
-              showEffort={false}
-              className="shrink-0"
-            />
-            {modelCount > 1 ? (
-              <span className="shrink-0">+{modelCount - 1}</span>
-            ) : null}
-          </span>
-        ) : null}
-      </div>
+    <div className="text-fg-muted mt-1 flex min-w-0 flex-nowrap items-center justify-between gap-2 text-xs whitespace-nowrap">
+      <time dateTime={iso} title={iso} className="shrink-0 tabular-nums">
+        {formatCompactRelativeTime(row.completedAt, now)}
+      </time>
       {label ? (
-        // A grid, so the narrowest this side gets is the mark without its label.
-        <div
-          className={cn(
-            'grid flex-1 items-center justify-end gap-x-1.5',
-            mark
-              ? 'grid-cols-[auto_minmax(0,max-content)]'
-              : 'grid-cols-[minmax(0,max-content)]'
-          )}
+        <span
+          role="img"
+          aria-label={label}
+          title={label}
+          data-slot="row-attribution"
+          className="ml-auto inline-flex shrink-0 items-center gap-1.5"
         >
-          {mark}
-          <span data-slot="row-label" className="min-w-0 truncate">
-            {label}
-          </span>
-        </div>
+          {people.length ? (
+            <ContributorStack {...row.attribution} />
+          ) : team ? (
+            <TeamMark team={team} />
+          ) : null}
+          <ModelLogos {...row.attribution} />
+        </span>
       ) : null}
     </div>
   )
@@ -205,34 +229,78 @@ function RollupContext({ row }: { row: Rollup }) {
   )
 }
 
-const markBoxClass =
-  'bg-filled text-fg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-md'
-
-/** Goals and releases are told apart by their icon; work shows its project. */
-function LeadingMark({ row }: { row: Row }) {
-  if (row.type === 'goal' || row.type === 'release') {
-    const Icon = row.type === 'goal' ? RectangleStackIcon : TagIcon
-    return (
-      <span
-        role="img"
-        aria-label={row.type === 'goal' ? 'Goal' : 'Release'}
-        className={markBoxClass}
-      >
-        <Icon aria-hidden className="size-3.5" />
-      </span>
-    )
-  }
-  if (row.project)
-    return (
-      <ProjectMark
-        name={row.project.name}
-        identity={row.project.identity}
-        className="size-5! rounded-md! text-[0.5rem]! [&_svg]:size-3.5"
-      />
-    )
+function TargetIcon(props: SVGProps<SVGSVGElement>) {
   return (
-    <span aria-hidden className={markBoxClass}>
-      <HashtagIcon className="size-3.5" />
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      {...props}
+    >
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="5.25" />
+      <circle cx="12" cy="12" r="1.5" />
+    </svg>
+  )
+}
+
+function LayersIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.5}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M12 3 3 7.5l9 4.5 9-4.5L12 3Z" />
+      <path d="m3 12 9 4.5 9-4.5" />
+      <path d="m3 16.5 9 4.5 9-4.5" />
+    </svg>
+  )
+}
+
+/** Each kind of row has its icon, label and tinted tile. */
+const rowTypes = {
+  goal: {
+    Icon: TargetIcon,
+    label: 'Goal completed',
+    className: 'bg-violet-soft text-violet-fg',
+  },
+  rollup: {
+    Icon: LayersIcon,
+    label: 'Issues completed',
+    className: 'bg-blue-soft text-blue-fg',
+  },
+  issue: {
+    Icon: CheckCircleIcon,
+    label: 'Issue completed',
+    className: 'bg-good-soft text-good-fg',
+  },
+  release: {
+    Icon: TagIcon,
+    label: 'Release published',
+    className: 'bg-amber-soft text-amber-fg',
+  },
+} as const
+
+/** The kind of thing that finished; the project stays in the context line. */
+function LeadingMark({ row }: { row: Row }) {
+  const { Icon, label, className } = rowTypes[row.type]
+  return (
+    <span
+      role="img"
+      aria-label={label}
+      data-slot="row-type"
+      className={cn(
+        'inline-flex size-8 shrink-0 items-center justify-center rounded-lg',
+        className
+      )}
+    >
+      <Icon aria-hidden className="size-[18px]" />
     </span>
   )
 }
