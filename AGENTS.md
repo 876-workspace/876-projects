@@ -58,6 +58,8 @@ server are its agent interface.
 - Use your harness's native editing tools.
 - Search for the existing owner before adding behavior, contracts, helpers, or dependencies.
 - Complete authorized work and inspect actual verification results before reporting completion.
+- Follow the testing row in [.agents/rules/code/index.md](.agents/rules/code/index.md): keep a test only when it would catch a
+  realistic mistake nothing else catches. Verify every change; zero new tests is a normal result.
 - Follow package-local `AGENTS.md` and README guidance.
 - Editing does not authorize commits, pushes, deployment, or destructive production actions.
 - Protected Git operations follow [.agents/skills/git-workflow/SKILL.md](.agents/skills/git-workflow/SKILL.md):
