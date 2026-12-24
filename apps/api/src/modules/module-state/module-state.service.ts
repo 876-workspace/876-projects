@@ -10,6 +10,11 @@ import { resolveModuleEntitlements } from '../../platform/module-entitlements.js
 import { resolveTenant } from '../tenants/index.js'
 import * as repository from './module-state.repository.js'
 
+/** The stored module rows of a tenant, read once for each request. */
+export function listModules(tenantId: string) {
+  return repository.list(tenantId)
+}
+
 export async function listModuleStates(
   organizationId: string,
   entitledModules?: readonly string[]

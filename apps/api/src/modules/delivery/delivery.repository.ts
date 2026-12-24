@@ -24,6 +24,7 @@ import { hasBoundExecutionIdentityChange } from '@876/projects/ai-execution-runt
 import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
 import { prisma } from '../../db/index.js'
+import { listModules } from '../module-state/index.js'
 import { recordEntityEvent } from '../projects/project-activity.js'
 import { releaseForExecutions } from '../issue-claims/index.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
@@ -71,10 +72,10 @@ export async function getModuleState(
   tenantId: string,
   module: string
 ): Promise<OrganizationModuleRow | null> {
-  const row = await prisma.organizationModule.findFirst({
-    where: { tenantId, module },
-  })
-  return row as OrganizationModuleRow | null
+  // One read of the tenant's modules serves the route guard and this.
+  const rows = await listModules(tenantId)
+  return (rows.find((row) => row.module === module) ??
+    null) as OrganizationModuleRow | null
 }
 
 export async function getHarnessSessionMetadata(
@@ -2638,6 +2639,13 @@ export async function listExecutionIdsByRunAndModel(
   return rows.map((row) => row.id)
 }
 
+export function retrieveExecutionPlace(tenantId: string, id: string) {
+  return prisma.execution.findFirst({
+    where: { id, tenantId },
+    select: { runId: true, parentExecutionId: true },
+  })
+}
+
 export async function retrieveExecution(
   tenantId: string,
   id: string
@@ -3862,14 +3870,81 @@ export async function listBriefPhaseIssueIds(
   return links.map((link) => link.issueId)
 }
 
-export async function retrieveDelegationTokenByHash(
+/** A token with what decides whether it still holds, read in one statement. */
+export async function retrieveDelegationGrant(
   tenantId: string,
   tokenHash: string
-): Promise<DelegationTokenRow | null> {
-  const row = await prisma.delegationToken.findFirst({
-    where: { tenantId, tokenHash },
-  })
-  return row as DelegationTokenRow | null
+): Promise<{
+  token: Pick<
+    DelegationTokenRow,
+    | 'id'
+    | 'executionId'
+    | 'runId'
+    | 'projectId'
+    | 'briefId'
+    | 'phaseId'
+    | 'issueIds'
+    | 'readIssueIds'
+    | 'extraIssueGrants'
+    | 'capabilities'
+    | 'scopeRole'
+    | 'expiresAt'
+    | 'revokedAt'
+  >
+  execution: Pick<
+    ExecutionRow,
+    'status' | 'parentExecutionId' | 'briefId'
+  > | null
+  createdByUserId: string | null
+} | null> {
+  const [row] = await prisma.$queryRaw<
+    {
+      token: DelegationTokenRow
+      expiresAt: bigint
+      revokedAt: bigint | null
+      executionStatus: string | null
+      parentExecutionId: string | null
+      executionBriefId: string | null
+      createdByUserId: string | null
+    }[]
+  >(Prisma.sql`
+    SELECT json_build_object(
+        'id', t.id, 'executionId', t.execution_id, 'runId', t.run_id,
+        'projectId', t.project_id, 'briefId', t.brief_id,
+        'phaseId', t.phase_id, 'issueIds', t.issue_ids,
+        'readIssueIds', t.read_issue_ids,
+        'extraIssueGrants', t.extra_issue_grants,
+        'capabilities', t.capabilities, 'scopeRole', t.scope_role
+      ) AS token,
+      t.expires_at AS "expiresAt", t.revoked_at AS "revokedAt",
+      e.status AS "executionStatus",
+      e.parent_execution_id AS "parentExecutionId",
+      e.brief_id AS "executionBriefId",
+      r.created_by_user_id AS "createdByUserId"
+    FROM projects_delegation_tokens t
+    LEFT JOIN projects_executions e
+      ON e.tenant_id = t.tenant_id AND e.id = t.execution_id
+    LEFT JOIN projects_runs r
+      ON r.tenant_id = t.tenant_id AND r.id = t.run_id
+    WHERE t.tenant_id = ${tenantId} AND t.token_hash = ${tokenHash}
+  `)
+  if (!row) return null
+  return {
+    token: {
+      ...row.token,
+      expiresAt: row.expiresAt,
+      revokedAt: row.revokedAt,
+    },
+    execution:
+      row.executionStatus === null
+        ? null
+        : {
+            status: row.executionStatus,
+            parentExecutionId: row.parentExecutionId,
+            briefId: row.executionBriefId,
+          },
+    createdByUserId: row.createdByUserId,
+  }
 }
 
 export async function retrieveDelegationTokenById(

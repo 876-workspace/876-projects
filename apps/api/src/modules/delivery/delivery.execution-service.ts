@@ -1001,6 +1001,16 @@ export async function retrieveExecution(
   return { data: execution, error: null }
 }
 
+/** The Run and the parent of an Execution, for a check that needs no more. */
+export async function retrieveExecutionPlace(
+  organizationId: string,
+  executionId: string
+): Promise<{ runId: string; parentExecutionId: string | null } | null> {
+  const tenant = await resolveEnabledTenant(organizationId)
+  if (tenant.error !== null) return null
+  return repository.retrieveExecutionPlace(tenant.data.id, executionId)
+}
+
 /**
  * Whether an Execution has a process that is still alive (starting, connected
  * or running). An in-process sub-agent has no runtime binding and never does.
