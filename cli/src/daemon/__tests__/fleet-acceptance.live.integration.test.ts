@@ -265,6 +265,7 @@ describe('fleet acceptance: live capture', () => {
         api: () =>
           ({
             session: async () => ({ children: [], currentTask: null, note: null, lastActivityAt: null, processStatus: 'connected', endedAt: null, state: 'active' }),
+            wholeSession: async () => ({ children: [], currentTask: null, note: null, lastActivityAt: null, processStatus: 'connected', endedAt: null, state: 'active' }),
             reports: async () => [],
             briefScope: async () => ({ scopePaths: [], forbiddenPaths: [] }),
           }) as never,

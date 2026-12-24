@@ -858,7 +858,7 @@ export async function commandWait(
       return await print(immediate)
     }
     const parentSession = await (api
-      ? api.session(parentId).catch(() => null)
+      ? api.wholeSession(parentId).catch(() => null)
       : Promise.resolve(null))
     const initialChildren = parentSession?.children ?? []
     for (const child of initialChildren) {
@@ -902,10 +902,11 @@ export async function commandWait(
       : pollMs
   let iteration = 0
   // The local daemon answers every slice; the server is asked on a backoff
-  // (checkStep, doubling to 6x) that restarts when local processes change.
+  // (checkStep, doubling to 12x, a minute) that restarts when local processes
+  // change.
   const remoteBackoff = createPollBackoff({
     minMs: checkStep,
-    maxMs: checkStep * 6,
+    maxMs: checkStep * 12,
   })
   let remoteDueAt = 0
   let remoteCache: AgentSession[] = []
@@ -959,12 +960,12 @@ export async function commandWait(
       remoteCache = executionId
         ? await (api
             ? api
-                .session(executionId)
+                .wholeSession(executionId)
                 .then((s) => (s ? [s] : []))
                 .catch(() => [])
             : Promise.resolve([]))
         : ((await (api && parentId
-            ? api.session(parentId).catch(() => null)
+            ? api.wholeSession(parentId).catch(() => null)
             : Promise.resolve(null)))?.children ?? [])
       remoteDueAt = now() + remoteBackoff.next()
     }
@@ -1398,7 +1399,7 @@ export async function commandWatch(
         emit(event)
       }
     }
-    const sessions = (await api?.session(parentId).catch(() => null))?.children ?? []
+    const sessions = (await api?.wholeSession(parentId).catch(() => null))?.children ?? []
     const localByExec = indexLocalProcesses(status?.processes ?? null)
     const ids = new Set([
       ...sessions.map((session) => session.id),
@@ -1445,7 +1446,7 @@ async function childrenOf(
   // Only this session's own workers: a session sharing the Run with others
   // (the no-Issue bucket) never lists their children as its own.
   const remote = (
-    (await api?.session(parentId))?.children ?? []
+    (await api?.wholeSession(parentId))?.children ?? []
   ).filter((child) => child.parentId === undefined || child.parentId === parentId)
   const known = new Set(remote.map((child) => child.id))
   const localById = indexLocalProcesses(local)

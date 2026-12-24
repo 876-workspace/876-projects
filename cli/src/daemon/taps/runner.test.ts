@@ -294,7 +294,10 @@ describe('TapRunner', () => {
     expect(ctx.batches).toHaveLength(1)
     expect(ctx.batches[0]).toHaveLength(200)
 
-    await vi.advanceTimersByTimeAsync(30_000)
+    // Once the observer is known, a small batch goes out within a minute.
+    await vi.advanceTimersByTimeAsync(58_000)
+    expect(ctx.batches).toHaveLength(1)
+    await vi.advanceTimersByTimeAsync(2_000)
     await waitFor(() => ctx.batches.length === 2)
     expect(ctx.batches).toHaveLength(2)
     expect(ctx.batches[1]).toHaveLength(1)

@@ -8,6 +8,7 @@ const out = { log: (line: string) => lines.push(line) }
 const host = (): HostEnvironment => ({ homeDir: '/locally-unused', pathDirs: [], platform: 'linux', pathSeparator: ':' })
 const api: DaemonApi = {
   session: async () => null,
+  wholeSession: async () => null,
   reports: async () => [],
   briefScope: async () => null,
   deliver: async () => ({ ok: true }),
@@ -64,7 +65,7 @@ describe('worker startup advisory in eight76 wait', () => {
     const client = { call: vi.fn(async (method) => method === 'status'
       ? { processes: [{ ...local, phase: 'running', runtimeStatus: 'running', startupNotice: undefined }] }
       : { event: null }) }
-    const remote = { ...api, session: async () => ({
+    const remote = { ...api, wholeSession: async () => ({
       id, processStatus: 'pending', startedAt: new Date(1000).toISOString(),
       state: 'idle', parentId: 'parent', runtime: null, report: null,
     }) as never }

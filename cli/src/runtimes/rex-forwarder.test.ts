@@ -8,7 +8,7 @@ import type {
   RuntimeAdmissionTracker,
 } from '../daemon/admission-board.js'
 import { RexForwarder, type RexTerminal } from './rex-forwarder.js'
-import type { AgentSession, ExecutionReport } from '@876/projects'
+import type { AgentSessionStatus, ExecutionReport } from '@876/projects'
 import type { LaunchTapContext } from '../daemon/launch-tap.js'
 
 import {
@@ -981,7 +981,7 @@ describe('Rex forwarder', () => {
       id: 'agex_example',
       projectId: 'proj_1',
       identity: { model: { value: 'o3-mini' } },
-    } as unknown as AgentSession
+    } as unknown as AgentSessionStatus
     const sessionLookup = vi.fn(async () => session)
     const usageTrackingEnabled = vi.fn(async () => true)
     const forwarder = new RexForwarder({

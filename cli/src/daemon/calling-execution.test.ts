@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { writeState } from '@876/projects/agent-session-state'
-import type { AgentSession } from '@876/projects'
+import type { AgentSession, AgentSessionStatus } from '@876/projects'
 import { resolveCallingExecutionId } from './commands.js'
 import { resumeEnv } from './child-env.js'
 
@@ -15,7 +15,10 @@ afterEach(async () => {
   await rm(home, { recursive: true, force: true })
 })
 
-const live = (id: string, nativeRef?: string): AgentSession =>
+const live = (
+  id: string,
+  nativeRef?: string
+): AgentSession & AgentSessionStatus =>
   ({ id, nativeRef, state: 'active', endedAt: null, children: [] }) as never
 
 describe('resolveCallingExecutionId (PROJ-210)', () => {
@@ -45,7 +48,7 @@ describe('resolveCallingExecutionId (PROJ-210)', () => {
     const api = {
       sessionLookup: vi.fn(async () => ({
         status: 'found' as const,
-        session: { ...live('agex_old'), state: 'ended' } as AgentSession,
+        session: { ...live('agex_old'), state: 'ended' } as AgentSessionStatus,
       })),
       liveSessions: vi.fn(
         async () =>

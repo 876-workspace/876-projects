@@ -34,6 +34,7 @@ import {
   type LedgerRow,
 } from '../usage-ledger.js'
 import type { InstallRoute } from '../launch-target.js'
+import { withWholeSession } from '../api-fake.js'
 
 vi.setConfig({ testTimeout: 30_000 })
 
@@ -168,7 +169,7 @@ async function startDaemon(
   bin: string,
   extra: { usage?: UsageStepDeps } = {}
 ): Promise<DaemonClient> {
-  const daemonApi: DaemonApi = {
+  const daemonApi: DaemonApi = withWholeSession({
     async session() {
       return { children: [], currentTask: null, note: null, lastActivityAt: null, processStatus: 'connected', endedAt: null, state: 'active' } as never
     },
@@ -182,7 +183,7 @@ async function startDaemon(
       delivered.push(op)
       return { ok: true }
     },
-  }
+  })
   const daemon = await runDaemon({
     homeDir: home,
     env: { ...(process.env as Record<string, string>), ...env(), PATH: `${bin}:${process.env.PATH}` },

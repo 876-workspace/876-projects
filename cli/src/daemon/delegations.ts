@@ -1,4 +1,5 @@
 import { createRetryAfterFetch } from './retry-after.js'
+import { retryRejectedServiceToken } from '../integration/service-token-store.js'
 import { randomUUID } from 'node:crypto'
 import { resolve } from 'node:path'
 
@@ -159,7 +160,10 @@ export async function resolveDelegationApi(
   const credentials = await resolveDaemonCredentials(homeDir)
   if (!credentials) return null
   const { baseUrl, organizationId, userId, credential } = credentials
-  const fetcher = createRetryAfterFetch()
+  const fetcher = retryRejectedServiceToken(
+    credential,
+    createRetryAfterFetch()
+  )
   return {
     baseUrl,
     organizationId,
