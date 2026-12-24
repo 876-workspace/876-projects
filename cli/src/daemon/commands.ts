@@ -44,7 +44,8 @@ import {
 } from './delegate-admission.js'
 import { daemonEntryOf } from './hook.js'
 import { runDaemon } from './index.js'
-import { localToolsRepo, readRefreshRecord } from './local-tools-refresh.js'
+import { localToolsRepo } from '../local-tools-paths.js'
+import { readRefreshRecord } from './local-tools-refresh.js'
 import {
   describeToolsStatus,
   formatToolsStatus,

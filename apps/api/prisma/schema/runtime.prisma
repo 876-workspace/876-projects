@@ -31,6 +31,7 @@ model Machine {
   t3Version            String? @map("t3_version")
   t3LinkedEnvironments Json?   @map("t3_linked_environments")
   draining             Boolean @default(false)
+  retiredAt            BigInt? @map("retired_at")
   /// The person who enrolled the machine; null on machines enrolled before ownership existed.
   ownerUserId          String? @map("owner_user_id")
   /// `private` (owner only) or `organization` (every member).

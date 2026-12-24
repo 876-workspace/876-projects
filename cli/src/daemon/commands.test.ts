@@ -44,6 +44,7 @@ beforeEach(async () => {
     homeDir: home,
     env: { PROJECTS_DAEMON_DIR: join(home, 'daemon') },
     version: 'test',
+    maxWorkers: 3,
     commit: '1f880227',
     api: () => api,
     timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
@@ -100,14 +101,17 @@ describe('daemon commands', () => {
       outboxDepth: 0,
       headroom: {
         workers: 0,
-        maxWorkers: null,
+        maxWorkers: 3,
         availableMb: 8192,
+        memorySampledAt: expect.any(Number),
       },
     })
 
     lines = []
     expect(await commandDaemon(host(), out, ['status'])).toBe(0)
-    expect(lines).toContain('workers 0 (no limit set), 8192 MB available')
+    expect(lines).toContainEqual(
+      expect.stringMatching(/^workers 0 of 3, 8192 MB available \(local daemon sample at .*Z\)$/)
+    )
   })
 
   it('strips session env vars inside daemon run while preserving host CLAUDE_CODE_* settings', async () => {

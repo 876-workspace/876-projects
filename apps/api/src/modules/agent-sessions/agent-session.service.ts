@@ -14,6 +14,7 @@ import {
   unfinishedChildren,
 } from '@876/projects/contracts'
 import { formatEndReason } from '@876/projects/agent-end-reason'
+import { parseNativeRef } from '@876/projects/agent-lineage'
 import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import {
@@ -36,6 +37,7 @@ import {
   readRunAttempts,
   expirePendingAccessRequests,
   isTerminalExecutionStatus,
+  reconcileExpiredDelegateCommands,
 } from '../delivery/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
 import { setIssueGoalIfMissing } from '../issues/issues.repository.js'
@@ -773,14 +775,10 @@ async function treeWithReports(
         )
       session.milestones = milestones.get(session.runId) ?? []
       const runAttempts = attempts.get(session.runId) ?? []
-      session.attempts =
-        session.parentId === null
-          ? runAttempts
-          : runAttempts.filter((attempt) =>
-              session.briefId != null
-                ? attempt.briefId === session.briefId
-                : attempt.executionId === session.id
-            )
+      session.attempts = executionAttempts(session, runAttempts)
+      // The Run's attempts across Executions (which relaunch replaced which)
+      // stay on the root, apart from any one session's own attempts.
+      if (session.parentId === null) session.runAttempts = runAttempts
       // Progress is only a live signal: ended sessions have outcome, and a
       // quiet execution needs fresh server activity to tell "No progress
       // reported" apart from "No recent activity".
@@ -794,6 +792,39 @@ async function treeWithReports(
   attach(tree)
   return tree
 }
+type SessionAttempt = NonNullable<AgentSession['attempts']>[number]
+
+/**
+ * A session's attempts: one per start of its own Execution, numbered from 1
+ * by its runtime binding's restart count. Run attempts of other Executions
+ * (siblings on the same Brief, workers under a root) never appear here.
+ */
+export function executionAttempts(
+  session: Pick<AgentSession, 'id' | 'issueId' | 'briefId' | 'runtime'>,
+  runAttempts: readonly SessionAttempt[]
+): SessionAttempt[] {
+  const own = runAttempts.find((attempt) => attempt.executionId === session.id)
+  const restarts = session.runtime?.attemptNumber
+  const count =
+    typeof restarts === 'number' && restarts >= 1
+      ? Math.floor(restarts)
+      : own
+        ? 1
+        : 0
+  return Array.from({ length: count }, (_, index) => {
+    const number = index + 1
+    const latest = number === count
+    return {
+      issueId: own?.issueId ?? session.issueId,
+      executionId: session.id,
+      number,
+      outcome: latest ? (own?.outcome ?? null) : null,
+      briefId: own?.briefId ?? session.briefId ?? null,
+      briefRevision: own?.briefRevision ?? null,
+    }
+  })
+}
+
 function workerBrief(id: string, parentId: string): string {
   return `876 tracking — your session: ${id} (parent ${parentId}).
 Use projects_session update. Save the report with the execution.report workflow (execution="${id}", bodyMarkdown, status="final", result), then projects_session end (session="${id}", outcome, summary, changedPaths). No new Issue or session. Docs if assigned.
@@ -1429,13 +1460,30 @@ async function moveInProcessSubagents(
   return childIds
 }
 
+/**
+ * A session that names its harness ref but no harness takes the harness from
+ * the ref, so no hook-started or calling session is stored without one.
+ */
+export function withHarnessFromNativeRef(
+  input: StartAgentSessionInput
+): StartAgentSessionInput {
+  if (input.identity?.harness || !input.nativeRef) return input
+  const harness = parseNativeRef(input.nativeRef)?.harness
+  if (!harness) return input
+  return {
+    ...input,
+    identity: { ...input.identity, harness, source: 'observed' },
+  }
+}
+
 export async function start(
   organizationId: string,
-  input: StartAgentSessionInput,
+  requested: StartAgentSessionInput,
   actorUserId?: string | null,
   canWriteExistingProject?: (projectId: string) => Promise<boolean>,
   createdByUserId = actorUserId
 ): Promise<ServiceResult<AgentSessionStartResult>> {
+  const input = withHarnessFromNativeRef(requested)
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error)
     return {
@@ -2669,6 +2717,7 @@ export async function reconcileTenantIfDue(tenantId: string) {
   if (last !== undefined && at - last < RECONCILE_INTERVAL_MS) return []
   lastReconcileAt.set(tenantId, at)
   try {
+    const expiredCommands = await reconcileExpiredDelegateCommands(tenantId, now())
     const endedIds = await repository.transaction(async (tx) => {
       const [{ locked }] = await tx.$queryRaw<
         { locked: boolean }[]
@@ -2676,8 +2725,9 @@ export async function reconcileTenantIfDue(tenantId: string) {
       if (!locked) return []
       return reconcileSessions(tx, tenantId, now())
     })
-    await checkpointEnded(tenantId, endedIds)
-    return endedIds
+    const allEnded = [...expiredCommands, ...endedIds]
+    await checkpointEnded(tenantId, allEnded)
+    return allEnded
   } catch (error) {
     lastReconcileAt.delete(tenantId)
     // Name and message only: a stack or the error object could carry query data.
@@ -2728,13 +2778,16 @@ export async function list(
     const tree = await treeWithReports(
       tx,
       tenantId,
-      await repository.list(
-        tx,
-        tenantId,
-        query.state === 'all' || query.state === 'ended'
-          ? undefined
-          : now() - ENDED_SESSION_WINDOW_SECONDS,
-        readableProjectIds ? [...readableProjectIds] : undefined
+      await repository.withAncestors(
+        await repository.list(
+          tx,
+          tenantId,
+          query.state === 'all' || query.state === 'ended'
+            ? undefined
+            : now() - ENDED_SESSION_WINDOW_SECONDS,
+          readableProjectIds ? [...readableProjectIds] : undefined
+        ),
+        (ids) => repository.byIds(tx, tenantId, ids)
       )
     )
     const roots = readableProjectIds

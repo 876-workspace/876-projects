@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => {
       update: vi.fn(),
     },
     deliveryEvent: { findFirst: vi.fn(), create: vi.fn() },
+    daemonCommand: { updateMany: vi.fn() },
     executionReport: { findFirst: vi.fn(), update: vi.fn() },
     executionLaunchProvenance: { updateMany: vi.fn(), upsert: vi.fn() },
     runDispatchItem: { findMany: vi.fn(), updateMany: vi.fn() },
@@ -29,6 +30,7 @@ const mocks = vi.hoisted(() => {
     tx,
     prisma: {
       $transaction: vi.fn(async (fn: (client: typeof tx) => unknown) => fn(tx)),
+      $queryRaw: vi.fn(),
     },
   }
 })
@@ -38,6 +40,7 @@ vi.mock('../../../db/index.js', () => ({ prisma: mocks.prisma }))
 import {
   bindExecutionRuntime,
   restartExecutionRuntime,
+  reconcileExpiredDelegateCommands,
   updateProcessRuntime,
 } from '../delivery.repository.js'
 
@@ -49,6 +52,58 @@ describe('updateProcessRuntime', () => {
     mocks.tx.runDispatchItem.findMany.mockResolvedValue([])
     mocks.tx.runDispatchItem.updateMany.mockResolvedValue({ count: 0 })
     mocks.tx.runDispatchAttempt.updateMany.mockResolvedValue({ count: 0 })
+  })
+
+  it.each([
+    ['queued', 'interrupted'],
+    ['running', 'failed'],
+  ])('persists startup failure reason and timeline event for %s execution', async (status, endedStatus) => {
+    mocks.tx.run.findFirst.mockResolvedValue({ id: 'run_1', issueId: 'iss_1', projectId: 'proj_1' })
+    mocks.tx.execution.findFirst.mockResolvedValue({
+      id: 'agex_1', status, runtimeBinding: { runtimeStatus: 'starting' },
+    })
+    const terminationReason = 'command-not-accepted: powerhouse did not accept the launch command within 90s'
+    const update = {
+      tenantId: 'ten_1', runId: 'run_1', executionId: 'agex_1',
+      runtimeStatus: 'startup_failed', terminationReason, updatedAt: 200n,
+    }
+    expect(await updateProcessRuntime(update)).toEqual({ kind: 'updated', runtimeStatus: 'startup_failed' })
+    expect(mocks.tx.executionRuntimeBinding.update).toHaveBeenCalledWith({
+      where: { executionId: 'agex_1' },
+      data: expect.objectContaining({ runtimeStatus: 'startup_failed', terminationReason }),
+    })
+    expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+      where: { id: 'agex_1' },
+      data: expect.objectContaining({ status: endedStatus, terminationReason, finishedAt: 200n }),
+    })
+    expect(mocks.tx.deliveryEvent.create).toHaveBeenCalledExactlyOnceWith({
+      data: expect.objectContaining({ executionId: 'agex_1', eventType: `execution.${endedStatus}`, metadata: { runtimeStatus: 'startup_failed', terminationReason } }),
+    })
+    mocks.tx.execution.findFirst.mockResolvedValue({
+      id: 'agex_1', status: endedStatus, runtimeBinding: { runtimeStatus: 'startup_failed' },
+    })
+    expect(await updateProcessRuntime(update)).toEqual({ kind: 'unchanged' })
+    expect(mocks.tx.deliveryEvent.create).toHaveBeenCalledOnce()
+  })
+
+  it.each([1, 0])('reconciles an unaccepted remote command only if expiration wins (%s)', async (count) => {
+    mocks.prisma.$queryRaw.mockResolvedValueOnce([{
+      id: 'dcmd_1', executionId: 'agex_1', runId: 'run_1', machineLabel: 'powerhouse', waited: 300n,
+    }])
+    mocks.tx.run.findFirst.mockResolvedValue({ id: 'run_1', issueId: 'iss_1', projectId: 'proj_1' })
+    mocks.tx.execution.findFirst.mockResolvedValue({ id: 'agex_1', status: 'queued', runtimeBinding: null })
+    mocks.tx.daemonCommand.updateMany.mockResolvedValueOnce({ count })
+    expect(await reconcileExpiredDelegateCommands('ten_1', 500n)).toEqual(count ? ['agex_1'] : [])
+    if (count) {
+      expect(mocks.tx.execution.update).toHaveBeenCalledWith({
+        where: { id: 'agex_1' },
+        data: expect.objectContaining({ terminationReason: 'command-not-accepted: powerhouse did not accept launch command dcmd_1 within 300s' }),
+      })
+      expect(mocks.tx.deliveryEvent.create).toHaveBeenCalledOnce()
+    } else {
+      expect(mocks.tx.execution.update).not.toHaveBeenCalled()
+      expect(mocks.tx.deliveryEvent.create).not.toHaveBeenCalled()
+    }
   })
 
   describe('late exits', () => {

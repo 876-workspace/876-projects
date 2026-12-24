@@ -26,6 +26,8 @@ import {
   type RunningDaemon,
 } from './index.js'
 import { writeAccountsConfig } from './accounts.js'
+import { installRefusalRecord, installScope } from './account-refusal.js'
+import { machineId } from './machine.js'
 import { writeInstalls } from './test-installs.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { UsageLedger } from './usage-ledger.js'
@@ -601,7 +603,7 @@ if (process.env.TEST_QUOTA === '1') {
         reason,
         accountRef: 'codex-a',
         model: null,
-        bucket: reason === 'quota' ? 'codex' : null,
+        bucket: reason === 'quota' ? 'codex' : expect.stringMatching(/^install:.*:~\/\.codex$/),
         resetAt: reason === 'quota' ? expect.any(Number) : null,
       })
       expect(fake.created).toEqual([])
@@ -976,28 +978,23 @@ if (process.env.TEST_QUOTA === '1') {
   })
 
   /** A recorded billing or authentication refusal on a Codex account. */
-  const refusalOn = (accountRef: string, observedAt: number) => ({
-    scopeKey: `codex:${accountRef}`,
-    harnessKey: 'codex',
-    accountRef,
-    model: null,
-    bucket: null,
-    status: 'suspended',
-    reason: 'auth',
-    resetAt: null,
-    detail: 'Account subscription refused (billing)',
-    observedByExecutionId: 'agex_1',
-    observedAt,
-    createdAt: observedAt,
-    updatedAt: observedAt,
-  })
+  /** A sign-in refusal on this machine's default Codex install of the account. */
+  const refusalOn = async (accountRef: string, observedAt: number, machine?: string) =>
+    installRefusalRecord({
+      harness: 'codex',
+      accountRef,
+      install: installScope(machine ?? (await machineId(home)), 'codex', undefined, home),
+      detail: 'Account subscription refused (billing)',
+      observedAt,
+      observedByExecutionId: 'agex_1',
+    })
 
   it('launches anyway when every candidate has an earlier refusal, and warns with its time', async () => {
     const fake = fakeApi([
       { ...initial, rawModelIdentifier: 'gpt-5.4', requestedAccount: 'fast' },
     ])
     const observedAt = Math.floor(Date.now() / 1000) - 3600
-    fake.routeHealth.push(refusalOn('codex-a', observedAt))
+    fake.routeHealth.push(await refusalOn('codex-a', observedAt))
     const client = await startDaemon(fake)
 
     const started = await client.call('delegation.start', {
@@ -1011,10 +1008,31 @@ if (process.env.TEST_QUOTA === '1') {
     )
   }, 20_000)
 
+  it('launches on a healthy install when another machine’s install of the account was refused, naming it', async () => {
+    const fake = fakeApi([
+      { ...initial, rawModelIdentifier: 'gpt-5.4', requestedAccount: 'fast' },
+    ])
+    const observedAt = Math.floor(Date.now() / 1000) - 60
+    fake.routeHealth.push(await refusalOn('codex-a', observedAt, 'hz-main'))
+    const client = await startDaemon(fake)
+
+    const started = await client.call('delegation.start', {
+      executionId: 'exec_initial',
+      cwd: work,
+    })
+
+    expect(started).toMatchObject({ ok: true, route: 'fast·gpt-5.4' })
+    const warnings = (started as { warnings: string[] }).warnings
+    expect(warnings).toContain(
+      `fast·gpt-5.4: the install at ~/.codex on machine hz-main was refused sign-in at ${new Date(observedAt * 1000).toISOString()}; this install is not affected.`
+    )
+    expect(warnings.some((line) => line.includes('launching anyway'))).toBe(false)
+  }, 20_000)
+
   it('tries the candidate without an earlier refusal first and drops none', async () => {
     const fake = fakeApi([{ ...initial, rawModelIdentifier: 'gpt-5.4' }])
     const observedAt = Math.floor(Date.now() / 1000) - 60
-    fake.routeHealth.push(refusalOn('codex-a', observedAt))
+    fake.routeHealth.push(await refusalOn('codex-a', observedAt))
     const client = await startDaemon(fake)
 
     const started = await client.call('delegation.start', {
@@ -2109,7 +2127,7 @@ if (process.env.TEST_QUOTA === '1') {
       expect(launchedTaps[3]).toMatchObject({ level: 'tool-metadata' })
     })
 
-    it('passes PROJECTS_API_URL, PROJECTS_ORGANIZATION_ID, token, non-interactive SSH env, and inline Brief text for custom-HOME agy profile missing 876 MCP tools', async () => {
+    it('passes PROJECTS_API_URL, PROJECTS_ORGANIZATION_ID, token and non-interactive SSH env, and registers 876 MCP for a custom-HOME agy profile that lacked it', async () => {
       const agyHome = join(home, 'agy3-home')
       await mkdir(agyHome, { recursive: true })
       const agyBin = join(work, 'bin', 'agy')
@@ -2149,7 +2167,7 @@ if (process.env.TEST_QUOTA === '1') {
         ok: true,
         route: 'agy3·gemini-4-argon·high',
         warnings: expect.arrayContaining([
-          expect.stringContaining('no 876 MCP server is registered'),
+          expect.stringContaining('Registered the 876 MCP server for agy'),
         ]),
       })
       await nextEvent(client, 'exec_initial')
@@ -2167,8 +2185,10 @@ if (process.env.TEST_QUOTA === '1') {
       expect(launched.env.GIT_TERMINAL_PROMPT).toBe('0')
       expect(launched.env.GIT_SSH_COMMAND).toContain('BatchMode=yes')
 
+      // With the server now registered the worker reads its Brief through
+      // projects_context, so the prompt no longer inlines it.
       const prompt = launched.args.at(-1)!
-      expect(prompt).toContain(
+      expect(prompt).not.toContain(
         'Detailed brief instructions for offline/no-MCP workers.'
       )
     }, 20_000)

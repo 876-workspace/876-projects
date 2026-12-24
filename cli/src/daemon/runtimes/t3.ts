@@ -74,6 +74,15 @@ export type T3Session = {
   callTool(name: string, args: Record<string, unknown>): Promise<unknown>
   close(): Promise<void>
   serverVersion?: string | null
+  /** The server's t3_thread_launch takes an `env` object for the worker. */
+  launchAcceptsEnv?: boolean
+}
+
+/** The part of the worker environment T3 receives: the Projects variables only. */
+export function t3WorkerEnv(env: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(env).filter(([key]) => key.startsWith('PROJECTS_'))
+  )
 }
 export type T3Connector = (url: string, token: string) => Promise<T3Session>
 
@@ -86,8 +95,15 @@ export const connectT3Mcp: T3Connector = async (url, token) => {
     })
   )
   const serverVersion = client.getServerVersion()?.version ?? null
+  const tools = await client.listTools().catch(() => ({ tools: [] }))
+  const launchTool = tools.tools.find((tool) => tool.name === 't3_thread_launch')
+  const launchAcceptsEnv = Boolean(
+    (launchTool?.inputSchema?.properties as Record<string, unknown> | undefined)
+      ?.env
+  )
   return {
     serverVersion,
+    launchAcceptsEnv,
     async callTool(name, args) {
       const result = (await client.callTool(
         { name, arguments: args },
@@ -461,30 +477,6 @@ export async function startT3Delegation(
   warnings.push(...accessWarnings(route, accessed.unverified))
 
   const maxRuntimeMs = options.maxRuntimeMs ?? route.maxRuntimeMs
-  const issued = await issueLaunchToken({
-    launch,
-    executionId,
-    parentExecutionId: options.execution.parentExecutionId,
-    maxRuntimeMs,
-    grants: options.grants,
-    capabilities:
-      granted.capabilities ??
-      options.capabilities ??
-      options.execution.capabilities,
-    warnings,
-  })
-  if (!issued.ok)
-    return {
-      ok: false,
-      code: 'token-issue-failed',
-      error: issued.error,
-      endReason: 'crashed',
-    }
-  const { token: delegationToken, stopRefresh } = issued
-  const revokeLaunch = async () => {
-    await stopRefresh()
-    await launch.revokeDelegationToken(delegationToken.id).catch(() => ({}))
-  }
   const prompt = (() => {
     const lines = buildWorkerPreamble({
       brief: options.brief,
@@ -503,45 +495,80 @@ export async function startT3Delegation(
       warnings
     )
   })()
-  const builtEnv = buildWorkerEnv({
-    executionId,
-    runId: options.execution.runId,
-    briefId: options.brief.id,
-    organizationId,
-    assignedIssueId: options.execution.assignedIssueId,
-    delegationToken: delegationToken.token,
-    apiBaseUrl: options.apiBaseUrl,
-    cwd: options.cwd,
-    route,
-    homeDir: options.homeDir,
-    env: options.env,
-  })
-  if (builtEnv.childEnv.error) {
-    await revokeLaunch()
-    return {
-      ok: false,
-      error: builtEnv.childEnv.error,
-      endReason: 'crashed',
-    }
-  }
   const url = normalizeT3Url(options.environmentUrl)
   const nowSeconds = () => Math.floor((options.now?.() ?? Date.now()) / 1000)
   const token = await readT3Token(options.homeDir, url, nowSeconds())
-  if (!token) {
-    await revokeLaunch()
+  if (!token)
     return {
       ok: false,
       code: T3_NOT_CONNECTED_CODE,
       error: t3NotConnectedMessage(url),
       endReason: 'auth',
     }
-  }
 
+  // The token is only issued when T3 can hand the worker its environment;
+  // otherwise it would be refreshed and never used.
+  let revokeLaunch = async () => {}
   let session: T3Session | null = null
   let launched: Record<string, unknown>
   try {
     session = await (options.connector ?? connectT3Mcp)(url, token)
     checkT3ServerVersion(session.serverVersion, options.log)
+    let workerEnv: Record<string, string> | null = null
+    if (session.launchAcceptsEnv) {
+      const issued = await issueLaunchToken({
+        launch,
+        executionId,
+        parentExecutionId: options.execution.parentExecutionId,
+        maxRuntimeMs,
+        grants: options.grants,
+        capabilities:
+          granted.capabilities ??
+          options.capabilities ??
+          options.execution.capabilities,
+        warnings,
+      })
+      if (!issued.ok) {
+        await session.close().catch(() => {})
+        return {
+          ok: false,
+          code: 'token-issue-failed',
+          error: issued.error,
+          endReason: 'crashed',
+        }
+      }
+      const { token: delegationToken, stopRefresh } = issued
+      revokeLaunch = async () => {
+        await stopRefresh()
+        await launch.revokeDelegationToken(delegationToken.id).catch(() => ({}))
+      }
+      const builtEnv = buildWorkerEnv({
+        executionId,
+        runId: options.execution.runId,
+        briefId: options.brief.id,
+        organizationId,
+        assignedIssueId: options.execution.assignedIssueId,
+        delegationToken: delegationToken.token,
+        apiBaseUrl: options.apiBaseUrl,
+        cwd: options.cwd,
+        route,
+        homeDir: options.homeDir,
+        env: options.env,
+      })
+      if (builtEnv.childEnv.error) {
+        await session.close().catch(() => {})
+        await revokeLaunch()
+        return {
+          ok: false,
+          error: builtEnv.childEnv.error,
+          endReason: 'crashed',
+        }
+      }
+      workerEnv = t3WorkerEnv(builtEnv.childEnv.env)
+    } else
+      warnings.push(
+        `T3 Code at ${url} takes no worker environment, so the worker runs under T3's own identity and no delegation token was issued.`
+      )
     launched = record(
       await session.callTool('t3_thread_launch', {
         message: prompt,
@@ -550,6 +577,7 @@ export async function startT3Delegation(
           ? { providerInstanceId: options.providerInstanceId }
           : {}),
         ...(options.model ? { model: options.model } : {}),
+        ...(workerEnv ? { env: workerEnv } : {}),
       })
     )
   } catch (error) {
@@ -578,7 +606,6 @@ export async function startT3Delegation(
       endReason: 'crashed',
     }
   }
-  void builtEnv
 
   const machineId = options.machineId ?? (await readMachineId(options.homeDir))
   const parent = options.execution.parentExecutionId

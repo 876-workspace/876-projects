@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  liveActivity,
   mapSession,
   replacements,
   sessionTree,
@@ -1206,5 +1207,59 @@ describe('replacements', () => {
         r('elsewhere', 3n, { briefId: 'brief', parentExecutionId: 'another' }),
       ])
     ).toEqual(new Map([['failed', 'relaunch']]))
+  })
+})
+
+describe('liveActivity', () => {
+  const waiting = {
+    text: 'Waiting for the next prompt',
+    kind: 'waiting' as const,
+    source: 'harness' as const,
+    at: '2026-12-20T15:00:00.000Z',
+    title: null,
+  }
+  const quiet = { currentTool: null, workSignalAt: null }
+
+  it('shows no live activity once the session ended', () => {
+    expect(liveActivity(waiting, 'ended', quiet)).toBeNull()
+    expect(
+      liveActivity({ ...waiting, kind: 'editing', text: 'Editing layout.tsx' }, 'ended', quiet)
+    ).toBeNull()
+  })
+
+  it("follows a stream-json worker's tool events over an older stored line", () => {
+    expect(
+      liveActivity(waiting, 'active', {
+        currentTool: { name: 'Edit', category: null, startedAt: '2026-12-20T15:05:00.000Z' },
+        workSignalAt: '2026-12-20T15:05:00.000Z',
+      })
+    ).toEqual({
+      text: 'Editing files',
+      kind: 'editing',
+      source: 'tool',
+      at: '2026-12-20T15:05:00.000Z',
+      title: null,
+    })
+    expect(
+      liveActivity(null, 'active', {
+        currentTool: { name: 'Bash', category: 'build', startedAt: '2026-12-20T15:05:00.000Z' },
+        workSignalAt: null,
+      })?.kind
+    ).toBe('running')
+  })
+
+  it('reads a waiting line that later work contradicts as unknown, never waiting', () => {
+    expect(
+      liveActivity(waiting, 'active', {
+        currentTool: null,
+        workSignalAt: '2026-12-20T15:10:00.000Z',
+      })
+    ).toBeNull()
+    expect(
+      liveActivity(waiting, 'idle', {
+        currentTool: null,
+        workSignalAt: '2026-12-20T15:00:20.000Z',
+      })
+    ).toEqual(waiting)
   })
 })

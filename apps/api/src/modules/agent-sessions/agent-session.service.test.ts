@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   resolve: vi.fn(),
+  byIds: vi.fn(async (..._args: unknown[]): Promise<unknown[]> => []),
   issue: vi.fn(),
   run: vi.fn(),
   execution: vi.fn(),
@@ -43,6 +44,7 @@ vi.mock('../delivery/index.js', async (importOriginal) => {
     ),
     recordDeliveryEvent: mocks.recordStage,
     isTerminalExecutionStatus: actual.isTerminalExecutionStatus,
+    reconcileExpiredDelegateCommands: vi.fn(async () => []),
     expirePendingAccessRequests: actual.expirePendingAccessRequests,
   }
 })
@@ -69,7 +71,11 @@ const logged = vi.hoisted(() => ({ error: vi.fn() }))
 vi.mock('../../platform/logger.js', () => ({
   getLogger: () => ({ error: logged.error, warn: vi.fn(), info: vi.fn() }),
 }))
-vi.mock('./agent-session.repository.js', () => ({
+vi.mock('./agent-session.repository.js', async (importOriginal) => ({
+  withAncestors: (
+    await importOriginal<typeof import('./agent-session.repository.js')>()
+  ).withAncestors,
+  byIds: mocks.byIds,
   transaction: mocks.transaction,
   retrieve: mocks.retrieve,
   list: mocks.list,
@@ -612,41 +618,50 @@ describe('agent sessions', () => {
     )
     expect(mocks.milestones).toHaveBeenCalledWith('tenant', ['run'], tx)
   })
-  it('exposes recorded Run attempts on sessions', async () => {
+  it("lists only the session's own attempt from the Run's attempts", async () => {
     rows.push(row('root'))
     const attempts = [
-      {
-        issueId: 'issue',
-        executionId: 'worker',
-        number: 1,
-        outcome: 'failed',
-        briefId: null,
-      },
+      { issueId: 'issue', executionId: 'worker', number: 1, outcome: 'failed' as const, briefRevision: null, briefId: null },
+      { issueId: 'issue', executionId: 'root', number: 2, outcome: 'completed' as const, briefRevision: null, briefId: null },
     ]
     mocks.attempts.mockResolvedValueOnce(new Map([['run', attempts]]))
     const result = await service.list('org', { state: 'all' })
-    expect(result.data?.sessions[0]?.attempts).toEqual(attempts)
+    expect(result.data?.sessions[0]?.attempts).toEqual([
+      { issueId: 'issue', executionId: 'root', number: 1, outcome: 'completed' as const, briefRevision: null, briefId: null },
+    ])
     expect(mocks.attempts).toHaveBeenCalledWith('tenant', ['run'], tx)
   })
-  it('scopes a delegated worker to its own Brief or ad hoc attempt', async () => {
+  it('numbers attempts per Execution by its restarts, never sharing them with siblings', async () => {
     rows.push(
       row('root'),
-      row('brief-worker', { parentExecutionId: 'root', briefId: 'brief-a' }),
-      row('task-worker', { parentExecutionId: 'root' })
+      row('first', { parentExecutionId: 'root', briefId: 'brief-a' }),
+      row('second', { parentExecutionId: 'root', briefId: 'brief-a' })
     )
     const attempts = [
-      { issueId: 'issue', number: 1, outcome: 'failed', executionId: 'previous', briefId: 'brief-a' },
-      { issueId: 'issue', number: 2, outcome: 'completed', executionId: 'brief-worker', briefId: 'brief-a' },
-      { issueId: 'issue', number: 1, outcome: 'failed', executionId: 'sibling', briefId: 'brief-b' },
-      { issueId: 'issue', number: 1, outcome: 'completed', executionId: 'task-worker', briefId: null },
-      { issueId: 'issue', number: 1, outcome: 'failed', executionId: 'other', briefId: null },
+      { issueId: 'issue', number: 1, outcome: 'failed' as const, executionId: 'first', briefId: 'brief-a', briefRevision: null },
+      { issueId: 'issue', number: 2, outcome: 'completed' as const, executionId: 'second', briefId: 'brief-a', briefRevision: null },
     ]
     mocks.attempts.mockResolvedValueOnce(new Map([['run', attempts]]))
     const result = await service.list('org', { state: 'all' })
-    const root = result.data?.sessions[0]
-    expect(root?.attempts).toEqual(attempts)
-    expect(root?.children?.find((child) => child.id === 'brief-worker')?.attempts).toEqual(attempts.slice(0, 2))
-    expect(root?.children?.find((child) => child.id === 'task-worker')?.attempts).toEqual([attempts[3]])
+    const children = result.data?.sessions[0]?.children ?? []
+    const first = children.find((child) => child.id === 'first')!
+    const second = children.find((child) => child.id === 'second')!
+    expect(result.data?.sessions[0]?.attempts).toEqual([])
+    expect(
+      service.executionAttempts({ ...first, runtime: { ...first.runtime!, attemptNumber: 3 } }, attempts)
+    ).toEqual([
+      { issueId: 'issue', executionId: 'first', number: 1, outcome: null, briefRevision: null, briefId: 'brief-a' },
+      { issueId: 'issue', executionId: 'first', number: 2, outcome: null, briefRevision: null, briefId: 'brief-a' },
+      { issueId: 'issue', executionId: 'first', number: 3, outcome: 'failed' as const, briefRevision: null, briefId: 'brief-a' },
+    ])
+    expect(
+      service.executionAttempts({ ...second, runtime: { ...second.runtime!, attemptNumber: 2 } }, attempts)
+    ).toEqual([
+      { issueId: 'issue', executionId: 'second', number: 1, outcome: null, briefRevision: null, briefId: 'brief-a' },
+      { issueId: 'issue', executionId: 'second', number: 2, outcome: 'completed' as const, briefRevision: null, briefId: 'brief-a' },
+    ])
+    expect(first.attempts?.map((attempt) => attempt.executionId)).toEqual(['first'])
+    expect(second.attempts?.map((attempt) => attempt.executionId)).toEqual(['second'])
   })
 
   it('marks a silent telemetry observer as telemetry lost while server activity stays live', async () => {
@@ -1613,6 +1628,29 @@ Without Projects access, return report for orchestrator to save, then:
     expect(
       (await service.list('org', { state: 'all' })).data?.sessions
     ).toHaveLength(2)
+  })
+  it('nests a live worker under an orchestrator that ended before the listing window', async () => {
+    rows.push(
+      row('worker', {
+        runId: 'run-2',
+        parentExecutionId: 'orchestrator',
+        delegationDepth: 1,
+      })
+    )
+    mocks.byIds.mockImplementationOnce(async (...args: unknown[]) =>
+      (args[2] as string[]).includes('orchestrator')
+        ? [
+            row('orchestrator', {
+              finishedAt: timestamp - 100_000n,
+              sessionOutcome: 'completed',
+              role: 'orchestrator',
+            }),
+          ]
+        : []
+    )
+    const sessions = (await service.list('org')).data?.sessions ?? []
+    expect(sessions.map((session) => session.id)).toEqual(['orchestrator'])
+    expect(sessions[0]?.children?.map((child) => child.id)).toEqual(['worker'])
   })
   it('reads never reconcile inside their read transaction', async () => {
     rows.push(row('a'))
@@ -3666,5 +3704,28 @@ describe('withoutReplacedCopies', () => {
     expect(
       service.withoutReplacedCopies(tree)[0]?.children?.map((child) => child.id)
     ).toEqual(['ended-copy', 'current'])
+  })
+})
+
+describe('withHarnessFromNativeRef', () => {
+  it('records the harness a session names through its ref', () => {
+    expect(
+      service.withHarnessFromNativeRef({
+        title: 'Orchestrate',
+        nativeRef: 'claude-code:conversation',
+        identity: { role: 'orchestrator', source: 'reported' },
+      }).identity
+    ).toEqual({ role: 'orchestrator', harness: 'claude-code', source: 'observed' })
+  })
+
+  it('keeps a harness the caller sent and leaves sessions without a ref alone', () => {
+    const named = {
+      title: 'Work',
+      nativeRef: 'codex:thread',
+      identity: { harness: 'opencode', source: 'observed' as const },
+    }
+    expect(service.withHarnessFromNativeRef(named)).toBe(named)
+    const bare = { title: 'Work' }
+    expect(service.withHarnessFromNativeRef(bare)).toBe(bare)
   })
 })

@@ -234,17 +234,48 @@ async function rollbackWorktree(
 const GIT_REF_TOKEN = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,179}$/
 const PLAN_FOLDER = /^plans\/[A-Za-z0-9][A-Za-z0-9_-]{0,173}$/
 
-async function verifyPlanFolder(
+/** Committed plan folder entries at `ref`; empty when the ref lacks the folder. */
+async function planFolderEntries(
   repoRoot: string,
-  head: string,
+  ref: string,
   folder: string,
   env?: Record<string, string | undefined>
-): Promise<void> {
+): Promise<string[]> {
+  const listing = await execGit(['ls-tree', '-r', '-z', ref, '--', folder + '/'], repoRoot, env)
+  return listing.split('\0').filter(Boolean)
+}
+
+/**
+ * Where the worker's plan folder comes from: the caller's committed HEAD when
+ * it has the folder, else the launch base (a shared checkout is often on
+ * another orchestrator's branch while the plan lives on the base).
+ */
+export async function resolvePlanSource(
+  repoRoot: string,
+  head: string,
+  start: string,
+  base: string | undefined,
+  folder: string,
+  env?: Record<string, string | undefined>
+): Promise<string> {
   if (!PLAN_FOLDER.test(folder)) throw new Error('Expected a folder under plans/<name>.')
-  const listing = await execGit(['ls-tree', '-r', '-z', head, '--', folder + '/'], repoRoot, env)
-  const entries = listing.split('\0').filter(Boolean)
-  if (entries.length === 0)
-    throw new Error(`Plan folder ${folder} has no committed files in the caller's HEAD.`)
+  for (const ref of base === undefined ? [head] : [head, start]) {
+    const entries = await planFolderEntries(repoRoot, ref, folder, env)
+    if (entries.length === 0) continue
+    verifyPlanEntries(folder, entries)
+    return ref
+  }
+  const branch = await execGit(['rev-parse', '--abbrev-ref', 'HEAD'], repoRoot, env).catch(
+    () => 'HEAD'
+  )
+  throw new Error(
+    base === undefined
+      ? `Plan folder ${folder} has no committed files on ${branch}, the branch this checkout is on. Pass --worktree with --base <branch that has the plan>.`
+      : `Plan folder ${folder} has no committed files on ${branch} (this checkout) or on the launch base ${base}.`
+  )
+}
+
+function verifyPlanEntries(folder: string, entries: string[]): void {
   for (const entry of entries) {
     const [metadata, path] = entry.split('\t', 2)
     if (
@@ -296,7 +327,10 @@ export async function prepareIsolatedWorktree(
   ).catch(() => {
     throw new Error(`Cannot resolve isolated worktree base ${base} on this machine. Fetch or create the ref first.`)
   })
-  if (planFolder !== undefined) await verifyPlanFolder(repoRoot, head, planFolder, options.env)
+  const planSource =
+    planFolder === undefined
+      ? null
+      : await resolvePlanSource(repoRoot, head, start, base, planFolder, options.env)
 
   const relSubdir = relative(repoRoot, requestedCwd)
   const repoName = sanitizeSegment(basename(repoRoot))
@@ -327,11 +361,12 @@ export async function prepareIsolatedWorktree(
     if (!currentOwned.some((entry) => entry.path === worktreePath)) {
       await owned.set([...currentOwned, { path: worktreePath, repo: repoRoot, branch }])
     }
-    // Take the plan from the invoking checkout's committed HEAD, not its local edits.
-    // The index and branch base stay untouched so the plan delta is visible to the worker.
-    if (planFolder !== undefined && start !== head) {
+    // Take the plan from the invoking checkout's committed HEAD, not its local edits,
+    // unless it came from the base the worktree already starts at. The index and
+    // branch base stay untouched so the plan delta is visible to the worker.
+    if (planFolder !== undefined && planSource !== null && planSource !== start) {
       await execGit(
-        ['restore', '--source=' + head, '--worktree', '--', planFolder + '/'],
+        ['restore', '--source=' + planSource, '--worktree', '--', planFolder + '/'],
         worktreePath,
         options.env
       )

@@ -54,6 +54,49 @@ const harnesses: HarnessKey[] = [
   'agy',
   'gemini',
 ]
+/** The harness a child process runs under, from the variables it inherits. */
+export function harnessFromEnv(
+  env: Record<string, string | undefined> = process.env
+): string | undefined {
+  if (
+    env.CLAUDE_CODE_SESSION_ID ||
+    env.CLAUDE_SESSION_ID ||
+    env.CLAUDECODE ||
+    env.CLAUDE_CODE_ENTRYPOINT ||
+    env.CLAUDE_CODE_EXECPATH ||
+    env.CLAUDE_PID
+  ) {
+    return 'claude-code'
+  }
+  if (env.CODEX_THREAD_ID || env.CODEX_SESSION_ID) return 'codex'
+  if (env.MUSE_SESSION_ID) return 'muse'
+  if (env.OPENCODE_SESSION_ID || env.OPENCODE) return 'opencode'
+  if (env.CURSOR_TRACE_ID) return 'cursor'
+  if (env.GEMINI_SESSION_ID) return 'gemini'
+  return undefined
+}
+/**
+ * The harness ref of the conversation running this process, from its own
+ * environment, when the harness exports both its kind and its session id.
+ */
+export function nativeRefFromEnv(
+  env: Record<string, string | undefined> = process.env
+): string | undefined {
+  const harness = harnessFromEnv(env)
+  const nativeSessionId =
+    env.CODEX_THREAD_ID ||
+    env.CODEX_SESSION_ID ||
+    env.CLAUDE_SESSION_ID ||
+    env.CLAUDE_CODE_SESSION_ID ||
+    env.OPENCODE_SESSION_ID ||
+    env.GEMINI_SESSION_ID
+  if (!harness || !nativeSessionId?.trim()) return undefined
+  if (!harnesses.includes(harness as HarnessKey)) return undefined
+  return formatNativeRef({
+    harness: harness as HarnessKey,
+    nativeSessionId: nativeSessionId.trim(),
+  })
+}
 export function formatNativeRef(ref: NativeRef): string {
   return `${ref.harness}:${ref.nativeSessionId}${ref.agentId ? `#${ref.agentId}` : ''}`
 }
