@@ -52,33 +52,62 @@ const closedIssueSchema = z.object({
   completedAt: count,
 })
 
-const closerSchema = z.discriminatedUnion('kind', [
-  homeCloserPersonSchema.extend({ kind: z.literal('person') }),
+const attributionSchema = z.object({
+  people: z.array(homeCloserPersonSchema).max(3),
+  peopleCount: count,
+  models: z.array(homeCloserCatalogEntitySchema).max(3),
+  modelCount: count,
+  team: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      icon: z.string().nullable(),
+      color: z.string().nullable(),
+    })
+    .nullable(),
+  teamCount: count,
+})
+
+const completedProjectSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+  identity: projectIdentitySchema.optional(),
+})
+
+const goalRefSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+})
+
+const completedRowBase = {
+  key: z.string(),
+  project: completedProjectSchema.nullable(),
+  completedAt: count,
+  attribution: attributionSchema,
+}
+
+export const completedRowSchema = z.discriminatedUnion('type', [
   z.object({
-    kind: z.literal('agent'),
-    model: homeCloserCatalogEntitySchema,
-    harness: homeCloserCatalogEntitySchema.nullable(),
+    ...completedRowBase,
+    type: z.literal('issue'),
+    issue: closedIssueSchema,
+  }),
+  z.object({
+    ...completedRowBase,
+    type: z.literal('rollup'),
+    goal: goalRefSchema.nullable(),
+    count,
+    issues: z.array(closedIssueSchema).min(3).max(10),
   }),
 ])
 
 export const recentlyCompletedSchema = z.object({
   windowSeconds: z.literal(86400),
   scope: completedScopeSchema,
-  counts: z.object({ total: count, agents: count, people: count }),
-  rows: z
-    .array(
-      z.object({
-        kind: z.enum(['issue', 'group']),
-        actor: closerSchema.nullable(),
-        project: homeDashboardProjectSummarySchema
-          .pick({ id: true, key: true, name: true })
-          .nullable(),
-        completedAt: count,
-        count,
-        issues: z.array(closedIssueSchema).min(1),
-      })
-    )
-    .max(5),
+  counts: z.object({ issues: count, agents: count, people: count }),
+  rows: z.array(completedRowSchema).max(5),
 })
 export type RecentlyCompleted = z.infer<typeof recentlyCompletedSchema>
 

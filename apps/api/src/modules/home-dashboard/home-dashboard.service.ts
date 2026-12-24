@@ -5,16 +5,20 @@ import {
   type HomeDashboard,
   type HomeDashboardQuery,
 } from '@876/projects/contracts'
+import {
+  projectIdentitySchema,
+  resolveProjectIdentity,
+  storedProjectIdentitySchema,
+} from '@876/projects/project-identity'
 import { getError } from '../../http/errors.js'
 import type { ServiceResult } from '../../http/result.js'
 import { getLogger } from '../../platform/logger.js'
 import { providers } from '../../providers/index.js'
-import { listHarnesses, listModels } from '../ai-catalog/index.js'
+import { listModels } from '../ai-catalog/index.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
 import {
   resolveClosingModel,
-  resolveHarness,
   type CloserCatalog,
   type ClosingPerson,
 } from './home-dashboard.closed-feed-actors.js'
@@ -30,8 +34,9 @@ import { resolveTenant } from '../tenants/index.js'
 import {
   CLOSED_WINDOW_SECONDS,
   readClosedFeed,
+  type ClosedFeedProject,
 } from './home-dashboard.closed-feed.repository.js'
-import { rollUpClosedIssues } from './home-dashboard.closed-feed.js'
+import { rollUpCompletedIssues } from './home-dashboard.closed-feed.js'
 
 const ISSUE_LIMIT = 100
 const PROJECT_FETCH_LIMIT = 100
@@ -44,17 +49,30 @@ async function loadCloserCatalog(
   organizationId: string
 ): Promise<CloserCatalog> {
   try {
-    const [modelsResult, harnessesResult] = await Promise.all([
-      listModels(organizationId),
-      listHarnesses(organizationId),
-    ])
-    return {
-      models: modelsResult.data ?? [],
-      harnesses: harnessesResult.data ?? [],
-    }
+    const result = await listModels(organizationId)
+    return { models: result.data ?? [] }
   } catch (error) {
     log.warn({ err: error }, 'home_dashboard_catalog_lookup_failed')
-    return { models: [], harnesses: [] }
+    return { models: [] }
+  }
+}
+
+function completedProject(project: ClosedFeedProject | null) {
+  if (!project) return null
+  const { id, key, name, manualIdentity, detectedIdentity } = project
+  return {
+    id,
+    key,
+    name,
+    identity: resolveProjectIdentity(
+      manualIdentity == null
+        ? null
+        : storedProjectIdentitySchema.parse(manualIdentity),
+      detectedIdentity == null
+        ? null
+        : projectIdentitySchema.parse(detectedIdentity),
+      project
+    ),
   }
 }
 
@@ -113,7 +131,7 @@ async function loadClosedFeed(
   const empty = {
     windowSeconds: CLOSED_WINDOW_SECONDS,
     scope,
-    counts: { total: 0, agents: 0, people: 0 },
+    counts: { issues: 0, agents: 0, people: 0 },
     rows: [],
   } as const
   if (!enabled || !access.scope || access.actor?.denied)
@@ -135,33 +153,38 @@ async function loadClosedFeed(
   const [catalog, people] = await Promise.all([
     issues.some(
       (issue) =>
-        issue.launchModelKey || issue.modelKey || issue.canonicalModelKey || issue.rawModelIdentifier
+        issue.launchModelKey ||
+        issue.modelKey ||
+        issue.canonicalModelKey ||
+        issue.rawModelIdentifier
     )
       ? loadCloserCatalog(organizationId)
-      : Promise.resolve({ models: [], harnesses: [] }),
+      : Promise.resolve({ models: [] }),
+    // Every person in the feed at once, so each is looked up only once.
     loadClosingPeople(
-      issues.flatMap(({ personId }) => (personId ? [personId] : []))
+      issues.flatMap(({ personId, runCreatedByUserId }) =>
+        [personId, runCreatedByUserId].filter((id): id is string => Boolean(id))
+      )
     ),
   ])
   return {
     windowSeconds: CLOSED_WINDOW_SECONDS,
     scope,
     counts,
-    rows: rollUpClosedIssues(
+    rows: rollUpCompletedIssues(
       issues.map((row) => {
-        const { id, identifier, title, completedAt, project, personId } = row
-        const person = personId ? people.get(personId) : undefined
-        const model = personId ? null : resolveClosingModel(row, catalog.models)
-        const actor = person
-          ? { kind: 'person' as const, ...person }
-          : model
-            ? {
-                kind: 'agent' as const,
-                model,
-                harness: resolveHarness(row.harnessKey, catalog.harnesses),
-              }
-            : null
-        return { issue: { id, identifier, title, completedAt }, actor, project }
+        const { id, identifier, title, completedAt, goal, team } = row
+        return {
+          issue: { id, identifier, title, completedAt },
+          project: completedProject(row.project),
+          goal,
+          team,
+          person: (row.personId && people.get(row.personId)) || null,
+          runCreator:
+            (row.runCreatedByUserId && people.get(row.runCreatedByUserId)) ||
+            null,
+          model: row.personId ? null : resolveClosingModel(row, catalog.models),
+        }
       })
     ),
   }

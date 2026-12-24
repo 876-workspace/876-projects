@@ -8,7 +8,6 @@ const mocks = vi.hoisted(() => ({
   listActiveWork: vi.fn(),
   listWorkflowStates: vi.fn(),
   listModels: vi.fn(),
-  listHarnesses: vi.fn(),
   retrieveUser: vi.fn(),
 }))
 
@@ -27,7 +26,6 @@ vi.mock('../work-structure/index.js', () => ({
 }))
 vi.mock('../ai-catalog/index.js', () => ({
   listModels: mocks.listModels,
-  listHarnesses: mocks.listHarnesses,
 }))
 
 import { providers } from '../../providers/index.js'
@@ -187,7 +185,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.resolveTenant.mockResolvedValue({ id: 'tenant_1' })
   mocks.readClosedFeed.mockResolvedValue({
-    counts: { total: 0, agents: 0, people: 0 },
+    counts: { issues: 0, agents: 0, people: 0 },
     issues: [],
   })
   mocks.listWorkflowStates.mockResolvedValue({
@@ -203,7 +201,6 @@ beforeEach(() => {
   mocks.listProjects.mockResolvedValue(listResult([project], 1))
   mocks.listActiveWork.mockResolvedValue(listResult([scope(work)]))
   mocks.listModels.mockResolvedValue({ data: [], error: null })
-  mocks.listHarnesses.mockResolvedValue({ data: [], error: null })
   mocks.retrieveUser.mockResolvedValue({ data: null, error: null })
   vi.spyOn(providers.identity, 'createHostPlatformClient').mockReturnValue({
     users: { retrieve: mocks.retrieveUser },
@@ -248,7 +245,7 @@ describe('Home dashboard projection', () => {
     expect(result.data?.recentlyCompleted).toEqual({
       windowSeconds: 86400,
       scope: 'everyone',
-      counts: { total: 0, agents: 0, people: 0 },
+      counts: { issues: 0, agents: 0, people: 0 },
       rows: [],
     })
   })
@@ -435,4 +432,87 @@ describe('Home dashboard projection', () => {
     expect(result.data?.projects.map((item) => item.id)).toEqual(['prj_mine'])
   })
 
+  it('builds rows with one lookup per person and no harness', async () => {
+    const close = (
+      id: string,
+      completedAt: number,
+      overrides: Record<string, unknown> = {}
+    ) => ({
+      id,
+      identifier: id,
+      title: id,
+      completedAt,
+      project: {
+        id: 'prj_1',
+        key: 'PROJ',
+        name: 'Projects',
+        manualIdentity: { projectType: 'service', iconKey: 'server' },
+        detectedIdentity: null,
+      },
+      goal: null,
+      team: null,
+      personId: null,
+      runCreatedByUserId: 'usr_1',
+      modelKey: 'model-1',
+      canonicalModelKey: null,
+      rawModelIdentifier: null,
+      harnessKey: 'codex-cli',
+      ...overrides,
+    })
+    mocks.readClosedFeed.mockResolvedValue({
+      counts: { issues: 3, agents: 2, people: 1 },
+      issues: [
+        close('a', 300),
+        close('b', 200, { harnessKey: 'claude-code' }),
+        close('c', 100, { personId: 'usr_1', runCreatedByUserId: 'usr_gone' }),
+      ],
+    })
+    mocks.listModels.mockResolvedValue({
+      data: [{ key: 'model-1', name: 'Model One', aliases: [] }],
+      error: null,
+    })
+    mocks.retrieveUser.mockImplementation(async ({ id }: { id: string }) =>
+      id === 'usr_1'
+        ? {
+            data: { first_name: 'Jo', last_name: 'Henry', avatar: null },
+            error: null,
+          }
+        : { data: null, error: { code: 'user/not-found' } }
+    )
+
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1' },
+      ['issues'],
+      {
+        scope: {
+          unrestricted: true,
+          readableIds: new Set<string>(),
+          writableIds: new Set<string>(),
+          hiddenIds: [],
+        },
+      }
+    )
+
+    expect(mocks.retrieveUser.mock.calls.map(([args]) => args.id)).toEqual([
+      'usr_1',
+      'usr_gone',
+    ])
+    const rows = result.data?.recentlyCompleted.rows
+    expect(rows).toHaveLength(1)
+    expect(rows?.[0]).toMatchObject({
+      type: 'rollup',
+      key: 'project:prj_1',
+      count: 3,
+      project: { identity: { icon: { kind: 'icon', key: 'server' } } },
+      attribution: {
+        people: [{ userId: 'usr_1', name: 'Jo Henry', avatar: null }],
+        peopleCount: 1,
+        models: [{ key: 'model-1', name: 'Model One' }],
+        modelCount: 1,
+      },
+    })
+    expect(JSON.stringify(rows)).not.toContain('usr_gone')
+    expect(JSON.stringify(rows)).not.toContain('codex')
+  })
 })

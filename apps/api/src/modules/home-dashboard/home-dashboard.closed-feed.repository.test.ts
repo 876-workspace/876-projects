@@ -6,7 +6,7 @@ vi.mock('../../db/index.js', () => ({ prisma: { $queryRaw: queryRaw } }))
 
 import { readClosedFeed } from './home-dashboard.closed-feed.repository.js'
 
-const snapshot = { counts: { total: 0, agents: 0, people: 0 }, issues: [] }
+const snapshot = { counts: { issues: 0, agents: 0, people: 0 }, issues: [] }
 const now = 1_000_000
 
 async function query(scope: CompletedScope) {
@@ -46,6 +46,15 @@ describe('closed feed query', () => {
       expect(values).not.toContain(200)
     }
   )
+
+  it('falls back to an agent event only for an unmatched finalize close', async () => {
+    const { sql } = await query('everyone')
+
+    expect(sql).toMatch(
+      /WHERE matched\.id IS NULL\s+AND ev\.actor_type = 'system' AND ev\.actor_id = 'run-finalize'/
+    )
+    expect(sql).toContain('e.id = COALESCE(matched.id, fallback.id)')
+  })
 
   it('excludes a close exactly 24 hours old and any future close', async () => {
     const { sql, values } = await query('everyone')

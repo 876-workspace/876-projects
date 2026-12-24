@@ -104,7 +104,7 @@ export async function HomeData({
         recentlyCompleted={!canViewCompleted ? null : snapshot?.recentlyCompleted ?? {
           scope: completedScope,
           windowSeconds: 86400,
-          counts: { total: 0, agents: 0, people: 0 },
+          counts: { issues: 0, agents: 0, people: 0 },
           rows: [],
         }}
       />

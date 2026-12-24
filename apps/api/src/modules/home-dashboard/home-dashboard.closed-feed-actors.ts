@@ -1,22 +1,13 @@
-import type {
-  AiHarness,
-  AiModel,
-  RecentlyCompleted,
-} from '@876/projects/contracts'
+import type { AiModel, RecentlyCompleted } from '@876/projects/contracts'
 import {
   cleanRawModelIdentifier,
   resolveAiIdentity,
-  resolveHarnessKey,
 } from '@876/projects/shared/ai-branding/index'
 import { splitEffortSuffix } from '../ai-catalog/ai-catalog.effort.js'
 
-type Agent = Extract<
-  RecentlyCompleted['rows'][number]['actor'],
-  { kind: 'agent' }
->
+type Model = RecentlyCompleted['rows'][number]['attribution']['models'][number]
 export type CloserCatalog = {
   models?: readonly Pick<AiModel, 'key' | 'name' | 'aliases'>[]
-  harnesses?: readonly Pick<AiHarness, 'key' | 'name'>[]
 }
 export type ClosingPerson = {
   userId: string
@@ -28,27 +19,6 @@ function stripEffort(value: string): string {
   return splitEffortSuffix(value)?.base ?? value
 }
 
-export function resolveHarness(
-  harnessKey: string | null,
-  harnesses: readonly Pick<AiHarness, 'key' | 'name'>[] = []
-): Agent['harness'] {
-  const raw = harnessKey?.trim()
-  if (!raw) return null
-  const canonical = resolveHarnessKey(raw)
-  const catalogMatch = harnesses.find(
-    (entry) => entry.key === raw || entry.key === canonical
-  )
-  if (catalogMatch) {
-    const name = catalogMatch.name.trim()
-    return name ? { key: catalogMatch.key, name } : null
-  }
-  const identity = resolveAiIdentity({ harness: raw })
-  if (identity.harness.iconKey !== null) {
-    return { key: identity.harness.key, name: identity.harness.name }
-  }
-  return null
-}
-
 /**
  * The feed names the model selected when the work was launched. Observed
  * runtime identity can be revised later (or report a harness default).
@@ -57,7 +27,7 @@ export function resolveHarness(
 export function resolveClosingModel(
   work: Parameters<typeof resolveModel>[0] & { launchModelKey?: string | null },
   models: Parameters<typeof resolveModel>[1] = []
-): Agent['model'] | null {
+): Model | null {
   if (work.launchModelKey?.trim()) {
     const selected = resolveModel(
       {
@@ -79,7 +49,7 @@ export function resolveModel(
     rawModelIdentifier: string | null
   },
   models: readonly Pick<AiModel, 'key' | 'name' | 'aliases'>[] = []
-): Agent['model'] | null {
+): Model | null {
   const canonical = work.canonicalModelKey?.trim() || null
   const key = work.modelKey?.trim() || null
   const raw = work.rawModelIdentifier?.trim() || null
