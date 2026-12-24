@@ -144,6 +144,53 @@ describe('prepareIsolatedWorktree', () => {
     expect(await git(['branch', '--show-current'], options.repo)).toBe('plan/project')
   })
 
+  it("takes the plan folder from the launch base when the caller's checkout is on another branch", async () => {
+    const options = await createTempRepo({ 'app.txt': 'shared' })
+    await git(['switch', '-c', 'feat/plan-base'], options.repo)
+    await mkdir(join(options.repo, 'plans', 'rollout'), { recursive: true })
+    await writeFile(join(options.repo, 'plans', 'rollout', 'plan.md'), 'plan on the base')
+    await git(['add', '-A'], options.repo)
+    await git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.test', 'commit', '-m', 'plan'], options.repo)
+    // The shared checkout moves to another orchestrator's branch without the plan.
+    await git(['switch', 'main'], options.repo)
+    await git(['switch', '-c', 'fix/other-orchestrator'], options.repo)
+
+    const result = await prepareIsolatedWorktree({
+      repoCwd: options.repo,
+      homeDir: options.homeDir,
+      daemonDir: options.daemonDir,
+      executionId: 'from-base',
+      base: 'feat/plan-base',
+      branch: 'worker/from-base',
+      planFolder: 'plans/rollout',
+    })
+    expect(await readFile(join(result.cwd, 'plans', 'rollout', 'plan.md'), 'utf8')).toBe('plan on the base')
+  })
+
+  it('names the branch it looked at and suggests --base when the plan folder is missing', async () => {
+    const options = await createTempRepo({ 'app.txt': 'shared' })
+    await git(['switch', '-c', 'fix/other-orchestrator'], options.repo)
+    await expect(
+      prepareIsolatedWorktree({
+        repoCwd: options.repo,
+        homeDir: options.homeDir,
+        daemonDir: options.daemonDir,
+        executionId: 'missing-plan',
+        planFolder: 'plans/rollout',
+      })
+    ).rejects.toThrow(/on fix\/other-orchestrator, the branch this checkout is on\. Pass --worktree with --base/)
+    await expect(
+      prepareIsolatedWorktree({
+        repoCwd: options.repo,
+        homeDir: options.homeDir,
+        daemonDir: options.daemonDir,
+        executionId: 'missing-plan-base',
+        base: 'main',
+        planFolder: 'plans/rollout',
+      })
+    ).rejects.toThrow(/or on the launch base main/)
+  })
+
   it('accepts a root import manifest and Markdown files in plan subfolders', async () => {
     const { repo, homeDir, daemonDir } = await createTempRepo({
       'plans/rollout/plan.md': 'plan',

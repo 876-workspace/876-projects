@@ -25,6 +25,7 @@ const { repository, accountsRepo, shared, delivery, routeHealth, locksRepo } =
       markBindingsLost: vi.fn(),
       setMachineDraining: vi.fn(),
       revokeMachine: vi.fn(),
+      retireMachine: vi.fn(),
       takePendingCommands: vi.fn(),
     },
     accountsRepo: {
@@ -204,6 +205,18 @@ describe('delivery.machine enrollment and fleet routes', () => {
       ).status
     ).toBe(403)
     expect(sessions.listOpenOnMachine).not.toHaveBeenCalled()
+  })
+  it('retires machines through the authenticated operator route', async () => {
+    repository.retireMachine.mockResolvedValue('retired')
+    const result = await request(app())
+      .post(`${base}/machines/worker-1/retire`)
+      .set('x-876-service-token', 'platform')
+      .send({})
+    expect(result.status).toBe(200)
+    expect(result.body.data).toEqual({ retired: true })
+    expect(repository.retireMachine).toHaveBeenCalledWith(
+      'tenant', 'worker-1', expect.any(BigInt)
+    )
   })
   it('revokes one machine credential and denies subsequent ingestion', async () => {
     repository.revokeMachine.mockResolvedValue({ count: 1 })

@@ -10,7 +10,7 @@ import { isValidModelToken } from '../model-token.js'
 import { resolveModelFamilies } from '../model-catalog.js'
 import {
   ACCOUNT_CONFIG_VARIABLES,
-  readAccountsConfig,
+  readAccountsForLaunch,
   type AccountsConfig,
   type LocalInstanceEntry,
 } from './accounts.js'
@@ -32,6 +32,8 @@ export type LaunchRoute = {
   rawModelIdentifier: string
   access?: 'standard' | 'trusted'
   env?: Record<string, string>
+  /** An owner-kept env file (mode 0600) whose values the worker gets; never the values themselves. */
+  envFile?: string
   rootSandbox?: boolean
   args?: string[]
   minMemoryMb?: number
@@ -294,6 +296,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
             ? { access: target.access ?? instance?.access }
             : {}),
           ...(Object.keys(env).length ? { env } : {}),
+          ...(instance?.envFile ? { envFile: instance.envFile } : {}),
           ...(instance?.rootSandbox !== undefined
             ? { rootSandbox: instance.rootSandbox }
             : {}),
@@ -365,7 +368,7 @@ export async function resolveLaunchWithSdk(
     now?: number
   }
 ): Promise<ResolvedRoute & { warnings: string[] }> {
-  const accounts = await readAccountsConfig(env.homeDir)
+  const accounts = await readAccountsForLaunch(env, input.target?.account)
   const localModels: Record<string, string[]> = {}
   for (const instance of Object.values(accounts.instances)) {
     const harness = launchHarnessId(instance.harness)

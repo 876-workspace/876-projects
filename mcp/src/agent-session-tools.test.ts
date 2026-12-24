@@ -1123,6 +1123,52 @@ describe('bundled role defaults', () => {
     }
   })
 
+  it('lists orchestrators with their workers nested under them in the text output', async () => {
+    const s = await setup()
+    const identity = (harness: string, model: string, role: string | null) => ({
+      harness: { value: harness, source: 'observed' },
+      harnessVersion: { value: null, source: null },
+      model: { value: model, source: 'observed' },
+      reasoningEffort: { value: 'high', source: 'observed' },
+      role,
+    })
+    s.list.mockResolvedValueOnce({
+      data: {
+        sessions: [
+          {
+            id: 'agex_orchestrator',
+            parentId: null,
+            stage: 'implementing',
+            state: 'active',
+            title: 'Orchestrate the plan',
+            identity: identity('claude-code', 'claude-opus-5-5', 'orchestrator'),
+            runtime: { machineId: 'mach_hz' },
+            children: [
+              {
+                id: 'agex_worker',
+                parentId: 'agex_orchestrator',
+                stage: 'implementing',
+                state: 'active',
+                title: 'Build the parser',
+                identity: identity('codex', 'gpt-5', 'implementer'),
+              },
+            ],
+          },
+        ],
+      },
+      error: null,
+    } as never)
+    try {
+      const res = await callOperation(s.registry, 'session.list', {})
+      expect((res.content[0] as { text: string }).text.split('\n')).toEqual([
+        'orchestrator agex_orchestrator implementing active Orchestrate the plan [claude-code, claude-opus-5-5, high, on mach_hz]',
+        '  worker agex_worker implementing active Build the parser [codex, gpt-5, high] parent agex_orchestrator',
+      ])
+    } finally {
+      await s.close()
+    }
+  })
+
   it('forwards parentId and state in session.list and filters nested trees by parentId', async () => {
     const s = await setup()
     s.list.mockResolvedValueOnce({

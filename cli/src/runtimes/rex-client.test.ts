@@ -306,4 +306,26 @@ describe('Rex CLI client', () => {
     for (const socket of sockets) socket.destroy()
     await new Promise<void>((resolve) => server.close(() => resolve()))
   })
+
+  it('refuses terminal output from an unsupported Rex server before connecting', async () => {
+    const client = new RexClient()
+    vi.spyOn(client, 'server').mockResolvedValue({
+      rex_version: '1.1.0',
+      api_revision: 32,
+      instance_id: 'instance',
+      endpoint: 'tcp://127.0.0.1:9',
+    })
+    const jsonSpy = vi.spyOn(
+      client as unknown as { json: (args: string[]) => Promise<unknown> },
+      'json'
+    )
+    const stream = client.terminalOutput(
+      'block:1111-2222',
+      new AbortController().signal
+    )
+    await expect(stream.next()).rejects.toThrow(
+      'Rex terminal output is unavailable: Rex 1.1.0 (API revision 32) is not supported; this CLI supports Rex 1.0.x with API revision 31.'
+    )
+    expect(jsonSpy).not.toHaveBeenCalled()
+  })
 })

@@ -101,6 +101,8 @@ export type ExecutionRequest = z.infer<typeof executionRequestSchema>
 export const machineCapacitySchema = z
   .object({
     maxWorkers: z.number().int().min(1).max(256),
+    /** Workers running or starting on the daemon, including non-board workers. */
+    workers: z.number().int().nonnegative().optional(),
     availableMb: z.number().min(0),
     pressure: z.number().min(0).max(100),
     /** Memory (MB) used by observed external AI/MCP processes not managed by the dispatch queue. */
@@ -268,7 +270,16 @@ export const executionBoardMachineSchema = z.object({
   runningCount: z.number().int().min(0).optional(),
   /** Memory the machine reports as available; null while offline or unsampled. */
   freeMemoryMb: z.number().int().min(0).nullable().optional(),
-  /** Worker slots not held by a request; null when the machine's size is unknown. */
+  /** Unix time of the machine snapshot that supplied available memory. */
+  memorySampledAt: z.number().int().nonnegative().nullable().optional(),
+  workerHeadroom: z
+    .object({
+      workers: z.number().int().nonnegative(),
+      maxWorkers: z.number().int().nonnegative().nullable(),
+    })
+    .nullable()
+    .optional(),
+  /** Worker slots available according to daemon headroom and current board reservations. */
   slotsFree: z.number().int().min(0).nullable().optional(),
   /** False while offline, draining, under memory pressure or out of slots. */
   acceptingWork: z.boolean().optional(),

@@ -81,7 +81,10 @@ export interface AgentSession {
   }[]
   runSteps?: RunStep[]
   milestones?: RunMilestone[]
+  /** This Execution's own attempts: 1, then one more per restart of its process. */
   attempts?: Run['attempts']
+  /** On a root only: every Execution's attempt on the Run, for relaunch history. */
+  runAttempts?: Run['attempts']
   id: string
   rootId: string
   parentId: string | null
@@ -207,6 +210,8 @@ export interface AgentSessionReport {
 /** End reasons that mean the harness never got going. */
 const STARTUP_END_REASONS: readonly StoredEndReason[] = [
   'startup-timeout',
+  'command-not-accepted',
+  'startup-failed',
   'usage-limit',
   'auth',
   'permission-denied',

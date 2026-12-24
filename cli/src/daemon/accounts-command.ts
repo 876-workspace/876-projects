@@ -16,6 +16,7 @@ import {
   assertSafeEnvMap,
   assertSafeEnvVarName,
   attachDetectedInstances,
+  siblingRootSandbox,
   defaultProviderForHarness,
   detectAccounts,
   mapLocalInstance,
@@ -46,6 +47,8 @@ export interface AccountsOutput {
 }
 
 export interface AccountsCommandDeps {
+  /** Whether the process runs as root; defaults to the real user id. */
+  isRoot?: boolean
   keepAlive?: AccountKeepAliveDeps
   now?: () => number
   usage?: UsageStepDeps
@@ -368,7 +371,7 @@ export async function commandAccounts(
         const accountKey = flagValue(rest, '--account')
         if (!instanceId || !harness || !accountKey) {
           out.log(
-            'Usage: eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <path>] [--env <VAR_NAME|KEY=VALUE>] [--api-key-env <VAR_NAME>] [--t3-instance <id>] [--provider <providerKey>] [--label <label>] [--kind <subscription|api|install>] [--provider-account-id <id>] [--link-id <uuid> --confirm-same-login] [--json]'
+            'Usage: eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <path>] [--env <VAR_NAME|KEY=VALUE>] [--api-key-env <VAR_NAME>] [--t3-instance <id>] [--provider <providerKey>] [--label <label>] [--kind <subscription|api|install>] [--provider-account-id <id>] [--link-id <uuid> --confirm-same-login] [--root-sandbox|--no-root-sandbox] [--json]'
           )
           return 2
         }
@@ -488,6 +491,13 @@ export async function commandAccounts(
             : (metadata?.confidence ??
               (account.kind === 'install' ? 'high' : 'low'))
 
+        // Claude refuses trusted launches as root unless the install sets
+        // rootSandbox; a new Claude install follows its siblings by default.
+        const rootSandbox = rest.includes('--no-root-sandbox')
+          ? false
+          : rest.includes('--root-sandbox') ||
+            (config.instances[instanceId]?.rootSandbox ??
+              siblingRootSandbox(config, harness, deps.isRoot))
         const instanceEntry = {
           id: instanceId,
           harness,
@@ -496,6 +506,7 @@ export async function commandAccounts(
           ...(Object.keys(envMap).length > 0 ? { env: envMap } : {}),
           ...(apiKeyEnv ? { apiKeyEnv } : {}),
           ...(t3InstanceId ? { t3InstanceId } : {}),
+          ...(rootSandbox ? { rootSandbox: true } : {}),
           confidence,
         }
         await mapLocalInstance(
@@ -525,11 +536,13 @@ export async function commandAccounts(
           }
         }
 
+        const mcp = await ensureMappedInstallMcp(env, harness, configDir)
         if (json) {
           out.log(
             JSON.stringify({
               account,
               instance: instanceEntry,
+              ...(mcp ? { mcp } : {}),
               ...(resolved.accountRef
                 ? {
                     accountRef: resolved.accountRef,
@@ -542,6 +555,7 @@ export async function commandAccounts(
           out.log(
             `Mapped instance "${instanceId}" (${harness}) -> account "${accountKey}".`
           )
+          if (mcp?.note) out.log(mcp.note)
         }
         return 0
       }
@@ -745,6 +759,7 @@ export async function commandAccounts(
             salt,
             machineId: machineIdOpt,
             log: json ? undefined : (line) => out.log(line),
+            ...(deps.isRoot !== undefined ? { isRoot: deps.isRoot } : {}),
           })
 
           if (salt && machineIdOpt) {
@@ -917,5 +932,37 @@ export async function commandAccounts(
   } catch (error) {
     out.log(error instanceof Error ? error.message : String(error))
     return 1
+  }
+}
+
+/** The variable that points each harness at its own config directory. */
+const CONFIG_DIR_ENV: Record<string, string> = {
+  claude: 'CLAUDE_CONFIG_DIR',
+  codex: 'CODEX_HOME',
+}
+
+/**
+ * Makes a newly mapped install start its workers with the 876 tools: the 876
+ * MCP server is registered in the install's own config directory.
+ */
+export async function ensureMappedInstallMcp(
+  env: HostEnvironment,
+  harness: string,
+  configDir: string | null
+): Promise<{ status: string; note: string | null } | null> {
+  const variable = CONFIG_DIR_ENV[harness]
+  if (!configDir || !variable) return null
+  const { ensureInstallMcpTools } = await import('./preflight.js')
+  const result = await ensureInstallMcpTools(
+    { harness, env: { [variable]: configDir } },
+    configDir,
+    env
+  ).catch(() => null)
+  if (!result) return null
+  return {
+    status: result.registeredAt ? 'registered-now' : result.status,
+    note: result.registeredAt
+      ? `Registered the 876 MCP server in ${result.registeredAt}.`
+      : result.warning,
   }
 }

@@ -115,7 +115,14 @@ export const execCommandRunner: CommandRunner = async (file, args, cwd) =>
   ).stdout
 
 export type RefreshDeps = {
+  /** The daemon's own tools checkout; refreshed in place. */
   repo: string
+  /** A shared checkout to create `repo` from as a detached worktree when it is missing. */
+  source?: string
+  /** A commit or ref to build instead of origin/main. */
+  pin?: string
+  /** The installed `eight76` launcher, checked for the checkout it runs. */
+  launcher?: string
   projectRef?: string
   daemonDir: string
   run: CommandRunner
@@ -139,49 +146,94 @@ const message = (error: unknown) =>
     .replace(/\s+/g, ' ')
     .slice(0, ERROR_CHARS)
 
+/** The checkout an installed `eight76` launcher runs, or null when unreadable. */
+export async function launcherRepo(launcher: string): Promise<string | null> {
+  const text = await readFile(launcher, 'utf8').catch(() => null)
+  const recorded = text && /^recorded='([^'\n]*)'$/m.exec(text)?.[1]
+  return recorded && !recorded.startsWith('@') ? recorded : null
+}
+
 /**
- * One check: fetch origin/main and, when it moved past the last build with a
- * change to the tool sources, fast-forward the checkout and rebuild. It never
- * stashes, resets or switches branches; a dirty tree or another branch skips.
+ * One check: fetch origin/main and, when the target (origin/main, or the
+ * pinned commit) moved past the last build with a change to the tool sources,
+ * move the daemon's own tools checkout to it and rebuild. The shared working
+ * checkout is only ever the source a missing tools worktree is created from.
+ * A dirty tools checkout, or one switched to a named branch other than main,
+ * is left alone.
  */
 export function createLocalToolsRefresher(deps: RefreshDeps) {
   const now = deps.now ?? Date.now
-  /** The last skip notice, so an unchanged reason is logged once. */
-  let lastNotice = ''
-  const notice = (text: string) => {
-    if (text === lastNotice) return
-    lastNotice = text
+  /** The last notice per subject, so an unchanged reason is logged once. */
+  const lastNotice = new Map<string, string>()
+  const notice = (subject: string, text: string) => {
+    if (lastNotice.get(subject) === text) return
+    lastNotice.set(subject, text)
     deps.log(`local tools refresh: ${text}`)
   }
   const git = (...args: string[]) =>
     deps.run('git', args, deps.repo).then((out) => out.trim())
 
+  /** Creates the tools checkout as a detached worktree of the shared checkout. */
+  const createCheckout = async (): Promise<boolean> => {
+    if (!deps.source || !existsSync(deps.source)) return false
+    try {
+      await deps.run('git', ['fetch', 'origin', 'main'], deps.source)
+      await deps.run(
+        'git',
+        ['worktree', 'add', '--detach', deps.repo, 'origin/main'],
+        deps.source
+      )
+      deps.log(`local tools refresh: created ${deps.repo} from ${deps.source}`)
+      return true
+    } catch (error) {
+      notice('checkout', `could not create ${deps.repo}: ${message(error)}`)
+      return false
+    }
+  }
+
   return async function check(): Promise<RefreshOutcome> {
-    if (!existsSync(deps.repo)) return 'no-repo'
+    if (!existsSync(deps.repo) && !(await createCheckout())) return 'no-repo'
     let record = await readRefreshRecord(deps.daemonDir)
+    if (deps.launcher) {
+      const installed = await launcherRepo(deps.launcher)
+      if (installed && installed !== deps.repo)
+        notice(
+          'launcher',
+          `${deps.launcher} runs the build in ${installed}, not ${deps.repo}; run ${join(deps.repo, 'scripts', 'agent-tools', 'install.sh')} to use the build this refresh keeps current`
+        )
+    }
     try {
       await git('fetch', 'origin', 'main')
     } catch (error) {
-      notice(`fetch failed: ${message(error)}`)
+      notice('fetch', `fetch failed: ${message(error)}`)
       return 'skipped'
     }
     const head = await git('rev-parse', 'origin/main').catch(() => null)
     if (!head) return 'skipped'
+    const target = deps.pin
+      ? await git('rev-parse', '--verify', `${deps.pin}^{commit}`).catch(
+          () => null
+        )
+      : head
+    if (!target) {
+      notice('pin', `pinned ref ${deps.pin} does not resolve; nothing built`)
+      return 'skipped'
+    }
     const built =
       record.builtSha ?? (await git('rev-parse', 'HEAD').catch(() => null))
     if (!built) return 'up-to-date'
 
     const diffFromBuilt =
-      built === head
+      built === target
         ? []
-        : await git('diff', '--name-only', `${built}..${head}`)
+        : await git('diff', '--name-only', `${built}..${target}`)
             .then((out) => out.split('\n').filter(Boolean))
             .catch(() => null) // an unknown base counts as relevant
 
     const knowledgeBase = record.knowledgeSyncedSha ?? built
     if (knowledgeBase && knowledgeBase !== head) {
       const knowledgeChanged =
-        knowledgeBase === built
+        knowledgeBase === built && target === head
           ? diffFromBuilt
           : await git('diff', '--name-only', `${knowledgeBase}..${head}`)
               .then((out) => out.split('\n').filter(Boolean))
@@ -210,7 +262,7 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
     const catalogBase = record.catalogSyncedSha ?? built
     if (catalogBase && catalogBase !== head) {
       const catalogChanged =
-        catalogBase === built
+        catalogBase === built && target === head
           ? diffFromBuilt
           : await git('diff', '--name-only', `${catalogBase}..${head}`)
               .then((out) => out.split('\n').filter(Boolean))
@@ -225,7 +277,10 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
           configuredProject ??
           (manifest?.status === 'ok' ? manifest.manifest.project : undefined)
         if (!projectRef || projectRef.startsWith('-')) {
-          notice('software catalog sync needs EIGHT76_LOCAL_TOOLS_PROJECT or a valid .876/project.json')
+          notice(
+            'catalog',
+            'software catalog sync needs EIGHT76_LOCAL_TOOLS_PROJECT or a valid .876/project.json'
+          )
         } else {
           try {
             await deps.run(
@@ -247,8 +302,9 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
       }
     }
 
-    if (built === head) return 'up-to-date'
-    if (record.failedSha === head) return 'failed-before'
+    const label = target.slice(0, 12)
+    if (built === target) return 'up-to-date'
+    if (record.failedSha === target) return 'failed-before'
 
     const changed = diffFromBuilt
     if (
@@ -258,17 +314,21 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
       )
     ) {
       notice(
-        `origin/main ${head.slice(0, 12)} changes nothing in the tool sources`
+        'tools',
+        `${deps.pin ? `pin ${deps.pin}` : 'origin/main'} ${label} changes nothing in the tool sources`
       )
       return 'irrelevant'
     }
 
+    // The tools checkout is detached (the daemon's own) or on main; a named
+    // branch means someone works in it, so it is left alone.
     const branch = await git('rev-parse', '--abbrev-ref', 'HEAD').catch(
       () => ''
     )
-    if (branch !== 'main') {
+    if (branch !== 'main' && branch !== 'HEAD') {
       notice(
-        `skipped ${head.slice(0, 12)}: checkout is on ${branch || 'an unknown branch'}, not main`
+        'tools',
+        `skipped ${label}: ${deps.repo} is on ${branch || 'an unknown branch'}, not main or a detached checkout`
       )
       return 'skipped'
     }
@@ -278,25 +338,22 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
       '--untracked-files=no'
     ).catch(() => 'unknown')
     if (dirty) {
-      notice(
-        `skipped ${head.slice(0, 12)}: working tree has uncommitted changes`
-      )
+      notice('tools', `skipped ${label}: working tree has uncommitted changes`)
       return 'skipped'
     }
 
     try {
       await deps.withLock(async () => {
-        await deps.run(
-          'git',
-          ['pull', '--ff-only', 'origin', 'main'],
-          deps.repo
-        )
+        if (branch === 'main' && !deps.pin)
+          await deps.run('git', ['merge', '--ff-only', target], deps.repo)
+        else
+          await deps.run('git', ['checkout', '--detach', target], deps.repo)
         await deps.run('pnpm', ['install', '--frozen-lockfile'], deps.repo)
         await deps.run('pnpm', ['agent-tools:build'], deps.repo)
         await deps.run('eight76', ['mcp', 'sync'], deps.repo)
       })
       const next: LocalToolsRefreshRecord = {
-        builtSha: await git('rev-parse', 'HEAD').catch(() => head),
+        builtSha: await git('rev-parse', 'HEAD').catch(() => target),
         at: now(),
         result: 'ok',
         error: null,
@@ -305,13 +362,13 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
         catalogSyncedSha: record.catalogSyncedSha,
       }
       await writeRefreshRecord(deps.daemonDir, next)
-      lastNotice = ''
-      deps.log(`local tools refresh: built ${head.slice(0, 12)}`)
+      lastNotice.delete('tools')
+      deps.log(`local tools refresh: built ${label}`)
       return 'refreshed'
     } catch (error) {
       if (error instanceof HostBusyError) {
         // An agent-tools build holds the lock: not a failure, retried next tick.
-        notice(`skipped ${head.slice(0, 12)}: build in progress`)
+        notice('tools', `skipped ${label}: build in progress`)
         return 'skipped'
       }
       // A build may have recorded itself while this refresh waited.
@@ -326,11 +383,9 @@ export function createLocalToolsRefresher(deps: RefreshDeps) {
         at: now(),
         result: 'failed',
         error: message(error),
-        failedSha: head,
+        failedSha: target,
       })
-      deps.log(
-        `local tools refresh failed for ${head.slice(0, 12)}: ${message(error)}`
-      )
+      deps.log(`local tools refresh failed for ${label}: ${message(error)}`)
       return 'failed'
     }
   }
@@ -389,9 +444,3 @@ export function startLocalToolsRefresh(
   }
 }
 
-export const localToolsRepo = (
-  homeDir: string,
-  env: Record<string, string | undefined> = process.env
-) =>
-  env.EIGHT76_LOCAL_TOOLS_REPO?.trim() ||
-  join(homeDir, 'projects', '876-projects')

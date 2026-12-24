@@ -13,7 +13,9 @@ export function isRouteSuspended(
   model: string | undefined | null,
   suspendedRoutes: AgentRouteHealth[] = [],
   now: number = Math.floor(Date.now() / 1000),
-  buckets: BucketMap = createBucketMap()
+  buckets: BucketMap = createBucketMap(),
+  /** This install's scope; a sign-in refusal recorded on another install never matches. */
+  install?: string
 ): { suspended: boolean; record?: AgentRouteHealth } {
   const bucket = buckets.bucketOf(harness, model)
   for (const record of suspendedRoutes) {
@@ -33,7 +35,9 @@ export function isRouteSuspended(
       record.accountRef === (accountRef ?? null) ||
       (!record.accountRef && !accountRef)
 
-    const modelMatches = record.bucket
+    const modelMatches = record.bucket?.startsWith('install:')
+      ? record.bucket === install
+      : record.bucket
       ? record.bucket === bucket
       : record.model === null ||
         record.model === '*' ||

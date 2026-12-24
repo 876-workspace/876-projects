@@ -13,6 +13,7 @@ import {
 import type { DaemonClient } from '@876/projects/agent-daemon'
 import {
   formatNativeRef,
+  harnessFromEnv,
   PARENT_SESSION_ENV,
   parseParentSession,
   processStartTime,
@@ -60,7 +61,7 @@ import {
   checkLocalInstallBeforeLaunch,
   checkInstallMcpTools,
 } from './preflight.js'
-import { readAccountsConfig } from './accounts.js'
+import { readAccountsConfig, readAccountsForLaunch } from './accounts.js'
 import {
   LaunchTargetError,
   mapResolvedLaunch,
@@ -465,7 +466,7 @@ async function resolveAttachTarget(
           harness: args.harness,
           account: args.account,
         },
-        accounts: await readAccountsConfig(env.homeDir),
+        accounts: await readAccountsForLaunch(env, args.account),
       })
     )
     if (resolved.route.runtime === 't3')
@@ -947,6 +948,24 @@ async function runAttached(
   return 0
 }
 
+/**
+ * Identity of a calling session: the harness from the caller's ref, else from
+ * the environment the command runs in, so it never shows an unknown harness.
+ */
+export function callingIdentity(
+  callerNativeRef: string | undefined,
+  env: Record<string, string | undefined>
+): { role: 'orchestrator'; source: 'observed' | 'reported'; harness?: string } {
+  const harness = callerNativeRef
+    ? callerNativeRef.slice(0, callerNativeRef.indexOf(':'))
+    : harnessFromEnv(env)
+  return {
+    role: 'orchestrator',
+    source: harness ? 'observed' : 'reported',
+    ...(harness ? { harness } : {}),
+  }
+}
+
 export async function createParentOrchestratorExecution(
   api: DelegationApi,
   args: Pick<RunArgs, 'brief' | 'issue' | 'cwd' | 'name'>,
@@ -958,7 +977,7 @@ export async function createParentOrchestratorExecution(
 
   let projectId: string | undefined
   let projectKey: string | undefined
-  let issueKey: string | undefined
+  let briefIssueId: string | undefined
   let briefTitle: string | undefined
 
   if (args.brief && api.projects?.delivery?.briefs?.retrieve) {
@@ -979,14 +998,15 @@ export async function createParentOrchestratorExecution(
       }
       if (runRes?.data) {
         projectId = runRes.data.projectId
-        issueKey = runRes.data.issueId
+        briefIssueId = runRes.data.issueId
       }
     }
   }
 
-  if (!issueKey && args.issue) {
-    issueKey = args.issue
-  }
+  // A hooked caller's own session is bound only to an Issue it names
+  // (--issue). The Brief's Issue belongs to whoever planned it, so a caller
+  // without an Issue stays on "no Issue" rather than borrowing that one.
+  const issueKey = callerNativeRef ? args.issue : (briefIssueId ?? args.issue)
 
   if (!projectId && !issueKey) {
     const manifest = readProjectManifest(args.cwd)
@@ -1010,13 +1030,7 @@ export async function createParentOrchestratorExecution(
       ...(!projectId && projectKey ? { projectKey } : {}),
       ...(issueKey ? { issueKey } : {}),
       ...(callerNativeRef ? { nativeRef: callerNativeRef } : {}),
-      identity: {
-        role: 'orchestrator',
-        source: callerNativeRef ? 'observed' : 'reported',
-        ...(callerNativeRef
-          ? { harness: callerNativeRef.slice(0, callerNativeRef.indexOf(':')) }
-          : {}),
-      },
+      identity: callingIdentity(callerNativeRef, process.env),
     },
     projectsRequestDeadline()
   ).catch(() => null)
@@ -1344,4 +1358,3 @@ export async function commandRun(
 /** Where a delegate launch found its parent session. */
 export type DelegateParentSource =
   'flag' | 'environment' | 'native-session'
-
