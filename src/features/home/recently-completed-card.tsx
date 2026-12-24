@@ -21,6 +21,10 @@ import { request } from '@/lib/client/request'
 import { cn } from '@/lib/utils'
 import { RecentlyCompletedRow } from './recently-completed-row'
 
+function plural(count: number, noun: string) {
+  return `${count} ${count === 1 ? noun : `${noun}s`}`
+}
+
 export function RecentlyCompletedCard({
   initial,
   now,
@@ -119,20 +123,47 @@ export function RecentlyCompletedCard({
     setScope(next)
   }
 
+  // Rows the last snapshot of this view did not have. Switching view or first
+  // load is not an arrival.
+  const [seen, setSeen] = useState({
+    snapshot,
+    arrived: new Set<string>(),
+  })
+  if (seen.snapshot !== snapshot) {
+    const before = new Set(seen.snapshot.rows.map((row) => row.key))
+    setSeen({
+      snapshot,
+      arrived: new Set(
+        seen.snapshot.scope === snapshot.scope
+          ? snapshot.rows
+              .map((row) => row.key)
+              .filter((key) => !before.has(key))
+          : []
+      ),
+    })
+  }
+
   const { rows, counts } = snapshot
+  const period =
+    snapshot.windowSeconds === 604800 ? 'last 7 days' : 'last 24 hours'
+  // Issues, goals and releases are listed side by side, never added together.
   const countLabel =
-    counts.issues === 0
-      ? 'Nothing completed in the last 24 hours'
-      : `${counts.issues} ${counts.issues === 1 ? 'issue' : 'issues'} completed in the last 24 hours`
+    counts.issues + counts.goals + counts.releases === 0
+      ? `Nothing completed in the ${period}`
+      : [
+          `${plural(counts.issues, 'issue')} completed in the ${period}`,
+          ...(counts.goals ? [plural(counts.goals, 'goal')] : []),
+          ...(counts.releases ? [plural(counts.releases, 'release')] : []),
+        ].join(' · ')
 
   const shownView = snapshot.scopes.find(
     (option) => option.value === snapshot.scope
   )
   const emptyTitle =
     snapshot.scope === 'mine'
-      ? 'Nothing of yours in the last 24 hours'
+      ? `Nothing of yours in the ${period}`
       : snapshot.scope.startsWith('team:') && shownView
-        ? `Nothing completed by ${shownView.label} in the last 24 hours`
+        ? `Nothing completed by ${shownView.label} in the ${period}`
         : 'Nothing completed yet'
   // Where an empty "Mine" points: a team, else "For you", else "Everyone".
   const elsewhere =
@@ -194,7 +225,12 @@ export function RecentlyCompletedCard({
           {rows.length ? (
             <ul className="divide-line/60 min-w-0 divide-y">
               {rows.slice(0, 5).map((row) => (
-                <RecentlyCompletedRow key={row.key} row={row} now={now} />
+                <RecentlyCompletedRow
+                  key={row.key}
+                  row={row}
+                  now={now}
+                  arrived={seen.arrived.has(row.key)}
+                />
               ))}
             </ul>
           ) : (

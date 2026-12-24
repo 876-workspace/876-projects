@@ -112,14 +112,34 @@ export const completedRowSchema = z.discriminatedUnion('type', [
     count,
     issues: z.array(closedIssueSchema).min(3).max(10),
   }),
+  z.object({
+    ...completedRowBase,
+    type: z.literal('goal'),
+    goal: goalRefSchema,
+    issueCount: count,
+  }),
+  z.object({
+    ...completedRowBase,
+    type: z.literal('release'),
+    releaseId: z.string(),
+    name: z.string(),
+    version: z.string(),
+  }),
 ])
 
 export const recentlyCompletedSchema = z.object({
-  windowSeconds: z.literal(86400),
+  /** 24 hours, widened to 7 days when the day is too quiet to fill the card. */
+  windowSeconds: z.union([z.literal(86400), z.literal(604800)]),
   scope: completedScopeSchema,
   /** The views this viewer may pick, in order. The first is their default. */
   scopes: z.array(completedScopeOptionSchema),
-  counts: z.object({ issues: count, agents: count, people: count }),
+  counts: z.object({
+    issues: count,
+    goals: count,
+    releases: count,
+    agents: count,
+    people: count,
+  }),
   rows: z.array(completedRowSchema).max(5),
 })
 export type RecentlyCompleted = z.infer<typeof recentlyCompletedSchema>

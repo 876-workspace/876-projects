@@ -34,7 +34,7 @@ beforeEach(() => {
 
 describe('closed feed query', () => {
   it.each(['everyone', 'projects', 'mine', 'for-you', 'team:team_1'] as const)(
-    'reads counts and rows from one attributed 24-hour set for %s',
+    'reads counts and rows from one attributed set for %s',
     async (scope) => {
       const { sql, values } = await query(scope)
 
@@ -45,7 +45,6 @@ describe('closed feed query', () => {
       expect(sql).toContain('attributed AS (')
       expect(sql).toContain('AS counts FROM attributed')
       expect(sql).toContain('FROM attributed a')
-      expect(sql).not.toContain('recent')
       expect(sql).not.toMatch(/LIMIT \?/)
       expect(values).not.toContain(200)
     }
@@ -58,6 +57,13 @@ describe('closed feed query', () => {
       /WHERE matched\.id IS NULL\s+AND ev\.actor_type = 'system' AND ev\.actor_id = 'run-finalize'/
     )
     expect(sql).toContain('e.id = COALESCE(matched.id, fallback.id)')
+  })
+
+  it('reads seven days when the window is widened', async () => {
+    const { values } = await query('everyone', { windowSeconds: 604800 })
+
+    expect(values).toContain(BigInt(now - 604800))
+    expect(values).not.toContain(BigInt(now - 86400))
   })
 
   it('excludes a close exactly 24 hours old and any future close', async () => {
@@ -73,7 +79,7 @@ describe('closed feed query', () => {
 
 /** The visibility-filtered eligibility set, and the view applied after it. */
 function parts(sql: string) {
-  const [eligible, rest] = sql.split('), day AS (')
+  const [eligible, rest] = sql.split('), windowed AS (')
   const attributed = rest!.split('attributed AS (')[1]!.split('), counted AS (')
   return { eligible: eligible!, view: attributed[0]!.split(') a ').at(-1)! }
 }

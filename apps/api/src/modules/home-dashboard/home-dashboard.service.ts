@@ -36,16 +36,30 @@ import { listWorkflowStates } from '../work-structure/index.js'
 import { resolveTenant } from '../tenants/index.js'
 import {
   CLOSED_WINDOW_SECONDS,
+  QUIET_WINDOW_SECONDS,
   readActiveTeams,
   readClosedFeed,
+  type ClosedFeedData,
   type ClosedFeedProject,
 } from './home-dashboard.closed-feed.repository.js'
-import { rollUpCompletedIssues } from './home-dashboard.closed-feed.js'
+import {
+  composeCompletedRows,
+  goalRow,
+  releaseRow,
+  type CompletedClose,
+} from './home-dashboard.closed-feed.js'
+import {
+  readCompletedHighlights,
+  type CompletedHighlights,
+  type GoalCloseRow,
+} from './home-dashboard.completed-highlights.repository.js'
 
 const ISSUE_LIMIT = 100
 const PROJECT_FETCH_LIMIT = 100
 const HOME_PROJECT_LIMIT = 5
 const WEEK_SECONDS = 7 * 24 * 60 * 60
+/** Fewer rows than this in a day widens the completed card to a week. */
+const QUIET_DAY_ROWS = 3
 
 const log = getLogger('home-dashboard-service')
 
@@ -179,10 +193,111 @@ async function resolveCompletedView(
   return { scope, scopes, memberTeamIds: teams.member }
 }
 
+type ClosingLookups = {
+  people: Map<string, ClosingPerson>
+  models: CloserCatalog['models']
+}
+
+/** The rows are grouped the same with or without names, so counting needs none. */
+const NO_LOOKUPS: ClosingLookups = { people: new Map(), models: [] }
+
+function completedClose(
+  row: GoalCloseRow,
+  { people, models }: ClosingLookups
+): Omit<CompletedClose, 'project' | 'goal' | 'team'> {
+  const { id, identifier, title, completedAt } = row
+  return {
+    issue: { id, identifier, title, completedAt },
+    person: (row.personId && people.get(row.personId)) || null,
+    runCreator:
+      (row.runCreatedByUserId && people.get(row.runCreatedByUserId)) || null,
+    model: row.personId ? null : resolveClosingModel(row, models),
+  }
+}
+
+function completedRows(
+  issues: ClosedFeedData['issues'],
+  { goals, releases }: CompletedHighlights,
+  lookups: ClosingLookups
+) {
+  return composeCompletedRows(
+    issues.map((row) => ({
+      ...completedClose(row, lookups),
+      project: completedProject(row.project),
+      goal: row.goal,
+      team: row.team,
+    })),
+    [
+      ...goals.map((goal) => {
+        const ref = { id: goal.id, key: goal.key, name: goal.name }
+        const project = completedProject(goal.project)
+        return goalRow(
+          {
+            ref,
+            completedAt: goal.completedAt,
+            project,
+            team: goal.team,
+          },
+          goal.issues.map((row) => ({
+            ...completedClose(row, lookups),
+            project,
+            goal: ref,
+            team: goal.team,
+          }))
+        )
+      }),
+      ...releases.map((release) =>
+        releaseRow({
+          id: release.id,
+          name: release.name,
+          version: release.version,
+          completedAt: release.completedAt,
+          project: completedProject(release.project),
+          person:
+            (release.personId && lookups.people.get(release.personId)) || null,
+        })
+      ),
+    ]
+  )
+}
+
+/** Names and models for everything the rows may show, each looked up once. */
+async function loadClosingLookups(
+  organizationId: string,
+  issues: ClosedFeedData['issues'],
+  { goals, releases }: CompletedHighlights
+): Promise<ClosingLookups> {
+  const closes: GoalCloseRow[] = [
+    ...issues,
+    ...goals.flatMap((goal) => goal.issues),
+  ]
+  const [catalog, people] = await Promise.all([
+    closes.some(
+      (close) =>
+        close.launchModelKey ||
+        close.modelKey ||
+        close.canonicalModelKey ||
+        close.rawModelIdentifier
+    )
+      ? loadCloserCatalog(organizationId)
+      : Promise.resolve({ models: [] }),
+    loadClosingPeople(
+      [
+        ...closes.flatMap((close) => [
+          close.personId,
+          close.runCreatedByUserId,
+        ]),
+        ...releases.map((release) => release.personId),
+      ].filter((id): id is string => Boolean(id))
+    ),
+  ])
+  return { people, models: catalog.models }
+}
+
 async function loadClosedFeed(
   organizationId: string,
   requested: CompletedScope | undefined,
-  enabled: boolean,
+  modules: readonly string[],
   access: {
     actor?: KnowledgeActor | null
     scope?: AccessibleProjectScope | null
@@ -198,12 +313,13 @@ async function loadClosedFeed(
       windowSeconds: CLOSED_WINDOW_SECONDS,
       scope: requested ?? 'everyone',
       scopes: [],
-      counts: { issues: 0, agents: 0, people: 0 },
+      counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 },
       rows: [],
     },
     error: null,
   })
-  if (!enabled || !access.scope || access.actor?.denied) return empty()
+  if (!modules.includes('issues') || !access.scope || access.actor?.denied)
+    return empty()
 
   const tenant = await resolveTenant(organizationId)
   if (!tenant) return empty()
@@ -218,7 +334,7 @@ async function loadClosedFeed(
     return { data: null, error: getError('projects/invalid-issue-filter') }
   const { scope, scopes, memberTeamIds } = view
 
-  const { counts, issues } = await readClosedFeed({
+  const limits = {
     tenantId: tenant.id,
     now,
     scope,
@@ -228,47 +344,53 @@ async function loadClosedFeed(
     membershipId: access.actor?.membershipId,
     readableTeamIds,
     ...issueScope,
-  })
-  const [catalog, people] = await Promise.all([
-    issues.some(
-      (issue) =>
-        issue.launchModelKey ||
-        issue.modelKey ||
-        issue.canonicalModelKey ||
-        issue.rawModelIdentifier
-    )
-      ? loadCloserCatalog(organizationId)
-      : Promise.resolve({ models: [] }),
-    // Every person in the feed at once, so each is looked up only once.
-    loadClosingPeople(
-      issues.flatMap(({ personId, runCreatedByUserId }) =>
-        [personId, runCreatedByUserId].filter((id): id is string => Boolean(id))
-      )
+  }
+  // Goals and releases are read once for the wider window and cut to the day,
+  // so a quiet day costs one more query. Releases have no module of their own:
+  // their list is gated by `projects`.
+  const [day, week] = await Promise.all([
+    readClosedFeed(limits),
+    readCompletedHighlights(
+      { ...limits, windowSeconds: QUIET_WINDOW_SECONDS },
+      {
+        goals: modules.includes('goals'),
+        releases: modules.includes('projects'),
+      }
     ),
   ])
-  const rows = rollUpCompletedIssues(
-    issues.map((row) => {
-      const { id, identifier, title, completedAt, goal, team } = row
-      return {
-        issue: { id, identifier, title, completedAt },
-        project: completedProject(row.project),
-        goal,
-        team,
-        person: (row.personId && people.get(row.personId)) || null,
-        runCreator:
-          (row.runCreatedByUserId && people.get(row.runCreatedByUserId)) ||
-          null,
-        model: row.personId ? null : resolveClosingModel(row, catalog.models),
-      }
-    })
+  const inDay = ({ completedAt }: { completedAt: number }) =>
+    completedAt > now - CLOSED_WINDOW_SECONDS
+
+  let windowSeconds: RecentlyCompleted['windowSeconds'] = CLOSED_WINDOW_SECONDS
+  let feed = day
+  let highlights: CompletedHighlights = {
+    goals: week.goals.filter(inDay),
+    releases: week.releases.filter(inDay),
+  }
+  if (
+    completedRows(feed.issues, highlights, NO_LOOKUPS).length < QUIET_DAY_ROWS
+  ) {
+    windowSeconds = QUIET_WINDOW_SECONDS
+    feed = await readClosedFeed({ ...limits, windowSeconds })
+    highlights = week
+  }
+
+  const lookups = await loadClosingLookups(
+    organizationId,
+    feed.issues,
+    highlights
   )
   return {
     data: {
-      windowSeconds: CLOSED_WINDOW_SECONDS,
+      windowSeconds,
       scope,
       scopes,
-      counts,
-      rows,
+      counts: {
+        ...feed.counts,
+        goals: highlights.goals.length,
+        releases: highlights.releases.length,
+      },
+      rows: completedRows(feed.issues, highlights, lookups),
     },
     error: null,
   }
@@ -372,7 +494,7 @@ export async function retrieveHomeDashboard(
       loadClosedFeed(
         organizationId,
         query.completedScope,
-        issuesEnabled,
+        modules,
         access,
         readableTeamIds,
         issueScope,

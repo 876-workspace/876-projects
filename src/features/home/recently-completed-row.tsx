@@ -8,7 +8,11 @@ import {
   type RecentlyCompleted,
 } from '@876/projects/contracts'
 import { ModelName } from '@/ai/catalog/model-name'
-import { HashtagIcon } from '@/components/ui/icons'
+import {
+  ArchiveBoxIcon,
+  HashtagIcon,
+  RectangleStackIcon,
+} from '@/components/ui/icons'
 import {
   Avatar,
   AvatarFallback,
@@ -18,9 +22,12 @@ import {
 } from '@/design-system/primitives/avatar'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import { ProjectMark } from '@/features/projects/project-mark'
+import { cn } from '@/lib/utils'
+import './recently-completed-row.css'
 
 type Row = RecentlyCompleted['rows'][number]
 type Rollup = Extract<Row, { type: 'rollup' }>
+type Highlight = Extract<Row, { type: 'goal' | 'release' }>
 type Issue = Rollup['issues'][number]
 type Attribution = Row['attribution']
 
@@ -34,11 +41,14 @@ function initials(name: string): string {
     .toUpperCase()
 }
 
+const titleClass =
+  'text-fg line-clamp-2 min-w-0 text-sm leading-snug font-semibold break-words hover:underline'
+
 function IssueLink({ issue }: { issue: Issue }) {
   return (
     <Link
       href={`/issues/${encodeURIComponent(issue.identifier)}`}
-      className="text-fg line-clamp-2 min-w-0 text-sm leading-snug font-semibold break-words hover:underline"
+      className={titleClass}
     >
       {issue.title}
     </Link>
@@ -61,7 +71,8 @@ function ContributorStack({ people, peopleCount }: Attribution) {
       title={label}
       className="inline-flex shrink-0"
     >
-      <AvatarGroup className="-space-x-1.5">
+      {/* A small overlap and thin ring keep every initial readable. */}
+      <AvatarGroup className="-space-x-1 *:data-[slot=avatar]:ring-1">
         {people.map((person) => (
           <Avatar key={person.userId} className="size-[18px]">
             {person.avatar ? <AvatarImage alt="" src={person.avatar} /> : null}
@@ -71,7 +82,7 @@ function ContributorStack({ people, peopleCount }: Attribution) {
           </Avatar>
         ))}
         {hidden > 0 ? (
-          <AvatarGroupCount className="size-[18px] text-[0.5rem]">
+          <AvatarGroupCount className="size-[18px] text-[0.5rem] ring-1">
             +{hidden}
           </AvatarGroupCount>
         ) : null}
@@ -100,27 +111,39 @@ function TeamMark({ team }: { team: NonNullable<Attribution['team']> }) {
   )
 }
 
-/** Time and model on the left, the people and team on the right, never wrapped. */
+/**
+ * Time and model on the left, the people and team on the right, never wrapped.
+ * The left never shrinks; on the right the label gives way before the faces.
+ */
 function RowMeta({ row, now }: { row: Row; now: number }) {
   const { people, models, modelCount, team, teamCount } = row.attribution
   const model = models[0]
   const label =
     teamCount > 1 ? `${teamCount} teams` : (team?.name ?? people[0]?.name)
+  const mark = people.length ? (
+    <ContributorStack {...row.attribution} />
+  ) : team ? (
+    <TeamMark team={team} />
+  ) : null
   const iso = new Date(row.completedAt * 1000).toISOString()
 
   return (
     <div className="text-fg-muted mt-1 flex min-w-0 items-center justify-between gap-2 text-xs">
-      <div className="flex min-w-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5">
         <time dateTime={iso} title={iso} className="shrink-0 tabular-nums">
           {formatCompactRelativeTime(row.completedAt, now)}
         </time>
         {model ? (
-          <span className="flex min-w-0 items-center gap-1">
+          <span
+            data-slot="row-model"
+            className="flex shrink-0 items-center gap-1"
+          >
             <ModelName
               modelKey={model.key}
               name={model.name}
               size={14}
               showEffort={false}
+              className="shrink-0"
             />
             {modelCount > 1 ? (
               <span className="shrink-0">+{modelCount - 1}</span>
@@ -129,14 +152,19 @@ function RowMeta({ row, now }: { row: Row; now: number }) {
         ) : null}
       </div>
       {label ? (
-        // Shrinks far faster than the left side, down to room for the faces.
-        <div className="flex min-w-14 shrink-[999] items-center justify-end gap-1.5">
-          {people.length ? (
-            <ContributorStack {...row.attribution} />
-          ) : team ? (
-            <TeamMark team={team} />
-          ) : null}
-          <span className="min-w-0 truncate">{label}</span>
+        // A grid, so the narrowest this side gets is the mark without its label.
+        <div
+          className={cn(
+            'grid flex-1 items-center justify-end gap-x-1.5',
+            mark
+              ? 'grid-cols-[auto_minmax(0,max-content)]'
+              : 'grid-cols-[minmax(0,max-content)]'
+          )}
+        >
+          {mark}
+          <span data-slot="row-label" className="min-w-0 truncate">
+            {label}
+          </span>
         </div>
       ) : null}
     </div>
@@ -181,30 +209,98 @@ function RollupContext({ row }: { row: Rollup }) {
   )
 }
 
-export function RecentlyCompletedRow({ row, now }: { row: Row; now: number }) {
+const markBoxClass =
+  'bg-filled text-fg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-md'
+
+/** Goals and releases are told apart by their icon; work shows its project. */
+function LeadingMark({ row }: { row: Row }) {
+  if (row.type === 'goal' || row.type === 'release') {
+    const Icon = row.type === 'goal' ? RectangleStackIcon : ArchiveBoxIcon
+    return (
+      <span
+        role="img"
+        aria-label={row.type === 'goal' ? 'Goal' : 'Release'}
+        className={markBoxClass}
+      >
+        <Icon aria-hidden className="size-3.5" />
+      </span>
+    )
+  }
+  if (row.project)
+    return (
+      <ProjectMark
+        name={row.project.name}
+        identity={row.project.identity}
+        className="size-5! rounded-md! text-[0.5rem]! [&_svg]:size-3.5"
+      />
+    )
+  return (
+    <span aria-hidden className={markBoxClass}>
+      <HashtagIcon className="size-3.5" />
+    </span>
+  )
+}
+
+function HighlightSummary({ row }: { row: Highlight }) {
+  const { project } = row
+  const href =
+    row.type === 'goal'
+      ? `/goals/${encodeURIComponent(row.goal.id)}`
+      : project
+        ? `/projects/${encodeURIComponent(project.id)}/releases/${encodeURIComponent(row.releaseId)}`
+        : null
+  const title = row.type === 'goal' ? row.goal.name : row.name
+  const context = [
+    ...(row.type === 'goal'
+      ? [
+          'Goal completed',
+          `${row.issueCount} ${row.issueCount === 1 ? 'issue' : 'issues'}`,
+        ]
+      : ['Release', row.version]),
+    ...(project ? [project.name] : []),
+  ].join(' · ')
+
+  return (
+    <>
+      {href ? (
+        <Link href={href} className={titleClass}>
+          {title}
+        </Link>
+      ) : (
+        <p className="text-fg text-sm leading-snug font-semibold">{title}</p>
+      )}
+      <p className="text-fg-muted mt-1 truncate text-xs">{context}</p>
+    </>
+  )
+}
+
+export function RecentlyCompletedRow({
+  row,
+  now,
+  arrived = false,
+}: {
+  row: Row
+  now: number
+  /** New since the last snapshot: it gets one shimmer pass. */
+  arrived?: boolean
+}) {
   const [open, setOpen] = useState(false)
   const expandedId = useId()
   const project = row.project
 
   return (
-    <li className="min-w-0 px-3 py-2.5">
+    <li
+      className={cn(
+        'min-w-0 px-3 py-2.5',
+        arrived && 'recently-completed-arrived'
+      )}
+    >
       <div className="flex min-w-0 items-start gap-2">
-        {project ? (
-          <ProjectMark
-            name={project.name}
-            identity={project.identity}
-            className="size-5! rounded-md! text-[0.5rem]! [&_svg]:size-3.5"
-          />
-        ) : (
-          <span
-            aria-hidden
-            className="bg-filled text-fg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-md"
-          >
-            <HashtagIcon className="size-3.5" />
-          </span>
-        )}
+        <LeadingMark row={row} />
         <div className="min-w-0 flex-1">
-          {row.type === 'issue' ? (
+          {row.type === 'goal' || row.type === 'release' ? (
+            <HighlightSummary row={row} />
+          ) : row.type === 'issue' ? (
             <>
               <IssueLink issue={row.issue} />
               <p className="text-fg-muted mt-1 truncate text-xs">

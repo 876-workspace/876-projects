@@ -113,7 +113,7 @@ export async function HomeData({
           scope: completedScope ?? 'everyone',
           scopes: [],
           windowSeconds: 86400,
-          counts: { issues: 0, agents: 0, people: 0 },
+          counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 },
           rows: [],
         }}
       />

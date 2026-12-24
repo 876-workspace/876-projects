@@ -3,8 +3,10 @@ import { prisma } from '../../db/index.js'
 import type { CompletedScope, RecentlyCompleted } from '@876/projects/contracts'
 
 export const CLOSED_WINDOW_SECONDS = 86400
+/** Used when a day is too quiet to fill the card. */
+export const QUIET_WINDOW_SECONDS = 604800
 
-type Limits = {
+export type Limits = {
   tenantId: string
   now: number
   scope: CompletedScope
@@ -15,6 +17,8 @@ type Limits = {
   /** Teams the viewer belongs to; they widen "For you" and "My projects". */
   memberTeamIds?: readonly string[]
   allowUnassignedWorkspace?: boolean
+  /** How far back to read; 24 hours unless given. */
+  windowSeconds?: RecentlyCompleted['windowSeconds']
 }
 
 type Rollup = Extract<RecentlyCompleted['rows'][number], { type: 'rollup' }>
@@ -46,18 +50,18 @@ export type ClosedFeedRow = {
 }
 
 export type ClosedFeedData = {
-  counts: RecentlyCompleted['counts']
+  counts: Pick<RecentlyCompleted['counts'], 'issues' | 'agents' | 'people'>
   issues: ClosedFeedRow[]
 }
 
-function membership(column: Prisma.Sql, values: readonly string[]) {
+export function membership(column: Prisma.Sql, values: readonly string[]) {
   return values.length
     ? Prisma.sql`${column} IN (${Prisma.join([...values])})`
     : Prisma.sql`FALSE`
 }
 
 /** Mirrors issues.repository.buildWhereClause for tenant, readable project/team and live rows. */
-function visibility(input: Limits) {
+export function visibility(input: Limits) {
   const teamMatch = membership(
     Prisma.sql`i.team_id`,
     input.readableTeamIds ?? []
@@ -87,15 +91,18 @@ function visibility(input: Limits) {
 }
 
 /** Assigned to the viewer, closed by them, or closed from a Run they started. */
-function mine({ userId }: Limits) {
+export function mine({ userId }: Limits) {
   return userId
     ? Prisma.sql`(a.assignee_user_id = ${userId} OR a.person_id = ${userId}
         OR a.run_created_by_user_id = ${userId})`
     : Prisma.sql`FALSE`
 }
 
-/** Projects the viewer is on, directly or through a member Team. */
-function myProjects(input: Limits) {
+/**
+ * Projects the viewer is on, directly or through a member Team. `row` names a
+ * relation with `tenant_id` and `project_id`.
+ */
+export function myProjects(input: Limits, row = Prisma.sql`a`) {
   const member = []
   if (input.userId) member.push(Prisma.sql`m.user_id = ${input.userId}`)
   if (input.membershipId)
@@ -103,14 +110,14 @@ function myProjects(input: Limits) {
   const direct = member.length
     ? Prisma.sql`EXISTS (
       SELECT 1 FROM projects_project_members m
-      WHERE m.tenant_id = a.tenant_id AND m.project_id = a.project_id
+      WHERE m.tenant_id = ${row}.tenant_id AND m.project_id = ${row}.project_id
         AND (${Prisma.join(member, ' OR ')})
     )`
     : Prisma.sql`FALSE`
   if (!input.memberTeamIds?.length) return direct
   return Prisma.sql`(${direct} OR EXISTS (
       SELECT 1 FROM projects_project_teams t
-      WHERE t.tenant_id = a.tenant_id AND t.project_id = a.project_id
+      WHERE t.tenant_id = ${row}.tenant_id AND t.project_id = ${row}.project_id
         AND ${membership(Prisma.sql`t.team_id`, input.memberTeamIds)}
     ))`
 }
@@ -131,7 +138,7 @@ function viewFilter(input: Limits) {
   return Prisma.sql`WHERE a.team_id = ${scope.slice('team:'.length)}`
 }
 
-function closerProjection(input: Prisma.Sql) {
+export function closerProjection(input: Prisma.Sql) {
   return Prisma.sql`
     SELECT i.*, CASE WHEN ev.actor_type = 'user' THEN COALESCE(ev.actor_id, ev.actor_user_id) END AS person_id,
       (ev.actor_type = 'agent' OR e.id IS NOT NULL) IS TRUE AS closed_by_agent,
@@ -185,7 +192,24 @@ function closerProjection(input: Prisma.Sql) {
   `
 }
 
-/** One SQL snapshot: counts and rows read the same attributed 24-hour closes. */
+/** The project joined as `p`, with the identity columns returned raw. */
+export const projectJson = Prisma.sql`CASE WHEN p.id IS NOT NULL THEN jsonb_build_object(
+  'id', p.id, 'key', p.key, 'name', p.name,
+  'manualIdentity', p.manual_identity, 'detectedIdentity', p.detected_identity
+) END`
+
+/** The team joined as `t`. */
+export const teamJson = Prisma.sql`CASE WHEN t.id IS NOT NULL THEN jsonb_build_object(
+  'id', t.id, 'name', t.name, 'icon', t.icon, 'color', t.color
+) END`
+
+/** Who and what closed the attributed issue `a`, as `jsonb_build_object` pairs. */
+export const closeFields = Prisma.sql`'runCreatedByUserId', a.run_created_by_user_id,
+  'personId', a.person_id, 'modelKey', a.model_key, 'launchModelKey', a.launch_model_key,
+  'canonicalModelKey', a.canonical_model_key,
+  'rawModelIdentifier', a.raw_model_identifier, 'harnessKey', a.harness_key`
+
+/** One SQL snapshot: counts and rows read the same attributed closes. */
 export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
   const [data] = await prisma.$queryRaw<ClosedFeedData[]>(Prisma.sql`
     WITH eligible AS NOT MATERIALIZED (
@@ -196,10 +220,10 @@ export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
       WHERE i.tenant_id = ${input.tenantId} AND i.deleted_at IS NULL AND i.archived_at IS NULL
         AND i.completed_at IS NOT NULL AND i.completed_at <= ${BigInt(input.now)}
         AND s.category = 'completed' ${visibility(input)}
-    ), day AS (
-      SELECT * FROM eligible WHERE completed_at > ${BigInt(input.now - CLOSED_WINDOW_SECONDS)}
+    ), windowed AS (
+      SELECT * FROM eligible WHERE completed_at > ${BigInt(input.now - (input.windowSeconds ?? CLOSED_WINDOW_SECONDS))}
     ), attributed AS (
-      SELECT a.* FROM (${closerProjection(Prisma.sql`day`)}) a ${viewFilter(input)}
+      SELECT a.* FROM (${closerProjection(Prisma.sql`windowed`)}) a ${viewFilter(input)}
     ), counted AS (
       SELECT jsonb_build_object(
         'issues', COUNT(*), 'agents', COUNT(*) FILTER (WHERE closed_by_agent),
@@ -209,15 +233,10 @@ export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
     SELECT counts, COALESCE((
       SELECT jsonb_agg(jsonb_build_object(
         'id', a.id, 'identifier', a.identifier, 'title', a.title, 'completedAt', a.completed_at,
-        'project', CASE WHEN p.id IS NOT NULL THEN jsonb_build_object(
-          'id', p.id, 'key', p.key, 'name', p.name,
-          'manualIdentity', p.manual_identity, 'detectedIdentity', p.detected_identity
-        ) END,
+        'project', ${projectJson},
         'goal', CASE WHEN g.id IS NOT NULL THEN jsonb_build_object('id', g.id, 'key', g.key, 'name', g.name) END,
-        'team', CASE WHEN t.id IS NOT NULL THEN jsonb_build_object('id', t.id, 'name', t.name, 'icon', t.icon, 'color', t.color) END,
-        'runCreatedByUserId', a.run_created_by_user_id,
-        'personId', a.person_id, 'modelKey', a.model_key, 'launchModelKey', a.launch_model_key, 'canonicalModelKey', a.canonical_model_key,
-        'rawModelIdentifier', a.raw_model_identifier, 'harnessKey', a.harness_key
+        'team', ${teamJson},
+        ${closeFields}
       ) ORDER BY a.completed_at DESC, a.id DESC)
       FROM attributed a
       LEFT JOIN projects_projects p ON p.tenant_id = a.tenant_id AND p.id = a.project_id

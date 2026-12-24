@@ -6,6 +6,7 @@ const mocks = vi.hoisted(() => ({
   resolveTenant: vi.fn(),
   readClosedFeed: vi.fn(),
   readActiveTeams: vi.fn(),
+  readCompletedHighlights: vi.fn(),
   listMyWorkTeamScope: vi.fn(),
   listReadableTeamIds: vi.fn(),
   listProjects: vi.fn(),
@@ -18,8 +19,12 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../tenants/index.js', () => ({ resolveTenant: mocks.resolveTenant }))
 vi.mock('./home-dashboard.closed-feed.repository.js', () => ({
   CLOSED_WINDOW_SECONDS: 86400,
+  QUIET_WINDOW_SECONDS: 604800,
   readClosedFeed: mocks.readClosedFeed,
   readActiveTeams: mocks.readActiveTeams,
+}))
+vi.mock('./home-dashboard.completed-highlights.repository.js', () => ({
+  readCompletedHighlights: mocks.readCompletedHighlights,
 }))
 vi.mock('../teams/index.js', () => ({
   listMyWorkTeamScope: mocks.listMyWorkTeamScope,
@@ -194,6 +199,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   mocks.resolveTenant.mockResolvedValue({ id: 'tenant_1' })
   mocks.readActiveTeams.mockResolvedValue([])
+  mocks.readCompletedHighlights.mockResolvedValue({ goals: [], releases: [] })
   mocks.listMyWorkTeamScope.mockResolvedValue({ readable: [], member: [] })
   mocks.listReadableTeamIds.mockResolvedValue([])
   mocks.readClosedFeed.mockResolvedValue({
@@ -258,7 +264,7 @@ describe('Home dashboard projection', () => {
       windowSeconds: 86400,
       scope: 'everyone',
       scopes: [],
-      counts: { issues: 0, agents: 0, people: 0 },
+      counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 },
       rows: [],
     })
   })
@@ -669,5 +675,225 @@ describe('Completed work views per viewer', () => {
 
     expect(result.error?.code).toBe('projects/invalid-issue-filter')
     expect(mocks.readClosedFeed).not.toHaveBeenCalled()
+  })
+})
+
+describe('Completed goals, releases and the quiet-day window', () => {
+  const access = {
+    scope: {
+      unrestricted: true,
+      readableIds: new Set<string>(),
+      writableIds: new Set<string>(),
+      hiddenIds: [],
+    },
+  }
+  const storedProject = {
+    id: 'prj_1',
+    key: 'PROJ',
+    name: 'Projects',
+    manualIdentity: null,
+    detectedIdentity: null,
+  }
+  const ago = (seconds: number) => Math.floor(Date.now() / 1000) - seconds
+  const HOUR = 3600
+  const closed = (id: string, hoursAgo: number, goalId?: string) => ({
+    id,
+    identifier: id,
+    title: id,
+    completedAt: ago(hoursAgo * HOUR),
+    project: storedProject,
+    goal: goalId ? { id: goalId, key: goalId, name: goalId } : null,
+    team: null,
+    personId: null,
+    runCreatedByUserId: null,
+    modelKey: null,
+    canonicalModelKey: null,
+    rawModelIdentifier: null,
+    harnessKey: null,
+  })
+  const feedOf = (...issues: ReturnType<typeof closed>[]) => ({
+    counts: { issues: issues.length, agents: 0, people: 0 },
+    issues,
+  })
+  const goal = (id: string, hoursAgo: number, issues: unknown[] = []) => ({
+    id,
+    key: id,
+    name: `Goal ${id}`,
+    completedAt: ago(hoursAgo * HOUR),
+    project: storedProject,
+    team: null,
+    issues,
+  })
+  const release = (id: string, hoursAgo: number, personId = 'usr_1') => ({
+    id,
+    name: `Release ${id}`,
+    version: '1.2.0',
+    completedAt: ago(hoursAgo * HOUR),
+    project: storedProject,
+    personId,
+  })
+
+  async function feed(modules = ['issues', 'goals', 'projects']) {
+    const result = await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1' },
+      modules,
+      access
+    )
+    expect(result.error).toBeNull()
+    return result.data!.recentlyCompleted
+  }
+
+  const windows = () =>
+    mocks.readClosedFeed.mock.calls.map(([input]) => input.windowSeconds)
+
+  it('reads once when the day already fills three rows', async () => {
+    mocks.readClosedFeed.mockResolvedValue(
+      feedOf(closed('a', 1), closed('b', 2), closed('c', 3, 'g'))
+    )
+
+    const result = await feed()
+
+    expect(result.windowSeconds).toBe(86400)
+    expect(mocks.readClosedFeed).toHaveBeenCalledTimes(1)
+    expect(mocks.readCompletedHighlights).toHaveBeenCalledTimes(1)
+  })
+
+  it('widens a quiet day to seven days with one more read', async () => {
+    const day = feedOf(closed('a', 1))
+    const week = feedOf(
+      closed('a', 1),
+      ...Array.from({ length: 8 }, (_, index) => closed(`w${index}`, 48, 'g'))
+    )
+    mocks.readClosedFeed.mockImplementation(async (input) =>
+      input.windowSeconds === 604800 ? week : day
+    )
+    mocks.readCompletedHighlights.mockResolvedValue({
+      goals: [],
+      releases: [release('old', 72)],
+    })
+
+    const result = await feed()
+
+    expect(result.windowSeconds).toBe(604800)
+    expect(windows()).toEqual([undefined, 604800])
+    expect(mocks.readCompletedHighlights).toHaveBeenCalledTimes(1)
+    expect(result.counts).toMatchObject({ issues: 9, goals: 0, releases: 1 })
+    expect(result.rows.map((row) => row.type)).toEqual([
+      'issue',
+      'rollup',
+      'release',
+    ])
+  })
+
+  it('leaves a goal or release older than a day out of the day', async () => {
+    mocks.readClosedFeed.mockResolvedValue(
+      feedOf(closed('a', 1), closed('b', 2), closed('c', 3, 'g'))
+    )
+    mocks.readCompletedHighlights.mockResolvedValue({
+      goals: [goal('old', 30)],
+      releases: [release('old', 30)],
+    })
+
+    const result = await feed()
+
+    expect(result.windowSeconds).toBe(86400)
+    expect(result.counts).toMatchObject({ goals: 0, releases: 0 })
+    expect(result.rows.every((row) => row.type === 'issue')).toBe(true)
+  })
+
+  it('judges a quiet day after the goal row absorbs its issues', async () => {
+    mocks.readClosedFeed.mockResolvedValue(
+      feedOf(closed('a', 1, 'g'), closed('b', 2, 'g'), closed('c', 3, 'g'))
+    )
+    mocks.readCompletedHighlights.mockResolvedValue({
+      goals: [goal('g', 1)],
+      releases: [],
+    })
+
+    const result = await feed()
+
+    expect(result.windowSeconds).toBe(604800)
+    expect(result.rows.map((row) => row.key)).toEqual(['goal-completed:g'])
+    // The issues are still counted; only their rows are replaced.
+    expect(result.counts).toMatchObject({ issues: 3, goals: 1 })
+  })
+
+  it('gives goal rows their contributors and release rows their releaser', async () => {
+    mocks.readCompletedHighlights.mockResolvedValue({
+      goals: [
+        goal('g', 1, [
+          { ...closed('a', 1), runCreatedByUserId: 'usr_1' },
+          { ...closed('b', 2), modelKey: 'model-1' },
+        ]),
+      ],
+      releases: [release('r', 2)],
+    })
+    mocks.listModels.mockResolvedValue({
+      data: [{ key: 'model-1', name: 'Model One', aliases: [] }],
+      error: null,
+    })
+    mocks.retrieveUser.mockResolvedValue({
+      data: { first_name: 'Jo', last_name: 'Henry', avatar: null },
+      error: null,
+    })
+
+    const result = await feed()
+
+    expect(mocks.retrieveUser).toHaveBeenCalledTimes(1)
+    expect(result.rows).toMatchObject([
+      {
+        type: 'goal',
+        issueCount: 2,
+        attribution: {
+          people: [{ userId: 'usr_1', name: 'Jo Henry' }],
+          models: [{ key: 'model-1', name: 'Model One' }],
+        },
+      },
+      {
+        type: 'release',
+        releaseId: 'r',
+        version: '1.2.0',
+        attribution: { people: [{ userId: 'usr_1' }], peopleCount: 1 },
+      },
+    ])
+  })
+
+  it.each([
+    [['issues'], { goals: false, releases: false }],
+    [['issues', 'goals'], { goals: true, releases: false }],
+    [['issues', 'projects'], { goals: false, releases: true }],
+  ])('reads only what %j enables', async (modules, enabled) => {
+    await feed(modules)
+
+    expect(mocks.readCompletedHighlights).toHaveBeenCalledWith(
+      expect.objectContaining({ windowSeconds: 604800 }),
+      enabled
+    )
+  })
+
+  it('passes the viewer’s readable projects to the goal and release reads', async () => {
+    await retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1' },
+      ['issues', 'goals', 'projects'],
+      {
+        scope: {
+          unrestricted: false,
+          readableIds: new Set(['prj_1']),
+          writableIds: new Set<string>(),
+          hiddenIds: ['prj_secret'],
+        },
+      }
+    )
+
+    expect(mocks.readCompletedHighlights).toHaveBeenCalledWith(
+      expect.objectContaining({
+        readableProjectIds: ['prj_1'],
+        readableTeamIds: [],
+        scope: 'for-you',
+      }),
+      expect.anything()
+    )
   })
 })

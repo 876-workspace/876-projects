@@ -20,6 +20,7 @@ export type CompletedClose = {
 const ROLLUP_SIZE = 3
 const ROLLUP_ISSUES = 10
 const ROW_LIMIT = 5
+const RESERVED_HIGHLIGHTS = 2
 const ATTRIBUTION_LIMIT = 3
 
 function compareNewest(
@@ -89,6 +90,106 @@ function issueRow(close: CompletedClose): Row {
   }
 }
 
+/** Newest first; the key breaks ties so the order ignores input order. */
+export function compareNewestRow(a: Row, b: Row): number {
+  return (
+    b.completedAt - a.completedAt ||
+    (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+  )
+}
+
+/**
+ * Up to two goal or release rows take reserved places, the rest go to work
+ * rows, and further highlights only fill places the work leaves empty. Both
+ * inputs are newest first.
+ */
+export function selectRows(
+  work: readonly Row[],
+  highlights: readonly Row[]
+): Row[] {
+  const lead = highlights.slice(0, RESERVED_HIGHLIGHTS)
+  const body = work.slice(0, ROW_LIMIT - lead.length)
+  const spare = highlights.slice(
+    RESERVED_HIGHLIGHTS,
+    RESERVED_HIGHLIGHTS + ROW_LIMIT - lead.length - body.length
+  )
+  return [...lead, ...body, ...spare].sort(compareNewestRow)
+}
+
+/** A completed goal, with the faces and models of its issues' closes. */
+export function goalRow(
+  goal: {
+    ref: Rollup['goal'] & object
+    completedAt: number
+    project: Row['project']
+    team: Attribution['team']
+  },
+  closes: readonly CompletedClose[]
+): Row {
+  const newestFirst = [...closes].sort((a, b) =>
+    compareNewest(a.issue, b.issue)
+  )
+  return {
+    type: 'goal',
+    // Not the rollup's key: finishing a goal is a new row on the card.
+    key: `goal-completed:${goal.ref.id}`,
+    project: goal.project,
+    completedAt: goal.completedAt,
+    attribution: {
+      ...attribute(newestFirst),
+      team: goal.team,
+      teamCount: goal.team ? 1 : 0,
+    },
+    goal: goal.ref,
+    issueCount: newestFirst.length,
+  }
+}
+
+export function releaseRow(release: {
+  id: string
+  name: string
+  version: string
+  completedAt: number
+  project: Row['project']
+  person: ClosingPerson | null
+}): Row {
+  return {
+    type: 'release',
+    key: `release:${release.id}`,
+    project: release.project,
+    completedAt: release.completedAt,
+    attribution: {
+      people: release.person ? [release.person] : [],
+      peopleCount: release.person ? 1 : 0,
+      models: [],
+      modelCount: 0,
+      team: null,
+      teamCount: 0,
+    },
+    releaseId: release.id,
+    name: release.name,
+    version: release.version,
+  }
+}
+
+/** The card's rows. A goal row stands in for that goal's issues and rollup. */
+export function composeCompletedRows(
+  closes: readonly CompletedClose[],
+  highlights: readonly Row[]
+): Row[] {
+  const completedGoals = new Set(
+    highlights.flatMap((row) => (row.type === 'goal' ? [row.goal.id] : []))
+  )
+  return selectRows(
+    rollUpCompletedIssues(
+      closes.filter(
+        (close) => !close.goal || !completedGoals.has(close.goal.id)
+      )
+    ),
+    [...highlights].sort(compareNewestRow)
+  )
+}
+
 /**
  * One row per goal, else project, else issue. Fewer than three closes stay as
  * their own issue rows. Who and what closed them is attribution, never the key.
@@ -129,11 +230,5 @@ export function rollUpCompletedIssues(
       issues: group.slice(0, ROLLUP_ISSUES).map((close) => close.issue),
     })
   }
-  return rows
-    .sort(
-      (a, b) =>
-        b.completedAt - a.completedAt ||
-        (a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
-    )
-    .slice(0, ROW_LIMIT)
+  return rows.sort(compareNewestRow).slice(0, ROW_LIMIT)
 }

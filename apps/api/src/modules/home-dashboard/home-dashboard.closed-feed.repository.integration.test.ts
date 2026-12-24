@@ -17,6 +17,7 @@ const databaseUrl = vi.hoisted(() => {
 
 import { prisma } from '../../db/index.js'
 import { readClosedFeed } from './home-dashboard.closed-feed.repository.js'
+import { readCompletedHighlights } from './home-dashboard.completed-highlights.repository.js'
 
 const now = 2_000_000
 const at = (secondsAgo: number) => BigInt(now - secondsAgo)
@@ -64,6 +65,103 @@ const event = (
   actorType,
   actorId,
 })
+
+/** Goals and releases, each with a twin in the hidden project. */
+async function seedHighlights() {
+  const goal = (name: string, projectName: string, data: object) =>
+    prisma.goal.create({
+      data: {
+        id: id(name),
+        tenantId,
+        projectId: id(projectName),
+        key: name,
+        name,
+        status: 'completed',
+        completedAt: at(50),
+        ...stamp,
+        ...data,
+      },
+    })
+  await goal('shipped-goal', 'open', { teamId: id('team') })
+  await goal('secret-goal', 'hidden', { ownerUserId: 'usr_secret' })
+  await goal('deleted-goal', 'open', { deletedAt: at(10) })
+  await goal('canceled-goal', 'open', { status: 'canceled' })
+  await goal('older-goal', 'open', {
+    completedAt: at(200_000),
+    ownerUserId: 'usr_owner',
+  })
+
+  for (const projectName of ['open', 'hidden']) {
+    await prisma.softwareEntity.create({
+      data: {
+        id: id(`${projectName}-entity`),
+        tenantId,
+        projectId: id(projectName),
+        key: `${projectName}-entity`,
+        name: projectName,
+        kind: 'service',
+        ...stamp,
+      },
+    })
+    await prisma.releaseUnit.create({
+      data: {
+        id: id(`${projectName}-unit`),
+        tenantId,
+        projectId: id(projectName),
+        softwareEntityId: id(`${projectName}-entity`),
+        tagPrefix: id(`${projectName}-unit`),
+        ...stamp,
+      },
+    })
+  }
+  const release = (name: string, projectName: string, data: object = {}) =>
+    prisma.release.create({
+      data: {
+        id: id(name),
+        tenantId,
+        projectId: id(projectName),
+        releaseUnitId: id(`${projectName}-unit`),
+        name,
+        version: name,
+        status: 'released',
+        releasedAt: at(60),
+        approvedByUserId: 'usr_approver',
+        ...stamp,
+        ...data,
+      },
+    })
+  await release('live-release', 'open')
+  await release('secret-release', 'hidden', { approvedByUserId: 'usr_secret' })
+  await release('draft-release', 'open', { status: 'draft' })
+  await release('withdrawn-release', 'open', { status: 'withdrawn' })
+  await prisma.activityEvent.create({
+    data: {
+      id: id('release-event'),
+      tenantId,
+      actorType: 'user',
+      actorId: 'usr_releaser',
+      entityType: 'project',
+      entityId: id('open'),
+      eventType: 'release.status_changed',
+      metadata: { releaseId: id('live-release'), to: 'released' },
+      createdAt: at(60),
+    },
+  })
+
+  // One issue in the completed goal, and one in the release.
+  await prisma.issue.create({
+    data: { ...issue('in-goal', 4, 'open'), goalId: id('shipped-goal') },
+  })
+  await prisma.issue.create({
+    data: { ...issue('in-release', 5, 'open'), releaseId: id('live-release') },
+  })
+  await prisma.issue.create({
+    data: {
+      ...issue('secret-in-goal', 6, 'hidden'),
+      goalId: id('secret-goal'),
+    },
+  })
+}
 
 describe.skipIf(!databaseUrl)('closed feed against Postgres', () => {
   beforeAll(async () => {
@@ -161,6 +259,7 @@ describe.skipIf(!databaseUrl)('closed feed against Postgres', () => {
         event('e4', 'secret', 'closed', 301, 'user', 'usr_secret'),
       ],
     })
+    await seedHighlights()
   }, 60_000)
 
   afterAll(async () => {
@@ -204,12 +303,134 @@ describe.skipIf(!databaseUrl)('closed feed against Postgres', () => {
 
   it('keeps a hidden project out of rows, people and counts', async () => {
     const data = await read()
-    expect(data.counts).toEqual({ issues: 2, agents: 1, people: 0 })
+    expect(data.counts).toEqual({ issues: 4, agents: 1, people: 0 })
     expect(data.issues.map((row) => row.id)).toEqual([
       id('finalized'),
       id('elsewhere'),
+      id('in-goal'),
+      id('in-release'),
     ])
     expect(JSON.stringify(data)).not.toContain('usr_secret')
     expect(JSON.stringify(data)).not.toContain('secret')
+  })
+
+  const highlights = (
+    overrides: Partial<Parameters<typeof readCompletedHighlights>[0]> = {},
+    modules = { goals: true, releases: true }
+  ) =>
+    readCompletedHighlights(
+      {
+        tenantId,
+        now,
+        windowSeconds: 86400,
+        scope: 'everyone',
+        readableProjectIds: [id('open')],
+        readableTeamIds: [id('team')],
+        ...overrides,
+      },
+      modules
+    )
+  const names = async (overrides: Parameters<typeof highlights>[0] = {}) => {
+    const data = await highlights(overrides)
+    return [...data.goals, ...data.releases].map((row) => row.name)
+  }
+
+  it('reads completed goals and released releases only', async () => {
+    const data = await highlights()
+
+    expect(data.goals).toMatchObject([
+      {
+        name: 'shipped-goal',
+        completedAt: now - 50,
+        project: { id: id('open') },
+        team: { id: id('team'), name: 'Core' },
+        issues: [{ id: id('in-goal'), completedAt: now - 400 }],
+      },
+    ])
+    expect(data.releases).toMatchObject([
+      {
+        name: 'live-release',
+        version: 'live-release',
+        completedAt: now - 60,
+        personId: 'usr_releaser',
+      },
+    ])
+  })
+
+  it('reaches older goals in the seven-day window', async () => {
+    expect(await names({ windowSeconds: 604800 })).toEqual([
+      'shipped-goal',
+      'older-goal',
+      'live-release',
+    ])
+  })
+
+  it('keeps a hidden project’s goal out of rows and people', async () => {
+    const { goals } = await highlights()
+
+    expect(goals).toHaveLength(1)
+    expect(JSON.stringify(goals)).not.toContain('secret')
+    expect((await highlights({ readableProjectIds: [] })).goals).toEqual([])
+  })
+
+  it('keeps a hidden project’s release out of rows and people', async () => {
+    const { releases } = await highlights()
+
+    expect(releases).toHaveLength(1)
+    expect(JSON.stringify(releases)).not.toContain('secret')
+    expect((await highlights({ readableProjectIds: [] })).releases).toEqual([])
+  })
+
+  it('shows both projects to an unrestricted viewer', async () => {
+    const seen = await names({
+      readableProjectIds: undefined,
+      readableTeamIds: undefined,
+    })
+
+    expect(seen).toEqual(
+      expect.arrayContaining(['secret-goal', 'secret-release'])
+    )
+  })
+
+  it('does not name a team the viewer cannot read', async () => {
+    const { goals } = await highlights({ readableTeamIds: [] })
+
+    expect(goals[0]).toMatchObject({ team: null })
+  })
+
+  it('reads nothing for a module that is off', async () => {
+    expect(await highlights({}, { goals: false, releases: false })).toEqual({
+      goals: [],
+      releases: [],
+    })
+  })
+
+  it('narrows goals and releases to the chosen view', async () => {
+    expect(await names({ scope: 'mine', userId: 'usr_releaser' })).toEqual([
+      'live-release',
+    ])
+    expect(
+      await names({
+        scope: 'mine',
+        userId: 'usr_owner',
+        windowSeconds: 604800,
+      })
+    ).toEqual(['older-goal'])
+    expect(await names({ scope: 'mine', userId: null })).toEqual([])
+    expect(await names({ scope: `team:${id('team')}` })).toEqual([
+      'shipped-goal',
+    ])
+    expect(await names({ scope: 'projects', userId: 'usr_nobody' })).toEqual([])
+    expect(
+      await names({
+        scope: 'for-you',
+        userId: 'usr_releaser',
+        memberTeamIds: [id('team')],
+      })
+    ).toEqual(['shipped-goal', 'live-release'])
+  })
+
+  it('never widens a view past the readable projects', async () => {
+    expect(await names({ scope: 'mine', userId: 'usr_secret' })).toEqual([])
   })
 })

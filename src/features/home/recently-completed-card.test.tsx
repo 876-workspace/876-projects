@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   decodeIssueFilterParam,
@@ -97,24 +98,24 @@ const member: RecentlyCompleted = {
   scope: 'for-you',
   scopes: memberViews,
   windowSeconds: 86400,
-  counts: { issues: 0, agents: 0, people: 0 },
+  counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 },
   rows: [],
 }
 const empty: RecentlyCompleted = {
   scope: 'everyone',
   scopes: adminViews,
   windowSeconds: 86400,
-  counts: { issues: 0, agents: 0, people: 0 },
+  counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 },
   rows: [],
 }
 const feed = (...rows: Row[]): RecentlyCompleted => ({
   ...empty,
-  counts: { issues: 3, agents: 0, people: 3 },
+  counts: { issues: 3, goals: 0, releases: 0, agents: 0, people: 3 },
   rows,
 })
 const initial: RecentlyCompleted = {
   ...feed(issueRow),
-  counts: { issues: 1, agents: 0, people: 1 },
+  counts: { issues: 1, goals: 0, releases: 0, agents: 0, people: 1 },
 }
 const card = (value: RecentlyCompleted) => (
   <RecentlyCompletedCard initial={value} now={2000} />
@@ -469,5 +470,177 @@ describe('Recently completed views', () => {
     expect(
       await screen.findByText('Nothing completed by Alpha in the last 24 hours')
     ).toBeVisible()
+  })
+})
+
+const goalCompleted: Row = {
+  type: 'goal',
+  key: 'goal-completed:goal_1',
+  project,
+  completedAt: 1900,
+  attribution,
+  goal: { id: 'goal_1', key: 'G-1', name: 'Faster Home' },
+  issueCount: 16,
+}
+const released: Row = {
+  type: 'release',
+  key: 'release:rel_1',
+  project,
+  completedAt: 1800,
+  attribution,
+  releaseId: 'rel_1',
+  name: 'Projects 1.2',
+  version: '1.2.0',
+}
+
+describe('Goal and release rows', () => {
+  it('shows a completed goal with its own mark and context', () => {
+    render(card(feed(goalCompleted)))
+
+    expect(screen.getByRole('img', { name: 'Goal' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Faster Home' })).toHaveAttribute(
+      'href',
+      '/goals/goal_1'
+    )
+    expect(screen.getByRole('listitem')).toHaveTextContent(
+      'Goal completed · 16 issues · Projects'
+    )
+    expect(screen.queryByRole('img', { name: 'Projects' })).toBeNull()
+    expect(screen.getByRole('img', { name: 'Jo Henry' })).toBeVisible()
+  })
+
+  it('shows a release with its version', () => {
+    render(card(feed(released)))
+
+    expect(screen.getByRole('img', { name: 'Release' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Projects 1.2' })).toHaveAttribute(
+      'href',
+      '/projects/p/releases/rel_1'
+    )
+    expect(screen.getByRole('listitem')).toHaveTextContent(
+      'Release · 1.2.0 · Projects'
+    )
+  })
+
+  it.each([
+    [
+      { issues: 16, goals: 1, releases: 1 },
+      86400 as const,
+      '16 issues completed in the last 24 hours · 1 goal · 1 release',
+    ],
+    [
+      { issues: 9, goals: 2, releases: 3 },
+      604800 as const,
+      '9 issues completed in the last 7 days · 2 goals · 3 releases',
+    ],
+    [
+      { issues: 0, goals: 0, releases: 1 },
+      86400 as const,
+      '0 issues completed in the last 24 hours · 1 release',
+    ],
+    [
+      { issues: 0, goals: 0, releases: 0 },
+      604800 as const,
+      'Nothing completed in the last 7 days',
+    ],
+  ])('lists %j without adding them together', (counts, windowSeconds, line) => {
+    render(
+      card({
+        ...empty,
+        windowSeconds,
+        counts: { ...counts, agents: 0, people: 0 },
+      })
+    )
+
+    expect(screen.getByText(line)).toBeVisible()
+  })
+
+  it('names the seven-day window in an empty view', () => {
+    render(card({ ...empty, scope: 'mine', windowSeconds: 604800 }))
+
+    expect(
+      screen.getByText('Nothing of yours in the last 7 days')
+    ).toBeVisible()
+  })
+})
+
+describe('Newly arrived rows', () => {
+  const shimmered = () =>
+    screen
+      .getAllByRole('listitem')
+      .filter((item) => item.classList.contains('recently-completed-arrived'))
+
+  it('shimmers only a row the last snapshot did not have', () => {
+    const view = render(card(feed(issueRow)))
+    expect(shimmered()).toHaveLength(0)
+
+    view.rerender(card(feed(goalCompleted, issueRow)))
+
+    expect(shimmered()).toHaveLength(1)
+    expect(shimmered()[0]).toHaveTextContent('Faster Home')
+
+    view.rerender(card(feed(goalCompleted, issueRow)))
+    expect(shimmered()).toHaveLength(0)
+  })
+
+  it('does not shimmer another view’s rows', async () => {
+    load.mockResolvedValue({
+      data: { ...feed(released), scope: 'mine' },
+      error: null,
+    })
+    render(card(initial))
+    fireEvent.click(screen.getByRole('button', { name: 'Mine' }))
+
+    expect(
+      await screen.findByRole('link', { name: 'Projects 1.2' })
+    ).toBeVisible()
+    expect(shimmered()).toHaveLength(0)
+  })
+
+  it('animates once, and not under reduced motion', () => {
+    const css = readFileSync(
+      'src/features/home/recently-completed-row.css',
+      'utf8'
+    )
+
+    const [outside, inside] = css.split(
+      '@media (prefers-reduced-motion: no-preference)'
+    )
+    expect(outside).not.toContain('animation:')
+    expect(inside).toMatch(
+      /animation: recently-completed-arrived [^;]* 1 both;/
+    )
+  })
+})
+
+describe('Row meta line on a phone', () => {
+  it('keeps the model whole and lets the label truncate first', () => {
+    const { container } = render(
+      card(
+        feed({
+          ...issueRow,
+          attribution: {
+            ...attribution,
+            models: [{ key: 'claude-opus-5-6', name: 'Claude Opus 5.6' }],
+            modelCount: 1,
+          },
+        })
+      )
+    )
+    const model = container.querySelector('[data-slot="row-model"]')!
+
+    expect(model).toHaveTextContent('Claude Opus 5.6')
+    expect(model).toHaveClass('shrink-0')
+    expect(model).not.toHaveClass('truncate')
+    expect(model.parentElement).toHaveClass('shrink-0')
+    expect(container.querySelector('[data-slot="model-name"]')).not.toHaveClass(
+      'truncate'
+    )
+    const label = container.querySelector('[data-slot="row-label"]')!
+    expect(label).toHaveClass('truncate', 'min-w-0')
+    // The faces share the label's side and never shrink.
+    expect(
+      within(label.parentElement!).getByRole('img', { name: 'Jo Henry' })
+    ).toHaveClass('shrink-0')
   })
 })

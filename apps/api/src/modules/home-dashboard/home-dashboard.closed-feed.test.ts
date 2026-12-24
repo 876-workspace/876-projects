@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
+  composeCompletedRows,
+  goalRow,
+  releaseRow,
   rollUpCompletedIssues,
+  selectRows,
   type CompletedClose,
 } from './home-dashboard.closed-feed.js'
 
@@ -215,5 +219,121 @@ describe('row attribution', () => {
       close('c', 100, { team: team('u') }),
     ])
     expect(several[0]?.attribution).toMatchObject({ team: null, teamCount: 2 })
+  })
+})
+
+const completedGoal = (
+  id: string,
+  completedAt: number,
+  closes: CompletedClose[] = []
+) =>
+  goalRow(
+    {
+      ref: { id, key: id, name: id },
+      completedAt,
+      project,
+      team: null,
+    },
+    closes
+  )
+
+const release = (id: string, completedAt: number) =>
+  releaseRow({
+    id,
+    name: id,
+    version: '1.0.0',
+    completedAt,
+    project,
+    person: person('usr_1'),
+  })
+
+describe('goal and release rows', () => {
+  it('replaces a completed goal’s issue rows and rollup', () => {
+    const rows = composeCompletedRows(
+      [
+        ...batch('g', 16, 3000, { goal }),
+        close('other', 100, { project: other }),
+      ],
+      [completedGoal(goal.id, 3100)]
+    )
+
+    expect(keys(rows)).toEqual(['goal-completed:goal_1', 'issue:other'])
+  })
+
+  it('leaves the issues of a goal that is not completed', () => {
+    const rows = composeCompletedRows(batch('g', 3, 3000, { goal }), [
+      completedGoal('goal_2', 100),
+    ])
+
+    expect(keys(rows)).toEqual(['goal:goal_1', 'goal-completed:goal_2'])
+  })
+
+  it('counts a goal’s issues and names who closed them', () => {
+    const row = completedGoal(goal.id, 3000, [
+      close('a', 100, { model: model('opus') }),
+      close('b', 200, { person: person('usr_2') }),
+    ])
+
+    expect(row).toMatchObject({
+      type: 'goal',
+      issueCount: 2,
+      completedAt: 3000,
+      attribution: {
+        people: [person('usr_2')],
+        models: [model('opus')],
+        team: null,
+        teamCount: 0,
+      },
+    })
+  })
+
+  const projects = (count: number) =>
+    Array.from({ length: count }, (_, index) =>
+      batch(`p${index}_`, 3, 1000 - index * 10, {
+        project: { id: `p${index}`, key: `P${index}`, name: `P${index}` },
+      })
+    ).flat()
+
+  it('lets two highlights lead, then three work rows, newest first', () => {
+    const rows = composeCompletedRows(projects(10), [
+      completedGoal('old', 10),
+      completedGoal('newer', 995),
+      completedGoal('oldest', 5),
+      release('r', 2000),
+    ])
+
+    expect(keys(rows)).toEqual([
+      'release:r',
+      'project:p0',
+      'goal-completed:newer',
+      'project:p1',
+      'project:p2',
+    ])
+  })
+
+  it('fills places the work leaves empty with more highlights', () => {
+    const highlights = [5, 4, 3, 2, 1].map((at) => release(`r${at}`, at))
+
+    expect(keys(selectRows([], highlights))).toEqual([
+      'release:r5',
+      'release:r4',
+      'release:r3',
+      'release:r2',
+      'release:r1',
+    ])
+    const work = rollUpCompletedIssues([close('a', 100), close('b', 99)])
+    expect(keys(selectRows(work, highlights))).toEqual([
+      'issue:a',
+      'issue:b',
+      'release:r5',
+      'release:r4',
+      'release:r3',
+    ])
+  })
+
+  it('gives all five places to work when nothing else completed', () => {
+    const work = rollUpCompletedIssues(projects(8))
+
+    expect(selectRows(work, [])).toEqual(work)
   })
 })
