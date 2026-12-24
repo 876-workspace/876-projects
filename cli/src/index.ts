@@ -123,3 +123,13 @@ export type {
   StartRexRecipeInput,
   StartRexRecipeResult,
 } from './daemon/rex-recipe-launcher.js'
+export { cachedRead } from './local-cache.js'
+export { readSessionState } from './session-state.js'
+export {
+  flushSessionUpdate,
+  supersedeSessionUpdate,
+} from './session-updates.js'
+export {
+  createFileServiceTokenStore,
+  retryRejectedServiceToken,
+} from './integration/service-token-store.js'
