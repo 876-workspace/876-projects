@@ -417,6 +417,9 @@ describe('incident replay', () => {
                 },
               }),
           },
+          preferences: {
+            list: async () => ok([{ key: 'delegation.access.organization', value: 'trusted' }]),
+          },
         },
         launch: {
           issueDelegationToken: async () =>
@@ -611,7 +614,7 @@ describe('incident replay', () => {
       timing: { startupWindowMs: 600, startupPollMs: 40 },
     })
     await launchFake(client, 'agex_7', 'never-connect-sleep.mjs', {
-      FAKE_SLEEP_MS: '1500',
+      FAKE_SLEEP_MS: '4000',
     })
     await until(() =>
       api.delivered.some(

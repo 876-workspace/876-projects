@@ -176,6 +176,7 @@ it('submits a synthetic recovery report when a child ends without a report', asy
               title: 'Worker',
               stage: 'implementing',
               state: 'active',
+              executionStatus: 'running',
               outcome: null,
               summary: null,
               note: null,

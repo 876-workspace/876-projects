@@ -492,8 +492,16 @@ export function registerDelegateTools(
           .describe(
             "Sensitivity of the data the new Brief touches. The project's execution rules may limit which workers can take it."
           ),
-        runtime: z.enum(['rex', 't3']).optional(),
-        worktree: z.boolean().optional(),
+        runtime: z
+          .enum(['rex', 't3'])
+          .optional()
+          .describe(
+            'Worker runtime: rex starts the worker; t3 only prepares the recipe.'
+          ),
+        worktree: z
+          .boolean()
+          .optional()
+          .describe('Run the worker in its own Git worktree.'),
         after: z
           .array(z.string().trim().min(1))
           .max(100)

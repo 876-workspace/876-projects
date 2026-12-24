@@ -6,19 +6,24 @@ import { z } from 'zod'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
 
-const key = z.string().regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
-const fieldType = z.enum([
-  'text',
-  'textarea',
-  'number',
-  'decimal',
-  'boolean',
-  'date',
-  'select',
-  'multi-select',
-  'user',
-  'url',
-])
+const key = z
+  .string()
+  .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
+  .describe('Stable lowercase key, with words separated by hyphens.')
+const fieldType = z
+  .enum([
+    'text',
+    'textarea',
+    'number',
+    'decimal',
+    'boolean',
+    'date',
+    'select',
+    'multi-select',
+    'user',
+    'url',
+  ])
+  .describe('The type of value the field holds.')
 const options = z
   .array(
     z.strictObject({
@@ -31,14 +36,35 @@ const options = z
       new Set(values.map((option) => option.key)).size === values.length,
     'Option keys must be unique.'
   )
+  .describe('The choices of a select or multi-select field.')
 const common = {
-  label: z.string().trim().min(1).max(100),
+  label: z
+    .string()
+    .trim()
+    .min(1)
+    .max(100)
+    .describe('The name people see for the field.'),
   fieldType,
   options: options.optional(),
-  required: z.boolean().optional(),
-  description: z.string().trim().nullable().optional(),
-  position: z.number().int().optional(),
-  typeIds: z.array(z.string().trim().min(1)).optional(),
+  required: z
+    .boolean()
+    .optional()
+    .describe('Whether an Issue must have a value for this field.'),
+  description: z
+    .string()
+    .trim()
+    .nullable()
+    .optional()
+    .describe('Help text for the field; null clears it.'),
+  position: z
+    .number()
+    .int()
+    .optional()
+    .describe('Where the field sits among the custom fields.'),
+  typeIds: z
+    .array(z.string().trim().min(1))
+    .optional()
+    .describe('IDs of the work item types the field applies to.'),
 }
 const fieldId = z.string().trim().min(1).describe('The Issue custom field ID.')
 const create = z.strictObject({ key, ...common }).superRefine((input, ctx) => {

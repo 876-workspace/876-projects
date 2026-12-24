@@ -140,6 +140,9 @@ function fakeDelegationApi(executions: Record<string, unknown>[]) {
       agentConfiguration: {
         routing: async () => ok({ policy: { routesByRole: { implementer: [{ model: 'gpt-5.4', harness: 'codex' }, { model: 'gpt-5.1', harness: 'codex' }] } } }),
       },
+      preferences: {
+        list: async () => ok([{ key: 'delegation.access.organization', value: 'trusted' }]),
+      },
     },
     launch: {
       issueDelegationToken: async () => ok({ id: 'tok', token: 'secret', expiresAt: Math.floor(Date.now() / 1000) + 7200 }),

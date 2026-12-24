@@ -375,7 +375,7 @@ describe('daemon', () => {
     }
   }, 30_000)
 
-  it('starts a launch and logs a warning while memory is short', async () => {
+  it('queues a launch while memory headroom is short', async () => {
     meminfo = 'MemAvailable: 102400 kB'
     const { client } = await start()
     const launched = await client.call('launch', {
@@ -384,12 +384,14 @@ describe('daemon', () => {
       env: {},
       cwd: repo,
     })
-    expect(launched.state).toBe('running')
-    await until(async () =>
-      (await readFile(daemonPaths(home, env()).log, 'utf8')).includes(
-        'low memory: 100 MB free; the kernel may end a worker'
-      )
-    )
+    expect(launched).toMatchObject({
+      state: 'queued',
+      admission: {
+        decision: 'queued',
+        reasonCode: 'MACHINE_AT_CAPACITY',
+        reason: expect.stringContaining('memory headroom 100 MB'),
+      },
+    })
   })
 
   it('queues a launch until its dependency has finished', async () => {

@@ -482,8 +482,12 @@ describe('supervised launches', () => {
     const pid = runtimeUpdates().find(
       (body) => body.runtimeStatus === 'starting'
     )?.pid as number
-    // Let the daemon see the descendant before the worker ends.
-    await pause(300)
+    // Let the daemon see the descendant before the worker ends; a fixed
+    // pause is too short when the process-table scan is slow under load.
+    const seen = (
+      engine as unknown as { seenDescendantPids: Map<string, Set<number>> }
+    ).seenDescendantPids
+    await until(() => [...seen.values()].some((pids) => pids.size > 0))
     process.kill(-pid, 'SIGTERM')
     expect(await until(ended)).toMatchObject({
       endClass: 'oom',

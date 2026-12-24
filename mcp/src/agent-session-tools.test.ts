@@ -1661,6 +1661,7 @@ describe('bundled role defaults', () => {
       goalId: null,
       title: 'Coordinate batch',
       stage: 'planning',
+      executionStatus: 'active',
       state: 'active',
       outcome: null,
       summary: null,

@@ -46,6 +46,7 @@ beforeEach(async () => {
     version: 'test',
     commit: '1f880227',
     api: () => api,
+    maxWorkers: 4,
     timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
     readPressure: async () => 'some avg10=0.00',
@@ -100,14 +101,14 @@ describe('daemon commands', () => {
       outboxDepth: 0,
       headroom: {
         workers: 0,
-        maxWorkers: null,
+        maxWorkers: 4,
         availableMb: 8192,
       },
     })
 
     lines = []
     expect(await commandDaemon(host(), out, ['status'])).toBe(0)
-    expect(lines).toContain('workers 0 (no limit set), 8192 MB available')
+    expect(lines).toContain('workers 0 of 4, 8192 MB available')
   })
 
   it('strips session env vars inside daemon run while preserving host CLAUDE_CODE_* settings', async () => {

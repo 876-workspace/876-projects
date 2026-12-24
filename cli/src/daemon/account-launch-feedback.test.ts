@@ -97,6 +97,6 @@ it('defaults bare usage to quota across every account and reported bucket', asyn
     })
   ).toBe(0)
   expect(log).toHaveBeenCalledWith(
-    expect.stringMatching(/agy1[\s\S]*80% left in neon\/rolling[\s\S]*agy2/)
+    expect.stringMatching(/agy1[\s\S]*neon\/rolling: available, 20% used[\s\S]*agy2/)
   )
 })

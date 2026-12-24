@@ -349,45 +349,23 @@ describe('offline eight76 launches', () => {
     })
   })
 
-  it('does not start an offline delegate whose predecessors cannot be checked', async () => {
-    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
-    const code = await cli(
-      'delegate',
-      '--task',
-      'Work after two predecessors',
-      ...launchTarget(),
-      '--after',
-      'agex_first',
-      '--after',
-      'agex_second',
-      '--wait',
-      '--json'
-    )
-
-    expect(code).toBe(1)
-    expect(lines.map((line) => JSON.parse(line))).toEqual([
-      {
-        ok: false,
-        error:
-          'A local 876 daemon is required to queue a delegation with --after.',
-      },
-    ])
-    expect(await readdir(state).catch(() => [])).not.toContain('runs')
-  })
-
-  it('launches delegate on 402 and syncs once the parent is supplied', async () => {
+  it('launches run on 402 and syncs once the parent is supplied', async () => {
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
     expect(
       await cli(
-        'delegate',
-        '--task',
-        'Fix a defect',
+        'run',
         ...launchTarget(),
-        '--wait',
-        '--json'
+        '--name',
+        'quota-run',
+        '--json',
+        '--',
+        'Fix a defect'
       )
     ).toBe(0)
-    const { localExecutionId: id, logFile } = JSON.parse(lines[0]!)
+    const { localExecutionId: id, logFile, pid } = JSON.parse(lines[0]!)
+    await vi.waitFor(async () =>
+      expect(await isProcessAlive(pid, null)).toBe(false)
+    )
     expect(errors[0]).toContain('402 payment/quota')
     const record = await readOfflineExecution(home, id)
     expect(record).toMatchObject({
@@ -430,20 +408,32 @@ describe('offline eight76 launches', () => {
       await writeFile(join(home, 'codex'), '#!/bin/sh\nkill -KILL $$\n', {
         mode: 0o700,
       })
+      const id = newOfflineExecutionId()
       expect(
-        await cli(
-          'delegate',
-          '--task',
-          'Work',
-          ...launchTarget(),
-          '--wait',
-          '--json'
+        await launchOffline(
+          env,
+          { log: (line) => lines.push(line), error: (line) => errors.push(line) },
+          {
+            id,
+            organizationId: 'org_1',
+            outage: 'offline',
+            access: 'standard',
+            parentExecutionId: 'agex_caller',
+            cwd: home,
+            request: {
+              task: 'Work',
+              target: { harness: 'codex', model: 'gpt-5', effort: 'high' },
+            },
+            json: true,
+            waitMs: 30_000,
+          }
         )
       ).toBe(1)
-      const { localExecutionId } = JSON.parse(lines[0]!)
-      expect(
-        (await readOfflineExecution(home, localExecutionId))?.exit
-      ).toEqual({ code: null, signal: 'SIGKILL', exitedAt: expect.any(Number) })
+      expect((await readOfflineExecution(home, id))?.exit).toEqual({
+        code: null,
+        signal: 'SIGKILL',
+        exitedAt: expect.any(Number),
+      })
     }
   )
 
@@ -487,16 +477,17 @@ describe('offline eight76 launches', () => {
     expect(await readOfflineExecution(home, id)).toBeNull()
   })
 
-  it('syncs a delegate with a parent hint on daemon startup', async () => {
+  it('syncs a run with a parent hint on daemon startup', async () => {
     vi.stubEnv('PROJECTS_PARENT_SESSION', 'agex_original')
     expect(
       await cli(
-        'delegate',
-        '--task',
-        'Work',
+        'run',
         ...launchTarget(),
-        '--wait',
-        '--json'
+        '--name',
+        'hinted-run',
+        '--json',
+        '--',
+        'Work'
       )
     ).toBe(0)
     const { localExecutionId: id } = JSON.parse(lines[0]!)
@@ -526,18 +517,8 @@ describe('offline eight76 launches', () => {
     }
   })
 
-  it('does not launch either command when the reachable API rejects the parent', async () => {
+  it('does not launch when the reachable API rejects the parent', async () => {
     apiState = 'bad-parent'
-    expect(
-      await cli(
-        'delegate',
-        '--task',
-        'Work',
-        ...launchTarget(),
-        '--parent',
-        'agex_missing'
-      )
-    ).toBe(1)
     expect(
       await cli(
         'run',
@@ -551,7 +532,6 @@ describe('offline eight76 launches', () => {
       )
     ).toBe(1)
     expect(lines).toEqual([
-      'Error [projects/execution-parent-not-found]: Parent execution was not found.',
       'Error [projects/execution-parent-not-found]: Parent execution was not found.',
     ])
     await expect(readdir(state)).rejects.toMatchObject({ code: 'ENOENT' })

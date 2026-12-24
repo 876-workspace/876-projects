@@ -57,6 +57,8 @@ const NEW_PROJECT_RECORD_OPERATIONS = new Set([
 ])
 
 const legacyAllowsWorker = (op: Operation): boolean => {
+  // Documentation proposals now use the worker capability on these workflows.
+  if (op.id === 'docs.write' || op.id === 'docs.annotate_error') return true
   const entry = MCP_TOOL_POLICY[op.registeredName]
   if (!entry) return false
   if (!ROLE_CAPABILITIES.worker.includes(entry.capability)) return false

@@ -22,7 +22,12 @@ export const issueClaimOrCreateSchema = z.object({
     .describe(
       'A `df1:` defect fingerprint, or the failing command, test id or error text to fingerprint (then repository is required).'
     ),
-  title: z.string().trim().min(1).max(300),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(300)
+    .describe('Title of the Issue to create when none matches.'),
   finding: z
     .enum(['owned_defect', 'operational', 'unverified'])
     .describe(
@@ -33,13 +38,30 @@ export const issueClaimOrCreateSchema = z.object({
     .max(200)
     .optional()
     .describe('Path globs you will change.'),
-  evidence: z.string().trim().min(1).max(4000).describe('One line of evidence.'),
+  evidence: z
+    .string()
+    .trim()
+    .min(1)
+    .max(4000)
+    .describe('One line of evidence.'),
   join: z
     .boolean()
     .optional()
-    .describe('Share a claimed Issue: the same delivery, a review or a fix pass.'),
-  repository: z.string().trim().min(1).optional(),
-  branch: z.string().trim().min(1).optional(),
+    .describe(
+      'Share a claimed Issue: the same delivery, a review or a fix pass.'
+    ),
+  repository: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Repository the failure was seen in, such as owner/name.'),
+  branch: z
+    .string()
+    .trim()
+    .min(1)
+    .optional()
+    .describe('Branch the failure was seen on.'),
   session: z
     .string()
     .trim()
@@ -98,7 +120,8 @@ export function registerClaimTools(
       if (!session)
         return toolError({
           code: 'validation/invalid-arguments',
-          message: 'session: no current Projects session; pass your session id.',
+          message:
+            'session: no current Projects session; pass your session id.',
         })
       let fingerprint: string
       let normalized: string
