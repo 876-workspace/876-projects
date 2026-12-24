@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798131418,
+  "importedAt": 1798132282,
   "project": "PROJ",
   "planId": "wpg_01a2a8fb55fc770bbf9d134bbae5e28a",
   "runId": "imprun_01a2a8fb5bb875deb184c1065c93aca8",
@@ -31,7 +31,7 @@
     "briefs/01-token-pass-window-account-name-and-install-settings.md": {
       "kind": "brief",
       "id": "impbrf_01a2a8fb608c750c9ca2a7ae7d324930",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Token Pass window, account name and install settings",
         "objective": "Token Pass usage is read, named and kept correctly from the machine's settings to the usage ring.",
