@@ -10,9 +10,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push, refresh: mocks.refresh }),
 }))
-vi.mock('@/lib/client/collaboration', () => ({
-  discussionsClient: { reply: mocks.reply },
-}))
+vi.mock('@/lib/client/collaboration', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/lib/client/collaboration')>()
+  return {
+    ...actual,
+    discussionsClient: { ...actual.discussionsClient, reply: mocks.reply },
+  }
+})
 
 import type { UiDiscussionPost } from '@/types/collaboration'
 

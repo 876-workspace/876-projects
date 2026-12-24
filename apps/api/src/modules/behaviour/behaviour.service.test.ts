@@ -9,6 +9,7 @@ import {
   createFakeServiceAuthenticator,
   fakePrincipal,
 } from '../../test/fake-service-auth.js'
+import { completeProjectAccessPrisma } from '../../test/project-access-prisma.js'
 
 const mocks = vi.hoisted(() => ({
   verifySessionToken: vi.fn(),
@@ -120,6 +121,10 @@ function buildApp() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(mocks.prisma, {
+    organizationForTenant: (tenantId) =>
+      tenantId === TEN_1 ? ORG_1 : tenantId === TEN_2 ? ORG_2 : null,
+  })
   setServiceAuthenticatorForTests(
     createFakeServiceAuthenticator({
       [SERVICE_TOKEN]: fakePrincipal({ scopes: ['projects.platform.manage'] }),
@@ -189,7 +194,8 @@ beforeEach(() => {
   mocks.prisma.softwareStatement.findMany.mockResolvedValue([])
   mocks.prisma.verification.findMany.mockResolvedValue([])
   mocks.prisma.$transaction.mockImplementation(
-    async (fn: (tx: typeof mocks.prisma) => Promise<unknown>) => fn(mocks.prisma)
+    async (fn: (tx: typeof mocks.prisma) => Promise<unknown>) =>
+      fn(mocks.prisma)
   )
 })
 
@@ -587,7 +593,9 @@ describe('behaviour service recording, risk enforcement, surprise, and tenant is
     })
 
     const crossOrgCheck = await request(app)
-      .post(`/v1/organizations/${ORG_2}/projects/${PRJ_1}/behaviour-changes/check`)
+      .post(
+        `/v1/organizations/${ORG_2}/projects/${PRJ_1}/behaviour-changes/check`
+      )
       .set({ authorization: `Bearer ${PERSON_TOKEN}` })
       .send({ paths: ['apps/invoice/src/late-fees.ts'] })
     expect(crossOrgCheck.status).toBe(404)
@@ -645,23 +653,33 @@ describe('behaviour service recording, risk enforcement, surprise, and tenant is
     )
 
     // Unlinked money change cannot be filed as low risk / needsReview false.
-    const unlinkedMoney = await createBehaviourChange(agentActor, ORG_1, PRJ_1, {
-      category: 'changed',
-      summary: 'Changes invoice late fee calculation.',
-      risk: 'low',
-      needsReview: false,
-    })
+    const unlinkedMoney = await createBehaviourChange(
+      agentActor,
+      ORG_1,
+      PRJ_1,
+      {
+        category: 'changed',
+        summary: 'Changes invoice late fee calculation.',
+        risk: 'low',
+        needsReview: false,
+      }
+    )
     expect(unlinkedMoney.error).toBeNull()
     expect(unlinkedMoney.data?.risk).toBe('high')
     expect(unlinkedMoney.data?.needsReview).toBe(true)
 
     // Unlinked benign change still requires review.
-    const unlinkedBenign = await createBehaviourChange(agentActor, ORG_1, PRJ_1, {
-      category: 'changed',
-      summary: 'Adjusted sidebar icon padding.',
-      risk: 'low',
-      needsReview: false,
-    })
+    const unlinkedBenign = await createBehaviourChange(
+      agentActor,
+      ORG_1,
+      PRJ_1,
+      {
+        category: 'changed',
+        summary: 'Adjusted sidebar icon padding.',
+        risk: 'low',
+        needsReview: false,
+      }
+    )
     expect(unlinkedBenign.error).toBeNull()
     expect(unlinkedBenign.data?.risk).toBe('low')
     expect(unlinkedBenign.data?.needsReview).toBe(true)
@@ -726,7 +744,9 @@ describe('behaviour service recording, risk enforcement, surprise, and tenant is
       'bchg_rev',
       { needsReview: true }
     )
-    expect(mutateNeedsReview.error?.code).toBe('projects/knowledge-person-required')
+    expect(mutateNeedsReview.error?.code).toBe(
+      'projects/knowledge-person-required'
+    )
     expect(mocks.prisma.behaviourChange.update).not.toHaveBeenCalled()
   })
 
@@ -755,11 +775,15 @@ describe('behaviour service recording, risk enforcement, surprise, and tenant is
 
     // Delegated worker cannot mark reviewed.
     const workerReview = await request(app)
-      .patch(`/v1/organizations/${ORG_1}/projects/${PRJ_1}/behaviour-changes/bchg_1`)
+      .patch(
+        `/v1/organizations/${ORG_1}/projects/${PRJ_1}/behaviour-changes/bchg_1`
+      )
       .set({ authorization: 'Bearer pjdt_worker_secret' })
       .send({ reviewed: true })
     expect(workerReview.status).toBe(403)
-    expect(workerReview.body.error?.code).toBe('projects/knowledge-person-required')
+    expect(workerReview.body.error?.code).toBe(
+      'projects/knowledge-person-required'
+    )
 
     // Delegated worker cannot call surprise (blocked at worker allowlist).
     const workerSurprise = await request(app)
