@@ -5,6 +5,23 @@ export const VITAL_NAMES = ['LCP', 'INP', 'CLS', 'TTFB'] as const
 
 /** Batches larger than this are dropped, not stored. */
 export const MAX_VITALS_PER_BATCH = 20
+export const MAX_TIMINGS_PER_BATCH = 20
+
+/**
+ * What a person saw, and when: the frame on launch, then for an in-app move the
+ * response to the tap, the skeleton and the page's data. `shell-visible` is the
+ * stored shell of an installed app.
+ */
+export const TIMING_NAMES = [
+  'frame-visible',
+  'navigation-feedback',
+  'navigation-skeleton',
+  'navigation-ready',
+  'shell-visible',
+] as const
+
+/** A longer wait is a stopped or backgrounded page, not a measurement. */
+export const MAX_TIMING_MS = 120_000
 
 export const vitalSchema = z.strictObject({
   name: z.enum(VITAL_NAMES),
@@ -12,23 +29,37 @@ export const vitalSchema = z.strictObject({
   rating: z.enum(['good', 'needs-improvement', 'poor']),
 })
 
+export const timingSchema = z.strictObject({
+  name: z.enum(TIMING_NAMES),
+  value: z.number().finite().nonnegative().max(MAX_TIMING_MS),
+  launch: z.enum(['browser', 'installed']),
+  worker: z.enum(['cold', 'warm', 'unknown']),
+})
+
 /**
  * One page view's metrics. No user, organization, path values, query string
  * or user agent: the route is the pattern (`/users/[username]`).
  */
-export const vitalsBatchSchema = z.strictObject({
-  route: z
-    .string()
-    .max(200)
-    .regex(/^\/[\w\-[\]./()@]*$/),
-  sizeClass: z.enum(['compact', 'medium', 'expanded']),
-  perfTier: z.enum(['full', 'lite']),
-  connection: z.enum(['slow-2g', '2g', '3g', '4g', 'unknown']),
-  buildId: z.string().max(64),
-  metrics: z.array(vitalSchema).min(1),
-})
+export const vitalsBatchSchema = z
+  .strictObject({
+    route: z
+      .string()
+      .max(200)
+      .regex(/^\/[\w\-[\]./()@]*$/),
+    sizeClass: z.enum(['compact', 'medium', 'expanded']),
+    perfTier: z.enum(['full', 'lite']),
+    connection: z.enum(['slow-2g', '2g', '3g', '4g', 'unknown']),
+    buildId: z.string().max(64),
+    metrics: z.array(vitalSchema),
+    timings: z.array(timingSchema).default([]),
+  })
+  .refine((batch) => batch.metrics.length + batch.timings.length > 0, {
+    error: 'A batch holds at least one measurement.',
+  })
 
 export type Vital = z.infer<typeof vitalSchema>
+export type TimingName = (typeof TIMING_NAMES)[number]
+export type Timing = z.infer<typeof timingSchema>
 export type VitalsBatch = z.infer<typeof vitalsBatchSchema>
 
 /** Share of page views that report on the full tier; lite always reports. */

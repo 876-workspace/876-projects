@@ -12,6 +12,7 @@ import { getAccount } from '@/lib/clients/account'
 import { resolvePlatformAppId } from '@/lib/clients/platform-app'
 import { projects } from '@/lib/clients/projects'
 import { resolveEnabledFeatures } from '@/lib/features'
+import { timed } from '@/lib/performance/server-timing'
 import { resolveProjectsModules } from '@876/projects/settings-catalog'
 
 import type { ProjectsAccessContextResult } from '@/types/access'
@@ -27,14 +28,15 @@ export const resolveAccessContext = cache(async function resolveAccessContext(
   // The platform app id is generated per environment, so it is resolved from
   // the organization's entitlement rather than hard-coded. A wrong id 404s,
   // which reads as an outage and hides real access.
-  const appId = await resolvePlatformAppId(organizationId)
+  const appId = await timed('subscription', () =>
+    resolvePlatformAppId(organizationId)
+  )
   if (!appId) return { status: 'unavailable', code: 'platform/app-unresolved' }
 
   const account = await getAccount()
-  const membership = await account.appMemberships.me.retrieve({
-    organizationId,
-    appId,
-  })
+  const membership = await timed('app-membership', () =>
+    account.appMemberships.me.retrieve({ organizationId, appId })
+  )
 
   if (membership.error || !membership.data)
     return {
@@ -52,8 +54,8 @@ export const resolveAccessContext = cache(async function resolveAccessContext(
   // or permissions. Organization-state outages remain unavailable, not denial.
   let [states, features] = active
     ? await Promise.all([
-        projects.modules.list(organizationId),
-        resolveEnabledFeatures(userId, organizationId),
+        timed('modules', () => projects.modules.list(organizationId)),
+        timed('features', () => resolveEnabledFeatures(userId, organizationId)),
       ])
     : [null, []]
 
@@ -62,23 +64,25 @@ export const resolveAccessContext = cache(async function resolveAccessContext(
   // Self-heal once Core has confirmed active access so first entry creates the
   // tenant, Triage project, and default work-structure preset.
   if (active && states?.error?.code === 'projects/tenant-not-found') {
-    const ensured = await projects.tenants.ensure(organizationId, {
-      onboarding: true,
-    })
+    const ensured = await timed('modules', () =>
+      projects.tenants.ensure(organizationId, { onboarding: true })
+    )
     if (ensured.error)
       return { status: 'unavailable', code: ensured.error.code }
-    states = await projects.modules.list(organizationId)
+    states = await timed('modules', () => projects.modules.list(organizationId))
   }
 
-  if (states?.error)
-    return { status: 'unavailable', code: states.error.code }
+  if (states?.error) return { status: 'unavailable', code: states.error.code }
 
   return {
     status: 'ok',
     context: {
       subject: { userId },
       modules: active
-        ? resolveProjectsModules(membership.data.entitled_modules ?? [], states?.data?.data ?? [])
+        ? resolveProjectsModules(
+            membership.data.entitled_modules ?? [],
+            states?.data?.data ?? []
+          )
         : [],
       permissions: active ? membership.data.effective_permissions : [],
       features,
