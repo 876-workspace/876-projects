@@ -28,6 +28,7 @@ import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
 import { getFeatures } from '@/lib/features'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 import { isLocalIdentity } from '@/lib/configuration'
+import { FrameTiming } from '@/lib/performance/frame-timing'
 import { REAUTH_PARAM, shouldReauthenticate } from '@/lib/auth/reauth'
 import { Callout } from '@/design-system/data/callout'
 import { EnvironmentProvider } from '@/design-system/adaptive/environment/environment-provider'
@@ -213,6 +214,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         }
       >
         <PostDraftScope orgId={orgId} userId={userId} />
+        <FrameTiming />
         {access.status === 'ok' &&
         canAccess(access.context, 'projects.view') ? (
           <Suspense fallback={null}>

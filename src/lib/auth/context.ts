@@ -6,6 +6,7 @@ import { cookies } from 'next/headers'
 import { cache } from 'react'
 
 import { getPlatformClient } from '@/lib/clients/platform'
+import { timed } from '@/lib/performance/server-timing'
 import { PROJECTS_APP_SLUG } from '@/lib/projects-app'
 import type {
   AccessStatus,
@@ -55,25 +56,29 @@ async function resolveLocalContext(
 
 export const getProjectsContextResult = cache(
   async function getProjectsContextResult(): Promise<CrmContextResult> {
-    const session = await getAuthSession()
+    const session = await timed('session', () => getAuthSession())
     if (!isSignedSession(session)) return { status: 'signed-out' }
-    if (!(await isAccountUsable(session.user.id)))
-      return { status: 'signed-out' }
+    const usable = await timed('account', () =>
+      isAccountUsable(session.user.id)
+    )
+    if (!usable) return { status: 'signed-out' }
 
     if (isLocalIdentity()) {
-      const context = await resolveLocalContext(
-        session.accessToken ?? '',
-        session.user.id
+      // Local identity answers memberships in one read of its own session.
+      const context = await timed('memberships', () =>
+        resolveLocalContext(session.accessToken ?? '', session.user.id)
       )
       if (!context) return { status: 'unavailable' }
       return { status: 'ok', context }
     }
 
     const platform = await getPlatformClient()
-    const membershipsResult = await platform.memberships.listRouting({
-      userId: session.user.id,
-      status: 'active',
-    })
+    const membershipsResult = await timed('memberships', () =>
+      platform.memberships.listRouting({
+        userId: session.user.id,
+        status: 'active',
+      })
+    )
 
     if (membershipsResult.error) {
       Sentry.captureMessage('Projects context: routing memberships failed', {
@@ -101,10 +106,12 @@ export const getProjectsContextResult = cache(
       memberships[0]
     if (!selected) return { status: 'no-organization' }
 
-    const subscription = await platform.subscriptions.retrieve({
-      organizationId: selected.organization.id,
-      appSlug: PROJECTS_APP_SLUG,
-    })
+    const subscription = await timed('subscription', () =>
+      platform.subscriptions.retrieve({
+        organizationId: selected.organization.id,
+        appSlug: PROJECTS_APP_SLUG,
+      })
+    )
 
     const context: ProjectsContext = {
       userId: session.user.id,
