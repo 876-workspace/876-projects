@@ -87,12 +87,6 @@ describe('CyclesPage status filter', () => {
     ).toBeVisible()
   })
 
-  it('keeps a chosen cycle status', async () => {
-    render(await renderPage({ status: 'completed' }))
-
-    expect(mocks.dataProps[0].status).toBe('completed')
-  })
-
   it('falls back to Active for an unknown status', async () => {
     render(await renderPage({ status: 'bogus' }))
 

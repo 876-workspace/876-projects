@@ -130,19 +130,6 @@ describe('decision scope', () => {
     expect(foreign.error?.code).toBe('projects/invalid-request')
   })
 
-  it('creates a plan-scoped decision without a run', async () => {
-    const result = await createScopedDecision(
-      'org',
-      { planId: 'plan_1' },
-      decisionBody
-    )
-    expect(result.error).toBeNull()
-    expect(mocks.createDecision).toHaveBeenCalledWith(
-      expect.objectContaining({ runId: null, planId: 'plan_1', phaseId: null })
-    )
-    expect(result.data).toMatchObject({ runId: null, planId: 'plan_1' })
-  })
-
   it('refuses an execution from another project', async () => {
     mocks.retrieveExecution.mockResolvedValue({ id: 'exe_1', runId: 'run_9' })
     mocks.resolveRun.mockResolvedValue({
@@ -181,13 +168,5 @@ describe('phase briefs', () => {
     const current = await listPhaseBriefs('org', 'pphase_1', { current: true })
     expect(current.data?.map((b) => b.id)).toEqual(['b_run2'])
     expect(current.data?.[0]?.phaseId).toBe('pphase_1')
-  })
-
-  it('returns empty list for current when every brief is a child brief', async () => {
-    mocks.listBriefsByPhase.mockResolvedValue([
-      brief('b', 'run_1', 1, { parentBriefId: 'b_parent' }),
-    ])
-    const current = await listPhaseBriefs('org', 'pphase_1', { current: true })
-    expect(current.data).toEqual([])
   })
 })

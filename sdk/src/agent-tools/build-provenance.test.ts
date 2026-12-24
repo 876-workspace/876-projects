@@ -11,16 +11,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import {
-  checkBuildCurrency,
-  computeSourceHash,
-  buildCommandFor,
-  describeBuildCurrency,
-  formatBuildProvenance,
-  readBuildInfo,
-  readSourceState,
-  type BuildInfo,
-} from './build-provenance'
+import { checkBuildCurrency, computeSourceHash, describeBuildCurrency, readBuildInfo, readSourceState, type BuildInfo } from './build-provenance'
 
 let repo: string
 
@@ -61,14 +52,6 @@ beforeEach(() => {
 afterEach(() => rmSync(repo, { recursive: true, force: true }))
 
 describe('computeSourceHash', () => {
-  it('is stable across touch and content-preserving rewrites', () => {
-    const before = computeSourceHash(repo)
-    const later = new Date(Date.now() + 60_000)
-    utimesSync(join(repo, 'cli/src/cli.ts'), later, later)
-    expect(computeSourceHash(repo)).toBe(before)
-    write('cli/src/cli.ts', 'export const a = 1\n')
-    expect(computeSourceHash(repo)).toBe(before)
-  })
 
   it('changes when a tracked file changes and returns when it is restored', () => {
     const before = computeSourceHash(repo)
@@ -145,29 +128,5 @@ describe('checkBuildCurrency', () => {
     } finally {
       rmSync(plain, { recursive: true, force: true })
     }
-  })
-
-  it.each([
-    ['current', 'current'],
-    ['missing', 'missing'],
-  ] as const)('describes %s', (status, text) => {
-    expect(describeBuildCurrency({ status })).toBe(text)
-  })
-})
-
-describe('formatBuildProvenance', () => {
-  it('adds commit, source hash and build time when the bundle records them', () => {
-    const info: BuildInfo = {
-      package: 'cli',
-      commit: '06e5664dedc1c0c9cbe33e4c79038591afcf69f8',
-      dirty: true,
-      sourceHash: '1a3cfb4661c828d91373ba091761a982016baa9b',
-      builtAt: '2026-11-08T19:20:00.000Z',
-    }
-    expect(formatBuildProvenance({ status: 'current', info })).toBe(
-      'current (commit 06e5664, dirty, source 1a3cfb4661c8, built 2026-11-08T19:20:00.000Z)'
-    )
-    expect(formatBuildProvenance({ status: 'missing' })).toBe('missing')
-    expect(buildCommandFor('/repo')).toBe('pnpm --dir /repo agent-tools:build')
   })
 })

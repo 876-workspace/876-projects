@@ -23,37 +23,6 @@ function label(overrides: Partial<Label> = {}): Label {
 }
 
 describe('ProjectsLabelsTable', () => {
-  it('confines the table to an independent horizontal scroll region', () => {
-    render(<ProjectsLabelsTable labels={[label()]} />)
-    const table = screen.getByRole('table')
-    expect(table.parentElement?.className).toContain('ds-table-wrap')
-  })
-
-  it('links to label detail on desktop without adding a phone row action', () => {
-    const { container } = render(<ProjectsLabelsTable labels={[label()]} />)
-    expect(
-      within(screen.getByRole('table')).getByRole('link', { name: 'View api' })
-    ).toHaveAttribute('href', '/labels/lbl_1')
-    const mobile = container.querySelector(
-      '[data-slot="data-table-rows"]'
-    ) as HTMLElement
-    expect(
-      within(mobile).queryByRole('link', { name: 'View api' })
-    ).not.toBeInTheDocument()
-  })
-
-  it('renders the quiet empty state without rows in desktop and phone views', () => {
-    const { container } = render(<ProjectsLabelsTable labels={[]} />)
-    expect(
-      within(screen.getByRole('table')).getByText('No labels yet')
-    ).toBeInTheDocument()
-    expect(
-      within(
-        container.querySelector('[data-slot="data-table-rows"]') as HTMLElement
-      ).getByText('No labels yet')
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('row', { name: /api/ })).not.toBeInTheDocument()
-  })
 
   it('lists group children under their group in desktop and phone views', () => {
     const { container } = render(

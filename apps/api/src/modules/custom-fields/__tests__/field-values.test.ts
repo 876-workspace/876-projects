@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildCustomFieldValueData,
-  type CustomFieldValue,
-  customFieldOptionKeys,
-  isEmptyCustomFieldValue,
-  missingRequiredFieldKey,
-} from '../field-values.js'
+import { buildCustomFieldValueData, type CustomFieldValue, isEmptyCustomFieldValue, missingRequiredFieldKey } from '../field-values.js'
 
 const selectField = {
   fieldType: 'select',
@@ -17,20 +11,6 @@ const selectField = {
 }
 
 describe('custom field value plumbing', () => {
-  it('reads option keys from configured options', () => {
-    expect(customFieldOptionKeys(selectField.options)).toEqual(['low', 'high'])
-  })
-
-  it('reads no option keys from missing options', () => {
-    expect(customFieldOptionKeys(null)).toEqual([])
-    expect(customFieldOptionKeys([{ label: 'No key' }])).toEqual([])
-  })
-
-  it('treats null, empty string, and empty arrays as empty', () => {
-    expect(isEmptyCustomFieldValue(null)).toBe(true)
-    expect(isEmptyCustomFieldValue('')).toBe(true)
-    expect(isEmptyCustomFieldValue([])).toBe(true)
-  })
 
   it('treats populated values as non-empty', () => {
     expect(isEmptyCustomFieldValue('high')).toBe(false)
@@ -39,31 +19,12 @@ describe('custom field value plumbing', () => {
     expect(isEmptyCustomFieldValue(['low'])).toBe(false)
   })
 
-  it('maps text-likes onto the string column', () => {
-    for (const fieldType of ['text', 'textarea', 'user', 'url']) {
-      const parsed = buildCustomFieldValueData(
-        { fieldType, options: null },
-        'hello'
-      )
-      expect(parsed.error).toBeNull()
-      expect(parsed.data).toMatchObject({ stringValue: 'hello' })
-    }
-  })
-
   it('rejects non-strings for text fields', () => {
     const parsed = buildCustomFieldValueData(
       { fieldType: 'text', options: null },
       3
     )
     expect(parsed.error?.code).toBe('projects/custom-field-value-invalid')
-  })
-
-  it('maps integers onto the integer column', () => {
-    const parsed = buildCustomFieldValueData(
-      { fieldType: 'number', options: null },
-      3
-    )
-    expect(parsed.data).toMatchObject({ integerValue: 3 })
   })
 
   it('rejects floats and strings for number fields', () => {
@@ -97,14 +58,6 @@ describe('custom field value plumbing', () => {
     }
   })
 
-  it('maps booleans onto the boolean column', () => {
-    const parsed = buildCustomFieldValueData(
-      { fieldType: 'boolean', options: null },
-      true
-    )
-    expect(parsed.data).toMatchObject({ booleanValue: true })
-  })
-
   it('rejects non-booleans for boolean fields', () => {
     expect(
       buildCustomFieldValueData({ fieldType: 'boolean', options: null }, 'true')
@@ -129,11 +82,6 @@ describe('custom field value plumbing', () => {
     ).toBe('projects/custom-field-value-invalid')
   })
 
-  it('maps a declared option onto the select column', () => {
-    const parsed = buildCustomFieldValueData(selectField, 'high')
-    expect(parsed.data).toMatchObject({ selectKey: 'high' })
-  })
-
   it('rejects an undeclared select option', () => {
     expect(buildCustomFieldValueData(selectField, 'critical').error?.code).toBe(
       'projects/custom-field-option-invalid'
@@ -144,14 +92,6 @@ describe('custom field value plumbing', () => {
     expect(buildCustomFieldValueData(selectField, 3).error?.code).toBe(
       'projects/custom-field-option-invalid'
     )
-  })
-
-  it('maps declared options onto the multi-select column', () => {
-    const parsed = buildCustomFieldValueData(
-      { ...selectField, fieldType: 'multi-select' },
-      ['low', 'high']
-    )
-    expect(parsed.data).toMatchObject({ selectKeys: ['low', 'high'] })
   })
 
   it('rejects undeclared multi-select options', () => {

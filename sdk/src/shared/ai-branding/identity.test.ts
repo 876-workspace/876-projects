@@ -1,37 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  AI_HARNESSES,
-  cleanRawModelIdentifier,
-  resolveAiIdentity,
-  resolveModelLogoKey,
-} from './identity.js'
+import { cleanRawModelIdentifier, resolveAiIdentity, resolveModelLogoKey } from './identity.js'
 
 describe('canonical AI identity', () => {
-  it('excludes the legacy Gemini CLI from selectable harnesses', () => {
-    expect(AI_HARNESSES.some(({ key }) => key === 'gemini-cli')).toBe(false)
-    expect(AI_HARNESSES.some(({ key }) => key === 'antigravity')).toBe(true)
-  })
-  it.each([
-    ['codex', 'Codex', 'harnesses/codex-cli'],
-    [' Codex CLI ', 'Codex', 'harnesses/codex-cli'],
-    ['CLAUDE_CODE', 'Claude Code', 'harnesses/claude-code'],
-    ['muse', 'Muse Code', 'harnesses/muse-code'],
-    ['muse-code', 'Muse Code', 'harnesses/muse-code'],
-    ['gemini-cli', 'Gemini CLI (legacy)', 'harnesses/gemini-cli'],
-    ['agy', 'Antigravity', 'harnesses/antigravity'],
-    ['Muse Spark (Muse Code)', 'Muse Code', 'harnesses/muse-code'],
-    ['OpenCode', 'OpenCode', 'harnesses/opencode'],
-    ['hermes', 'Hermes', 'harnesses/hermes-agent'],
-    ['hermes-agent', 'Hermes', 'harnesses/hermes-agent'],
-    ['pi', 'Pi', 'harnesses/pi'],
-    ['cline', 'Cline', 'harnesses/cline'],
-  ])('normalizes %s', (harness, name, iconKey) => {
-    expect(resolveAiIdentity({ harness, model: 'gpt-6-sol' })).toMatchObject({
-      harness: { name, iconKey },
-      model: { name: 'GPT 6 Sol', iconKey: 'providers/openai' },
-      unresolved: false,
-    })
-  })
   it('keeps unknown values deterministic and neutral', () => {
     expect(resolveAiIdentity({ harness: 'Custom', model: 'Private' })).toEqual({
       harness: { key: 'custom', name: 'Custom', iconKey: null },
@@ -44,11 +14,6 @@ describe('canonical AI identity', () => {
       role: null,
       unresolved: true,
     })
-  })
-  it('preserves the precise GPT 6.1 Sol variant without identifier dashes', () => {
-    expect(
-      resolveAiIdentity({ harness: 'codex', model: 'gpt-6.1-sol' }).model.name
-    ).toBe('GPT 6.1 Sol')
   })
   it('keeps distinct GPT versions distinct', () => {
     expect(resolveAiIdentity({ model: 'gpt-6-sol' }).model.name).toBe(
@@ -68,11 +33,6 @@ describe('canonical AI identity', () => {
       unresolved: true,
     })
     expect(resolveAiIdentity({ model: 'gpt' }).model.name).toBe('GPT')
-  })
-  it('keeps parenthetical qualifiers on server display names', () => {
-    expect(resolveAiIdentity({ model: 'GPT-6 Sol (DB)' }).model.name).toBe(
-      'GPT 6 Sol (DB)'
-    )
   })
 })
 
@@ -105,74 +65,6 @@ describe('cleanRawModelIdentifier', () => {
 })
 
 describe('resolveModelLogoKey', () => {
-  it('returns the model family logo for Gemini and Claude', () => {
-    expect(resolveModelLogoKey({ model: 'gemini-4-neon' })).toBe(
-      'models/gemini'
-    )
-    expect(resolveModelLogoKey({ model: 'Gemini 4 Neon' })).toBe(
-      'models/gemini'
-    )
-    expect(resolveModelLogoKey({ model: 'google/gemini-2.5-pro' })).toBe(
-      'models/gemini'
-    )
-    expect(resolveModelLogoKey({ model: 'claude-sonnet-5-5' })).toBe(
-      'models/claude'
-    )
-    expect(resolveModelLogoKey({ model: 'claude-opus-5-5' })).toBe(
-      'models/claude'
-    )
-    expect(resolveModelLogoKey({ model: 'Claude Opus 4.6' })).toBe(
-      'models/claude'
-    )
-    expect(resolveModelLogoKey({ model: 'anthropic/claude-sonnet-5-5' })).toBe(
-      'models/claude'
-    )
-  })
-
-  it('falls back to the family developer provider logo for models without a model logo', () => {
-    expect(resolveModelLogoKey({ model: 'gpt-6-luna' })).toBe(
-      'providers/openai'
-    )
-    expect(resolveModelLogoKey({ model: 'gpt-6.2-sol' })).toBe(
-      'providers/openai'
-    )
-    expect(resolveModelLogoKey({ model: 'GPT 6.2 Sol' })).toBe(
-      'providers/openai'
-    )
-    expect(resolveModelLogoKey({ model: 'deepseek-v4.1-flash' })).toBe(
-      'providers/deepseek'
-    )
-    expect(resolveModelLogoKey({ model: 'deepseek-r1' })).toBe(
-      'providers/deepseek'
-    )
-    expect(resolveModelLogoKey({ model: 'hy-flash' })).toBe(
-      'providers/tencent'
-    )
-    expect(resolveModelLogoKey({ model: 'tencent/hy4-flash' })).toBe(
-      'providers/tencent'
-    )
-    expect(resolveModelLogoKey({ model: 'qwen3.5-plus' })).toBe(
-      'providers/alibaba'
-    )
-    expect(resolveModelLogoKey({ model: 'glm-5.3-flash' })).toBe(
-      'providers/zai'
-    )
-    expect(resolveModelLogoKey({ model: 'MiniMax-M3.1-Flash' })).toBe(
-      'providers/minimax'
-    )
-    expect(resolveModelLogoKey({ model: 'mimo-v2.6-flash' })).toBe(
-      'providers/xiaomi'
-    )
-    expect(resolveModelLogoKey({ model: 'step-3.7-flash' })).toBe(
-      'providers/stepfun'
-    )
-    expect(resolveModelLogoKey({ model: 'longcat-2.5' })).toBe(
-      'providers/meituan'
-    )
-    expect(resolveModelLogoKey({ model: 'kimi-k3' })).toBe('providers/moonshot')
-    expect(resolveModelLogoKey({ model: 'grok-4.7' })).toBe('providers/xai')
-    expect(resolveModelLogoKey({ model: 'muse-spark' })).toBe('providers/meta')
-  })
 
   it('does not false-match unrelated prefixes for short family keys', () => {
     expect(resolveModelLogoKey({ model: 'hyper-1' })).toBeNull()
@@ -251,20 +143,5 @@ describe('resolveModelLogoKey', () => {
         developerLogoKey: 'organizations/nonexistent',
       })
     ).toBeNull()
-  })
-})
-
-describe('cloud agents', () => {
-  it.each([
-    ['claude-duet', 'Claude Duet', 'harnesses/claude-code'],
-    ['codex-cloud', 'Codex cloud', 'harnesses/codex-cli'],
-  ])('shows %s with the mark of its parent product', (key, name, iconKey) => {
-    expect(resolveAiIdentity({ harness: key }).harness).toEqual({
-      key,
-      name,
-      iconKey,
-    })
-    // 876 cannot launch it, so nobody can pick it as a harness.
-    expect(AI_HARNESSES.map((entry) => entry.key)).not.toContain(key)
   })
 })

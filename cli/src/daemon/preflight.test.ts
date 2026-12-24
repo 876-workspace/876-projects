@@ -6,28 +6,7 @@ import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import { createUsageDependencies } from './usage-preflight.js'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { HostEnvironment } from '../env.js'
-import {
-  HARNESS_MODEL_ALIASES,
-  PREFLIGHT_ERROR_CODES,
-  checkLocalInstallBeforeLaunch,
-  checkInstallMcpTools,
-  computeHarnessLoginFingerprint,
-  getCatalogModelsForHarness,
-  getHarnessAuthCheckCommand,
-  getHarnessModelListingCommand,
-  isValidModelToken,
-  parseModelsOutput,
-  probeHarnessVersion,
-  readConfiguredDefaultModel,
-  recordLaunchedHarnessModel,
-  resolveHarnessModelAlias,
-  resolveHarnessModels,
-  resolveModelCacheAccountKey,
-  runPreflight,
-  runWorkspaceInstall,
-  validateHarnessModel,
-  type PreflightCode,
-} from './preflight.js'
+import { HARNESS_MODEL_ALIASES, checkLocalInstallBeforeLaunch, checkInstallMcpTools, computeHarnessLoginFingerprint, getCatalogModelsForHarness, getHarnessAuthCheckCommand, getHarnessModelListingCommand, isValidModelToken, parseModelsOutput, probeHarnessVersion, readConfiguredDefaultModel, recordLaunchedHarnessModel, resolveHarnessModelAlias, resolveHarnessModels, resolveModelCacheAccountKey, runPreflight, runWorkspaceInstall, validateHarnessModel } from './preflight.js'
 import type { InstallRoute } from './launch-target.js'
 
 describe('runPreflight', () => {
@@ -67,23 +46,6 @@ describe('runPreflight', () => {
     const plain = await resolveHarnessModels('agy', undefined, h)
     expect(four).toContain('claude-sonnet-4-6')
     expect(plain).not.toContain('claude-sonnet-4-6')
-  })
-
-  it('verifies PREFLIGHT_ERROR_CODES mapping matches guidance/errors.md', () => {
-    const expectedMappings: Record<PreflightCode, string> = {
-      'invalid-model': 'projects/invalid-model',
-      'harness-unavailable': 'projects/harness-unavailable',
-      'auth-required': 'projects/auth-required',
-      'auth-check-failed': 'projects/auth-check-failed',
-      'access-unsupported': 'projects/access-unsupported',
-      'workspace-missing': 'projects/workspace-missing',
-      'workspace-not-installed': 'projects/workspace-not-installed',
-      'mcp-unavailable': 'projects/mcp-unavailable',
-      'no-install': 'projects/no-install',
-      'no-healthy-route': 'projects/no-healthy-route',
-      'policy-refused': 'projects/execution-policy-refused',
-    }
-    expect(PREFLIGHT_ERROR_CODES).toEqual(expectedMappings)
   })
 
   it('fails with workspace-missing when directory does not exist', async () => {

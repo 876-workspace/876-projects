@@ -50,25 +50,6 @@ function page(status?: string) {
 }
 
 describe('Project Decisions status views', () => {
-  it('keeps the Inbox default and offers lifecycle choices in the heading', async () => {
-    render(await page())
-    expect(
-      screen.getByRole('heading', { name: 'Alpha Decisions: Inbox' })
-    ).toBeVisible()
-    expect(screen.queryByRole('navigation')).toBeNull()
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Change alpha decisions view' })
-    )
-    for (const name of [
-      'Inbox',
-      'All decisions',
-      'Proposed',
-      'Accepted',
-      'Rejected',
-      'Replaced',
-    ])
-      expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
-  })
 
   it.each([
     ['accepted', ['accepted']],

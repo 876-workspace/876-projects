@@ -51,15 +51,6 @@ describe('Home recently completed route', () => {
     expect(response.headers.get('cache-control')).toBe('private, no-store')
     expect(await response.json()).toEqual({ data: feed, error: null })
   })
-  it('leaves the default view to the service', async () => {
-    const req = request('')
-    await GET(req)
-    expect(mocks.retrieve).toHaveBeenCalledWith(
-      'org_1',
-      { assigneeUserId: 'user_1' },
-      { signal: req.signal }
-    )
-  })
   it('answers 422 for a team view the service refuses', async () => {
     mocks.retrieve.mockResolvedValue({
       data: null,

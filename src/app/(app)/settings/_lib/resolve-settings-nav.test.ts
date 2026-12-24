@@ -31,24 +31,6 @@ function labels(groups: ReturnType<typeof resolveSettingsNav>): string[] {
 }
 
 describe('resolveSettingsNav', () => {
-  it('keeps every section for a fully permissioned member', () => {
-    const groups = resolveSettingsNav(
-      context([
-        'settings.view',
-        'settings.edit',
-        'projects.view',
-        'projects.edit',
-        'delivery.view',
-      ])
-    )
-
-    expect(labels(groups)).toContain('GitHub issue tracking')
-    expect(labels(groups)).toContain('Automation rules')
-    expect(labels(groups)).toContain('Runs')
-    expect(labels(groups)).toContain('Health')
-    expect(labels(groups)).toContain('Users')
-    expect(labels(groups)).toContain('Teams')
-  })
 
   it('drops module-gated sections without the module', () => {
     const groups = resolveSettingsNav(

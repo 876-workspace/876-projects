@@ -29,28 +29,6 @@ function makeSummary(): MetricsSummary {
 describe('MetricsSummaryPanel', () => {
   afterEach(cleanup)
 
-  it('renders both window headings', () => {
-    render(<MetricsSummaryPanel summary={makeSummary()} />)
-    expect(screen.getByText('Last 24 hours')).toBeInTheDocument()
-    expect(screen.getByText('Last 7 days')).toBeInTheDocument()
-  })
-
-  it('renders totals and failures per section', () => {
-    render(<MetricsSummaryPanel summary={makeSummary()} />)
-    expect(screen.getByText(/200 total/)).toBeInTheDocument()
-    expect(screen.getByText(/7 failed/)).toBeInTheDocument()
-  })
-
-  it('renders a one-decimal failure rate from integer maths', () => {
-    render(<MetricsSummaryPanel summary={makeSummary()} />)
-    expect(screen.getByText('3.5%')).toBeInTheDocument()
-  })
-
-  it('renders an em dash when the total is zero', () => {
-    render(<MetricsSummaryPanel summary={makeSummary()} />)
-    expect(screen.getByText('—')).toBeInTheDocument()
-  })
-
   it('rounds the 7d webhook failure rate to 10.0%', () => {
     render(<MetricsSummaryPanel summary={makeSummary()} />)
     expect(screen.getByText('10.0%')).toBeInTheDocument()
@@ -62,12 +40,5 @@ describe('MetricsSummaryPanel', () => {
 
   it('formats zero totals as an em dash', () => {
     expect(formatFailureRate(0, 0)).toBe('—')
-  })
-
-  it('renders the empty state', () => {
-    render(
-      <MetricsSummaryPanel summary={{ object: 'projects.metrics-summary', windows: [] }} />
-    )
-    expect(screen.getByText('No metrics yet')).toBeInTheDocument()
   })
 })

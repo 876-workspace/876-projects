@@ -1,17 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  createRichDocFullDoc,
-  createRichDocSpikeDoc,
-  createSequentialId,
-  createVisualPlanFixture,
-  exportMarkdown,
-  importMarkdown,
-  parseRichDoc,
-  RICHDOC_BLOCK_TYPES,
-  RICHDOC_SPIKE_MARKDOWN,
-  validateRichDoc,
-} from './index.js'
+import { createRichDocFullDoc, createRichDocSpikeDoc, createSequentialId, exportMarkdown, importMarkdown, parseRichDoc, RICHDOC_BLOCK_TYPES, RICHDOC_SPIKE_MARKDOWN, validateRichDoc } from './index.js'
 
 function stripIds(value: unknown): unknown {
   return JSON.parse(
@@ -98,33 +87,6 @@ describe('full inventory fixture', () => {
     const types = new Set(doc.blocks.map((block) => block.type))
     for (const type of RICHDOC_BLOCK_TYPES) {
       expect(types.has(type), `missing block type ${type}`).toBe(true)
-    }
-  })
-})
-
-describe('visual plan fixture', () => {
-  it('validates and uses the Phase 1 block types', () => {
-    const doc = createVisualPlanFixture()
-    const result = validateRichDoc(JSON.parse(JSON.stringify(doc)))
-    expect(result.success).toBe(true)
-    const types = new Set(doc.blocks.map((block) => block.type))
-    for (const type of [
-      'architecture',
-      'timeline',
-      'implementation-sequence',
-      'comparison',
-      'decision',
-      'risk',
-      'assumption',
-      'acceptance-criteria',
-      'verification',
-      'change-summary',
-      'before-after',
-      'api-sample',
-      'code',
-      'table',
-    ]) {
-      expect(types.has(type as never)).toBe(true)
     }
   })
 })

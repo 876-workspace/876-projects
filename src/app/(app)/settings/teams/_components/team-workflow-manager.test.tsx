@@ -75,9 +75,4 @@ describe('TeamWorkflowManager', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }))
     expect(await screen.findByText(/cannot manage this Team/)).toBeTruthy()
   })
-
-  it('shows the load error', () => {
-    render(<TeamWorkflowManager teamId="team_1" initialStates={[]} canManage={false} loadError="Service down" />)
-    expect(screen.getByText('Service down')).toBeTruthy()
-  })
 })

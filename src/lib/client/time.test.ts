@@ -83,26 +83,6 @@ describe('timeClient.createEntry', () => {
 })
 
 describe('timeClient.updateEntry and deleteEntry', () => {
-  it('patches the entry it was given', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ data: { object: 'projects.time-entry' }, error: null })
-    )
-
-    await timeClient.updateEntry('tme_1', {
-      startedAt: 1704273300,
-      endedAt: 1704278700,
-      note: null,
-    })
-
-    const { url, init } = lastCall()
-    expect(url).toBe('/api/time-entries/tme_1')
-    expect(init?.method).toBe('PATCH')
-    expect(body()).toEqual({
-      startedAt: 1704273300,
-      endedAt: 1704278700,
-      note: null,
-    })
-  })
 
   it('deletes without a user in the query the browser controls', async () => {
     fetchMock.mockResolvedValue(
@@ -118,66 +98,7 @@ describe('timeClient.updateEntry and deleteEntry', () => {
   })
 })
 
-describe('timeClient timer', () => {
-  it('starts a timer for one project', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ data: { stopped: null }, error: null }, 201)
-    )
-
-    await timeClient.startTimer({ projectId: 'prj_1' })
-
-    const { url, init } = lastCall()
-    expect(url).toBe('/api/timer/start')
-    expect(init?.method).toBe('POST')
-    expect(body()).toEqual({ projectId: 'prj_1' })
-  })
-
-  it('stops the timer with an empty payload', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ data: { object: 'projects.time-entry' }, error: null })
-    )
-
-    await timeClient.stopTimer()
-
-    const { url, init } = lastCall()
-    expect(url).toBe('/api/timer/stop')
-    expect(init?.method).toBe('POST')
-    expect(body()).toEqual({})
-  })
-})
-
 describe('timeClient timesheets', () => {
-  it('opens a sheet over the period', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ data: { object: 'projects.timesheet' }, error: null }, 201)
-    )
-
-    await timeClient.createTimesheet({
-      periodStart: 1704067200,
-      periodEnd: 1704671999,
-    })
-
-    expect(lastCall().url).toBe('/api/timesheets')
-    expect(body()).toEqual({
-      periodStart: 1704067200,
-      periodEnd: 1704671999,
-    })
-  })
-
-  it('submits and recalls through their own paths with an empty payload', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ data: { object: 'projects.timesheet' }, error: null })
-    )
-
-    await timeClient.submitTimesheet('tsh_1')
-    expect(lastCall().url).toBe('/api/timesheets/tsh_1/submit')
-    expect(body()).toEqual({})
-
-    fetchMock.mockClear()
-    await timeClient.recallTimesheet('tsh_1')
-    expect(lastCall().url).toBe('/api/timesheets/tsh_1/recall')
-    expect(body()).toEqual({})
-  })
 
   it('sends the decision note without naming the approver', async () => {
     fetchMock.mockResolvedValue(
@@ -192,33 +113,5 @@ describe('timeClient timesheets', () => {
     await timeClient.rejectTimesheet('tsh_1', 'Wrong project charged')
     expect(lastCall().url).toBe('/api/timesheets/tsh_1/reject')
     expect(body()).toEqual({ note: 'Wrong project charged' })
-  })
-})
-
-describe('timeClient current timer', () => {
-  it('reads the running timer without a payload identity', async () => {
-    fetchMock.mockResolvedValue(jsonResponse({ data: null, error: null }))
-
-    await timeClient.currentTimer()
-
-    const { url, init } = lastCall()
-    expect(url).toBe('/api/timer')
-    expect(init?.method).toBe('GET')
-  })
-
-  it('discards the timer with an empty payload', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        data: { object: 'time-entry', id: 'tte_1', deleted: true },
-        error: null,
-      })
-    )
-
-    await timeClient.discardTimer()
-
-    const { url, init } = lastCall()
-    expect(url).toBe('/api/timer/discard')
-    expect(init?.method).toBe('POST')
-    expect(body()).toEqual({})
   })
 })

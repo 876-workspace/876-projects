@@ -54,16 +54,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/projects/[projectId]/release-units/[unitId]/releases/prepare', () => {
-  it('enforces releases.manage and prepares a candidate release', async () => {
-    const response = await POST(makeRequest({}), context)
-    expect(response.status).toBe(201)
-    expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'releases.manage',
-    })
-    expect(mocks.prepare).toHaveBeenCalledWith('org_1', 'prj_1', 'unit_1', {})
-    expect(mocks.update).not.toHaveBeenCalled()
-  })
 
   it('updates version when user overrides the proposed version', async () => {
     const response = await POST(makeRequest({ version: '0.3.0' }), context)

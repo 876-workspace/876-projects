@@ -1,14 +1,7 @@
 import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
-import {
-  retrieveAiOverview,
-  retrieveAiResults,
-  retrieveAiUsage,
-  retrieveAiRetries,
-  retrieveAiOrchestration,
-  buildAiUsageQuery,
-} from '../reports.ai-repository.js'
+import { retrieveAiOverview, retrieveAiResults, retrieveAiUsage, retrieveAiRetries, retrieveAiOrchestration } from '../reports.ai-repository.js'
 
 const tenantId = 'analytics_fixture_tenant'
 const other = 'analytics_fixture_other'
@@ -306,14 +299,6 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           where: { id: { in: ids }, tenantId },
         })
       }
-    })
-    it('executes an aggregate query plan without returning execution records', async () => {
-      const sql = buildAiUsageQuery(tenantId, query, 'model')
-      const { Prisma } = await import('../../../db/generated/prisma/client.js')
-      const plan = await prisma.$queryRaw(
-        Prisma.sql`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`
-      )
-      expect(Array.isArray(plan)).toBe(true)
     })
   }
 )

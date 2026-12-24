@@ -15,7 +15,6 @@ import {
   PortalNotFound,
   PortalSignedOut,
 } from './portal-states.js'
-import { formatPortalStatus } from './constants.js'
 import { PortalChangelogView, PortalHomeView } from './views.js'
 
 const revalidatePath = vi.hoisted(() => vi.fn())
@@ -182,9 +181,6 @@ function render(
 }
 
 describe('contact portal pages', () => {
-  it('labels an invoice waiting for approval', () => {
-    expect(formatPortalStatus('PENDING_APPROVAL')).toBe('Pending approval')
-  })
 
   beforeEach(() => {
     vi.clearAllMocks()

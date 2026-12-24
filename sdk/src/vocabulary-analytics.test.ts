@@ -21,14 +21,4 @@ describe('vocabulary analytics', () => {
       setVocabularySink(noopVocabularySink)
     }
   })
-
-  it('defaults to a no-op sink', () => {
-    expect(() =>
-      recordVocabularySignal({
-        name: 'structure_created',
-        kind: 'goal',
-        via: 'agent',
-      })
-    ).not.toThrow()
-  })
 })

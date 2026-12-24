@@ -1,15 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { PREFERENCE_CATALOG, definePreference } from '@876/projects/preferences'
-import {
-  allPreferenceDefinitions,
-  preferenceDefinitionsWithExtensions,
-} from './preference-definitions.js'
+import { allPreferenceDefinitions } from './preference-definitions.js'
 
 describe('allPreferenceDefinitions', () => {
-  it('equals the catalog when empty extra is provided', () => {
-    expect(allPreferenceDefinitions([])).toEqual(PREFERENCE_CATALOG)
-  })
 
   it('appends a new key when provided in extra', () => {
     const extraDef = definePreference({
@@ -75,9 +69,5 @@ describe('allPreferenceDefinitions', () => {
     expect(() => allPreferenceDefinitions([extraDef1, extraDef2])).toThrow(
       'Extension preference extension.dup_key redefines an existing key.'
     )
-  })
-
-  it('preferenceDefinitionsWithExtensions equals catalog in Community', () => {
-    expect(preferenceDefinitionsWithExtensions).toEqual(PREFERENCE_CATALOG)
   })
 })

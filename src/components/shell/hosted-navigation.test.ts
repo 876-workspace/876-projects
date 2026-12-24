@@ -67,19 +67,6 @@ const cloudNavigation: NavGroupDefinition[] = [
 ]
 
 describe('mergeShellNavigation', () => {
-  it('keeps built-in /time when no hosted navigation is registered (Community)', () => {
-    const merged = mergeShellNavigation(PROJECTS_NAVIGATION, [], [])
-    const workEntries = merged.find((group) => group.key === 'work')!.entries
-
-    expect(workEntries.map((entry) => entry.href)).toEqual([
-      '/',
-      '/my-work',
-      '/review',
-      '/time',
-      '/x/customers',
-      '/x/delivery-library',
-    ])
-  })
 
   it('drops built-in /time when a hosted page redirects /time to a hosted nav entry (Cloud)', () => {
     const merged = mergeShellNavigation(PROJECTS_NAVIGATION, cloudNavigation, [

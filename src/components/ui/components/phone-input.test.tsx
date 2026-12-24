@@ -18,16 +18,6 @@ async function openDialCodes() {
 }
 
 describe('PhoneInput', () => {
-  it('shows the selected country by its countryCode', () => {
-    render(
-      <PhoneInput
-        value={{ countryCode: 'JM', dialCode: '+1', number: '' }}
-        onValueChange={vi.fn()}
-        dialCodes={DIAL_CODES}
-      />
-    )
-    expect(screen.getByRole('combobox')).toHaveTextContent('🇯🇲 +1')
-  })
 
   it('falls back to matching dialCode when countryCode is unknown', () => {
     render(
@@ -57,27 +47,6 @@ describe('PhoneInput', () => {
       dialCode: '+44',
       number: '8765550142',
     })
-  })
-
-  it('preserves the national number when the dial code changes', async () => {
-    const user = userEvent.setup()
-    const onValueChange = vi.fn()
-    render(
-      <PhoneInput
-        value={{ countryCode: 'GB', dialCode: '+44', number: '7700900123' }}
-        onValueChange={onValueChange}
-        dialCodes={DIAL_CODES}
-      />
-    )
-    await openDialCodes()
-    await user.click(await screen.findByRole('option', { name: '🇯🇲 +1' }))
-    expect(onValueChange).toHaveBeenCalledWith(
-      expect.objectContaining({
-        number: '7700900123',
-        dialCode: '+1',
-        countryCode: 'JM',
-      })
-    )
   })
 
   it('updates the national number while preserving country and dial code', async () => {

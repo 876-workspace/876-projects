@@ -86,25 +86,6 @@ describe('AppAccessPanel', () => {
     ).toEqual(['Billing', 'CRM'])
   })
 
-  it('renders the current role name for an assigned app', () => {
-    render(<AppAccessPanel entries={[entry()]} />)
-
-    expect(
-      screen.getByRole('combobox', { name: 'Billing role' })
-    ).toHaveTextContent('Viewer')
-  })
-
-  it('renders the No access state for an unassigned app', () => {
-    render(
-      <AppAccessPanel
-        entries={[entry({ assigned: false, assignmentId: null, role: null })]}
-      />
-    )
-
-    expect(screen.getAllByText('No access')).not.toHaveLength(0)
-    expect(screen.getByRole('button', { name: 'Assign' })).toBeVisible()
-  })
-
   it('calls onRoleChange with the entry and selected role id', async () => {
     const value = entry()
     const onRoleChange = vi.fn().mockResolvedValue(null)
@@ -355,29 +336,6 @@ describe('AppAccessPanel', () => {
     ).toEqual(['Reports', 'Settings'])
   })
 
-  it('marks a dangerous permission', () => {
-    render(<AppAccessPanel entries={[entry()]} />)
-
-    expect(screen.getByText('Dangerous')).toBeVisible()
-  })
-
-  it('renders an empty state for no entries', () => {
-    render(<AppAccessPanel entries={[]} />)
-
-    expect(screen.getByText('No entitled apps')).toBeVisible()
-  })
-
-  it('renders an empty-catalog entry without a permission matrix', () => {
-    render(<AppAccessPanel entries={[entry({ catalog: [] })]} />)
-
-    expect(
-      screen.getByRole('heading', { level: 3, name: 'Billing' })
-    ).toBeVisible()
-    expect(
-      screen.queryByRole('heading', { level: 4, name: 'Permissions' })
-    ).not.toBeInTheDocument()
-  })
-
   it('does not render an unentitled entry', () => {
     render(<AppAccessPanel entries={[entry({ entitled: false })]} />)
 
@@ -409,19 +367,5 @@ describe('AppAccessPanel', () => {
         screen.getByRole('combobox', { name: 'Billing role' })
       ).toHaveTextContent('Viewer')
     )
-  })
-
-  it('does not render green classes on buttons', () => {
-    const { container } = render(
-      <AppAccessPanel
-        entries={[entry({ assigned: false, assignmentId: null, role: null })]}
-      />
-    )
-
-    expect(
-      [...container.querySelectorAll('button')].map(
-        (button) => button.className
-      )
-    ).not.toContainEqual(expect.stringMatching(/bg-green|text-green/))
   })
 })

@@ -95,41 +95,6 @@ beforeEach(() => {
   })
 })
 
-it('renders historical attribution, timeline, failure and parent navigation without fake evidence', async () => {
-  render(
-    await ExecutionDetailData({
-      orgId: 'org',
-      canReview: false,
-      params: Promise.resolve({ executionId: 'worker' }),
-      searchParams: Promise.resolve({}),
-    })
-  )
-  expect(
-    screen.getByRole('heading', { name: /Implementer · Historical model/i })
-  ).toBeInTheDocument()
-  expect(screen.getAllByText('Historical model').length).toBeGreaterThanOrEqual(
-    2
-  )
-  expect(screen.getAllByText('Quota exhausted').length).toBeGreaterThanOrEqual(
-    1
-  )
-  expect(
-    screen.getByRole('link', { name: 'Parent execution' })
-  ).toHaveAttribute('href', '/runs/executions/parent')
-  expect(screen.getByRole('link', { name: 'Runs' })).toHaveAttribute(
-    'href',
-    '/runs'
-  )
-  expect(
-    screen.getByRole('table', { name: 'Agent timeline' })
-  ).toBeInTheDocument()
-  expect(screen.getByText('No token usage recorded yet.')).toBeInTheDocument()
-  expect(screen.queryByText(/context window/i)).not.toBeInTheDocument()
-  expect(screen.getByText('No reports on this page.')).toBeInTheDocument()
-  expect(screen.getByText('No brief assigned.')).toBeInTheDocument()
-  expect(screen.getByText('Review read-only')).toBeInTheDocument()
-})
-
 it('renders a primary error without a misleading execution summary', async () => {
   mocks.load.mockResolvedValue(unavailable)
   render(

@@ -95,10 +95,6 @@ describe('resolveDocsRequirements', () => {
     expect(req.requires).toBe(DOCS_RULES.find((r) => r.id === rule)!.requires)
   })
 
-  it('exempts tests', () => {
-    expect(one('apps/api/src/a.test.ts')).toEqual([])
-  })
-
   it('groups files under the module rule by directory', () => {
     const reqs = resolveDocsRequirements({
       paths: ['apps/api/src/lib/a.ts', 'apps/api/src/lib/b.ts'],

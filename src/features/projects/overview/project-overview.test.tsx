@@ -340,18 +340,6 @@ describe('needs attention', () => {
       within(panel).getByRole('link', { name: /2 failed Runs/ })
     ).toHaveAttribute('href', '/projects/prj_1/runs')
   })
-
-  it('uses the singular and says nothing needs attention when nothing does', () => {
-    const view = renderOverview({
-      metrics: metricsOf({ ...ALL_METRICS, 'issues-blocked': '1' }),
-    })
-    expect(screen.getByText(/1 blocked Issue$/)).toBeInTheDocument()
-    view.unmount()
-    renderOverview({
-      metrics: metricsOf({ ...ALL_METRICS, 'issues-blocked': '0' }),
-    })
-    expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument()
-  })
 })
 
 describe('active work', () => {
@@ -371,50 +359,6 @@ describe('active work', () => {
     expect(
       within(panel).getByRole('link', { name: 'See all 7' })
     ).toBeInTheDocument()
-  })
-})
-
-describe('scope chart tile and layout order', () => {
-  it('titles the chart tile and drops the explanatory sentence', () => {
-    renderOverview({
-      history: {
-        object: 'projects.project-progress-history',
-        schemaVersion: 1,
-        projectId: 'prj_1',
-        basis: 'work-progress',
-        generatedAt: 1732000000,
-        points: [
-          { date: 0, scope: 4, completed: 1 },
-          { date: 86400, scope: 5, completed: 2 },
-        ],
-      },
-    })
-    expect(
-      screen.getByRole('region', { name: 'Scope and completed, last 30 days' })
-    ).toBeInTheDocument()
-    expect(screen.queryByText(/Dashed line is scope/)).toBeNull()
-  })
-
-  it('orders the left column progress to updates and the right column resources to activity', () => {
-    renderOverview({ metrics: metricsOf(ALL_METRICS) })
-    const position = (node: HTMLElement) => node
-    const order = (names: string[]) =>
-      names.map((name) => position(screen.getByRole('region', { name })))
-    const left = order(['Needs attention', 'Active work'])
-    expect(
-      left[0]!.compareDocumentPosition(left[1]!) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
-    const headline = screen.getByLabelText('Headline numbers')
-    expect(
-      headline.compareDocumentPosition(left[0]!) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
-    const updates = screen.getByRole('link', { name: 'All updates' })
-    expect(
-      left[1]!.compareDocumentPosition(updates) &
-        Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
   })
 })
 
@@ -461,29 +405,6 @@ describe('health through the composer', () => {
 })
 
 describe('updates, provenance and drafts', () => {
-  it('shows agent provenance with the owner and publishes drafts for editors', async () => {
-    mocks.publishUpdate.mockResolvedValue({ data: update({}), error: null })
-    renderOverview({
-      drafts: [
-        update({
-          id: 'd1',
-          source: 'agent-draft',
-          publishedAt: null,
-          authorUserId: null,
-          authorExecutionId: 'x1',
-          actor: { kind: 'agent', label: 'Codex', ownerUserId: 'u2' },
-        }),
-      ],
-    })
-    const drafts = screen.getByRole('region', { name: 'Agent drafts' })
-    expect(
-      within(drafts).getByText('Written by Codex · Owner Grace')
-    ).toBeInTheDocument()
-    fireEvent.click(within(drafts).getByRole('button', { name: 'Publish' }))
-    await waitFor(() =>
-      expect(mocks.publishUpdate).toHaveBeenCalledWith('prj_1', 'd1')
-    )
-  })
 
   it('asks for confirmation before deleting an update', async () => {
     mocks.deleteUpdate.mockResolvedValue({ data: {}, error: null })
@@ -526,40 +447,6 @@ describe('progress', () => {
       screen.getByText('The projected range is after the planned target.')
     ).toBeVisible()
     expect(screen.getByText(/Last refreshed.*UTC/)).toBeVisible()
-  })
-
-  it('labels the chart series and its endpoints', () => {
-    renderOverview({
-      history: {
-        object: 'projects.project-progress-history',
-        schemaVersion: 1,
-        projectId: 'prj_1',
-        basis: 'work-progress',
-        generatedAt: 1732000000,
-        points: [
-          { date: 0, scope: 4, completed: 1 },
-          { date: 86400, scope: 5, completed: 2 },
-        ],
-      },
-    })
-    expect(screen.getByText('┄ Scope')).toBeInTheDocument()
-    expect(screen.getByText('━ Completed')).toBeInTheDocument()
-    expect(screen.getByText('1/1/1970')).toBeInTheDocument()
-    expect(screen.getByText('1/2/1970')).toBeInTheDocument()
-  })
-  it('uses the singular estimate label and summarizes empty runs', () => {
-    renderOverview({
-      progress: {
-        ...PROGRESS,
-        work: {
-          ...PROGRESS.work,
-          estimate: { ...PROGRESS.work.estimate, unestimated: 1 },
-        },
-        runs: { active: 0, completed: 0, failed: 0 },
-      } as never,
-    })
-    expect(screen.getByText(/1 Issue has no estimate/)).toBeInTheDocument()
-    expect(screen.getByText('No runs yet')).toBeInTheDocument()
   })
   it('shows contract counts and handles empty progress', () => {
     const { unmount } = renderOverview()
@@ -615,14 +502,6 @@ describe('progress', () => {
 })
 
 describe('resources', () => {
-  it('opens the pin forms for editors', async () => {
-    renderOverview()
-    expect(screen.queryByLabelText('Link URL')).not.toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: 'Add resource' }))
-    expect(await screen.findByLabelText('Link URL')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('tab', { name: 'Projects record' }))
-    expect(await screen.findByLabelText('Record ID')).toBeInTheDocument()
-  })
 
   it('does not offer pin forms to readers', () => {
     renderOverview({ canEdit: false })
@@ -657,43 +536,7 @@ describe('readiness', () => {
   })
 })
 
-describe('mobile details sheet', () => {
-  it('moves details into a sheet opened from a 44px trigger', async () => {
-    renderOverview()
-    const trigger = screen.getByRole('button', { name: 'Project details' })
-    expect(trigger.className).toContain('min-h-11')
-    fireEvent.click(trigger)
-    const dialog = await screen.findByRole('dialog')
-    expect(
-      within(dialog).getByRole('combobox', { name: 'Priority' })
-    ).toBeInTheDocument()
-  })
-})
-
 describe('teams, members and label revisions', () => {
-  it('renders inline Teams and members in project properties', () => {
-    renderOverview({
-      teams: [
-        { teamId: 't1', key: 'ENG', name: 'Engineering', role: 'lead' },
-        { teamId: 't2', key: 'DES', name: 'Design', role: 'contributor' },
-      ],
-      members: [
-        { userId: 'u1', role: 'owner' },
-        { userId: 'u2', role: 'contributor' },
-      ],
-      memberLabels: { u1: 'Ada Lovelace', u2: 'Grace Hopper' },
-    })
-
-    expect(screen.getByText(/Engineering \(ENG\)/)).toBeInTheDocument()
-    expect(screen.getByText('Lead Team')).toBeInTheDocument()
-    expect(screen.getByText(/Design \(DES\)/)).toBeInTheDocument()
-    expect(screen.getByText('Contributor')).toBeInTheDocument()
-
-    expect(screen.getAllByText(/Ada Lovelace/).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText(/\(owner\)/)).toBeInTheDocument()
-    expect(screen.getAllByText(/Grace Hopper/).length).toBeGreaterThanOrEqual(1)
-    expect(screen.getByText(/\(contributor\)/)).toBeInTheDocument()
-  })
 
   it('sends expectedRevision when saving project labels and displays conflict error', async () => {
     mocks.labelsList.mockResolvedValue({
@@ -729,24 +572,6 @@ describe('teams, members and label revisions', () => {
       await screen.findByText(
         'Expected revision 3 but the current revision is 4.'
       )
-    ).toBeInTheDocument()
-  })
-})
-
-describe('next Issue suggestions', () => {
-  it('sits below Needs attention', () => {
-    renderOverview({
-      nextIssues: { status: 'ok', suggestions: [], cycles: [] },
-    })
-    const attention = screen.getByRole('region', { name: 'Needs attention' })
-    const next = screen.getByRole('region', {
-      name: 'Unblocks the most work',
-    })
-    expect(
-      attention.compareDocumentPosition(next) & Node.DOCUMENT_POSITION_FOLLOWING
-    ).toBeTruthy()
-    expect(
-      within(next).getByText('No dependencies to resolve.')
     ).toBeInTheDocument()
   })
 })

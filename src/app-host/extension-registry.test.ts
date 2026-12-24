@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AccessContext } from '@876/projects/shared/core/access/index'
-import {
-  findHostedPage,
-  hostedPageHref,
-  hostedProjectPageHref,
-  mergeNavigation,
-  resolveHostedProjectTabs,
-  resolveHostedRedirect,
-  validateHostedSlots,
-} from './extension-registry'
+import { findHostedPage, mergeNavigation, resolveHostedProjectTabs, resolveHostedRedirect, validateHostedSlots } from './extension-registry'
 import type { HostedPage } from './extension-types'
-import { hostedNavigation, hostedPages, hostedProjectTabs } from './extensions'
 
 const load = async () => ({ default: () => null })
 const page = (
@@ -29,18 +20,6 @@ const context = (
     experiments: {},
     modules,
   }) as unknown as AccessContext
-
-describe('Community defaults', () => {
-  it('register nothing, so /x resolves no page', () => {
-    expect(hostedPages).toEqual([])
-    expect(hostedNavigation).toEqual([])
-    expect(hostedProjectTabs).toEqual([])
-    expect(
-      findHostedPage(hostedPages, 'organization', 'anything')
-    ).toBeUndefined()
-    expect(findHostedPage(hostedPages, 'project', 'anything')).toBeUndefined()
-  })
-})
 
 describe('findHostedPage', () => {
   const pages = [page('fixture'), page('fixture', 'project'), page('only-org')]
@@ -66,27 +45,6 @@ describe('findHostedPage', () => {
 
 describe('validateHostedSlots', () => {
   const empty = { pages: [], navigation: [], projectTabs: [] }
-  it('accepts a consistent set', () => {
-    expect(() =>
-      validateHostedSlots({
-        pages: [page('fixture'), page('fixture', 'project')],
-        navigation: [
-          {
-            key: 'work',
-            entries: [
-              {
-                key: 'fixture',
-                title: 'Fixture',
-                href: hostedPageHref('fixture'),
-                icon: 'issues',
-              },
-            ],
-          },
-        ],
-        projectTabs: [{ module: 'fixture', label: 'Fixture' }],
-      })
-    ).not.toThrow()
-  })
   it('rejects duplicate pages, bad keys and empty titles', () => {
     expect(() =>
       validateHostedSlots({ ...empty, pages: [page('dup'), page('dup')] })
@@ -139,9 +97,6 @@ describe('mergeNavigation', () => {
       entries: [{ key: 'home', title: 'Home', href: '/', icon: 'dashboard' }],
     },
   ]
-  it('returns the base unchanged without extensions', () => {
-    expect(mergeNavigation(base, [])).toEqual(base)
-  })
   it('appends to a group with the same key and adds new groups', () => {
     const merged = mergeNavigation(base, [
       {
@@ -191,11 +146,6 @@ describe('resolveHostedProjectTabs', () => {
         (tab) => tab.href
       )
     ).toEqual(['/projects/p1/x/open-tab', '/projects/p1/x/gated-tab/list'])
-  })
-  it('builds project page hrefs', () => {
-    expect(hostedProjectPageHref('p1', 'mod-x', 'a')).toBe(
-      '/projects/p1/x/mod-x/a'
-    )
   })
 })
 

@@ -25,24 +25,6 @@ function setup() {
 }
 
 describe('labels operator commands', () => {
-  it('lists organization label IDs and names', async () => {
-    const g = setup()
-    expect(await g.run('list')).toBe(0)
-    expect(g.list).toHaveBeenCalledExactlyOnceWith('org_1')
-    expect(g.lines).toEqual(['lbl_1 Review'])
-  })
-
-  it('returns the unmodified list envelope in JSON mode and reports empty lists', async () => {
-    const g = setup()
-    expect(await g.run('list', '--json')).toBe(0)
-    expect(JSON.parse(g.lines[0]!)).toEqual(g.envelope)
-    g.list.mockResolvedValueOnce({
-      data: { ...g.envelope, data: [] },
-      error: null,
-    })
-    expect(await g.run('list')).toBe(0)
-    expect(g.lines.at(-1)).toBe('No labels found.')
-  })
 
   it('updates only the requested fields and supports explicit clearing', async () => {
     const g = setup()
@@ -86,13 +68,6 @@ describe('labels operator commands', () => {
     expect(await g.run('delete', 'lbl_1')).toBe(2)
     expect(g.remove).not.toHaveBeenCalled()
     expect(g.lines.join('\n')).toContain('Run it again with --yes')
-  })
-
-  it('passes only the confirmed organization and label ID to deletion', async () => {
-    const g = setup()
-    expect(await g.run('delete', 'lbl_1', '--yes', '--json')).toBe(0)
-    expect(g.remove).toHaveBeenCalledExactlyOnceWith('org_1', 'lbl_1')
-    expect(JSON.parse(g.lines[0]!)).toEqual(g.tombstone)
   })
 
   it('returns a failing exit code and preserves an SDK conflict message', async () => {

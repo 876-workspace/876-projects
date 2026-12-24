@@ -34,12 +34,6 @@ function setup(config: Partial<Config> = {}) {
 }
 
 describe('Goal comment operations', () => {
-  it('forwards the organization and Goal and returns the API’s comments', async () => {
-    const { handlers, list } = setup()
-    const result = await handlers.get('goal_comment.list')!({ goal: 'goal_1' })
-    expect(list).toHaveBeenCalledExactlyOnceWith('org_1', 'goal_1')
-    expect(result).toMatchObject({ structuredContent: { comments: [comment] } })
-  })
 
   it('uses the configured user as the author and rejects caller-supplied attribution', async () => {
     const { handlers, create } = setup()

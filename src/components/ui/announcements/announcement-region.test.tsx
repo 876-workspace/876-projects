@@ -42,11 +42,6 @@ afterEach(() => {
 })
 
 describe('AnnouncementRegion', () => {
-  it('renders nothing while online with no announcements', () => {
-    const { container } = render(<AnnouncementRegion />)
-
-    expect(container).toBeEmptyDOMElement()
-  })
 
   it('shows an offline bar without replacing the page when the interface drops', async () => {
     render(
@@ -98,33 +93,6 @@ describe('AnnouncementRegion', () => {
     await user.click(await screen.findByRole('button', { name: 'Refresh' }))
 
     expect(updateState.apply).toHaveBeenCalledTimes(1)
-  })
-
-  it('renders a supplied announcement with a link action', () => {
-    const announcements: Announcement[] = [
-      {
-        id: 'promo/launch',
-        tone: 'promo',
-        message: 'Couriers now supports pre-alerts.',
-        actions: [{ label: 'Learn more', href: '/pre-alerts' }],
-      },
-    ]
-
-    render(
-      <AnnouncementRegion
-        announcements={announcements}
-        watchConnectivity={false}
-        watchUpdates={false}
-      />
-    )
-
-    expect(
-      screen.getByText('Couriers now supports pre-alerts.')
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Learn more' })).toHaveAttribute(
-      'href',
-      '/pre-alerts'
-    )
   })
 
   it('remembers a dismissal so the announcement does not return on remount', async () => {

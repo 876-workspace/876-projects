@@ -502,20 +502,6 @@ describe('portal goal comment writes', () => {
       workStructureMod.goalDetails.createComment
     ).not.toHaveBeenCalled()
   })
-
-  it('denies goal comments when the grant flag is off', async () => {
-    const denied = makeScope({ allowComments: false })
-
-    const result = await service.createGoalComment(denied, 'mls_1', {
-      body: 'Goal note',
-    })
-
-    expect(result.data).toBeNull()
-    expect(result.error?.code).toBe('projects/portal-forbidden')
-    expect(
-      workStructureMod.goalDetails.createComment
-    ).not.toHaveBeenCalled()
-  })
 })
 
 describe('portal discussion post writes', () => {

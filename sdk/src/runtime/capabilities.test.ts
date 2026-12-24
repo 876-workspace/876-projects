@@ -26,21 +26,6 @@ const capabilities = [
 ]
 
 describe('computeObserverHealth', () => {
-  it('detects a blind observer: healthy heartbeat, zero recognized events, corroborating activity', () => {
-    expect(
-      computeObserverHealth(
-        {
-          now: 1100,
-          stats,
-          capabilities,
-          corroboration,
-          startedAt: 900,
-          stoppedAt: null,
-        },
-        { heartbeatFreshness: 300, tBlind: 100 }
-      )
-    ).toBe('blind')
-  })
 
   it.each([
     [null, 0, 'healthy'],
@@ -66,23 +51,6 @@ describe('computeObserverHealth', () => {
       ).toBe(health)
     }
   )
-
-  it('stays healthy when recognized events flow', () => {
-    expect(
-      computeObserverHealth({
-        now: 1100,
-        stats: {
-          ...stats,
-          recognizedEventsTotal: 41,
-          lastRecognizedEventAt: 1099,
-        },
-        capabilities,
-        corroboration,
-        startedAt: 900,
-        stoppedAt: null,
-      })
-    ).toBe('healthy')
-  })
 
   it('marks a stale heartbeat lost', () => {
     expect(

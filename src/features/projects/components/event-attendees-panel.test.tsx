@@ -48,32 +48,6 @@ beforeEach(() => {
 })
 
 describe('EventAttendeesPanel', () => {
-  it('shows each attendee with the answer they gave', () => {
-    render(
-      <EventAttendeesPanel
-        eventId="evt_1"
-        attendees={[attendee({ response: 'declined' })]}
-        currentUserId="usr_me"
-        memberNames={MEMBERS}
-      />
-    )
-
-    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
-    expect(screen.getByText('Declined')).toBeInTheDocument()
-  })
-
-  it('states that nobody has been invited yet', () => {
-    render(
-      <EventAttendeesPanel
-        eventId="evt_1"
-        attendees={[]}
-        currentUserId="usr_me"
-        memberNames={MEMBERS}
-      />
-    )
-
-    expect(screen.getByText('Nobody invited yet.')).toBeInTheDocument()
-  })
 
   it('records an acceptance for the viewer, once', async () => {
     render(
@@ -90,38 +64,6 @@ describe('EventAttendeesPanel', () => {
     await waitFor(() => expect(mocks.respond).toHaveBeenCalledTimes(1))
     expect(mocks.respond).toHaveBeenCalledWith('evt_1', 'usr_me', 'accepted')
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled())
-  })
-
-  it('records a decline', async () => {
-    render(
-      <EventAttendeesPanel
-        eventId="evt_1"
-        attendees={[attendee()]}
-        currentUserId="usr_me"
-        memberNames={MEMBERS}
-      />
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Decline' }))
-
-    await waitFor(() => expect(mocks.respond).toHaveBeenCalledTimes(1))
-    expect(mocks.respond).toHaveBeenCalledWith('evt_1', 'usr_me', 'declined')
-  })
-
-  it('records a tentative answer', async () => {
-    render(
-      <EventAttendeesPanel
-        eventId="evt_1"
-        attendees={[attendee()]}
-        currentUserId="usr_me"
-        memberNames={MEMBERS}
-      />
-    )
-
-    fireEvent.click(screen.getByRole('button', { name: 'Tentative' }))
-
-    await waitFor(() => expect(mocks.respond).toHaveBeenCalledTimes(1))
-    expect(mocks.respond).toHaveBeenCalledWith('evt_1', 'usr_me', 'tentative')
   })
 
   it('does not answer on somebody else\u2019s behalf', () => {

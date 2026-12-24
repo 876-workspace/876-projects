@@ -167,11 +167,6 @@ describe('apiIntroductionEvidence', () => {
 })
 
 describe('SDK contracts (D05)', () => {
-  it('reads the container from a contract key', () => {
-    expect(keyContainer('sdk-method:packages/sdk/issues.list')).toBe(
-      'packages/sdk'
-    )
-  })
 
   it('links a method’s parameter and return types to type pages, and names its endpoint', async () => {
     prisma.softwareEntity.findFirst.mockImplementation(

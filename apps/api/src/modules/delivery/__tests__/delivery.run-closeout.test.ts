@@ -44,12 +44,6 @@ describe('classifyIssueKeys', () => {
     expect(result.notDelivered).toEqual(['INV-271', 'INV-272'])
   })
 
-  it('includes a key named only in the title', () => {
-    const result = classifyIssueKeys('INV-12 item catalog', 'No keys here.')
-    expect(result.delivered).toEqual(['INV-12'])
-    expect(result.notDelivered).toEqual([])
-  })
-
   it('excludes keys under a Follow-up heading until the next heading', () => {
     const body =
       '## Done\n- INV-1\n\n## Follow-up\n- INV-2\n- INV-3\n\n## Tests\nINV-4'

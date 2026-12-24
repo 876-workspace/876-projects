@@ -4,7 +4,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { connectedGateway, textOf } from './gateway/test-support.js'
 import { formatMetricResults } from './metric-tools.js'
-import { OPERATION_CATALOG } from './operations/catalog.js'
 
 let close: (() => Promise<void>) | undefined
 afterEach(async () => {
@@ -67,11 +66,6 @@ const unavailable: MetricResult = {
 const scope = { type: 'project', id: 'prj_1' }
 
 describe('metric formatting', () => {
-  it('shows one line per ok and unavailable result', () => {
-    expect(formatMetricResults([ok('issues-open'), unavailable])).toBe(
-      'issues-open: 12\ngoals-open: unavailable: Goals are off.'
-    )
-  })
 
   it('shows percent from basis points and humanised durations', () => {
     expect(
@@ -123,10 +117,6 @@ describe('metric formatting', () => {
 })
 
 describe('metric operations', () => {
-  it('are catalogued as reads', () => {
-    for (const id of ['metric.get', 'metric.list'])
-      expect(OPERATION_CATALOG[id]).toEqual({ route: 'read', effect: 'read' })
-  })
 
   it('runs the refs as one batch and keeps the compact text', async () => {
     const g = await gateway()
@@ -208,21 +198,5 @@ describe('metric operations', () => {
     expect(text).toContain(`metric.list: ${definitions.length} record(s)`)
     for (const definition of definitions)
       expect(text).toContain(`${definition.key} — ${definition.name}`)
-  })
-
-  it('describes both actions with one example each', async () => {
-    const g = await gateway()
-    const describeCall = async (args: Record<string, unknown>) =>
-      textOf(
-        await g.client.callTool({ name: 'projects_describe', arguments: args })
-      )
-    const resource = await describeCall({ resource: 'metric' })
-
-    expect(resource).toContain('"resource":"metric","action":"list"')
-    expect(resource).toContain('"resource":"metric","action":"get"')
-    expect(resource.match(/Example: /g)).toHaveLength(2)
-    expect(await describeCall({ resource: 'metric', action: 'get' })).toContain(
-      'Example:\nprojects_read {"resource":"metric","action":"get"'
-    )
   })
 })

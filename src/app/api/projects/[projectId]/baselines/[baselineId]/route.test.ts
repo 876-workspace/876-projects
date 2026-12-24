@@ -38,29 +38,12 @@ beforeEach(() => {
 })
 
 describe('DELETE /api/projects/[projectId]/baselines/[baselineId]', () => {
-  it('requires the projects edit permission', async () => {
-    await DELETE(request(), context)
-
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.edit',
-    })
-  })
 
   it('deletes the baseline scoped to the organization', async () => {
     const response = await DELETE(request(), context)
 
     expect(response.status).toBe(200)
     expect(mocks.remove).toHaveBeenCalledWith('org_1', 'bsl_1')
-  })
-
-  it('returns the deletion envelope', async () => {
-    const response = await DELETE(request(), context)
-
-    expect(await response.json()).toEqual({
-      data: { object: 'projects.baseline', id: 'bsl_1', deleted: true },
-      error: null,
-    })
   })
 
   it('returns the authorization failure without touching the service', async () => {

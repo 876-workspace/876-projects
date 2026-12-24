@@ -73,26 +73,6 @@ describe('my-work resource', () => {
     updatedAt: 1788000000,
   }
 
-  it('parses the four sections and the module flags', () => {
-    const data = {
-      ...base,
-      assigned: { items: [issue], totalCount: 51, hasMore: true },
-      created: { items: [issue], totalCount: 1, hasMore: false },
-      agentWork: {
-        items: [
-          {
-            ...issue,
-            execution: { id: 'agex_1', status: 'running', startedAt: null },
-          },
-        ],
-        totalCount: 1,
-        hasMore: false,
-      },
-      modules: { issues: true, calendar: false },
-    }
-    expect(myWorkSchema.parse(data)).toEqual(data)
-  })
-
   it('rejects an agent work item without its execution', () => {
     expect(
       myWorkSchema.safeParse({

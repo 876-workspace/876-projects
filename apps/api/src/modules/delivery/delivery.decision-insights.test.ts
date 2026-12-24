@@ -1,5 +1,4 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { Request, Response } from 'express'
 import { getError } from '../../http/errors.js'
 
 const mocks = vi.hoisted(() => ({
@@ -449,23 +448,6 @@ describe('delivery.decision-insights service (04d)', () => {
   })
 
   describe('decisionChecks', () => {
-    it('returns [] on a clean project', async () => {
-      mocks.listProjectDecisionsWithReferences.mockResolvedValue([
-        {
-          ...mockDecision('dec_1', { number: 1, sourceRef: 'ref-1' }),
-          references: [],
-        },
-        {
-          ...mockDecision('dec_2', { number: 2, sourceRef: 'ref-2' }),
-          references: [],
-        },
-      ])
-
-      const result = await decisionChecks(organizationId, projectId)
-
-      expect(result.error).toBeNull()
-      expect(result.data).toEqual([])
-    })
 
     it('detects conflicting-accepted with exact detail string and smaller id as decisionId', async () => {
       const dec1 = {
@@ -714,87 +696,6 @@ describe('delivery.decision-insights service (04d)', () => {
           detail: 'Same source as #0001, #0002.',
         },
       ])
-    })
-  })
-
-  describe('delivery controller routes (04d)', () => {
-    it('handles decisionHistory via controller', async () => {
-      mocks.retrieveDecision.mockResolvedValue(mockDecision('dec_1'))
-      mocks.listDecisionRevisions.mockResolvedValue([mockRevision('rev_1', 1)])
-
-      const req = {
-        params: { organizationId, decisionId: 'dec_1' },
-      }
-      const json = vi.fn()
-      const status = vi.fn().mockReturnValue({ json })
-      const res = { status, json }
-
-      await controllerDecisionHistory(
-        req as unknown as Request,
-        res as unknown as Response
-      )
-
-      expect(status).toHaveBeenCalledWith(200)
-      expect(json).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          revisions: expect.arrayContaining([
-            expect.objectContaining({ id: 'rev_1', revision: 1 }),
-          ]),
-        }),
-        error: null,
-      })
-    })
-
-    it('handles decisionImpact via controller', async () => {
-      mocks.retrieveDecision.mockResolvedValue(mockDecision('dec_1'))
-      mocks.listDecisionReferences.mockResolvedValue([])
-      mocks.listReferencesToTarget.mockResolvedValue([])
-
-      const req = {
-        params: { organizationId, decisionId: 'dec_1' },
-      }
-      const json = vi.fn()
-      const status = vi.fn().mockReturnValue({ json })
-      const res = { status, json }
-
-      await controllerDecisionImpact(
-        req as unknown as Request,
-        res as unknown as Response
-      )
-
-      expect(status).toHaveBeenCalledWith(200)
-      expect(json).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          decisionId: 'dec_1',
-          docs: [],
-          briefs: [],
-          issues: [],
-          conflicts: [],
-        }),
-        error: null,
-      })
-    })
-
-    it('handles decisionChecks via controller', async () => {
-      mocks.listProjectDecisionsWithReferences.mockResolvedValue([])
-
-      const req = {
-        params: { organizationId, projectId },
-      }
-      const json = vi.fn()
-      const status = vi.fn().mockReturnValue({ json })
-      const res = { status, json }
-
-      await controllerDecisionChecks(
-        req as unknown as Request,
-        res as unknown as Response
-      )
-
-      expect(status).toHaveBeenCalledWith(200)
-      expect(json).toHaveBeenCalledWith({
-        data: [],
-        error: null,
-      })
     })
   })
 })

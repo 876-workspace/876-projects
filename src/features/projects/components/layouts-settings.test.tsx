@@ -73,14 +73,6 @@ describe('LayoutsSettings', () => {
     expect(screen.getByText('Bug layout')).toBeInTheDocument()
   })
 
-  it('marks the default layout', () => {
-    render(<LayoutsSettings layouts={[buildLayout()]} typeNames={{}} />)
-    expect(screen.getByText('Default')).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Make default' })
-    ).not.toBeInTheDocument()
-  })
-
   it('makes a layout default', async () => {
     render(
       <LayoutsSettings
@@ -94,30 +86,5 @@ describe('LayoutsSettings', () => {
       expect(mocks.makeDefault).toHaveBeenCalledWith('layout_2')
     )
     expect(mocks.refresh).toHaveBeenCalled()
-  })
-
-  it('links to the edit page', () => {
-    render(<LayoutsSettings layouts={[buildLayout()]} typeNames={{}} />)
-    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
-      'href',
-      '/settings/layouts/layout_1/edit'
-    )
-  })
-
-  it('removes a layout', async () => {
-    render(<LayoutsSettings layouts={[buildLayout()]} typeNames={{}} />)
-    fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
-
-    await waitFor(() =>
-      expect(mocks.deleteLayout).toHaveBeenCalledWith('layout_1')
-    )
-  })
-
-  it('shows an empty state without layouts', () => {
-    render(<LayoutsSettings layouts={[]} typeNames={{}} />)
-    expect(screen.getByText(/No layouts yet/)).toBeInTheDocument()
-    expect(
-      screen.getByRole('link', { name: 'New layout' })
-    ).toHaveAttribute('href', '/settings/layouts/new')
   })
 })

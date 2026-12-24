@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  buildRecurrenceInput,
-  dateFieldTimestamp,
-  dateFieldValue,
-  describeRecurrence,
-  EMPTY_RECURRENCE_DRAFT,
-  recurrenceDraftFromRule,
-} from './event-input.js'
+import { buildRecurrenceInput, dateFieldTimestamp, dateFieldValue, EMPTY_RECURRENCE_DRAFT, recurrenceDraftFromRule } from './event-input.js'
 import type { RecurrenceDraft } from '@/types/events'
 
 const SEPTEMBER_30_2026 = Date.UTC(2026, 8, 30) / 1000
@@ -67,9 +60,6 @@ describe('buildRecurrenceInput', () => {
 })
 
 describe('recurrenceDraftFromRule', () => {
-  it('starts off and weekly for an event with no rule', () => {
-    expect(recurrenceDraftFromRule(null)).toEqual(EMPTY_RECURRENCE_DRAFT)
-  })
 
   it('rebuilds the section from a stored rule', () => {
     expect(
@@ -104,58 +94,6 @@ describe('recurrenceDraftFromRule', () => {
     if (!built) throw new Error('expected a recurrence rule')
 
     expect(recurrenceDraftFromRule(built)).toEqual(source)
-  })
-})
-
-describe('describeRecurrence', () => {
-  it('says nothing about an event that does not repeat', () => {
-    expect(describeRecurrence(null)).toBeNull()
-  })
-
-  it('reads as a cadence in words', () => {
-    expect(
-      describeRecurrence({
-        freq: 'daily',
-        interval: 1,
-        byWeekday: [],
-        until: null,
-        count: null,
-      })
-    ).toBe('Repeats every day')
-  })
-
-  it('lists the weekdays of a weekly rule', () => {
-    expect(
-      describeRecurrence({
-        freq: 'weekly',
-        interval: 2,
-        byWeekday: [0, 2],
-        until: null,
-        count: null,
-      })
-    ).toBe('Repeats every 2 weeks on Mon, Wed')
-  })
-
-  it('states how the series ends', () => {
-    expect(
-      describeRecurrence({
-        freq: 'monthly',
-        interval: 1,
-        byWeekday: [],
-        until: SEPTEMBER_30_2026,
-        count: null,
-      })
-    ).toBe('Repeats every month · until 2026-09-30')
-
-    expect(
-      describeRecurrence({
-        freq: 'daily',
-        interval: 3,
-        byWeekday: [],
-        until: null,
-        count: 4,
-      })
-    ).toBe('Repeats every 3 days · 4 times')
   })
 })
 

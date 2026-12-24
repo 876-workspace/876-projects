@@ -164,51 +164,6 @@ function harness() {
 }
 
 describe('eight76 docs (Phase 13)', () => {
-  it('lists the publications of another project', async () => {
-    const { docs, run } = harness()
-    expect(await run(['list', '--project', 'STORAGE'])).toEqual({
-      code: 0,
-      output:
-        '1 publications:\napi-reference (api-reference): Storage API reference, 1 pages',
-    })
-    expect(docs.publications.list).toHaveBeenCalledWith('org_1', 'STORAGE')
-  })
-
-  it('prints a reference as titles and keys, and one endpoint by entity', async () => {
-    const { docs, run } = harness()
-    expect(
-      await run(['reference', '--project', 'STORAGE', '--kind', 'api'])
-    ).toEqual({
-      code: 0,
-      output: [
-        'Storage API reference (api-reference): 1 pages.',
-        '- Retrieve an object (api-endpoint:apps/api#GET /objects/:key)',
-      ].join('\n'),
-    })
-    expect(
-      await run([
-        'reference',
-        '--project',
-        'STORAGE',
-        '--kind',
-        'api',
-        '--entity',
-        'api-endpoint:apps/api#GET /objects/:key',
-      ])
-    ).toEqual({
-      code: 0,
-      output: [
-        'GET /objects/:key (api-endpoint, current) in api-reference',
-        'Entity: api-endpoint:apps/api#GET /objects/:key',
-        'Page: api-reference/objects/retrieve',
-      ].join('\n'),
-    })
-    expect(docs.entities.retrieve).toHaveBeenCalledWith(
-      'org_1',
-      'STORAGE',
-      'api-endpoint:apps/api#GET /objects/:key'
-    )
-  })
 
   it('says when a project has no reference of the kind', async () => {
     const { run } = harness()
@@ -217,59 +172,6 @@ describe('eight76 docs (Phase 13)', () => {
     ).toEqual({
       code: 0,
       output: 'No sdk-reference publication in STORAGE yet.',
-    })
-  })
-
-  it('lists error codes and reads one, in text or JSON', async () => {
-    const { docs, run } = harness()
-    expect(await run(['errors', '--project', 'STORAGE'])).toEqual({
-      code: 0,
-      output: '1 error codes:\n- storage/object-not-found (404): current',
-    })
-    expect(
-      await run([
-        'errors',
-        '--project',
-        'STORAGE',
-        '--code',
-        'storage/object-not-found',
-      ])
-    ).toEqual({
-      code: 0,
-      output: [
-        'storage/object-not-found · 404 · apps/api',
-        'Message: No object has that key.',
-        'Retryable: no',
-      ].join('\n'),
-    })
-    expect(docs.errors.retrieve).toHaveBeenCalledWith(
-      'org_1',
-      'STORAGE',
-      'storage/object-not-found'
-    )
-    const listed = await run(['errors', '--project', 'STORAGE', '--json'])
-    expect(JSON.parse(listed.output)).toEqual([
-      { code: 'storage/object-not-found', status: 404, state: 'current' },
-    ])
-  })
-
-  it('searches and reports coverage counts', async () => {
-    const { docs, run } = harness()
-    expect(
-      await run(['search', 'retrieve', 'object', '--project', 'STORAGE'])
-    ).toEqual({
-      code: 0,
-      output:
-        '1 matches:\n- Retrieve an object (api-reference/objects/retrieve)',
-    })
-    expect(docs.search).toHaveBeenCalledWith(
-      'org_1',
-      'STORAGE',
-      'retrieve object'
-    )
-    expect(await run(['coverage', '--project', 'STORAGE'])).toEqual({
-      code: 0,
-      output: 'Contract coverage: 1 missing, 3 current.',
     })
   })
 

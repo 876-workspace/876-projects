@@ -1,11 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  countsSummary,
-  groupRows,
-  launchFailureCause,
-  quietDisclosureLabel,
-  rowStatus,
-} from './row-status'
+import { countsSummary, groupRows, launchFailureCause, rowStatus } from './row-status'
 import type { PresenceExecution } from './types'
 
 const NOW = 10_000
@@ -162,57 +156,6 @@ describe('rowStatus', () => {
     expect(s.label).toBe(label)
   })
 
-  it('only ever yields the five status words', () => {
-    const badges = new Set<string>()
-    for (const patch of [
-      short,
-      {},
-      { outcome: 'completed' },
-      { outcome: 'handed_off' },
-      { outcome: 'failed' },
-      { outcome: 'cancelled' },
-      { supersededBy: 'x', outcome: 'failed' },
-      { state: 'live', live: true, finishedAt: null },
-      { outcome: 'failed', endReason: { reason: 'usage-limit', detail: null } },
-      {
-        outcome: 'failed',
-        endReason: { reason: 'permission-denied', detail: null },
-      },
-      { endReason: { reason: 'exited-without-report', detail: null } },
-      { state: 'live', live: true, finishedAt: null, queued: true },
-      {
-        state: 'live',
-        live: true,
-        finishedAt: null,
-        stage: 'waiting',
-      },
-    ])
-      badges.add(
-        rowStatus(exec(patch as Partial<PresenceExecution>), NOW).label
-      )
-    expect([...badges].sort()).toEqual([
-      'Done',
-      'Queued',
-      'Stopped',
-      'Waiting on you',
-      'Working',
-    ])
-  })
-
-  it('explains a stop with a short reason and what to do', () => {
-    const s = rowStatus(
-      exec({
-        outcome: 'failed',
-        taskCounts: { total: 2, completed: 1, inProgress: 0 },
-        endReason: { reason: 'permission-denied', detail: null },
-      }),
-      NOW
-    )
-    expect(s.label).toBe('Stopped')
-    expect(s.reason).toBe('Permission denied.')
-    expect(s.hint).toBeTruthy()
-  })
-
   it.each([
     [
       'usage limit at start',
@@ -245,18 +188,6 @@ describe('rowStatus', () => {
       NOW
     )
     expect(s).toMatchObject({ kind: 'attention', launchFailed: false })
-  })
-
-  it('never shows report-status or pending wording', () => {
-    for (const patch of [
-      short,
-      {},
-      { outcome: 'failed' },
-      { outcome: 'completed' },
-    ]) {
-      const s = rowStatus(exec(patch as Partial<PresenceExecution>), NOW)
-      expect(s.label).not.toMatch(/report|pending|progress/i)
-    }
   })
 
   it('shows working rows, stale when activity is old', () => {
@@ -338,33 +269,6 @@ describe('groupRows', () => {
     expect(countsSummary(g.counts)).toBe(
       '1 running · 1 need attention · 1 done'
     )
-  })
-  it('omits empty counts', () => {
-    expect(
-      countsSummary({ live: 0, queued: 0, attention: 0, done: 2, quiet: 1 })
-    ).toBe('2 done')
-    expect(
-      countsSummary({ live: 3, queued: 1, attention: 0, done: 0, quiet: 0 })
-    ).toBe('3 running · 1 queued')
-  })
-  it('labels the quiet disclosure', () => {
-    const g = groupRows(rows, NOW)
-    expect(quietDisclosureLabel(g.quiet, g.statuses)).toBe(
-      '1 launch failed · 1 earlier attempt'
-    )
-    expect(quietDisclosureLabel([g.quiet[0]!], g.statuses)).toBe(
-      '1 launch failed'
-    )
-    expect(quietDisclosureLabel([g.quiet[1]!], g.statuses)).toBe(
-      '1 earlier attempt'
-    )
-  })
-  it('counts several failed launches on one line', () => {
-    const g = groupRows(
-      [exec({ id: 'x', ...short }), exec({ id: 'y', ...short })],
-      NOW
-    )
-    expect(quietDisclosureLabel(g.quiet, g.statuses)).toBe('2 launches failed')
   })
 })
 

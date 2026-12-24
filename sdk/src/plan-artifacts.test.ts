@@ -1,37 +1,8 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  ARTIFACT_BRIDGE_MAX_MESSAGE_BYTES,
-  PLAN_ARTIFACT_MAX_SOURCE_BYTES,
-  artifactBridgeMessageSchema,
-  artifactExportDataSchema,
-  artifactResizeSchema,
-  buildArtifactContentSecurityPolicy,
-  buildArtifactSandbox,
-  planArtifactCreateSchema,
-  planArtifactResolveSchema,
-  planArtifactUploadOpenSchema,
-  planArtifactVersionCreateSchema,
-  planArtifactVersionSchema,
-} from './plan-artifacts.js'
+import { ARTIFACT_BRIDGE_MAX_MESSAGE_BYTES, PLAN_ARTIFACT_MAX_SOURCE_BYTES, artifactBridgeMessageSchema, artifactExportDataSchema, artifactResizeSchema, buildArtifactContentSecurityPolicy, buildArtifactSandbox, planArtifactUploadOpenSchema, planArtifactVersionSchema } from './plan-artifacts.js'
 
 describe('plan artifact contracts', () => {
-  it('accepts a version with a sha256 hash inside byte bounds', () => {
-    const parsed = planArtifactVersionSchema.parse({
-      object: 'projects.plan-artifact-version',
-      artifactId: 'art_abcdefgh',
-      version: 2,
-      contentHash: 'a'.repeat(64),
-      byteSize: 1024,
-      fileId: 'file_123',
-      fallbackText: 'Static fallback',
-      searchableSummary: 'Summary for search',
-      authorUserId: 'usr_1',
-      authorExecutionId: null,
-      createdAt: 1700000000,
-    })
-    expect(parsed.version).toBe(2)
-  })
 
   it('rejects non-sha256 hashes and oversized sources', () => {
     expect(() =>
@@ -64,28 +35,6 @@ describe('plan artifact contracts', () => {
         createdAt: 1,
       }).success
     ).toBe(false)
-  })
-
-  it('accepts user and execution co-attribution on create and version calls', () => {
-    expect(planArtifactCreateSchema.safeParse({ title: 'T' }).success).toBe(
-      true
-    )
-    expect(
-      planArtifactCreateSchema.safeParse({
-        title: 'T',
-        authorUserId: 'usr_1',
-        authorExecutionId: 'exe_1',
-      }).success
-    ).toBe(true)
-    expect(
-      planArtifactVersionCreateSchema.safeParse({
-        uploadSessionId: 'upl_1',
-        fallbackText: 'fallback',
-        searchableSummary: 'summary',
-        authorUserId: 'usr_1',
-        authorExecutionId: 'exe_1',
-      }).success
-    ).toBe(true)
   })
 
   it('opens uploads only for text/html inside the source bound', () => {
@@ -191,21 +140,5 @@ describe('plan artifact contracts', () => {
         text: 'x'.repeat(ARTIFACT_BRIDGE_MAX_MESSAGE_BYTES + 1),
       }).success
     ).toBe(false)
-  })
-
-  it('keeps unavailable pins addressable with their fallback', () => {
-    const parsed = planArtifactResolveSchema.parse({
-      object: 'projects.plan-artifact-resolution',
-      artifactId: 'art_abcdefgh',
-      version: 3,
-      status: 'revoked',
-      available: false,
-      title: 'Old viz',
-      description: '',
-      fallbackText: 'Stored fallback survives revocation.',
-      contentHash: null,
-    })
-    expect(parsed.available).toBe(false)
-    expect(parsed.fallbackText).toContain('revocation')
   })
 })

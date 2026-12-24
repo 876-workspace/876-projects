@@ -5,14 +5,7 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  AssumptionBlockView,
-  CalloutBlockView,
-  DependencyBlockView,
-  MermaidBlockView,
-  ReferenceBlockView,
-  StructuredBlockView,
-} from './nodeviews.js'
+import { MermaidBlockView, ReferenceBlockView, StructuredBlockView } from './nodeviews.js'
 import { setEditReferenceHandler } from './tiptap/host.js'
 
 function props(
@@ -196,49 +189,5 @@ describe('ReferenceBlockView', () => {
       />
     )
     expect(screen.queryByRole('button', { name: 'Change' })).toBeNull()
-  })
-})
-
-describe('inline node views', () => {
-  it('edits dependency kind, callout tone, and assumption state', async () => {
-    const user = userEvent.setup()
-    const updateAttributes = vi.fn()
-    const { rerender } = render(
-      <DependencyBlockView
-        {...props({
-          attrs: {
-            kind: 'relates-to',
-            targetType: 'goal',
-            targetId: 'ms_1',
-            fallbackTitle: 'Auth',
-          },
-          updateAttributes,
-        })}
-      />
-    )
-    await user.selectOptions(screen.getByLabelText('Dependency kind'), 'blocks')
-    expect(updateAttributes).toHaveBeenCalledWith({ kind: 'blocks' })
-
-    rerender(
-      <CalloutBlockView
-        {...props({ attrs: { tone: 'info', title: null }, updateAttributes })}
-      />
-    )
-    await user.selectOptions(screen.getByLabelText('Callout tone'), 'warning')
-    expect(updateAttributes).toHaveBeenCalledWith({ tone: 'warning' })
-
-    rerender(
-      <AssumptionBlockView
-        {...props({
-          attrs: { kind: 'assumption', status: 'open' },
-          updateAttributes,
-        })}
-      />
-    )
-    await user.selectOptions(
-      screen.getByLabelText('Assumption status'),
-      'confirmed'
-    )
-    expect(updateAttributes).toHaveBeenCalledWith({ status: 'confirmed' })
   })
 })

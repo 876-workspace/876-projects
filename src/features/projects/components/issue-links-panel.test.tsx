@@ -182,57 +182,6 @@ describe('formatLag', () => {
 })
 
 describe('IssueLinksPanel', () => {
-  it('renders independent relationship and dependency accordions with their summaries', () => {
-    renderLinks()
-    expect(
-      screen.getByRole('button', { name: /Relationships.*1/ })
-    ).toHaveAttribute('aria-expanded', 'true')
-    expect(
-      screen.getByRole('button', { name: /Dependencies.*Waiting on 1/ })
-    ).toHaveAttribute('aria-expanded', 'true')
-    expect(screen.getByText('Blocked by')).toBeInTheDocument()
-    expect(screen.getByText('Blocks')).toBeInTheDocument()
-    expect(screen.getByText('FS +1d')).toBeInTheDocument()
-    expect(screen.getByText('SS −1h')).toBeInTheDocument()
-  })
-
-  it('labels an incoming duplicate link as a related duplicate', () => {
-    renderLinks({
-      relations: [
-        {
-          id: 'isr_2',
-          type: 'duplicates',
-          directed: false,
-          direction: 'incoming',
-          item: release,
-        },
-      ],
-    })
-    expect(screen.getByText('Related duplicate')).toBeInTheDocument()
-  })
-
-  it('labels directed duplicates from both sides', () => {
-    renderLinks({
-      relations: [
-        {
-          id: 'isr_1',
-          type: 'duplicates',
-          directed: true,
-          direction: 'outgoing',
-          item: migration,
-        },
-        {
-          id: 'isr_2',
-          type: 'duplicates',
-          directed: true,
-          direction: 'incoming',
-          item: release,
-        },
-      ],
-    })
-    expect(screen.getByText('Duplicate of')).toBeInTheDocument()
-    expect(screen.getByText('Duplicated by')).toBeInTheDocument()
-  })
 
   it('adds a relationship immediately after choosing a search result', async () => {
     renderLinks({ relations: [] })

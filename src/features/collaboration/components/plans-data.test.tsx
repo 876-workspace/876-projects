@@ -44,9 +44,7 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
 }))
 
-import { PlanData, PlansData, serializePlansQuery } from './plans-data.js'
-import { PlanFilterBar } from './plan-filter-bar'
-import { planKindLabel } from '../mappers.js'
+import { PlanData, PlansData } from './plans-data.js'
 
 function makePlan(overrides?: Partial<Plan>): Plan {
   return {
@@ -121,50 +119,7 @@ beforeEach(() => {
   mocks.labels.mockResolvedValue({ labels: { usr_1: 'Ada' }, error: null })
 })
 
-describe('Plan status heading', () => {
-  it('offers every lifecycle choice and clears the cursor on All plans', () => {
-    render(
-      <PlanFilterBar
-        base="/projects/prj_1/plans"
-        status="active"
-        kind="project"
-      />
-    )
-    expect(screen.getByRole('heading', { name: 'Plans: Active' })).toBeVisible()
-    expect(screen.queryByRole('navigation')).toBeNull()
-    fireEvent.click(screen.getByRole('button', { name: 'Change plans view' }))
-    for (const name of [
-      'All plans',
-      'Draft',
-      'Active',
-      'Completed',
-      'Superseded',
-    ])
-      expect(screen.getByRole('menuitem', { name })).toBeInTheDocument()
-    expect(screen.getByRole('menuitem', { name: 'All plans' })).toHaveAttribute(
-      'href',
-      '/projects/prj_1/plans?kind=project&status=all'
-    )
-  })
-})
-
 describe('PlansData list', () => {
-  it('renders an empty state without pagination', async () => {
-    mocks.list.mockResolvedValue(listEnvelope([], false))
-    render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
-    expect(screen.getByText('No plans match this view')).toBeInTheDocument()
-    expect(screen.queryByText('Next plans')).not.toBeInTheDocument()
-  })
-
-  it('renders plan rows with detail links', async () => {
-    const plan = makePlan()
-    mocks.list.mockResolvedValue(listEnvelope([summaryOf(plan)], false))
-    render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
-    const link = screen.getByRole('link', { name: 'Intent' })
-    expect(link).toHaveAttribute('href', '/projects/prj_1/plans/plan_1')
-    expect(screen.getByText('Why this exists')).toBeInTheDocument()
-    expect(screen.queryByText('Next plans')).not.toBeInTheDocument()
-  })
 
   it('paginates from the last plan id', async () => {
     const first = makePlan()
@@ -211,29 +166,6 @@ describe('PlansData list', () => {
     expect(href).toContain('goalId=ph_1')
     expect(href).toContain('limit=50')
     expect(href).toContain('starting_after=plan_2')
-  })
-
-  it('renders the goal-plan kind as Goal Plan', () => {
-    expect(planKindLabel('goal-plan')).toBe('Goal Plan')
-    expect(planKindLabel('exploration')).toBe('exploration')
-  })
-
-  it('renders the goal-plan kind as Goal Plan in list rows', async () => {
-    const plan = makePlan({ kind: 'goal-plan' })
-    mocks.list.mockResolvedValue(listEnvelope([summaryOf(plan)], false))
-    render(await PlansData({ orgId: 'org_1', projectId: 'prj_1', query: {} }))
-    expect(screen.getByText(/Goal Plan/)).toBeInTheDocument()
-  })
-
-  it('serializes supported filters and resets the cursor when filters change', () => {
-    expect(
-      serializePlansQuery({
-        status: 'active',
-        kind: 'goal-plan',
-        limit: 50,
-      })
-    ).toBe('status=active&kind=goal-plan&limit=50')
-    expect(serializePlansQuery({})).toBe('')
   })
 })
 

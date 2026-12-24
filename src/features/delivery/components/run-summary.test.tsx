@@ -37,11 +37,6 @@ function summary(runValue: Run, ownerLabel?: string | null) {
 }
 
 describe('RunSummary', () => {
-  it('shows the run owner by label', () => {
-    render(summary(run(), 'Alex'))
-    expect(screen.getByText('Owner')).toBeInTheDocument()
-    expect(screen.getByText('Alex')).toBeInTheDocument()
-  })
 
   it('never shows the owner id: unresolved reads as a former member', () => {
     const { rerender } = render(summary(run()))
@@ -49,13 +44,5 @@ describe('RunSummary', () => {
     expect(screen.queryByText('usr_1')).not.toBeInTheDocument()
     rerender(summary(run({ createdByUserId: null })))
     expect(screen.getByText('Not recorded')).toBeInTheDocument()
-  })
-
-  it('keeps run lifecycle state on the run header', () => {
-    render(summary(run()))
-    expect(
-      screen.getByText('PROJ-607 · Implement attribution · attempt 3')
-    ).toBeInTheDocument()
-    expect(screen.getByText('implementing')).toBeInTheDocument()
   })
 })

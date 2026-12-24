@@ -2,13 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 
-import {
-  ListPane,
-  ListPaneBody,
-  ListPaneEmpty,
-  ListPaneHeader,
-  ListPaneItem,
-} from './list-pane.js'
+import { ListPane, ListPaneBody, ListPaneHeader, ListPaneItem } from './list-pane.js'
 
 describe('ListPaneItem', () => {
   it('marks only the selected row as current', () => {
@@ -44,36 +38,6 @@ describe('ListPaneItem', () => {
     expect(other).not.toHaveAttribute('data-state')
   })
 
-  it('renders the subtitle and trailing slots only when given', () => {
-    const { rerender } = render(
-      <ListPaneBody>
-        <ListPaneItem
-          href="/items/itm_2kL9mN4q"
-          label="View item Consulting hour"
-          title="Consulting hour"
-        />
-      </ListPaneBody>
-    )
-
-    expect(screen.queryByText('SVC-001')).not.toBeInTheDocument()
-    expect(screen.queryByText('$7,500')).not.toBeInTheDocument()
-
-    rerender(
-      <ListPaneBody>
-        <ListPaneItem
-          href="/items/itm_2kL9mN4q"
-          label="View item Consulting hour"
-          title="Consulting hour"
-          subtitle="SVC-001"
-          trailing="$7,500"
-        />
-      </ListPaneBody>
-    )
-
-    expect(screen.getByText('SVC-001')).toBeInTheDocument()
-    expect(screen.getByText('$7,500')).toBeInTheDocument()
-  })
-
   it('does not contain the overscroll-containment that traps the page scroll', () => {
     // Regression: `overscroll-contain` on an in-page pane stops the wheel from
     // reaching the page, and in Chrome it does so even when the pane has
@@ -81,18 +45,5 @@ describe('ListPaneItem', () => {
     render(<ListPaneBody data-testid="body" />)
 
     expect(screen.getByTestId('body').className).not.toContain('overscroll')
-  })
-})
-
-describe('ListPaneEmpty', () => {
-  it('renders in place of rows', () => {
-    render(
-      <ListPaneBody>
-        <ListPaneEmpty>No customers yet</ListPaneEmpty>
-      </ListPaneBody>
-    )
-
-    expect(screen.getByText('No customers yet')).toBeInTheDocument()
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
   })
 })

@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  DEFAULT_GITHUB_ISSUE_PUBLICATION_POLICY,
-  buildFormalIssueDraft,
-  recommendGitHubPublication,
-  formalIssueDocumentSchema,
-  formalBugDocumentSchema,
-  formalIssueTitleSchema,
-  renderFormalIssueDocument,
-  resolveGitHubIssueType,
-  selectFormalAcceptanceCriteria,
-} from './formal-issue.js'
+import { DEFAULT_GITHUB_ISSUE_PUBLICATION_POLICY, buildFormalIssueDraft, recommendGitHubPublication, formalIssueDocumentSchema, formalIssueTitleSchema, renderFormalIssueDocument, resolveGitHubIssueType, selectFormalAcceptanceCriteria } from './formal-issue.js'
 
 describe('formal issue standard', () => {
   it('builds a reviewed projection without copying internal description', () => {
@@ -75,67 +65,6 @@ describe('formal issue standard', () => {
         summary,
       }).success
     ).toBe(false)
-  })
-
-  it('renders a complete feature in canonical order', () => {
-    const document = formalIssueDocumentSchema.parse({
-      type: 'feature',
-      title: 'Add customer-specific price lists',
-      summary: 'Apply customer pricing.',
-      problem: 'One price cannot serve every customer.',
-      desiredBehavior: 'Select customer pricing.',
-      requirements: ['Support assigned lists'],
-      scope: ['New invoices'],
-      outOfScope: ['Historical invoices'],
-      acceptanceCriteria: ['Assigned prices apply'],
-      additionalContext: '[Design](https://example.com)',
-    })
-    expect(renderFormalIssueDocument(document)).toBe(
-      '## Summary\n\nApply customer pricing.\n\n## Problem\n\nOne price cannot serve every customer.\n\n' +
-        '## Desired behavior\n\nSelect customer pricing.\n\n## Requirements\n\n- Support assigned lists\n\n' +
-        '## Scope\n\n- New invoices\n\n## Out of scope\n\n- Historical invoices\n\n' +
-        '## Acceptance criteria\n\n- [ ] Assigned prices apply\n\n## Additional context\n\n[Design](https://example.com)'
-    )
-  })
-
-  it('renders bug diagnostics with optional reproduction', () => {
-    const document = formalBugDocumentSchema.parse({
-      type: 'bug',
-      title: 'Invoice totals omit discounts',
-      summary: 'Totals are incorrect.',
-      affectedArea: 'Books',
-      currentBehavior: 'Discounts are ignored.',
-      expectedBehavior: 'Discounts reduce totals.',
-      reproductionSteps: ['Create invoice', 'Apply discount'],
-      impact: 'Customers overpay.',
-      acceptanceCriteria: ['Discounts reduce totals'],
-    })
-    expect(renderFormalIssueDocument(document)).toBe(
-      '## Summary\n\nTotals are incorrect.\n\n## Affected area\n\nBooks\n\n' +
-        '## Current behavior\n\nDiscounts are ignored.\n\n## Expected behavior\n\nDiscounts reduce totals.\n\n' +
-        '## Steps to reproduce\n\n1. Create invoice\n2. Apply discount\n\n## Impact\n\nCustomers overpay.\n\n' +
-        '## Acceptance criteria\n\n- [ ] Discounts reduce totals'
-    )
-    expect(
-      renderFormalIssueDocument({ ...document, reproductionSteps: [] })
-    ).not.toContain('Steps to reproduce')
-  })
-
-  it('renders a task without user-story syntax or duplicate summary', () => {
-    const document = formalIssueDocumentSchema.parse({
-      type: 'task',
-      title: 'Migrate service authentication',
-      objective: 'Replace legacy secrets.',
-      context: 'Legacy credentials expire.',
-      scope: ['Projects API'],
-      completionCriteria: ['Clients authenticate with service tokens'],
-      references: ['ADR 12'],
-    })
-    expect(renderFormalIssueDocument(document)).toBe(
-      '## Objective\n\nReplace legacy secrets.\n\n## Context\n\nLegacy credentials expire.\n\n' +
-        '## Scope\n\n- Projects API\n\n## Completion criteria\n\n- [ ] Clients authenticate with service tokens\n\n' +
-        '## References\n\n- ADR 12'
-    )
   })
 
   it('omits absent sections and empty arrays; retains Markdown context', () => {

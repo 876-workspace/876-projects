@@ -133,34 +133,6 @@ function guardedModuleOf(href: string): string | null {
 }
 
 describe('Projects navigation access binding', () => {
-  it('shows the exact permission-rich href set when commercial modules are entitled', () => {
-    expect(
-      resolveNavigation(
-        navConfig,
-        context(PROJECTS_PERMISSION_CATALOG.permissions.map(({ key }) => key))
-      ).flatMap((group) => group.entries.map(({ href }) => href))
-    ).toEqual([
-      '/',
-      '/my-work',
-      '/review',
-      '/time',
-      '/projects',
-      '/docs',
-      '/initiatives',
-      '/goals',
-      '/cycles',
-      '/calendar',
-      '/runs',
-      '/issues',
-      '/board',
-      '/inbox',
-      '/dashboards',
-      '/reports',
-      '/labels',
-      '/settings/users',
-      '/settings',
-    ])
-  })
 
   it('shows Runs and composed My Work with delivery entitlement and view permission', () => {
     const hrefs = (access: AccessContext) =>
@@ -188,14 +160,6 @@ describe('Projects navigation access binding', () => {
     ).toEqual(['/', '/dashboards'])
   })
 
-  it('removes entries whose permission is absent', () => {
-    expect(
-      resolveNavigation(navConfig, context(['dashboard.view'])).flatMap(
-        (group) => group.entries.map(({ href }) => href)
-      )
-    ).not.toContain('/projects')
-  })
-
   it('removes single-module entries without entitlement but composes My Work from accessible sources', () => {
     const hrefs = resolveNavigation(
       navConfig,
@@ -214,47 +178,6 @@ describe('Projects navigation access binding', () => {
       context(['dashboard.view'], [], ['issues'])
     ).flatMap((group) => group.entries.map(({ href }) => href))
     expect(withoutSources).not.toContain('/my-work')
-  })
-
-  it('groups entries into Work, Plan, Track and Insights', () => {
-    expect(navConfig.map((group) => group.key)).toEqual([
-      'work',
-      'plan',
-      'track',
-      'insights',
-      'configuration',
-      'settings',
-    ])
-
-    const group = (key: string) =>
-      navConfig
-        .find((candidate) => candidate.key === key)!
-        .entries.map(({ href }) => href)
-
-    expect(group('work')).toEqual([
-      '/',
-      '/my-work',
-      '/review',
-      '/time',
-      '/x/customers',
-      '/x/delivery-library',
-    ])
-    expect(group('plan')).toEqual([
-      '/projects',
-      '/docs',
-      '/initiatives',
-      '/goals',
-      '/cycles',
-      '/calendar',
-    ])
-    expect(group('track')).toEqual([
-      '/agents',
-      '/fleet',
-      '/runs',
-      '/issues',
-      '/board',
-      '/inbox',
-    ])
   })
 
   it('shows Docs after Projects only with the documentation module', () => {

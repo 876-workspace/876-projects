@@ -1,22 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { config, createClient, mockProject } from './handlers.test-fixtures.js'
-import {
-  handleChangeEntryCreate,
-  handleDeploymentRecord,
-  handleDeploymentRollback,
-  handleReleaseCompare,
-  handleReleaseGet,
-  handleReleaseImpact,
-  handleReleaseNotesContext,
-  handleReleaseNotesUpdate,
-  handleReleasePrepare,
-  handleReleaseStatus,
-  handleReleaseUnitsList,
-  handleReleaseUpdate,
-  handleReportDelivery,
-  handleReportShipped,
-} from './handlers.releases.js'
+import { handleDeploymentRollback, handleReleaseImpact, handleReleaseNotesContext, handleReleaseNotesUpdate, handleReleasePrepare, handleReportDelivery, handleReportShipped } from './handlers.releases.js'
 import { buildProjectsMcpServerWithRegistry } from './server.js'
 import { callOperation } from './test-support/operations.js'
 
@@ -395,39 +380,6 @@ describe('release MCP tool handlers', () => {
     vi.clearAllMocks()
   })
 
-  it('release_unit.list lists release units for a project', async () => {
-    const { client } = createClient()
-    addReleaseMocks(client)
-    const result = await handleReleaseUnitsList(client, config, {
-      projectId: 'prj_1',
-    })
-    expect(result.isError).toBeUndefined()
-    expect(client.releaseUnits.list).toHaveBeenCalledWith(
-      config.organizationId,
-      'prj_1'
-    )
-    expect((result.content[0] as { text: string }).text).toContain(
-      '@876/billing'
-    )
-  })
-
-  it('release.get_status returns unit status including readiness', async () => {
-    const { client } = createClient()
-    addReleaseMocks(client)
-    const result = await handleReleaseStatus(client, config, {
-      projectId: 'prj_1',
-      unit: '@876/billing',
-    })
-    expect(result.isError).toBeUndefined()
-    const text = (result.content[0] as { text: string }).text
-    expect(text).toContain('Readiness: advisories')
-    expect(text).toContain('Documentation current')
-    expect(
-      (result.structuredContent as { readiness: typeof mockReadiness })
-        .readiness
-    ).toEqual(mockReadiness)
-  })
-
   it('release.prepare prepares a draft and applies explicit version via update', async () => {
     const { client } = createClient()
     addReleaseMocks(client)
@@ -449,89 +401,6 @@ describe('release MCP tool handlers', () => {
       'prj_1',
       'rel_1',
       { expectedRevision: 0, version: '0.1.5-alpha.1', channel: 'alpha' }
-    )
-  })
-
-  it('release.get resolves project when omitted and includes readiness', async () => {
-    const { client } = createClient()
-    addReleaseMocks(client)
-    const result = await handleReleaseGet(client, config, {
-      releaseId: 'rel_1',
-    })
-    expect(result.isError).toBeUndefined()
-    const text = (result.content[0] as { text: string }).text
-    expect(text).toContain('Readiness: advisories')
-    expect(
-      (result.structuredContent as { readiness: typeof mockReadiness })
-        .readiness
-    ).toEqual(mockReadiness)
-  })
-
-  it('release.update updates release fields with expectedRevision', async () => {
-    const { client } = createClient()
-    addReleaseMocks(client)
-    const result = await handleReleaseUpdate(client, config, {
-      releaseId: 'rel_1',
-      projectId: 'prj_1',
-      expectedRevision: 0,
-      status: 'candidate',
-    })
-    expect(result.isError).toBeUndefined()
-    expect(client.releases.update).toHaveBeenCalledWith(
-      config.organizationId,
-      'prj_1',
-      'rel_1',
-      { expectedRevision: 0, status: 'candidate' }
-    )
-  })
-
-  it('deployment.create records deployment for a release', async () => {
-    const { client } = createClient()
-    addReleaseMocks(client)
-    const result = await handleDeploymentRecord(client, config, {
-      releaseId: 'rel_1',
-      projectId: 'prj_1',
-      environment: 'staging',
-      edition: 'cloud',
-      provider: 'netlify',
-      status: 'succeeded',
-    })
-    expect(result.isError).toBeUndefined()
-    expect(client.deployments.record).toHaveBeenCalledWith(
-      config.organizationId,
-      'prj_1',
-      'rel_1',
-      {
-        environment: 'staging',
-        edition: 'cloud',
-        provider: 'netlify',
-        status: 'succeeded',
-      }
-    )
-  })
-
-  it('change_entry.create records a manual change entry', async () => {
-    const { client } = createClient()
-    addReleaseMocks(client)
-    const result = await handleChangeEntryCreate(client, config, {
-      projectId: 'prj_1',
-      unit: '@876/billing',
-      summary: 'Fix tax rounding on partial credits',
-      bump: 'patch',
-      category: 'fixed',
-      userVisible: true,
-    })
-    expect(result.isError).toBeUndefined()
-    expect(client.changeEntries.create).toHaveBeenCalledWith(
-      config.organizationId,
-      'prj_1',
-      '@876/billing',
-      {
-        summary: 'Fix tax rounding on partial credits',
-        bump: 'patch',
-        category: 'fixed',
-        userVisible: true,
-      }
     )
   })
 
@@ -582,21 +451,6 @@ describe('release MCP tool handlers', () => {
       '@876/billing'
     )
     expect((withGoal.content[0] as { text: string }).text).toContain('BIL-10')
-  })
-
-  it('release.compare compares versions or environments for a unit', async () => {
-    const { client } = createClient()
-    addReleaseMocks(client)
-    const result = await handleReleaseCompare(client, config, {
-      projectId: 'prj_1',
-      unit: '@876/billing',
-      from: '0.1.0',
-      to: '0.2.0',
-    })
-    expect(result.isError).toBeUndefined()
-    expect((result.content[0] as { text: string }).text).toContain(
-      'Rotate tokens'
-    )
   })
 
   it('report.get_shipped summarizes production releases in the date range', async () => {

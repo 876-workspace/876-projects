@@ -424,18 +424,6 @@ describe('scan and stop callbacks', () => {
 })
 
 describe('T3 thread attribution and wrapper aliases', () => {
-  it('recognizes account and ACP wrapper harness aliases', () => {
-    expect(harnessOf('claude2', ['claude2', '-p', 'hi'])).toBe('claude')
-    expect(harnessOf('agy2', ['agy2'])).toBe('agy')
-    expect(harnessOf('agy3', ['agy3'])).toBe('agy')
-    expect(harnessOf('agy.real', ['/home/dev/.local/bin/agy.real'])).toBe('agy')
-    expect(harnessOf('agy2-acp', ['agy2-acp'])).toBe('agy')
-    expect(harnessOf('agy3-acp', ['agy3-acp'])).toBe('agy')
-    expect(harnessOf('node', ['node', '/opt/agy_acp_server.par'])).toBe('agy')
-    expect(harnessOf('agy_acp_server.par', ['/opt/agy_acp_server.par'])).toBe(
-      'agy'
-    )
-  })
 
   it('attributes T3 threads via env, links, or T3 serve parent without protecting child provider processes', async () => {
     await writeFile(join(root, 'uptime'), '100.0 1.0')

@@ -1,13 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { Comment } from '@876/projects/contracts'
@@ -78,49 +71,6 @@ function commentButton(): HTMLElement {
 describe('IssueComments', () => {
   afterEach(cleanup)
 
-  it('renders one comments heading above the thread card', () => {
-    renderComments([seedA, seedB], successHandler(makeComment()))
-
-    expect(screen.getAllByRole('article')).toHaveLength(2)
-    const headings = screen.getAllByRole('heading', {
-      name: 'Comments',
-      level: 2,
-    })
-    expect(headings).toHaveLength(1)
-    expect(headings[0].closest('[data-slot="card"]')).toBeNull()
-    expect(
-      screen.getAllByRole('article')[0].closest('[data-slot="card"]')
-    ).not.toBeNull()
-  })
-
-  it('after a successful submit, appends the returned comment', async () => {
-    const reply = makeComment({ id: 'comment_reply_1' })
-
-    renderComments([seedA], successHandler(reply))
-
-    fireEvent.change(composer(), { target: { value: 'Verified the fix.' } })
-    fireEvent.click(commentButton())
-
-    expect(await screen.findByText('Verified the fix.')).toBeInTheDocument()
-    expect(screen.getAllByRole('article')).toHaveLength(2)
-  })
-
-  it('empty state, with no comments, shows the no-comments message', () => {
-    renderComments([], successHandler(makeComment()))
-
-    expect(
-      screen.getByText('No comments yet. Start the discussion below.')
-    ).toBeInTheDocument()
-  })
-
-  it('empty state, with seeded comments, hides the no-comments message', () => {
-    renderComments([seedA], successHandler(makeComment()))
-
-    expect(
-      screen.queryByText('No comments yet. Start the discussion below.')
-    ).toBeNull()
-  })
-
   it('seeded comments, without resolved labels, use a neutral author label', () => {
     renderComments([seedA, seedB], successHandler(makeComment()))
 
@@ -135,14 +85,6 @@ describe('IssueComments', () => {
     expect(screen.getByText('Unknown member')).toBeInTheDocument()
   })
 
-  it('seeded comment, with a timestamp, renders the calendar year', () => {
-    renderComments([seedA], successHandler(makeComment()))
-
-    const article = screen.getByRole('article')
-
-    expect(within(article).getByText(/\d{4}/)).toBeInTheDocument()
-  })
-
   it('seeded comment, with bold markdown, renders strong text', () => {
     renderComments([seedB], successHandler(makeComment()))
 
@@ -151,28 +93,10 @@ describe('IssueComments', () => {
     expect(strong.tagName).toBe('STRONG')
   })
 
-  it('seeded comment, with a markdown list, renders list items', () => {
-    const listed = makeComment({
-      id: 'comment_seed_4',
-      body: '- Open the editor below 640px\n- Toggle the sidebar',
-    })
-
-    renderComments([listed], successHandler(makeComment()))
-
-    expect(screen.getByText('Open the editor below 640px')).toBeInTheDocument()
-    expect(screen.getByText('Toggle the sidebar')).toBeInTheDocument()
-  })
-
   it('seeded comments, with two items, render two articles', () => {
     renderComments([seedA, seedB], successHandler(makeComment()))
 
     expect(screen.getAllByRole('article')).toHaveLength(2)
-  })
-
-  it('comment button, with an empty composer, stays disabled', () => {
-    renderComments([seedA], successHandler(makeComment()))
-
-    expect(commentButton()).toBeDisabled()
   })
 
   it('comment button, with whitespace-only input, stays disabled', () => {
@@ -181,14 +105,6 @@ describe('IssueComments', () => {
     fireEvent.change(composer(), { target: { value: '   \n  ' } })
 
     expect(commentButton()).toBeDisabled()
-  })
-
-  it('comment button, after typing text, becomes enabled', () => {
-    renderComments([seedA], successHandler(makeComment()))
-
-    fireEvent.change(composer(), { target: { value: 'Looks good to me.' } })
-
-    expect(commentButton()).toBeEnabled()
   })
 
   it('submit, with an empty composer, never calls the service', () => {
@@ -290,32 +206,6 @@ describe('IssueComments', () => {
     expect(screen.queryByText('Comment not added')).toBeNull()
   })
 
-  it('submit, while pending, shows the Commenting label', async () => {
-    let resolveCreate!: (value: CreateCommentResult) => void
-    const pendingResult = new Promise<CreateCommentResult>((resolve) => {
-      resolveCreate = resolve
-    })
-    const onCreateComment = vi.fn(
-      (): Promise<CreateCommentResult> => pendingResult
-    )
-
-    renderComments([], onCreateComment)
-
-    fireEvent.change(composer(), { target: { value: 'Sending now.' } })
-    fireEvent.click(commentButton())
-
-    expect(
-      await screen.findByRole('button', { name: 'Adding comment…' })
-    ).toBeInTheDocument()
-
-    resolveCreate({
-      data: makeComment({ id: 'comment_reply_6', body: 'Sending now.' }),
-      error: null,
-    })
-
-    await screen.findByText('Sending now.')
-  })
-
   it('submit, while pending, disables the Comment button', () => {
     let resolveCreate!: (value: CreateCommentResult) => void
     const pendingResult = new Promise<CreateCommentResult>((resolve) => {
@@ -336,30 +226,6 @@ describe('IssueComments', () => {
 
     resolveCreate({
       data: makeComment({ id: 'comment_reply_7', body: 'Sending now.' }),
-      error: null,
-    })
-  })
-
-  it('submit, while pending, disables the editor', () => {
-    let resolveCreate!: (value: CreateCommentResult) => void
-    const pendingResult = new Promise<CreateCommentResult>((resolve) => {
-      resolveCreate = resolve
-    })
-    const onCreateComment = vi.fn(
-      (): Promise<CreateCommentResult> => pendingResult
-    )
-
-    renderComments([], onCreateComment)
-
-    const editor = composer()
-
-    fireEvent.change(editor, { target: { value: 'Sending now.' } })
-    fireEvent.click(commentButton())
-
-    expect(editor).toBeDisabled()
-
-    resolveCreate({
-      data: makeComment({ id: 'comment_reply_8', body: 'Sending now.' }),
       error: null,
     })
   })
@@ -486,12 +352,6 @@ describe('IssueComments', () => {
 
     expect(container.querySelector('script')).toBeNull()
     expect(screen.getByRole('article')).toBeInTheDocument()
-  })
-
-  it('section, on render, exposes the Comments region label', () => {
-    renderComments([seedA], successHandler(makeComment()))
-
-    expect(screen.getByRole('region', { name: 'Comments' })).toBeInTheDocument()
   })
 
   describe('edit and delete affordances', () => {

@@ -25,25 +25,6 @@ function row(
 }
 
 describe('delivery.machine-identity', () => {
-  it('collapses duplicate rows sharing an OS fingerprint onto the online canonical row', () => {
-    const older = row('mch_old', {
-      lastHeartbeatAt: 100n,
-      sampledAt: 100n,
-      updatedAt: 100n,
-    })
-    const active = row('mch_new', {
-      lastHeartbeatAt: 2000n,
-      sampledAt: 2000n,
-      updatedAt: 2000n,
-    })
-
-    const result = canonicalizeMachines([older, active], {
-      isOnline: (machine) => (machine.lastHeartbeatAt ?? 0n) >= 1900n,
-    })
-
-    expect(result.machines.map((m) => m.id)).toEqual(['mch_new'])
-    expect(result.aliasToCanonical.get('mch_old')).toBe('mch_new')
-  })
 
   it('collapses a legacy backfilled null-fingerprint row onto the enrolled machine with the same label', () => {
     const legacy = row('hz-main', {

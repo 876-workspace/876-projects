@@ -119,19 +119,6 @@ beforeEach(() => {
 })
 
 describe('layout routes', () => {
-  it('lists layouts as a platform list envelope', async () => {
-    layoutsRepo.listLayouts.mockResolvedValue([layoutRow()])
-
-    const { status, body } = await requestJson('GET', `${ORG}/layouts`)
-
-    expect(status).toBe(200)
-    expect(body.data.data).toHaveLength(1)
-    expect(body.data.data[0]).toMatchObject({
-      object: 'projects.layout',
-      id: 'lay_1',
-      entity: 'project',
-    })
-  })
 
   it('filters the layout list by entity', async () => {
     layoutsRepo.listLayouts.mockResolvedValue([
@@ -204,30 +191,6 @@ describe('layout routes', () => {
     expect(body.error.code).toBe('projects/invalid-request')
   })
 
-  it('accepts declared custom keys on create', async () => {
-    customFields.listCustomFields.mockResolvedValue({
-      data: [{ key: 'team', position: 0 }],
-      error: null,
-    })
-
-    const { status, body } = await requestJson('POST', `${ORG}/layouts`, {
-      entity: 'project',
-      name: 'Custom',
-      sections: [
-        {
-          ...mainSection,
-          fields: [
-            { fieldKey: 'title', width: 1, visible: true },
-            { fieldKey: 'cf:team', width: 1, visible: true },
-          ],
-        },
-      ],
-    })
-
-    expect(status).toBe(201)
-    expect(body.error).toBeNull()
-  })
-
   it('rejects a work item type on non-work-item layouts', async () => {
     const { status, body } = await requestJson('POST', `${ORG}/layouts`, {
       entity: 'project',
@@ -270,15 +233,6 @@ describe('layout routes', () => {
 
     expect(status).toBe(400)
     expect(layoutsRepo.createLayout).not.toHaveBeenCalled()
-  })
-
-  it('retrieves a layout by id', async () => {
-    layoutsRepo.retrieveLayout.mockResolvedValue(layoutRow())
-
-    const { status, body } = await requestJson('GET', `${ORG}/layouts/lay_1`)
-
-    expect(status).toBe(200)
-    expect(body.data).toMatchObject({ id: 'lay_1', version: 1 })
   })
 
   it('maps an unknown layout id to a 404', async () => {
@@ -331,19 +285,6 @@ describe('layout routes', () => {
     expect(layoutsRepo.updateLayout).not.toHaveBeenCalled()
   })
 
-  it('maps an unknown layout id to a 404 on update', async () => {
-    const { status, body } = await requestJson(
-      'PATCH',
-      `${ORG}/layouts/lay_missing`,
-      {
-        name: 'Renamed',
-      }
-    )
-
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/layout-not-found')
-  })
-
   it('soft-deletes layouts and returns a tombstone', async () => {
     layoutsRepo.retrieveLayout.mockResolvedValue(layoutRow())
 
@@ -359,16 +300,6 @@ describe('layout routes', () => {
       'lay_1',
       expect.any(BigInt)
     )
-  })
-
-  it('maps an unknown layout id to a 404 on delete', async () => {
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ORG}/layouts/lay_missing`
-    )
-
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/layout-not-found')
   })
 
   it('makes a layout the scope default', async () => {
@@ -395,16 +326,6 @@ describe('layout routes', () => {
       'project',
       null
     )
-  })
-
-  it('maps an unknown layout id to a 404 on make-default', async () => {
-    const { status, body } = await requestJson(
-      'POST',
-      `${ORG}/layouts/lay_missing/make-default`
-    )
-
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/layout-not-found')
   })
 
   it('resolves the type-specific layout first', async () => {

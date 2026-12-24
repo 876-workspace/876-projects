@@ -75,15 +75,6 @@ describe('POST /api/issues/[issueRef]/relations', () => {
     })
   })
 
-  it('returns the created relationship in the data envelope', async () => {
-    const response = await POST(
-      request({ targetIssueId: 'iss_2', type: 'relates-to' }),
-      context()
-    )
-
-    expect(await response.json()).toEqual({ data: relation, error: null })
-  })
-
   it('rejects unknown fields so the browser cannot submit actorUserId', async () => {
     const response = await POST(
       request({

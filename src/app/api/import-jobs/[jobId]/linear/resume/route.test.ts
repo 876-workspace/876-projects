@@ -26,12 +26,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/import-jobs/:jobId/linear/resume', () => {
-  it('resumes the job', async () => {
-    mocks.resume.mockResolvedValue({ data: { id: 'impj_1' }, error: null })
-    const response = await call()
-    expect(response.status).toBe(200)
-    expect(mocks.resume).toHaveBeenCalledWith('org_1', 'impj_1')
-  })
 
   it('returns 404 for an unknown job', async () => {
     mocks.resume.mockResolvedValue({

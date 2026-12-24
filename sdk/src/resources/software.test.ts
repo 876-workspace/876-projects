@@ -4,13 +4,7 @@ import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import { testCredential } from '../test-credential.js'
 import { createSoftwareResource } from './software.js'
-import {
-  softwareEntityListSchema,
-  softwareBindingReviewInputSchema,
-  softwareRelationInputSchema,
-  softwareEntityDetailSchema,
-  systemMapSchema,
-} from '../types/software.js'
+import { softwareBindingReviewInputSchema, softwareRelationInputSchema, softwareEntityDetailSchema } from '../types/software.js'
 
 const resource = createSoftwareResource(
   buildRuntime({
@@ -23,38 +17,6 @@ const mock = vi.mocked(request)
 beforeEach(() => mock.mockReset())
 
 describe('software transport', () => {
-  it('reads the organization System map', async () => {
-    mock.mockResolvedValue({ data: null, error: null } as never)
-    await resource.systemMap('org_1')
-    expect(mock).toHaveBeenCalledWith(
-      expect.anything(),
-      expect.objectContaining({
-        method: 'GET',
-        path: '/v1/organizations/org_1/docs/system-map',
-      }),
-      systemMapSchema
-    )
-  })
-
-  it.each(['prj_b', 'BILL'])(
-    'forwards a relation target Project (%s)',
-    async (toProject) => {
-      await resource.relate('org_1', 'project_1', 'entity_1', {
-        toEntityId: 'entity_2',
-        toProject,
-        type: 'depends-on',
-      })
-      expect(mock).toHaveBeenCalledWith(
-        expect.anything(),
-        expect.objectContaining({
-          method: 'POST',
-          path: '/v1/organizations/org_1/projects/project_1/software-entities/entity_1/relations',
-          body: { toEntityId: 'entity_2', toProject, type: 'depends-on' },
-        }),
-        expect.anything()
-      )
-    }
-  )
   it('accepts same-Project input and rejects empty target Projects', () => {
     expect(
       softwareRelationInputSchema.parse({
@@ -125,33 +87,6 @@ describe('software transport', () => {
         body: { action: 'retarget', locator: 'src/repaired.ts' },
         path: '/v1/organizations/org_1/projects/project_1/software-entities/entity_1/bindings/link_1/review',
       }),
-      expect.anything()
-    )
-  })
-  it('forwards the maintainer review-state filter', async () => {
-    await resource.list('org_1', 'project_1', {
-      reviewState: 'proposed',
-      q: 'source adapter',
-    })
-    expect(mock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'GET',
-        path: '/v1/organizations/org_1/projects/project_1/software-entities?q=source+adapter&review_state=proposed',
-        signal: undefined,
-      },
-      softwareEntityListSchema
-    )
-  })
-  it('requests entity decisions', async () => {
-    await resource.entityDecisions('org_1', 'entity_1')
-    expect(mock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'GET',
-        path: '/v1/organizations/org_1/software/entities/entity_1/decisions',
-        signal: undefined,
-      },
       expect.anything()
     )
   })

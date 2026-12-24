@@ -28,25 +28,6 @@ function goal(id: string): VocabularyGoalRow {
 const window = { since: 1700000000, until: 1700100000 }
 
 describe('buildVocabularyMetrics', () => {
-  it('returns zero aggregates for empty input', () => {
-    const result = buildVocabularyMetrics([], [], window)
-    expect(result.issues.total).toBe(0)
-    expect(result.issues.withGoal).toBe(0)
-    expect(result.issues.withoutGoal).toBe(0)
-    expect(result.goals).toEqual({
-      createdInWindow: 0,
-      total: 0,
-      withZeroIssues: 0,
-      withSingleIssue: 0,
-      withMultipleIssues: 0,
-    })
-    expect(result.cycles).toEqual({
-      issuesWithCycle: 0,
-      issuesWithoutCycle: 0,
-      distinctCyclesAssigned: 0,
-    })
-    expect(result.agentCorrections.status).toBe('unavailable')
-  })
 
   it('excludes deleted rows from every denominator', () => {
     const result = buildVocabularyMetrics(

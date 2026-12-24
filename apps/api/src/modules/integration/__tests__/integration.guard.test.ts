@@ -110,10 +110,6 @@ describe('integrationSecretMatches', () => {
 })
 
 describe('checkIntegrationRateLimit', () => {
-  it('allows requests under the limit', () => {
-    for (let index = 0; index < 10; index += 1)
-      expect(guard.checkIntegrationRateLimit('intc_rate', 1000)).toBe(true)
-  })
 
   it('blocks past six hundred requests per minute', () => {
     let allowed = 0

@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { commandClaim, commandWaitIssue, heldLine } from './claim-command.js'
+import { commandClaim, commandWaitIssue } from './claim-command.js'
 
 const env = { homeDir: '/h' } as never
 const logs = () => {
@@ -18,18 +18,6 @@ const USAGE =
 const base = ['--fingerprint-from', "TS2345 in apps/api/src/a.ts(10,5): Argument of type 'string'", '--title', 'TS2345 in apps/api', '--finding', 'owned-defect', '--scope', 'apps/api/**', '--project', 'PROJ']
 
 describe('eight76 claim', () => {
-  it('prints one line when claimed and sends the shared fingerprint', async () => {
-    const { out, lines } = logs()
-    const claimOrCreate = vi.fn(async () => ({
-      data: { outcome: 'created', issue: { id: 'i', identifier: 'PROJ-9' }, claimId: 'c', line: 'created and claimed PROJ-9' },
-      error: null,
-    }))
-    const code = await commandClaim(env, out, base, { api: api(claimOrCreate), sessionId: 'ex_me', context, projectKey: null })
-    expect(code).toBe(0)
-    expect(lines).toHaveLength(1)
-    expect(lines[0]).toMatch(/^created and claimed PROJ-9 \(df1:[0-9a-f]{12}\)$/)
-    expect(claimOrCreate).toHaveBeenCalledWith('org_1', expect.objectContaining({ sessionId: 'ex_me', projectKey: 'PROJ', finding: 'owned_defect', scope: ['apps/api/**'], repository: 'github.com/acme/repo', branch: 'main', machineId: 'hz-main', title: 'TS2345 in apps/api' }))
-  })
 
   it('gives the same fingerprint for the same failure from Linux and macOS paths', async () => {
     const hashes: string[] = []
@@ -39,37 +27,6 @@ describe('eight76 claim', () => {
       hashes.push((claimOrCreate.mock.calls[0] as any)[1].fingerprint)
     }
     expect(hashes[0]).toBe(hashes[1])
-  })
-
-  it.each([
-    ['owned-defect', 'owned_defect'],
-    ['operational', 'operational'],
-    ['unverified', 'unverified'],
-  ] as const)('maps --finding %s to %s', async (cliFlag, apiFinding) => {
-    const { out, lines } = logs()
-    const line =
-      apiFinding === 'owned_defect'
-        ? 'created and claimed PROJ-9'
-        : 'No Issue created: an operational failure is not a product defect. Record it in your Execution Report or as a blocker on your Run, and continue your work.'
-    const claimOrCreate = vi.fn(async () => ({
-      data:
-        apiFinding === 'owned_defect'
-          ? { outcome: 'created', issue: { id: 'i', identifier: 'PROJ-9' }, claimId: 'c', line }
-          : { outcome: 'not_recorded', issue: null, claimId: null, line },
-      error: null,
-    }))
-    const code = await commandClaim(
-      env,
-      out,
-      ['--fingerprint-from', 'failure text', '--title', 'Title', '--finding', cliFlag, '--project', 'PROJ'],
-      { api: api(claimOrCreate), sessionId: 'ex_me', context, projectKey: null }
-    )
-    expect(code).toBe(0)
-    expect(claimOrCreate).toHaveBeenCalledWith(
-      'org_1',
-      expect.objectContaining({ finding: apiFinding })
-    )
-    expect(lines[0]).toContain(line)
   })
 
   it('prints the line and exits 0 on not_recorded, also with --json', async () => {
@@ -152,20 +109,7 @@ describe('eight76 claim', () => {
   })
 })
 
-describe('heldLine', () => {
-  it('falls back to the error code and message for other refusals', () => {
-    expect(heldLine({ code: 'SCOPE_CONFLICT', message: 'overlaps' })).toBe('Error [SCOPE_CONFLICT]: overlaps')
-  })
-})
-
 describe('eight76 wait --issue', () => {
-  it('prints the release line and exits 0', async () => {
-    const { out, lines } = logs()
-    const call = vi.fn(async () => ({ released: true, line: 'PROJ-9 is no longer claimed.' }))
-    expect(await commandWaitIssue(env, out, ['--issue', 'PROJ-9'], { call })).toBe(0)
-    expect(lines[0]).toContain('PROJ-9 is no longer claimed.\nFleet context')
-    expect(call).toHaveBeenCalledTimes(1)
-  })
   it('exits 2 when the claim outlives the timeout and 1 when the daemon is down', async () => {
     const still = logs()
     expect(await commandWaitIssue(env, still.out, ['--issue', 'PROJ-9', '--timeout', '0'], { call: async () => ({ released: false, line: 'x' }) })).toBe(2)

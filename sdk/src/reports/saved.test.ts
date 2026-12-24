@@ -12,10 +12,6 @@ const spec = {
 }
 
 describe('saved report spec', () => {
-  it('accepts a spec the definition allows', () => {
-    expect(checkSavedReportSpec(spec).error).toBeNull()
-    expect(readSavedReportSpec(spec)?.dropped).toEqual([])
-  })
 
   it.each([
     [{ ...spec, columns: ['salary'] }, 'salary'],

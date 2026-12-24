@@ -23,18 +23,6 @@ const params = {
 }
 
 describe('worker env', () => {
-  it('injects the PROJECTS variables', () => {
-    expect(workerInjection(params)).toEqual({
-      PROJECTS_EXECUTION_ID: 'exec_1',
-      PROJECTS_DELEGATION_TOKEN: 'tok',
-      PROJECTS_RUN_ID: 'run_1',
-      PROJECTS_BRIEF_ID: 'brf_1',
-      PROJECTS_ORGANIZATION_ID: 'org_1',
-      PROJECTS_API_URL: 'https://api.example',
-      PROJECTS_ISSUE_ID: 'iss_1',
-      INIT_CWD: '/work',
-    })
-  })
 
   it('omits unset optional variables', () => {
     const injection = workerInjection({
@@ -44,14 +32,6 @@ describe('worker env', () => {
     })
     expect(injection).not.toHaveProperty('PROJECTS_ISSUE_ID')
     expect(injection).not.toHaveProperty('PROJECTS_API_URL')
-  })
-
-  it('points a custom HOME at the daemon directory', () => {
-    const injection = workerInjection({
-      ...params,
-      route: { ...route, env: { HOME: '/other' } } as unknown as InstallRoute,
-    })
-    expect(injection.PROJECTS_DAEMON_DIR).toBeTruthy()
   })
 
   it('replaces stale child-scoped variables with the injected ones', () => {

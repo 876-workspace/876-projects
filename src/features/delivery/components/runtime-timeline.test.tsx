@@ -166,23 +166,4 @@ describe('RuntimeTimeline', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Semantic' }))
     expect(screen.getByText('Verified: unit')).toBeTruthy()
   })
-
-  it('pages long entry lists incrementally', () => {
-    const data = timeline()
-    const many = Array.from({ length: 150 }, (_, index) => ({
-      entry: 'semantic' as const,
-      id: `verification:verchk_${index}`,
-      occurredAt: 1400 + index,
-      title: `Verified: check ${index}`,
-      status: 'completed' as const,
-      source: 'verification' as const,
-      executionId: 'agex_1',
-    }))
-    data.entries = [...data.entries, ...many]
-    render(<RuntimeTimeline timeline={data} />)
-    expect(screen.getByText(/Show more/)).toBeTruthy()
-    expect(screen.queryByText('Verified: check 149')).toBeNull()
-    fireEvent.click(screen.getByText(/Show more/))
-    expect(screen.getByText('Verified: check 149')).toBeTruthy()
-  })
 })

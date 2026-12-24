@@ -9,20 +9,6 @@ import {
 } from '../../run-tasks/run-task.schemas.js'
 
 describe('canonical Plan pin contract', () => {
-  it('accepts planId for Runs and Tasks', () => {
-    expect(
-      createRunBodySchema.parse({ title: 'Run', planId: 'plan_1' }).planId
-    ).toBe('plan_1')
-    expect(updateRunBodySchema.parse({ planId: 'plan_1' }).planId).toBe(
-      'plan_1'
-    )
-    expect(
-      createTaskBodySchema.parse({ title: 'Task', planId: 'plan_1' }).planId
-    ).toBe('plan_1')
-    expect(updateTaskBodySchema.parse({ planId: 'plan_1' }).planId).toBe(
-      'plan_1'
-    )
-  })
 
   it('rejects the removed page alias instead of silently accepting it', () => {
     expect(

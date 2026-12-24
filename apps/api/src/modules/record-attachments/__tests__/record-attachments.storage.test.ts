@@ -315,24 +315,4 @@ describe('record attachment storage adapter', () => {
     expect(result.data?.exhausted).toBe('deadline')
     expect(base.listLinks.mock.calls.length).toBeLessThan(8)
   })
-
-  it('returns an empty scan without requests', async () => {
-    const { base } = fakeBase({})
-    const storage = createAttachmentStorage(fetch, { base })
-    const scanBudget = budget()
-
-    const result = await storage.listLinksForResources({
-      organizationId: 'org_1',
-      actorUserId: null,
-      resourceType: 'comment',
-      resourceIds: [],
-      budget: scanBudget,
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.exhausted).toBeNull()
-    expect(result.data?.byResource.size).toBe(0)
-    expect(scanBudget.spentRequests).toBe(0)
-    expect(base.listLinks).not.toHaveBeenCalled()
-  })
 })

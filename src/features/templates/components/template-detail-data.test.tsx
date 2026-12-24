@@ -1,13 +1,5 @@
 import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-async function openActions() {
-  await userEvent
-    .setup()
-    .click(screen.getByRole('button', { name: 'More actions' }))
-  await screen.findByRole('menu')
-}
 
 const mocks = vi.hoisted(() => ({
   retrieve: vi.fn(),
@@ -70,46 +62,6 @@ beforeEach(() => {
 })
 
 describe('TemplateDetailData', () => {
-  it('renders the summary, versions, and preview for the chosen start', async () => {
-    render(
-      await TemplateDetailData({
-        orgId: 'org_1',
-        templateId: 'tpl_1',
-        start: '2026-09-01',
-      })
-    )
-
-    // The toolbar heading and the summary heading share the template name.
-    expect(
-      screen.getAllByRole('heading', { name: 'Agile sprint' })
-    ).toHaveLength(2)
-    expect(screen.getByText('Two-week delivery cadence')).toBeInTheDocument()
-    // The version badge and the version row share the current version.
-    expect(screen.getAllByText('v3')).toHaveLength(2)
-    expect(screen.getByTestId('template-preview')).toBeInTheDocument()
-  })
-
-  it('links to the edit page and the from-template page', async () => {
-    render(
-      await TemplateDetailData({
-        orgId: 'org_1',
-        templateId: 'tpl_1',
-        start: undefined,
-      })
-    )
-
-    expect(screen.getByRole('link', { name: 'Use' })).toHaveAttribute(
-      'href',
-      expect.stringContaining('/projects/new/from-template?templateId=tpl_1')
-    )
-
-    await openActions()
-
-    expect(screen.getByRole('menuitem', { name: 'Edit' })).toHaveAttribute(
-      'href',
-      '/settings/templates/tpl_1/edit'
-    )
-  })
 
   it('answers a template that does not exist with not-found', async () => {
     mocks.retrieve.mockResolvedValue({

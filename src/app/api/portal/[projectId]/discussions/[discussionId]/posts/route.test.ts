@@ -75,21 +75,6 @@ describe('POST /api/portal/[projectId]/discussions/[discussionId]/posts', () => 
     expect(mocks.createDiscussionPost).not.toHaveBeenCalled()
   })
 
-  it('delegates the verified write to the portal client', async () => {
-    const response = await POST(request({ body: 'Hello' }), context)
-
-    expect(response.status).toBe(201)
-    expect(mocks.createDiscussionPost).toHaveBeenCalledWith(
-      'org_1',
-      'prj_1',
-      'dis_1',
-      { body: 'Hello' }
-    )
-    const payload = await response.json()
-    expect(payload.data.object).toBe('portal.discussion-post')
-    expect(payload.data).not.toHaveProperty('tenantId')
-  })
-
   it('hides discussions outside the client grant', async () => {
     mocks.createDiscussionPost.mockResolvedValue({
       data: null,

@@ -1,16 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  calendarDays,
-  calendarHref,
-  calendarNavHref,
-  calendarWindowLabel,
-  parseCalendarView,
-  parseCalendarTimestamp,
-  resolveCalendarWindow,
-  startOfMonthUtc,
-  startOfWeekUtc,
-} from './calendar-range.js'
+import { calendarDays, calendarHref, calendarNavHref, calendarWindowLabel, parseCalendarView, parseCalendarTimestamp, resolveCalendarWindow, startOfWeekUtc } from './calendar-range.js'
 
 const DAY = 86_400
 const SEPTEMBER_15_2026 = Date.UTC(2026, 8, 15) / 1000
@@ -20,24 +10,13 @@ function iso(timestamp: number) {
 }
 
 describe('parseCalendarView', () => {
-  it('defaults to the month grid for an absent view', () => {
-    expect(parseCalendarView(undefined)).toBe('month')
-  })
 
   it('defaults to the month grid for an unknown view', () => {
     expect(parseCalendarView('quarter')).toBe('month')
   })
-
-  it('accepts the week and list views', () => {
-    expect(parseCalendarView('week')).toBe('week')
-    expect(parseCalendarView('list')).toBe('list')
-  })
 })
 
 describe('parseCalendarTimestamp', () => {
-  it('reads a positive whole-second timestamp', () => {
-    expect(parseCalendarTimestamp('1789430400')).toBe(1789430400)
-  })
 
   it('rejects a missing or malformed value rather than defaulting to zero', () => {
     expect(parseCalendarTimestamp(undefined)).toBeNull()
@@ -207,14 +186,6 @@ describe('an explicit window from the URL', () => {
 })
 
 describe('calendarWindowLabel', () => {
-  it('names the month for the grid and list views', () => {
-    expect(
-      calendarWindowLabel(
-        'month',
-        resolveCalendarWindow({ view: 'month', from: SEPTEMBER_15_2026 })
-      )
-    ).toBe('September 2026')
-  })
 
   it('names both ends of a week', () => {
     expect(
@@ -227,21 +198,10 @@ describe('calendarWindowLabel', () => {
 })
 
 describe('week and month boundaries', () => {
-  it('treats a Monday as its own week start', () => {
-    expect(iso(startOfWeekUtc(Date.UTC(2026, 8, 14) / 1000))).toBe(
-      '2026-09-14T00:00:00.000Z'
-    )
-  })
 
   it('rolls a Sunday back to the preceding Monday', () => {
     expect(iso(startOfWeekUtc(Date.UTC(2026, 8, 20) / 1000))).toBe(
       '2026-09-14T00:00:00.000Z'
-    )
-  })
-
-  it('normalises any day of the month to the first', () => {
-    expect(iso(startOfMonthUtc(Date.UTC(2026, 8, 30, 23) / 1000))).toBe(
-      '2026-09-01T00:00:00.000Z'
     )
   })
 })

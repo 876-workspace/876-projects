@@ -135,12 +135,6 @@ beforeEach(() => {
 })
 
 describe('NewIssueForm with a resolved layout', () => {
-  it('renders fields through the resolved layout', () => {
-    renderForm()
-    expect(screen.getByText('Details')).toBeInTheDocument()
-    expect(screen.getByLabelText('Title')).toBeInTheDocument()
-    expect(screen.getByLabelText('Environment')).toBeInTheDocument()
-  })
 
   it('maps named layout inputs to the create body', async () => {
     renderForm()

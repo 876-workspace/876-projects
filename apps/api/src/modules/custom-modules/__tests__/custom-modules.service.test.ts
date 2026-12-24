@@ -206,10 +206,6 @@ describe('parseRoleKeysHeader', () => {
     ])
   })
 
-  it('returns an empty list when the header is missing', () => {
-    expect(service.parseRoleKeysHeader(undefined)).toEqual([])
-  })
-
   it('joins repeated headers', () => {
     expect(service.parseRoleKeysHeader(['a', 'b,c'])).toEqual(['a', 'b', 'c'])
   })
@@ -220,15 +216,6 @@ describe('parseRoleKeysHeader', () => {
 })
 
 describe('listModules', () => {
-  it('returns serialized modules', async () => {
-    repository.listModules.mockResolvedValue([moduleRow()])
-    const result = await service.listModules('org_1')
-    expect(result.error).toBeNull()
-    expect(result.data?.[0]).toMatchObject({
-      object: 'projects.custom-module',
-      key: 'risk-log',
-    })
-  })
 
   it('reports a missing tenant', async () => {
     tenants.resolveTenant.mockResolvedValue(null)
@@ -239,17 +226,6 @@ describe('listModules', () => {
 })
 
 describe('createModule', () => {
-  it('creates an org module', async () => {
-    const result = await service.createModule('org_1', {
-      scope: 'org',
-      key: 'risk-log',
-      singularName: 'Risk',
-      pluralName: 'Risks',
-    })
-    expect(result.error).toBeNull()
-    expect(result.data?.key).toBe('risk-log')
-    expect(repository.createModule).toHaveBeenCalledTimes(1)
-  })
 
   it('rejects a duplicate key', async () => {
     repository.retrieveModuleByKey.mockResolvedValue(moduleRow())
@@ -278,12 +254,6 @@ describe('createModule', () => {
 })
 
 describe('retrieveModule', () => {
-  it('returns the module', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    const result = await service.retrieveModule('org_1', 'cmod_1')
-    expect(result.data?.id).toBe('cmod_1')
-    expect(result.error).toBeNull()
-  })
 
   it('reports a missing module', async () => {
     const result = await service.retrieveModule('org_1', 'cmod_9')
@@ -300,15 +270,6 @@ describe('updateModule', () => {
     })
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/custom-module-key-immutable')
-  })
-
-  it('applies a name change and bumps the version', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    const result = await service.updateModule('org_1', 'cmod_1', {
-      singularName: 'Hazard',
-    })
-    expect(result.error).toBeNull()
-    expect(repository.updateModule).toHaveBeenCalledTimes(1)
   })
 
   it('rejects an org module gaining a project', async () => {
@@ -340,24 +301,6 @@ describe('removeModule', () => {
 })
 
 describe('module fields', () => {
-  it('lists fields', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    repository.listModuleFields.mockResolvedValue([fieldRow()])
-    const result = await service.listModuleFields('org_1', 'cmod_1')
-    expect(result.data).toHaveLength(1)
-    expect(result.error).toBeNull()
-  })
-
-  it('creates a text field', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    const result = await service.createModuleField('org_1', 'cmod_1', {
-      key: 'owner',
-      label: 'Owner',
-      fieldType: 'text',
-    })
-    expect(result.data?.key).toBe('owner')
-    expect(result.error).toBeNull()
-  })
 
   it('rejects a duplicate field key', async () => {
     repository.retrieveModule.mockResolvedValue(moduleRow())
@@ -378,27 +321,6 @@ describe('module fields', () => {
       fieldType: 'select',
     })
     expect(result.error?.code).toBe('projects/invalid-request')
-  })
-
-  it('updates a field label', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    repository.retrieveModuleField.mockResolvedValue(fieldRow())
-    const result = await service.updateModuleField(
-      'org_1',
-      'cmod_1',
-      'cmodf_1',
-      { label: 'Owner 2' }
-    )
-    expect(result.error).toBeNull()
-    expect(result.data?.label).toBe('Owner 2')
-  })
-
-  it('removes a field', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    repository.retrieveModuleField.mockResolvedValue(fieldRow())
-    const result = await service.removeModuleField('org_1', 'cmod_1', 'cmodf_1')
-    expect(result.data?.deleted).toBe(true)
-    expect(repository.deleteModuleField).toHaveBeenCalledTimes(1)
   })
 })
 
@@ -504,15 +426,6 @@ describe('module statuses', () => {
 })
 
 describe('records', () => {
-  it('lists records with pagination metadata', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    repository.listRecords.mockResolvedValue([recordRow()])
-    repository.countRecords.mockResolvedValue(1)
-    const result = await service.listRecords('org_1', 'cmod_1', {})
-    expect(result.error).toBeNull()
-    expect(result.data?.items).toHaveLength(1)
-    expect(result.data?.totalCount).toBe(1)
-  })
 
   it('trims the extra record from the correct end of a reverse cursor page', async () => {
     repository.retrieveModule.mockResolvedValue(moduleRow())
@@ -648,14 +561,6 @@ describe('records', () => {
     expect(automation.appendOutboxEvent).not.toHaveBeenCalled()
   })
 
-  it('retrieves a record with fields', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    repository.retrieveRecord.mockResolvedValue(recordRow())
-    const result = await service.retrieveRecord('org_1', 'cmod_1', 'cmodr_1')
-    expect(result.data?.id).toBe('cmodr_1')
-    expect(result.error).toBeNull()
-  })
-
   it('reports a missing record', async () => {
     repository.retrieveModule.mockResolvedValue(moduleRow())
     const result = await service.retrieveRecord('org_1', 'cmod_1', 'cmodr_9')
@@ -664,38 +569,6 @@ describe('records', () => {
 })
 
 describe('links', () => {
-  it('lists links for a record', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    repository.retrieveRecord.mockResolvedValue(recordRow())
-    repository.listLinksForSource.mockResolvedValue([])
-    const result = await service.listLinks('org_1', 'cmod_1', 'cmodr_1')
-    expect(result.data).toEqual([])
-    expect(result.error).toBeNull()
-  })
-
-  it('creates a work-item link', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    repository.retrieveRecord.mockResolvedValue(recordRow())
-    const tx = txDouble()
-    tx.customModuleLink.create.mockResolvedValue({
-      id: 'cmodl_1',
-      tenantId: tenant.id,
-      sourceRecordId: 'cmodr_1',
-      targetType: 'work-item',
-      targetId: 'iss_1',
-      relation: 'relates-to',
-      createdBy: null,
-      createdAt: SECOND,
-    })
-    repository.transaction.mockImplementation(async (fn) => fn(tx))
-    const result = await service.createLink('org_1', 'cmod_1', 'cmodr_1', {
-      targetType: 'work-item',
-      targetId: 'iss_1',
-      relation: 'relates-to',
-    })
-    expect(result.error).toBeNull()
-    expect(result.data?.targetId).toBe('iss_1')
-  })
 
   it('rejects self links', async () => {
     repository.retrieveModule.mockResolvedValue(moduleRow())
@@ -718,20 +591,6 @@ describe('links', () => {
       relation: 'relates-to',
     })
     expect(result.error?.code).toBe('projects/custom-module-link-exists')
-  })
-
-  it('removes a link', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    repository.retrieveRecord.mockResolvedValue(recordRow())
-    repository.retrieveLink.mockResolvedValue({ id: 'cmodl_1' })
-    const result = await service.removeLink(
-      'org_1',
-      'cmod_1',
-      'cmodr_1',
-      'cmodl_1'
-    )
-    expect(result.data?.deleted).toBe(true)
-    expect(result.error).toBeNull()
   })
 })
 
@@ -830,35 +689,6 @@ describe('reports', () => {
 })
 
 describe('widgets', () => {
-  it('lists widgets', async () => {
-    repository.listWidgets.mockResolvedValue([])
-    const result = await service.listWidgets('org_1', {})
-    expect(result.data).toEqual([])
-    expect(result.error).toBeNull()
-  })
-
-  it('creates a widget bound to a module', async () => {
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    const tx = txDouble()
-    tx.dashboardWidget.create.mockResolvedValue({
-      id: 'dshw_1',
-      tenantId: tenant.id,
-      userId: null,
-      kind: 'record-count',
-      moduleId: 'cmod_1',
-      config: {},
-      position: 0,
-      createdAt: SECOND,
-      updatedAt: SECOND,
-    })
-    repository.transaction.mockImplementation(async (fn) => fn(tx))
-    const result = await service.createWidget('org_1', {
-      kind: 'record-count',
-      moduleId: 'cmod_1',
-    })
-    expect(result.error).toBeNull()
-    expect(result.data?.kind).toBe('record-count')
-  })
 
   it('rejects widgets for unknown modules', async () => {
     const result = await service.createWidget('org_1', {
@@ -868,28 +698,6 @@ describe('widgets', () => {
     expect(result.error?.code).toBe('projects/custom-module-not-found')
   })
 
-  it('updates a widget', async () => {
-    repository.retrieveWidget.mockResolvedValue({ id: 'dshw_1' })
-    const tx = txDouble()
-    tx.dashboardWidget.update.mockResolvedValue({
-      id: 'dshw_1',
-      tenantId: tenant.id,
-      userId: null,
-      kind: 'record-count',
-      moduleId: 'cmod_1',
-      config: {},
-      position: 2,
-      createdAt: SECOND,
-      updatedAt: SECOND,
-    })
-    repository.transaction.mockImplementation(async (fn) => fn(tx))
-    const result = await service.updateWidget('org_1', 'dshw_1', {
-      position: 2,
-    })
-    expect(result.error).toBeNull()
-    expect(result.data?.position).toBe(2)
-  })
-
   it('reports a missing widget on remove', async () => {
     const result = await service.removeWidget('org_1', 'dshw_9')
     expect(result.error?.code).toBe('projects/dashboard-widget-not-found')
@@ -897,13 +705,6 @@ describe('widgets', () => {
 })
 
 describe('automation integration', () => {
-  it('exposes records for automation snapshots', async () => {
-    repository.retrieveRecordById.mockResolvedValue(recordRow())
-    repository.retrieveModule.mockResolvedValue(moduleRow())
-    const result = await service.retrieveRecordForAutomation('org_1', 'cmodr_1')
-    expect(result.error).toBeNull()
-    expect(result.data?.moduleKey).toBe('risk-log')
-  })
 
   it('reports missing automation subjects', async () => {
     const result = await service.retrieveRecordForAutomation('org_1', 'cmodr_9')

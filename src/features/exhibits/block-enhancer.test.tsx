@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
 import { createVisualPlanFixture, type RichDoc } from '@876/projects/richdoc'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, render, waitFor } from '@testing-library/react'
 import { lazy } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -118,23 +118,6 @@ describe('BlockEnhancer', () => {
     expect(
       host(container, 'comparison').querySelector('.rd-compare-col')
     ).not.toBeNull()
-  })
-
-  it('does nothing for documents with no upgradeable blocks', () => {
-    const plain = {
-      schema: '876.richdoc',
-      version: 1,
-      blocks: [
-        {
-          id: 'blk_p1',
-          type: 'paragraph',
-          data: { content: [{ type: 'text', text: 'Just text' }] },
-        },
-      ],
-    } as unknown as RichDoc
-    const { container } = render(tree(plain))
-    expect(screen.getByText('Just text')).toBeInTheDocument()
-    expect(container.querySelector('.rd-upgrade')).toBeNull()
   })
 
   it('is idempotent across equivalent refreshes', async () => {

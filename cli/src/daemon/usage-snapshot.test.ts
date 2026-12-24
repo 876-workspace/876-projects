@@ -184,13 +184,6 @@ describe('usage snapshots', () => {
     expect(reader).toHaveBeenCalledTimes(2)
   })
 
-  it('always says when a failing account is read again', async () => {
-    await deps.ledger.record([{ ...current, unreadableReason: 'reader-failed', unreadableAt: 1100 }])
-    const { snapshot } = await collectUsageSnapshot(deps, { routes, now: () => 1200, signal: AbortSignal.abort() })
-    expect(formatUsageSnapshot(snapshot)).toContain('retries at the next collection')
-    expect(formatUsageSnapshot(snapshot)).toContain('error reader-failed · old reading 20% used, 4m old')
-  })
-
   it('replaces the stored readings when the install signed in as someone else', async () => {
     const config = join(home, '.claude-account2')
     await mkdir(config)

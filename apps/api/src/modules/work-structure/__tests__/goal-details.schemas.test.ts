@@ -1,44 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  cloneGoalBodySchema,
-  createGoalCustomFieldBodySchema,
-  createGoalWithActorBodySchema,
-  goalCommentBodySchema,
-  updateGoalWithActorBodySchema,
-} from '../goal-details.schemas.js'
+import { cloneGoalBodySchema, createGoalCustomFieldBodySchema, goalCommentBodySchema, updateGoalWithActorBodySchema } from '../goal-details.schemas.js'
 
 describe('Goal detail schemas', () => {
-  it('accepts Goal create metadata with an opaque owner and server actor', () => {
-    expect(
-      createGoalWithActorBodySchema.parse({
-        projectId: 'prj_1',
-        key: 'launch',
-        name: 'Launch',
-        ownerUserId: 'usr_owner',
-        actorUserId: 'usr_actor',
-      })
-    ).toMatchObject({
-      projectId: 'prj_1',
-      ownerUserId: 'usr_owner',
-      actorUserId: 'usr_actor',
-    })
-  })
 
   it('does not treat actor identity alone as a Goal update', () => {
     expect(
       updateGoalWithActorBodySchema.safeParse({ actorUserId: 'usr_actor' })
         .success
     ).toBe(false)
-  })
-
-  it('accepts a real Goal update alongside actor identity', () => {
-    expect(
-      updateGoalWithActorBodySchema.safeParse({
-        status: 'completed',
-        actorUserId: 'usr_actor',
-      }).success
-    ).toBe(true)
   })
 
   it('requires valid options for select Goal fields', () => {

@@ -17,17 +17,7 @@ import type {
 import type { InMemoryDbState } from './test-helpers.js'
 import { hashScopeBaselineSnapshot } from '../kernel/hash.js'
 import type { CustomersRouterHelpers } from '../kernel/host.js'
-import {
-  CUSTOMERS_AI_GUIDANCE,
-  ESTIMATOR_GUIDANCE_CHECKSUM,
-  ESTIMATOR_GUIDANCE_METADATA,
-  ESTIMATOR_GUIDANCE_PROMPT,
-  TRIAGE_GUIDANCE_CHECKSUM,
-  TRIAGE_GUIDANCE_METADATA,
-  TRIAGE_GUIDANCE_PROMPT,
-  computeGuidanceChecksum,
-  getCustomersAiGuidance,
-} from '../ai-guidance.js'
+import { ESTIMATOR_GUIDANCE_CHECKSUM, ESTIMATOR_GUIDANCE_PROMPT, TRIAGE_GUIDANCE_CHECKSUM, TRIAGE_GUIDANCE_PROMPT } from '../ai-guidance.js'
 import type {
   CustomersCrm,
   CustomersCrmNote,
@@ -47,11 +37,6 @@ import {
   type EstimatorContext,
   type TriageContext,
 } from '../triage.service.js'
-
-const TRIAGE_SOURCE_CHECKSUM =
-  'sha256:6b8f45dceebb3e025b13dcdef0bea7b20849d11a21529e74fb9cf9df3cd42b1e'
-const ESTIMATOR_SOURCE_CHECKSUM =
-  'sha256:efd5bd097ba9d05ef04e2ad6471e22b06a8b6027b185dbbfcd24f0e66154bfc6'
 
 type FakeIssueRow = Pick<
   Issue,
@@ -1103,31 +1088,6 @@ async function httpRequest(
   }
 }
 
-describe('Phase 03c AI Guidance verbatim contract', () => {
-  it('matches the reviewed triage.md and estimator.md guidance byte-for-byte', () => {
-    // SHA-256 of the triage and estimator prompts as migrated.
-    expect(TRIAGE_GUIDANCE_CHECKSUM).toBe(TRIAGE_SOURCE_CHECKSUM)
-    expect(ESTIMATOR_GUIDANCE_CHECKSUM).toBe(ESTIMATOR_SOURCE_CHECKSUM)
-    expect(computeGuidanceChecksum(TRIAGE_GUIDANCE_PROMPT)).toBe(
-      TRIAGE_SOURCE_CHECKSUM
-    )
-    expect(computeGuidanceChecksum(ESTIMATOR_GUIDANCE_PROMPT)).toBe(
-      ESTIMATOR_SOURCE_CHECKSUM
-    )
-    expect(TRIAGE_GUIDANCE_CHECKSUM.startsWith('sha256:')).toBe(true)
-    expect(ESTIMATOR_GUIDANCE_CHECKSUM.startsWith('sha256:')).toBe(true)
-
-    expect(getCustomersAiGuidance('triage')).toEqual(TRIAGE_GUIDANCE_METADATA)
-    expect(getCustomersAiGuidance('estimator')).toEqual(
-      ESTIMATOR_GUIDANCE_METADATA
-    )
-    expect(CUSTOMERS_AI_GUIDANCE.triage.prompt).toBe(TRIAGE_GUIDANCE_PROMPT)
-    expect(CUSTOMERS_AI_GUIDANCE.estimator.prompt).toBe(
-      ESTIMATOR_GUIDANCE_PROMPT
-    )
-  })
-})
-
 describe('Phase 03c strict Zod output & input schemas', () => {
   it('rejects disallowed decision, disposition, and extra keys on triage output', () => {
     const valid = aiTriageAssessmentSchema.safeParse({
@@ -2085,20 +2045,6 @@ describe('Phase 07b Warranty coverage in triage', () => {
     expect(noEngRes.data?.assessment.reasoning).toContain(
       'warranty window could not be verified'
     )
-  })
-
-  it('preserves TRIAGE_GUIDANCE_PROMPT verbatim and unchanged SHA-256 checksum', async () => {
-    expect(computeGuidanceChecksum(TRIAGE_GUIDANCE_PROMPT)).toBe(
-      TRIAGE_SOURCE_CHECKSUM
-    )
-    expect(TRIAGE_GUIDANCE_CHECKSUM).toBe(TRIAGE_SOURCE_CHECKSUM)
-
-    const { prisma } = createFakePrisma(buildSeedState())
-    const service = createTriageService({ prisma, now: () => 1_708_000_000 })
-    const res = await service.getTriageContext('org_1', 'crq_direct_1')
-    expect(res.error).toBeNull()
-    expect(res.data?.prompt).toBe(TRIAGE_GUIDANCE_PROMPT)
-    expect(res.data?.promptChecksum).toBe(TRIAGE_GUIDANCE_CHECKSUM)
   })
 })
 

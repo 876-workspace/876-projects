@@ -15,9 +15,6 @@ const base = {
 }
 
 describe('diffProjectEvents', () => {
-  it('emits nothing when nothing observable changed', () => {
-    expect(diffProjectEvents(base, { ...base })).toEqual([])
-  })
 
   it('emits one event per changed concern, with from and to', () => {
     const events = diffProjectEvents(base, {

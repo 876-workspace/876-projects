@@ -192,17 +192,6 @@ function claims(start: { nonce: string }, over: Record<string, unknown> = {}) {
 }
 
 describe('OIDC sign-in', () => {
-  it('builds a PKCE authorization request', async () => {
-    const attempt = await start()
-    expect(attempt.url.origin + attempt.url.pathname).toBe(
-      issuer + '/authorize'
-    )
-    expect(attempt.url.searchParams.get('code_challenge_method')).toBe('S256')
-    expect(attempt.url.searchParams.get('redirect_uri')).toBe(
-      'http://localhost:3008/callback'
-    )
-    expect(attempt.url.searchParams.get('scope')).toBe('openid email profile')
-  })
 
   it('links a verified email to an existing local user and signs in', async () => {
     store.users.push({

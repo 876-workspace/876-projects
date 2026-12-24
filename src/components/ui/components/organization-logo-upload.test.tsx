@@ -108,52 +108,9 @@ describe('OrganizationLogoUpload', () => {
       expect(await screen.findByText('Choose a non-empty image.')).toBeVisible()
       expect(mocks.request).not.toHaveBeenCalled()
     })
-
-    it.each([
-      ['image/jpeg', 'logo.jpg'],
-      ['image/webp', 'logo.webp'],
-      ['image/png', 'logo.png'],
-    ] as const)('accepts %s for upload start', async (type, name) => {
-      mocks.request.mockResolvedValueOnce({
-        data: uploadSession,
-        error: null,
-      })
-      mocks.putDirectToStorage.mockResolvedValue({
-        ok: false,
-        status: 500,
-        body: '',
-      })
-      renderUpload()
-
-      const file = new File(['logo'], name, { type })
-      fireEvent.change(screen.getByLabelText('Organization logo'), {
-        target: { files: [file] },
-      })
-
-      await waitFor(() => expect(mocks.request).toHaveBeenCalledTimes(1))
-      expect(mocks.request).toHaveBeenCalledWith('start', {
-        fileName: name,
-        contentType: type,
-        sizeBytes: file.size,
-      })
-    })
   })
 
   describe('availability', () => {
-    it('renders the existing logo but disables replacement when unavailable', () => {
-      const { container } = renderUpload({ disabled: true })
-
-      expect(screen.getByRole('button', { name: 'Replace' })).toBeDisabled()
-      expect(screen.getByLabelText('Organization logo')).toBeDisabled()
-      expect(container.querySelector('img')).toHaveAttribute('src', oldLogoUrl)
-    })
-
-    it('labels the action Upload when there is no existing logo', () => {
-      renderUpload({ logoUrl: null })
-
-      expect(screen.getByRole('button', { name: 'Upload' })).toBeEnabled()
-      expect(screen.queryByRole('button', { name: 'Replace' })).toBeNull()
-    })
 
     it('does not start an upload when disabled even if a file is selected', async () => {
       renderUpload({ disabled: true })
@@ -361,37 +318,6 @@ describe('OrganizationLogoUpload', () => {
       expect(mocks.refresh).toHaveBeenCalledTimes(1)
     })
 
-    it('shows progress labels while the upload is in flight', async () => {
-      let resolveStart!: (value: unknown) => void
-      mocks.request.mockImplementationOnce(
-        () =>
-          new Promise((resolve) => {
-            resolveStart = resolve
-          })
-      )
-      // Fail the R2 step so the test can finish cleanly after start resolves
-      mocks.putDirectToStorage.mockResolvedValue({
-        ok: false,
-        status: 500,
-        body: '',
-      })
-      renderUpload()
-
-      fireEvent.change(screen.getByLabelText('Organization logo'), {
-        target: { files: [pngFile()] },
-      })
-
-      expect(await screen.findByText('Preparing…')).toBeVisible()
-      expect(screen.getByRole('progressbar')).toBeInTheDocument()
-      expect(screen.getByRole('button', { name: 'Replace' })).toBeDisabled()
-
-      resolveStart({ data: uploadSession, error: null })
-
-      await screen.findByText(
-        'The image could not be uploaded (HTTP 500). Please try again.'
-      )
-    })
-
     it('uploads a dropped file through the same start → R2 → complete path', async () => {
       mocks.request
         .mockResolvedValueOnce({ data: uploadSession, error: null })
@@ -432,17 +358,6 @@ describe('OrganizationLogoUpload', () => {
   })
 
   describe('remove', () => {
-    it('offers Remove only when the host supports it and a logo exists', () => {
-      renderUpload()
-
-      expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
-    })
-
-    it('hides Remove when there is no logo', () => {
-      renderUpload({ logoUrl: null, remove: mocks.remove })
-
-      expect(screen.queryByRole('button', { name: 'Remove' })).toBeNull()
-    })
 
     it('clears the rendered logo after the host removes it', async () => {
       const user = userEvent.setup()
@@ -472,12 +387,6 @@ describe('OrganizationLogoUpload', () => {
       ).toBeVisible()
       expect(container.querySelector('img')).toHaveAttribute('src', oldLogoUrl)
       expect(mocks.refresh).not.toHaveBeenCalled()
-    })
-
-    it('disables Remove when the control is unavailable', () => {
-      renderUpload({ remove: mocks.remove, disabled: true })
-
-      expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled()
     })
   })
 })

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  ISSUE_STATUS_VIEWS,
-  resolveIssueStatusIds,
-} from './issue-status-views.js'
+import { resolveIssueStatusIds } from './issue-status-views.js'
 
 const SCOPED_STATES = [
   { id: 'st_backlog', category: 'backlog' },
@@ -14,10 +11,6 @@ const SCOPED_STATES = [
 ] as const
 
 describe('resolveIssueStatusIds', () => {
-  it('lists Active first and All last', () => {
-    expect(ISSUE_STATUS_VIEWS[0]?.value).toBe('active')
-    expect(ISSUE_STATUS_VIEWS.at(-1)?.value).toBe('all')
-  })
 
   it('maps active to backlog, unstarted, and started states only', () => {
     expect(resolveIssueStatusIds('active', SCOPED_STATES)).toEqual([

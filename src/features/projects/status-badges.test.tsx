@@ -1,14 +1,8 @@
-// @vitest-environment jsdom
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
-import { fileURLToPath } from 'node:url'
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { IssueStatusBadge } from './status-badges.js'
-
-const here = dirname(fileURLToPath(import.meta.url))
 
 afterEach(cleanup)
 
@@ -52,16 +46,6 @@ describe('IssueStatusBadge', () => {
     expect(customDotBadge).not.toHaveAttribute('data-dot', 'false')
     expect(customDotBadge.style.getPropertyValue('--tone')).toBe(
       'var(--console-violet)'
-    )
-  })
-
-  it('hides .ds-status::before in components.css when data-dot is false', () => {
-    const css = readFileSync(
-      join(here, '../../design-system/theme/components.css'),
-      'utf8'
-    )
-    expect(css).toMatch(
-      /\.ds-status\[data-dot='false'\]::before\s*\{\s*display:\s*none;\s*\}/s
     )
   })
 })

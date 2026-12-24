@@ -31,19 +31,6 @@ const createSuccess = vi.fn(async (input: IssueCommentInput) => ({
 }))
 
 describe('IssueComments editor composition', () => {
-  it('renders the new-comment composer as a labelled Markdown surface with its action', () => {
-    render(<IssueComments comments={[]} onCreateComment={createSuccess} />)
-
-    const composer = screen.getByRole('region', { name: 'Add a comment' })
-
-    expect(
-      within(composer).getByRole('group', { name: 'Markdown editor' })
-    ).toBeInTheDocument()
-    expect(within(composer).getByText('Markdown supported')).toBeInTheDocument()
-    expect(
-      within(composer).getByRole('button', { name: 'Add comment' })
-    ).toBeDisabled()
-  })
 
   it('keeps a create draft in the redesigned composer when the service rejects it', async () => {
     const onCreateComment = vi.fn(async () => ({

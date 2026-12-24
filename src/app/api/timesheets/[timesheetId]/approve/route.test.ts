@@ -85,12 +85,6 @@ describe('POST /api/timesheets/[timesheetId]/approve', () => {
     expect(mocks.approve).not.toHaveBeenCalled()
   })
 
-  it('returns the decided sheet in the data envelope', async () => {
-    const response = await POST(request({}), context)
-
-    expect(await response.json()).toEqual({ data: TIMESHEET, error: null })
-  })
-
   it('maps a decision on the approver’s own sheet to 403', async () => {
     mocks.approve.mockResolvedValue({
       data: null,

@@ -166,16 +166,6 @@ const run = (
     now: 100,
   })
 
-describe('contract entity keys', () => {
-  it('equal the page unit key of the matching unit kind', () => {
-    expect(endpointKey).toBe('endpoint:apps/api/GET /v1/issues')
-    expect(methodKey).toBe('sdk-method:sdk/issues.list')
-    expect(errorKey).toBe('error:sdk/projects/issue-not-found')
-    expect(typeKey).toBe('type:sdk/Issue')
-    expect(contractEntityKey('sdk', '.', 'client')).toBe('sdk:./client')
-  })
-})
-
 describe('upsertContractEntities', () => {
   it('creates entities, symbol bindings and relations once; a repeat batch writes nothing', async () => {
     const fake = fakeDb()

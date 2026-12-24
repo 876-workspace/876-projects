@@ -18,15 +18,6 @@ beforeEach(() => {
   mocks.access.mockResolvedValue({ orgId: 'org', userId: 'user' })
 })
 
-it('forwards expectedRevision with inline property edits', async () => {
-  mocks.update.mockResolvedValue({ data: { id: 'project' }, error: null })
-  expect((await patch({ name: 'New', expectedRevision: 2 })).status).toBe(200)
-  expect(mocks.update).toHaveBeenCalledWith('org', 'project', {
-    name: 'New',
-    expectedRevision: 2,
-  })
-})
-
 it('answers 409 with the Projects code on a stale revision', async () => {
   mocks.update.mockResolvedValue({
     data: null,

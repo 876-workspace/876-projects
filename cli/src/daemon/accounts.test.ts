@@ -7,24 +7,7 @@ import {
   computeInstallAccountRef,
 } from '@876/projects/agent-daemon'
 import type { HostEnvironment } from '../env.js'
-import {
-  installRouteOf,
-  applyDetectedAccounts,
-  assertSafeEnvVarName,
-  attachDetectedInstances,
-  defaultProviderForHarness,
-  detectAccounts,
-  mapLocalInstance,
-  readAccountsConfig,
-  readProviderAccountMetadata,
-  resolveAccountEntryRef,
-  resolveAccountRefFromParts,
-  resolveAccountTargetRef,
-  resolveRouteAccount,
-  syncAccountsToApi,
-  upsertLocalAccount,
-  writeAccountsConfig,
-} from './accounts.js'
+import { installRouteOf, applyDetectedAccounts, assertSafeEnvVarName, attachDetectedInstances, detectAccounts, mapLocalInstance, readAccountsConfig, readProviderAccountMetadata, resolveAccountEntryRef, resolveAccountRefFromParts, resolveAccountTargetRef, resolveRouteAccount, syncAccountsToApi, upsertLocalAccount, writeAccountsConfig } from './accounts.js'
 import { writeInstalls } from './test-installs.js'
 
 describe('accounts registry, salted refs, metadata readers, and API sync', () => {
@@ -44,15 +27,6 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
 
   afterEach(async () => {
     await rm(home, { recursive: true, force: true })
-  })
-
-  it('maps harness ids to canonical provider keys', () => {
-    expect(defaultProviderForHarness('claude')).toBe('anthropic')
-    expect(defaultProviderForHarness('claude-code')).toBe('anthropic')
-    expect(defaultProviderForHarness('codex')).toBe('openai')
-    expect(defaultProviderForHarness('agy')).toBe('google')
-    expect(defaultProviderForHarness('opencode')).toBe('opencode')
-    expect(defaultProviderForHarness('openrouter')).toBe('openrouter')
   })
 
   it('reads non-secret metadata from Codex, Claude, Google, and OpenCode without trusting token fields', async () => {

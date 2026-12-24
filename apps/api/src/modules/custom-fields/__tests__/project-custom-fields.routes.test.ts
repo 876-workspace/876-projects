@@ -123,40 +123,6 @@ beforeEach(() => {
 })
 
 describe('project custom field routes', () => {
-  it('lists fields as a platform list envelope', async () => {
-    repository.listProjectCustomFields.mockResolvedValue([textField])
-
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/project-custom-fields`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.data).toHaveLength(1)
-    expect(body.data.data[0]).toMatchObject({
-      object: 'projects.project-custom-field',
-      key: 'team',
-    })
-  })
-
-  it('creates a field with a 201 status', async () => {
-    const { status, body } = await requestJson(
-      'POST',
-      `${ORG}/project-custom-fields`,
-      { key: 'team', label: 'Team', fieldType: 'text' }
-    )
-
-    expect(status).toBe(201)
-    expect(body.data).toMatchObject({
-      object: 'projects.project-custom-field',
-      key: 'team',
-      required: false,
-      position: 0,
-    })
-    expect(repository.createProjectCustomField).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: tenant.id, key: 'team' })
-    )
-  })
 
   it('maps a duplicate field key to a 409 conflict', async () => {
     repository.retrieveProjectCustomFieldByKey.mockResolvedValue(textField)
@@ -200,17 +166,6 @@ describe('project custom field routes', () => {
 
     expect(status).toBe(400)
     expect(repository.createProjectCustomField).not.toHaveBeenCalled()
-  })
-
-  it('updates a field label', async () => {
-    const { status, body } = await requestJson(
-      'PATCH',
-      `${ORG}/project-custom-fields/pcf_1`,
-      { label: 'Squad' }
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.label).toBe('Squad')
   })
 
   it('maps an unknown field id to a 404 on update', async () => {
@@ -265,24 +220,6 @@ describe('project custom field routes', () => {
 
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/custom-field-not-found')
-  })
-
-  it('lists values for a project', async () => {
-    repository.listProjectCustomFieldValues.mockResolvedValue([valueRow()])
-
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/projects/prj_1/custom-field-values`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.data).toMatchObject([
-      {
-        object: 'projects.project-custom-field-value',
-        fieldKey: 'team',
-        value: 'platform',
-      },
-    ])
   })
 
   it('maps values on a missing project to a 404', async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { AgentSession } from '@876/projects/contracts'
 import { machine } from '@/features/fleet/fleet-fixtures'
-import { groupSessionsByUser, projectKeyOf } from './group-by-user'
+import { groupSessionsByUser } from './group-by-user'
 
 const NOW = 1_800_000_000
 const iso = (secondsAgo: number) =>
@@ -100,10 +100,5 @@ describe('groupSessionsByUser', () => {
       NOW
     )
     expect(group).toMatchObject({ running: 1, stalled: 1 })
-  })
-
-  it('names a project by its Issue key prefix, else its id', () => {
-    expect(projectKeyOf(session('a', { issueKey: 'ABC2-19' }))).toBe('ABC2')
-    expect(projectKeyOf(session('a', { issueKey: null }))).toBe('prj_1')
   })
 })

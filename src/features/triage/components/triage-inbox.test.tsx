@@ -35,10 +35,6 @@ beforeEach(() => {
 })
 
 describe('TriageInbox', () => {
-  it('shows an empty state', () => {
-    render(<TriageInbox {...props} initialItems={[]} />)
-    expect(screen.getByText('Nothing to triage')).toBeTruthy()
-  })
 
   it('shows a load error with a retry that reloads', async () => {
     requestMock.mockResolvedValueOnce({

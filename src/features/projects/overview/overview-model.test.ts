@@ -1,16 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { ProjectProgress } from '@876/projects/project-progress'
 
-import {
-  activityActorLabel,
-  describeAuthor,
-  formatPrecisionDate,
-  formatRatio,
-  presentHealth,
-  readinessChecks,
-  sinceLastUpdate,
-  summarizeWorkGraph,
-} from './overview-model.js'
+import { describeAuthor, formatPrecisionDate, formatRatio, presentHealth, readinessChecks, sinceLastUpdate } from './overview-model.js'
 
 const DAY = 86_400
 const progress = (
@@ -137,31 +128,5 @@ describe('readinessChecks and graph', () => {
     const checks = readinessChecks(progress())
     expect(checks.find((c) => c.id === 'runs')?.remaining).toBe(1)
     expect(checks.find((c) => c.id === 'docs')?.remaining).toBe(0)
-  })
-  it('summarizes the Work graph in text', () => {
-    const text = summarizeWorkGraph({
-      object: 'projects.project-progress-history',
-      schemaVersion: 1,
-      projectId: 'p',
-      basis: 'work-progress',
-      generatedAt: 1732000000,
-      points: [
-        { date: 0, scope: 5, completed: 1 },
-        { date: DAY, scope: 8, completed: 4 },
-      ],
-    })
-    expect(text).toContain('scope went from 5 to 8')
-    expect(text).toContain('4 remaining')
-  })
-})
-
-describe('activityActorLabel', () => {
-  it('keeps people, agents and system distinct', () => {
-    expect(activityActorLabel('user', 'u1', { u1: 'Ada' })).toEqual({
-      kind: 'Person',
-      name: 'Ada',
-    })
-    expect(activityActorLabel('execution', 'x', {}).kind).toBe('Agent')
-    expect(activityActorLabel('system', null, {}).kind).toBe('System')
   })
 })

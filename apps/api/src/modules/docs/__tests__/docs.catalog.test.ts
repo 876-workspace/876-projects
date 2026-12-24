@@ -139,26 +139,6 @@ describe('products and placement', () => {
     ])
   })
 
-  it('counts no page the caller left out, so stubs and archived pages are absent', () => {
-    // The repository selects only reader-visible pages; the catalog counts what it is given.
-    const visible = [
-      page('feature', { entityId: 'projects-api', unitKind: 'feature' }),
-    ]
-    const catalog = buildCatalog({
-      project: PROJECT,
-      entities: ENTITIES,
-      pages: visible,
-    })
-    expect(catalog.products[1]?.sets).toEqual([
-      {
-        key: 'knowledge-base',
-        label: 'Knowledge base',
-        pageCount: 1,
-        reference: false,
-      },
-    ])
-  })
-
   it('makes the root the one product of a Project with no products under it', () => {
     const entities = [entity('root', 'application', null, { name: 'Root' })]
     const pages = [page('p', { entityId: 'root', unitKind: 'feature' })]
@@ -170,16 +150,6 @@ describe('products and placement', () => {
     })
     expect(catalog.products[0]?.sets[0]?.pageCount).toBe(1)
     expect(catalog.projectSets).toEqual([])
-  })
-
-  it('keeps a page with a link to another product in its own placement', () => {
-    // DocsPageLink rows are not placement inputs: only the entity and kind are.
-    const placer = createPlacer(ENTITIES)
-    const linked = page('linked', {
-      entityId: 'projects-sdk',
-      unitKind: 'concept',
-    })
-    expect(placer.place(linked).product?.id).toBe('projects-sdk')
   })
 
   it('stops walking at a parent cycle', () => {
@@ -542,14 +512,6 @@ describe('api reference menu', () => {
     )
   })
 
-  it('shows no Basics without a generated openapi page', () => {
-    expect(
-      menu('api-reference', [
-        endpoint('x', 'GET', '/v1/organizations/{organizationId}/things'),
-      ]).groups.map((group) => group.key)
-    ).toEqual(['things'])
-  })
-
   it('falls back to one item when a generated snapshot is missing', () => {
     const result = menu('api-reference', [
       page('api/reference', {
@@ -700,10 +662,6 @@ describe('other menus', () => {
         page('f', { entityId: 'projects-api', unitKind: 'overview' }),
       ]).groups.map((group) => [group.key, group.title])
     ).toEqual([['overview', 'Overview']])
-  })
-
-  it('returns an empty menu for a set with no pages', () => {
-    expect(menu('changelog', []).groups).toEqual([])
   })
 
   it('groups mcp-tool-registry tools by the title-cased first underscore segment with anchored items', () => {

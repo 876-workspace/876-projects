@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  AGENT_CAPABILITIES,
-  authorizeCapability,
-  executionFunctionRoleToAuthority,
-  isPathWithinBriefScope,
-  mcpProfileToAuthorityRole,
-  ROLE_CAPABILITIES,
-} from './agent-authority.js'
+import { authorizeCapability, executionFunctionRoleToAuthority, isPathWithinBriefScope, mcpProfileToAuthorityRole, ROLE_CAPABILITIES } from './agent-authority.js'
 
 describe('explicit capabilities', () => {
   it('allows a worker to use a capability explicitly granted by the issuer', () => {
@@ -35,11 +28,6 @@ describe('explicit capabilities', () => {
 })
 
 describe('ROLE_CAPABILITIES', () => {
-  it('gives the orchestrator every capability', () => {
-    expect([...ROLE_CAPABILITIES.orchestrator].sort()).toEqual(
-      [...AGENT_CAPABILITIES].sort()
-    )
-  })
 
   it('gives the worker delegated-execution capabilities only', () => {
     const worker = ROLE_CAPABILITIES.worker

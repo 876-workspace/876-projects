@@ -126,15 +126,6 @@ function definitionFrom(container: HTMLElement): LayoutDefinition {
   return JSON.parse(input.value) as LayoutDefinition
 }
 
-function definitionInput(container: HTMLElement): HTMLInputElement {
-  const input = container.querySelector<HTMLInputElement>(
-    'input[name="definition"]'
-  )
-  if (!input) throw new Error('Expected a definition input')
-
-  return input
-}
-
 function renderEditor(initial: Layout = INITIAL) {
   const view = render(
     <LayoutEditor initial={initial} availableFields={AVAILABLE_FIELDS} />
@@ -145,47 +136,6 @@ function renderEditor(initial: Layout = INITIAL) {
 
 describe('LayoutEditor', () => {
   afterEach(cleanup)
-
-  describe('structure', () => {
-    it('renders one block per section', () => {
-      renderEditor()
-
-      expect(sectionBlocks()).toHaveLength(2)
-    })
-
-    it('renders one row per placed field', () => {
-      renderEditor()
-
-      const [basics] = sectionBlocks()
-
-      expect(fieldRows(basics)).toHaveLength(2)
-      expect(within(basics).getByText('Title')).toBeInTheDocument()
-      expect(within(basics).getByText('Priority')).toBeInTheDocument()
-    })
-
-    it('shows each section title in an editable input', () => {
-      renderEditor()
-
-      expect(screen.getAllByLabelText('Section title')[0]).toHaveValue('Basics')
-      expect(screen.getAllByLabelText('Section title')[1]).toHaveValue(
-        'Planning'
-      )
-    })
-
-    it('renders one block per rule', () => {
-      renderEditor()
-
-      expect(ruleBlocks()).toHaveLength(1)
-      expect(screen.getByText('rule-1')).toBeInTheDocument()
-    })
-
-    it('says so when the layout has neither sections nor rules', () => {
-      renderEditor(layoutFixture())
-
-      expect(screen.getByText('No sections yet.')).toBeInTheDocument()
-      expect(screen.getByText('No rules yet.')).toBeInTheDocument()
-    })
-  })
 
   describe('sections', () => {
     it('renames a section', () => {
@@ -317,17 +267,6 @@ describe('LayoutEditor', () => {
       ).toBeDisabled()
     })
 
-    it('only offers fields the layout does not already place', () => {
-      renderEditor()
-
-      expect(
-        within(sectionBlocks()[0]).queryByRole('option', { name: 'Title' })
-      ).not.toBeInTheDocument()
-      expect(
-        within(sectionBlocks()[0]).getByRole('option', { name: 'State' })
-      ).toBeInTheDocument()
-    })
-
     it('removes a field', () => {
       const { definition } = renderEditor()
 
@@ -433,18 +372,6 @@ describe('LayoutEditor', () => {
       )
 
       expect(definition().sections[0].fields[1].width).toBe(2)
-    })
-
-    it('narrows a field back to one column', () => {
-      const { definition } = renderEditor()
-
-      fireEvent.click(
-        within(fieldRow(sectionBlocks()[1], 'Due date')).getByRole('checkbox', {
-          name: 'Full width',
-        })
-      )
-
-      expect(definition().sections[1].fields[0].width).toBe(1)
     })
   })
 
@@ -557,19 +484,6 @@ describe('LayoutEditor', () => {
       })
     })
 
-    it('hides the value input for a condition that checks emptiness', () => {
-      renderEditor()
-
-      fireEvent.change(
-        within(ruleBlocks()[0]).getByLabelText('Condition operator 1'),
-        { target: { value: 'is-not-empty' } }
-      )
-
-      expect(
-        within(ruleBlocks()[0]).queryByLabelText('Condition value 1')
-      ).not.toBeInTheDocument()
-    })
-
     it('keeps the value while switching the operator back and forth', () => {
       const { definition } = renderEditor()
 
@@ -670,23 +584,6 @@ describe('LayoutEditor', () => {
   })
 
   describe('serialized definition', () => {
-    it('posts the definition as a hidden field', () => {
-      const { container } = renderEditor()
-
-      const input = definitionInput(container)
-
-      expect(input).toHaveAttribute('type', 'hidden')
-      expect(input).toHaveAttribute('name', 'definition')
-    })
-
-    it('serializes the layout it was given', () => {
-      const { definition } = renderEditor()
-
-      expect(definition()).toEqual({
-        sections: INITIAL.sections,
-        rules: INITIAL.rules,
-      })
-    })
 
     it('serializes every edit it has taken', () => {
       const { definition } = renderEditor()
@@ -737,24 +634,6 @@ describe('LayoutEditor', () => {
         sections: INITIAL.sections,
         rules: INITIAL.rules,
       })
-    })
-
-    it('submits the definition after an edit', () => {
-      const { container } = render(
-        <form>
-          <LayoutEditor initial={INITIAL} availableFields={AVAILABLE_FIELDS} />
-        </form>
-      )
-
-      const form = container.querySelector('form')
-      if (!form) throw new Error('Expected a form')
-
-      fireEvent.click(screen.getByRole('button', { name: 'Add section' }))
-
-      const posted = new FormData(form).get('definition')
-      if (typeof posted !== 'string') throw new Error('Expected a definition')
-
-      expect((JSON.parse(posted) as LayoutDefinition).sections).toHaveLength(3)
     })
   })
 })

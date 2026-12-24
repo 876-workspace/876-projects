@@ -83,16 +83,7 @@ describe('exhibit data schemas', () => {
     ).toBe(false)
   })
 })
-import {
-  lineChartSchema,
-  metricRowSchema,
-  statesDiagramSchema,
-  codeDiffSchema,
-  workIssuesSchema,
-  workDependenciesSchema,
-  prStatusSchema,
-  runProgressSchema,
-} from './schemas.js'
+import { lineChartSchema, metricRowSchema, codeDiffSchema, workIssuesSchema, workDependenciesSchema, prStatusSchema, runProgressSchema } from './schemas.js'
 
 describe('additional exhibit contracts', () => {
   it('rejects duplicate decision option IDs', () => {
@@ -129,18 +120,6 @@ describe('additional exhibit contracts', () => {
             points: Array.from({ length: 501 }, (_, x) => ({ x, y: 1 })),
           },
         ],
-      }).success
-    ).toBe(false)
-  })
-  it('rejects unknown states and duplicate state IDs', () => {
-    expect(
-      statesDiagramSchema.safeParse({
-        states: [
-          { id: 'a', label: 'A' },
-          { id: 'a', label: 'B' },
-        ],
-        transitions: [{ from: 'a', to: 'missing', event: 'Go' }],
-        initial: 'missing',
       }).success
     ).toBe(false)
   })

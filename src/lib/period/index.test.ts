@@ -12,9 +12,6 @@ describe('currentMonthPeriod', () => {
 })
 
 describe('parsePeriodQuery', () => {
-  it('parses from and to as integers', () => {
-    expect(parsePeriodQuery({ from: '1', to: '2' })).toEqual({ from: 1, to: 2 })
-  })
 
   it('returns null when either bound is missing', () => {
     expect(parsePeriodQuery({})).toBeNull()

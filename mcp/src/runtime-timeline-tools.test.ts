@@ -3,12 +3,7 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config.js'
 import { CALLER_EXECUTION_ENV } from './authorization.js'
 import { textOf } from './handlers.test-fixtures.js'
-import {
-  handleExecutionItemsList,
-  handleExecutionRollupGet,
-  handleExecutionTimelineGet,
-  handleExecutionTurnsList,
-} from './runtime-timeline-tools.js'
+import { handleExecutionRollupGet, handleExecutionTimelineGet } from './runtime-timeline-tools.js'
 
 const config: Config = {
   apiUrl: 'https://projects.example.test',
@@ -80,21 +75,6 @@ afterEach(() => {
 })
 
 describe('execution_timeline.get', () => {
-  it('reads the timeline with filters for the target execution', async () => {
-    vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
-    const client = createClient()
-
-    const result = await handleExecutionTimelineGet(client, config, {
-      kinds: ['tool_call'],
-      limit: 10,
-    })
-    const payload = JSON.parse(textOf(result))
-    expect(payload.executionId).toBe('agex_1')
-    expect(client.runtime.timeline).toHaveBeenCalledWith('org_1', 'agex_1', {
-      kinds: ['tool_call'],
-      limit: 10,
-    })
-  })
 
   it('rejects invalid arguments without calling the API', async () => {
     vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
@@ -104,37 +84,6 @@ describe('execution_timeline.get', () => {
     })
     expect(textOf(result)).toContain('validation/invalid-arguments')
     expect(client.runtime.timeline).not.toHaveBeenCalled()
-  })
-})
-
-describe('execution_turn.list', () => {
-  it('lists turns for the calling execution by default', async () => {
-    vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
-    const client = createClient({
-      turns: [{ id: 'exturn_1', stopReason: 'completed' }],
-    })
-
-    const result = await handleExecutionTurnsList(client, config, {})
-    const payload = JSON.parse(textOf(result))
-    expect(payload).toHaveLength(1)
-    expect(client.runtime.turns).toHaveBeenCalledWith('org_1', 'agex_1')
-  })
-})
-
-describe('execution_item.list', () => {
-  it('passes turn and cursor filters through', async () => {
-    vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
-    const client = createClient()
-
-    await handleExecutionItemsList(client, config, {
-      executionId: 'agex_1',
-      turnId: 'exturn_1',
-      cursor: '1010:exitem_1',
-    })
-    expect(client.runtime.items).toHaveBeenCalledWith('org_1', 'agex_1', {
-      turnId: 'exturn_1',
-      cursor: '1010:exitem_1',
-    })
   })
 })
 

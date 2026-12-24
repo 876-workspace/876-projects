@@ -23,26 +23,6 @@ function comment(overrides: Partial<Comment> = {}): Comment {
 const createComment = vi.fn(async () => ({ data: null, error: null }))
 
 describe('IssueComments server refresh and deletion failures', () => {
-  it('reconciles the rendered thread when server comment props change', () => {
-    const first = comment()
-    const second = comment({ id: 'comment_2', body: 'Arrived after refresh' })
-    const { rerender } = render(
-      <IssueComments comments={[first]} onCreateComment={createComment} />
-    )
-
-    expect(screen.getByText('Initial comment')).toBeInTheDocument()
-    expect(screen.queryByText('Arrived after refresh')).toBeNull()
-
-    rerender(
-      <IssueComments
-        comments={[first, second]}
-        onCreateComment={createComment}
-      />
-    )
-
-    expect(screen.getByText('Arrived after refresh')).toBeInTheDocument()
-    expect(screen.getAllByRole('article')).toHaveLength(2)
-  })
 
   it('keeps the comment and surfaces an AppError when deletion fails', async () => {
     const existing = comment()

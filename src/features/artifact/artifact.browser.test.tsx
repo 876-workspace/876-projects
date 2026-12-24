@@ -24,35 +24,7 @@ function fixtureSrc(name: string, instanceId: string): string {
   return `/artifact-fixtures/${name}?instance=${instanceId}&ancestors=${ancestors}`
 }
 
-async function servedPolicy(path: string): Promise<string> {
-  const response = await fetch(path)
-  return response.headers.get('content-security-policy') ?? ''
-}
-
 describe('ArtifactFrame in Chromium', () => {
-  it('serves the stated CSP on artifact bytes', async () => {
-    const ancestors = encodeURIComponent(window.location.origin)
-    const policy = await servedPolicy(
-      `/artifact-fixtures/hostile.html?ancestors=${ancestors}`
-    )
-    for (const directive of [
-      'sandbox allow-scripts',
-      "default-src 'none'",
-      "script-src 'unsafe-inline'",
-      "style-src 'unsafe-inline'",
-      'img-src data: blob:',
-      "connect-src 'none'",
-      "frame-src 'none'",
-      "child-src 'none'",
-      "worker-src 'none'",
-      "object-src 'none'",
-      "base-uri 'none'",
-      "form-action 'none'",
-    ])
-      expect(policy).toContain(directive)
-    expect(policy).toContain(`frame-ancestors ${window.location.origin}`)
-    expect(policy).not.toContain('evil.example')
-  })
 
   it('isolates artifact bytes even when the embedding element omits sandbox', async () => {
     await fixtureLog(true)

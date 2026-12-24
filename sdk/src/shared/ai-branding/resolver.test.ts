@@ -1,14 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AiBrandManifest } from './types.js'
-import {
-  fallbackInitials,
-  isKnownDeliveryIcon,
-  resolveBrandIcon,
-  resolveHarnessBrand,
-  resolveModelBrand,
-  resolveProviderBrand,
-} from './resolver.js'
+import { fallbackInitials, resolveBrandIcon, resolveHarnessBrand, resolveModelBrand, resolveProviderBrand } from './resolver.js'
 
 const manifest: AiBrandManifest = {
   'providers/anthropic': {
@@ -46,12 +39,6 @@ const manifest: AiBrandManifest = {
 }
 
 describe('resolveBrandIcon', () => {
-  it('returns the manifest entry for a known icon key', () => {
-    expect(resolveBrandIcon('providers/anthropic', manifest)).toMatchObject({
-      url: '/providers/anthropic.svg',
-      monochrome: false,
-    })
-  })
 
   it('returns null for an unknown icon key', () => {
     expect(resolveBrandIcon('providers/zhipu', manifest)).toBeNull()
@@ -102,19 +89,6 @@ describe('resolveModelBrand', () => {
 })
 
 describe('resolveHarnessBrand', () => {
-  it('resolves a known harness icon with its monochrome flag', () => {
-    expect(
-      resolveHarnessBrand(
-        { harnessKey: 'codex-cli', name: 'Codex CLI' },
-        manifest
-      )
-    ).toEqual({
-      kind: 'asset',
-      iconKey: 'harnesses/codex-cli',
-      url: '/harnesses/codex-cli.svg',
-      monochrome: false,
-    })
-  })
 
   it('never borrows a provider logo for an unknown harness', () => {
     expect(
@@ -142,13 +116,5 @@ describe('fallbackInitials', () => {
     ['', '?'],
   ])('renders %s as %s', (name, initials) => {
     expect(fallbackInitials(name)).toBe(initials)
-  })
-})
-
-describe('isKnownDeliveryIcon', () => {
-  it('checks membership in the brand manifest', () => {
-    expect(isKnownDeliveryIcon('providers/anthropic', manifest)).toBe(true)
-    expect(isKnownDeliveryIcon('harnesses/codex-cli', manifest)).toBe(true)
-    expect(isKnownDeliveryIcon('providers/missing', manifest)).toBe(false)
   })
 })

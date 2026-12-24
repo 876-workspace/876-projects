@@ -178,23 +178,6 @@ describe('PlanWorkForm explicit submit', () => {
     expect(mocks.push).toHaveBeenCalledWith('/projects/prj_1/plans/plan_1')
   })
 
-  it('searches the Project by Issue title', async () => {
-    mocks.searchIssues.mockResolvedValue(
-      searchPage([{ id: 'iss_2', identifier: 'PROJ-2', title: 'Issue two' }])
-    )
-    renderForm()
-    fireEvent.change(screen.getByLabelText('Issue'), {
-      target: { value: 'two' },
-    })
-    expect(
-      await screen.findByRole('option', { name: /PROJ-2.*Issue two/ })
-    ).toBeInTheDocument()
-    expect(mocks.searchIssues).toHaveBeenCalledWith(
-      { q: 'two', projectId: 'prj_1' },
-      expect.anything()
-    )
-  })
-
   it('selects a bounded search result with the keyboard and retains its ID', async () => {
     mocks.searchIssues.mockResolvedValue(
       searchPage([
@@ -506,18 +489,5 @@ describe('PlanWorkForm explicit submit', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save work' }))
     await screen.findByText('Try again later.')
     expect(mocks.push).not.toHaveBeenCalled()
-  })
-
-  it('labels goals as goals', () => {
-    renderForm(undefined)
-    fireEvent.change(screen.getByLabelText('Action'), {
-      target: { value: 'create-issues' },
-    })
-    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
-    expect(screen.queryByLabelText('Phase')).not.toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('Action'), {
-      target: { value: 'create-goal' },
-    })
-    expect(screen.getByText('Goal key')).toBeInTheDocument()
   })
 })

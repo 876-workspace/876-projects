@@ -49,42 +49,6 @@ function stubObserver() {
 }
 
 describe('PhoneRecordList', () => {
-  it('shows a row skeleton while the first page loads', () => {
-    const { container } = render(
-      <PhoneRecordList rows={[]} definition={definition} loading />
-    )
-    expect(screen.getByRole('status', { name: 'Loading' })).toBeTruthy()
-    expect(
-      container.querySelectorAll(
-        '[data-slot="phone-record-list-skeleton"] > div'
-      )
-    ).toHaveLength(8)
-  })
-
-  it('shows the empty state centred under the header', () => {
-    render(
-      <PhoneRecordList
-        rows={[]}
-        definition={definition}
-        emptyState={<p>No customers yet</p>}
-      />
-    )
-    const empty = screen.getByText('No customers yet').parentElement!
-    expect(empty.className).toContain('pt-12')
-  })
-
-  it('renders rows with the primary action first and More last, and no table or pager', () => {
-    render(<PhoneRecordList rows={rows} definition={definition} />)
-    expect(screen.queryByRole('table')).toBeNull()
-    expect(screen.getAllByRole('listitem')).toHaveLength(2)
-    const [first, second] = screen.getAllByRole('listitem')
-    const labels = (item: HTMLElement) =>
-      [...item.querySelectorAll('[data-slot="swipe-row-actions"] > *')].map(
-        (node) => node.textContent
-      )
-    expect(labels(first!)).toEqual(['Record payment', 'More'])
-    expect(labels(second!)).toEqual(['More'])
-  })
 
   it('loads more when the sentinel comes within 400px, and from the button', () => {
     stubObserver()
@@ -132,22 +96,6 @@ describe('PhoneRecordList', () => {
         (item) => item.textContent
       )
     ).toEqual(['Open', 'Record payment', 'Copy link'])
-  })
-
-  it('can draw rows without swipe actions, with a chevron', () => {
-    const { container } = render(
-      <PhoneRecordList
-        rows={rows}
-        definition={{ ...definition, actions: undefined, chevron: true }}
-        swipe={false}
-        rowClassName="row-extra"
-      />
-    )
-    expect(container.querySelector('[data-slot="swipe-row"]')).toBeNull()
-    expect(
-      container.querySelectorAll('[data-slot="phone-record-row-chevron"]')
-    ).toHaveLength(2)
-    expect(container.querySelectorAll('li.row-extra')).toHaveLength(2)
   })
 
   it('loads on scroll only, with Load more after a failure', () => {

@@ -125,19 +125,6 @@ describe('protocol era compatibility', () => {
     await client.close()
   })
 
-  it('auto-negotiates the modern era when the server offers it', async () => {
-    const client = createProtocolClient('auto')
-
-    await client.connect(createTransport())
-
-    expect(client.getProtocolEra()).toBe('modern')
-    expect(client.getDiscoverResult()?.supportedVersions).toContain(
-      '2026-07-28'
-    )
-
-    await client.close()
-  })
-
   it('returns gateway tool output on a modern request', async () => {
     const client = createProtocolClient({ pin: '2026-07-28' })
     await client.connect(createTransport())

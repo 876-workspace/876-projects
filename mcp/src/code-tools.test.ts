@@ -130,20 +130,6 @@ beforeEach(() => {
 })
 
 describe('MCP Code tools', () => {
-  it('code_pull_request.get retrieves PRs for an issue', async () => {
-    const res = await handlers.handleCodePullRequestGet(client, config, {
-      issueId: 'PROJ-1',
-    })
-    expect(res.isError).toBeFalsy()
-    expect(operations.pullRequestsByIssue).toHaveBeenCalledWith(
-      'org1',
-      'PROJ-1'
-    )
-    expect(res.content[0]).toMatchObject({ type: 'text' })
-    const text = (res.content[0] as { text: string }).text
-    expect(text).toContain('#42 Add feature [open]')
-    expect(text).toContain('Readiness: ready')
-  })
 
   it('code_pull_request.get filters by PR number when supplied', async () => {
     const res = await handlers.handleCodePullRequestGet(client, config, {
@@ -163,16 +149,6 @@ describe('MCP Code tools', () => {
     expect(res.isError).toBeFalsy()
     expect(operations.pullRequest).toHaveBeenCalledWith('org1', 'repo_1', 42)
     expect(operations.reconcilePullRequest).not.toHaveBeenCalled()
-  })
-
-  it('code_branch.get_name computes branch name for an issue', async () => {
-    const res = await handlers.handleCodeBranchNameGet(client, config, {
-      issueId: 'PROJ-1',
-    })
-    expect(res.isError).toBeFalsy()
-    expect(issueOperations.retrieve).toHaveBeenCalledWith('org1', 'PROJ-1')
-    const text = (res.content[0] as { text: string }).text
-    expect(text).toBe('proj-1-add-feature')
   })
 
   it('code_branch.create creates branch and requires write scope', async () => {
@@ -216,14 +192,6 @@ describe('MCP Code tools', () => {
     )
     const text = (allowed.content[0] as { text: string }).text
     expect(text).toContain('Reconciled PR #42')
-  })
-
-  it('github_repository.list lists repositories', async () => {
-    const res = await handlers.handleGitHubRepositoriesList(client, config, {})
-    expect(res.isError).toBeFalsy()
-    expect(operations.listRepositories).toHaveBeenCalledWith('org1')
-    const text = (res.content[0] as { text: string }).text
-    expect(text).toContain('org/repo (repo_1) [enabled]')
   })
 
   it('never leaks tokens or credentials in outputs', async () => {

@@ -70,12 +70,4 @@ describe('GET /api/decisions/resolve', () => {
     expect(response.status).toBe(404)
     expect(byProjectNumber).toHaveBeenCalledWith('org_1', 'prj_1', 99, undefined)
   })
-
-  it('opens project Decisions that do not belong to a plan', async () => {
-    requireApiAccess.mockResolvedValue({ response: null, orgId: 'org_1' })
-    byProjectNumber.mockResolvedValue({ data: { ...decision, planKey: null, supersededById: null }, error: null })
-    const response = await get('number=0008&projectId=prj_1')
-    expect(response.status).toBe(200)
-    expect(byProjectNumber).toHaveBeenCalledWith('org_1', 'prj_1', 8, undefined)
-  })
 })

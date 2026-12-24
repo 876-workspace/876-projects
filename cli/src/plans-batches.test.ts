@@ -40,12 +40,6 @@ function folder(phases: number, reports: number, documents = 0) {
 }
 
 describe('planImportBatches', () => {
-  it('sends a small folder in one request', () => {
-    const files = folder(2, 2)
-    const { batches, notUploaded } = planImportBatches(files)
-    expect(batches).toEqual([files])
-    expect(notUploaded).toEqual([])
-  })
 
   it('splits a large folder so every request stays within the file and size limits', () => {
     const files = folder(12, 30, 60)

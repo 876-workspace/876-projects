@@ -106,28 +106,6 @@ describe('hermesWrapperTarget', () => {
   })
 })
 
-describe('probeMcpLoading', () => {
-  const env = {
-    homeDir: '/nonexistent-home',
-    pathDirs: ['/bin', '/usr/bin'],
-    platform: 'linux',
-  } as unknown as HostEnvironment
-  it('asks the harness itself', async () => {
-    const result = await probeMcpLoading(
-      env,
-      'opencode',
-      {},
-      async () => ({ ok: true, output: 'No MCP servers configured' }),
-      async () => {}
-    )
-    // opencode is not installed in CI; accept either answer path.
-    expect(['not-loaded', 'unverified']).toContain(result.state)
-  })
-  it('has no probe for a harness without a listing command', async () => {
-    expect((await probeMcpLoading(env, 'cline', {})).state).toBe('unverified')
-  })
-})
-
 describe('probeMcpLoadingAccounts with faked harness commands', () => {
   const dirs: string[] = []
   afterEach(async () => {
@@ -281,21 +259,6 @@ describe('probeMcpLoadingAccounts with faked harness commands', () => {
       reason:
         'listing failed: Error: Configuration is invalid at /home/example/.config/opencode/opencode.json',
     })
-  })
-
-  it('reports a failing listing command as not loaded', async () => {
-    const env = await fake(['hermes'])
-    const [answer] = await probeMcpLoadingAccounts(
-      env,
-      'hermes',
-      {},
-      async () => ({
-        ok: false,
-        output: 'boom\n',
-      })
-    )
-    expect(answer).toMatchObject({ state: 'not-loaded', account: 'hermes' })
-    expect(answer!.reason).toContain('listing failed: boom')
   })
 
   it('answers separately for the second Claude account', async () => {

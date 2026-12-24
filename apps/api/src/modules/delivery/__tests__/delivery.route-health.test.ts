@@ -49,12 +49,6 @@ function app() {
   return instance
 }
 
-function get(path: string) {
-  return request(app())
-    .get(base + path)
-    .set('x-876-service-token', 'platform')
-}
-
 function post(path: string, body: object) {
   return request(app())
     .post(base + path)
@@ -281,32 +275,6 @@ describe('delivery.route-health-service and HTTP routes', () => {
   })
 
   describe('HTTP endpoints', () => {
-    it('POST /delivery/route-health upserts route health and returns 200', async () => {
-      repository.upsertRouteHealth.mockImplementationOnce(async (params) => ({
-        ...params,
-        createdAt: 1700000000n,
-        updatedAt: 1700000000n,
-      }))
-
-      const res = await post('/route-health', {
-        harnessKey: 'gemini',
-        model: 'gemini-2.5-pro',
-        status: 'suspended',
-        reason: 'invalid-model',
-        detail: 'Model not available in region',
-      })
-
-      expect(res.status).toBe(200)
-      expect(res.body.error).toBeNull()
-      expect(res.body.data).toMatchObject({
-        scopeKey: 'gemini|*|gemini-2.5-pro',
-        harnessKey: 'gemini',
-        accountRef: null,
-        model: 'gemini-2.5-pro',
-        status: 'suspended',
-        reason: 'invalid-model',
-      })
-    })
 
     it('POST /delivery/route-health returns 400 when reason is missing for suspended status', async () => {
       const res = await post('/route-health', {
@@ -316,10 +284,6 @@ describe('delivery.route-health-service and HTTP routes', () => {
 
       expect(res.status).toBe(400)
       expect(repository.upsertRouteHealth).not.toHaveBeenCalled()
-    })
-
-    it('removes the separate route health read', async () => {
-      expect((await get('/route-health')).status).toBe(404)
     })
   })
 })

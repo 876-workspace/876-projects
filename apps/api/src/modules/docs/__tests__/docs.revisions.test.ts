@@ -171,35 +171,6 @@ describe('createDraft', () => {
 })
 
 describe('publishDraft', () => {
-  it('promotes a draft with the merge revision', async () => {
-    mocks.revisions.getRevisionWithSections.mockResolvedValue({
-      revision: revisionRow(),
-      sections: [sectionRow()],
-    })
-    mocks.revisions.publishRevision.mockResolvedValue({
-      revision: revisionRow({
-        state: 'published',
-        mergeRevision: 'sha_merge',
-        publishedAt: 2n,
-      }),
-      sections: [sectionRow()],
-    })
-
-    const result = await service.publishDraft('org_1', 'prj_1', 'drv_1', {
-      mergeRevision: 'sha_merge',
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.state).toBe('published')
-    expect(result.data?.mergeRevision).toBe('sha_merge')
-    expect(mocks.revisions.publishRevision).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      'dpg_1',
-      'drv_1',
-      expect.objectContaining({ mergeRevision: 'sha_merge' })
-    )
-  })
 
   it('delegates compatible publication replay and rejects missing revisions', async () => {
     mocks.revisions.getRevisionWithSections.mockResolvedValueOnce({

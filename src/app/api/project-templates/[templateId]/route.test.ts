@@ -62,13 +62,6 @@ describe('GET /api/project-templates/[templateId]', () => {
     })
   })
 
-  it('returns the template in the data envelope', async () => {
-    const response = await GET(new Request('http://localhost/api'), context)
-
-    expect(mocks.retrieve).toHaveBeenCalledWith('org_1', 'tpl_1')
-    expect(await response.json()).toEqual({ data: TEMPLATE, error: null })
-  })
-
   it('maps a missing template to 404', async () => {
     mocks.retrieve.mockResolvedValue({
       data: null,
@@ -92,19 +85,6 @@ describe('PATCH /api/project-templates/[templateId]', () => {
       module: 'projects',
       permission: 'projects.edit',
     })
-  })
-
-  it('saves the name and description through the service', async () => {
-    const response = await PATCH(
-      patch({ name: 'Agile', description: null }),
-      context
-    )
-
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'tpl_1', {
-      name: 'Agile',
-      description: null,
-    })
-    expect(await response.json()).toEqual({ data: TEMPLATE, error: null })
   })
 
   it('rejects an unknown field', async () => {

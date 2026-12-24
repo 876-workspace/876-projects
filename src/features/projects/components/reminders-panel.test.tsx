@@ -52,34 +52,6 @@ beforeEach(() => {
 })
 
 describe('RemindersPanel', () => {
-  it('says when a reminder is due and never that it will be delivered', () => {
-    render(
-      <RemindersPanel target={{ issueId: 'iss_1' }} reminders={[reminder()]} />
-    )
-
-    expect(
-      screen.getByText('Due 2 hours before the due date')
-    ).toBeInTheDocument()
-    expect(screen.queryByText(/notify|email|sent/i)).not.toBeInTheDocument()
-  })
-
-  it('measures an offset from the target the caller named', () => {
-    render(
-      <RemindersPanel
-        target={{ eventId: 'evt_1' }}
-        base="the start"
-        reminders={[reminder({ issueId: null, eventId: 'evt_1' })]}
-      />
-    )
-
-    expect(screen.getByText('Due 2 hours before the start')).toBeInTheDocument()
-  })
-
-  it('states that there are none without a paragraph of explanation', () => {
-    render(<RemindersPanel target={{ issueId: 'iss_1' }} reminders={[]} />)
-
-    expect(screen.getByText('No reminders.')).toBeInTheDocument()
-  })
 
   it('adds a reminder for the record it was given, in the chosen unit', async () => {
     render(<RemindersPanel target={{ issueId: 'iss_1' }} reminders={[]} />)

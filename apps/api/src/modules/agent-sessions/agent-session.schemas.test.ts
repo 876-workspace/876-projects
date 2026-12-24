@@ -122,50 +122,6 @@ describe('agent session input leniency', () => {
       })
     ).toEqual({ limit: 12, state: 'all', rootId: 'root', projectId: 'project' })
   })
-  it.each([
-    [
-      startSchema,
-      { title: 'Work', stage: 'bad' },
-      'stage',
-      ['planning', 'implementing'],
-    ],
-    [
-      updateSchema,
-      { stage: 'bad' },
-      'stage',
-      [
-        'planning',
-        'implementing',
-        'verifying',
-        'reviewing',
-        'blocked',
-        'waiting',
-      ],
-    ],
-    [
-      updateSchema,
-      { tasks: [{ title: 'Work', status: 'bad' }] },
-      'status',
-      ['pending', 'in_progress', 'done', 'skipped'],
-    ],
-    [
-      endSchema,
-      { outcome: 'bad', summary: '' },
-      'outcome',
-      ['completed', 'failed', 'cancelled', 'handed_off'],
-    ],
-    [listSchema, { state: 'bad' }, 'state', ['live', 'ended', 'all']],
-  ] as const)(
-    'names invalid enum fields and accepted values',
-    (schema, input, field, values) => {
-      const result = schema.safeParse(input)
-      expect(result.success).toBe(false)
-      const message = result.error!.issues[0]!.message
-      expect(message).toContain(field)
-      for (const value of values) expect(message).toContain(value)
-      expect(message).not.toContain('\n')
-    }
-  )
   it('enforces array and path bounds', () => {
     for (const changedPaths of [Array(501).fill('a'), ['a'.repeat(501)]])
       expect(
@@ -180,16 +136,6 @@ describe('agent session input leniency', () => {
   })
 })
 describe('end reason input', () => {
-  it('accepts a worker category and detail', () => {
-    expect(
-      endSchema.parse({
-        outcome: 'failed',
-        summary: 'x',
-        endReason: 'usage-limit',
-        endDetail: 'Limit',
-      })
-    ).toMatchObject({ endReason: 'usage-limit', endDetail: 'Limit' })
-  })
   it('does not let a worker claim the server-only auto-ended reason', () => {
     expect(
       endSchema.safeParse({

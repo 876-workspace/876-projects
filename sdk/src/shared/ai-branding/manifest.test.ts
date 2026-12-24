@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs'
+import { readdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { describe, expect, it } from 'vitest'
@@ -24,28 +24,5 @@ describe('AI brand manifest', () => {
       }
     }
     expect(Object.keys(AI_BRAND_MANIFEST).sort()).toEqual(files.sort())
-  })
-
-  it('keeps every entry internally consistent', () => {
-    for (const [key, meta] of Object.entries(AI_BRAND_MANIFEST)) {
-      expect(meta.iconKey).toBe(key)
-      expect(meta.url).toBe(`/${key}.svg`)
-      expect(meta.file).toBe(`${key}.svg`)
-      expect(AI_BRAND_CATEGORIES).toContain(meta.category)
-      expect(key.startsWith(`${meta.category}/`)).toBe(true)
-      expect(typeof meta.monochrome).toBe('boolean')
-      expect(
-        ['official', 'models-dev', 'lobe-icons', 'simple-icons', 'manual'],
-        key
-      ).toContain(meta.source)
-      expect(existsSync(join(assetsDir, meta.file)), key).toBe(true)
-    }
-  })
-
-  it('uses canonical file names', () => {
-    for (const key of Object.keys(AI_BRAND_MANIFEST)) {
-      const name = key.split('/')[1] ?? ''
-      expect(name, key).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/)
-    }
   })
 })

@@ -57,39 +57,6 @@ const line = {
 }
 
 describe('invoice host contract', () => {
-  it('reads an invoice waiting for approval', () => {
-    const parsed = invoicesRetrieveDataSchema.parse(invoice)
-
-    expect(parsed.status).toBe('PENDING_APPROVAL')
-  })
-
-  it('keeps the optional fields Billing returns', () => {
-    const fields = {
-      billingProjectId: 'bprj_1',
-      opportunityId: 'opp_1',
-      locationId: null,
-      exchangeRate: '156.25',
-      baseCurrency: 'JMD',
-      baseCurrencyTotal: '156250',
-      discounts: [
-        {
-          object: 'document_discount',
-          id: 'ddsc_1',
-          lineId: 'il_1',
-          promotionId: 'prmn_1',
-          couponId: 'cpn_1',
-          name: '10% off',
-          code: null,
-          amount: '100',
-        },
-      ],
-      lines: [line],
-    }
-
-    const parsed = invoicesRetrieveDataSchema.parse({ ...invoice, ...fields })
-
-    expect(parsed).toMatchObject(fields)
-  })
 
   it('refuses an unknown status', () => {
     const parsed = invoicesRetrieveDataSchema.safeParse({

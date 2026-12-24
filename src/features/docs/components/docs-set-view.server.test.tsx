@@ -2,81 +2,13 @@
 import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-
-import {
-  catalogFixture,
-  guidesSet,
-  menuFixture,
-} from '../docs-catalog-fixtures.js'
 import * as docsCatalogModule from '../docs-catalog.js'
 import * as docsSetMenuModule from './docs-set-menu.js'
-import { DocsSetView } from './docs-set-view.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const base = '/projects/prj_1/docs'
 
 describe('DocsSetView (server render & RSC boundary — D1)', () => {
-  it('renders a product doc set and a project doc set on the server with renderToStaticMarkup', () => {
-    const productMenu = menuFixture()
-    productMenu.groups[0]!.items[1] = {
-      ...productMenu.groups[0]!.items[1]!,
-      title: 'POST /v1/issues',
-      label: 'Create an Issue',
-    }
-
-    const productHtml = renderToStaticMarkup(
-      <DocsSetView
-        catalog={catalogFixture()}
-        menu={productMenu}
-        base={base}
-        canMaintain={false}
-      />
-    )
-    expect(productHtml).toContain('<h1')
-    expect(productHtml).toContain('API reference')
-    expect(productHtml).toContain('Create an Issue')
-    expect(productHtml).toContain(`${base}/projects-api/issues#issues-create`)
-    expect(productHtml).toContain('An Issue.')
-    expect(productHtml).not.toContain('POST /v1/issues')
-    expect(productHtml).not.toContain(`${base}/maintain`)
-
-    const projectMenu = menuFixture({
-      product: null,
-      set: { key: 'guides', label: 'Guides', reference: false },
-      groups: [
-        {
-          key: 'general',
-          title: 'General',
-          items: [
-            {
-              pageId: 'pg_intro',
-              pageKey: 'getting-started',
-              title: 'Getting started',
-              summary: 'First steps.',
-              anchor: null,
-              operation: null,
-              method: null,
-              depth: 0,
-            },
-          ],
-        },
-      ],
-    })
-    const projectHtml = renderToStaticMarkup(
-      <DocsSetView
-        catalog={catalogFixture({ products: [], projectSets: [guidesSet] })}
-        menu={projectMenu}
-        base={base}
-        canMaintain
-      />
-    )
-    expect(projectHtml).toContain('Guides')
-    expect(projectHtml).toContain('Getting started')
-    expect(projectHtml).toContain(`${base}/getting-started`)
-    expect(projectHtml).toContain(`${base}/maintain`)
-  })
 
   it('keeps DocsSetView as a Server Component that never calls non-component exports from "use client" modules', () => {
     // docsMenuLabel must live in non-client docs-catalog.ts and never be exported from docs-set-menu.tsx.

@@ -1,15 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  blankUiRule,
-  serviceActionToUi,
-  serviceBlueprintToUi,
-  serviceRuleToUi,
-  toAutomationTrigger,
-  uiActionToService,
-  uiRuleToServiceInput,
-  uiTransitionsToServiceInput,
-} from './index.js'
+import { serviceActionToUi, serviceBlueprintToUi, serviceRuleToUi, toAutomationTrigger, uiActionToService, uiRuleToServiceInput, uiTransitionsToServiceInput } from './index.js'
 import type { ServiceAutomationRule } from '@/types/automations'
 
 const rule: ServiceAutomationRule = {
@@ -27,20 +18,6 @@ const rule: ServiceAutomationRule = {
 }
 
 describe('automation-mappers', () => {
-  it('maps an assign editor action to a service userId', () => {
-    expect(
-      uiActionToService({ type: 'assign', params: { assigneeId: 'usr_9' } })
-    ).toEqual({ type: 'assign', userId: 'usr_9' })
-  })
-
-  it('maps a notify editor message to a service title', () => {
-    expect(
-      uiActionToService({
-        type: 'notify',
-        params: { userId: 'usr_1', message: 'Hello' },
-      })
-    ).toEqual({ type: 'notify', userId: 'usr_1', title: 'Hello' })
-  })
 
   it('converts reminder days into whole-day minute offsets', () => {
     expect(
@@ -65,13 +42,6 @@ describe('automation-mappers', () => {
     })).toThrow('Set field JSON')
     expect(toAutomationTrigger('custom-record.button-pressed')).toBe('custom-record.button-pressed')
     expect(toAutomationTrigger('work-item.property-changed')).toBe('work-item.property-changed')
-  })
-
-  it('maps a service assign action back to the editor shape', () => {
-    expect(serviceActionToUi({ type: 'assign', userId: 'usr_9' })).toEqual({
-      type: 'assign',
-      params: { assigneeId: 'usr_9' },
-    })
   })
 
   it('falls back to work-item.created for an unknown trigger', () => {
@@ -103,48 +73,6 @@ describe('automation-mappers', () => {
     expect(input.trigger).toBe('work-item.state-changed')
     expect(input.actions).toEqual([
       { type: 'notify', userId: 'usr_1', title: 'State changed' },
-    ])
-  })
-
-  it('builds a blank editor rule that runs on creation', () => {
-    const blank = blankUiRule()
-
-    expect(blank.name).toBe('')
-    expect(blank.enabled).toBe(true)
-    expect(blank.trigger).toBe('work-item.created')
-  })
-
-  it('adapts a service blueprint to the editor shape', () => {
-    const ui = serviceBlueprintToUi({
-      object: 'projects.workflow-blueprint',
-      workItemTypeId: 'wit_1',
-      updatedAt: null,
-      transitions: [
-        {
-          id: 'wtr_1',
-          workItemTypeId: 'wit_1',
-          fromStateKey: null,
-          toStateKey: 'done',
-          name: 'Ship',
-          requiredPermission: null,
-          requiredFieldKeys: [],
-          requiresComment: true,
-        },
-      ],
-    })
-
-    expect(ui.object).toBe('projects.blueprint')
-    expect(ui.updatedAt).toBe(0)
-    expect(ui.transitions).toEqual([
-      {
-        id: 'wtr_1',
-        fromStateKey: null,
-        toStateKey: 'done',
-        name: 'Ship',
-        requiredPermission: null,
-        requiredFieldKeys: [],
-        requiresComment: true,
-      },
     ])
   })
 

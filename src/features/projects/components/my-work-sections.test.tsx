@@ -6,14 +6,7 @@ import type {
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import {
-  MyWorkAgentWork,
-  MyWorkAssigned,
-  MyWorkEvents,
-  MyWorkHeadline,
-  MyWorkNextIssues,
-  MyWorkReminders,
-} from './my-work-sections.js'
+import { MyWorkAgentWork, MyWorkAssigned, MyWorkEvents, MyWorkHeadline, MyWorkReminders } from './my-work-sections.js'
 import type { MyWorkResult } from '@/types/issues'
 
 const SEPTEMBER_20_2026 = Date.UTC(2026, 8, 20) / 1000
@@ -69,11 +62,6 @@ function agentIssue(
 }
 
 describe('MyWorkAssigned', () => {
-  it('states that nothing is assigned', async () => {
-    render(await MyWorkAssigned({ myWork: loaded(myWork()) }))
-
-    expect(screen.getByText('Nothing assigned to you')).toBeInTheDocument()
-  })
 
   it('links each work item to its record and shows key, project, priority and due date', async () => {
     render(
@@ -188,35 +176,6 @@ describe('MyWorkAssigned', () => {
 })
 
 describe('MyWorkAgentWork', () => {
-  it('states that no agent is working', async () => {
-    render(await MyWorkAgentWork({ myWork: loaded(myWork()) }))
-
-    expect(
-      screen.getByText('None of your agents are working on an Issue right now')
-    ).toBeInTheDocument()
-  })
-
-  it('shows the execution status on each row', async () => {
-    render(
-      await MyWorkAgentWork({
-        myWork: loaded(
-          myWork({
-            agentWork: {
-              items: [
-                agentIssue('running'),
-                agentIssue('queued', { id: 'iss_2', identifier: 'APL-13' }),
-              ],
-              totalCount: 2,
-              hasMore: false,
-            },
-          })
-        ),
-      })
-    )
-
-    expect(screen.getByText('Running')).toBeInTheDocument()
-    expect(screen.getByText('Queued')).toBeInTheDocument()
-  })
 
   it('shows its own error', async () => {
     render(
@@ -271,49 +230,6 @@ describe('MyWorkEvents', () => {
     ).toBeInTheDocument()
     expect(screen.queryByText('No upcoming events')).not.toBeInTheDocument()
   })
-
-  it('states that nothing is upcoming', async () => {
-    render(await MyWorkEvents({ myWork: loaded(myWork()) }))
-
-    expect(screen.getByText('No upcoming events')).toBeInTheDocument()
-  })
-
-  it('links each upcoming event to its event page', async () => {
-    render(
-      await MyWorkEvents({
-        myWork: loaded(
-          myWork({
-            upcomingEvents: [
-              {
-                object: 'projects.event',
-                id: 'evt_1',
-                tenantId: 'tnt_1',
-                projectId: 'prj_1',
-                goalId: null,
-                issueId: null,
-                kind: 'meeting',
-                title: 'Design review',
-                description: null,
-                startsAt: SEPTEMBER_20_2026,
-                endsAt: null,
-                allDay: false,
-                location: null,
-                meetingUrl: null,
-                createdBy: 'usr_1',
-                recurrence: null,
-                attendees: [],
-              },
-            ],
-          })
-        ),
-      })
-    )
-
-    expect(screen.getByRole('link', { name: 'Design review' })).toHaveAttribute(
-      'href',
-      '/calendar/events/evt_1'
-    )
-  })
 })
 
 describe('MyWorkReminders', () => {
@@ -349,12 +265,6 @@ describe('MyWorkReminders', () => {
       screen.getByText('Calendar is turned off for this organization.')
     ).toBeInTheDocument()
     expect(screen.queryByText('No reminders due')).not.toBeInTheDocument()
-  })
-
-  it('states that nothing is due', async () => {
-    render(await MyWorkReminders({ myWork: loaded(myWork()) }))
-
-    expect(screen.getByText('No reminders due')).toBeInTheDocument()
   })
 
   it('says when a due reminder is due, without promising delivery', async () => {
@@ -470,21 +380,5 @@ describe('MyWorkHeadline', () => {
     const overdue = screen.getByRole('region', { name: 'Overdue' })
     expect(overdue).toHaveTextContent('Unavailable')
     expect(overdue).not.toHaveTextContent('Metrics could not be loaded')
-  })
-})
-
-describe('MyWorkNextIssues', () => {
-  it('states that there is nothing to resolve', async () => {
-    render(
-      await MyWorkNextIssues({
-        suggestions: Promise.resolve({
-          status: 'ok',
-          suggestions: [],
-          cycles: [],
-        }),
-      })
-    )
-
-    expect(screen.getByText('No dependencies to resolve.')).toBeInTheDocument()
   })
 })

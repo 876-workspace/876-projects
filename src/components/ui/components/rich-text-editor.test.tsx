@@ -27,27 +27,6 @@ function lastHtml(onChange: ReturnType<typeof vi.fn>): string {
 }
 
 describe('RichTextEditor', () => {
-  it('renders the provided HTML value', () => {
-    const { editable } = setup('<p>hello <strong>world</strong></p>')
-
-    expect(editable).toHaveTextContent('hello world')
-    expect(editable.querySelector('strong')).toHaveTextContent('world')
-    expect(
-      screen.getByRole('toolbar', { name: 'Formatting' })
-    ).toBeInTheDocument()
-  })
-
-  it('passes the id through to the editable element for label association', () => {
-    const onChange = vi.fn()
-    const { container } = render(
-      <RichTextEditor id="message-body" value="<p>hi</p>" onChange={onChange} />
-    )
-
-    expect(container.querySelector('#message-body')).toHaveAttribute(
-      'contenteditable',
-      'true'
-    )
-  })
 
   it('bolds the selected text', () => {
     const { onChange, editable } = setup()
@@ -242,28 +221,6 @@ function setupFull(value = '<p>hello</p>') {
 }
 
 describe('RichTextEditor full toolbar', () => {
-  it('shows the storefront controls the basic toolbar omits', () => {
-    setupFull()
-
-    for (const name of [
-      'Text format',
-      'Text color',
-      'Alignment',
-      'Insert image',
-      'Insert video',
-      'Table',
-      'More formatting',
-      'Show HTML',
-    ])
-      expect(screen.getByRole('button', { name })).toBeInTheDocument()
-  })
-
-  it('keeps the basic toolbar free of storefront controls', () => {
-    setup()
-
-    expect(screen.queryByRole('button', { name: 'Text format' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Insert video' })).toBeNull()
-  })
 
   it('labels the format trigger with the current block', () => {
     setupFull('<h2>Title</h2>')

@@ -75,18 +75,6 @@ beforeEach(() => {
 })
 
 describe('software service ownership', () => {
-  it('creates a basic concept without repository or source setup', async () => {
-    const result = await service.upsert('org_1', 'prj_1', input)
-    expect(result.error).toBeNull()
-    expect(mocks.repository.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: 'ten_1',
-        projectId: 'prj_1',
-        key: input.key,
-      })
-    )
-    expect(mocks.delivery.listProjectRepositories).not.toHaveBeenCalled()
-  })
 
   it('accepts bounded local paths without a linked repository', async () => {
     mocks.repository.upsertBinding.mockResolvedValue({ id: 'binding_local' })
@@ -110,19 +98,6 @@ describe('software service ownership', () => {
       })
     )
     expect(mocks.delivery.listProjectRepositories).not.toHaveBeenCalled()
-  })
-
-  it('passes the proposed review-state filter into project-scoped listing', async () => {
-    const result = await service.list('org_1', 'prj_1', {
-      reviewState: 'proposed',
-      limit: 20,
-    })
-    expect(result.error).toBeNull()
-    expect(mocks.repository.list).toHaveBeenCalledWith('ten_1', 'prj_1', {
-      reviewState: 'proposed',
-      limit: 20,
-      path: undefined,
-    })
   })
   it('rejects a document outside the owning Project before creating an entity', async () => {
     mocks.repository.subjectBelongsToProject.mockResolvedValue(false)

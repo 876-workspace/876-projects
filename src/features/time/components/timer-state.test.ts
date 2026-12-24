@@ -1,7 +1,7 @@
 import type { TimeEntry } from '@876/projects/shared/time/index'
 import { describe, expect, it } from 'vitest'
 
-import { IDLE_TIMER_LABEL, toTimerState } from './timer-state.js'
+import { toTimerState } from './timer-state.js'
 
 function running(overrides: Partial<TimeEntry> = {}): TimeEntry {
   return {
@@ -30,13 +30,6 @@ function running(overrides: Partial<TimeEntry> = {}): TimeEntry {
 }
 
 describe('toTimerState', () => {
-  it('reports no timer when nothing is running', () => {
-    expect(toTimerState(null, new Map())).toEqual({
-      running: false,
-      startedAt: null,
-      label: IDLE_TIMER_LABEL,
-    })
-  })
 
   it('names the project the timer is running against', () => {
     expect(

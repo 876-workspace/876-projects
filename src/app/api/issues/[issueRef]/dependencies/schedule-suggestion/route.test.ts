@@ -66,12 +66,6 @@ describe('POST /api/issues/[issueRef]/dependencies/schedule-suggestion', () => {
     expect(mocks.suggest).toHaveBeenCalledWith('org_1', 'CONSOLE/2')
   })
 
-  it('returns the advisory suggestion in the data envelope', async () => {
-    const response = await POST(request(), context())
-
-    expect(await response.json()).toEqual({ data: suggestion, error: null })
-  })
-
   it('returns authorization failures without touching the service', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 403 }),

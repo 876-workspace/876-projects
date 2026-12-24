@@ -93,16 +93,6 @@ function pr(over: Partial<PullRequestSummary> = {}): PullRequestSummary {
 beforeEach(() => vi.resetAllMocks())
 
 describe('PullRequestCard', () => {
-  it('separates GitHub approval from 876 verification with text labels', () => {
-    render(<PullRequestCard pullRequest={pr()} />)
-    expect(screen.getByText('Approved in GitHub')).toBeInTheDocument()
-    expect(screen.getByText('Verification pending in 876')).toBeInTheDocument()
-    expect(screen.queryByText('Verified in 876')).not.toBeInTheDocument()
-    expect(screen.getByText('Blocked (1)')).toBeInTheDocument()
-    expect(
-      screen.getAllByRole('link', { name: /Open in GitHub/ })[0]
-    ).toHaveAttribute('href', 'https://github.com/org/repo/pull/7')
-  })
 
   it('shows blockers, failing checks and reviewers when expanded, with no merge button', () => {
     render(

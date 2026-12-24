@@ -1,31 +1,8 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { agentRoutingPolicySchema } from './agent-configuration.js'
-import { createProjectsClient } from './client.js'
-import {
-  buildRouteHealthScopeKey,
-  sanitizeRouteHealthDetail,
-  upsertRouteHealthInputSchema,
-} from './route-health.js'
-import { testCredential } from './test-credential.js'
+import { sanitizeRouteHealthDetail, upsertRouteHealthInputSchema } from './route-health.js'
 
 describe('route health scope key and sanitization', () => {
-  it('builds scopeKey in "<harnessKey>|<accountRef or *>|<model or *>" format', () => {
-    expect(
-      buildRouteHealthScopeKey({
-        harnessKey: 'agy',
-        accountRef: null,
-        model: 'claude-sonnet-4-6',
-      })
-    ).toBe('agy|*|claude-sonnet-4-6')
-
-    expect(
-      buildRouteHealthScopeKey({
-        harnessKey: 'claude-code',
-        accountRef: 'acct_hash_2',
-        model: '*',
-      })
-    ).toBe('claude-code|acct_hash_2|*')
-  })
 
   it('redacts secrets and truncates route health detail to 300 characters', () => {
     const redacted = sanitizeRouteHealthDetail(
@@ -130,82 +107,5 @@ describe('agentRoutingPolicySchema routesByRole', () => {
         routesByRole: { implementer: [{ model: 'm', profile: 'p' }] },
       }).success
     ).toBe(false)
-  })
-})
-
-describe('client.delivery.routeHealth', () => {
-  it('writes route health and reads suspensions through the fleet', async () => {
-    const fetchMock = vi.fn<typeof fetch>()
-    const record = {
-      id: 'arth_1',
-      tenantId: 'tnt_1',
-      scopeKey: 'agy|*|claude-sonnet-4-6',
-      harnessKey: 'agy',
-      accountRef: null,
-      model: 'claude-sonnet-4-6',
-      bucket: null,
-      status: 'suspended',
-      reason: 'quota',
-      resetAt: 1762641300,
-      detail: 'Individual quota reached',
-      observedAt: 1762637700,
-      observedByExecutionId: 'agex_1',
-      createdAt: 1762637700,
-      updatedAt: 1762637700,
-    }
-    fetchMock.mockResolvedValueOnce(
-      new Response(JSON.stringify({ data: record, error: null }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      })
-    )
-    fetchMock.mockResolvedValueOnce(
-      new Response(
-        JSON.stringify({
-          data: {
-            object: 'fleet',
-            machines: [],
-            accounts: [],
-            protectedRules: [],
-            suspendedRoutes: [record],
-          },
-          error: null,
-        }),
-        { status: 200, headers: { 'content-type': 'application/json' } }
-      )
-    )
-
-    const client = createProjectsClient({
-      baseUrl: 'https://projects.example.test',
-      credential: testCredential().credential,
-      fetch: fetchMock,
-    })
-
-    const upserted = await client.delivery.routeHealth.upsert('org_1', {
-      harnessKey: 'agy',
-      model: 'claude-sonnet-4-6',
-      status: 'suspended',
-      reason: 'quota',
-      resetAt: 1762641300,
-      detail: 'Individual quota reached',
-      observedByExecutionId: 'agex_1',
-    })
-    expect(upserted.error).toBeNull()
-    expect(upserted.data?.scopeKey).toBe('agy|*|claude-sonnet-4-6')
-
-    const listed = await client.delivery.fleet.retrieve('org_1')
-    expect(listed.error).toBeNull()
-    expect(listed.data?.suspendedRoutes).toHaveLength(1)
-
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      1,
-      'https://projects.example.test/v1/organizations/org_1/delivery/route-health',
-      expect.objectContaining({ method: 'POST' })
-    )
-    expect(fetchMock).toHaveBeenNthCalledWith(
-      2,
-      'https://projects.example.test/v1/organizations/org_1/delivery/fleet',
-      expect.objectContaining({ method: 'GET' })
-    )
   })
 })

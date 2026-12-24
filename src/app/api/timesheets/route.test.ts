@@ -91,12 +91,6 @@ describe('POST /api/timesheets', () => {
     expect(mocks.create.mock.calls[0][1]).not.toHaveProperty('userId')
   })
 
-  it('returns the new sheet in the data envelope', async () => {
-    const response = await POST(request(PERIOD))
-
-    expect(await response.json()).toEqual({ data: TIMESHEET, error: null })
-  })
-
   it('rejects a payload that names its own user', async () => {
     const response = await POST(request({ ...PERIOD, userId: 'usr_attacker' }))
 

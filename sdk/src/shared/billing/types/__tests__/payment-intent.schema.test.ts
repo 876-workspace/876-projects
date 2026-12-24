@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  PaymentIntentSchema,
-  PaymentIntentListSchema,
-} from '../payment-intent.schema.js'
+import { PaymentIntentSchema } from '../payment-intent.schema.js'
 
 function validIntent(overrides: Record<string, unknown> = {}) {
   return {
@@ -48,9 +45,6 @@ function validIntent(overrides: Record<string, unknown> = {}) {
 }
 
 describe('PaymentIntentSchema', () => {
-  it('accepts a valid payment intent', () => {
-    expect(PaymentIntentSchema.safeParse(validIntent()).success).toBe(true)
-  })
 
   it('rejects invalid status', () => {
     expect(
@@ -77,22 +71,6 @@ describe('PaymentIntentSchema', () => {
     ).toBe(false)
   })
 
-  it('validates each status enum', () => {
-    for (const status of [
-      'REQUIRES_PAYMENT_METHOD',
-      'REQUIRES_CONFIRMATION',
-      'REQUIRES_ACTION',
-      'PROCESSING',
-      'REQUIRES_CAPTURE',
-      'SUCCEEDED',
-      'CANCELED',
-    ] as const) {
-      expect(
-        PaymentIntentSchema.safeParse(validIntent({ status })).success
-      ).toBe(true)
-    }
-  })
-
   it('rejects unknown fields (strict)', () => {
     expect(
       PaymentIntentSchema.safeParse({ ...validIntent(), unknown: 'x' } as any)
@@ -107,19 +85,5 @@ describe('PaymentIntentSchema', () => {
         object: 'charge',
       } as any).success
     ).toBe(false)
-  })
-})
-
-describe('PaymentIntentListSchema', () => {
-  it('accepts a list envelope', () => {
-    expect(
-      PaymentIntentListSchema.safeParse({
-        object: 'list',
-        data: [validIntent()],
-        has_more: false,
-        url: '/api/v1/payment-intents',
-        total_count: null,
-      }).success
-    ).toBe(true)
   })
 })

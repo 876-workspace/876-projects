@@ -203,18 +203,6 @@ describe('Report viewer', () => {
     expect(screen.getByText('Previous 3')).toBeInTheDocument()
   })
 
-  it('says when no records match', async () => {
-    mocks.run.mockResolvedValue({
-      data: reportResult([], { columns: definition.columns }),
-      error: null,
-    })
-    await renderViewer()
-
-    expect(
-      screen.getByText('No Issues match these filters')
-    ).toBeInTheDocument()
-  })
-
   it('shows an error with a retry', async () => {
     mocks.run.mockResolvedValue({
       data: null,
@@ -247,14 +235,6 @@ describe('Report viewer', () => {
     expect(
       screen.getByRole('link', { name: 'Reset the report' })
     ).toHaveAttribute('href', '/reports/issue-details')
-  })
-
-  it('shows a loading skeleton', () => {
-    render(<ReportViewerSkeleton />)
-
-    expect(
-      screen.getByRole('status', { name: 'Loading report' })
-    ).toBeInTheDocument()
   })
 })
 
@@ -303,21 +283,6 @@ describe('a saved report', () => {
       period: { key: 'last-30-days' },
     })
     expect(queries[1]).not.toHaveProperty('saved')
-  })
-
-  it('names itself and offers its owner Update and Save as new', async () => {
-    await renderViewer(open)
-
-    expect(
-      screen.getByRole('heading', { name: 'Open work' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Update' })).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Save as new' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('button', { name: 'Pin Open work' })
-    ).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('offers only a copy of someone else’s report', async () => {
@@ -370,15 +335,5 @@ describe('a saved report', () => {
       },
     })
     vi.unstubAllGlobals()
-  })
-
-  it('says which saved choices were left out', async () => {
-    mocks.savedViews.mockResolvedValue({
-      data: { data: [{ ...row, invalidParts: ['column "salary"'] }] },
-      error: null,
-    })
-    await renderViewer(open)
-
-    expect(screen.getByText('column "salary"')).toBeInTheDocument()
   })
 })

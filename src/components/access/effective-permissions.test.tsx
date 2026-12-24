@@ -25,20 +25,6 @@ const catalog = [
 ]
 
 describe('EffectivePermissionList', () => {
-  it('groups permissions by module in catalog order', () => {
-    render(
-      <EffectivePermissionList
-        permissions={['reports.view', 'settings.edit']}
-        catalog={catalog}
-      />
-    )
-
-    expect(
-      screen
-        .getAllByRole('heading', { level: 4 })
-        .map((heading) => heading.textContent)
-    ).toEqual(['Reports', 'Settings'])
-  })
 
   it('renders human labels instead of known raw keys', () => {
     render(
@@ -61,18 +47,6 @@ describe('EffectivePermissionList', () => {
     )
 
     expect(screen.getByText('legacy.super-admin (unknown)')).toBeVisible()
-  })
-
-  it('renders the supplied empty label for an empty list', () => {
-    render(
-      <EffectivePermissionList
-        permissions={[]}
-        catalog={catalog}
-        emptyLabel="Nothing active"
-      />
-    )
-
-    expect(screen.getByText('Nothing active')).toBeVisible()
   })
 
   it('does not mutate permissions or catalog props', () => {

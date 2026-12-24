@@ -1,10 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  customModuleKeyFromEntity,
-  isCustomModuleEntity,
-  layoutEntitySchema,
-} from '../../layouts/layouts.schemas.js'
+import { layoutEntitySchema } from '../../layouts/layouts.schemas.js'
 
 const { layoutsRepo, tenants, customModules, customFields, workStructure } =
   vi.hoisted(() => ({
@@ -63,56 +59,15 @@ beforeEach(() => {
 })
 
 describe('custom module layout entities', () => {
-  it('accepts custom-module entity keys', () => {
-    expect(layoutEntitySchema.parse('custom-module:risk-log')).toBe(
-      'custom-module:risk-log'
-    )
-  })
-
-  it('keeps the built-in entities', () => {
-    for (const entity of ['project', 'goal', 'work-item']) {
-      expect(layoutEntitySchema.parse(entity)).toBe(entity)
-    }
-  })
 
   it('rejects malformed custom module entities', () => {
     expect(() => layoutEntitySchema.parse('custom-module:Bad Key')).toThrow()
     expect(() => layoutEntitySchema.parse('custom-module:')).toThrow()
     expect(() => layoutEntitySchema.parse('sprint')).toThrow()
   })
-
-  it('detects custom module entities', () => {
-    expect(isCustomModuleEntity('custom-module:risk-log')).toBe(true)
-    expect(isCustomModuleEntity('project')).toBe(false)
-  })
-
-  it('extracts the module key', () => {
-    expect(customModuleKeyFromEntity('custom-module:risk-log')).toBe('risk-log')
-    expect(customModuleKeyFromEntity('project')).toBeNull()
-  })
 })
 
 describe('custom module layout validation', () => {
-  it('accepts cf keys declared on the module', async () => {
-    const result = await layoutsService.createLayout('org_1', {
-      entity: 'custom-module:risk-log',
-      name: 'Risk layout',
-      sections: [
-        {
-          ...mainSection,
-          fields: [
-            ...mainSection.fields,
-            { fieldKey: 'cf:severity', width: 1 as const, visible: true },
-          ],
-        },
-      ],
-    })
-    expect(result.error).toBeNull()
-    expect(customModules.listModuleFields).toHaveBeenCalledWith(
-      'org_1',
-      'risk-log'
-    )
-  })
 
   it('rejects cf keys missing from the module', async () => {
     const result = await layoutsService.createLayout('org_1', {

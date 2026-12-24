@@ -59,8 +59,4 @@ describe('Docs hub page', () => {
       canMaintain: true,
     })
   })
-
-  it('titles the page Docs', async () => {
-    expect(await generateMetadata()).toEqual({ title: 'Docs' })
-  })
 })

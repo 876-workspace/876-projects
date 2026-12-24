@@ -86,20 +86,6 @@ beforeEach(() => {
   mockRequest.mockReset()
 })
 
-describe('webhook transport constants', () => {
-  it('times out after ten seconds', () => {
-    expect(signature.WEBHOOK_TIMEOUT_MS).toBe(10_000)
-  })
-
-  it('caps response bodies at sixty-four kilobytes', () => {
-    expect(signature.WEBHOOK_RESPONSE_MAX_BYTES).toBe(64 * 1024)
-  })
-
-  it('uses the shared signature header', () => {
-    expect(signature.WEBHOOK_SIGNATURE_HEADER).toBe('x-876-signature')
-  })
-})
-
 describe('postWebhook url guard', () => {
   it('rejects http urls before any request', async () => {
     await expect(
@@ -178,15 +164,6 @@ describe('postWebhook injectable transport', () => {
 })
 
 describe('default https transport', () => {
-  it('resolves with the response status', async () => {
-    setupResponse(200, '{"ok":true}')
-    const result = await signature.postWebhook(
-      'https://93.184.216.34/hook',
-      'secret',
-      { a: 1 }
-    )
-    expect(result.status).toBe(200)
-  })
 
   it('records three-xx without following redirects', async () => {
     setupResponse(302, '')

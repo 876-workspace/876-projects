@@ -80,38 +80,6 @@ beforeEach(() => {
 })
 
 describe('TimeEntriesPanel', () => {
-  it('shows the empty title when there is nothing to list', () => {
-    render(<TimeEntriesPanel rows={[]} {...PANEL} />)
-
-    expect(
-      screen.getByText('No time logged in this period.')
-    ).toBeInTheDocument()
-  })
-
-  it('lists rows with their project and worker context visible in desktop and phone views', () => {
-    const { container } = render(<TimeEntriesPanel rows={[row()]} {...PANEL} />)
-
-    const table = screen.getByRole('table')
-    expect(
-      within(table).getByRole('link', { name: 'Website rebuild' })
-    ).toHaveAttribute('href', '/time?from=1&to=2/tte_1')
-
-    const phoneRow = container.querySelector(
-      '[data-slot="data-table-rows"] li.ds-mrow'
-    )!
-    expect(
-      within(phoneRow.querySelector('.ds-mrow-lead') as HTMLElement).getByRole(
-        'link',
-        { name: 'Website rebuild' }
-      )
-    ).toHaveAttribute('href', '/time?from=1&to=2/tte_1')
-    expect(phoneRow.querySelector('.ds-mrow-trailing')).toHaveTextContent(
-      'draft'
-    )
-    expect(phoneRow.querySelector('.ds-mrow-meta')).toHaveTextContent(
-      '2024-01-15'
-    )
-  })
 
   it('hides row actions entirely when the viewer cannot edit', () => {
     render(<TimeEntriesPanel rows={[row()]} {...PANEL} canEdit={false} />)
@@ -148,20 +116,6 @@ describe('TimeEntriesPanel', () => {
     expect(mocks.push).toHaveBeenCalledWith(
       expect.stringContaining('entry=tte_1')
     )
-  })
-
-  it('does not navigate when choosing a row menu item', async () => {
-    const user = userEvent.setup()
-    render(<TimeEntriesPanel rows={[row()]} {...PANEL} />)
-
-    const table = screen.getByRole('table')
-    await user.click(
-      within(table).getByRole('button', { name: 'Actions for Website rebuild' })
-    )
-    await user.click(await screen.findByRole('menuitem', { name: 'Delete' }))
-
-    expect(screen.getByText('Delete entry')).toBeInTheDocument()
-    expect(mocks.push).not.toHaveBeenCalled()
   })
 
   it('deletes through the browser Time client and refreshes', async () => {

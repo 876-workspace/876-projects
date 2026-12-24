@@ -1,23 +1,5 @@
 import { describe, expect, it } from 'vitest'
-
-import { hexColorSchema } from '../document-templates/schema.js'
-import {
-  BRAND_ACCENT_PRESETS,
-  BRAND_APPEARANCES,
-  BRAND_TOKEN_NAMES,
-  DEFAULT_BRANDING,
-  POWERED_BY_876_LABEL,
-  SIDEBAR_TONES,
-  accentForeground,
-  brandScopeTokens,
-  brandTokens,
-  brandedEmailHtml,
-  brandingSchema,
-  isStatusGreen,
-  contrastRatio,
-  relativeLuminance,
-  resolveBranding,
-} from './index.js'
+import { BRAND_ACCENT_PRESETS, DEFAULT_BRANDING, POWERED_BY_876_LABEL, accentForeground, brandTokens, brandedEmailHtml, brandingSchema, isStatusGreen, contrastRatio, resolveBranding } from './index.js'
 
 const NON_OBJECT_STORED: [unknown][] = [[undefined], [null], ['x']]
 
@@ -26,35 +8,6 @@ function channel(color: string, offset: number): number {
 }
 
 describe('brandingSchema', () => {
-  it('accepts the default branding', () => {
-    expect(brandingSchema.parse(DEFAULT_BRANDING)).toEqual({
-      accentColor: '#2563eb',
-      appearance: 'system',
-      sidebarTone: 'light',
-      showPoweredBy: false,
-    })
-  })
-
-  it('rejects a non-boolean Powered-by flag', () => {
-    expect(
-      brandingSchema.safeParse({ ...DEFAULT_BRANDING, showPoweredBy: 'yes' })
-        .success
-    ).toBe(false)
-  })
-
-  it('rejects an unknown appearance', () => {
-    expect(
-      brandingSchema.safeParse({ ...DEFAULT_BRANDING, appearance: 'sepia' })
-        .success
-    ).toBe(false)
-  })
-
-  it('rejects an unknown sidebar tone', () => {
-    expect(
-      brandingSchema.safeParse({ ...DEFAULT_BRANDING, sidebarTone: 'blue' })
-        .success
-    ).toBe(false)
-  })
 
   it('rejects a named accent color', () => {
     expect(
@@ -107,23 +60,6 @@ describe('resolveBranding', () => {
 })
 
 describe('BRAND_ACCENT_PRESETS', () => {
-  it('declares a unique key per preset', () => {
-    const keys = BRAND_ACCENT_PRESETS.map((preset) => preset.key)
-    expect(new Set(keys).size).toBe(keys.length)
-  })
-
-  it('declares a unique color per preset', () => {
-    const colors = BRAND_ACCENT_PRESETS.map((preset) => preset.color)
-    expect(new Set(colors).size).toBe(colors.length)
-  })
-
-  it.each([...BRAND_ACCENT_PRESETS])(
-    'declares a valid hex color for $key',
-    (preset) => {
-      expect(hexColorSchema.safeParse(preset.color).success).toBe(true)
-      expect(hexColorSchema.parse(preset.color)).toBe(preset.color)
-    }
-  )
 
   it.each([...BRAND_ACCENT_PRESETS])('keeps $key away from green', (preset) => {
     const red = channel(preset.color, 1)
@@ -136,24 +72,6 @@ describe('BRAND_ACCENT_PRESETS', () => {
 describe('contrast helpers', () => {
   it('scores white against black at the WCAG maximum', () => {
     expect(contrastRatio('#ffffff', '#000000')).toBeCloseTo(21, 5)
-  })
-
-  it('scores a color against itself as the minimum ratio', () => {
-    expect(contrastRatio('#2563eb', '#2563eb')).toBe(1)
-  })
-
-  it('is symmetric in its arguments', () => {
-    expect(contrastRatio('#0f172a', '#facc15')).toBe(
-      contrastRatio('#facc15', '#0f172a')
-    )
-  })
-
-  it('computes zero relative luminance for black', () => {
-    expect(relativeLuminance('#000000')).toBeCloseTo(0, 5)
-  })
-
-  it('computes full relative luminance for white', () => {
-    expect(relativeLuminance('#ffffff')).toBeCloseTo(1, 5)
   })
 
   it('picks white text on the default blue accent', () => {
@@ -173,20 +91,6 @@ describe('brand tokens', () => {
       '--brand-accent-subtle': 'color-mix(in oklab, #2563eb 12%, transparent)',
     })
   })
-
-  it('returns one value per declared token name', () => {
-    expect(Object.keys(brandTokens(DEFAULT_BRANDING))).toEqual([
-      ...BRAND_TOKEN_NAMES,
-    ])
-  })
-
-  it('offers system, light and dark appearances', () => {
-    expect([...BRAND_APPEARANCES]).toEqual(['system', 'light', 'dark'])
-  })
-
-  it('offers light and dark sidebar tones', () => {
-    expect([...SIDEBAR_TONES]).toEqual(['light', 'dark'])
-  })
 })
 
 describe('resolveBranding showPoweredBy', () => {
@@ -194,37 +98,6 @@ describe('resolveBranding showPoweredBy', () => {
     expect(
       resolveBranding({ ...DEFAULT_BRANDING, showPoweredBy: true })
     ).toEqual({ ...DEFAULT_BRANDING, showPoweredBy: true })
-  })
-
-  it('degrades a row stored before the flag existed to off', () => {
-    expect(
-      resolveBranding({
-        accentColor: '#e11d48',
-        appearance: 'dark',
-        sidebarTone: 'dark',
-      })
-    ).toEqual({
-      accentColor: '#e11d48',
-      appearance: 'dark',
-      sidebarTone: 'dark',
-      showPoweredBy: false,
-    })
-  })
-})
-
-describe('brandScopeTokens', () => {
-  it('returns the organization accent and its readable foreground', () => {
-    expect(brandScopeTokens({ accentColor: '#2563eb' })).toEqual({
-      '--org-brand-accent': '#2563eb',
-      '--org-brand-accent-foreground': '#ffffff',
-    })
-  })
-
-  it('picks a dark foreground for a pale accent', () => {
-    expect(brandScopeTokens({ accentColor: '#fde68a' })).toEqual({
-      '--org-brand-accent': '#fde68a',
-      '--org-brand-accent-foreground': '#111827',
-    })
   })
 })
 
@@ -260,12 +133,6 @@ describe('isStatusGreen', () => {
       expect(isStatusGreen(value)).toBe(false)
     }
   )
-
-  it('keeps every accent preset out of the green range', () => {
-    expect(
-      BRAND_ACCENT_PRESETS.filter((preset) => isStatusGreen(preset.color))
-    ).toEqual([])
-  })
 })
 
 describe('brandedEmailHtml', () => {

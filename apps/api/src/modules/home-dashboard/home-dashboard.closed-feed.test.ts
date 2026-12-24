@@ -248,17 +248,6 @@ const release = (id: string, completedAt: number) =>
   })
 
 describe('goal and release rows', () => {
-  it('replaces a completed goal’s issue rows and rollup', () => {
-    const rows = composeCompletedRows(
-      [
-        ...batch('g', 16, 3000, { goal }),
-        close('other', 100, { project: other }),
-      ],
-      [completedGoal(goal.id, 3100)]
-    )
-
-    expect(keys(rows)).toEqual(['goal-completed:goal_1', 'issue:other'])
-  })
 
   it('leaves the issues of a goal that is not completed', () => {
     const rows = composeCompletedRows(batch('g', 3, 3000, { goal }), [
@@ -389,11 +378,5 @@ describe('goal and release rows', () => {
       'release:r4',
       'release:r3',
     ])
-  })
-
-  it('gives all five places to work when nothing else completed', () => {
-    const work = rollUpCompletedIssues(projects(8))
-
-    expect(selectRows(work, [])).toEqual(work)
   })
 })

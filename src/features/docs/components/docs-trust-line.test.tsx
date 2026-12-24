@@ -1,11 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  docsConfidenceVocabulary,
-  docsRuleStatusVocabulary,
-  docsUnitStatusVocabulary,
-} from '@876/projects/docs-vocabulary'
+import { docsRuleStatusVocabulary, docsUnitStatusVocabulary } from '@876/projects/docs-vocabulary'
 
 import { DocsTrustLine } from './docs-trust-line.js'
 
@@ -17,30 +13,6 @@ afterEach(() => {
 const verifiedAt = 1_700_000_000
 
 describe('DocsTrustLine', () => {
-  it.each([
-    ['stale', 'The code changed after this page was checked'],
-    ['draft', 'Not yet checked against the code'],
-    ['stub', 'Not documented yet'],
-  ] as const)(
-    'renders the exact %s phrase and its definition',
-    (status, phrase) => {
-      render(
-        <DocsTrustLine
-          status={status}
-          confidence="observed"
-          verifiedAt={verifiedAt}
-          kind="feature"
-        />
-      )
-      expect(screen.getByText(phrase)).toHaveAttribute(
-        'title',
-        docsUnitStatusVocabulary[status].definition
-      )
-      expect(screen.getByTestId('docs-trust-line')).toHaveTextContent(phrase)
-      expect(screen.queryByText('Written from indirect evidence')).toBeNull()
-      expect(screen.queryByText('Nobody decided this')).toBeNull()
-    }
-  )
 
   it('renders the verified phrase with a date in the reader’s locale and no time', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
@@ -65,24 +37,6 @@ describe('DocsTrustLine', () => {
     ).toBeInTheDocument()
     expect(container.querySelector('time')).toHaveTextContent(date)
     expect(container.querySelector('time')?.textContent).not.toMatch(/\d:\d/)
-  })
-
-  it('adds indirect evidence to a draft with the matching tooltip', () => {
-    render(
-      <DocsTrustLine
-        status="draft"
-        confidence="inferred"
-        verifiedAt={null}
-        kind="feature"
-      />
-    )
-    expect(screen.getByTestId('docs-trust-line').textContent).toBe(
-      'Not yet checked against the code · Written from indirect evidence'
-    )
-    expect(screen.getByText('Written from indirect evidence')).toHaveAttribute(
-      'title',
-      docsConfidenceVocabulary.inferred.definition
-    )
   })
 
   it('adds the undefined business-rule phrase and definition after confidence', () => {

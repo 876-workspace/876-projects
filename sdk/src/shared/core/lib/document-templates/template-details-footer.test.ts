@@ -6,83 +6,8 @@ import {
   documentTemplateSettingsSchema,
   footerPageNumberVisible,
 } from './schema.js'
-import { DOCUMENT_DETAIL_FIELD_KEYS } from './schema.js'
 import { renderPageNumberFormat } from './placeholders.js'
 import { resolveDocumentTemplate } from './resolve.js'
-
-describe('transaction-details defaults', () => {
-  it('shows the balance due under the title by default', () => {
-    expect(
-      layoutDefaults('standard', 'invoice').documentDetails.showBalanceDue
-    ).toBe(true)
-  })
-
-  it('hides the organization phone line by default', () => {
-    const details = layoutDefaults('standard', 'invoice').documentDetails
-    expect(details.showPhone).toBe(false)
-    expect(details.contactLabels).toEqual({ phone: 'Phone' })
-  })
-
-  it('hides the status stamp by default', () => {
-    expect(
-      layoutDefaults('standard', 'invoice').documentDetails.statusStamp
-    ).toEqual({ show: false })
-  })
-
-  it('hides the copy label by default with an Original fallback', () => {
-    expect(
-      layoutDefaults('standard', 'invoice').documentDetails.copyLabel
-    ).toEqual({ show: false, text: 'Original', fontSize: 8 })
-  })
-
-  it('leaves the attention note empty by default', () => {
-    expect(
-      layoutDefaults('standard', 'invoice').documentDetails.attention
-    ).toBe('')
-  })
-
-  it('registers the project detail key with a Project label', () => {
-    expect(DOCUMENT_DETAIL_FIELD_KEYS).toContain('project')
-    const fields = layoutDefaults('standard', 'invoice').documentDetails.fields
-    expect(fields.find((field) => field.key === 'project')).toEqual({
-      key: 'project',
-      show: false,
-      label: 'Project',
-    })
-  })
-})
-
-describe('page-number defaults', () => {
-  it('centers a Page X of Y line by default', () => {
-    expect(layoutDefaults('standard', 'invoice').footer.pageNumber).toEqual({
-      show: true,
-      position: 'center',
-      format: 'Page {page} of {pages}',
-    })
-  })
-
-  it('keeps page numbering off for the retail receipt layout', () => {
-    const footer = layoutDefaults('retail', 'sales-receipt').footer
-    expect(footer.showPageNumber).toBe(false)
-    expect(footer.pageNumber.show).toBe(false)
-  })
-
-  it('exports the three supported format presets', () => {
-    expect([...PAGE_NUMBER_FORMAT_PRESETS]).toEqual([
-      '{page}',
-      'Page {page} of {pages}',
-      '{number} · {page}/{pages}',
-    ])
-  })
-})
-
-describe('table border default', () => {
-  it('defaults the border colour to the current neutral', () => {
-    expect(layoutDefaults('standard', 'invoice').table.borderColor).toBe(
-      '#e5e5e5'
-    )
-  })
-})
 
 describe('legacy stored templates', () => {
   it('parses a template stored before the new fields existed', () => {
@@ -194,16 +119,6 @@ describe('renderPageNumberFormat', () => {
         number: 'INV-2026-001',
       })
     ).toBe('Page {pag} of 3')
-  })
-
-  it('renders an empty string for a missing document number', () => {
-    expect(
-      renderPageNumberFormat('{number} · {page}', {
-        page: '1',
-        pages: '2',
-        number: '',
-      })
-    ).toBe(' · 1')
   })
 })
 

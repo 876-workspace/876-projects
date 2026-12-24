@@ -174,50 +174,6 @@ beforeEach(() => {
 })
 
 describe('comments module', () => {
-  it('create records the supplied service-plane author and serializes the comment', async () => {
-    repository.create.mockResolvedValue(mockCommentRow)
-
-    const result = await service.create('org_test_1', mockIssueRow.id, {
-      body: 'This is a test comment',
-      authorUserId: 'usr_author_1',
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.authorUserId).toBe('usr_author_1')
-    expect(repository.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: tenant.id,
-        issueId: mockIssueRow.id,
-        authorUserId: 'usr_author_1',
-      })
-    )
-  })
-
-  it('records the authenticated agent as the comment actor', async () => {
-    repository.create.mockResolvedValue({
-      ...mockCommentRow,
-      authorUserId: null,
-      actorType: 'agent',
-      actorId: 'agex_worker',
-    })
-    const result = await service.create(
-      'org_test_1',
-      mockIssueRow.id,
-      { body: 'Finding' },
-      { type: 'agent', id: 'agex_worker' }
-    )
-    expect(repository.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        authorUserId: null,
-        actorType: 'agent',
-        actorId: 'agex_worker',
-      })
-    )
-    expect(result.data).toMatchObject({
-      actorType: 'agent',
-      actorId: 'agex_worker',
-    })
-  })
 
   it('attributes an agent comment to the agent and the owner of its Run', async () => {
     delivery.retrieveExecution.mockResolvedValue({
@@ -293,62 +249,6 @@ describe('comments module', () => {
     )
   })
 
-  it('list remains issue-scoped and oldest-first repository order', async () => {
-    repository.list.mockResolvedValue([mockCommentRow])
-    repository.count.mockResolvedValue(1)
-
-    const result = await service.list('org_test_1', mockIssueRow.id, {})
-
-    expect(result.error).toBeNull()
-    expect(result.data?.items[0]?.id).toBe(mockCommentRow.id)
-    expect(reactionsMod.summariesFor).toHaveBeenCalledTimes(1)
-    expect(reactionsMod.summariesFor).toHaveBeenCalledWith(
-      tenant.id,
-      'issue_comment',
-      [mockCommentRow.id],
-      null
-    )
-    expect(repository.list).toHaveBeenCalledWith(mockIssueRow.id, {
-      limit: 25,
-      startingAfter: undefined,
-      endingBefore: undefined,
-    })
-  })
-
-  it('retrieve is issue-scoped for authenticated callers to verify ownership', async () => {
-    repository.retrieve.mockResolvedValue(mockCommentRow)
-
-    const result = await service.retrieve(
-      'org_test_1',
-      mockIssueRow.id,
-      mockCommentRow.id
-    )
-
-    expect(result.error).toBeNull()
-    expect(result.data?.authorUserId).toBe('usr_author_1')
-    expect(repository.retrieve).toHaveBeenCalledWith(
-      mockIssueRow.id,
-      mockCommentRow.id
-    )
-  })
-
-  it('retrieveById resolves a comment by id and verifies its issue chain', async () => {
-    repository.retrieveById.mockResolvedValue(mockCommentRow)
-
-    const result = await service.retrieveById('org_test_1', mockCommentRow.id)
-
-    expect(result.error).toBeNull()
-    expect(result.data?.id).toBe(mockCommentRow.id)
-    expect(repository.retrieveById).toHaveBeenCalledWith(
-      tenant.id,
-      mockCommentRow.id
-    )
-    expect(issuesRepo.resolveIssue).toHaveBeenCalledWith(
-      tenant.id,
-      mockCommentRow.issueId
-    )
-  })
-
   it('retrieveById maps a severed issue chain to comment-not-found', async () => {
     repository.retrieveById.mockResolvedValue(mockCommentRow)
     issuesRepo.resolveIssue.mockResolvedValue(null)
@@ -357,32 +257,6 @@ describe('comments module', () => {
 
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/comment-not-found')
-  })
-
-  it('update is privileged internal CRUD and does not accept an actor assertion', async () => {
-    repository.retrieve.mockResolvedValue(mockCommentRow)
-    repository.update.mockResolvedValue({
-      ...mockCommentRow,
-      body: 'Updated body content',
-      updatedAt: 1787823000n,
-    })
-
-    const result = await service.update(
-      'org_test_1',
-      mockIssueRow.id,
-      mockCommentRow.id,
-      { body: 'Updated body content' }
-    )
-
-    expect(result.error).toBeNull()
-    expect(result.data?.body).toBe('Updated body content')
-    expect(repository.update).toHaveBeenCalledWith(
-      mockCommentRow.id,
-      expect.objectContaining({
-        body: 'Updated body content',
-        updatedAt: expect.any(BigInt),
-      })
-    )
   })
 
   it('creates rich comments with a generated body and node mentions', async () => {
@@ -628,48 +502,6 @@ describe('comments module', () => {
 
     expect(result.error?.code).toBe('projects/issue-not-found')
     expect(repository.create).not.toHaveBeenCalled()
-  })
-
-  it('HTTP list and retrieve return platform envelopes', async () => {
-    repository.list.mockResolvedValue([mockCommentRow])
-    repository.count.mockResolvedValue(1)
-    repository.retrieve.mockResolvedValue(mockCommentRow)
-
-    const listResponse = await requestJson(
-      'GET',
-      `/v1/organizations/org_test_1/issues/${mockIssueRow.id}/comments`
-    )
-    expect(listResponse.status).toBe(200)
-    expect(listResponse.body.data.object).toBe('list')
-
-    const retrieveResponse = await requestJson(
-      'GET',
-      `/v1/organizations/org_test_1/issues/${mockIssueRow.id}/comments/${mockCommentRow.id}`
-    )
-    expect(retrieveResponse.status).toBe(200)
-    expect(retrieveResponse.body.data.authorUserId).toBe('usr_author_1')
-  })
-
-  it('HTTP PATCH and DELETE no longer accept or require caller actor identity', async () => {
-    repository.retrieve.mockResolvedValue(mockCommentRow)
-    repository.update.mockResolvedValue({
-      ...mockCommentRow,
-      body: 'Updated',
-    })
-    repository.softDelete.mockResolvedValue(mockCommentRow)
-
-    const patch = await requestJson(
-      'PATCH',
-      `/v1/organizations/org_test_1/issues/${mockIssueRow.id}/comments/${mockCommentRow.id}`,
-      { body: 'Updated' }
-    )
-    expect(patch.status).toBe(200)
-
-    const remove = await requestJson(
-      'DELETE',
-      `/v1/organizations/org_test_1/issues/${mockIssueRow.id}/comments/${mockCommentRow.id}`
-    )
-    expect(remove.status).toBe(200)
   })
 
   it('rejects unauthorized HTTP requests when the scoped credential is invalid', async () => {

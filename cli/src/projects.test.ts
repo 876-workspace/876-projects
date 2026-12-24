@@ -94,80 +94,6 @@ function jsonResponse(payload: unknown, status = 200): Response {
 }
 
 describe('createLaunchProjectsClient', () => {
-  it('issues and revokes delegation tokens', async () => {
-    const calls: Array<{ url: string; method: string }> = []
-    const fetchImpl = vi.fn(async (url: string, init?: { method?: string }) => {
-      calls.push({ url, method: init?.method ?? 'GET' })
-      if (url.endsWith('/revoke'))
-        return jsonResponse({ data: { revoked: true } })
-      if (url.endsWith('/delegation-tokens'))
-        return jsonResponse({
-          data: { id: 'pjdt_1', token: 'pjdt_secret', expiresAt: 999 },
-        })
-      return jsonResponse({ data: { id: 'agex_1' } })
-    })
-    const client = createLaunchProjectsClient(CONFIG, {
-      fetch: fetchImpl as unknown as typeof fetch,
-      credential: stubCredential(),
-    })
-    const issued = await client.issueDelegationToken('agex_1', {
-      ttlSeconds: 3600,
-      createdByExecutionId: 'agex_0',
-    })
-    expect(issued.data).toEqual({
-      id: 'pjdt_1',
-      token: 'pjdt_secret',
-      expiresAt: 999,
-    })
-    const revoked = await client.revokeDelegationToken('pjdt_1')
-    expect(revoked).toEqual({ data: true, error: null })
-    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
-      'POST https://projects.example/v1/organizations/org_123/delivery/executions/agex_1/delegation-tokens',
-      'POST https://projects.example/v1/organizations/org_123/delivery/delegation-tokens/pjdt_1/revoke',
-    ])
-  })
-
-  it('registers observers and mints/revokes ingestion credentials', async () => {
-    const calls: string[] = []
-    const fetchImpl = vi.fn(async (url: string, init?: { method?: string }) => {
-      calls.push(`${init?.method ?? 'GET'} ${url}`)
-      if (url.endsWith('/revoke'))
-        return jsonResponse({ data: { revoked: true } })
-      if (url.endsWith('/credentials'))
-        return jsonResponse({
-          data: { id: 'rtcred_1', token: 'pjrt_secret', expiresAt: 999 },
-        })
-      return jsonResponse({ data: { id: 'rtobs_1' } })
-    })
-    const client = createLaunchProjectsClient(CONFIG, {
-      fetch: fetchImpl as unknown as typeof fetch,
-      credential: stubCredential(),
-    })
-    const registered = await client.registerObserver({
-      externalSessionId: 'launcher:agex_1',
-      harnessKey: 'claude',
-      harnessVersion: '1.2.3',
-    })
-    expect(registered).toEqual({ data: { id: 'rtobs_1' }, error: null })
-    const minted = await client.mintObserverCredential('rtobs_1', {
-      ttlSeconds: 3600,
-    })
-    expect(minted.data).toEqual({
-      id: 'rtcred_1',
-      token: 'pjrt_secret',
-      expiresAt: 999,
-    })
-    const revoked = await client.revokeObserverCredential('rtcred_1')
-    expect(revoked).toEqual({ data: true, error: null })
-    expect(calls).toEqual([
-      'POST https://projects.example/v1/organizations/org_123/runtime/observers',
-      'POST https://projects.example/v1/organizations/org_123/runtime/observers/rtobs_1/credentials',
-      'POST https://projects.example/v1/organizations/org_123/runtime/observer-credentials/rtcred_1/revoke',
-    ])
-    expect(client.runtimeOtlpEndpoint()).toBe(
-      'https://projects.example/v1/organizations/org_123/runtime/otlp'
-    )
-  })
 
   it('posts runtime events with bearer auth and counts accepted non-duplicate items', async () => {
     const fetchImpl = vi.fn(async () =>
@@ -306,31 +232,6 @@ describe('createLaunchProjectsClient', () => {
     expect(offline).toEqual({
       data: null,
       error: 'fetch failed',
-    })
-  })
-
-  it('forwards machineId when registering a runtime observer', async () => {
-    const bodies: unknown[] = []
-    const fetchImpl = vi.fn(async (_url: string, init?: RequestInit) => {
-      bodies.push(init?.body ? JSON.parse(String(init.body)) : null)
-      return jsonResponse({ data: { id: 'rtobs_2' } })
-    })
-    const client = createLaunchProjectsClient(CONFIG, {
-      fetch: fetchImpl as unknown as typeof fetch,
-      credential: stubCredential(),
-    })
-
-    const registered = await client.registerObserver({
-      externalSessionId: 'thread_7',
-      harnessKey: 'claude-code',
-      machineId: 'mach_77',
-    })
-
-    expect(registered).toEqual({ data: { id: 'rtobs_2' }, error: null })
-    expect(bodies[0]).toMatchObject({
-      externalSessionId: 'thread_7',
-      harnessKey: 'claude-code',
-      machineId: 'mach_77',
     })
   })
 

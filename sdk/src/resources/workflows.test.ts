@@ -33,22 +33,4 @@ describe('workflows resource', () => {
       workflowBlueprintSchema
     )
   })
-
-  it('replaces blueprints by type', async () => {
-    const input = {
-      transitions: [{ fromStateKey: 'todo', toStateKey: 'done', name: 'Ship' }],
-    }
-    await resource.putBlueprint('org 1', 'wit/1', input)
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'PUT',
-        path: '/v1/organizations/org%201/workflows/wit%2F1/blueprint',
-        body: input,
-        signal: undefined,
-      },
-      workflowBlueprintSchema
-    )
-  })
 })

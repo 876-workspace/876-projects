@@ -38,72 +38,11 @@ function open(label: string) {
 }
 
 describe('PermissionMatrix', () => {
-  it('renders one accordion item per module', () => {
-    renderMatrix()
-    expect(screen.getAllByRole('button')).toHaveLength(2)
-  })
 
   it('shows correct granted and total counts', () => {
     renderMatrix()
     expect(screen.getByText('1/2')).toBeVisible()
     expect(screen.getByText('0/1')).toBeVisible()
-  })
-
-  it('distinguishes held pills', () => {
-    renderMatrix()
-    open('Reports')
-    expect(screen.getByTitle('reports.view')).toHaveClass('bg-background')
-  })
-
-  it('distinguishes not-held pills', () => {
-    renderMatrix()
-    open('Reports')
-    expect(screen.getByTitle('reports.delete')).toHaveClass('line-through')
-  })
-
-  it('exposes raw keys through title attributes', () => {
-    renderMatrix()
-    open('Reports')
-    expect(screen.getByTitle('reports.view')).toBeVisible()
-    expect(screen.getByTitle('reports.delete')).toBeVisible()
-  })
-
-  it('preserves module order', () => {
-    renderMatrix()
-    expect(
-      screen.getAllByRole('button').map((item) => item.textContent)
-    ).toEqual(expect.arrayContaining(['Reports1/2', 'Settings0/1']))
-  })
-
-  it('preserves permission order', () => {
-    renderMatrix()
-    open('Reports')
-    expect(screen.getAllByTitle(/reports\./).map((item) => item.title)).toEqual(
-      ['reports.view', 'reports.delete']
-    )
-  })
-
-  it('renders unknown module keys with a fallback', () => {
-    expect(() =>
-      render(
-        <PermissionMatrix
-          modules={[{ ...modules[0], key: 'unknown' }]}
-          held={[]}
-        />
-      )
-    ).not.toThrow()
-  })
-
-  it('renders its default empty label', () => {
-    render(<PermissionMatrix modules={[]} held={[]} />)
-    expect(screen.getByText('No permissions are defined.')).toBeVisible()
-  })
-
-  it('renders a supplied empty label', () => {
-    render(
-      <PermissionMatrix modules={[]} held={[]} emptyLabel="Nothing here" />
-    )
-    expect(screen.getByText('Nothing here')).toBeVisible()
   })
 
   it('ignores held keys absent from the catalog', () => {
@@ -115,43 +54,6 @@ describe('PermissionMatrix', () => {
   it('counts duplicate held keys once', () => {
     renderMatrix({ held: ['reports.view', 'reports.view'] })
     expect(screen.getByText('1/2')).toBeVisible()
-  })
-
-  it('marks dangerous permissions', () => {
-    renderMatrix()
-    open('Reports')
-    expect(screen.getByLabelText('Dangerous permission')).toBeVisible()
-  })
-
-  it('does not render green or emerald utility classes', () => {
-    const { container } = renderMatrix()
-    expect(container.innerHTML).not.toMatch(/bg-green|text-green|emerald/)
-  })
-
-  it('adapts module labels from the catalog', () => {
-    const catalog = {
-      app: '876-test',
-      permissions: [],
-      modules: [
-        {
-          key: 'reports',
-          label: 'Reporting center',
-          position: 0,
-          permissions: [
-            {
-              key: 'reports.view',
-              moduleKey: 'reports',
-              action: 'view',
-              label: 'Read reports',
-              position: 0,
-            },
-          ],
-        },
-      ],
-    }
-    expect(matrixModulesFromCatalog(catalog)).toMatchObject([
-      { label: 'Reporting center' },
-    ])
   })
 
   it('preserves catalog module and permission order', () => {

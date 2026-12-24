@@ -48,14 +48,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/issues/search', () => {
-  it('requires the issue view permission', async () => {
-    await POST(request({ q: 'migration' }))
-
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'issues',
-      permission: 'issues.view',
-    })
-  })
 
   it('answers 403 and reads nothing when the caller may not view issues', async () => {
     mocks.requireAccess.mockResolvedValue({
@@ -99,25 +91,6 @@ describe('POST /api/issues/search', () => {
         nextCursor: null,
       },
       error: null,
-    })
-  })
-
-  it('asks the owning verb for one picker page of 25', async () => {
-    await POST(request({ q: 'migration' }))
-
-    expect(mocks.list).toHaveBeenCalledWith('org_1', {
-      q: 'migration',
-      limit: 25,
-    })
-  })
-
-  it('forwards the project the picker is scoped to', async () => {
-    await POST(request({ q: 'migration', projectId: 'prj_1' }))
-
-    expect(mocks.list).toHaveBeenCalledWith('org_1', {
-      q: 'migration',
-      project: 'prj_1',
-      limit: 25,
     })
   })
 

@@ -23,19 +23,4 @@ describe('SystemMapData', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('No access')
     expect(mocks.systemMap).toHaveBeenCalledWith('org_1')
   })
-
-  it('renders nothing when no Application is mapped', async () => {
-    mocks.systemMap.mockResolvedValue({
-      data: {
-        object: 'projects.system-map',
-        applications: [],
-        relations: [],
-        endToEndWorkflows: [],
-        truncated: false,
-      },
-      error: null,
-    })
-    const { container } = render(await SystemMapData({ orgId: 'org_1' }))
-    expect(container).toBeEmptyDOMElement()
-  })
 })

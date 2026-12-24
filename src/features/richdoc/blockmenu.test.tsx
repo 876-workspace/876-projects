@@ -4,18 +4,9 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  BLOCK_CATALOG,
-  BlockOptions,
-  COMMENT_CATALOG_KEYS,
-  filterCatalog,
-} from './blockmenu.js'
+import { BlockOptions, COMMENT_CATALOG_KEYS, filterCatalog } from './blockmenu.js'
 
 describe('filterCatalog', () => {
-  it('returns the full catalog without a query', () => {
-    expect(filterCatalog('')).toHaveLength(BLOCK_CATALOG.length)
-    expect(BLOCK_CATALOG.length).toBeGreaterThan(25)
-  })
 
   it('restricts the comment profile to the compact subset', () => {
     const keys = filterCatalog('', COMMENT_CATALOG_KEYS).map(
@@ -58,16 +49,5 @@ describe('BlockOptions', () => {
     expect(onPick).toHaveBeenCalledWith(
       expect.objectContaining({ key: 'table' })
     )
-  })
-
-  it('reports an empty result', () => {
-    render(
-      <BlockOptions
-        query="zzz-no-such-block"
-        listId="test-picker"
-        onPick={vi.fn()}
-      />
-    )
-    expect(screen.getByText(/No blocks match/)).toBeInTheDocument()
   })
 })

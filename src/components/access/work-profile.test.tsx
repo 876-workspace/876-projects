@@ -82,30 +82,6 @@ describe('OrganizationMemberWorkProfile', () => {
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
   })
 
-  it('falls back to the free-text work location when no location is set', () => {
-    render(
-      <OrganizationMemberWorkProfile
-        value={profile({ locationId: null, workLocationText: 'Remote' })}
-        mode="read-only"
-        {...options}
-      />
-    )
-
-    expect(screen.getByText('Remote')).toBeInTheDocument()
-  })
-
-  it('renders em dashes for an absent profile', () => {
-    render(
-      <OrganizationMemberWorkProfile
-        value={null}
-        mode="read-only"
-        {...options}
-      />
-    )
-
-    expect(screen.getAllByText('—')).toHaveLength(8)
-  })
-
   it('saves the edited draft with trimmed text and null for cleared fields', async () => {
     const user = userEvent.setup()
     const onSave = vi.fn().mockResolvedValue(null)

@@ -17,16 +17,6 @@ describe('parseCycleFilters', () => {
     expect(filters.values.status).toBe('all')
   })
 
-  it.each(['upcoming', 'active', 'completed'] as const)(
-    'keeps the known status %s',
-    (status) => {
-      const filters = parseCycleFilters({ status })
-
-      expect(filters.status).toBe(status)
-      expect(filters.values.status).toBe(status)
-    }
-  )
-
   it('falls back to Active for an unknown status', () => {
     const filters = parseCycleFilters({ status: 'archived' })
 

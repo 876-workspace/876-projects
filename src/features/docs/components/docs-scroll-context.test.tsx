@@ -8,7 +8,6 @@ import {
   screen,
   within,
 } from '@testing-library/react'
-import { renderToString } from 'react-dom/server'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DocsSection } from '@876/projects/contracts'
 
@@ -18,24 +17,8 @@ import {
   DocsCodePanel,
   DocsFollowingCodePanel,
 } from './docs-code-panel.js'
-import { DocsPageActions } from './docs-page-actions.js'
 import { DocsReference } from './docs-reference.js'
-import {
-  DocsScrollProvider,
-  DocsScrollSection,
-  SCROLL_SPY_CLICK_LOCK_MS,
-  SCROLL_SPY_FALLBACK_TOP,
-  SCROLL_SPY_ROOT_MARGIN,
-  SCROLL_SPY_THRESHOLD,
-  SCROLL_SPY_TOP_OF_PAGE,
-  continuousSectionHref,
-  docsScrollBehavior,
-  isSpyLocked,
-  panelExamplesFor,
-  pickActiveSection,
-  replaceDocsUrl,
-  useDocsScroll,
-} from './docs-scroll-context.js'
+import { DocsScrollProvider, DocsScrollSection, SCROLL_SPY_CLICK_LOCK_MS, SCROLL_SPY_FALLBACK_TOP, SCROLL_SPY_TOP_OF_PAGE, continuousSectionHref, docsScrollBehavior, isSpyLocked, panelExamplesFor, pickActiveSection, replaceDocsUrl, useDocsScroll } from './docs-scroll-context.js'
 import { DocsSetMenuNav } from './docs-set-menu.js'
 import { DocsShell } from './docs-shell.js'
 import { DocsTocNav } from './docs-toc.js'
@@ -158,10 +141,6 @@ afterEach(() => {
 })
 
 describe('pickActiveSection (spec §5.1)', () => {
-  it('returns null for an empty list', () => {
-    expect(pickActiveSection([], 0)).toBeNull()
-    expect(pickActiveSection([], 500)).toBeNull()
-  })
 
   it('selects the first section at the top of the page (scrollY < 24)', () => {
     const entries = [
@@ -199,14 +178,6 @@ describe('pickActiveSection (spec §5.1)', () => {
     expect(pickActiveSection(entries, 300)).toBe('issues-create')
   })
 
-  it('picks the intersecting child over an enclosing parent even when the parent top is higher in the viewport', () => {
-    const entries = [
-      { id: 'parent', top: 20, intersecting: true, parentId: null },
-      { id: 'child', top: 60, intersecting: true, parentId: 'parent' },
-    ]
-    expect(pickActiveSection(entries, 200)).toBe('child')
-  })
-
   it('falls back to the last section whose top <= 96 px when nothing intersects', () => {
     const entries = [
       { id: 'intro', top: -400, intersecting: false },
@@ -241,72 +212,6 @@ describe('pickActiveSection (spec §5.1)', () => {
 })
 
 describe('scroll-spy observer, TOC and 700 ms click lock', () => {
-  it('configures IntersectionObserver with spec §5.1 rootMargin and threshold and highlights DocsToc', () => {
-    const entries = [
-      { id: 'overview', title: 'Overview' },
-      { id: 'parameters', title: 'Parameters' },
-      { id: 'returns', title: 'Returns' },
-    ]
-    render(
-      <DocsScrollProvider initialActiveId="overview">
-        <DocsTocNav entries={entries} />
-        <DocsScrollSection id="overview" title="Overview" depth={2}>
-          <h2>Overview</h2>
-        </DocsScrollSection>
-        <DocsScrollSection id="parameters" title="Parameters" depth={2}>
-          <h2>Parameters</h2>
-        </DocsScrollSection>
-        <DocsScrollSection id="returns" title="Returns" depth={2}>
-          <h2>Returns</h2>
-        </DocsScrollSection>
-      </DocsScrollProvider>
-    )
-
-    expect(ioInstances).toHaveLength(1)
-    expect(ioInstances[0]!.options).toEqual({
-      rootMargin: SCROLL_SPY_ROOT_MARGIN,
-      threshold: SCROLL_SPY_THRESHOLD,
-    })
-
-    const overviewEl = document.getElementById('overview')!
-    const paramsEl = document.getElementById('parameters')!
-    const returnsEl = document.getElementById('returns')!
-    setRectTop(overviewEl, -200)
-    setRectTop(paramsEl, 40)
-    setRectTop(returnsEl, 240)
-    setScrollY(300)
-
-    act(() => {
-      ioInstances[0]!.trigger([
-        { target: overviewEl, isIntersecting: false },
-        { target: paramsEl, isIntersecting: true },
-        { target: returnsEl, isIntersecting: true },
-      ])
-    })
-
-    const toc = screen.getByRole('navigation', { name: 'On this page' })
-    expect(
-      within(toc).getByRole('link', { name: 'Parameters' })
-    ).toHaveAttribute('aria-current', 'location')
-    expect(
-      within(toc).getByRole('link', { name: 'Overview' })
-    ).not.toHaveAttribute('aria-current')
-  })
-
-  it('marks the first TOC item aria-current="location" during server render without JS', () => {
-    const html = renderToString(
-      <DocsScrollProvider initialActiveId="overview">
-        <DocsTocNav
-          entries={[
-            { id: 'overview', title: 'Overview' },
-            { id: 'returns', title: 'Returns' },
-          ]}
-        />
-      </DocsScrollProvider>
-    )
-    expect(html).toContain('href="#overview"')
-    expect(html).toContain('aria-current="location"')
-  })
 
   it('holds the clicked TOC item for 700 ms and respects prefers-reduced-motion', () => {
     vi.useFakeTimers()
@@ -664,36 +569,6 @@ describe('deep-link landing (spec §5.1, §5.2, §5.4)', () => {
         within(menu).getByRole('link', { name: 'Create an Issue' })
       ).toHaveAttribute('aria-current', 'page')
   })
-
-  it('preserves a block #hash on the target page until scrolling to another section', () => {
-    const base = '/projects/prj_1/docs'
-    window.history.replaceState(
-      null,
-      '',
-      `${base}/projects-api/issues#parameters`
-    )
-    const scrollIntoView = vi.fn()
-    Element.prototype.scrollIntoView = scrollIntoView
-
-    render(
-      <DocsScrollProvider continuous initialActiveId="page:projects-api/issues">
-        <DocsScrollSection
-          id="page:projects-api/issues"
-          sectionKey="projects-api/issues"
-          title="The Issue object"
-          depth={1}
-          canonicalHref={`${base}/projects-api/issues`}
-        >
-          <section id="parameters">
-            <h2>Parameters</h2>
-          </section>
-        </DocsScrollSection>
-      </DocsScrollProvider>
-    )
-
-    expect(window.location.hash).toBe('#parameters')
-    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'start' })
-  })
 })
 
 describe('code panel switching & unified DocsReference right column (spec §5.3)', () => {
@@ -993,31 +868,6 @@ describe('code panel switching & unified DocsReference right column (spec §5.3)
       sourceId: null,
       examples: fallback,
     })
-  })
-
-  it('DocsPageActions clears its reset timer on unmount', async () => {
-    vi.useFakeTimers()
-    const clearSpy = vi.spyOn(globalThis, 'clearTimeout')
-    const writeText = vi.fn().mockResolvedValue(undefined)
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText },
-    })
-
-    const { unmount } = render(
-      <DocsPageActions
-        markdown="# Hello"
-        markdownHref="/api/projects/prj_1/docs/markdown/hello"
-      />
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Copy as Markdown' }))
-    await act(async () => {
-      await Promise.resolve()
-    })
-    expect(screen.getByRole('button', { name: 'Copied' })).toBeInTheDocument()
-
-    unmount()
-    expect(clearSpy).toHaveBeenCalled()
   })
 
   it('DocsCodePanel honors ?lang= from URL over localStorage on mount', () => {

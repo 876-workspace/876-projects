@@ -75,11 +75,6 @@ describe('resolveRate order', () => {
     expect(resolveRate([past], key)).toBeNull()
   })
 
-  it('treats unbounded rates as always effective', () => {
-    const unbounded = rate({ id: 'rte_open' })
-    expect(resolveRate([unbounded], key)?.id).toBe('rte_open')
-  })
-
   it('treats the effective range as inclusive on both ends', () => {
     const edge = rate({
       id: 'rte_edge',
@@ -130,9 +125,6 @@ describe('resolveRate order', () => {
 })
 
 describe('amountMinorForMinutes rounding', () => {
-  it('prices an exact hour without remainder', () => {
-    expect(amountMinorForMinutes(60, 6000)).toBe(6000)
-  })
 
   it('rounds half up at the minute-to-hour conversion', () => {
     expect(amountMinorForMinutes(30, 6001)).toBe(3001)

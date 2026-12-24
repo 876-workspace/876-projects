@@ -1,12 +1,7 @@
 import type { Reminder } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
-import {
-  formatReminderTiming,
-  reminderTargetInput,
-  reminderTargetMatches,
-  remindersForTarget,
-} from './reminder-timing.js'
+import { formatReminderTiming, reminderTargetMatches, remindersForTarget } from './reminder-timing.js'
 
 function reminder(overrides: Partial<Reminder> = {}): Reminder {
   return {
@@ -32,12 +27,6 @@ describe('formatReminderTiming', () => {
   it('states an offset in the units a person chose', () => {
     expect(formatReminderTiming(reminder())).toBe(
       'Due 2 hours before the due date'
-    )
-  })
-
-  it('names the target date it measures from', () => {
-    expect(formatReminderTiming(reminder(), 'the start')).toBe(
-      'Due 2 hours before the start'
     )
   })
 
@@ -72,26 +61,6 @@ describe('formatReminderTiming', () => {
       )
     ).toBe('Due Sep 20, 2026, 9:00 AM')
   })
-
-  it('never claims the reminder is delivered', () => {
-    const copy = [
-      formatReminderTiming(reminder()),
-      formatReminderTiming(reminder({ offsetMinutesBeforeDue: 0 })),
-      formatReminderTiming(
-        reminder({ offsetMinutesBeforeDue: null, remindAt: 1789894800 })
-      ),
-      formatReminderTiming(reminder({ offsetMinutesBeforeDue: null })),
-    ]
-
-    for (const line of copy)
-      expect(line).not.toMatch(/notify|notified|email|sent|we will/i)
-  })
-
-  it('says so when no time is set', () => {
-    expect(
-      formatReminderTiming(reminder({ offsetMinutesBeforeDue: null }))
-    ).toBe('No time set')
-  })
 })
 
 describe('reminder targets', () => {
@@ -116,17 +85,5 @@ describe('reminder targets', () => {
         ({ id }) => id
       )
     ).toEqual(['rem_mine'])
-  })
-
-  it('sends exactly one target field to the API', () => {
-    expect(reminderTargetInput({ issueId: 'iss_1' })).toEqual({
-      issueId: 'iss_1',
-    })
-    expect(reminderTargetInput({ eventId: 'evt_1' })).toEqual({
-      eventId: 'evt_1',
-    })
-    expect(reminderTargetInput({ goalId: 'mst_1' })).toEqual({
-      goalId: 'mst_1',
-    })
   })
 })

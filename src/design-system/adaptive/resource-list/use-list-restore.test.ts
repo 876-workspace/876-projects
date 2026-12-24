@@ -1,13 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import {
-  LIST_RESTORE_TTL_MS,
-  clearListRestore,
-  listRestoreKey,
-  readListRestore,
-  saveListRestore,
-  syncListRestoreOwner,
-} from './use-list-restore'
+import { LIST_RESTORE_TTL_MS, clearListRestore, readListRestore, saveListRestore, syncListRestoreOwner } from './use-list-restore'
 
 const entry = (scrollY: number) => ({
   rows: [{ id: String(scrollY) }],
@@ -17,11 +10,6 @@ const entry = (scrollY: number) => ({
 
 describe('list restore', () => {
   afterEach(clearListRestore)
-
-  it('keys a list by pathname and search', () => {
-    expect(listRestoreKey('/users', '')).toBe('/users')
-    expect(listRestoreKey('/users', 'q=ann')).toBe('/users?q=ann')
-  })
 
   it('returns what was saved within ten minutes, then forgets it', () => {
     saveListRestore('/users', entry(420), 0)

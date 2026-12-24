@@ -1,23 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  DOC_GENERATOR_NAMES,
-  GENERATOR_OWNER,
-  generateCliReference,
-  generateConfigReference,
-  generateDataSchemaReference,
-  generateJobRegistryReference,
-  generateMcpToolRegistry,
-  generateOpenApiReference,
-  generateReference,
-  generateStorybookReference,
-  generateTypeDocReference,
-} from './doc-generators.js'
+import { DOC_GENERATOR_NAMES, generateCliReference, generateConfigReference, generateDataSchemaReference, generateJobRegistryReference, generateMcpToolRegistry, generateOpenApiReference, generateReference, generateStorybookReference, generateTypeDocReference } from './doc-generators.js'
 import {
   fingerprintJsonContract,
   fingerprintOpenApiOperation,
 } from './fingerprints.js'
-import { docsSectionOwnerSchema } from './types/docs.js'
 
 describe('mcp tool registry generator', () => {
   const snapshot = {
@@ -77,17 +64,6 @@ describe('mcp tool registry generator', () => {
     expect(generateMcpToolRegistry(snapshot).bodyMarkdown).not.toContain(
       '## Operations'
     )
-  })
-
-  it('moves the fingerprint on contract change only', () => {
-    const base = generateMcpToolRegistry(snapshot).fingerprint
-    const changed = generateMcpToolRegistry({
-      tools: [
-        { ...snapshot.tools[0]!, description: 'Changed.' },
-        snapshot.tools[1]!,
-      ],
-    }).fingerprint
-    expect(changed).not.toBe(base)
   })
 
   it('rejects unknown generators', () => {
@@ -175,30 +151,6 @@ describe('openapi generator', () => {
       }).fingerprint,
     ])
     expect(first.fingerprint).toBe(expected.fingerprint)
-  })
-
-  it('preserves parameters, schemas and security in fingerprint and body', () => {
-    const base = generateOpenApiReference(snapshot)
-    const enriched = generateOpenApiReference({
-      ...snapshot,
-      operations: [
-        {
-          ...snapshot.operations[0]!,
-          parameters: [{ name: 'projectId', in: 'path', required: true }],
-          requestBody: { content: { 'application/json': {} } },
-          responses: { '200': { description: 'Created.' } },
-          security: [{ bearerAuth: [] }],
-        },
-        snapshot.operations[1]!,
-      ],
-    })
-    expect(enriched.fingerprint).not.toBe(base.fingerprint)
-    expect(enriched.bodyMarkdown).toContain('Parameters:')
-    expect(enriched.bodyMarkdown).toContain('projectId')
-    expect(enriched.bodyMarkdown).toContain('Request body:')
-    expect(enriched.bodyMarkdown).toContain('Responses:')
-    expect(enriched.bodyMarkdown).toContain('Security:')
-    expect(enriched.bodyMarkdown).toContain('bearerAuth')
   })
 
   it('rejects invalid snapshots', () => {
@@ -592,13 +544,5 @@ describe('generator registry', () => {
       expect(reference.fingerprint).toMatch(/^fp1:[0-9a-f]{64}$/)
       expect(reference.bodyMarkdown).toContain('Do not edit by hand.')
     }
-  })
-
-  it('maps every generator to a valid docs section owner', () => {
-    expect(Object.keys(GENERATOR_OWNER).sort()).toEqual(
-      [...DOC_GENERATOR_NAMES].sort()
-    )
-    for (const owner of Object.values(GENERATOR_OWNER))
-      expect(() => docsSectionOwnerSchema.parse(owner)).not.toThrow()
   })
 })

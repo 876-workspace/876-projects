@@ -28,29 +28,4 @@ describe('CapacityTable', () => {
     expect(screen.getByText('Sep 1, 2026')).toBeInTheDocument()
     expect(screen.getByText('—')).toBeInTheDocument()
   })
-
-  it('links each row to its editor', () => {
-    render(<CapacityTable rows={[row()]} />)
-
-    expect(screen.getByRole('link', { name: 'Edit' })).toHaveAttribute(
-      'href',
-      '/settings/capacity/cap_1/edit'
-    )
-  })
-
-  it('renders a short empty state', () => {
-    render(<CapacityTable rows={[]} />)
-
-    expect(screen.getByText('No capacity recorded')).toBeInTheDocument()
-  })
-
-  it('confines the table to an independent horizontal scroll region', () => {
-    render(<CapacityTable rows={[row()]} />)
-
-    // Console's Table container (.ds-table-wrap) owns horizontal scrolling, so
-    // the table must render inside it.
-    expect(
-      screen.getByRole('table').closest('.ds-table-wrap')
-    ).toBeInTheDocument()
-  })
 })

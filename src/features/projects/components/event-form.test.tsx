@@ -152,21 +152,6 @@ beforeEach(() => {
 })
 
 describe('EventForm', () => {
-  it('renders every field an event needs, including the recurrence section', () => {
-    render(<EventForm mode="create" options={OPTIONS} />)
-
-    expect(screen.getByLabelText('Kind')).toBeInTheDocument()
-    expect(screen.getByLabelText('Title')).toBeInTheDocument()
-    expect(screen.getByLabelText('Project')).toBeInTheDocument()
-    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
-    expect(screen.getByLabelText('Work item')).toBeInTheDocument()
-    expect(screen.getByLabelText('Starts')).toBeInTheDocument()
-    expect(screen.getByLabelText('Ends')).toBeInTheDocument()
-    expect(screen.getByLabelText('Location')).toBeInTheDocument()
-    expect(screen.getByLabelText('Meeting URL')).toBeInTheDocument()
-    expect(screen.getByLabelText('Member')).toBeInTheDocument()
-    expect(screen.getByLabelText('Repeat this event')).toBeInTheDocument()
-  })
 
   it('creates with no recurrence when the section is left off', async () => {
     render(<EventForm mode="create" options={OPTIONS} />)

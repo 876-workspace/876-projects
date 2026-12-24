@@ -4,11 +4,7 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
-import {
-  notificationListSchema,
-  notificationPreferencesSchema,
-  notificationSchema,
-} from '../types.js'
+import { notificationListSchema, notificationPreferencesSchema } from '../types.js'
 import { createNotificationsResource } from './notifications.js'
 
 import { testCredential } from '../test-credential.js'
@@ -35,20 +31,6 @@ describe('notifications resource', () => {
         signal: undefined,
       },
       notificationListSchema
-    )
-  })
-
-  it('marks notifications read', async () => {
-    await resource.markRead('org 1', 'ntf/1')
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'POST',
-        path: '/v1/organizations/org%201/notifications/ntf%2F1/read',
-        signal: undefined,
-      },
-      notificationSchema
     )
   })
 

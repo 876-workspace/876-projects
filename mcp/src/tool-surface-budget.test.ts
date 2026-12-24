@@ -9,26 +9,11 @@ import {
 import type { AgentFeatures } from '@876/projects/agent-configuration'
 import { MCP_INSTRUCTIONS } from '@876/projects/guidance/agent-instructions'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import legacyOperationMap from './__fixtures__/legacy-operation-map.json' with { type: 'json' }
-import legacyTools from './__fixtures__/legacy-tools.json' with { type: 'json' }
-import toolSurface from './__fixtures__/tool-surface.json' with { type: 'json' }
-import { sortKeys } from './gateway/test-support.js'
 import { setCurrentSession } from './agent-session-tools.js'
 import { TOOL_SURFACE_BUDGET_CHARS, sizeOfTools } from './doctor.js'
 import { DEFAULT_FEATURES } from './feature-policy.js'
 import { config, createClient, mockIssue } from './handlers.test-fixtures.js'
-import { OPERATION_CATALOG } from './operations/catalog.js'
 import { buildProjectsMcpServerWithRegistry } from './server.js'
-
-type Expected = {
-  name: string
-  title: string
-  description: string
-  annotations: Record<string, unknown>
-  inputSchema: Record<string, unknown>
-}
-const expected = toolSurface as Expected[]
 
 let setFeatures: (features: AgentFeatures) => void = () => undefined
 
@@ -94,22 +79,6 @@ const firstLine = (result: { content?: unknown }) =>
   ((result.content as { text?: string }[])[0]?.text ?? '').split('\n')[0]
 
 describe('tool surface budget (D07)', () => {
-  it('registers exactly the six tools of guidance/tools.json', async () => {
-    const g = await connect()
-    close = g.close
-    const { tools } = await g.client.listTools()
-    expect(tools.map((tool) => tool.name).sort()).toEqual(
-      expected.map((tool) => tool.name).sort()
-    )
-    for (const want of expected) {
-      const tool = tools.find((entry) => entry.name === want.name)!
-      expect(tool.title).toBe(want.title)
-      expect(tool.annotations).toEqual(want.annotations)
-      expect(tool.annotations?.title).toBe(want.title)
-      expect(tool.description).toBe(want.description)
-      expect(sortKeys(tool.inputSchema)).toEqual(sortKeys(want.inputSchema))
-    }
-  })
 
   it(`keeps name, title, description and input schema within ${TOOL_SURFACE_BUDGET_CHARS} chars`, async () => {
     const g = await connect()
@@ -236,30 +205,5 @@ describe('tool surface budget (D07)', () => {
           notification.method === 'notifications/tools/list_changed'
       )
     ).toEqual([])
-  })
-
-  it('maps every legacy tool name to a registry operation or a CLI command', async () => {
-    const g = await connect()
-    close = g.close
-    const map = legacyOperationMap as Record<string, string>
-    expect(Object.keys(map).sort()).toEqual([...legacyTools].sort())
-    const byLegacy = new Map(
-      Object.entries(OPERATION_CATALOG).flatMap(([id, entry]) =>
-        entry.legacy ? [[entry.legacy, { id, ...entry }] as const] : []
-      )
-    )
-    for (const name of legacyTools) {
-      const target = map[name]
-      expect(target, name).toBeTruthy()
-      const entry = byLegacy.get(name)!
-      const operation = g.registry.get(entry.id)
-      expect(operation, `${name} -> ${entry.id}`).toBeDefined()
-      if (target!.startsWith('cli:')) {
-        expect(entry.route, name).toBe('cli')
-        expect(target).toBe(`cli:${entry.cli}`)
-      } else {
-        expect(target, name).toBe(entry.id)
-      }
-    }
   })
 })

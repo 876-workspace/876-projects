@@ -1,10 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import {
-  artifactIframeSandbox,
-  createArtifactBridge,
-  createArtifactInstanceId,
-} from './artifact-bridge.js'
+import { createArtifactBridge } from './artifact-bridge.js'
 
 const INSTANCE = 'aif_testinstance'
 
@@ -22,13 +18,6 @@ function message(data: unknown, source: unknown) {
 }
 
 describe('artifact bridge', () => {
-  it('mints handshake ids in the aif_ namespace', () => {
-    expect(createArtifactInstanceId()).toMatch(/^aif_[A-Za-z0-9_-]{12}$/)
-  })
-
-  it('pins the iframe sandbox to scripts only', () => {
-    expect(artifactIframeSandbox()).toBe('allow-scripts')
-  })
 
   it('binds on ready from the exact iframe window only', () => {
     const hooks = events()

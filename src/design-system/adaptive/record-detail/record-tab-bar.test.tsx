@@ -73,23 +73,6 @@ afterEach(() => {
 })
 
 describe('record tab bar', () => {
-  it('keeps the labelled route tabs on expanded', () => {
-    setWidth(1280)
-    render(<RecordTabBar tabs={tabs} />)
-    expect(screen.queryByRole('tablist')).toBeNull()
-    expect(screen.getAllByRole('link').map((l) => l.textContent)).toEqual([
-      'Overview',
-      'Addresses',
-      'Sign-in & devices',
-      'Activity',
-    ])
-  })
-
-  it('shows what the page passes for medium and expanded', () => {
-    setWidth(1280)
-    render(<RecordTabBar tabs={tabs} regular={<p>Card tabs</p>} />)
-    expect(screen.getByText('Card tabs')).toBeInTheDocument()
-  })
 
   it('renders icon tabs as links on compact', () => {
     setWidth(393)

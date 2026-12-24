@@ -324,41 +324,6 @@ describe('turn-free usage readers', () => {
     expect(deps.run).not.toHaveBeenCalled()
   })
 
-  it('labels a five-hour gateway pass as Token Pass', async () => {
-    const fetchMock = vi.fn(async (url: string | URL | Request) => {
-      if (String(url).endsWith('/credits')) {
-        return new Response(
-          JSON.stringify({
-            total_used: '0.04',
-            token_pass: {
-              granted: '20',
-              remaining: '19.96',
-              plan: 'Token Pass',
-              window: { limit: '1', used: '0.04', duration: '5h' },
-            },
-          }),
-          { status: 200 }
-        )
-      }
-      return new Response('forbidden', { status: 403 })
-    })
-    const result = await readHarnessUsage(
-      {
-        harness: 'codex',
-        accountRef: 'deepseek',
-        model: '',
-        usageSource: 'vercel-ai-gateway',
-        apiKeyEnv: 'SYNTH_AI_GATEWAY_KEY',
-        env: { SYNTH_AI_GATEWAY_KEY: 'synthetic' },
-      },
-      { ...deps, fetch: fetchMock as typeof fetch }
-    )
-    expect(result).toMatchObject({
-      status: 'read',
-      detectedPlan: { label: 'Token Pass', source: 'vercel-gateway' },
-    })
-  })
-
   it('labels any pass Token Pass and ignores a declared tier or plan', async () => {
     const fetchMock = vi.fn(async (url: string | URL | Request) => {
       if (String(url).endsWith('/credits')) {

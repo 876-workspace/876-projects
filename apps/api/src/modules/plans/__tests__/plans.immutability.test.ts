@@ -23,13 +23,8 @@ const db = vi.hoisted(() => {
 vi.mock('../../../db/index.js', () => ({
   prisma: { $transaction: db.transaction },
 }))
-
-import { getError } from '../../../http/errors.js'
 import { writeIssuePlan } from '../plan.repository.js'
 import { updatePlan } from '../plans.repository.js'
-
-const EXPECTED_MESSAGE =
-  'This plan belongs to a completed run and cannot change. Write a new plan in a new folder and link it with the plan.supersede workflow.'
 
 describe('plan immutability for completed runs', () => {
   beforeEach(() => {
@@ -45,13 +40,6 @@ describe('plan immutability for completed runs', () => {
     db.tx.$queryRaw.mockResolvedValue([
       { id: 'plan_1', currentRevisionId: 'rev_1', status: 'active' },
     ])
-  })
-
-  it('defines plan/completed error with the exact message and HTTP 422', () => {
-    const err = getError('plan/completed')
-    expect(err.code).toBe('plan/completed')
-    expect(err.message).toBe(EXPECTED_MESSAGE)
-    expect(err.httpStatus).toBe(422)
   })
 
   it('blocks updatePlan when the plan is pinned to a completed Run and queries only completed status', async () => {

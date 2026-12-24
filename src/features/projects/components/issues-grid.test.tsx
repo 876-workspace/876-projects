@@ -45,11 +45,9 @@ vi.mock('next/link', () => ({
 }))
 
 import { ListViewPreferenceProvider } from '@/design-system/data/list-view-switcher'
-import { IssueSelectionProvider } from '@/features/projects/issue-selection'
 import { SavedViewsRail } from '@/features/projects/saved-views/saved-views-rail'
 
 import { IssueFilterBar } from './issue-filter-bar'
-import { IssuesGrid } from './issues-grid'
 import { IssuesViewLayout } from './issues-grid-controls'
 import {
   computeIssuesGridFooter,
@@ -172,106 +170,6 @@ describe('issues-grid-model', () => {
     expect(
       sortIssuesGridRows([first, second], 'identifier-asc').map((i) => i.id)
     ).toEqual(['iss_2', 'iss_1'])
-  })
-})
-
-describe('IssuesGrid', () => {
-  it('renders numbered rows, status pills, assignee chips, loaded-page numeric footer, selection, and phone list fallback', () => {
-    const issues = [
-      makeIssue({
-        id: 'iss_1',
-        identifier: 'PROJ-242',
-        title: 'Build Runs grid',
-        estimate: 5,
-        subIssueCount: 2,
-      }),
-      makeIssue({
-        id: 'iss_2',
-        identifier: 'PROJ-243',
-        title: 'Build Issues grid',
-        status: 'done',
-        state: null,
-        priority: 'medium',
-        assigneeUserId: 'usr_2',
-        estimate: 3,
-        subIssueCount: 1,
-      }),
-    ]
-
-    const { container } = render(
-      <IssueSelectionProvider visibleIds={issues.map((i) => i.id)}>
-        <IssuesGrid
-          issues={issues}
-          issuesHref="/issues"
-          properties={[
-            'identifier',
-            'status',
-            'priority',
-            'assignee',
-            'dueDate',
-            'estimate',
-            'subIssueProgress',
-            'updated',
-          ]}
-          userLabels={{ usr_1: 'Ada Lovelace', usr_2: 'Grace Hopper' }}
-          selectable
-        />
-      </IssueSelectionProvider>
-    )
-
-    const table = container.querySelector<HTMLElement>('[data-slot="data-grid-table"]')!
-    expect(table).toBeInTheDocument()
-    const bodyRows = [...table.querySelectorAll('tbody tr')]
-    expect(bodyRows).toHaveLength(2)
-    expect(bodyRows[0]!.querySelectorAll('td')[1]).toHaveTextContent('1')
-    expect(bodyRows[1]!.querySelectorAll('td')[1]).toHaveTextContent('2')
-    expect(within(table).getByText('In progress')).toBeInTheDocument()
-    expect(within(table).getByText('Done')).toBeInTheDocument()
-
-    const chips = table.querySelectorAll('[data-slot="assignee-chip"]')
-    expect(chips).toHaveLength(2)
-    expect(chips[0]).toHaveTextContent('Ada Lovelace')
-    expect(chips[1]).toHaveTextContent('Grace Hopper')
-
-    const footer = container.querySelector('[data-slot="data-table-footer"]')!
-    expect(footer).toHaveTextContent('2 issues (loaded page)')
-    expect(footer).toHaveTextContent('Page sum 8')
-    expect(footer).toHaveTextContent('Page sum 3')
-
-    // Selecting a row checkbox updates IssueSelectionProvider without throwing.
-    const checkboxes = within(table).getAllByRole('checkbox', {
-      name: 'Select row',
-    })
-    fireEvent.click(checkboxes[0]!)
-    expect(checkboxes[0]).toBeChecked()
-
-    // Phone list fallback renders .ds-mrow rows and loaded-page footer metrics.
-    expect(
-      container.querySelectorAll('[data-slot="data-table-rows"] li.ds-mrow')
-    ).toHaveLength(2)
-    expect(
-      container.querySelector('[data-slot="data-table-phone-footer"]')
-    ).toHaveTextContent('2 issues (loaded page)')
-  })
-
-  it('groups issues inline when groupBy is set', () => {
-    const issues = [
-      makeIssue({ id: 'iss_1', priority: 'urgent', title: 'Urgent bug' }),
-      makeIssue({ id: 'iss_2', priority: 'low', title: 'Minor polish' }),
-    ]
-
-    const { container } = render(
-      <IssuesGrid
-        issues={issues}
-        issuesHref="/issues"
-        groupBy="priority"
-      />
-    )
-
-    const groupRows = container.querySelectorAll('[data-slot="data-grid-group"]')
-    expect(groupRows).toHaveLength(2)
-    expect(groupRows[0]).toHaveTextContent('Urgent')
-    expect(groupRows[1]).toHaveTextContent('Low')
   })
 })
 

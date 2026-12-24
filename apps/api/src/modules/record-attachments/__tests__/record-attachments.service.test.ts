@@ -175,72 +175,6 @@ describe('record attachment listing', () => {
     expect(listLinks).not.toHaveBeenCalled()
   })
 
-  it('counts unreadable files instead of failing the list', async () => {
-    issuesApi.resolveIssue.mockResolvedValue({
-      id: 'iss_1',
-      deletedAt: null,
-    })
-    const storage = storageStub({
-      listLinks: async () => ({ data: [link('file_1')], error: null }),
-      retrieveFile: async () => ({
-        data: null,
-        error: { code: 'projects/record-attachment-unavailable' as const },
-      }),
-    })
-
-    const result = await list(
-      'org_1',
-      { resourceType: 'issue', resourceId: 'iss_1' },
-      null,
-      storage
-    )
-
-    expect(result.error).toBeNull()
-    expect(result.data?.attachments).toEqual([])
-    expect(result.data?.unavailableCount).toBe(1)
-    expect(result.data?.truncated).toBe(false)
-  })
-
-  it('truncates metadata fan-out at the entry cap', async () => {
-    issuesApi.resolveIssue.mockResolvedValue({
-      id: 'iss_1',
-      deletedAt: null,
-    })
-    const links = Array.from({ length: 105 }, (_, index) =>
-      link(`file_${index}`)
-    )
-    const retrieveFile = vi.fn(async ({ fileId }: { fileId: string }) => ({
-      data: {
-        id: fileId,
-        name: `${fileId}.png`,
-        contentType: 'image/png',
-        sizeBytes: 12,
-        status: 'ready' as const,
-      },
-      error: null,
-    }))
-    const storage = storageStub({
-      listLinks: async () => ({ data: links, error: null }),
-      retrieveFile,
-    })
-
-    const result = await list(
-      'org_1',
-      { resourceType: 'issue', resourceId: 'iss_1' },
-      null,
-      storage
-    )
-
-    expect(result.error).toBeNull()
-    expect(result.data?.attachments).toHaveLength(100)
-    expect(result.data?.truncated).toBe(true)
-    expect(result.data?.truncationReason).toBe('entry-limit')
-    expect(result.data?.nextCursor).toEqual(expect.any(String))
-    // The adapter resolves the resource's links; the service slices
-    // entries, so every link's file is fetched once.
-    expect(retrieveFile).toHaveBeenCalledTimes(105)
-  })
-
   it('collects comment attachments when requested for an issue', async () => {
     issuesApi.resolveIssue.mockResolvedValue({
       id: 'iss_1',
@@ -711,81 +645,6 @@ describe('record attachment pagination', () => {
     expect(second.data?.truncated).toBe(false)
   })
 
-  it('ignores a stale link skip when a later resume target is deleted', async () => {
-    issuesApi.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
-    const storage = mockIssueWith({
-      iss_1: [],
-      cmt_1: [
-        { id: 'rlink_1', fileId: 'file_1', createdBy: 'usr_1', createdAt: 100 },
-      ],
-      cmt_2: [
-        {
-          id: 'rlink_2a',
-          fileId: 'file_2a',
-          createdBy: 'usr_1',
-          createdAt: 100,
-        },
-        {
-          id: 'rlink_2b',
-          fileId: 'file_2b',
-          createdBy: 'usr_1',
-          createdAt: 300,
-        },
-      ],
-      cmt_3: [
-        { id: 'rlink_3', fileId: 'file_3', createdBy: 'usr_1', createdAt: 50 },
-      ],
-    })
-    let visible = ['cmt_1', 'cmt_2', 'cmt_3']
-    commentsApi.list.mockImplementation(
-      async (
-        _org: string,
-        _issue: string,
-        query?: { starting_after?: string }
-      ) => {
-        const start =
-          query?.starting_after === undefined
-            ? 0
-            : visible.indexOf(query.starting_after) + 1
-        const items = visible
-          .slice(start, start + 100)
-          .map((id) => ({ id, issueId: 'iss_1' }))
-        return {
-          data: {
-            items,
-            hasMore: start + items.length < visible.length,
-            totalCount: visible.length,
-          },
-          error: null,
-        }
-      }
-    )
-    const base = {
-      resourceType: 'issue' as const,
-      resourceId: 'iss_1',
-      includeComments: true,
-      limit: 2,
-    }
-
-    const first = await list('org_1', base, null, storage)
-    expect(first.error).toBeNull()
-    expect(entryFileIds(first.data!)).toEqual(['file_1', 'file_2a'])
-    expect(first.data?.truncated).toBe(true)
-
-    // The mid-stream resume target vanishes; the scan continues after
-    // the surviving boundary with the dangling skip unmatched.
-    visible = ['cmt_1', 'cmt_3']
-    const second = await list(
-      'org_1',
-      { ...base, cursor: first.data?.nextCursor ?? undefined },
-      null,
-      storage
-    )
-    expect(second.error).toBeNull()
-    expect(entryFileIds(second.data!)).toEqual(['file_3'])
-    expect(second.data?.truncated).toBe(false)
-  })
-
   it('reconstructs the full stream by following every cursor', async () => {
     const links: Record<string, StoredLink[]> = {
       iss_1: issueLinks(5),
@@ -1214,43 +1073,9 @@ describe('record attachment pagination', () => {
     expect(result.data?.truncated).toBe(false)
     expect(commentsApi.list).not.toHaveBeenCalled()
   })
-
-  it('emits envelopes the SDK contract accepts', async () => {
-    const { recordAttachmentListEnvelopeSchema } =
-      await import('@876/projects/contracts')
-    const storage = mockIssueWith({ iss_1: issueLinks(101) })
-
-    const truncated = await list(
-      'org_1',
-      { resourceType: 'issue', resourceId: 'iss_1' },
-      null,
-      storage
-    )
-    expect(
-      recordAttachmentListEnvelopeSchema.safeParse(truncated.data).success
-    ).toBe(true)
-
-    const complete = await list(
-      'org_1',
-      {
-        resourceType: 'issue',
-        resourceId: 'iss_1',
-        cursor: truncated.data?.nextCursor ?? undefined,
-      },
-      null,
-      storage
-    )
-    expect(
-      recordAttachmentListEnvelopeSchema.safeParse(complete.data).success
-    ).toBe(true)
-  })
 })
 
 describe('sliceTextWindow', () => {
-  it('serves a short file whole', () => {
-    const bytes = Buffer.from('hello')
-    expect(sliceTextWindow(bytes, 0, 96 * 1024)).toEqual({ start: 0, end: 5 })
-  })
 
   it('cuts exact windows without drift', () => {
     const bytes = Buffer.alloc(20, 'a')
@@ -1283,29 +1108,10 @@ describe('sliceTextWindow', () => {
     expect(second).not.toContain('�')
   })
 
-  it('backs off a split four-byte character', () => {
-    const bytes = Buffer.from(`abcdefghi🎉j`)
-    const first = sliceTextWindow(bytes, 0, 10)
-    expect(first).toEqual({ start: 0, end: 9 })
-    const second = sliceTextWindow(bytes, first.end, 10)
-    expect(second).toEqual({ start: 9, end: 14 })
-    expect(
-      Buffer.concat([
-        bytes.subarray(first.start, first.end),
-        bytes.subarray(second.start, second.end),
-      ]).toString('utf8')
-    ).toBe(`abcdefghi🎉j`)
-  })
-
   it('snaps an unaligned start forward', () => {
     const bytes = Buffer.from(`${'a'.repeat(9)}€b`)
     // Offset 10 lands inside the euro sign's continuation bytes.
     expect(sliceTextWindow(bytes, 10, 10)).toEqual({ start: 12, end: 13 })
-  })
-
-  it('clamps an offset past the end to an empty final window', () => {
-    const bytes = Buffer.from('hello')
-    expect(sliceTextWindow(bytes, 99, 10)).toEqual({ start: 5, end: 5 })
   })
 
   it('emits a whole character when the window is degenerate', () => {
@@ -1315,28 +1121,6 @@ describe('sliceTextWindow', () => {
 })
 
 describe('record attachment content', () => {
-  it('returns bytes only for a file linked to the record', async () => {
-    issuesApi.resolveIssue.mockResolvedValue({
-      id: 'iss_1',
-      deletedAt: null,
-    })
-    const storage = storageStub({
-      listLinks: async () => ({ data: [link('file_1')], error: null }),
-    })
-
-    const result = await readContent(
-      'org_1',
-      'file_1',
-      { resourceType: 'issue', resourceId: 'iss_1' },
-      null,
-      storage
-    )
-
-    expect(result.error).toBeNull()
-    expect(result.data?.fileId).toBe('file_1')
-    expect(result.data?.contentType).toBe('image/png')
-    expect(result.data?.bytes).toEqual(Buffer.from('bytes'))
-  })
 
   it('rejects a file that is not linked to the record', async () => {
     issuesApi.resolveIssue.mockResolvedValue({

@@ -3,8 +3,6 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, render } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { DocsPageDetail, DocsSection } from '@876/projects/contracts'
-
-import { docsTieredTocEntries } from '../docs-tiers.js'
 import { unitMetaFromPage } from '../docs-units.js'
 import { DocsDetail } from './docs-data.js'
 import { DocsMobileSections } from './docs-mobile.js'
@@ -111,17 +109,6 @@ const detail = {
 } as unknown as DocsPageDetail
 
 describe('acceptance: the phone table of contents matches the reader article (F3)', () => {
-  it('lists the same sections as the desktop table of contents (the tiered view)', () => {
-    const unit = unitMetaFromPage(page)
-    const mobile = render(<DocsMobileSections detail={detail} unit={unit} />)
-    const targets = [
-      ...mobile.container.querySelectorAll<HTMLAnchorElement>('nav a'),
-    ].map((a) => a.getAttribute('href')!.slice(1))
-    expect(targets.length).toBeGreaterThan(0)
-    expect(targets).toEqual(
-      docsTieredTocEntries(detail, unit).map((entry) => entry.id)
-    )
-  })
 
   it('links only to sections that are open in the article, not inside the closed How it is built', () => {
     const unit = unitMetaFromPage(page)

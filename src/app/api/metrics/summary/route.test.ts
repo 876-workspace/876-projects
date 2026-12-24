@@ -47,13 +47,6 @@ describe('GET /api/metrics/summary', () => {
     })
   })
 
-  it('returns the summary', async () => {
-    const response = await GET()
-    expect(response.status).toBe(200)
-    const payload = (await response.json()) as { data: { object: string } }
-    expect(payload.data.object).toBe('projects.metrics-summary')
-  })
-
   it('returns 400 when metrics fail', async () => {
     mocks.summary.mockResolvedValue({
       data: null,

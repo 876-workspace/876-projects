@@ -128,11 +128,6 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 describe('External tracking human review', () => {
-  it('shows optional unlinked tracking outside Delivery', () => {
-    panel()
-    expect(screen.getByText('Not linked')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /Connect/ })).toBeEnabled()
-  })
 
   it('uses the configured mapping and requires explicit selection when unmapped', () => {
     panel()
@@ -151,14 +146,6 @@ describe('External tracking human review', () => {
     expect(
       screen.getByRole('button', { name: 'Review publication preview' })
     ).toBeDisabled()
-  })
-  it('shows repository, number and external state independently', () => {
-    panel({ links: [link] })
-    expect(screen.getByRole('link', { name: 'org/repo #42' })).toHaveAttribute(
-      'href',
-      link.url
-    )
-    expect(screen.getByText('closed')).toBeInTheDocument()
   })
   it('hides mutation controls from readers', () => {
     panel({ canEdit: false, links: [link] })

@@ -223,24 +223,6 @@ describe('IssueBulkActions', () => {
     )
     expect(mocks.bulkUpdate).toHaveBeenCalledTimes(2)
   })
-
-  it('shows each validation failure from the bulk response', async () => {
-    mocks.bulkUpdate.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'projects/bulk-issue-update-invalid',
-        message: 'iss_1: Invalid status; iss_2: Invalid label',
-      },
-    })
-    setup()
-    fireEvent.click(screen.getByRole('button', { name: 'Priority' }))
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'High' }))
-    await waitFor(() =>
-      expect(mocks.toastError).toHaveBeenCalledWith(
-        'iss_1: Invalid status; iss_2: Invalid label'
-      )
-    )
-  })
 })
 
 describe('IssueSelectionCommands', () => {

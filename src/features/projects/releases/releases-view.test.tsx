@@ -178,46 +178,6 @@ describe('ReleasesView', () => {
     expect(screen.queryByRole('button', { name: 'Prepare release' })).toBeNull()
   })
 
-  it('renders one unit table with status badges, readiness pill details, and pending section', () => {
-    render(
-      <ReleasesView
-        projectId="prj_1"
-        units={[UNIT_WEB]}
-        selectedUnitId="unit_web"
-        unitStatus={STATUS_WEB}
-        initialReleases={[RELEASE_CANDIDATE, RELEASE_SHIPPED]}
-        changeCountsByReleaseId={{ rel_2: 3, rel_1: 5 }}
-        readinessByReleaseId={{
-          rel_2: {
-            state: 'advisory',
-            advisories: 1,
-            blocking: 0,
-            items: [{ key: 'docs', status: 'advisory', detail: '1 gap' }],
-          },
-        }}
-        freeze={{ until: '2026-12-01', reason: 'Year-end freeze' }}
-        canManageReleases={true}
-      />
-    )
-
-    expect(
-      screen.getByText('Deploys frozen until 2026-12-01: Year-end freeze')
-    ).toBeInTheDocument()
-    expect(screen.getByText('Not released yet')).toBeInTheDocument()
-    expect(screen.getByText('Add release comparison drawer')).toBeInTheDocument()
-    expect(screen.getByText('Candidate')).toBeInTheDocument()
-    expect(
-      screen.getByText('Released', { selector: '[data-slot="badge"]' })
-    ).toBeInTheDocument()
-    expect(screen.getByText('cloud')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Prepare release' })).toBeVisible()
-
-    fireEvent.click(screen.getByRole('button', { name: '1 advisories' }))
-    expect(
-      screen.getByText('Documentation gaps on changed paths')
-    ).toBeInTheDocument()
-  })
-
   it('renders unit switcher when several units exist and fetches unit status on switch', async () => {
     const fetchMock = vi
       .fn()

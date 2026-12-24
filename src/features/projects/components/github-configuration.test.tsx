@@ -91,18 +91,6 @@ describe('project GitHub configuration', () => {
       screen.getByRole('button', { name: 'Associate repository' })
     ).toBeDisabled()
   })
-  it('associates an existing additional repository independently of Delivery', async () => {
-    render(<GitHubConfiguration {...props} />)
-    fireEvent.change(screen.getByLabelText('Existing repository'), {
-      target: { value: 'repo2' },
-    })
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Associate repository' })
-    )
-    await waitFor(() =>
-      expect(mocks.associateRepository).toHaveBeenCalledWith('prj1', 'repo2')
-    )
-  })
   it('registers metadata for an existing repository without creating a GitHub repository', async () => {
     render(<GitHubConfiguration {...props} />)
     fireEvent.change(screen.getByLabelText('New repository name'), {

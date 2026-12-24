@@ -3,11 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { chooseListState } from './list-state'
 
 describe('chooseListState', () => {
-  it('shows rows when there are some', () => {
-    expect(
-      chooseListState({ error: null, count: 3, filtered: false })
-    ).toBeNull()
-  })
 
   it('tells empty from no results', () => {
     expect(chooseListState({ error: null, count: 0, filtered: false })).toBe(

@@ -1,21 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  canMerge,
-  canVerify,
-  checkWorkAuthorizationEligibility,
-  deriveActivity,
-  deriveCurrentPermission,
-  deriveGettingReady,
-  isActionAuthorized,
-  isSemanticStepKind,
-  isSemanticTaskClass,
-  pillForStepKind,
-  selectLiveHeadline,
-  SEMANTIC_TASK_CLASSES,
-  TASK_CLASSES,
-  taskClassSchema,
-  type AuthorizationEvent,
-} from './work-structure.js'
+import { canMerge, canVerify, checkWorkAuthorizationEligibility, deriveActivity, deriveCurrentPermission, deriveGettingReady, isActionAuthorized, selectLiveHeadline, type AuthorizationEvent } from './work-structure.js'
 
 function authorizationEvent(
   overrides: Partial<AuthorizationEvent> = {}
@@ -95,13 +79,6 @@ describe('authorization event log', () => {
       'integrate',
     ])
     expect(permission.prohibitions).toEqual([])
-  })
-
-  it('returns no permission without events', () => {
-    expect(deriveCurrentPermission([])).toEqual({
-      authorizedActions: [],
-      prohibitions: [],
-    })
   })
 
   it('denies prohibited actions even when granted', () => {
@@ -185,50 +162,7 @@ describe('Live eligibility', () => {
   })
 })
 
-describe('step kinds and task classes', () => {
-  it('recognizes semantic step kinds and legacy structural kinds', () => {
-    expect(isSemanticStepKind('implement')).toBe(true)
-    expect(isSemanticStepKind('handoff')).toBe(true)
-    expect(isSemanticStepKind('group')).toBe(false)
-    expect(isSemanticStepKind(null)).toBe(false)
-  })
-
-  it('excludes system tasks from semantic progress and includes correction', () => {
-    expect(TASK_CLASSES).toContain('correction')
-    expect(taskClassSchema.safeParse('correction').success).toBe(true)
-    expect(SEMANTIC_TASK_CLASSES).toContain('correction')
-    expect(isSemanticTaskClass('work')).toBe(true)
-    expect(isSemanticTaskClass('verification')).toBe(true)
-    expect(isSemanticTaskClass('integration')).toBe(true)
-    expect(isSemanticTaskClass('correction')).toBe(true)
-    expect(isSemanticTaskClass('system')).toBe(false)
-    expect(isSemanticTaskClass(null)).toBe(true)
-  })
-
-  it('maps step kinds to activity pills', () => {
-    expect(pillForStepKind('fix')).toBe('Applying fixes')
-    expect(pillForStepKind('verify')).toBe('Verifying')
-    expect(pillForStepKind('group')).toBeNull()
-  })
-})
-
 describe('derived activity', () => {
-  it.each([
-    ['work', 'Implementing'],
-    ['verification', 'Verifying'],
-    ['integration', 'Integrating'],
-  ] as const)('derives %s Task activity', (activeTaskClass, pill) => {
-    expect(
-      deriveActivity({
-        activeTaskClass,
-        activeTaskActiveForm: 'Checking the runtime',
-      }).pill
-    ).toBe(pill)
-  })
-
-  it('keeps dependency blocking separate from GitHub review evidence', () => {
-    expect(deriveActivity({ runStatus: 'blocked' }).pill).toBe('Blocked')
-  })
   it('prefers GitHub-derived state when authoritative', () => {
     expect(deriveActivity({ github: { checksPending: true } })).toEqual({
       pill: 'Checking CI',

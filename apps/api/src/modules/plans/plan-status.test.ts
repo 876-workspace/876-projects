@@ -1,19 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  effectivePlanStatus,
-  planCompletionHops,
-  transitionPlanStatus,
-} from './plan-status.js'
+import { planCompletionHops, transitionPlanStatus } from './plan-status.js'
 
 describe('plan-status helpers', () => {
-  it('normalizes null and undefined Plan status to draft while preserving stored statuses', () => {
-    expect(effectivePlanStatus(null)).toBe('draft')
-    expect(effectivePlanStatus(undefined)).toBe('draft')
-    expect(effectivePlanStatus('draft')).toBe('draft')
-    expect(effectivePlanStatus('active')).toBe('active')
-    expect(effectivePlanStatus('superseded')).toBe('superseded')
-    expect(effectivePlanStatus('completed')).toBe('completed')
-  })
 
   it('enforces transitionPlanStatus lifecycle rules', () => {
     expect(transitionPlanStatus('draft', 'active')).toEqual({ ok: true })

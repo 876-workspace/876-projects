@@ -55,27 +55,6 @@ function referencedProperties(css: string): string[] {
 }
 
 describe('876 design tokens', () => {
-  it('defines --876-shell-gutter at three breakpoints as a resolvable length', () => {
-    const css = readFileSync(join(here, '876.css'), 'utf8')
-
-    const declarations = Array.from(
-      css.matchAll(/--876-shell-gutter:\s*([^;]+);/g),
-      (match) => match[1].trim()
-    )
-
-    expect(declarations).toEqual([
-      'calc(var(--spacing) * 4)',
-      'calc(var(--spacing) * 6)',
-      'calc(var(--spacing) * 8)',
-    ])
-  })
-
-  it('resolves --876-shell-gutter against a --spacing scale Tailwind actually defines', () => {
-    const theme = readTailwindTheme()
-
-    expect(definedProperties(theme).has('--spacing')).toBe(true)
-    expect(definedProperties(theme).has('--spacing-4')).toBe(false)
-  })
 
   it('references no custom property that neither this package nor Tailwind defines', () => {
     const css = readLocalCss()

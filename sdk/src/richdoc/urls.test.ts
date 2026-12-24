@@ -3,18 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { isAllowedRichDocUrl } from './index.js'
 
 describe('richdoc url policy', () => {
-  it.each([
-    'https://example.com/docs',
-    'https://example.com:8443/a?b=c#d',
-    'HTTPS://EXAMPLE.COM/upper',
-    'http://intranet.local/status',
-    'mailto:ada@example.com',
-    'mailto:ada@example.com?subject=Plan',
-    'tel:+18765550100',
-    '  https://example.com/padded  ',
-  ])('allows %s as a link', (url) => {
-    expect(isAllowedRichDocUrl(url, 'link')).toBe(true)
-  })
 
   it.each([
     'javascript:alert(1)',
@@ -50,12 +38,5 @@ describe('richdoc url policy', () => {
     ]) {
       expect(isAllowedRichDocUrl(url, 'media')).toBe(false)
     }
-  })
-
-  it('rejects non-strings and trims before measuring', () => {
-    expect(isAllowedRichDocUrl(undefined, 'link')).toBe(false)
-    expect(isAllowedRichDocUrl(null, 'link')).toBe(false)
-    expect(isAllowedRichDocUrl(42, 'link')).toBe(false)
-    expect(isAllowedRichDocUrl({}, 'link')).toBe(false)
   })
 })

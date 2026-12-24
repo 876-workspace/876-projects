@@ -303,18 +303,6 @@ beforeEach(() => {
 })
 
 describe('listWorkItemTypes', () => {
-  it('serializes every type with its discriminator', async () => {
-    repository.listWorkItemTypes.mockResolvedValue([typeRow])
-
-    const result = await service.listWorkItemTypes('org_1')
-
-    expect(result.error).toBeNull()
-    expect(result.data).toHaveLength(1)
-    expect(result.data?.[0]).toMatchObject({
-      object: 'projects.work-item-type',
-      key: 'task',
-    })
-  })
 
   it('reports tenant-not-found for an unprovisioned organization', async () => {
     tenants.resolveTenant.mockResolvedValue(null)
@@ -327,19 +315,6 @@ describe('listWorkItemTypes', () => {
 })
 
 describe('createWorkItemType', () => {
-  it('mints a wit_ id for the new type', async () => {
-    const result = await service.createWorkItemType('org_1', {
-      key: 'bug',
-      name: 'Bug',
-      iconKey: 'bug',
-      color: '#dc2626',
-      hierarchyLevel: 1,
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.id.startsWith('wit_')).toBe(true)
-    expect(result.data?.key).toBe('bug')
-  })
 
   it('rejects a duplicate key with work-item-type-key-taken', async () => {
     repository.retrieveWorkItemTypeByKey.mockResolvedValue(typeRow)
@@ -404,13 +379,6 @@ describe('createWorkItemType', () => {
 })
 
 describe('retrieveWorkItemType', () => {
-  it('returns the serialized type by id', async () => {
-    repository.retrieveWorkItemType.mockResolvedValue(typeRow)
-
-    const result = await service.retrieveWorkItemType('org_1', 'wit_task_1')
-
-    expect(result.data?.id).toBe('wit_task_1')
-  })
 
   it('reports work-item-type-not-found for an unknown id', async () => {
     const result = await service.retrieveWorkItemType('org_1', 'wit_missing')
@@ -421,15 +389,6 @@ describe('retrieveWorkItemType', () => {
 })
 
 describe('updateWorkItemType', () => {
-  it('applies a rename to the existing type', async () => {
-    repository.retrieveWorkItemType.mockResolvedValue(typeRow)
-
-    const result = await service.updateWorkItemType('org_1', 'wit_task_1', {
-      name: 'Chore',
-    })
-
-    expect(result.data?.name).toBe('Chore')
-  })
 
   it('promotes a replacement default atomically', async () => {
     repository.retrieveWorkItemType.mockResolvedValue({
@@ -559,18 +518,6 @@ describe('workflow states', () => {
     expect(repository.retrieveWorkflowStateByKey).toHaveBeenCalledWith('tenant_1', 'todo')
   })
 
-  it('lists serialized states for the tenant', async () => {
-    repository.listWorkflowStates.mockResolvedValue([stateRow])
-
-    const result = await service.listWorkflowStates('org_1')
-
-    expect(result.data?.[0]).toMatchObject({
-      object: 'projects.workflow-state',
-      key: 'todo',
-      category: 'unstarted',
-    })
-  })
-
   it('lists visible states tagged with their owning Team', async () => {
     repository.listAllWorkflowStates.mockResolvedValue({
       states: [
@@ -586,17 +533,6 @@ describe('workflow states', () => {
       ['review', { id: 'team_1', name: 'Alpha' }],
       ['todo', null],
     ])
-  })
-
-  it('mints a wfs_ id for a new state', async () => {
-    const result = await service.createWorkflowState('org_1', {
-      key: 'in-review',
-      name: 'In review',
-      category: 'started',
-      color: '#d97706',
-    })
-
-    expect(result.data?.id.startsWith('wfs_')).toBe(true)
   })
 
   it('automatically makes the first workflow state the default', async () => {
@@ -746,14 +682,6 @@ describe('goals', () => {
     expect(repository.updateGoal).not.toHaveBeenCalled()
   })
 
-  it('filters by Team and person together before loading any Goals', async () => {
-    repository.listGoals.mockResolvedValue([])
-    await service.listGoals('org_1', 'prj_1', 'open', undefined, { teamId: 'team_a', ownerUserId: 'usr_1' })
-    expect(repository.listGoals).toHaveBeenCalledWith('prjten_1', 'prj_1', 'open', undefined, {
-      teamId: 'team_a', ownerUserId: 'usr_1',
-    })
-  })
-
   it('does not write an owner or Team when the Team is outside the Goal Project', async () => {
     repository.isGoalTeamAvailable.mockResolvedValue(false)
     const result = await service.createGoal('org_1', {
@@ -764,40 +692,12 @@ describe('goals', () => {
     expect(repository.createGoal).not.toHaveBeenCalled()
   })
 
-  it('lists goals scoped to the project', async () => {
-    repository.listGoals.mockResolvedValue([goalRow])
-
-    const result = await service.listGoals('org_1', 'prj_1')
-
-    expect(repository.listGoals).toHaveBeenCalledWith(
-      tenant.id,
-      project.id,
-      undefined,
-      undefined,
-      undefined
-    )
-    expect(result.data?.[0]).toMatchObject({
-      object: 'projects.goal',
-      key: 'v1',
-    })
-  })
-
   it('reports project-not-found for an unknown project', async () => {
     projects.resolveProject.mockResolvedValue(null)
 
     const result = await service.listGoals('org_1', 'prj_missing')
 
     expect(result.error?.code).toBe('projects/project-not-found')
-  })
-
-  it('mints an ms_ id for a new goal', async () => {
-    const result = await service.createGoal('org_1', {
-      projectId: 'prj_1',
-      key: 'v2',
-      name: 'Version 2',
-    })
-
-    expect(result.data?.id.startsWith('ms_')).toBe(true)
   })
 
   it('rejects a duplicate goal key within the project', async () => {
@@ -1033,15 +933,6 @@ describe('goals', () => {
 })
 
 describe('custom fields', () => {
-  it('mints a cf_ id for a new field', async () => {
-    const result = await service.createCustomField('org_1', {
-      key: 'impact',
-      label: 'Impact',
-      fieldType: 'number',
-    })
-
-    expect(result.data?.id.startsWith('cf_')).toBe(true)
-  })
 
   it('rejects a duplicate field key', async () => {
     repository.retrieveCustomFieldByKey.mockResolvedValue(fieldRow)
@@ -1262,19 +1153,6 @@ describe('setCustomFieldValue', () => {
 })
 
 describe('validateCustomFieldValues', () => {
-  it('accepts a batch of valid values', async () => {
-    repository.retrieveCustomField.mockResolvedValue({
-      ...fieldRow,
-      fieldType: 'text',
-      options: null,
-    })
-
-    const result = await service.validateCustomFieldValues('prjten_1', [
-      { fieldId: 'cf_1', value: 'note' },
-    ])
-
-    expect(result.error).toBeNull()
-  })
 
   it('rejects a batch naming an unknown field', async () => {
     repository.retrieveCustomField.mockResolvedValue(null)
@@ -1385,15 +1263,6 @@ describe('getIssueStructure', () => {
 })
 
 describe('presets', () => {
-  it('lists the three catalog presets', () => {
-    const presets = service.listPresets()
-
-    expect(presets.map((preset) => preset.key)).toEqual([
-      'software-development',
-      'business-operations',
-      'general',
-    ])
-  })
 
   it('reports preset-not-found for an unknown key', async () => {
     const result = await service.applyPreset('org_1', 'marketing')

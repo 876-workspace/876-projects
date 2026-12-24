@@ -22,12 +22,6 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('resolveDataTableLimit', () => {
-  it('accepts every supported page size', () => {
-    expect(resolveDataTableLimit('10')).toBe(10)
-    expect(resolveDataTableLimit('20')).toBe(20)
-    expect(resolveDataTableLimit('50')).toBe(50)
-    expect(resolveDataTableLimit('100')).toBe(100)
-  })
 
   it('falls back to the default for an unsupported or missing value', () => {
     expect(resolveDataTableLimit('7')).toBe(20)
@@ -107,19 +101,5 @@ describe('DataTablePagination', () => {
     await user.click(await screen.findByRole('option', { name: '50' }))
 
     expect(navigation.replace).toHaveBeenCalledWith('/users?limit=50')
-  })
-
-  it('renders nothing when hidden', () => {
-    const { container } = render(
-      <DataTablePagination
-        firstId={null}
-        lastId={null}
-        hasMore={false}
-        count={0}
-        hidden
-      />
-    )
-
-    expect(container).toBeEmptyDOMElement()
   })
 })

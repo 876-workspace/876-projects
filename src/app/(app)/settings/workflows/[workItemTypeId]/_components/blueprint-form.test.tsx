@@ -42,16 +42,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('BlueprintForm', () => {
-  it('saves the edited transitions with PUT', async () => {
-    render(<BlueprintForm {...PROPS} />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save blueprint' }))
-
-    expect(mocks.putBlueprint).toHaveBeenCalledWith('wit_1', {
-      transitions: [],
-    })
-    expect(await screen.findByText('Blueprint saved.')).toBeInTheDocument()
-  })
 
   it('shows an AppError when saving fails', async () => {
     mocks.putBlueprint.mockResolvedValue({

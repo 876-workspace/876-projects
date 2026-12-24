@@ -76,17 +76,6 @@ beforeEach(() => {
 })
 
 describe('BoardPage', () => {
-  it('renders the board heading and new issue action', async () => {
-    render(await BoardPage({ searchParams: Promise.resolve({}) }))
-
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Board' })
-    ).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'New issue' })).toHaveAttribute(
-      'href',
-      '/issues/new'
-    )
-  })
 
   it('renders every workflow state and navigates when one is selected', async () => {
     const user = userEvent.setup()

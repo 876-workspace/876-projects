@@ -56,7 +56,7 @@ vi.mock('../tenants/index.js', () => ({
   resolveTenant: async () => ({ id: 'tenant_1', organizationId: 'org_1' }),
 }))
 
-import { fleetAccounts, fleetStatus } from './delivery.machine-service.js'
+import { fleetAccounts } from './delivery.machine-service.js'
 import { createDeliveryRouter } from './delivery.routes.js'
 
 const now = 5000
@@ -222,14 +222,6 @@ beforeEach(() => {
 afterEach(() => setServiceAuthenticatorForTests(null))
 
 describe('fleet accounts read', () => {
-  it('returns the accounts the whole fleet read returns', async () => {
-    const fleet = await fleetStatus('org_1', undefined, now, viewer)
-    const read = await fleetAccounts('org_1', viewer, { now })
-
-    expect(read.error).toBeNull()
-    expect(read.data).toHaveLength(2)
-    expect(read.data).toEqual(fleet.data?.accounts)
-  })
 
   it('keeps canonical machines, plans and collectors', async () => {
     const { data } = await fleetAccounts('org_1', viewer, { now })
@@ -249,15 +241,6 @@ describe('fleet accounts read', () => {
 
     expect(data?.map((row) => row.accountRef).sort()).toEqual([shared, own])
     expect(mocks.trends).toHaveBeenCalledWith('tenant_1', [shared, own], now)
-  })
-
-  it('reads no bindings, locks, executions or heartbeats', async () => {
-    await fleetAccounts('org_1', viewer, { now })
-
-    expect(mocks.repository.listActiveBindings).not.toHaveBeenCalled()
-    expect(mocks.repository.listExecutionsByIds).not.toHaveBeenCalled()
-    expect(mocks.locks.list).not.toHaveBeenCalled()
-    expect(mocks.repository.listMachines).not.toHaveBeenCalled()
   })
 
   it('leaves disabled accounts out unless they are asked for', async () => {

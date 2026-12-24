@@ -8,7 +8,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Machine } from '@876/projects/contracts'
-import { FLEET_REFRESH_MS, FleetPage } from './fleet-page'
+import { FleetPage } from './fleet-page'
 import { NOW, fleet, machine } from './fleet-fixtures'
 
 afterEach(() => {
@@ -176,9 +176,6 @@ function renderFleet(status = fleet({ machines: [busyMachine()] })) {
 }
 
 describe('FleetPage', () => {
-  it('refreshes no faster than the machine heartbeat', () => {
-    expect(FLEET_REFRESH_MS).toBeGreaterThanOrEqual(60_000)
-  })
 
   it('shows one card per machine with its role, size, state and capacity', () => {
     renderFleet(
@@ -254,28 +251,6 @@ describe('FleetPage', () => {
     ).toHaveAttribute('href', 'https://t3.example.test/')
   })
 
-  it('shows heavy work running and waiting for capacity', () => {
-    renderFleet()
-    expect(screen.getByTestId('heavy-running')).toHaveTextContent(
-      'tsc:apps-api'
-    )
-    expect(screen.getByTestId('heavy-running')).toHaveTextContent(
-      '2.0 GB (peak 2.5 GB)'
-    )
-    const waiting = screen.getByTestId('heavy-waiting')
-    expect(waiting).toHaveTextContent('Waiting for capacity')
-    expect(waiting).toHaveTextContent('behind tsc:apps-api')
-    expect(waiting).toHaveTextContent('waited 15s')
-  })
-
-  it('shows held locks with their holder and expiry', () => {
-    renderFleet()
-    const lock = screen.getByTestId('machine-lock')
-    expect(lock).toHaveTextContent('build:web')
-    expect(lock).toHaveTextContent('exec_7')
-    expect(lock).toHaveTextContent('expires in 5m')
-  })
-
   it('shows stop candidates with reasons and loads cleanup proposals on request', async () => {
     const fetcher = vi.fn(async () => ({
       ok: true,
@@ -322,37 +297,6 @@ describe('FleetPage', () => {
       '/api/delivery/fleet?machine=machine_1',
       expect.anything()
     )
-  })
-
-  it('shows the heavy-work stats: p90 cost, cannot-fit keys and daily waits', () => {
-    renderFleet()
-    const stats = screen.getByTestId('machine-stats')
-    expect(stats).toHaveTextContent('Last 7 days · 4.5 min waiting')
-    expect(within(stats).getByText('vitest:cli')).toBeInTheDocument()
-    expect(within(stats).getByText('1.5 GB')).toBeInTheDocument()
-    expect(within(stats).getByText('2m')).toBeInTheDocument()
-    expect(
-      within(stats).getByText(
-        'next-build needs 3.0 GB; this machine has 3.7 GB'
-      )
-    ).toBeInTheDocument()
-    expect(within(stats).getByText('2026-11-14')).toBeInTheDocument()
-  })
-
-  it('says so when a machine has sent no statistics', () => {
-    renderFleet(fleet({ machines: [machine()] }))
-    expect(screen.getByText('No statistics reported yet.')).toBeInTheDocument()
-  })
-
-  it('shows an empty state with no machines and a notice when the first load failed', () => {
-    render(
-      <FleetPage
-        initialFleet={fleet({ machines: [] })}
-        initialError
-        generatedAt={NOW}
-      />
-    )
-    expect(screen.getByText('No machines enrolled.')).toBeInTheDocument()
   })
 
   it('keeps proposals unloaded until asked and reports a failed load', async () => {

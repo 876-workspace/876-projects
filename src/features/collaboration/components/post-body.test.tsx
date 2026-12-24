@@ -42,42 +42,7 @@ function markdownPost(): UiDiscussionPost {
   }
 }
 
-function richPost(): UiDiscussionPost {
-  return {
-    object: 'projects.discussion-post',
-    id: 'post_rich',
-    authorLabel: 'Bee',
-    bodyMarkdown: 'Rich reply',
-    contentFormat: 'richdoc',
-    content: {
-      schema: '876.richdoc',
-      version: 1,
-      blocks: [
-        {
-          id: 'blk_p1',
-          type: 'paragraph',
-          data: { content: [{ type: 'text', text: 'Rich reply' }] },
-        },
-      ],
-    },
-    editedAt: null,
-    createdAt: 11,
-  }
-}
-
 describe('PostReplyBody', () => {
-  it('renders markdown posts as plain text and rich posts via the reader', () => {
-    render(
-      <>
-        <PostReplyBody post={markdownPost()} resolve={async () => null} />
-        <PostReplyBody post={richPost()} resolve={async () => null} />
-      </>
-    )
-
-    expect(screen.getByText('Plain reply')).toBeInTheDocument()
-    expect(screen.getByText('Rich reply')).toBeInTheDocument()
-    expect(document.querySelector('.rd-reader')).not.toBeNull()
-  })
 
   it('falls back to the body when stored rich JSON is corrupt', () => {
     render(

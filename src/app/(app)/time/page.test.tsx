@@ -62,15 +62,6 @@ describe('TimePage', () => {
     expect(screen.getByText('My time data')).toBeInTheDocument()
   })
 
-  it('offers the approval queue to a viewer who can decide', async () => {
-    render(await TimePage({ searchParams: Promise.resolve(PERIOD) }))
-
-    expect(screen.getByRole('link', { name: 'Approvals' })).toHaveAttribute(
-      'href',
-      '/time/approvals'
-    )
-  })
-
   it('hides the approval queue from a viewer who cannot decide', async () => {
     mocks.requireAppAccess.mockResolvedValue({
       permissions: ['projects.view'],

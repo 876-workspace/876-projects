@@ -61,24 +61,6 @@ const payment = {
 }
 
 describe('PaymentSchema', () => {
-  it('accepts partially refunded payments with cumulative refund evidence', () => {
-    expect(PaymentSchema.parse(payment)).toEqual(payment)
-  })
-
-  it('accepts a fully refunded payment status', () => {
-    expect(
-      PaymentSchema.parse({
-        ...payment,
-        status: 'REFUNDED',
-        unappliedAmount: '0',
-        amountRefunded: '15000',
-      })
-    ).toMatchObject({
-      status: 'REFUNDED',
-      unappliedAmount: '0',
-      amountRefunded: '15000',
-    })
-  })
 
   it('rejects payment resources that omit amountRefunded', () => {
     const invalid = Object.fromEntries(

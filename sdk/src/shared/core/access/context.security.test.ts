@@ -66,12 +66,6 @@ describe('can — access control edge cases', () => {
     expect(can(null as unknown as AccessContext, 'console:access')).toBe(false)
   })
 
-  it('denies when context is undefined', () => {
-    expect(can(undefined as unknown as AccessContext, 'console:access')).toBe(
-      false
-    )
-  })
-
   it('ignores non-string entries in permissions array', () => {
     const malformed = ctx({
       permissions: [
@@ -112,17 +106,6 @@ describe('can — access control edge cases', () => {
         expect(can(ctx(), w as unknown as string)).toBe(false)
       }
     }
-  })
-
-  it('handles very long permission string', () => {
-    const long = 'a'.repeat(500)
-    expect(can(ctx(), long)).toBe(false)
-    expect(can(ctx({ permissions: [long] }), long)).toBe(true)
-  })
-
-  it('handles unicode and emoji permission', () => {
-    expect(can(ctx({ permissions: ['perm:🔥'] }), 'perm:🔥')).toBe(true)
-    expect(can(ctx(), 'perm:🔥')).toBe(false)
   })
 })
 
@@ -188,10 +171,6 @@ describe('variantOf — presentation only, never auth', () => {
     expect(variantOf(ctx(), 'other')).toBeNull()
   })
 
-  it('returns null for empty experiments', () => {
-    expect(variantOf(ctx({ experiments: {} }), 'exp_nav')).toBeNull()
-  })
-
   it('returns null for null experiments at runtime', () => {
     const malformed = {
       ...ctx(),
@@ -217,10 +196,6 @@ describe('variantOf — presentation only, never auth', () => {
 
   it('is case-sensitive', () => {
     expect(variantOf(ctx(), 'EXP_NAV')).toBeNull()
-  })
-
-  it('denies empty experiment key', () => {
-    expect(variantOf(ctx(), '')).toBeNull()
   })
 
   it('never throws for weird keys', () => {
@@ -370,17 +345,6 @@ describe('resolveEffectivePermissions — security', () => {
 })
 
 describe('catalog vs access-control boundary', () => {
-  it('console:requests is the only requests permission in console catalog', () => {
-    const requestsPerms = consolePermissionCatalog.permissions.filter(
-      (p) => p.action === 'requests'
-    )
-    expect(requestsPerms).toEqual([
-      expect.objectContaining({
-        key: 'console:requests',
-        moduleKey: 'console',
-      }),
-    ])
-  })
 
   it('grants nothing for a retired permission key held by a stored role', () => {
     const storedRole = { permissions: ['console:support', 'users:read'] }

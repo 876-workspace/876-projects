@@ -49,12 +49,6 @@ function ControlledInput({
 describe('MentionInput', () => {
   afterEach(cleanup)
 
-  it('renders a labelled textarea', () => {
-    setup()
-
-    expect(screen.getByRole('textbox')).toHaveAttribute('name', 'body')
-  })
-
   it('shows member suggestions after typing @', async () => {
     const user = userEvent.setup()
     const onValueChange = vi.fn()

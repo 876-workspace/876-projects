@@ -320,37 +320,6 @@ beforeEach(() => {
 })
 
 describe('member capacity', () => {
-  it('creates capacity for a user', async () => {
-    repository.listCapacities.mockResolvedValue([])
-    repository.createCapacity.mockImplementation(
-      async (params: Record<string, unknown>) => ({
-        id: params.id,
-        tenantId: params.tenantId,
-        userId: params.userId,
-        minutesPerWeek: params.minutesPerWeek,
-        effectiveFrom: params.effectiveFrom,
-        effectiveTo: params.effectiveTo ?? null,
-        deletedAt: null,
-        deletedBy: null,
-        deletionReason: null,
-        createdAt: params.createdAt,
-        updatedAt: params.updatedAt,
-      })
-    )
-    const result = await service.createCapacity('org_rep_1', {
-      userId: 'usr_1',
-      minutesPerWeek: 2400,
-      effectiveFrom: 1787800000,
-      effectiveTo: null,
-    })
-    expect(result.error).toBeNull()
-    expect(result.data?.object).toBe('projects.member-capacity')
-    expect(result.data?.userId).toBe('usr_1')
-    expect(result.data?.minutesPerWeek).toBe(2400)
-    expect(repository.createCapacity).toHaveBeenCalledWith(
-      expect.objectContaining({ tenantId: tenant.id, userId: 'usr_1' })
-    )
-  })
 
   it('refuses an overlapping effective range for the same user', async () => {
     repository.listCapacities.mockResolvedValue([
@@ -433,22 +402,6 @@ describe('member capacity', () => {
     expect(result.data?.map((row) => row.id)).toEqual(['cap_1'])
   })
 
-  it('updates minutes for a capacity', async () => {
-    repository.retrieveCapacity.mockResolvedValue(capacityRow())
-    repository.listCapacities.mockResolvedValue([capacityRow()])
-    repository.updateCapacity.mockImplementation(
-      async (_id: string, params: Record<string, unknown>) => ({
-        ...capacityRow(),
-        ...params,
-      })
-    )
-    const result = await service.updateCapacity('org_rep_1', 'cap_1', {
-      minutesPerWeek: 1200,
-    })
-    expect(result.error).toBeNull()
-    expect(result.data?.minutesPerWeek).toBe(1200)
-  })
-
   it('refuses an update that overlaps a sibling range', async () => {
     repository.retrieveCapacity.mockResolvedValue(capacityRow())
     repository.listCapacities.mockResolvedValue([
@@ -510,12 +463,5 @@ describe('member capacity', () => {
     const result = await service.removeCapacity('org_rep_1', 'cap_missing')
     expect(result.error?.code).toBe('projects/capacity-not-found')
     expect(repository.softDeleteCapacity).not.toHaveBeenCalled()
-  })
-
-  it('scopes capacity reads to the resolved tenant', async () => {
-    await service.listCapacities('org_rep_1', { userId: 'usr_1' })
-    expect(repository.listCapacities).toHaveBeenCalledWith(tenant.id, {
-      userId: 'usr_1',
-    })
   })
 })

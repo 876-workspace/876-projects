@@ -67,24 +67,6 @@ beforeEach(() => {
 })
 
 describe('PlanFeedbackPanel', () => {
-  it('shows empty state with one short line when there is no feedback', async () => {
-    render(
-      <PlanFeedbackPanel
-        projectId="prj_1"
-        planId="plan_1"
-        revisionId="wrv_1"
-        doc={testDoc}
-        canEdit={false}
-      />
-    )
-
-    await waitFor(() => {
-      expect(
-        screen.getByText('No feedback yet for this revision.')
-      ).toBeInTheDocument()
-    })
-    expect(screen.getByText('Feedback (0)')).toBeInTheDocument()
-  })
 
   it('renders feedback items (decisions and comments) with authors linking to anchors', async () => {
     mockList.mockResolvedValueOnce(

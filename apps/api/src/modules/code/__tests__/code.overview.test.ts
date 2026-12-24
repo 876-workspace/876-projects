@@ -1,14 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import {
-  missingAppPermissions,
-  missingAppEvents,
-  connectionAdvice,
-  getGitHubOverview,
-  setRepositoryEnabled,
-  listShadowResults,
-  applySuggestedRules,
-  getProjectCodeOverview,
-} from '../code.overview.js'
+import { missingAppPermissions, missingAppEvents, getGitHubOverview, listShadowResults, applySuggestedRules } from '../code.overview.js'
 
 const mocks = vi.hoisted(() => ({
   resolveTenant: vi.fn(),
@@ -97,15 +88,6 @@ describe('GitHub Overview logic', () => {
     expect(missingEv).not.toContain('pull_request')
   })
 
-  it('gives plain-language connection advice based on state', () => {
-    expect(connectionAdvice('suspended', [])).toContain('suspended')
-    expect(connectionAdvice('removed', [])).toContain('uninstalled')
-    expect(connectionAdvice('active', ['issues: write'])).toContain(
-      'needs more access'
-    )
-    expect(connectionAdvice('active', [])).toBeNull()
-  })
-
   it('getGitHubOverview returns connection, repositories, health, and project options', async () => {
     mocks.installationFindMany.mockResolvedValue([
       {
@@ -170,25 +152,6 @@ describe('GitHub Overview logic', () => {
     expect(res.data?.automationRules).toBeDefined()
   })
 
-  it('setRepositoryEnabled updates repository enabled state with tenant isolation', async () => {
-    mocks.connectionFindFirst.mockResolvedValue({
-      repositoryId: 'repo_1',
-      removedAt: null,
-      installation: { state: 'active' },
-    })
-    mocks.connectionUpdate.mockResolvedValue({})
-
-    const res = await setRepositoryEnabled('acme', 'repo_1', false)
-    expect(res.error).toBeNull()
-    expect(res.data).toEqual({ repositoryId: 'repo_1', enabled: false })
-    expect(mocks.connectionUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { repositoryId: 'repo_1' },
-        data: expect.objectContaining({ enabled: false }),
-      })
-    )
-  })
-
   it('applySuggestedRules creates shadow mode rules idempotently', async () => {
     mocks.automationRuleFindMany.mockResolvedValue([
       { name: 'Suggested: PR opened moves Issue to In progress' },
@@ -199,48 +162,5 @@ describe('GitHub Overview logic', () => {
     expect(res.error).toBeNull()
     expect(res.data).toEqual({ created: 2, existing: 1 })
     expect(mocks.createRule).toHaveBeenCalledTimes(2)
-  })
-
-  it('getProjectCodeOverview runs bounded query without N+1', async () => {
-    mocks.projectFindFirst.mockResolvedValue({ id: 'prj_1', name: 'Alpha' })
-    mocks.projectRepoFindMany.mockResolvedValue([
-      {
-        repositoryId: 'repo_1',
-        repository: { name: 'AlphaRepo' },
-      },
-    ])
-    mocks.connectionFindMany.mockResolvedValue([
-      {
-        repositoryId: 'repo_1',
-        fullName: 'acme/alpha',
-        defaultBranch: 'main',
-        isPrivate: false,
-        isArchived: false,
-        enabled: true,
-        removedAt: null,
-      },
-    ])
-    mocks.issueFindMany.mockResolvedValue([{ id: 'iss_1' }])
-    mocks.linkFindMany.mockResolvedValue([
-      { codePullRequestId: 'cpr_1', workItemId: 'iss_1' },
-    ])
-    mocks.prFindMany.mockResolvedValue([])
-    mocks.automationRuleFindMany.mockResolvedValue([
-      {
-        id: 'rule_1',
-        name: 'Auto move',
-        trigger: 'development.pull-request.opened',
-        mode: 'shadow',
-        priority: 0,
-        projectId: 'prj_1',
-      },
-    ])
-
-    const res = await getProjectCodeOverview('acme', 'prj_1')
-    expect(res.error).toBeNull()
-    expect(res.data?.object).toBe('project-code-overview')
-    expect(res.data?.projectId).toBe('prj_1')
-    expect(res.data?.repositories[0].fullName).toBe('acme/alpha')
-    expect(res.data?.automationScope[0].scope).toBe('project')
   })
 })

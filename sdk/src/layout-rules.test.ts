@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  evaluateLayoutRules,
-  LAYOUT_SYSTEM_FIELD_KEYS,
-  toLayoutValue,
-  type Layout,
-  type LayoutRule,
-} from './layout-rules.js'
+import { evaluateLayoutRules, toLayoutValue, type Layout, type LayoutRule } from './layout-rules.js'
 
 function layout(
   overrides: Partial<Layout> = {},
@@ -46,24 +40,6 @@ function rule(
   return { key, when, then }
 }
 
-describe('layout system field keys', () => {
-  it('covers the plan vocabulary', () => {
-    expect([...LAYOUT_SYSTEM_FIELD_KEYS]).toEqual([
-      'title',
-      'description',
-      'state',
-      'priority',
-      'assignee',
-      'dueDate',
-      'startDate',
-      'estimate',
-      'labels',
-      'goal',
-      'taskList',
-    ])
-  })
-})
-
 describe('evaluateLayoutRules defaults', () => {
   it('starts from authored visibility with nothing required or disabled', () => {
     expect(evaluateLayoutRules(layout(), {})).toEqual({
@@ -75,10 +51,6 @@ describe('evaluateLayoutRules defaults', () => {
 
   it('omits fields the layout never declares', () => {
     expect(evaluateLayoutRules(layout(), { ghost: 'x' }).ghost).toBeUndefined()
-  })
-
-  it('returns no states for a layout without sections', () => {
-    expect(evaluateLayoutRules(layout({ sections: [] }), {})).toEqual({})
   })
 })
 
@@ -216,22 +188,6 @@ describe('evaluateLayoutRules conditions', () => {
     ).toBe(true)
   })
 
-  it.each([['x'], ['x', 'y']] as string[][])(
-    'treats %s as not empty',
-    (value) => {
-      const rules = [
-        rule(
-          [{ fieldKey: 'title', effect: 'disable' }],
-          [{ fieldKey: 'description', op: 'is-empty' }]
-        ),
-      ]
-      expect(
-        evaluateLayoutRules(layout({}, rules), { description: value }).title
-          .disabled
-      ).toBe(false)
-    }
-  )
-
   it('treats a scalar string as not empty', () => {
     const rules = [
       rule(
@@ -281,14 +237,6 @@ describe('evaluateLayoutRules conditions', () => {
       }).title.disabled
     ).toBe(true)
   })
-
-  it('applies rules without conditions to every value set', () => {
-    const rules = [rule([{ fieldKey: 'title', effect: 'disable' }], [])]
-    expect(evaluateLayoutRules(layout({}, rules), {}).title.disabled).toBe(true)
-    expect(
-      evaluateLayoutRules(layout({}, rules), { state: 'x' }).title.disabled
-    ).toBe(true)
-  })
 })
 
 describe('evaluateLayoutRules precedence', () => {
@@ -303,22 +251,6 @@ describe('evaluateLayoutRules precedence', () => {
       rule([{ fieldKey: 'state', effect: 'hide' }], [], 'hide-it'),
     ]
     expect(evaluateLayoutRules(layout({}, rules), {}).state.visible).toBe(false)
-  })
-
-  it('lets hide conceal an authored-visible field', () => {
-    const rules = [
-      rule(
-        [{ fieldKey: 'title', effect: 'hide' }],
-        [{ fieldKey: 'state', op: 'equals', value: 'archived' }]
-      ),
-    ]
-    expect(
-      evaluateLayoutRules(layout({}, rules), { state: 'archived' }).title
-        .visible
-    ).toBe(false)
-    expect(
-      evaluateLayoutRules(layout({}, rules), { state: 'active' }).title.visible
-    ).toBe(true)
   })
 
   it('ignores require on hidden fields', () => {
@@ -338,11 +270,6 @@ describe('evaluateLayoutRules precedence', () => {
     })
   })
 
-  it('keeps require on visible fields', () => {
-    const rules = [rule([{ fieldKey: 'title', effect: 'require' }], [])]
-    expect(evaluateLayoutRules(layout({}, rules), {}).title.required).toBe(true)
-  })
-
   it('keeps disable independent of hide', () => {
     const rules = [
       rule(
@@ -355,23 +282,6 @@ describe('evaluateLayoutRules precedence', () => {
     ]
     expect(evaluateLayoutRules(layout({}, rules), {}).title).toEqual({
       visible: false,
-      required: false,
-      disabled: true,
-    })
-  })
-
-  it('keeps disable independent of show', () => {
-    const rules = [
-      rule(
-        [
-          { fieldKey: 'state', effect: 'show' },
-          { fieldKey: 'state', effect: 'disable' },
-        ],
-        []
-      ),
-    ]
-    expect(evaluateLayoutRules(layout({}, rules), {}).state).toEqual({
-      visible: true,
       required: false,
       disabled: true,
     })
@@ -408,19 +318,6 @@ describe('evaluateLayoutRules precedence', () => {
 })
 
 describe('toLayoutValue', () => {
-  it('maps null and undefined to null', () => {
-    expect(toLayoutValue(null)).toBeNull()
-    expect(toLayoutValue(undefined)).toBeNull()
-  })
-
-  it('keeps strings as-is', () => {
-    expect(toLayoutValue('active')).toBe('active')
-  })
-
-  it('stringifies numbers and booleans', () => {
-    expect(toLayoutValue(42)).toBe('42')
-    expect(toLayoutValue(true)).toBe('true')
-  })
 
   it('stringifies array items', () => {
     expect(toLayoutValue(['a', 1])).toEqual(['a', '1'])

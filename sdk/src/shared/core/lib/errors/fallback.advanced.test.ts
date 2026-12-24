@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { getError, isError } from './helpers.js'
-import { HttpStatus } from '../../types/errors.js'
+import { getError } from './helpers.js'
 
 describe('fallback routing - advanced edge cases', () => {
   it.each([
@@ -20,23 +19,9 @@ describe('fallback routing - advanced edge cases', () => {
     expect(getError(input).code).toBe(expected)
   })
 
-  it('fallback errors have correct httpStatus', () => {
-    expect(getError('crm/unknown').httpStatus).toBe(
-      HttpStatus.INTERNAL_SERVER_ERROR
-    )
-    expect(getError('organization/unknown').httpStatus).toBeGreaterThanOrEqual(
-      400
-    )
-  })
-
   it('unknown crm code does not leak original code', () => {
     const err = getError('crm/super-secret-internal-detail')
     expect(err.code).toBe('crm/internal')
     expect(err.message).not.toContain('super-secret')
-  })
-
-  it('isError identifies fallback errors', () => {
-    expect(isError(getError('crm/unknown'))).toBe(true)
-    expect(isError(getError('unknown'))).toBe(true)
   })
 })

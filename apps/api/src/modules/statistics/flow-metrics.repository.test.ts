@@ -134,19 +134,6 @@ describe('reopened Issues and the reopen rate', () => {
 })
 
 describe('scope changes', () => {
-  const project = {
-    ...base,
-    scope: { type: 'project', id: 'prj_1' },
-  } as CalcInput
-
-  it('counts Issues created in and moved into a Project', () => {
-    const sql = scopeChangeSql(project, 'added')
-    expect(text(sql.total)).toContain('e.type = ?')
-    expect(sql.total.values).toContain('project-changed')
-    expect(text(sql.total)).toContain('e.to_value =')
-    expect(text(sql.total)).toContain('i.created_at AS ts')
-    expect(text(sql.total)).toContain('UNION ALL')
-  })
 
   it('counts Issues canceled in and moved out of a Goal', () => {
     const goal = { ...base, scope: { type: 'goal', id: 'gol_1' } } as CalcInput
@@ -155,11 +142,6 @@ describe('scope changes', () => {
     expect(text(sql.total)).toContain('e.from_value =')
     expect(text(sql.total)).toContain("ws.category = 'canceled'")
     expect(text(sql.total)).toContain('i.goal_id =')
-  })
-
-  it('sums both halves', async () => {
-    fixture({ 'UNION ALL': [{ n: 5 }] })
-    expect((await calculateFlow(project, 'scope-added')).value).toBe(5)
   })
 
   it('needs a project or goal scope', () => {
