@@ -34,6 +34,7 @@ describe('Home dashboard resource', () => {
       recentlyCompleted: {
         windowSeconds: 86400,
         scope: 'mine',
+        scopes: [{ value: 'mine', label: 'Mine', placement: 'tab' }],
         counts: { total: 0, agents: 0, people: 0 },
         rows: [],
       },
@@ -75,6 +76,7 @@ describe('Home dashboard resource', () => {
       recentlyCompleted: {
         windowSeconds: 86400,
         scope: 'mine',
+        scopes: [{ value: 'mine', label: 'Mine', placement: 'tab' }],
         counts: { total: 0, agents: 0, people: 0 },
         rows: [],
       },

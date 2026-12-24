@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useEffectEvent, useId, useState } from 'react'
 import {
   completedScopeSchema,
   type CompletedScope,
@@ -21,14 +21,14 @@ import {
 } from '@/design-system/primitives/avatar'
 import { buttonVariants } from '@/design-system/primitives/button'
 import { HarnessMark } from '@/features/agents/presence/harness-mark'
+import {
+  defaultCompletedScope,
+  RecentlyCompletedTabs,
+  useCompletedViewPreference,
+} from '@/features/home/recently-completed-tabs'
 import { formatCompactRelativeTime } from '@/features/agents/polling/relative-time'
 import { request } from '@/lib/client/request'
-
-const scopes = [
-  { key: 'everyone', label: 'Everyone' },
-  { key: 'projects', label: 'My projects' },
-  { key: 'mine', label: 'Mine' },
-] as const
+import { cn } from '@/lib/utils'
 
 type Row = RecentlyCompleted['rows'][number]
 type Issue = Row['issues'][number]
@@ -191,16 +191,44 @@ export function RecentlyCompletedCard({
   const error = failure?.scope === scope ? failure.message : null
   const pending = snapshot.scope !== scope && !error
 
-  useEffect(() => {
-    const synchronize = () => {
-      const value = completedScopeSchema.safeParse(
-        new URL(window.location.href).searchParams.get('completed')
-      )
-      setFailure(null)
-      setScope(value.success ? value.data : 'everyone')
+  // The URL's view, ignoring one this viewer cannot pick.
+  function scopeInUrl() {
+    const value = completedScopeSchema.safeParse(
+      new URL(window.location.href).searchParams.get('completed')
+    )
+    if (!value.success) return undefined
+    return [...initial.scopes, ...snapshot.scopes].find(
+      (option) => option.value === value.data
+    )?.value
+  }
+
+  const views = useCompletedViewPreference(
+    initial.scopes.length > 0,
+    (stored) => {
+      if (scopeInUrl()) return
+      const next = defaultCompletedScope(initial.scopes, stored)
+      if (!next || next === scope) return
+      // Kept in the URL so a server refresh reads the same view.
+      const url = new URL(window.location.href)
+      url.searchParams.set('completed', next)
+      window.history.replaceState(null, '', url)
+      setScope(next)
     }
-    window.addEventListener('popstate', synchronize)
-    return () => window.removeEventListener('popstate', synchronize)
+  )
+
+  const synchronize = useEffectEvent(() => {
+    setFailure(null)
+    setScope(
+      scopeInUrl() ??
+        defaultCompletedScope(initial.scopes, views.preference) ??
+        initial.scope
+    )
+  })
+
+  useEffect(() => {
+    const onPopState = () => synchronize()
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
   }, [])
 
   useEffect(() => {
@@ -210,7 +238,7 @@ export function RecentlyCompletedCard({
       if (!controller.signal.aborted) setFailure({ scope, message })
     }
     void request<RecentlyCompleted>(
-      `/api/home/recently-completed?completed=${scope}`,
+      `/api/home/recently-completed?completed=${encodeURIComponent(scope)}`,
       {
         signal: controller.signal,
         cache: 'no-store',
@@ -242,32 +270,40 @@ export function RecentlyCompletedCard({
       ? 'Nothing closed in the last 24 hours'
       : `${counts.total} closed in the last 24 hours · ${counts.agents} by agents`
 
+  const shownView = snapshot.scopes.find(
+    (option) => option.value === snapshot.scope
+  )
+  const emptyTitle =
+    snapshot.scope === 'mine'
+      ? 'Nothing of yours in the last 24 hours'
+      : snapshot.scope.startsWith('team:') && shownView
+        ? `Nothing completed by ${shownView.label} in the last 24 hours`
+        : 'No recently closed issues'
+  // Where an empty "Mine" points: a team, else "For you", else "Everyone".
+  const elsewhere =
+    snapshot.scope === 'mine'
+      ? (snapshot.scopes.find(
+          (option) =>
+            option.placement === 'tab' && option.value.startsWith('team:')
+        ) ??
+        snapshot.scopes.find((option) => option.value === 'for-you') ??
+        snapshot.scopes.find((option) => option.value === 'everyone'))
+      : undefined
+
   return (
     <Section className="lg:col-span-5">
       <SectionHeader
         title="Recently completed"
         action={
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <div
-              role="group"
-              aria-label="Completed issues scope"
-              className="flex min-w-0 flex-wrap gap-1"
-            >
-              {scopes.map((item) => (
-                <button
-                  key={item.key}
-                  type="button"
-                  aria-pressed={scope === item.key}
-                  onClick={() => choose(item.key)}
-                  className={buttonVariants({
-                    variant: scope === item.key ? 'secondary' : 'ghost',
-                    size: 'sm',
-                  })}
-                >
-                  {item.label}
-                </button>
-              ))}
-            </div>
+            <RecentlyCompletedTabs
+              options={snapshot.scopes}
+              selected={scope}
+              preference={views.preference}
+              pending={views.pending}
+              onChoose={choose}
+              onUpdate={views.update}
+            />
             <Link
               href="/issues?status=completed"
               className="text-small text-fg-body font-medium hover:underline"
@@ -315,8 +351,20 @@ export function RecentlyCompletedCard({
           ) : (
             <Empty>
               <EmptyHeader>
-                <EmptyTitle>No recently closed issues</EmptyTitle>
+                <EmptyTitle>{emptyTitle}</EmptyTitle>
               </EmptyHeader>
+              {elsewhere ? (
+                <button
+                  type="button"
+                  onClick={() => choose(elsewhere.value)}
+                  className={cn(
+                    buttonVariants({ variant: 'secondary', size: 'sm' }),
+                    'h-11'
+                  )}
+                >
+                  View {elsewhere.label}
+                </button>
+              ) : null}
             </Empty>
           )}
         </CardContent>

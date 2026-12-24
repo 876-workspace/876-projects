@@ -12,6 +12,8 @@ type Limits = {
   membershipId?: string | null
   readableProjectIds?: readonly string[]
   readableTeamIds?: readonly string[]
+  /** Teams the viewer belongs to; they widen "For you" and "My projects". */
+  memberTeamIds?: readonly string[]
   allowUnassignedWorkspace?: boolean
 }
 
@@ -65,31 +67,54 @@ function visibility(input: Limits) {
         : Prisma.sql`(i.team_id IS NULL OR ${teamMatch})`
     )
   }
-  if (input.scope === 'mine') {
-    constraints.push(
-      input.userId
-        ? Prisma.sql`i.assignee_user_id = ${input.userId}`
-        : Prisma.sql`FALSE`
-    )
-  }
-  if (input.scope === 'projects') {
-    const member = []
-    if (input.userId) member.push(Prisma.sql`m.user_id = ${input.userId}`)
-    if (input.membershipId)
-      member.push(Prisma.sql`m.membership_id = ${input.membershipId}`)
-    constraints.push(
-      member.length
-        ? Prisma.sql`EXISTS (
-      SELECT 1 FROM projects_project_members m
-      WHERE m.tenant_id = i.tenant_id AND m.project_id = i.project_id
-        AND (${Prisma.join(member, ' OR ')})
-    )`
-        : Prisma.sql`FALSE`
-    )
-  }
   return constraints.length
     ? Prisma.sql`AND ${Prisma.join(constraints, ' AND ')}`
     : Prisma.empty
+}
+
+/** Assigned to the viewer, closed by them, or closed from a Run they started. */
+function mine({ userId }: Limits) {
+  return userId
+    ? Prisma.sql`(a.assignee_user_id = ${userId} OR a.person_id = ${userId}
+        OR a.run_created_by_user_id = ${userId})`
+    : Prisma.sql`FALSE`
+}
+
+/** Projects the viewer is on, directly or through a member Team. */
+function myProjects(input: Limits) {
+  const member = []
+  if (input.userId) member.push(Prisma.sql`m.user_id = ${input.userId}`)
+  if (input.membershipId)
+    member.push(Prisma.sql`m.membership_id = ${input.membershipId}`)
+  const direct = member.length
+    ? Prisma.sql`EXISTS (
+      SELECT 1 FROM projects_project_members m
+      WHERE m.tenant_id = a.tenant_id AND m.project_id = a.project_id
+        AND (${Prisma.join(member, ' OR ')})
+    )`
+    : Prisma.sql`FALSE`
+  if (!input.memberTeamIds?.length) return direct
+  return Prisma.sql`(${direct} OR EXISTS (
+      SELECT 1 FROM projects_project_teams t
+      WHERE t.tenant_id = a.tenant_id AND t.project_id = a.project_id
+        AND ${membership(Prisma.sql`t.team_id`, input.memberTeamIds)}
+    ))`
+}
+
+/**
+ * The chosen view, over attributed rows: "Mine" needs the closer and the Run.
+ * It only narrows what `visibility` already allowed.
+ */
+function viewFilter(input: Limits) {
+  const { scope } = input
+  if (scope === 'everyone') return Prisma.empty
+  if (scope === 'mine') return Prisma.sql`WHERE ${mine(input)}`
+  if (scope === 'projects') return Prisma.sql`WHERE ${myProjects(input)}`
+  if (scope === 'for-you')
+    return Prisma.sql`WHERE (${mine(input)}
+      OR ${membership(Prisma.sql`a.team_id`, input.memberTeamIds ?? [])}
+      OR ${myProjects(input)})`
+  return Prisma.sql`WHERE a.team_id = ${scope.slice('team:'.length)}`
 }
 
 function closerProjection(input: Prisma.Sql) {
@@ -97,6 +122,7 @@ function closerProjection(input: Prisma.Sql) {
     SELECT i.*, CASE WHEN ev.actor_type = 'user' THEN COALESCE(ev.actor_id, ev.actor_user_id) END AS person_id,
       (ev.actor_type = 'agent' OR e.id IS NOT NULL) IS TRUE AS closed_by_agent,
       e.model_key, e.canonical_model_key, e.raw_model_identifier, e.harness_key,
+      closing_run.created_by_user_id AS run_created_by_user_id,
       launch.resolved_model AS launch_model_key
     FROM ${input} i
     LEFT JOIN LATERAL (
@@ -108,7 +134,7 @@ function closerProjection(input: Prisma.Sql) {
       LIMIT 1
     ) ev ON TRUE
     LEFT JOIN LATERAL (
-      SELECT x.id, x.model_key, x.canonical_model_key, x.raw_model_identifier, x.harness_key
+      SELECT x.id, x.run_id, x.model_key, x.canonical_model_key, x.raw_model_identifier, x.harness_key
       FROM projects_executions x
       WHERE x.tenant_id = i.tenant_id AND (
         (ev.actor_type <> 'user' AND x.id = ev.actor_id)
@@ -123,6 +149,8 @@ function closerProjection(input: Prisma.Sql) {
       ORDER BY (x.id = ev.actor_id) DESC, x.finished_at DESC NULLS LAST, x.id DESC
       LIMIT 1
     ) e ON TRUE
+    LEFT JOIN projects_runs closing_run
+      ON closing_run.tenant_id = i.tenant_id AND closing_run.id = e.run_id
     LEFT JOIN projects_execution_launch_provenance launch
       ON launch.tenant_id = i.tenant_id AND launch.execution_id = e.id
   `
@@ -132,7 +160,8 @@ function closerProjection(input: Prisma.Sql) {
 export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
   const [data] = await prisma.$queryRaw<ClosedFeedData[]>(Prisma.sql`
     WITH eligible AS NOT MATERIALIZED (
-      SELECT i.id, i.tenant_id, i.identifier, i.title, i.completed_at, i.project_id
+      SELECT i.id, i.tenant_id, i.identifier, i.title, i.completed_at, i.project_id,
+        i.team_id, i.assignee_user_id
       FROM projects_issues i
       JOIN projects_workflow_states s ON s.tenant_id = i.tenant_id AND s.id = i.workflow_state_id
       WHERE i.tenant_id = ${input.tenantId} AND i.deleted_at IS NULL AND i.archived_at IS NULL
@@ -141,7 +170,7 @@ export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
     ), day AS (
       SELECT * FROM eligible WHERE completed_at > ${BigInt(input.now - CLOSED_WINDOW_SECONDS)}
     ), attributed AS (
-      ${closerProjection(Prisma.sql`day`)}
+      SELECT a.* FROM (${closerProjection(Prisma.sql`day`)}) a ${viewFilter(input)}
     ), counted AS (
       SELECT jsonb_build_object(
         'total', COUNT(*), 'agents', COUNT(*) FILTER (WHERE closed_by_agent),
@@ -161,4 +190,17 @@ export async function readClosedFeed(input: Limits): Promise<ClosedFeedData> {
   `)
   if (!data) throw new Error('Closed issue aggregate returned no snapshot.')
   return data
+}
+
+/** Names for the Team views, in display order. */
+export async function readActiveTeams(
+  tenantId: string,
+  teamIds: readonly string[]
+): Promise<{ id: string; name: string }[]> {
+  if (!teamIds.length) return []
+  return prisma.team.findMany({
+    where: { tenantId, status: 'active', id: { in: [...teamIds] } },
+    select: { id: true, name: true },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+  })
 }

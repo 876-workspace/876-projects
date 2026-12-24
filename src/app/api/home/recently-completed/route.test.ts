@@ -16,6 +16,7 @@ const authorized = { response: null, orgId: 'org_1', userId: 'user_1' }
 const feed = {
   windowSeconds: 86400,
   scope: 'projects',
+  scopes: [],
   counts: { total: 0, agents: 0, people: 0 },
   rows: [],
 }
@@ -49,6 +50,31 @@ describe('Home recently completed route', () => {
     )
     expect(response.headers.get('cache-control')).toBe('private, no-store')
     expect(await response.json()).toEqual({ data: feed, error: null })
+  })
+  it('leaves the default view to the service', async () => {
+    const req = request('')
+    await GET(req)
+    expect(mocks.retrieve).toHaveBeenCalledWith(
+      'org_1',
+      { assigneeUserId: 'user_1' },
+      { signal: req.signal }
+    )
+  })
+  it('answers 422 for a team view the service refuses', async () => {
+    mocks.retrieve.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/invalid-issue-filter', message: 'Filter.' },
+    })
+    const response = await GET(request('completed=team:xyz'))
+    expect(mocks.retrieve).toHaveBeenCalledWith(
+      'org_1',
+      { assigneeUserId: 'user_1', completedScope: 'team:xyz' },
+      expect.anything()
+    )
+    expect(response.status).toBe(422)
+    expect((await response.json()).error.message).toBe(
+      'Choose a valid completed-work view.'
+    )
   })
   it('denies callers without issue access before reading data', async () => {
     mocks.auth.mockResolvedValue({

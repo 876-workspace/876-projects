@@ -42,8 +42,19 @@ export const homeCloserPersonSchema = z.object({
   avatar: z.string().nullable(),
 })
 
-export const completedScopeSchema = z.enum(['everyone', 'projects', 'mine'])
+/** A completed-work view: a fixed one, or one Team's (`team:<teamId>`). */
+export const completedScopeSchema = z.union([
+  z.enum(['for-you', 'everyone', 'mine', 'projects']),
+  z.templateLiteral(['team:', z.string().min(1)]),
+])
 export type CompletedScope = z.infer<typeof completedScopeSchema>
+
+export const completedScopeOptionSchema = z.object({
+  value: completedScopeSchema,
+  label: z.string(),
+  placement: z.enum(['tab', 'overflow']),
+})
+export type CompletedScopeOption = z.infer<typeof completedScopeOptionSchema>
 
 const closedIssueSchema = z.object({
   id: z.string(),
@@ -64,6 +75,8 @@ const closerSchema = z.discriminatedUnion('kind', [
 export const recentlyCompletedSchema = z.object({
   windowSeconds: z.literal(86400),
   scope: completedScopeSchema,
+  /** The views this viewer may pick, in order. The first is their default. */
+  scopes: z.array(completedScopeOptionSchema),
   counts: z.object({ total: count, agents: count, people: count }),
   rows: z
     .array(
@@ -98,9 +111,7 @@ export type HomeDashboard = z.infer<typeof homeDashboardSchema>
 
 export const homeDashboardQuerySchema = z.object({
   assigneeUserId: z.string().trim().min(1),
-  completedScope: completedScopeSchema.default('everyone'),
+  /** Left out, the server picks the viewer's default view. */
+  completedScope: completedScopeSchema.optional(),
 })
-export type HomeDashboardQuery = Omit<
-  z.output<typeof homeDashboardQuerySchema>,
-  'completedScope'
-> & { completedScope?: CompletedScope }
+export type HomeDashboardQuery = z.output<typeof homeDashboardQuerySchema>
