@@ -47,6 +47,96 @@ describe('agent session resource', () => {
     agentSessionId: 'default-session',
   })
   beforeEach(() => fetch.mockReset())
+  describe('retrieveStatus', () => {
+    const status = {
+      object: 'agent_session_status',
+      id: 'session',
+      runId: 'run',
+      parentId: null,
+      projectId: 'project',
+      briefId: null,
+      nativeRef: 'native',
+      identity: session.identity,
+      state: 'active',
+      executionStatus: 'running',
+      processStatus: 'running',
+      processAuthority: 'observed',
+      runtime: {
+        provider: 'local',
+        authority: 'observed',
+        accessMode: null,
+        pid: 42,
+      },
+      outcome: null,
+      endReason: null,
+      stage: 'implementing',
+      currentTask: 'Reading the plan',
+      quotaWait: null,
+      lastActivityAt: '2026-10-24T00:00:00Z',
+      endedAt: null,
+      revision: 'r1',
+    }
+    const lastRequest = () => fetch.mock.calls.at(-1)!
+
+    it('asks for the state alone', async () => {
+      fetch.mockResolvedValue(response(status))
+      const result = await client.agentSessions.retrieveStatus('org', 'session')
+      expect(result).toEqual({ data: status, error: null })
+      const [url, init] = lastRequest()
+      expect(String(url)).toBe(
+        'http://projects.test/v1/organizations/org/delivery/agent-sessions/session?view=status'
+      )
+      expect(new Headers(init?.headers).has('if-none-match')).toBe(false)
+    })
+
+    it('answers with the known status when nothing changed', async () => {
+      fetch.mockResolvedValue(response(status))
+      const { data: known } = await client.agentSessions.retrieveStatus(
+        'org',
+        'session'
+      )
+      fetch.mockResolvedValue(new Response(null, { status: 304 }))
+      const result = await client.agentSessions.retrieveStatus(
+        'org',
+        'session',
+        { known: known! }
+      )
+      expect(new Headers(lastRequest()[1]?.headers).get('if-none-match')).toBe(
+        '"r1"'
+      )
+      expect(result.data).toBe(known)
+    })
+
+    it('answers with the new status when it changed, and with the error when it failed', async () => {
+      const known = { ...status } as never
+      fetch.mockResolvedValue(
+        response({ ...status, state: 'ended', revision: 'r2' })
+      )
+      const changed = await client.agentSessions.retrieveStatus(
+        'org',
+        'session',
+        { known }
+      )
+      expect(changed.data).toMatchObject({ state: 'ended', revision: 'r2' })
+      fetch.mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            data: null,
+            error: { code: 'agent-sessions/not-found', message: 'Not found' },
+          }),
+          { status: 404, headers: { 'content-type': 'application/json' } }
+        )
+      )
+      const failed = await client.agentSessions.retrieveStatus(
+        'org',
+        'session',
+        { known }
+      )
+      expect(failed.data).toBeNull()
+      expect(failed.error?.code).toBe('agent-sessions/not-found')
+    })
+  })
+
   it('preserves delegated assignment and runtime information', async () => {
     fetch.mockResolvedValue(
       response({

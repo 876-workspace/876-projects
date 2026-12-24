@@ -83,11 +83,12 @@ export async function projectIdForExecution(
 ): Promise<string | null> {
   const tenantId = await tenantIdFor(organizationId)
   if (!tenantId) return null
-  const execution = await prisma.execution.findFirst({
-    where: { tenantId, id: param(req, 'executionId') },
-    select: { run: { select: { projectId: true } } },
+  // Through the Run, which takes one statement where the relation takes two.
+  const run = await prisma.run.findFirst({
+    where: { tenantId, executions: { some: { id: param(req, 'executionId') } } },
+    select: { projectId: true },
   })
-  return execution?.run?.projectId ?? null
+  return run?.projectId ?? null
 }
 
 export async function projectIdForReport(

@@ -73,7 +73,7 @@ it('waits for future workers despite an initially unavailable API and historical
     ['--any', '--parent', parent, '--since', 'now', '--json'],
     {
       client: { call } as unknown as DaemonClient,
-      api: { session } as unknown as DaemonApi,
+      api: { wholeSession: session } as unknown as DaemonApi,
       now: () => 10000,
       machineId: null,
       inactivityTimeoutMs: 0,

@@ -467,25 +467,32 @@ describe('daemon command-channel', () => {
 describe('daemon command-channel idle backoff', () => {
   afterEach(() => vi.useRealTimers())
 
-  function idleChannel(extra: { activitySignature?: () => string } = {}) {
-    const commands = vi.fn(async () => [])
+  function idleChannel(
+    extra: {
+      activitySignature?: () => string
+      commands?: () => Promise<unknown[]>
+      startDelegation?: () => Promise<{ ok: boolean }>
+    } = {}
+  ) {
+    const commands = vi.fn(extra.commands ?? (async () => []))
     const capabilities = vi.fn(async () => ({ remoteContinue: true }))
     const channel = startCommandChannel({
       machineId: 'machine-uuid',
       api: () =>
         ({
           commands,
-          ackCommand: vi.fn(),
+          ackCommand: vi.fn(async () => true),
           capabilities,
         }) as unknown as DaemonApi,
       launchResume: vi.fn(),
       log: vi.fn(),
-      ...extra,
+      activitySignature: extra.activitySignature,
+      startDelegation: extra.startDelegation as never,
     })
     return { channel, commands, capabilities }
   }
 
-  it('polls at 15, 30 then 60 s while idle, never under 15 s, and asks for capabilities once a minute', async () => {
+  it('polls at 15, 30 then 60 s while idle, never under 15 s, and asks for capabilities once', async () => {
     vi.useFakeTimers()
     const { channel, commands, capabilities } = idleChannel()
     await vi.advanceTimersByTimeAsync(14_999)
@@ -498,8 +505,8 @@ describe('daemon command-channel idle backoff', () => {
     expect(commands).toHaveBeenCalledTimes(3)
     await vi.advanceTimersByTimeAsync(60_000)
     expect(commands).toHaveBeenCalledTimes(4)
-    // 4 polls over 165 s: capabilities are read at most once a minute.
-    expect(capabilities.mock.calls.length).toBeLessThanOrEqual(3)
+    // Capabilities are kept for five minutes.
+    expect(capabilities).toHaveBeenCalledTimes(1)
     channel.stop()
   })
 
@@ -515,6 +522,38 @@ describe('daemon command-channel idle backoff', () => {
     channel.markActivity()
     await vi.advanceTimersByTimeAsync(15_000)
     expect(commands).toHaveBeenCalledTimes(4)
+    channel.stop()
+  })
+
+  it('starts queued work on an idle machine within 60 s, then polls faster again', async () => {
+    vi.useFakeTimers()
+    const queued: unknown[][] = []
+    const startDelegation = vi.fn(async () => ({ ok: true }))
+    const { channel, commands } = idleChannel({
+      commands: async () => queued.shift() ?? [],
+      startDelegation,
+    })
+    // Idle for ten minutes: the backoff has reached one poll a minute.
+    await vi.advanceTimersByTimeAsync(10 * 60_000)
+    expect(commands.mock.calls.length).toBeLessThanOrEqual(12)
+    // Queued just after a poll, so this is the longest possible wait.
+    const idle = commands.mock.calls.length
+    while (commands.mock.calls.length === idle)
+      await vi.advanceTimersByTimeAsync(1_000)
+    queued.push([
+      {
+        id: 'dcmd_1',
+        kind: 'delegate_start',
+        payload: { executionId: 'agex_1', cwd: '/work' },
+      },
+    ])
+    await vi.advanceTimersByTimeAsync(58_000)
+    expect(startDelegation).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(2_000)
+    expect(startDelegation).toHaveBeenCalledTimes(1)
+    const found = commands.mock.calls.length
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(commands).toHaveBeenCalledTimes(found + 1)
     channel.stop()
   })
 })

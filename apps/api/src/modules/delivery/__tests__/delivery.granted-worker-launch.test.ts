@@ -137,8 +137,20 @@ vi.mock('../delivery.repository.js', () => ({
     mocks.tokens.set(row.tokenHash as string, { ...row, revokedAt: null })
     return row
   },
-  retrieveDelegationTokenByHash: async (_tenant: string, hash: string) =>
-    mocks.tokens.get(hash) ?? null,
+  retrieveDelegationGrant: async (_tenant: string, hash: string) => {
+    const token = mocks.tokens.get(hash)
+    return token
+      ? {
+          token,
+          execution: {
+            status: 'running',
+            parentExecutionId: 'exec_parent',
+            briefId: null,
+          },
+          createdByUserId: mocks.runCreator,
+        }
+      : null
+  },
   retrieveExecutionWithContext: async () => null,
   createAccessRequest: async (row: Record<string, unknown>) => {
     mocks.accessRequests.push(row)

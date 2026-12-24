@@ -1,3 +1,6 @@
+import { homedir } from 'node:os'
+
+import { flushSessionUpdate, readSessionState } from '@876/agent-runtime'
 import {
   STANDING_SESSION_ACTOR_ID,
   dependencyOrderWarningSchema,
@@ -4826,6 +4829,15 @@ export async function handleExecutionReportSubmit(
   const { execution, ...input } = parsed.data
   const ownAuthz = requireExecutionWrite(config, execution)
   if (ownAuthz) return ownAuthz
+  // A plan or activity line the hooks still hold goes out before the report.
+  await flushSessionUpdate(homedir(), execution, async (id, update) => {
+    const sent = await client.agentSessions.update(
+      config.organizationId,
+      id,
+      update
+    )
+    if (sent.error) throw new Error(sent.error.message)
+  }).catch(() => undefined)
   const created = await withSessionActivity(execution, () =>
     client.delivery.executions.reports.create(
       config.organizationId,
@@ -4838,7 +4850,8 @@ export async function handleExecutionReportSubmit(
   if (created.data.findings?.length) {
     text += `\n\nReport check (does not block): ${created.data.findings.map((f) => f.text).join(' ')}`
   }
-  const session = await client.agentSessions.retrieve(
+  const session = await readSessionState(
+    client.agentSessions,
     config.organizationId,
     execution
   )

@@ -35,7 +35,11 @@ import {
 } from '@876/projects/agent-lineage'
 import { readState } from '@876/projects/agent-session-state'
 
-import type { AgentSession, ExecutionReport } from '@876/projects'
+import type {
+  AgentSession,
+  AgentSessionStatus,
+  ExecutionReport,
+} from '@876/projects'
 
 import { catalogHarnessKey } from '../harness.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
@@ -186,7 +190,9 @@ export const DEFAULT_TIMING: EngineTiming = {
   startupNoticeMs: DEFAULT_STARTUP_NOTICE_MS,
   startupWindowMs: 240_000,
   startupPollMs: 30_000,
-  sessionPollMs: 15_000,
+  // A backstop only: a cancel arrives on the command channel and the harness
+  // log and tap already show activity and quota refusals.
+  sessionPollMs: 120_000,
   reportWaitMs: 30_000,
   reportPollMs: 5000,
   killGraceMs: 10_000,
@@ -202,7 +208,9 @@ export const DEFAULT_TIMING: EngineTiming = {
  * Returns a cancellation detail when the server explicitly cancelled the
  * execution, or null. An Issue closing or a Run ending is not a cancellation.
  */
-export function serverCancellationReason(session: AgentSession): string | null {
+export function serverCancellationReason(
+  session: Pick<AgentSession, 'processStatus' | 'endReason'>
+): string | null {
   if (session.processStatus === 'cancelled') {
     return session.endReason?.detail ?? 'Execution cancelled on server'
   }
@@ -343,7 +351,9 @@ const TERMINAL_REMOTE_STATUSES = new Set([
   'cancelled',
 ])
 
-function isRemoteSessionTerminal(session: AgentSession): boolean {
+function isRemoteSessionTerminal(
+  session: Pick<AgentSession, 'endedAt' | 'state' | 'processStatus'>
+): boolean {
   return (
     session.endedAt != null ||
     session.state === 'ended' ||
@@ -967,7 +977,7 @@ export class Engine {
    */
   private async ownedByOtherProcess(
     entry: Pick<Entry, 'id' | 'managed' | 'pid' | 'executionId' | 't3Thread'>,
-    session: AgentSession | null
+    session: Pick<AgentSession, 'processAuthority' | 'runtime'> | null
   ): Promise<boolean> {
     if (entry.managed || !entry.executionId) return false
     if (Boolean(entry.t3Thread) && session?.processAuthority === 'external')
@@ -1380,7 +1390,7 @@ export class Engine {
     const isT3 = Boolean(
       params.t3Thread || known?.t3Thread || params.threadRef || known?.threadRef
     )
-    let resolvedSession: AgentSession | null | undefined
+    let resolvedSession: AgentSessionStatus | null | undefined
     if (
       params.executionId &&
       (!known || known.executionId !== params.executionId)
@@ -1533,7 +1543,7 @@ export class Engine {
   /** Creates the observed binding and marks the process running (once). */
   private async ensureBinding(
     entry: Entry,
-    knownSession?: AgentSession | null
+    knownSession?: AgentSessionStatus | null
   ) {
     if (!entry.executionId || this.bound.has(entry.id)) return
     this.bound.add(entry.id)
@@ -3751,12 +3761,8 @@ export class Engine {
       ?.session(entry.executionId)
       .catch(() => null)
     if (!session || this.stopped) return
-    const apiActivity = Math.max(
-      parseIsoMs(session.lastActivityAt) ?? 0,
-      parseIsoMs(session.runtimeSummary?.lastActivityAt) ?? 0,
-      parseIsoMs(session.activity?.at) ?? 0
-    )
-    if (apiActivity > 0) this.recordActivity(entry.id, apiActivity)
+    const apiActivity = parseIsoMs(session.lastActivityAt)
+    if (apiActivity) this.recordActivity(entry.id, apiActivity)
     if (isRemoteSessionTerminal(session))
       this.rememberEndedRemoteDep(entry.executionId)
     const cancelReason = serverCancellationReason(session)
@@ -3768,14 +3774,13 @@ export class Engine {
       entry.managed &&
       !this.liveEvidence.has(entry.id) &&
       !this.intents.has(entry.id) &&
-      session.runtimeSummary?.waiting?.reason === 'quota'
+      session.quotaWait
     ) {
       await this.handleLiveQuotaOrAuth(
         entry,
         {
           class: 'quota',
-          evidence:
-            session.runtimeSummary.waiting.detail ?? 'Account quota exhausted.',
+          evidence: session.quotaWait.detail ?? 'Account quota exhausted.',
         },
         '',
         now
@@ -3975,7 +3980,7 @@ export class Engine {
           : await this.awaitWorkerReport(executionId)
         : null
     const session = executionId
-      ? ((await api?.session(executionId)) ?? null)
+      ? ((await api?.wholeSession(executionId)) ?? null)
       : null
     const ownedElsewhere = await this.ownedByOtherProcess(entry, session)
     const writtenReport =
@@ -4529,7 +4534,7 @@ export class Engine {
       .map((entry) => this.summary(entry))
     const known = new Set(local.map((child) => child.executionId))
     const remote = parentId
-      ? ((await this.options.api()?.session(parentId))?.children ?? []).filter(
+      ? ((await this.options.api()?.wholeSession(parentId))?.children ?? []).filter(
           (child) => child.parentId === undefined || child.parentId === parentId
         )
       : []

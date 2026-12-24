@@ -1719,7 +1719,7 @@ describe('delivery handlers', () => {
       client.delivery.executions.reports,
       'create'
     ).mockResolvedValueOnce({ data: mockReport, error: null })
-    vi.spyOn(client.agentSessions, 'retrieve').mockResolvedValueOnce({
+    vi.spyOn(client.agentSessions, 'retrieveStatus').mockResolvedValueOnce({
       data: { runId: 'run_1' },
       error: null,
     } as never)

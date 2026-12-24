@@ -1,3 +1,4 @@
+import { readSessionState } from '@876/agent-runtime'
 import { createHash } from 'node:crypto'
 import { opendir, open, realpath } from 'node:fs/promises'
 import { constants } from 'node:fs'
@@ -252,7 +253,8 @@ async function resolveRunId(
   const executionId = currentExecutionId(config)
   if (!executionId) return undefined
   try {
-    const session = await client.agentSessions.retrieve(
+    const session = await readSessionState(
+      client.agentSessions,
       config.organizationId,
       executionId
     )

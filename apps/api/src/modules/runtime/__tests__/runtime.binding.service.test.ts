@@ -257,6 +257,16 @@ describe('claimBindingForExecution', () => {
   })
 })
 
+function ingestObserver(overrides = {}) {
+  return {
+    id: 'rtobs_1',
+    harnessKey: 'claude-code',
+    harnessVersion: null,
+    stoppedAt: null,
+    ...overrides,
+  }
+}
+
 describe('resolveIngestBinding', () => {
   it('reuses the live binding and creates generation zero', async () => {
     const live = bindingRow()
@@ -264,7 +274,7 @@ describe('resolveIngestBinding', () => {
 
     const reused = await service.resolveIngestBinding(
       tenantId,
-      'rtobs_1',
+      ingestObserver(),
       'prj_1',
       'native_1'
     )
@@ -275,7 +285,7 @@ describe('resolveIngestBinding', () => {
     mocks.createBinding.mockImplementation(async (data: unknown) => data)
     const created = await service.resolveIngestBinding(
       tenantId,
-      'rtobs_1',
+      ingestObserver(),
       'prj_1',
       'native_1'
     )
@@ -328,19 +338,12 @@ describe('endSupersededExecutionBinding', () => {
 
 describe('machineId and harnessVersion binding persistence', () => {
   it('persists machineId and harnessVersion on ingest binding creation and updates live identity', async () => {
-    mocks.retrieveObserver.mockResolvedValue({
-      id: 'rtobs_1',
-      stoppedAt: null,
-      harnessVersion: '0.12.0',
-      capabilitiesJson: [],
-      recognizedClassCounts: {},
-    })
     mocks.findLatestBinding.mockResolvedValue(null)
     mocks.createBinding.mockImplementation(async (data: unknown) => data)
 
     const created = await service.resolveIngestBinding(
       tenantId,
-      'rtobs_1',
+      ingestObserver({ harnessVersion: '0.12.0' }),
       'prj_1',
       'native_t3',
       { machineId: 'mach_1' }
@@ -354,7 +357,7 @@ describe('machineId and harnessVersion binding persistence', () => {
     mocks.findLatestBinding.mockResolvedValue(existing)
     const updated = await service.resolveIngestBinding(
       tenantId,
-      'rtobs_1',
+      ingestObserver(),
       'prj_1',
       'native_1',
       { machineId: 'mach_2', harnessVersion: '0.12.1' }

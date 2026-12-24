@@ -1,16 +1,23 @@
+import { isDeepStrictEqual } from 'node:util'
 import type { EnrollMachine, MachineHeartbeat } from '@876/projects/contracts'
 import type { CheckoutReport } from '@876/projects/contracts'
 import {
   RUNNING_LEASE_SECONDS,
   TERMINAL_STATES,
 } from '../execution-requests/execution-request.policy.js'
-import { claimsVersion } from '../issue-claims/issue-claim.pathcheck.js'
+import { claimsVersionQuery } from '../issue-claims/issue-claim.pathcheck.js'
 import { reportUncommitted } from '../issue-claims/issue-claim.uncommitted.js'
-import { Prisma } from '../../db/generated/prisma/client.js'
+import {
+  Prisma,
+  type ExecutionRuntimeBinding,
+  type MachineCommand,
+} from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { readSections } from '../../db/json-sections.js'
 import {
   endClosedRunExecutions,
   endOrphanExecutions,
+  mayEndExecutions,
 } from './delivery.execution-sweep.js'
 import {
   latestTimestamp,
@@ -236,6 +243,15 @@ export function listLimitSnapshots(tenantId: string) {
   })
 }
 
+/** Whether the machine is known, without reading the reports on its row. */
+export async function machineExists(tenantId: string, machineId: string) {
+  const row = await prisma.machine.findUnique({
+    where: { tenantId_id: { tenantId, id: machineId } },
+    select: { id: true },
+  })
+  return row !== null
+}
+
 export function findMachineById(tenantId: string, machineId: string) {
   return prisma.machine.findUnique({
     where: { tenantId_id: { tenantId, id: machineId } },
@@ -253,6 +269,17 @@ export async function hasActiveMachineEnrollment(
   return Boolean(row)
 }
 
+/** The machine column that holds each large report of a heartbeat. */
+const REPORT_COLUMNS = {
+  facts: 'facts',
+  inventories: 'inventories',
+  processes: 'observedProcesses',
+  stopCandidates: 'stopCandidates',
+  heavyStats: 'heavyStats',
+} as const satisfies Partial<
+  Record<keyof MachineHeartbeat, keyof Prisma.MachineSelect>
+>
+
 export async function recordMachineHeartbeat(
   tenantId: string,
   machineId: string,
@@ -262,7 +289,23 @@ export async function recordMachineHeartbeat(
   return prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${machineId}`}, 0))`
     const where = { tenantId_id: { tenantId, id: machineId } }
-    const machine = await tx.machine.findUnique({ where })
+    // A machine row holds large reports: read only those this body repeats.
+    const machine = await tx.machine.findUnique({
+      where,
+      select: {
+        id: true,
+        draining: true,
+        retiredAt: true,
+        lastHeartbeatAt: true,
+        sampledAt: true,
+        harnessInventoryAt: true,
+        observedProcesses: body.processes !== undefined,
+        facts: body.facts !== undefined,
+        inventories: body.inventories !== undefined,
+        stopCandidates: body.stopCandidates !== undefined,
+        heavyStats: body.heavyStats !== undefined,
+      },
+    })
     if (!machine || machine.retiredAt != null) return null
     // Empty repeats never replace observations. The previous heartbeat remains
     // fresh enough to cover the existing dispatch lease and cleanup interval.
@@ -294,8 +337,14 @@ export async function recordMachineHeartbeat(
         ? body.t3LinkedEnvironments
         : body.facts?.t3LinkedEnvironments
 
+    /** True for a report that was sent and is not what the row already holds. */
+    const reports = (key: keyof typeof REPORT_COLUMNS) =>
+      Boolean(body[key]) &&
+      !isDeepStrictEqual(machine[REPORT_COLUMNS[key]], body[key])
+
     const updated = await tx.machine.update({
       where,
+      select: { id: true, draining: true, observedProcesses: true },
       data: {
         lastHeartbeatAt: now,
         updatedAt: now,
@@ -309,7 +358,9 @@ export async function recordMachineHeartbeat(
         (!machine.sampledAt || BigInt(sampledAt) > machine.sampledAt)
           ? { sampledAt: BigInt(sampledAt) }
           : {}),
-        ...(body.facts ? { facts: body.facts, ...machineSystemColumns(body.facts) } : {}),
+        ...(body.facts && reports('facts')
+          ? { facts: body.facts, ...machineSystemColumns(body.facts) }
+          : {}),
         ...(newer ? diskColumns(body.snapshot!) : !machine.sampledAt && body.facts ? diskColumns(body.facts) : {}),
         ...(inventoryAt !== null ? { harnessInventoryAt: inventoryAt } : {}),
         ...(nextT3EnvironmentId !== undefined
@@ -324,16 +375,16 @@ export async function recordMachineHeartbeat(
                   : (nextT3LinkedEnvironments as Prisma.InputJsonValue),
             }
           : {}),
-        ...(body.processes
+        ...(reports('processes')
           ? { observedProcesses: body.processes as Prisma.InputJsonValue }
           : {}),
-        ...(body.stopCandidates
+        ...(reports('stopCandidates')
           ? { stopCandidates: body.stopCandidates as Prisma.InputJsonValue }
           : {}),
-        ...(body.heavyStats
+        ...(reports('heavyStats')
           ? { heavyStats: body.heavyStats as Prisma.InputJsonValue }
           : {}),
-        ...(newerInventory
+        ...(newerInventory && reports('inventories')
           ? { inventories: body.inventories as Prisma.InputJsonValue }
           : {}),
       },
@@ -406,8 +457,10 @@ export async function recordMachineHeartbeat(
       }
     }
     // Include this heartbeat's observations in the tenant-wide cleanup cycle.
-    await endClosedRunExecutions(tx, tenantId, now)
-    await endOrphanExecutions(tx, tenantId, now)
+    if (await mayEndExecutions(tx, tenantId, now)) {
+      await endClosedRunExecutions(tx, tenantId, now)
+      await endOrphanExecutions(tx, tenantId, now)
+    }
     return updated
   })
 }
@@ -495,27 +548,70 @@ export async function markBindingsLost(
   return result.count
 }
 
-/** T3-backed bindings on a machine whose Execution was accepted and whose warm thread is not yet stopped. */
-export function listAcceptedT3Bindings(tenantId: string, machineId: string) {
-  return prisma.executionRuntimeBinding.findMany({
-    where: {
-      tenantId,
-      machineId,
-      threadRef: { not: null },
-      runtimeStatus: {
-        in: ['pending', 'starting', 'connected', 'running', 'exited'],
-      },
-      execution: { accepted: true },
-    },
-    select: {
-      executionId: true,
-      provider: true,
-      harness: true,
-      threadRef: true,
-      runRef: true,
-      metadata: true,
-    },
-  })
+/** Most commands one heartbeat hands to a machine. */
+const COMMAND_LIMIT = 20
+
+/**
+ * What the answer to a heartbeat carries, in one statement: the claims
+ * version, the tenant's repositories, the T3-backed bindings on the machine
+ * whose Execution was accepted and whose warm thread is not yet stopped, and
+ * the commands no report has answered yet, which it marks delivered.
+ */
+export async function readHeartbeatAnswer(
+  tenantId: string,
+  machineId: string,
+  now: bigint
+) {
+  const { claims, repositories, acceptedT3Bindings, commands } =
+    await readSections<{
+      claims: { version: string }
+      repositories: { id: string; url: string }
+      acceptedT3Bindings: Pick<
+        ExecutionRuntimeBinding,
+        | 'executionId'
+        | 'provider'
+        | 'harness'
+        | 'threadRef'
+        | 'runRef'
+        | 'metadata'
+      >
+      commands: PendingCommand & { delivered: boolean }
+    }>(prisma, {
+      claims: claimsVersionQuery(tenantId),
+      repositories: Prisma.sql`
+        SELECT id, url FROM projects_repositories
+        WHERE tenant_id = ${tenantId} ORDER BY name, id`,
+      acceptedT3Bindings: Prisma.sql`
+        SELECT b.execution_id AS "executionId", b.provider, b.harness,
+          b.thread_ref AS "threadRef", b.run_ref AS "runRef", b.metadata
+        FROM projects_execution_runtime_bindings b
+        JOIN projects_executions e
+          ON e.tenant_id = b.tenant_id AND e.id = b.execution_id
+        WHERE b.tenant_id = ${tenantId} AND b.machine_id = ${machineId}
+          AND b.thread_ref IS NOT NULL AND e.accepted
+          AND b.runtime_status IN
+            ('pending', 'starting', 'connected', 'running', 'exited')`,
+      commands: Prisma.sql`
+        SELECT id, kind, run_id AS "runId", pid, start_time AS "startTime",
+          requested_by AS "requestedBy", requested_at AS "requestedAt",
+          delivered_at IS NOT NULL AS delivered
+        FROM projects_machine_commands
+        WHERE tenant_id = ${tenantId} AND machine_id = ${machineId}
+          AND completed_at IS NULL
+        ORDER BY requested_at LIMIT ${COMMAND_LIMIT}`,
+    })
+  const fresh = commands.filter((command) => !command.delivered)
+  if (fresh.length)
+    await prisma.machineCommand.updateMany({
+      where: { tenantId, id: { in: fresh.map((command) => command.id) } },
+      data: { deliveredAt: now },
+    })
+  return {
+    claimsVersion: claims[0]!.version,
+    repositories,
+    acceptedT3Bindings,
+    commands,
+  }
 }
 
 /** The Runs and open state of the Executions that observed processes name. */
@@ -532,25 +628,11 @@ export function listExecutionsByIds(tenantId: string, ids: string[]) {
   })
 }
 
-/** Commands not yet answered by a report; marks them delivered. */
-export async function takePendingCommands(
-  tenantId: string,
-  machineId: string,
-  now: bigint
-) {
-  const rows = await prisma.machineCommand.findMany({
-    where: { tenantId, machineId, completedAt: null },
-    orderBy: { requestedAt: 'asc' },
-    take: 20,
-  })
-  const fresh = rows.filter((row) => row.deliveredAt === null)
-  if (fresh.length)
-    await prisma.machineCommand.updateMany({
-      where: { tenantId, id: { in: fresh.map((row) => row.id) } },
-      data: { deliveredAt: now },
-    })
-  return rows
-}
+/** The part of a command that a machine is told. */
+export type PendingCommand = Pick<
+  MachineCommand,
+  'id' | 'kind' | 'runId' | 'pid' | 'startTime' | 'requestedBy'
+> & { requestedAt: number | bigint }
 
 export function createMachineCommand(data: {
   id: string
@@ -621,9 +703,4 @@ export async function recordCheckouts(
       timestamp: now,
     })
   })
-}
-
-/** The change marker the heartbeat response carries for the daemon's path index. */
-export async function readClaimsVersion(tenantId: string) {
-  return prisma.$transaction((tx) => claimsVersion(tx, tenantId))
 }

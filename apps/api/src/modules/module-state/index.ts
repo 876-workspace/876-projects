@@ -1,4 +1,5 @@
 export {
+  listModules,
   listModuleStates,
   effectiveModules,
   updateModuleState,

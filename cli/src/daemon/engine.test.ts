@@ -14,7 +14,7 @@ import { join } from 'node:path'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentSession, ExecutionReport } from '@876/projects'
+import type { AgentSessionStatus, ExecutionReport } from '@876/projects'
 import { daemonPaths, type DaemonHttpApi } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
@@ -37,6 +37,7 @@ import {
 import { emptyState, type Entry } from './state.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
 import { isProcessAlive } from './watcher.js'
+import { withWholeSession, type FakeDaemonApi } from './api-fake.js'
 
 const TIMING = {
   pollMs: 20,
@@ -81,7 +82,7 @@ const api = (): DaemonApi =>
         processStatus: 'connected',
         endedAt: null,
         state: 'active',
-      } as unknown as AgentSession
+      } as unknown as AgentSessionStatus
     },
     async reports() {
       return []
@@ -92,7 +93,9 @@ const api = (): DaemonApi =>
   }) as unknown as DaemonApi
 
 async function createEngine(
-  extra: Partial<EngineOptions> = {},
+  extra: Partial<Omit<EngineOptions, 'api'>> & {
+    api?: () => FakeDaemonApi | null
+  } = {},
   state = emptyState()
 ) {
   const paths = daemonPaths(home)
@@ -123,13 +126,16 @@ async function createEngine(
     state,
     journal,
     outbox,
-    api,
     log: () => {},
     timing: TIMING,
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
     readPressure: async () => 'some avg10=0.00',
     oomKilled: async () => false,
     ...extra,
+    api: () => {
+      const fake = (extra.api ?? api)()
+      return fake && withWholeSession(fake)
+    },
   })
   engines.push(engine)
   return { engine, outbox }
@@ -1236,7 +1242,7 @@ describe('reboot recovery', () => {
                 },
                 endedAt: null,
                 state: 'active',
-              } as unknown as AgentSession
+              } as unknown as AgentSessionStatus
             },
             async reports() {
               return []
@@ -1793,7 +1799,7 @@ describe('Engine issue-closure cancellation, lost-execution recovery, and waiter
         processStatus: 'running',
         outcome: 'completed',
         endReason: null,
-      } as unknown as AgentSession)
+      } as unknown as AgentSessionStatus)
     ).toBeNull()
     expect(
       serverCancellationReason({
@@ -1802,7 +1808,7 @@ describe('Engine issue-closure cancellation, lost-execution recovery, and waiter
         processStatus: 'running',
         outcome: 'cancelled',
         endReason: { reason: 'auto-ended', detail: 'Issue closed' },
-      } as unknown as AgentSession)
+      } as unknown as AgentSessionStatus)
     ).toBeNull()
 
     let closed = false
@@ -1831,7 +1837,7 @@ describe('Engine issue-closure cancellation, lost-execution recovery, and waiter
                 outcome: null,
                 endReason: null,
                 children: [],
-              }) as unknown as AgentSession
+              }) as unknown as AgentSessionStatus
         },
         async reports() {
           return []
@@ -1893,7 +1899,7 @@ describe('Engine issue-closure cancellation, lost-execution recovery, and waiter
             outcome: null,
             endReason: null,
             children: [],
-          } as unknown as AgentSession
+          } as unknown as AgentSessionStatus
         },
         async openSessionsOnMachine() {
           return [
@@ -2042,7 +2048,7 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
                 },
                 endedAt: null,
                 state: 'active',
-              } as unknown as AgentSession
+              } as unknown as AgentSessionStatus
             },
             async reports() {
               return []
@@ -2339,7 +2345,7 @@ describe('PROJ-180: Execution ends only when its process and descendants exit', 
             processStatus: 'starting',
             endedAt: null,
             state: 'active',
-          } as unknown as AgentSession
+          } as unknown as AgentSessionStatus
         },
         async reports() {
           return []
@@ -2802,7 +2808,7 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
     await engine.cancel('exe_other', 'cleanup')
   })
 
-  it('stops a connected worker when the server session reports runtimeSummary.waiting.reason === quota', async () => {
+  it('stops a connected worker when the API says it waits for quota', async () => {
     let waitingQuota = false
     const { engine, outbox } = await createEngine({
       timing: { ...TIMING, pollMs: 20, sessionPollMs: 20, startupPollMs: 10 },
@@ -2818,24 +2824,13 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
               processStatus: 'connected',
               endedAt: null,
               state: 'active',
-              runtimeSummary: waitingQuota
+              quotaWait: waitingQuota
                 ? {
-                    source: 'stream',
-                    observerHealth: 'healthy',
-                    openTurnStartedAt: null,
-                    currentTool: null,
-                    filesTouched: { count: 0, recent: [] },
-                    tokens: null,
-                    lastActivityAt: null,
-                    waiting: {
-                      reason: 'quota',
-                      since: new Date().toISOString(),
-                      detail: 'Quota reached on server projection',
-                    },
-                    endClass: null,
+                    since: new Date().toISOString(),
+                    detail: 'Quota reached on server projection',
                   }
-                : undefined,
-            } as unknown as AgentSession
+                : null,
+            } as unknown as AgentSessionStatus
           },
           async reports() {
             return []
@@ -3051,7 +3046,7 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
                 pidStartTime: selfStart,
               },
               children: [],
-            } as unknown as AgentSession
+            } as unknown as AgentSessionStatus
           }
           return {
             id,
@@ -3063,7 +3058,7 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
             outcome: null,
             endReason: null,
             children: [],
-          } as unknown as AgentSession
+          } as unknown as AgentSessionStatus
         },
         async openSessionsOnMachine() {
           const base = {
@@ -3174,7 +3169,7 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
               outcome: firstEnded ? 'cancelled' : null,
               endReason: null,
               children: [],
-            } as unknown as AgentSession
+            } as unknown as AgentSessionStatus
           }
           return {
             id,
@@ -3185,7 +3180,7 @@ describe('PROJ-244: stalled worker and mid-run quota detection', () => {
             outcome: null,
             endReason: null,
             children: [],
-          } as unknown as AgentSession
+          } as unknown as AgentSessionStatus
         },
         async reports() {
           return []

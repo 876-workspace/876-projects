@@ -3,7 +3,7 @@ const { tx, database } = vi.hoisted(() => {
   const tx = {
     $executeRaw: vi.fn(),
     $queryRaw: vi.fn(),
-    execution: { findMany: vi.fn(), updateManyAndReturn: vi.fn() },
+    execution: { findFirst: vi.fn(), findMany: vi.fn(), updateManyAndReturn: vi.fn() },
     executionRuntimeBinding: { findMany: vi.fn(), updateMany: vi.fn() },
     delegationAccessRequest: { updateMany: vi.fn() },
     workHandoffItem: { updateMany: vi.fn() },
@@ -61,6 +61,7 @@ beforeEach(() => {
   tx.machine.findMany.mockResolvedValue([])
   tx.machineEnrollment.findFirst.mockResolvedValue(null)
   tx.machineEnrollment.updateMany.mockResolvedValue({ count: 0 })
+  tx.execution.findFirst.mockResolvedValue({ id: 'candidate' })
   tx.execution.findMany.mockResolvedValue([])
   tx.executionRuntimeBinding.findMany.mockResolvedValue([])
   tx.runDispatchItem.findMany.mockResolvedValue([])
@@ -144,6 +145,14 @@ describe('delivery.machine repository', () => {
       where: expect.objectContaining({ tenantId: 'tenant', id: { in: ['orphan'] } }),
       data: expect.objectContaining({ finishedAt: 10_000n, terminationReason: expect.stringMatching(/^lost: /) }),
     }))
+  })
+
+  it('runs no sweep when no execution could be ended', async () => {
+    tx.machine.findUnique.mockResolvedValue({ id: 'machine', retiredAt: null })
+    tx.execution.findFirst.mockResolvedValue(null)
+    await recordMachineHeartbeat('tenant', 'machine', { sampledAt: 1 }, 2000n)
+    expect(tx.execution.findMany).not.toHaveBeenCalled()
+    expect(tx.machine.findMany).not.toHaveBeenCalled()
   })
 
   it('stores the incoming process observations before checking for orphans', async () => {

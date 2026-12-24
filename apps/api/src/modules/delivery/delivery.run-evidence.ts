@@ -1,5 +1,9 @@
 import { Prisma } from '../../db/generated/prisma/client.js'
-import { bigints, readSections } from '../../db/json-sections.js'
+import {
+  bigints,
+  readSections,
+  type SectionReader,
+} from '../../db/json-sections.js'
 import type { deriveRunAttempts } from './delivery.attempt-service.js'
 import type { deriveRunMilestones } from './delivery.milestone-service.js'
 
@@ -43,7 +47,8 @@ type Attempt = Omit<
 export async function listRunEvidence(
   tx: Prisma.TransactionClient,
   tenantId: string,
-  input: { runIds: readonly string[]; executionIds: readonly string[] }
+  input: { runIds: readonly string[]; executionIds: readonly string[] },
+  read: SectionReader = readSections
 ): Promise<{
   milestones: MilestoneEvidence
   attempts: AttemptEvidence
@@ -53,7 +58,7 @@ export async function listRunEvidence(
   const linkColumns = Prisma.sql`l.id, coalesce(l.run_id, e.run_id) AS "runId",
     l.execution_id AS "executionId", l.kind, l.state, l.url,
     l.created_at AS "createdAt", l.updated_at AS "updatedAt"`
-  const found = await readSections<{
+  const found = await read<{
     tasks: Task
     launches: Launch
     reports: Report

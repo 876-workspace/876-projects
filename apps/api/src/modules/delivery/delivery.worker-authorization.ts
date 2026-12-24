@@ -12,6 +12,7 @@ import {
   hasBriefAttemptInRun,
   hasLiveProcess,
   retrieveExecution,
+  retrieveExecutionPlace,
   retrieveCheck,
 } from './delivery.execution-service.js'
 import { retrieveSession } from '../harness-sessions/index.js'
@@ -336,11 +337,11 @@ async function authorizeGrantedWorkerRequest(
     )
       return false
     if (input.params.sessionId === grant.executionId) return true
-    const target = await retrieveExecution(
+    const target = await retrieveExecutionPlace(
       input.organizationId,
       input.params.sessionId
     )
-    return !target.error && target.data.runId === grant.runId
+    return target?.runId === grant.runId
   }
   if (
     route === 'POST /delivery/agent-sessions/:sessionId/update' ||
@@ -355,14 +356,13 @@ async function authorizeGrantedWorkerRequest(
     // A parent may update or end its own direct child once no process of the
     // child is running: in-process sub-agents (Claude's Agent tool) have no
     // process of their own, so their parent's hook ends them (PROJ-218).
-    const child = await retrieveExecution(
+    const child = await retrieveExecutionPlace(
       input.organizationId,
       input.params.sessionId
     )
     return (
-      !child.error &&
-      child.data.runId === grant.runId &&
-      child.data.parentExecutionId === grant.executionId &&
+      child?.runId === grant.runId &&
+      child.parentExecutionId === grant.executionId &&
       !(await hasLiveProcess(input.organizationId, input.params.sessionId))
     )
   }

@@ -15,14 +15,12 @@ const { repository, accountsRepo, locksRepo, shared, delivery, routeHealth } =
     repository: {
       listMachines: vi.fn(),
       listLimitSnapshots: vi.fn(),
-      listAcceptedT3Bindings: vi.fn(),
       findMachineCredential: vi.fn(),
       recordMachineHeartbeat: vi.fn(),
       recordCheckouts: vi.fn(),
-      readClaimsVersion: vi.fn(),
+      readHeartbeatAnswer: vi.fn(),
       listActiveBindings: vi.fn(),
       listExecutionsByIds: vi.fn(),
-      takePendingCommands: vi.fn(),
       createMachineCommand: vi.fn(),
       recordCleanupReport: vi.fn(),
       listRunMachineIds: vi.fn(),
@@ -30,7 +28,7 @@ const { repository, accountsRepo, locksRepo, shared, delivery, routeHealth } =
     accountsRepo: { listAccounts: vi.fn() },
     locksRepo: { list: vi.fn() },
     shared: { resolveEnabledTenant: vi.fn() },
-    delivery: { listRepositories: vi.fn(), retrieveRun: vi.fn() },
+    delivery: { retrieveRun: vi.fn() },
     routeHealth: { listRouteHealth: vi.fn() },
   }))
 vi.mock('../delivery.machine-repository.js', () => repository)
@@ -171,6 +169,13 @@ const operator = () =>
       platform: fakePrincipal({ scopes: ['projects.platform.manage'] }),
     })
   )
+const heartbeatAnswer = {
+  claimsVersion: '0:0:0:0',
+  repositories: [],
+  acceptedT3Bindings: [],
+  commands: [],
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
   shared.resolveEnabledTenant.mockResolvedValue({
@@ -181,18 +186,16 @@ beforeEach(() => {
   repository.findMachineCredential.mockResolvedValue({ id: 'credential' })
   repository.recordMachineHeartbeat.mockResolvedValue(row)
   repository.listLimitSnapshots.mockResolvedValue([])
-  repository.listAcceptedT3Bindings.mockResolvedValue([])
+  repository.readHeartbeatAnswer.mockResolvedValue(heartbeatAnswer)
   repository.listActiveBindings.mockResolvedValue([])
   accountsRepo.listAccounts.mockResolvedValue([])
   locksRepo.list.mockResolvedValue([])
   repository.listExecutionsByIds.mockResolvedValue([])
-  repository.takePendingCommands.mockResolvedValue([])
   repository.createMachineCommand.mockImplementation(async (data) => ({
     ...command,
     ...data,
   }))
   repository.recordCleanupReport.mockResolvedValue(true)
-  delivery.listRepositories.mockResolvedValue([])
   routeHealth.listRouteHealth.mockResolvedValue({ data: [], error: null })
   operator()
 })
@@ -286,7 +289,10 @@ describe('delivery.fleet stop candidates and cleanup', () => {
       startTime: '123456',
     })
 
-    repository.takePendingCommands.mockResolvedValue([command])
+    repository.readHeartbeatAnswer.mockResolvedValue({
+      ...heartbeatAnswer,
+      commands: [command],
+    })
     const heartbeat = await request(app())
       .post(`${base}/machines/machine/heartbeat`)
       .set('x-876-machine-token', 'synthetic-credential')

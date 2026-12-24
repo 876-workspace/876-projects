@@ -178,6 +178,45 @@ export interface AgentSession {
   children?: AgentSession[]
 }
 
+/**
+ * The state of one session, answered by the session read with `view=status`
+ * for callers that poll it. Every field but the last two holds what the whole
+ * session holds under the same name.
+ */
+export type AgentSessionStatus = {
+  object: 'agent_session_status'
+} & Pick<
+  AgentSession,
+  | 'id'
+  | 'runId'
+  | 'parentId'
+  | 'projectId'
+  | 'identity'
+  | 'state'
+  | 'executionStatus'
+  | 'outcome'
+  | 'stage'
+  | 'currentTask'
+  | 'lastActivityAt'
+  | 'endedAt'
+> &
+  Required<
+    Pick<
+      AgentSession,
+      | 'briefId'
+      | 'nativeRef'
+      | 'endReason'
+      | 'processStatus'
+      | 'processAuthority'
+      | 'runtime'
+    >
+  > & {
+    /** The usage limit the session waits on, or null. */
+    quotaWait: { since: string; detail: string | null } | null
+    /** Changes whenever any other field does. It is also the answer's ETag. */
+    revision: string
+  }
+
 /** Live runtime observation summary exposed on an AgentSession. */
 export interface AgentSessionRuntime {
   source: 'stream' | 'transcript' | 'hook' | 'process' | 't3' | 'rex' | 'none'

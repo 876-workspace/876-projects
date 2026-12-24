@@ -43,7 +43,7 @@ export async function captureUsage(input: {
   entry: UsageCaptureEntry
   executionId: string | null
   state: UsageCaptureState
-  session?: AgentSession | null
+  session?: Pick<AgentSession, 'projectId' | 'identity'> | null
   label?: string
 }): Promise<void> {
   const { deps, entry, executionId, state } = input

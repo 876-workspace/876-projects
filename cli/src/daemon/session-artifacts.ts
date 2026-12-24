@@ -140,7 +140,7 @@ export function createSessionArtifacts(options: SessionArtifactsOptions) {
 
   return async (
     entry: Pick<Entry, 'nativeRef' | 'launch' | 'cwd' | 'executionId'>,
-    session: AgentSession | null
+    session: Pick<AgentSession, 'projectId' | 'runId'> | null
   ): Promise<Record<string, unknown> | null> => {
     const identity = identifySession(entry)
     if (!identity) return null

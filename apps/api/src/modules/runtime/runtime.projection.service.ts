@@ -95,18 +95,13 @@ export type ProjectionFoldInput = {
   observerHealth: string | null
 }
 
-/**
- * Fold one event into the execution projection. Only bound executions
- * project; unbound events accumulate silently until a claim associates
- * them. Display state itself is composed at read time, never stored.
- */
-export async function foldEventIntoProjection(
+function foldEvent(
   tenantId: string,
   executionId: string,
+  existing: repository.ExecutionRuntimeProjectionRow | null,
   input: ProjectionFoldInput
-): Promise<repository.ExecutionRuntimeProjectionRow> {
+): repository.ExecutionRuntimeProjectionRow {
   const nowSeconds = nowUnixSeconds()
-  const existing = await repository.retrieveProjection(tenantId, executionId)
 
   const sessionState =
     sessionStateForKind(input.kind) ??
@@ -161,7 +156,7 @@ export async function foldEventIntoProjection(
           ?.consecutiveFailures ?? 0) + 1
       : 0
 
-  return repository.upsertProjection({
+  return {
     executionId,
     tenantId,
     observerHealth: input.observerHealth ?? existing?.observerHealth ?? null,
@@ -191,7 +186,25 @@ export async function foldEventIntoProjection(
     quotaExhaustedAt:
       quotaExhaustedAt === null ? null : toDbUnixSeconds(quotaExhaustedAt),
     updatedAt: toDbUnixSeconds(nowSeconds),
-  })
+  }
+}
+
+/**
+ * Fold a batch of events, in order, into the execution projection with one
+ * read and one write. Only bound executions project; unbound events accumulate
+ * silently until a claim associates them. Display state itself is composed at
+ * read time, never stored.
+ */
+export async function foldEventsIntoProjection(
+  tenantId: string,
+  executionId: string,
+  inputs: readonly ProjectionFoldInput[]
+): Promise<void> {
+  if (inputs.length === 0) return
+  let projection = await repository.retrieveProjection(tenantId, executionId)
+  for (const input of inputs)
+    projection = foldEvent(tenantId, executionId, projection, input)
+  await repository.upsertProjection(projection!)
 }
 
 /**

@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DelegationTokenClaims } from '@876/projects/contracts'
 
 const verify = vi.hoisted(() => vi.fn())
+const readExecution = vi.hoisted(() => vi.fn())
 vi.mock('../delivery.delegation-service.js', () => ({
   verifyDelegationToken: verify,
 }))
@@ -9,7 +10,11 @@ vi.mock('../delivery.execution-service.js', () => ({
   hasBriefAttemptInRun: vi.fn(),
   hasBriefAttemptByOtherExecution: vi.fn(),
   hasLiveProcess: vi.fn(),
-  retrieveExecution: vi.fn(),
+  retrieveExecution: readExecution,
+  retrieveExecutionPlace: async (...args: unknown[]) => {
+    const found = await readExecution(...args)
+    return found.error ? null : found.data
+  },
   retrieveCheck: vi.fn(),
   listRunAssignedIssueIds: vi.fn(),
 }))

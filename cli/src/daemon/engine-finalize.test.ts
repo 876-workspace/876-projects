@@ -120,7 +120,7 @@ describe('Engine finalization after cancellation', () => {
   it('a launch cancelled while queued ends as cancelled with no report', async () => {
     const reports = vi.fn().mockResolvedValue([])
     const { engine, enqueue } = createDummyEngine({
-      api: { reports, session: vi.fn().mockResolvedValue(null) },
+      api: { reports, wholeSession: vi.fn().mockResolvedValue(null) },
     })
     const entry = queuedWorker()
     engine.state.entries[entry.id] = entry
@@ -178,7 +178,7 @@ describe('Engine finalization after cancellation', () => {
     const { engine, enqueue } = createDummyEngine({
       api: {
         reports: vi.fn().mockResolvedValue([]),
-        session: vi.fn().mockResolvedValue(null),
+        wholeSession: vi.fn().mockResolvedValue(null),
       },
     })
     const entry = baseEntry({
@@ -267,7 +267,7 @@ describe('Engine finalize changes outbox operation', () => {
           status: 'final',
         },
       ]),
-      session: vi.fn().mockResolvedValue(null),
+      wholeSession: vi.fn().mockResolvedValue(null),
     }
 
     const { engine, enqueue } = createDummyEngine({ api: fakeApi })

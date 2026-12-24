@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
+import type { AgentSessionStatus } from '../types/agent-sessions.js'
 import { createDaemonHttpApi, DAEMON_ENDPOINTS } from './http-api.js'
 
 describe('DAEMON_ENDPOINTS', () => {
@@ -173,5 +174,37 @@ describe('request deadline', () => {
     })
     const result = await http.brief('impbrf_1', AbortSignal.timeout(50))
     expect(result.error?.code).toBe('network/timeout')
+  })
+})
+
+describe('sessionStatus', () => {
+  const status = { id: 'agex_1', revision: 'rev_1' } as AgentSessionStatus
+  const api = (fetch: typeof globalThis.fetch) =>
+    createDaemonHttpApi({
+      baseUrl: 'http://localhost:4030',
+      organizationId: 'org_test',
+      credential: { headersFor: async () => ({ data: {}, error: null }) },
+      fetch,
+    })
+
+  it('reads the status view, and gets the known answer back on a 304', async () => {
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(Response.json({ data: status, error: null }))
+      .mockResolvedValueOnce(new Response(null, { status: 304 }))
+    const http = api(fetch)
+    expect(await http.sessionStatus('agex_1')).toEqual({
+      data: status,
+      error: null,
+    })
+    const again = await http.sessionStatus('agex_1', status)
+    expect(again.data).toBe(status)
+    expect(String(fetch.mock.calls[0]![0])).toBe(
+      'http://localhost:4030/v1/organizations/org_test/delivery/agent-sessions/agex_1?view=status'
+    )
+    const sent = fetch.mock.calls.map(([, init]) =>
+      new Headers(init.headers).get('if-none-match')
+    )
+    expect(sent).toEqual([null, '"rev_1"'])
   })
 })

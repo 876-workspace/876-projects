@@ -988,7 +988,7 @@ it.each(documentationWorkerGrants)('%s', async (_title, capabilities) => {
     },
     error: null,
   })
-  vi.spyOn(client.agentSessions, 'retrieve').mockResolvedValue({
+  vi.spyOn(client.agentSessions, 'retrieveStatus').mockResolvedValue({
     data: { runId: 'run_1' } as never,
     error: null,
   })

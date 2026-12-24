@@ -18,15 +18,13 @@ const { repository, accountsRepo, shared, delivery, routeHealth, locksRepo } =
       findMachineCredential: vi.fn(),
       recordMachineHeartbeat: vi.fn(),
       recordCheckouts: vi.fn(),
-      readClaimsVersion: vi.fn(),
+      readHeartbeatAnswer: vi.fn(),
       listActiveBindings: vi.fn(),
-      listAcceptedT3Bindings: vi.fn(),
       listExecutionsByIds: vi.fn(),
       markBindingsLost: vi.fn(),
       setMachineDraining: vi.fn(),
       revokeMachine: vi.fn(),
       retireMachine: vi.fn(),
-      takePendingCommands: vi.fn(),
     },
     accountsRepo: {
       listAccounts: vi.fn(),
@@ -138,6 +136,13 @@ function app() {
   result.use(errorHandler)
   return result
 }
+const heartbeatAnswer = {
+  claimsVersion: '0:0:0:0',
+  repositories: [],
+  acceptedT3Bindings: [],
+  commands: [],
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
   shared.resolveEnabledTenant.mockResolvedValue({
@@ -154,10 +159,8 @@ beforeEach(() => {
   })
   repository.recordMachineHeartbeat.mockResolvedValue(row)
   repository.listActiveBindings.mockResolvedValue([])
-  repository.listAcceptedT3Bindings.mockResolvedValue([])
+  repository.readHeartbeatAnswer.mockResolvedValue(heartbeatAnswer)
   repository.listExecutionsByIds.mockResolvedValue([])
-  repository.takePendingCommands.mockResolvedValue([])
-  delivery.listRepositories.mockResolvedValue([])
   routeHealth.listRouteHealth.mockResolvedValue({ data: [], error: null })
   locksRepo.list.mockResolvedValue([])
   leases.readAccountTrends.mockResolvedValue(new Map())
@@ -988,35 +991,38 @@ describe('delivery.machine enrollment and fleet routes', () => {
       }),
     ])
 
-    repository.listAcceptedT3Bindings.mockResolvedValue([
-      {
-        executionId: 'exe_accept',
-        provider: 't3',
-        harness: 'codex',
-        threadRef: 'thr_accept',
-        runRef: 'turn_accept',
-        metadata: { environmentUrl: 'https://t3.example.test' },
-      },
-      {
-        executionId: 'exe_stopped',
-        provider: 't3',
-        harness: 'codex',
-        threadRef: 'thr_stopped',
-        runRef: null,
-        metadata: {
-          t3Stopped: true,
-          environmentUrl: 'https://t3.example.test',
+    repository.readHeartbeatAnswer.mockResolvedValue({
+      ...heartbeatAnswer,
+      acceptedT3Bindings: [
+        {
+          executionId: 'exe_accept',
+          provider: 't3',
+          harness: 'codex',
+          threadRef: 'thr_accept',
+          runRef: 'turn_accept',
+          metadata: { environmentUrl: 'https://t3.example.test' },
         },
-      },
-      {
-        executionId: 'exe_local_only',
-        provider: 'local',
-        harness: 'codex',
-        threadRef: 'thr_other',
-        runRef: null,
-        metadata: {},
-      },
-    ])
+        {
+          executionId: 'exe_stopped',
+          provider: 't3',
+          harness: 'codex',
+          threadRef: 'thr_stopped',
+          runRef: null,
+          metadata: {
+            t3Stopped: true,
+            environmentUrl: 'https://t3.example.test',
+          },
+        },
+        {
+          executionId: 'exe_local_only',
+          provider: 'local',
+          harness: 'codex',
+          threadRef: 'thr_other',
+          runRef: null,
+          metadata: {},
+        },
+      ],
+    })
 
     const hb = await machineHeartbeat(
       'org_1',
@@ -1031,6 +1037,7 @@ describe('delivery.machine enrollment and fleet routes', () => {
     expect(hb.error).toBeNull()
     expect(hb.data).toEqual({
       draining: false,
+      claimsVersion: '0:0:0:0',
       repositories: [],
       commands: [],
       acceptedT3Executions: [

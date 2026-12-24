@@ -55,7 +55,10 @@ function toBindingContract(
  */
 export async function resolveIngestBinding(
   tenantId: string,
-  observerInstanceId: string,
+  observer: Pick<
+    repository.RuntimeObserverRow,
+    'id' | 'harnessKey' | 'harnessVersion' | 'stoppedAt'
+  >,
   projectId: string | null,
   externalSessionId: string,
   identity?: {
@@ -64,11 +67,8 @@ export async function resolveIngestBinding(
   }
 ): Promise<repository.RuntimeSessionBindingRow | null> {
   const nowSeconds = nowUnixSeconds()
-  const observer = await repository.retrieveObserver(
-    tenantId,
-    observerInstanceId
-  )
-  if (!observer || observer.stoppedAt !== null) return null
+  if (observer.stoppedAt !== null) return null
+  const observerInstanceId = observer.id
   const machineId = identity?.machineId ?? null
   const harnessVersion =
     identity?.harnessVersion ?? observer.harnessVersion ?? null
