@@ -1144,6 +1144,13 @@ export function createExecutionInTransaction(
   return repository.createExecution(params, transaction)
 }
 
+/** Brief row by id, for callers that must not import the delivery repository. */
+export function retrieveBriefRecord(
+  ...args: Parameters<typeof repository.retrieveBrief>
+) {
+  return repository.retrieveBrief(...args)
+}
+
 export async function getCleanupReceipt(
   organizationId: string,
   runId: string,
