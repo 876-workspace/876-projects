@@ -1,0 +1,39 @@
+# Recently completed refinement runbook
+
+Branch `feature/recently-completed-refinement` in `876-projects`, worktree `/root/wt/recently-completed-refinement`. Issue PROJ-1218, Goal "Recently completed card that leads with the work". The orchestrator reviews every diff in full, runs the phase's tests, takes screenshots and commits. Workers edit and report only. No deploy.
+
+## Status
+
+| Phase | Worker | Status | Commit |
+| --- | --- | --- | --- |
+| 1 Work-first rows grouped by goal or project (PROJ-1219) | Gemini Neon high (Codex out until reset) | Not started | — |
+| 2 Completed work tabs for each viewer (PROJ-1220) | Gemini Neon high | Not started | — |
+| 3 Goal and release rows and the quiet-day window (PROJ-1221) | Gemini Neon high | Not started | — |
+| 4 Recently completed card documentation (PROJ-1222) | Gemini Hydrogen | Not started | — |
+
+Worker order follows the fleet rules: Codex Sol first (exhausted until 2026-12-26), then Gemini Neon, then Claude Sonnet high on claude3. Visual work never goes to Codex cloud.
+
+## Steps per phase
+
+1. `eight76 fleet board` and `eight76 fleet status`; `fleet-reap`.
+2. `eight76 delegate --brief <id>` in the worktree.
+3. Watch the worker until it exits.
+4. Review the full diff; run the Brief's tests; screenshots at 390 px and desktop, light and dark.
+5. Commit, push, update this table and the report, re-import the plan.
+
+## Follow-up Issues to file
+
+| Issue title | Done when |
+| --- | --- |
+| Recently completed settings in the preference catalogue | Period, types, row count and model display resolve per user with organization defaults |
+| My preferences page | A person can find and change personal settings in one place |
+| Organization defaults and locks for Home | An admin can recommend or lock the tabs and defaults |
+| Project, initiative and cycle completions on Recently completed | Each has a reliable completion time, permissions and a row |
+| Completed activity page | The footer link shows every type with date and scope filters |
+| Completion feed on team, project and goal pages | Each page passes its own scope to one component |
+| GitHub releases recorded in Projects | A GitHub release appears in Projects without manual entry |
+| Followed projects and goals in For you | Following something adds its completions to For you |
+| New since last visit marker on Recently completed | New rows are marked across devices |
+| Completed work digest | A person can opt in to a daily or weekly summary |
+| Reactions on completed work | A teammate can acknowledge a row |
+| Run creator recorded on every Run | Every Run started by a person records `createdByUserId` |
