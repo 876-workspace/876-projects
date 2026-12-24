@@ -19,6 +19,7 @@ import {
 import { generateId } from '../../platform/ids.js'
 import { nowUnixSeconds } from '../../platform/timestamps.js'
 import type { BriefKind, WorkflowTemplate } from '@876/projects/contracts'
+import { formatEndReason } from '@876/projects/agent-end-reason'
 import { hasBoundExecutionIdentityChange } from '@876/projects/ai-execution-runtime'
 import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import { decodeRunFinalizationSnapshot } from '@876/projects/contracts'
@@ -27,6 +28,7 @@ import { recordEntityEvent } from '../projects/project-activity.js'
 import { releaseForExecutions } from '../issue-claims/index.js'
 import { resolveWorkerTask } from '../run-tasks/run-task.worker.repository.js'
 import { deliveryEventData } from './delivery.event-repository.js'
+import { EXECUTION_STATUS_EVENTS } from './delivery.lifecycle.js'
 import { allocateDecisionNumber } from './delivery.decision-number.repository.js'
 import { flagDecisionDependentsForReview } from './delivery.decision-dependents.repository.js'
 import {
@@ -2818,6 +2820,7 @@ export async function updateProcessRuntime(params: {
   executionId: string
   parentExecutionId?: string
   runtimeStatus?: string
+  unacceptedCommandId?: string
   exitCode?: number | null
   exitedAt?: bigint
   terminationReason?: string | null
@@ -2872,6 +2875,23 @@ export async function updateProcessRuntime(params: {
       if (!execution) return { kind: 'not-found' as const }
       const binding = execution.runtimeBinding
       const currentStatus = binding?.runtimeStatus ?? 'pending'
+      if (params.unacceptedCommandId) {
+        // A daemon may have picked up the command since reconciliation read it.
+        if (execution.status !== 'queued' || currentStatus !== 'pending')
+          return { kind: 'unchanged' as const }
+        const expired = await tx.daemonCommand.updateMany({
+          where: {
+            tenantId: params.tenantId,
+            id: params.unacceptedCommandId,
+            executionId: execution.id,
+            status: { in: ['pending', 'expired'] },
+            acknowledgedAt: null,
+            expiresAt: { lte: params.updatedAt },
+          },
+          data: { status: 'expired', finishedAt: params.updatedAt, updatedAt: params.updatedAt },
+        })
+        if (!expired.count) return { kind: 'unchanged' as const }
+      }
       const requestedAttempt =
         params.metadata &&
         typeof params.metadata === 'object' &&
@@ -3325,22 +3345,47 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
       if (endedStatus && nextStatus !== currentStatus) {
         // A launch that ended before or while running must leave the open set,
         // or it keeps counting against the delegation limit forever.
+        // The reason goes on the Execution too, so wait, the board and the
+        // session read it; the binding alone is not what they show.
+        const endedReason = rexMaxRuntime
+          ? 'max-runtime'
+          : params.terminationReason
         await tx.execution.update({
           where: { id: execution.id },
           data: {
             status: endedStatus,
             ...(endedStatus === 'canceled'
-              ? {
-                  sessionOutcome: 'cancelled',
-                  ...(params.terminationReason !== undefined
-                    ? { terminationReason: params.terminationReason }
-                    : {}),
-                }
+              ? { sessionOutcome: 'cancelled' }
               : rexMaxRuntime
-                ? { sessionOutcome: 'failed', terminationReason: 'max-runtime' }
+                ? { sessionOutcome: 'failed' }
                 : {}),
+            ...(endedReason != null ? { terminationReason: endedReason } : {}),
+            ...(params.exitCode !== undefined ? { exitCode: params.exitCode } : {}),
             finishedAt: params.updatedAt,
             updatedAt: params.updatedAt,
+          },
+        })
+        await tx.deliveryEvent.create({
+          data: {
+            ...deliveryEventData(
+              params.tenantId,
+              run.projectId,
+              run.issueId,
+              run.id,
+              generateId('deliveryEvent'),
+              {
+                subjectType: 'execution',
+                subjectId: execution.id,
+                executionId: execution.id,
+                eventType: EXECUTION_STATUS_EVENTS[endedStatus],
+                actorType: 'system',
+                occurredAt: params.updatedAt,
+              }
+            ),
+            metadata: {
+              runtimeStatus: nextStatus,
+              ...(endedReason != null ? { terminationReason: endedReason } : {}),
+            },
           },
         })
         await expirePendingAccessRequests(
@@ -3443,6 +3488,46 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
     }
   )
   return result ?? { kind: 'not-found' as const }
+}
+
+/** Reconcile remote launches whose daemon never accepted the latest command. */
+export async function reconcileExpiredDelegateCommands(tenantId: string, timestamp: bigint) {
+  const commands = await prisma.$queryRaw<{
+    id: string
+    executionId: string
+    runId: string
+    machineLabel: string
+    waited: bigint
+  }[]>(Prisma.sql`
+    SELECT c.id, e.id AS "executionId", e.run_id AS "runId",
+      COALESCE(c.machine_label, c.machine_id) AS "machineLabel",
+      c.expires_at - c.created_at AS waited
+    FROM projects_daemon_commands c
+    JOIN projects_executions e ON e.tenant_id = c.tenant_id AND e.id = c.execution_id
+    LEFT JOIN projects_execution_runtime_bindings b ON b.tenant_id = e.tenant_id AND b.execution_id = e.id
+    WHERE c.tenant_id = ${tenantId} AND c.kind = 'delegate_start'
+      AND c.status IN ('pending', 'expired') AND c.acknowledged_at IS NULL
+      AND c.expires_at <= ${timestamp} AND e.status = 'queued'
+      AND e.finished_at IS NULL AND (b.runtime_status IS NULL OR b.runtime_status = 'pending')
+      AND NOT EXISTS (
+        SELECT 1 FROM projects_daemon_commands newer
+        WHERE newer.tenant_id = c.tenant_id AND newer.execution_id = c.execution_id
+          AND newer.kind = c.kind AND (newer.created_at, newer.id) > (c.created_at, c.id)
+      )
+    ORDER BY c.expires_at, c.id LIMIT 100
+  `)
+  const ended: string[] = []
+  for (const command of commands) {
+    const terminationReason = formatEndReason('command-not-accepted',
+      `${command.machineLabel} did not accept launch command ${command.id} within ${command.waited}s`)
+    const result = await updateProcessRuntime({
+      tenantId, runId: command.runId, executionId: command.executionId,
+      runtimeStatus: 'startup_failed', unacceptedCommandId: command.id,
+      terminationReason, updatedAt: timestamp,
+    })
+    if (result.kind === 'updated') ended.push(command.executionId)
+  }
+  return ended
 }
 
 /** The Execution status for a runtime that ended without a report, or null to leave it. */

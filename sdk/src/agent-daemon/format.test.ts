@@ -115,6 +115,11 @@ describe('status lines', () => {
   })
 
   it('prints the wait line and the timeout line', () => {
+    expect(formatWaitLine({
+      executionId: 'agex_1', runtimeStatus: 'startup_failed',
+      endReason: 'command-not-accepted',
+      endDetail: 'powerhouse did not accept the command within 90s', reportId: null,
+    })).toBe('agex_1 startup_failed reason=command-not-accepted report=none\npowerhouse did not accept the command within 90s')
     expect(
       formatWaitLine({
         executionId: 'agex_1',
@@ -151,10 +156,19 @@ describe('status lines', () => {
 describe('formatHeadroom', () => {
   it('shows workers against the limit and the memory left', () => {
     expect(
-      formatHeadroom({ workers: 1, maxWorkers: 3, availableMb: 4096 })
-    ).toBe('workers 1 of 3, 4096 MB available')
+      formatHeadroom({
+        workers: 1,
+        maxWorkers: 3,
+        availableMb: 4096,
+        memorySampledAt: 0,
+      })
+    ).toBe(
+      'workers 1 of 3, 4096 MB available (local daemon sample at 1970-01-01T00:00:00.000Z)'
+    )
     expect(
       formatHeadroom({ workers: 0, maxWorkers: null, availableMb: 512 })
-    ).toBe('workers 0 (no limit set), 512 MB available')
+    ).toBe(
+      'workers 0 (no limit set), 512 MB available (local daemon sample, time unknown)'
+    )
   })
 })

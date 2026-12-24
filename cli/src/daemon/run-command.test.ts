@@ -13,6 +13,7 @@ import {
   parseRunArgs,
   type RunDeps,
   type TmuxLaunchInput,
+  callingIdentity,
 } from './run-command.js'
 
 const cwd = '/work'
@@ -865,12 +866,41 @@ describe('commandRun', () => {
           }),
           expect.anything()
         )
+        // The caller's session keeps its own Issue (or none); the Brief's
+        // Issue is never borrowed for it.
+        expect(sessionStart.mock.calls[0]![1]).not.toHaveProperty('issueKey')
+        expect(sessionStart.mock.calls[0]![1]).toMatchObject({
+          projectId: 'prj_1',
+        })
         expect(create).toHaveBeenCalledWith(
           'org_1',
           expect.objectContaining({ parentExecutionId: 'agex_caller' }),
           expect.anything()
         )
         expect(JSON.parse(lines.at(-1)!).warnings).toBeUndefined()
+      } finally {
+        vi.unstubAllEnvs()
+      }
+    })
+
+    it('binds the hooked caller session to the Issue it names with --issue', async () => {
+      vi.stubEnv('PROJECTS_PARENT_SESSION', 'claude-code:sess-orch')
+      try {
+        const { code, sessionStart } = await launch([
+          ...acct('claude2'),
+          '--name',
+          'w',
+          '--brief',
+          'impbrf_1',
+          '--issue',
+          'PROJ-7',
+          '--json',
+        ])
+        expect(code).toBe(0)
+        expect(sessionStart.mock.calls[0]![1]).toMatchObject({
+          nativeRef: 'claude-code:sess-orch',
+          issueKey: 'PROJ-7',
+        })
       } finally {
         vi.unstubAllEnvs()
       }
@@ -1368,5 +1398,30 @@ describe('interactive command and tmux arg builders', () => {
       'sonnet',
       'hello world',
     ])
+  })
+})
+
+describe('callingIdentity', () => {
+  it('takes the harness from the caller ref', () => {
+    expect(callingIdentity('codex:thread', {})).toEqual({
+      role: 'orchestrator',
+      source: 'observed',
+      harness: 'codex',
+    })
+  })
+
+  it('falls back to the harness the command runs under', () => {
+    expect(callingIdentity(undefined, { CLAUDECODE: '1' })).toEqual({
+      role: 'orchestrator',
+      source: 'observed',
+      harness: 'claude-code',
+    })
+  })
+
+  it('reports no harness only when nothing names one', () => {
+    expect(callingIdentity(undefined, {})).toEqual({
+      role: 'orchestrator',
+      source: 'reported',
+    })
   })
 })

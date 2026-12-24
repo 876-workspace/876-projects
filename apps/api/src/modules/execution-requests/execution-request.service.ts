@@ -399,6 +399,11 @@ export async function claimExecutionRequest(
       await tx.$queryRaw(
         Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`execution-request:${tenantId}:${machineId}`}, 0))::text`
       )
+      const machine = await tx.machine.findUnique({
+        where: { tenantId_id: { tenantId, id: machineId } },
+        select: { retiredAt: true },
+      })
+      if (machine?.retiredAt != null) return null
       await expireAndReconcile(tx, tenantId, machineId, live, now)
 
       const holding = await tx.runDispatchItem.findMany({
@@ -430,7 +435,9 @@ export async function claimExecutionRequest(
       }
       const decision = decideClaim({
         waiting,
-        occupancy: { holding: holding.length },
+        occupancy: {
+          holding: Math.max(holding.length, input.capacity.workers ?? live.size),
+        },
         capacity: input.capacity,
       })
 
@@ -523,6 +530,8 @@ export async function claimExecutionRequest(
     },
     { timeout: 20_000, maxWait: 2_000 }
   )
+
+  if (!outcome) return { claimed: null, waiting: [], ended: [] }
 
   const rows = await prisma.runDispatchItem.findMany({
     where: {
@@ -1127,6 +1136,12 @@ export async function moveExecutionRequest(
           'The request has no such machine or account in its route list.',
       }),
     }
+  const retired = await prisma.machine.findFirst({
+    where: { tenantId, id: input.machineId, retiredAt: { not: null } },
+    select: { id: true },
+  })
+  if (retired)
+    return { data: null, error: getError('projects/machine-not-found') }
   const nextSpec = {
     ...spec,
     accountRef: input.accountRef ?? spec.accountRef,
@@ -1215,7 +1230,7 @@ export async function executionBoard(
 ): Promise<ExecutionBoard> {
   const visibleMachines = (
     await prisma.machine.findMany({
-      where: { tenantId },
+      where: { tenantId, retiredAt: null },
       select: {
         id: true,
         label: true,
@@ -1892,9 +1907,8 @@ export async function executionBoard(
       }
       const snapshot = machine.snapshot as {
         availableMemoryBytes?: number
-      } | null
-      const facts = machine.facts as {
-        cpuCount?: number
+        sampledAt?: number
+        workerHeadroom?: { workers: number; maxWorkers: number | null }
       } | null
       const freeMemoryMb =
         machineOnline && typeof snapshot?.availableMemoryBytes === 'number'
@@ -1903,15 +1917,27 @@ export async function executionBoard(
       const holding = machineRequests.filter((request) =>
         (HOLDING_STATES as readonly string[]).includes(request.state)
       ).length
+      const reportedHeadroom = machineOnline ? snapshot?.workerHeadroom : null
+      // Reservations can arrive between daemon samples. The larger count is a
+      // lower bound on occupied slots without double-counting overlapping workers.
+      const workerHeadroom = reportedHeadroom
+        ? {
+            ...reportedHeadroom,
+            workers: Math.max(reportedHeadroom.workers, holding),
+          }
+        : null
       const slotsFree =
-        typeof facts?.cpuCount === 'number'
-          ? Math.max(0, Math.max(1, Math.floor(facts.cpuCount / 2)) - holding)
+        workerHeadroom?.maxWorkers != null
+          ? Math.max(0, workerHeadroom.maxWorkers - workerHeadroom.workers)
           : null
       return {
         machineId: machine.id,
         label: machine.label,
         online: machineOnline,
         freeMemoryMb,
+        memorySampledAt:
+          freeMemoryMb !== null ? (snapshot?.sampledAt ?? null) : null,
+        workerHeadroom,
         slotsFree,
         acceptingWork:
           machineOnline &&

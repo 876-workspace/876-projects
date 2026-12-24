@@ -579,7 +579,7 @@ describe('doctor project manifest and charter block checks', () => {
       await runIntegrationCommand('doctor', [], envFor(homeDir), io)
       expect(statusCalls).toBe(1)
       expect(lines.join('\n')).toContain(
-        'Worker headroom: workers 1 of 3, 3072 MB available'
+        'Worker headroom: workers 1 of 3, 3072 MB available (local daemon sample, time unknown)'
       )
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()))

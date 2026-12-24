@@ -98,9 +98,13 @@ import {
   createLocalToolsRefresher,
   execCommandRunner,
   heavyQueueLock,
-  localToolsRepo,
   startLocalToolsRefresh,
 } from './local-tools-refresh.js'
+import {
+  localToolsPin,
+  localToolsRepo,
+  localToolsSource,
+} from '../local-tools-paths.js'
 import { matchCommandArgv, tryLoadSignatures } from '../guard/signatures.js'
 import { resolveOfflineExecutionId, syncOfflineExecutions } from './offline-executions.js'
 
@@ -228,6 +232,10 @@ export async function runDaemon(
               { credential: credentials.credential, fetch: fetcher }
             ),
             tokens: observerTokens,
+            onHeartbeatDowngrade: (dropped, refusal) =>
+              void log(
+                `machine heartbeat: the server does not accept ${dropped.join(', ')} yet, so the heartbeat was sent without it (${refusal}). Update Projects to restore these facts.`
+              ),
           }
         )
       : null
@@ -1261,6 +1269,13 @@ export async function runDaemon(
   stopLocalTools = startLocalToolsRefresh(
     createLocalToolsRefresher({
       repo: localToolsRepo(options.homeDir, options.env),
+      source: localToolsSource(options.homeDir, options.env),
+      pin: localToolsPin(options.env),
+      launcher: join(
+        (options.env ?? process.env).BIN_DIR?.trim() ||
+          join(options.homeDir, '.local', 'bin'),
+        'eight76'
+      ),
       projectRef: (options.env ?? process.env).EIGHT76_LOCAL_TOOLS_PROJECT,
       daemonDir: paths.dir,
       run: execCommandRunner,
