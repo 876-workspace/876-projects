@@ -8,7 +8,12 @@ import {
 } from '@876/projects/route-health'
 import type { CreateExecutionReportInput } from '@876/projects'
 
-import { authRefusalDetail, clearAccountRefusal } from '../account-refusal.js'
+import {
+  authRefusalDetail,
+  clearAccountRefusal,
+  installRefusalRecord,
+  installScope,
+} from '../account-refusal.js'
 import { resolveRouteAccount } from '../accounts.js'
 import { createBucketMap, readBucketOverrides } from '../buckets.js'
 import { classifyExit, type ExitClassification } from '../classify.js'
@@ -98,7 +103,8 @@ export function matchesAttempt(
     model,
     routes.map((route) => ({ ...route, observedAt: usage.now, resetAt: null })),
     usage.now,
-    usage.buckets
+    usage.buckets,
+    installScope(usage.machineId, harness, candidate.route.env, usage.host.homeDir)
   ).suspended
 }
 
@@ -170,6 +176,12 @@ export async function handleDelegationExit(
       delegation.usage.ledger,
       delegation.route.harness,
       worked.accountRef,
+      installScope(
+        delegation.usage.machineId,
+        delegation.route.harness,
+        delegation.route.env,
+        delegation.usage.host.homeDir
+      ),
       options.now?.() ?? nowSeconds()
     ).catch(() => false)
   }
@@ -217,36 +229,54 @@ export async function handleDelegationExit(
         parsed.resetsAt ??
         classification.quota?.resetAt ??
         parseQuotaReset(options.outputTail, observedAt)
-      const scopeKey = buildRouteHealthScopeKey({
+      const detail = sanitizeRouteHealthDetail(
+        classification.endDetail ?? options.outputTail
+      )
+      // A sign-in refusal belongs to this install; a quota refusal to the account's bucket.
+      const quotaScopeKey = buildRouteHealthScopeKey({
         harnessKey: route.harness,
         accountRef,
         model: null,
-        bucket: reason === 'quota' ? bucket : null,
+        bucket,
       })
-      const record: AgentRouteHealth = {
-        id: `local:${scopeKey}`,
-        scopeKey,
-        harnessKey: route.harness,
-        accountRef,
-        model: null,
-        bucket: reason === 'quota' ? bucket : null,
-        status: 'suspended',
-        reason,
-        resetAt: reason === 'auth' ? null : resetAt,
-        detail: sanitizeRouteHealthDetail(
-          reason === 'auth'
-            ? await authRefusalDetail(
+      const record: AgentRouteHealth =
+        reason === 'auth'
+          ? installRefusalRecord({
+              harness: route.harness,
+              accountRef,
+              install: installScope(
+                delegation.usage.machineId,
                 route.harness,
-                classification.endDetail ?? options.outputTail,
-                options.homeDir
-              )
-            : (classification.endDetail ?? options.outputTail)
-        ),
-        observedByExecutionId: executionId,
-        observedAt,
-        createdAt: observedAt,
-        updatedAt: observedAt,
-      }
+                route.env,
+                delegation.usage.host.homeDir
+              ),
+              detail: sanitizeRouteHealthDetail(
+                await authRefusalDetail(
+                  route.harness,
+                  classification.endDetail ?? options.outputTail,
+                  options.homeDir
+                )
+              ),
+              observedAt,
+              observedByExecutionId: executionId,
+            })
+          : {
+              id: `local:${quotaScopeKey}`,
+              scopeKey: quotaScopeKey,
+              harnessKey: route.harness,
+              accountRef,
+              model: null,
+              bucket,
+              status: 'suspended',
+              reason,
+              resetAt,
+              detail,
+              observedByExecutionId: executionId,
+              observedAt,
+              createdAt: observedAt,
+              updatedAt: observedAt,
+            }
+      const { scopeKey } = record
       await delegation.usage.ledger.recordRoute(record)
       options.engine.recordRouteEvent({
         scopeKey,

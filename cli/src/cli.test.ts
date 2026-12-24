@@ -254,7 +254,7 @@ describe('eight76 mcp', () => {
       expect(await runCli(['mcp', 'doctor'], env, doctorOut)).toBe(0)
       expect(statusCalls).toBe(1)
       expect(doctorOut.lines.join('\n')).toContain(
-        'Worker headroom: workers 2 of 4, 2048 MB available'
+        'Worker headroom: workers 2 of 4, 2048 MB available (local daemon sample, time unknown)'
       )
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()))

@@ -13,6 +13,7 @@ import {
   decideKeepAlive,
   dueScheduleSlot,
   keepAliveStatus,
+  pickPingModel,
   readKeepAliveFile,
   runKeepAliveTick,
   type BucketReading,
@@ -487,12 +488,21 @@ describe('runKeepAliveTick', () => {
     expect(one.run.mock.calls[0]![0]).toContain('claude-sonnet-5-5-low')
     expect(result.entries.map((entry) => entry.bucket)).toEqual(['claude'])
 
-    for (const offered of [['gemini-4-hydrogen-low'], null]) {
+    for (const [offered, reason] of [
+      [
+        ['gemini-4-hydrogen-low'],
+        'ping model claude-sonnet-5-5-low not offered, nor any model in its bucket',
+      ],
+      [
+        null,
+        'offered models could not be listed; the account may be signed out',
+      ],
+    ] as const) {
       const none = make(
         {
           readLedger: async () => ledger,
           settings,
-          offeredModels: async () => offered,
+          offeredModels: async () => (offered ? [...offered] : null),
         },
         [agy]
       )
@@ -501,10 +511,103 @@ describe('runKeepAliveTick', () => {
         now: () => NOW + H,
       })
       expect(none.run).not.toHaveBeenCalled()
-      expect(skipped.entries[0]?.decision.reason).toBe(
-        'ping model claude-sonnet-5-5-low not offered'
-      )
+      expect(skipped.entries[0]?.decision.reason).toBe(reason)
     }
+  })
+
+  it('pings the lowest-effort offered model in the bucket when the setting model is not offered', async () => {
+    const agy = account({
+      name: 'agy2',
+      harness: 'agy',
+      accountRef: 'ref9',
+      env: { HOME: '/h2' },
+    })
+    const { deps, run } = make(
+      {
+        readLedger: async () => [fresh('ref9', 'agy', 'gemini')],
+        settings: settingsFor({
+          ref9: setting({ model: 'gemini-4-hydrogen-low', effort: null }),
+        }),
+        offeredModels: async () => [
+          'claude-sonnet-5-5-low',
+          'gemini-4-neon-high',
+          'gemini-4-neon-low',
+          'gemini-3.8-flash-medium',
+        ],
+      },
+      [agy]
+    )
+    const result = await runKeepAliveTick(deps)
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(run.mock.calls[0]![0]).toContain('gemini-4-neon-low')
+    expect(result.entries[0]).toMatchObject({ bucket: 'gemini', outcome: 'ok' })
+    expect(
+      pickPingModel('gemini-4-hydrogen-low', ['claude-opus-5-5-low'], 'agy', createBucketMap())
+    ).toBeNull()
+  })
+
+  it('logs a lasting skip once per change of state', async () => {
+    const logs: string[] = []
+    let offered: string[] | null = null
+    const { deps } = make({
+      readLedger: async () => [fresh('ref1', 'claude', 'claude')],
+      offeredModels: async () => offered,
+      log: (line) => logs.push(line),
+    })
+    const notices = new Map<string, string>()
+    for (let tick = 0; tick < 3; tick++)
+      await runKeepAliveTick({ ...deps, now: () => NOW + tick * H }, { notices })
+    const unlisted = (line: string) => line.includes('could not be listed')
+    expect(logs.filter(unlisted)).toHaveLength(1)
+
+    offered = ['claude-haiku-5-5']
+    await runKeepAliveTick({ ...deps, now: () => NOW + 4 * H }, { notices })
+    offered = null
+    await runKeepAliveTick({ ...deps, now: () => NOW + 5 * H }, { notices })
+    expect(logs.filter(unlisted)).toHaveLength(2)
+  })
+
+  it('logs an exhausted account once and pings it again after it recovers', async () => {
+    const logs: string[] = []
+    const notices = new Map<string, string>()
+    const exhausted = make({ log: (line) => logs.push(line) }, [
+      account({ status: 'exhausted' }),
+    ])
+    await runKeepAliveTick(exhausted.deps, { notices })
+    await runKeepAliveTick(exhausted.deps, { notices })
+    expect(logs).toEqual(['Keep-alive: claude max: account exhausted, skipped'])
+    expect(exhausted.run).not.toHaveBeenCalled()
+  })
+
+  it('stops pinging a signed-out account until the usage reader reads it again', async () => {
+    const { appendPing } = await import('./keepalive.js')
+    await appendPing(dir, {
+      at: NOW - 2 * H,
+      account: 'ref1',
+      bucket: 'claude',
+      harness: 'claude',
+      model: 'claude-haiku-5-5',
+      outcome: 'auth-required',
+      pong: false,
+    })
+    const logs: string[] = []
+    const notices = new Map<string, string>()
+    let ledger = [fresh('ref1', 'claude', 'claude', { observedAt: NOW - 3 * H })]
+    const { deps, run } = make({
+      readLedger: async () => ledger,
+      log: (line) => logs.push(line),
+    })
+    const first = await runKeepAliveTick(deps, { notices })
+    await runKeepAliveTick(deps, { notices })
+    expect(first.entries[0]?.decision.reason).toBe(
+      'signed out since the last ping; sign in again'
+    )
+    expect(logs.filter((line) => line.includes('signed out'))).toHaveLength(1)
+    expect(run).not.toHaveBeenCalled()
+
+    ledger = [fresh('ref1', 'claude', 'claude')]
+    await runKeepAliveTick(deps, { notices })
+    expect(run).toHaveBeenCalledTimes(1)
   })
 
   it('skips an account with no model set, never using the suggested one', async () => {

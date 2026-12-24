@@ -122,4 +122,56 @@ describe('record writing', () => {
       })
     ).toEqual([])
   })
+
+  it('does not flag observed agents in evidence sections or quotes', () => {
+    const report = [
+      '## Issue',
+      'The live view shows orchestrators as idle.',
+      '',
+      '## Actual behaviour (2026-12-20)',
+      'Two orchestrators ran on Opus 5.5 high and Codex Sol xhigh.',
+      '',
+      '## Environment',
+      'harness: claude on powerhouse',
+      '',
+      '## Expected behaviour',
+      'Each orchestrator shows as working.',
+      '',
+      '> Observed: Sonnet at high effort stayed idle.',
+      '',
+      '```',
+      'model: gpt-6.2',
+      '```',
+      'The `Gemini Neon low` worker never reported.',
+    ].join('\n')
+    expect(checkRecordWriting('issue', { description: report })).toEqual([])
+  })
+
+  it('names the section a run detail was found in', () => {
+    const findings = checkRecordWriting('issue', {
+      description: [
+        '## Actual behaviour',
+        'Opus high was used.',
+        '',
+        '## Acceptance criteria',
+        '- Run with Codex Sol high.',
+      ].join('\n'),
+    })
+    expect(findings).toEqual([
+      expect.objectContaining({
+        severity: 'error',
+        message: expect.stringContaining(
+          'RECORD_RUN_DETAIL: move "Codex Sol high" from the "Acceptance criteria" section to run settings'
+        ),
+      }),
+    ])
+    expect(
+      checkRecordWriting('issue', { description: 'Run Sonnet at high effort.' })[0]
+        ?.message
+    ).toContain('from the description')
+    expect(
+      checkRecordWriting('issue', { title: 'Run Opus high on the import' })[0]
+        ?.message
+    ).toContain('from the title')
+  })
 })

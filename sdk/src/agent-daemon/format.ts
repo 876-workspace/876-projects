@@ -151,8 +151,9 @@ export const formatHeadroom = (headroom: {
   workers: number
   maxWorkers: number | null
   availableMb: number
+  memorySampledAt?: number
 }) =>
-  `workers ${headroom.workers}${headroom.maxWorkers === null ? ' (no limit set)' : ` of ${headroom.maxWorkers}`}, ${headroom.availableMb} MB available`
+  `workers ${headroom.workers}${headroom.maxWorkers === null ? ' (no limit set)' : ` of ${headroom.maxWorkers}`}, ${headroom.availableMb} MB available (local daemon sample${headroom.memorySampledAt == null ? ', time unknown' : ` at ${new Date(headroom.memorySampledAt * 1000).toISOString()}`})`
 
 /**
  * The route a started worker runs on, for launch summaries: harness, model

@@ -21,7 +21,7 @@ import { registrationStatus } from '../registration.js'
 import { nonInteractiveGitEnv } from './git-env.js'
 import { parseHarnessEnd } from './quota-parsers.js'
 import { spawnHarnessProcess } from './processes.js'
-import { checkSecretLookingEnv, readAccountsConfig } from './accounts.js'
+import { checkSecretLookingEnv, readAccountsForLaunch } from './accounts.js'
 import {
   LaunchTargetError,
   mapResolvedLaunch,
@@ -1567,8 +1567,12 @@ export async function runPreflight(
     }
   }
 
-  const mcpTools = await checkInstallMcpTools(route, cwd, host)
+  const mcpTools = await ensureInstallMcpTools(route, cwd, host)
   if (mcpTools.warning) warnings.push(mcpTools.warning)
+  if (mcpTools.registeredAt)
+    warnings.push(
+      `Registered the 876 MCP server for ${route.harness} in ${mcpTools.registeredAt}.`
+    )
 
   return withUsage({
     ok: true,
@@ -1747,6 +1751,41 @@ export async function checkInstallMcpTools(
 }
 
 /**
+ * Checks the install's 876 MCP registration and, when it is missing, registers
+ * the server in the install's own config file (its config directory, never the
+ * project's `.mcp.json`), then checks again. A worker on a newly mapped install
+ * then starts with the 876 tools instead of running invisible to Projects.
+ */
+export async function ensureInstallMcpTools(
+  route: { harness: HarnessId | string; env?: Record<string, string> },
+  cwd: string,
+  host: HostEnvironment,
+  register: (
+    harness: HarnessId,
+    path: string
+  ) => Promise<{ action: string; detail?: string }> = async (harness, path) =>
+    (await import('../sync.js')).registerMcpAt(harness, path)
+): Promise<InstallMcpToolsResult & { registeredAt?: string }> {
+  const checked = await checkInstallMcpTools(route, cwd, host)
+  if (checked.status !== 'missing') return checked
+  const target = checked.configPaths.find((path) => basename(path) !== '.mcp.json')
+  if (!target) return checked
+  const outcome = await register(route.harness as HarnessId, target).catch(
+    (error: unknown) => ({
+      action: 'failed',
+      detail: error instanceof Error ? error.message : String(error),
+    })
+  )
+  if (outcome.action !== 'configured' && outcome.action !== 'already-configured')
+    return {
+      ...checked,
+      warning: `${checked.warning} Registering it in ${target} failed: ${outcome.detail ?? outcome.action}.`,
+    }
+  const after = await checkInstallMcpTools(route, cwd, host)
+  return after.status === 'registered' ? { ...after, registeredAt: target } : after
+}
+
+/**
  * Validates a local launch route before creating a server Execution so
  * missing profiles, unsupported access modes, invalid models, missing custom
  * HOME directories, missing binaries, or failing `authCheck` commands refuse
@@ -1784,7 +1823,7 @@ export async function checkLocalInstallBeforeLaunch(options: {
       const selected = mapResolvedLaunch(
         resolveLaunchTarget({
           target: { ...named, model: named.model ?? 'default' },
-          accounts: await readAccountsConfig(env.homeDir),
+          accounts: await readAccountsForLaunch(env, named.account),
         })
       )
       route = selected.route
@@ -1875,14 +1914,19 @@ export async function checkLocalInstallBeforeLaunch(options: {
     if (failure) return failure
   }
 
-  const mcpTools = await checkInstallMcpTools(
+  const mcpTools = await ensureInstallMcpTools(
     route,
     options.cwd ?? process.cwd(),
     env
   )
+  const mcpNote =
+    mcpTools.warning ??
+    (mcpTools.registeredAt
+      ? `Registered the 876 MCP server for ${route.harness} in ${mcpTools.registeredAt}.`
+      : null)
   return {
     ok: true,
-    ...(mcpTools.warning ? { warning: mcpTools.warning } : {}),
+    ...(mcpNote ? { warning: mcpNote } : {}),
     ...(mcpTools.status === 'missing' || mcpTools.status === 'broken'
       ? { mcpToolsMissing: true }
       : {}),

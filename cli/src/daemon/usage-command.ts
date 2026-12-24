@@ -1,5 +1,4 @@
 import { machineId } from './machine.js'
-import { authRefusalDetail } from './account-refusal.js'
 import type { InstallRoute } from './launch-target.js'
 import { resolveDelegationApi } from './delegations.js'
 import {
@@ -11,7 +10,11 @@ import { normalizeLedgerRow } from './usage-ledger.js'
 import { createUsageDependencies, type UsageStepDeps } from './usage-preflight.js'
 import { runPreflight, type RunPreflightOptions } from './preflight.js'
 import { parseHarnessEnd } from './quota-parsers.js'
-import { buildRouteHealthScopeKey } from '@876/projects/route-health'
+import {
+  authRefusalDetail,
+  installRefusalRecord,
+  installScope,
+} from './account-refusal.js'
 import { usageReadingAge } from '@876/projects/usage-ledger'
 import { quotaCheckIn, type FleetStatus } from '@876/projects'
 import { buildFleetContext, formatFleetContext, type FleetContext } from '../fleet-context.js'
@@ -144,10 +147,10 @@ export async function commandUsage(
         resetsAt: parsed.resetsAt ?? null, observedAt: now,
       })])
       else {
-        const scopeKey = buildRouteHealthScopeKey({ harnessKey: harness, accountRef: resolvedAccountRef, model: null })
-        await usage.ledger.recordRoute({ id: `local:${scopeKey}`, scopeKey, harnessKey: harness, accountRef: resolvedAccountRef,
-          model: null, bucket: null, status: 'suspended', reason: 'auth', resetAt: null,
-          detail: await authRefusalDetail(harness, parsed.evidence, host.homeDir), observedAt: now, observedByExecutionId: null, createdAt: now, updatedAt: now })
+        // The refusal belongs to this install, so other installs of the account keep launching.
+        const install = installScope(await machineId(host.homeDir), harness, (deps.route ?? matching?.[1])?.env, host.homeDir)
+        await usage.ledger.recordRoute(installRefusalRecord({ harness, accountRef: resolvedAccountRef, install,
+          detail: await authRefusalDetail(harness, parsed.evidence, host.homeDir), observedAt: now, observedByExecutionId: null }))
       }
     }
     out.log(JSON.stringify(parsed))

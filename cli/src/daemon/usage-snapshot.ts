@@ -16,9 +16,10 @@ import {
 } from '@876/projects/usage-ledger'
 
 import { expandConfigLocation, missingAccountConfig, readInstallRoutes, resolveRouteAccount } from './accounts.js'
-import { accountRefusal, clearAccountRefusal } from './account-refusal.js'
+import { accountRefusal, clearAccountRefusal, installScope } from './account-refusal.js'
 import { mergeDetectedPlans } from './account-state.js'
 import { acquireLock } from './lock.js'
+import { installEnvFileValues } from './install-env-file.js'
 import { accountInstance } from './observer.js'
 import type { InstallRoute } from './launch-target.js'
 import type { DetectedPlan } from './plan-label.js'
@@ -84,7 +85,15 @@ export async function wakeChangedSignIns(states: UsageReaderState): Promise<bool
 }
 
 export function profileEnvironment(route: InstallRoute, home: string): Record<string, string> {
-  const env = { ...route.env }
+  // An unsafe or missing env file leaves the reader without the key; the launch path reports it.
+  const fromFile = (() => {
+    try {
+      return installEnvFileValues(route, home)
+    } catch {
+      return {}
+    }
+  })()
+  const env = { ...fromFile, ...route.env }
   env.HOME = expandConfigLocation(env.HOME?.trim() || home, home)
   if (route.harness === 'claude') {
     env.CLAUDE_CONFIG_DIR = expandConfigLocation(env.CLAUDE_CONFIG_DIR?.trim() || join(env.HOME, '.claude'), home)
@@ -248,6 +257,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
     let routeRecords = await allRouteRecords()
     for (const entry of groups.values()) {
       const { route, resolved, env, configRequired } = entry
+      const install = installScope(deps.machineId, route.harness, env, deps.host.homeDir)
       const previous = cached.filter((row) => row.harnessKey === route.harness && row.accountRef === resolved.accountRef)
       const key = JSON.stringify([route.harness, resolved.accountRef, entry.location, resolved.instance?.t3InstanceId])
       const startedAt = now()
@@ -294,7 +304,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
           if (result.status === 'read' && options.record) {
             // A readable quota proves the account works again.
             const cleared = await clearAccountRefusal(
-              deps.ledger, route.harness, resolved.accountRef, startedAt, options.serverRoutes
+              deps.ledger, route.harness, resolved.accountRef, install, startedAt, options.serverRoutes
             ).catch(() => false)
             if (cleared) routeRecords = await allRouteRecords()
           }
@@ -342,7 +352,7 @@ export async function collectUsageSnapshot(deps: UsageReaderDeps, options: {
       const lastError = state?.lastError ?? (unreadable?.unreadableReason
         ? { reason: unreadable.unreadableReason, at: unreadable.unreadableAt ?? unreadable.observedAt }
         : null)
-      const refusal = accountRefusal(routeRecords, route.harness, resolved.accountRef)
+      const refusal = accountRefusal(routeRecords, route.harness, resolved.accountRef, install)
       const health: CollectorHealth = state?.health === 'failing' || unreadable ? 'failing' : paused ? 'paused' : state?.health ?? 'paused'
       accounts.push({
         account: resolved.label, accountRef: resolved.accountRef, harness: route.harness,

@@ -3,6 +3,11 @@ import { createHash, randomBytes } from 'node:crypto'
 import net from 'node:net'
 import { promisify } from 'node:util'
 import { z } from 'zod'
+import {
+  REX_API_REVISION,
+  supportedRex,
+  unsupportedRexMessage,
+} from './rex-config.js'
 
 const exec = promisify(execFile)
 const MAX_OUTPUT = 2 * 1024 * 1024
@@ -599,13 +604,22 @@ export class RexClient {
     await this.call(['block', 'close', ref.parse(blockRef)])
   }
 
-  /** Streams a terminal block's raw output through Rex's documented data connection. */
+  /**
+   * Streams a terminal block's raw output over Rex's control and data
+   * WebSockets. This is the supported path for terminal bytes: the Rex CLI
+   * and `rex events` carry none. The protocol is pinned to the API revision
+   * in rex-config.ts (D11), and any other server is refused before connecting.
+   */
   async *terminalOutput(
     blockRef: string,
     signal: AbortSignal
   ): AsyncGenerator<{ bytes: Buffer; exitCode?: number }> {
     if (signal.aborted) return
     const server = await this.server()
+    if (!supportedRex(server))
+      throw new Error(
+        `Rex terminal output is unavailable: ${unsupportedRexMessage(server)}`
+      )
     const endpoint = endpointFromServer(server)
     if (!endpoint) throw new Error('Rex data streams require a TCP server endpoint')
     const sessionId = await this.sessionOf(blockRef)
@@ -646,7 +660,7 @@ export class RexClient {
     try {
       await control.sendJson({
         type: 'hello',
-        api_revision: server.api_revision,
+        api_revision: REX_API_REVISION,
         client: { kind: 'cli', name: 'eight76', version: '0.0.1' },
       })
       const welcome = await nextControlJson(control)

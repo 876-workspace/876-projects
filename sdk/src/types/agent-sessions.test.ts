@@ -3,6 +3,7 @@ import {
   unfinishedChildren,
   agentSessionState,
   isActiveAgentSession,
+  isFailedLaunch,
   AGENT_SESSION_ACTIVE_MS,
   AGENT_SESSION_IDLE_MS,
   AGENT_PROCESS_STALE_MS,
@@ -19,6 +20,12 @@ import {
 } from '../brief-kind.js'
 import { RECOVERY_REPORT_SECTIONS } from '../guidance/contracts.js'
 import { AGENT_END_REASONS, END_REASON_COPY } from '../agent-end-reason.js'
+
+it.each(['command-not-accepted', 'startup-failed'] as const)('recognizes %s as a failed launch', (reason) => {
+  expect(isFailedLaunch({
+    ended: true, outcome: 'failed', reason, hasServerActivity: true, hasWork: false,
+  })).toBe(true)
+})
 
 it('counts live workers and orchestrators, but not queued, exited or stale sessions', () => {
   const now = Date.parse('2026-10-24T00:10:00Z')
