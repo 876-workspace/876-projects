@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798134419,
+  "project": "PROJ",
+  "planId": "wpg_01a2a929b5c67616b3b03748beff7e5c",
+  "runId": "imprun_01a2a929ba7f777a96f6007e61f68515",
+  "issueId": "iss_01a2a928c951765f98ab8ed98460808d",
+  "issue": "PROJ-1242",
+  "goal": "coding-tools-without-setup",
+  "goalId": "ms_01a2a92892cf75b79087a4675f70917a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2a929b5c67616b3b03748beff7e5c",
+      "action": "created",
+      "base": {
+        "title": "Coding tools ready without setup",
+        "body": "## Summary\n\nThe owner installed Grok on two machines, signed in, and still could not launch it: the AI catalog lists no models for it, so `eight76` refused. The owner's rule, 24 December 2026: nobody registers a tool. If it is installed and signed in, \"launch Grok on high\" works, and so does the next tool.\n\nMost of the path already works. `resolveLaunchTarget` launches a named tool with no saved install, `runPreflight` only warns about a model it does not know, and detected accounts are saved by themselves. One check in front of them refuses first.\n\n| Refusal or gap today | Where | After |\n| --- | --- | --- |\n| Model not in the catalog | `resolveRecipeModel`, `resolveLaunchModel` | The tool's own model list decides; an unknown model starts with a warning |\n| `Grok Build` or `Claude Code` as a name | `launchHarnessId` | Any catalog name works, in any case |\n| No model given | A route or model is needed | The tool uses its own default |\n| Worker starts without the 876 tools | `ensureInstallMcpTools` covers Claude and Codex | Every tool whose profile describes its MCP file |\n| A launch profile with a literal secret | `readLegacyLaunchProfile` | Launches with a warning; the value was never used |\n| Grok's limit is invisible | No detection or reader | Read from Grok's agent process |\n\n## Phases\n\n| Phase | Name | Issues | Brief |\n| --- | --- | --- | --- |\n| 1 | Launch of any installed coding tool | PROJ-1242, PROJ-1076, PROJ-1106, PROJ-1125 | briefs/01-launch-of-any-installed-coding-tool.md |\n| 2 | SuperGrok usage reader | PROJ-1243 | briefs/02-supergrok-usage-reader.md |\n| 3 | Guide to launching tools and reading usage | PROJ-1180 | briefs/03-guide-to-launching-tools-and-reading-usage.md |\n\nPhases run in order on one branch, `feature/coding-tools-without-setup`. Phases 1 and 2 are code. Phase 3 is written after the deploy.\n\n## Decisions\n\n- [Authority on which models a tool has](decisions/D01-model-authority.md)\n- [Source of the Grok limit](decisions/D02-grok-usage-source.md)\n\n## Risks\n\n- **A mistyped model starts a worker.** The tool refuses it within seconds, the run ends as an invalid model, and the message lists the tool's models.\n- **`_x.ai/billing` is an extension method that xAI does not document.** When it is missing or changes shape, the read fails like any other reader and the last reading stays, marked old.\n\n## Verification\n\n- Each phase runs the test files its Brief names and the typechecks of what it touches.\n- After the release, on both machines: Grok starts through `eight76 delegate` with no setup command, and its stored reading matches Grok's `/usage` screen.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a2a92892cf75b79087a4675f70917a",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2a928c951765f98ab8ed98460808d",
+      "action": "updated"
+    },
+    "briefs/01-launch-of-any-installed-coding-tool.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a929c15e76c6a44fa5748991c370",
+      "action": "created",
+      "base": {
+        "title": "Launch of any installed coding tool",
+        "objective": "A coding tool that is installed and signed in starts by name through `eight76`, with no registration, catalog entry or account mapping.",
+        "body": "## Objective\n\nA coding tool that is installed and signed in starts by name through `eight76`, with no registration, catalog entry or account mapping.\n\n## Scope\n\n- `cli/src/model-catalog.ts`, `cli/src/harness.ts`, `cli/src/models-command.ts`\n- `cli/src/daemon/launch-recipe.ts`, `launch-target.ts`, `preflight.ts`, `offline-launch.ts`, `run-command.ts`, `import-profiles.ts`, `accounts.ts`, `accounts-command.ts`\n- `cli/src/cli.ts` where it resolves the model and profile\n- `mcp/src/delegate-tools.ts` if it repeats a check\n- `sdk/src/ai-catalog/seed/harnesses/launch-profile.ts`, `launch-profiles.ts`, `sdk/src/ai-catalog/seed/harness-models.ts`\n- The tests beside these files\n\nRead `../plan.md` and `../decisions/D01-model-authority.md` first.\n\n## Requirements\n\n### 1. The model check\n\nWrite one function and use it in `resolveRecipeModel`, `resolveLaunchModel` and the offline launch, so the rule exists once. It reads the catalog and the tool's own list (`resolveHarnessModels`).\n\n| Tool named | Model named | Result |\n| --- | --- | --- |\n| Yes | In the catalog, or an alias | The catalog's model, as today |\n| Yes | Only in the tool's own list | That model, no warning |\n| Yes | In neither, or retired in the catalog | The model as typed, with one warning that lists the models the tool reports |\n| Yes | None | No model flag; the tool uses its default. Record the default when its list marks one, else no model |\n| No | In the catalog | As today, preferring an installed tool |\n| No | Not in the catalog, in one installed tool's list | That tool |\n| No | In neither | Refuse, naming the installed tools to choose from |\n\n`isValidModelToken` still guards the text. Policy denials, `policyEligibility` and full-access checks stay. If the server refuses an execution only because the catalog lacks its model or tool, fix that too and list the file in the report.\n\n`buildLaunchRecipe` calls the check twice; the second call must accept what the first one returned.\n\n### 2. Names\n\n`launchHarnessId` accepts a launch id, a catalog key, a catalog harness name or a binary name, in any case, with spaces, underscores or hyphens: `Grok`, `grok build`, `Claude Code`, `cursor-agent`, `Copilot`. An unknown name returns undefined, as today. No two harnesses may claim one name; add a test over the whole table.\n\n### 3. Tools not installed or signed out\n\n- Not on `PATH`: refuse with the tool's name, the binaries looked for and the profile's `source` link.\n- Signed out: refuse when the tool's own check says so, with its sign-in command. A tool with no such check starts, and its own error is reported.\n- Never tell the person to run an `accounts` command.\n\n`--account <name>` accepts the tool's own name when it is installed with no saved account. Confirm with a test that a detected Claude directory launches on first use with the root sandbox of its siblings (PROJ-1106).\n\n### 4. The 876 tools in the worker\n\nBefore a launch, register the 876 MCP server in the tool's own config when its profile has an `mcp` entry and the server is missing. Use `ensureInstallMcpTools`; extend it past `CLAUDE_CONFIG_DIR` and `CODEX_HOME` to installs in the home directory. Keep what the file already holds. A failure warns and never refuses. Never write a project's own files.\n\n### 5. Launch profiles\n\n`readLegacyLaunchProfile` returns only harness, model, effort and account, so a secret in `env` is never used. Return the profile with a warning that names the variable, never its value (PROJ-1125). `importProfiles` keeps refusing, because it would copy the value.\n\n### 6. Model lists\n\nAdd a `bullets` parser and use it for Grok (`grok models`). Real output:\n\n```\nYou are logged in with grok.com.\n\nDefault model: grok-4.7\n\nAvailable models:\n  * grok-4.7 (default)\n  - grok-4.7-build-fast\n  - grok-4.6\n  - grok-4.5\n```\n\nIt returns the four models and marks `grok-4.7` as the default; `You` and `Default` are not models. Add a probe for another tool only when its documentation or its installed `--help` shows a list command; name the source.\n\n`eight76 models --harness <name>` lists the tool's own models with the catalog's, and says which came from the tool.\n\nSeed `grok-build` with the same four models. Efforts: low, medium, high and xhigh, except `grok-4.5`, which has no xhigh; the default is high. Follow how `cursorBinding` and the seed tests treat a model key the catalog lacks.\n\n## Constraints\n\n- One rule in one place; delete what it replaces. No compatibility paths or version fields.\n- Never open a token file. Never print a secret.\n- Do not commit, push, stash, switch branches or start agents.\n- Do not touch `/root/.876`, `/root/.grok` or another worktree. Tests use a temporary home directory and fake binaries.\n\n## Out of scope\n\n- Reading Grok's usage (the next Brief).\n- Installing a tool.\n\n## Verification\n\n- `export PATH=$PATH:/root/.local/share/fnm/node-versions/v22.23.2/installation/bin`, then `pnpm install --frozen-lockfile --prefer-offline` once.\n- `vitest run --maxWorkers=4` on every test file you change and on the existing tests of every file you change, in `cli`, `mcp` and `sdk`. Run the packages at the same time.\n- `tsc --noEmit` in `cli`, `sdk` and `mcp`, with `NODE_OPTIONS=--max-old-space-size=4096`.\n- New tests cover every row of the tables above, including a made-up model on Grok and a tool with no catalog models at all.\n\n## Deliverables\n\nThe code, the tests and `plans/coding-tools-without-setup/reports/01-launch-of-any-installed-coding-tool.md` with Summary, Changes, Changed files, Verification (each command and its observed result), Deviations and Known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/model-catalog.ts",
+          "cli/src/harness.ts",
+          "cli/src/models-command.ts",
+          "cli/src/daemon/launch-recipe.ts",
+          "cli/src/cli.ts",
+          "mcp/src/delegate-tools.ts",
+          "sdk/src/ai-catalog/seed/harnesses/launch-profile.ts",
+          "sdk/src/ai-catalog/seed/harness-models.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-supergrok-usage-reader.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a929c4ea767d9ad919724b326b41",
+      "action": "created",
+      "base": {
+        "title": "SuperGrok usage reader",
+        "objective": "A signed-in Grok account appears in the usage ring, sheet, fleet status and launch advice with its weekly limit, reset time and plan, on its own.",
+        "body": "## Objective\n\nA signed-in Grok account appears in the usage ring, sheet, fleet status and launch advice with its weekly limit, reset time and plan, on its own.\n\n## Scope\n\n- `cli/src/daemon/accounts.ts`, `usage-installs.ts`, `usage-collector.ts`, `usage-readers.ts`, `plan-label.ts`, `buckets.json`\n- `sdk/src/usage-summary.ts`\n- The tests beside these files, and `src/features/usage/usage-fixtures.ts` if a new name needs it\n\nPhase 1 is on the branch already. Read `../plan.md` and `../decisions/D02-grok-usage-source.md` first.\n\n## Requirements\n\n### 1. The account\n\n- Detect `~/.grok`, and `~/.grok-*` directories as further installs, the way Codex directories are found. The variable that points Grok at a directory is `GROK_HOME`; confirm it in `/root/.grok/README.md` or `/root/.grok/docs` before using it in `ACCOUNT_CONFIG_VARIABLES`.\n- Signed in: `auth.json` exists and is larger than 2 bytes. Read its size only; a signed-out file is `{}`.\n- Provider `xai`, kind `subscription`.\n- Identity: the principal ID from `_x.ai/auth/info`, hashed like other identities, so two machines signed in to one account make one account. Use the team ID when the principal is a team. Detection must stay quick: keep the identity with the account once read, and read it again when `auth.json` changes. Until it is read, the account has low confidence, and must not stay as a second account afterwards.\n- Never store or log the email, name or picture that response carries.\n\n### 2. The reader\n\nStart `[grok, agent, --no-leader, stdio]` with the install's environment and send JSON-RPC lines, as the Codex branch of `readHarnessUsage` does:\n\n1. `initialize` with `{\"protocolVersion\":1,\"clientCapabilities\":{}}`. Wait for its answer before the next request.\n2. `_x.ai/billing` with `{}`.\n3. `_x.ai/auth/info` with `{}` when the identity is needed.\n\nOpen no session. End the process when the answers are in or at the timeout, and leave no child behind. Notifications arrive between answers; match answers by `id`. If `RunCommand` only takes all input at once, check whether Grok answers when the three lines are written together; if not, extend the runner in one place.\n\nReal answer to `_x.ai/billing` on 24 December 2026:\n\n```json\n{\"config\":{\"creditUsagePercent\":1.0,\"currentPeriod\":{\"type\":\"USAGE_PERIOD_TYPE_WEEKLY\",\"start\":\"2026-12-24T17:34:23.407+00:00\",\"end\":\"2026-12-31T17:34:23.407+00:00\"},\"prepaidBalance\":{\"val\":0},\"isUnifiedBillingUser\":true,\"billingPeriodStart\":\"2026-12-24T17:34:23.407+00:00\",\"billingPeriodEnd\":\"2026-12-31T17:34:23.407+00:00\"},\"subscription_tier\":\"SuperGrok\"}\n```\n\n| Field | Reading |\n| --- | --- |\n| `creditUsagePercent` | `usedPercent`; `used` the same, `limit` 100, unit percent as other readers do; 100 or more is `exhausted` |\n| `currentPeriod.type` weekly | `weekly`, 10080 minutes |\n| Another period type | The length from `start` and `end`; `unknown` when either is missing |\n| `currentPeriod.end` | `resetsAt` |\n| `subscription_tier` | The plan name, shown as `SuperGrok`; source `grok-billing` |\n| `creditUsagePercent` missing | A failed read, never 0% |\n\nBucket `grok`, `rawId` `grok-weekly`. Add the `buckets.json` row for `grok`, all models, weekly, with no suggested ping. A sign-in error is `auth-required`. An unknown method or another shape is a failed read with a short message, and earlier readings stay.\n\nThe prepaid balance is not shown: its unit is not known.\n\n### 3. Where it shows\n\n- `HARNESS_PRODUCT` gets `grok: 'Grok'`, so the ring reads `Usage: Grok weekly limit 1% used`.\n- Confirm the xAI and Grok marks draw in the ring and sheet from the existing brand files.\n- Confirm `eight76 usage check --harness grok --account grok --verbose` works and prints no token, email or name.\n- Launch advice treats a spent weekly window as out until its reset.\n\n## Constraints\n\n- Match each file's style. No new dependencies, version fields or compatibility paths. No visual design change.\n- Never open `auth.json`. Never print a secret or a personal detail.\n- Do not commit, push, stash, switch branches or start agents. Do not write to `/root/.876` or `/root/.grok`.\n\n## Out of scope\n\n- Reading limits out of Grok's error text when a run is cut off. No sample exists yet.\n\n## Verification\n\n- `vitest run --maxWorkers=4` on every test file you change and the existing tests of every file you change, in `cli`, `sdk` and the web app's `src/features/usage`. Run the packages at the same time.\n- `tsc --noEmit` in `cli` and `sdk`, with `NODE_OPTIONS=--max-old-space-size=4096`.\n- One live read on this machine with the built or source CLI, compared with the answer of `_x.ai/billing`. Report the percent and reset time only.\n\n## Deliverables\n\nThe code, the tests and `plans/coding-tools-without-setup/reports/02-supergrok-usage-reader.md` with Summary, Changes, Changed files, Verification, Deviations and Known limitations.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/daemon/accounts.ts",
+          "sdk/src/usage-summary.ts",
+          "src/features/usage/usage-fixtures.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-guide-to-launching-tools-and-reading-usage.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a929c87f70c9a8fd54033f87790e",
+      "action": "created",
+      "base": {
+        "title": "Guide to launching tools and reading usage",
+        "objective": "876 Projects has one guide for launching a coding tool and one for what the usage ring shows, both true to the released code.",
+        "body": "## Objective\n\n876 Projects has one guide for launching a coding tool and one for what the usage ring shows, both true to the released code.\n\n## Scope\n\nRead the merged code first: `cli/src/model-catalog.ts`, `cli/src/daemon/accounts.ts`, `usage-snapshot.ts`, `usage-collector.ts`, `sdk/src/usage-summary.ts`, `sdk/src/gateway-usage.ts` and `src/features/usage`. Write pages only. Publish with the `docs.write` workflow to project PROJ. Put no docs files in the repository.\n\n## Requirements\n\n1. \"Launch a coding tool\": install, sign in, launch by name; how a model is chosen; the refusals that remain and what to do about each.\n2. \"AI usage ring and accounts\": what the ring's number is, what each state means, how accounts and plans are found, where each provider's numbers come from, and what to do when an account is not read. Include Vercel Token Pass and SuperGrok.\n3. Short sentences, headings that name the task, tables for states and refusals.\n\n## Constraints\n\nDescribe only behaviour you confirmed in the code. Include no account names, emails or keys.\n\n## Out of scope\n\nCode changes.\n\n## Verification\n\nRun the `docs.check` workflow for the paths this plan changed and fix the gaps it reports for these two pages.\n\n## Deliverables\n\nThe two published pages and `plans/coding-tools-without-setup/reports/03-guide-to-launching-tools-and-reading-usage.md` with their names and slugs.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-model-authority.md": {
+      "kind": "decision",
+      "id": "impdec_01a2a929cba47420a1bd64ad49637d11",
+      "action": "created",
+      "base": {
+        "title": "Authority on which models a tool has",
+        "body": "A launch is checked against the AI catalog, which lags behind new tools, models and custom providers.\n\nThe installed tool is the authority. The catalog supplies aliases, names, effort levels and prices. It never refuses a launch. A model neither the catalog nor the tool lists is passed to the tool unchanged, with a warning.\n\nThe owner asked that no tool or model has to be registered first. The tool knows what the signed-in account may use; the catalog cannot.",
+        "consequences": "Policy rules still apply: a denied model or tool is refused."
+      }
+    },
+    "decisions/D02-grok-usage-source.md": {
+      "kind": "decision",
+      "id": "impdec_01a2a929cc9670faa4d23ba87a61c298",
+      "action": "created",
+      "base": {
+        "title": "Source of the Grok limit",
+        "body": "`grok usage` does not print the plan's limit on a machine without Grok's background service. The `/usage` screen does. The web endpoint behind it needs the token in `~/.grok/auth.json`, which expires every six hours.\n\nStart `grok agent --no-leader stdio` and send `_x.ai/billing` and `_x.ai/auth/info` over its JSON-RPC connection. Create no session and send no prompt.\n\nGrok refreshes and keeps its own token, so 876 never opens a token file. It costs no usage. The Codex reader already works this way.",
+        "consequences": "The method is undocumented and may change with a Grok release."
+      }
+    }
+  }
+}
