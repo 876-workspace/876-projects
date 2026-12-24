@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { buildProjectTabs } from './project-tabs.js'
 
 describe('buildProjectTabs', () => {
+
   it('appends custom-module record lists with encoded keys', () => {
     const tabs = buildProjectTabs('p1', [
       { key: 'risk register', pluralName: 'Risks' },
@@ -27,16 +28,9 @@ describe('buildProjectTabs', () => {
   it('shows one Client Portal tab when contact management is available', () => {
     const path = '/projects/p%201/x/client-portal'
     const portalTab = { label: 'Client Portal', href: path, overflow: true }
-    expect(
-      buildProjectTabs('p 1', [], { contactPortal: false })
-    ).not.toContainEqual(portalTab)
-    expect(buildProjectTabs('p 1', [], { contactPortal: true })).toContainEqual(
-      portalTab
-    )
-    const tabs = buildProjectTabs('p 1', [], {
-      contactPortal: true,
-      extensions: [portalTab],
-    })
+    expect(buildProjectTabs('p 1', [], { contactPortal: false })).not.toContainEqual(portalTab)
+    expect(buildProjectTabs('p 1', [], { contactPortal: true })).toContainEqual(portalTab)
+    const tabs = buildProjectTabs('p 1', [], { contactPortal: true, extensions: [portalTab] })
     expect(tabs.filter(({ href }) => href === path)).toEqual([portalTab])
   })
 
@@ -64,11 +58,7 @@ describe('buildProjectTabs', () => {
     ]
     const extensions = [
       { label: 'Time', href: '/projects/p1/x/time-tracking', overflow: false },
-      {
-        label: 'Finance',
-        href: '/projects/p1/x/project-finance',
-        overflow: true,
-      },
+      { label: 'Finance', href: '/projects/p1/x/project-finance', overflow: true },
     ]
 
     const tabs = buildProjectTabs('p1', [], {
@@ -81,11 +71,7 @@ describe('buildProjectTabs', () => {
       { label: 'Time', href: '/projects/p1/x/time-tracking', overflow: false },
     ])
     expect(tabs.filter((tab) => tab.label === 'Finance')).toEqual([
-      {
-        label: 'Finance',
-        href: '/projects/p1/x/project-finance',
-        overflow: true,
-      },
+      { label: 'Finance', href: '/projects/p1/x/project-finance', overflow: true },
     ])
   })
 

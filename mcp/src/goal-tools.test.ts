@@ -50,6 +50,7 @@ function setup(config: Record<string, unknown> = {}) {
 }
 
 describe('goal.create', () => {
+
   it('rejects phase-like names unless overridden', async () => {
     const { handlers, client } = setup()
     const result = await handlers.get('goal.create')!({
@@ -93,20 +94,18 @@ describe('goal.update', () => {
   it('forwards a summary preview to the same goal update endpoint', async () => {
     const { handlers, client } = setup()
     const input = goalUpdateSchema.parse({
-      goal: 'ms_1',
-      summary: '  A previewable outcome  ',
-      dryRun: true,
+      goal: 'ms_1', summary: '  A previewable outcome  ', dryRun: true,
     })
     const result = await handlers.get('goal.update')!(input)
     expect(result.isError).toBeFalsy()
     expect(client.goals.update).toHaveBeenCalledWith('org_1', 'ms_1', {
-      summary: 'A previewable outcome',
-      dryRun: true,
+      summary: 'A previewable outcome', dryRun: true,
     })
   })
 })
 
 describe('goal.delete', () => {
+
   it('surfaces conflict errors with live issue count when clearIssues is omitted', async () => {
     const { handlers, client } = setup()
     client.goals.delete.mockResolvedValueOnce({

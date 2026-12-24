@@ -16,6 +16,7 @@ const tile = (over: Record<string, unknown> = {}) => ({
 })
 
 describe('dashboard validation', () => {
+
   it('refuses an unknown insight key', () => {
     const parsed = savedDashboardDisplaySchema.safeParse({
       tiles: [tile({ insightKey: 'nope' })],
@@ -27,10 +28,7 @@ describe('dashboard validation', () => {
   it('refuses a scope the insight does not declare', () => {
     expect(
       dashboardTileProblem(
-        tile({
-          insightKey: 'assigned-work',
-          scope: { type: 'organization' },
-        }) as never
+        tile({ insightKey: 'assigned-work', scope: { type: 'organization' } }) as never
       )
     ).toMatch(/cannot be shown/)
   })
@@ -64,9 +62,7 @@ describe('dashboard validation', () => {
     expect(new Set(keys).size).toBe(keys.length)
     for (const spec of INSIGHT_SPECS) {
       expect(spec.scopes.length).toBeGreaterThan(0)
-      expect((spec.sizes as readonly string[]).includes(spec.defaultSize)).toBe(
-        true
-      )
+      expect((spec.sizes as readonly string[]).includes(spec.defaultSize)).toBe(true)
     }
   })
 })

@@ -25,10 +25,9 @@ function valid(overrides: Record<string, unknown> = {}) {
 }
 
 describe('savedReportSchema', () => {
+
   it('rejects a name longer than 120 characters', () =>
-    expect(() =>
-      savedReportSchema.parse(valid({ name: 'n'.repeat(121) }))
-    ).toThrow())
+    expect(() => savedReportSchema.parse(valid({ name: 'n'.repeat(121) }))).toThrow())
 
   it('rejects a description longer than 500 characters', () =>
     expect(() =>
@@ -79,6 +78,7 @@ describe('savedReportCreateParamsSchema', () => {
 })
 
 describe('savedReportUpdateParamsSchema', () => {
+
   it('rejects an empty update', () =>
     expect(() => savedReportUpdateParamsSchema.parse({})).toThrow())
 

@@ -22,17 +22,14 @@ import {
 } from './route.js'
 
 describe('resolveLaunchRoute', () => {
+
   it('turns a refused target into a typed failure and rethrows others', async () => {
     resolve.mockRejectedValueOnce(
       new LaunchTargetError('invalid-model' as never, 'no such model')
     )
     expect(
       await resolveLaunchRoute({} as never, {} as never, 'org', {})
-    ).toMatchObject({
-      ok: false,
-      code: 'invalid-model',
-      error: 'no such model',
-    })
+    ).toMatchObject({ ok: false, code: 'invalid-model', error: 'no such model' })
     resolve.mockRejectedValueOnce(new Error('boom'))
     await expect(
       resolveLaunchRoute({} as never, {} as never, 'org', {})
@@ -45,9 +42,7 @@ describe('runLaunchPreflight', () => {
 
   it('installs once and checks again when allowed', async () => {
     preflight.mockReset()
-    preflight
-      .mockResolvedValueOnce(notInstalled)
-      .mockResolvedValueOnce({ ok: true })
+    preflight.mockResolvedValueOnce(notInstalled).mockResolvedValueOnce({ ok: true })
     install.mockResolvedValueOnce({ ok: true })
     expect(
       await runLaunchPreflight({} as never, { cwd: '/w', allowed: true })
@@ -77,23 +72,15 @@ describe('recheckWorkspaceInstall', () => {
   it('is null when the workspace is ready or installs', async () => {
     preflight.mockReset()
     preflight.mockResolvedValueOnce({ ok: true })
-    expect(
-      await recheckWorkspaceInstall({ ...base, install: false })
-    ).toBeNull()
-    preflight.mockResolvedValueOnce({
-      ok: false,
-      code: 'workspace-not-installed',
-    })
+    expect(await recheckWorkspaceInstall({ ...base, install: false })).toBeNull()
+    preflight.mockResolvedValueOnce({ ok: false, code: 'workspace-not-installed' })
     install.mockResolvedValueOnce({ ok: true })
     expect(await recheckWorkspaceInstall({ ...base, install: true })).toBeNull()
   })
 
   it('returns the failure otherwise', async () => {
     preflight.mockReset()
-    preflight.mockResolvedValueOnce({
-      ok: false,
-      code: 'workspace-not-installed',
-    })
+    preflight.mockResolvedValueOnce({ ok: false, code: 'workspace-not-installed' })
     expect(
       await recheckWorkspaceInstall({ ...base, install: false })
     ).toMatchObject({ code: 'workspace-not-installed' })

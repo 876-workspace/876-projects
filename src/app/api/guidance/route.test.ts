@@ -33,12 +33,13 @@ vi.mock('@/lib/clients/projects', () => {
 })
 
 const { GET: listGuidance } = await import('./route.js')
-const { PATCH: patchApplicability } =
-  await import('./[guidanceId]/applicability/route.js')
-const { POST: promoteGuidance } =
-  await import('./[guidanceId]/promote/route.js')
-const { POST: proposeUpstream } =
-  await import('./[guidanceId]/propose-upstream/route.js')
+const { PATCH: patchApplicability } = await import(
+  './[guidanceId]/applicability/route.js'
+)
+const { POST: promoteGuidance } = await import('./[guidanceId]/promote/route.js')
+const { POST: proposeUpstream } = await import(
+  './[guidanceId]/propose-upstream/route.js'
+)
 
 function jsonRequest(url: string, method: string, body?: unknown) {
   return new NextRequest(`http://localhost${url}`, {

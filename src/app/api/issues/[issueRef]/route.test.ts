@@ -145,12 +145,8 @@ describe('PATCH /api/issues/:issueRef', () => {
       },
     })
     expect(
-      (
-        await PATCH(
-          request({ status: 'done', dependencyOrder: 'later' }),
-          context
-        )
-      ).status
+      (await PATCH(request({ status: 'done', dependencyOrder: 'later' }), context))
+        .status
     ).toBe(422)
   })
 
@@ -226,15 +222,10 @@ describe('PATCH /api/issues/:issueRef', () => {
   })
 
   it('updates the Goal and summary together without dropping either field', async () => {
-    const response = await PATCH(
-      request({ goalId: 'goal_1', summary: null }),
-      context
-    )
+    const response = await PATCH(request({ goalId: 'goal_1', summary: null }), context)
     expect(response.status).toBe(200)
     expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', {
-      goalId: 'goal_1',
-      summary: null,
-      actorUserId: 'user_1',
+      goalId: 'goal_1', summary: null, actorUserId: 'user_1',
     })
   })
 
@@ -257,6 +248,7 @@ describe('PATCH /api/issues/:issueRef', () => {
 })
 
 describe('GET /api/issues/[issueRef]', () => {
+
   it('maps a missing issue to 404', async () => {
     mocks.retrieve.mockResolvedValue({
       data: null,

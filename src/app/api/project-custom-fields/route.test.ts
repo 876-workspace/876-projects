@@ -44,6 +44,7 @@ beforeEach(() => {
 })
 
 describe('GET /api/project-custom-fields', () => {
+
   it('returns 401 when unauthorized', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response('unauthorized', { status: 401 }),
@@ -64,6 +65,7 @@ describe('GET /api/project-custom-fields', () => {
 })
 
 describe('POST /api/project-custom-fields', () => {
+
   it('rejects an invalid field with 422', async () => {
     const response = await POST(
       request('/api/project-custom-fields', { label: '' })

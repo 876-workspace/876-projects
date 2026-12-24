@@ -636,21 +636,13 @@ describe('team project template materialization', () => {
     workStructure.listEffectiveWorkflowStates.mockResolvedValue([
       { id: 'team-todo', key: 'todo', category: 'unstarted' },
     ])
-    directory.loadCoreTeamPeople.mockResolvedValue([
-      {
-        membershipId: 'mem_1',
-        userId: 'usr_1',
-        status: 'active',
-        memberType: 'member',
-        projectsAccess: true,
-      },
-    ])
+    directory.loadCoreTeamPeople.mockResolvedValue([{
+      membershipId: 'mem_1', userId: 'usr_1',
+      status: 'active', memberType: 'member', projectsAccess: true,
+    }])
     directory.isActiveTemplateTeamMember.mockResolvedValue(true)
     const definition = definitionFixture()
-    definition.project = {
-      ...definition.project,
-      memberMembershipIds: ['mem_1', 'mem_1'],
-    }
+    definition.project = { ...definition.project, memberMembershipIds: ['mem_1', 'mem_1'] }
     templatesRepo.retrieveTemplate.mockResolvedValue({
       ...templateRowFixture(definition),
       teamId: 'team_1',
@@ -659,36 +651,26 @@ describe('team project template materialization', () => {
 
   it('uses the effective Team workflow and commits the Team, roster, status and work in one transaction', async () => {
     const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
-      name: 'Team sprint',
-      startDate: START,
+      name: 'Team sprint', startDate: START,
     })
     expect(result.error).toBeNull()
-    expect(workStructure.listEffectiveWorkflowStates).toHaveBeenCalledWith(
-      'prjten_1',
-      'team_1'
-    )
-    expect(templatesRepo.instantiateInTransaction).toHaveBeenCalledWith(
-      expect.objectContaining({
-        project: expect.objectContaining({
-          teamId: 'team_1',
-          status: 'active',
-          members: [{ userId: 'usr_1', membershipId: 'mem_1' }],
-        }),
-        plan: expect.objectContaining({
-          goals: [expect.objectContaining({ name: 'Goal A' })],
-          workItems: [
-            expect.objectContaining({ workflowStateId: 'team-todo' }),
-          ],
-        }),
-      })
-    )
+    expect(workStructure.listEffectiveWorkflowStates).toHaveBeenCalledWith('prjten_1', 'team_1')
+    expect(templatesRepo.instantiateInTransaction).toHaveBeenCalledWith(expect.objectContaining({
+      project: expect.objectContaining({
+        teamId: 'team_1', status: 'active',
+        members: [{ userId: 'usr_1', membershipId: 'mem_1' }],
+      }),
+      plan: expect.objectContaining({
+        goals: [expect.objectContaining({ name: 'Goal A' })],
+        workItems: [expect.objectContaining({ workflowStateId: 'team-todo' })],
+      }),
+    }))
   })
 
   it('rejects an out-of-scope roster before writing anything', async () => {
     directory.isActiveTemplateTeamMember.mockResolvedValue(false)
     const result = await service.instantiateTemplate('org_1', 'prjtpl_1', {
-      name: 'Team sprint',
-      startDate: START,
+      name: 'Team sprint', startDate: START,
     })
     expect(result.error?.code).toBe('projects/invalid-template-definition')
     expect(templatesRepo.instantiateInTransaction).not.toHaveBeenCalled()

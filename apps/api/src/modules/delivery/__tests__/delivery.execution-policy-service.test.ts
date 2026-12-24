@@ -412,9 +412,7 @@ describe('checkAcceptance', () => {
         acceptedByExecutionId: 'exec_reviewer',
       })
       expect(result.error === null).toBe(accepted)
-      expect(mocks.aiCatalog.findModelFamilyAncestors).toHaveBeenCalledWith(
-        family
-      )
+      expect(mocks.aiCatalog.findModelFamilyAncestors).toHaveBeenCalledWith(family)
     }
   )
 

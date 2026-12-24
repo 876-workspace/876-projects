@@ -97,9 +97,7 @@ describe('ReactionBar', () => {
     await userEvent.click(screen.getByRole('button', { name: 'React with 🚀' }))
     await screen.findByRole('button', { name: '🚀 1 reaction, including you' })
     await waitFor(() =>
-      expect(
-        screen.queryByRole('group', { name: 'Choose a reaction' })
-      ).toBeNull()
+      expect(screen.queryByRole('group', { name: 'Choose a reaction' })).toBeNull()
     )
   })
 
@@ -111,9 +109,7 @@ describe('ReactionBar', () => {
     // Escape is handled on the picker group, so focus it first.
     screen.getByRole('button', { name: 'React with 👍' }).focus()
     await userEvent.keyboard('{Escape}')
-    expect(
-      screen.queryByRole('group', { name: 'Choose a reaction' })
-    ).toBeNull()
+    expect(screen.queryByRole('group', { name: 'Choose a reaction' })).toBeNull()
     expect(add).toHaveFocus()
   })
 })

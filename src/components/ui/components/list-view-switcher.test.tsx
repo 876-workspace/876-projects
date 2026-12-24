@@ -37,38 +37,34 @@ describe('ListViewSwitcher', () => {
   it('exposes exactly one pressed control matching the current value', () => {
     render(<ListViewSwitcher value="list" />)
 
-    expect(screen.getByRole('button', { name: 'Table view' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
+    expect(
+      screen.getByRole('button', { name: 'Table view' })
+    ).toHaveAttribute('aria-pressed', 'false')
     expect(screen.getByRole('button', { name: 'List view' })).toHaveAttribute(
       'aria-pressed',
       'true'
     )
-    expect(screen.getByRole('button', { name: 'Cards view' })).toHaveAttribute(
-      'aria-pressed',
-      'false'
-    )
+    expect(
+      screen.getByRole('button', { name: 'Cards view' })
+    ).toHaveAttribute('aria-pressed', 'false')
   })
 
   it('links cards to ?view=cards and preserves other params', () => {
     navigation.searchParams = new URLSearchParams({ q: 'ada' })
     render(<ListViewSwitcher value="table" />)
 
-    expect(screen.getByRole('button', { name: 'Cards view' })).toHaveAttribute(
-      'href',
-      '/users?q=ada&view=cards'
-    )
+    expect(
+      screen.getByRole('button', { name: 'Cards view' })
+    ).toHaveAttribute('href', '/users?q=ada&view=cards')
   })
 
   it('links table to the bare path instead of writing the default param', () => {
     navigation.searchParams = new URLSearchParams({ view: 'cards' })
     render(<ListViewSwitcher value="cards" />)
 
-    expect(screen.getByRole('button', { name: 'Table view' })).toHaveAttribute(
-      'href',
-      '/users'
-    )
+    expect(
+      screen.getByRole('button', { name: 'Table view' })
+    ).toHaveAttribute('href', '/users')
   })
 
   it('only renders the caller-provided view options', () => {

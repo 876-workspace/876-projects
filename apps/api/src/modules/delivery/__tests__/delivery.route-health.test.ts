@@ -86,61 +86,26 @@ describe('delivery.route-health-service and HTTP routes', () => {
 
   describe('upsertRouteHealth service', () => {
     it('persists a bucket suspension with a shared scope and no per-attempt parent notice', async () => {
-      repository.upsertRouteHealth.mockImplementationOnce(
-        async (params) => params
-      )
-      const result = await upsertRouteHealth(
-        'org_1',
-        {
-          harnessKey: 'agy',
-          accountRef: 'ref_agy2',
-          model: null,
-          bucket: 'claude',
-          status: 'suspended',
-          reason: 'quota',
-          resetAt: 1700086400,
-          observedByExecutionId: 'exec_1',
-        },
-        null,
-        1700000000
-      )
+      repository.upsertRouteHealth.mockImplementationOnce(async (params) => params)
+      const result = await upsertRouteHealth('org_1', {
+        harnessKey: 'agy', accountRef: 'ref_agy2', model: null, bucket: 'claude',
+        status: 'suspended', reason: 'quota', resetAt: 1700086400,
+        observedByExecutionId: 'exec_1',
+      }, null, 1700000000)
       expect(result.error).toBeNull()
-      expect(result.data).toMatchObject({
-        scopeKey: 'agy|ref_agy2|*|claude',
-        accountRef: 'ref_agy2',
-        bucket: 'claude',
-        model: null,
-      })
+      expect(result.data).toMatchObject({ scopeKey: 'agy|ref_agy2|*|claude', accountRef: 'ref_agy2', bucket: 'claude', model: null })
       expect(repository.findOpenParentExecutionIds).not.toHaveBeenCalled()
       expect(repository.createExecutionNotice).not.toHaveBeenCalled()
     })
 
     it('stores account-wide auth without a reset even if the caller supplies one', async () => {
-      repository.upsertRouteHealth.mockImplementationOnce(
-        async (params) => params
-      )
-      const result = await upsertRouteHealth(
-        'org_1',
-        {
-          harnessKey: 'agy',
-          accountRef: 'ref_agy2',
-          model: null,
-          bucket: null,
-          status: 'suspended',
-          reason: 'auth',
-          resetAt: 1700086400,
-        },
-        null,
-        1700000000
-      )
+      repository.upsertRouteHealth.mockImplementationOnce(async (params) => params)
+      const result = await upsertRouteHealth('org_1', {
+        harnessKey: 'agy', accountRef: 'ref_agy2', model: null, bucket: null,
+        status: 'suspended', reason: 'auth', resetAt: 1700086400,
+      }, null, 1700000000)
       expect(result.error).toBeNull()
-      expect(result.data).toMatchObject({
-        scopeKey: 'agy|ref_agy2|*',
-        accountRef: 'ref_agy2',
-        model: null,
-        bucket: null,
-        resetAt: null,
-      })
+      expect(result.data).toMatchObject({ scopeKey: 'agy|ref_agy2|*', accountRef: 'ref_agy2', model: null, bucket: null, resetAt: null })
     })
 
     it('upserts by canonical scopeKey, redacts secrets, and caps detail to 300 chars', async () => {
@@ -208,9 +173,7 @@ describe('delivery.route-health-service and HTTP routes', () => {
       })
       expect(repository.clearBucketRouteSuspensions).not.toHaveBeenCalled()
 
-      repository.upsertRouteHealth.mockImplementationOnce(
-        async (params) => params
-      )
+      repository.upsertRouteHealth.mockImplementationOnce(async (params) => params)
       const bucketClear = await upsertRouteHealth(
         'org_1',
         {
@@ -312,6 +275,7 @@ describe('delivery.route-health-service and HTTP routes', () => {
   })
 
   describe('HTTP endpoints', () => {
+
     it('POST /delivery/route-health returns 400 when reason is missing for suspended status', async () => {
       const res = await post('/route-health', {
         harnessKey: 'gemini',

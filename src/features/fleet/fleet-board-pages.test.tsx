@@ -275,9 +275,7 @@ describe('Usage page', () => {
     const limits = within(article).getAllByTestId('usage-limit')
     expect(limits[0]).toHaveTextContent('25% used')
     expect(limits[0]).toHaveTextContent(/Resets /)
-    expect(within(limits[0]!).getByTestId('limit-source')).toHaveTextContent(
-      /Source: .+ · read 1 min ago/
-    )
+    expect(within(limits[0]!).getByTestId('limit-source')).toHaveTextContent(/Source: .+ · read 1 min ago/)
     expect(within(limits[0]!).queryByTestId('limit-status')).toBeNull()
     expect(limits[1]).toHaveTextContent('No percentage reported')
     expect(

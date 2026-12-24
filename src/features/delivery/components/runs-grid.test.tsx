@@ -1,12 +1,6 @@
 /** @vitest-environment jsdom */
 import '@testing-library/jest-dom/vitest'
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { AgentSession, UsageSummary } from '@876/projects/contracts'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ReactNode } from 'react'
@@ -35,12 +29,7 @@ vi.mock('next/link', () => ({
   ),
 }))
 
-import {
-  buildRunsGridRows,
-  buildRunsUsageQuery,
-  buildRunUsageByRunId,
-  computeRunsGridFooter,
-} from './runs-grid-model'
+import { buildRunsGridRows, buildRunsUsageQuery, buildRunUsageByRunId, computeRunsGridFooter } from './runs-grid-model'
 import { RunsWorkspace } from './runs-workspace'
 
 const EMPTY_FIELD = { value: null, source: null }

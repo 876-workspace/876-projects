@@ -45,9 +45,7 @@ function transitionsOf(container: HTMLElement): Transition[] {
   return JSON.parse(input.value) as Transition[]
 }
 
-function renderEditor(
-  blueprint: Blueprint = makeBlueprint([makeTransition()])
-) {
+function renderEditor(blueprint: Blueprint = makeBlueprint([makeTransition()])) {
   const view = render(
     <BlueprintEditor
       initial={blueprint}
@@ -84,7 +82,9 @@ describe('BlueprintEditor', () => {
       makeBlueprint([makeTransition(), makeTransition({ name: 'Ship' })])
     )
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0])
+    fireEvent.click(
+      screen.getAllByRole('button', { name: 'Remove' })[0]
+    )
 
     expect(transitions()).toHaveLength(1)
     expect(transitions()[0].name).toBe('Ship')

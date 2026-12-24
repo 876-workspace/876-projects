@@ -277,17 +277,11 @@ describe('phase notes', () => {
 
   it('rejects a note whose briefId or briefRevisionId does not belong to this phase (Item 8)', async () => {
     mocks.repo.createNote.mockResolvedValueOnce({ status: 'invalid-brief' })
-    const badBrief = await service.addNote(
-      'org',
-      'prj_1',
-      'plan_1',
-      'pphase_1',
-      {
-        kind: 'progress',
-        bodyMarkdown: 'Cross-project attempt',
-        briefId: 'impbrf_other_project',
-      }
-    )
+    const badBrief = await service.addNote('org', 'prj_1', 'plan_1', 'pphase_1', {
+      kind: 'progress',
+      bodyMarkdown: 'Cross-project attempt',
+      briefId: 'impbrf_other_project',
+    })
     expect(badBrief.error?.code).toBe('projects/invalid-request')
 
     mocks.repo.createNote.mockResolvedValueOnce({ status: 'invalid-revision' })
@@ -442,10 +436,13 @@ describe('plan immutability on phase writes', () => {
       expect.any(BigInt)
     )
 
-    const noted = await service.addNote('org', 'prj_1', 'plan_1', 'pphase_1', {
-      kind: 'checkpoint',
-      bodyMarkdown: 'Blocked',
-    })
+    const noted = await service.addNote(
+      'org',
+      'prj_1',
+      'plan_1',
+      'pphase_1',
+      { kind: 'checkpoint', bodyMarkdown: 'Blocked' }
+    )
     expect(noted.error?.code).toBe('plan/completed')
     expect(mocks.repo.createNote).toHaveBeenCalledWith(
       expect.objectContaining({

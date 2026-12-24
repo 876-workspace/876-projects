@@ -55,7 +55,9 @@ describe('platform metrics routes', () => {
       'an organization breakdown',
       {
         ...body,
-        metrics: [{ key: 'ai-executions-platform', breakdown: 'organization' }],
+        metrics: [
+          { key: 'ai-executions-platform', breakdown: 'organization' },
+        ],
       },
     ],
     [

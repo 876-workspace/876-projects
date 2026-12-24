@@ -67,9 +67,7 @@ describe('DashboardWidget', () => {
     )
 
     expect(screen.getByText('Fix login')).toBeInTheDocument()
-    expect(
-      screen.getByText('Mar 4, 2026', { exact: false })
-    ).toBeInTheDocument()
+    expect(screen.getByText('Mar 4, 2026', { exact: false })).toBeInTheDocument()
   })
 
   it('renders an empty hint for no recent records', () => {

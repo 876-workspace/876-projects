@@ -30,6 +30,7 @@ function worker(depth: number): PresenceExecution {
 }
 
 describe('WorkerRow nesting', () => {
+
   it('keeps the summary off the face and in Details', () => {
     render(
       <WorkerRow
@@ -364,9 +365,7 @@ describe('display standard (PROJ-214)', () => {
     }
   )
 
-  const codex = (
-    patch: Partial<PresenceExecution> = {}
-  ): PresenceExecution => ({
+  const codex = (patch: Partial<PresenceExecution> = {}): PresenceExecution => ({
     ...worker(1),
     id: 'w-codex',
     title: 'Phase 2: Session lifetime follows policy',
@@ -383,10 +382,7 @@ describe('display standard (PROJ-214)', () => {
     finishedAt: NOW - 1260,
     lastActivityAt: NOW - 1260,
     outcome: 'failed',
-    report: {
-      title: 'Recovery report (synthetic): quota reached',
-      status: 'final',
-    },
+    report: { title: 'Recovery report (synthetic): quota reached', status: 'final' },
     endReason: { reason: 'usage-limit', detail: raw },
     assignment: {
       task: null,
@@ -462,78 +458,18 @@ describe('display standard (PROJ-214)', () => {
     expect(details).toHaveTextContent('Runtime: codex (projects)')
     expect(details).toHaveTextContent('Not observable')
     // Out of quota is said once, not as both an end badge and a quota line.
-    expect(
-      details.textContent?.match(/Out of quota/g)?.length ?? 0
-    ).toBeLessThanOrEqual(1)
+    expect(details.textContent?.match(/Out of quota/g)?.length ?? 0).toBeLessThanOrEqual(1)
   })
 
   it.each([
-    [
-      {
-        endReason: {
-          reason: 'crashed' as const,
-          detail: 'Exited with code 1. https://x.io',
-        },
-      },
-      'Stopped: crashed · ended 21m ago',
-    ],
-    [
-      {
-        endReason: { reason: 'canceled' as const, detail: null },
-        outcome: 'cancelled',
-      },
-      'Stopped: cancelled · ended 21m ago',
-    ],
-    [
-      {
-        endReason: { reason: 'lost' as const, detail: null },
-        report: null,
-        taskCounts: { total: 1, completed: 1, inProgress: 0 },
-      },
-      'Stopped: lost · ended 21m ago',
-    ],
-    [
-      {
-        endReason: {
-          reason: 'auth' as const,
-          detail: 'Please log in at https://x.io',
-        },
-      },
-      'Stopped: never started · ended 21m ago',
-    ],
-    [
-      { supersededBy: 'w-next', endReason: null },
-      'Stopped: taken over · ended 21m ago',
-    ],
-    [
-      {
-        outcome: 'completed',
-        endReason: null,
-        report: { title: 'r', status: 'final' },
-      },
-      'Done · ended 21m ago',
-    ],
-    [
-      {
-        state: 'live' as const,
-        live: true,
-        finishedAt: null,
-        outcome: null,
-        endReason: null,
-        lastActivityAt: NOW - 5,
-      },
-      'Working · running for 21m',
-    ],
-    [
-      {
-        state: 'inactive' as const,
-        queued: true,
-        finishedAt: null,
-        outcome: null,
-        endReason: null,
-      },
-      'Queued · queued for 21m',
-    ],
+    [{ endReason: { reason: 'crashed' as const, detail: 'Exited with code 1. https://x.io' } }, 'Stopped: crashed · ended 21m ago'],
+    [{ endReason: { reason: 'canceled' as const, detail: null }, outcome: 'cancelled' }, 'Stopped: cancelled · ended 21m ago'],
+    [{ endReason: { reason: 'lost' as const, detail: null }, report: null, taskCounts: { total: 1, completed: 1, inProgress: 0 } }, 'Stopped: lost · ended 21m ago'],
+    [{ endReason: { reason: 'auth' as const, detail: 'Please log in at https://x.io' } }, 'Stopped: never started · ended 21m ago'],
+    [{ supersededBy: 'w-next', endReason: null }, 'Stopped: taken over · ended 21m ago'],
+    [{ outcome: 'completed', endReason: null, report: { title: 'r', status: 'final' } }, 'Done · ended 21m ago'],
+    [{ state: 'live' as const, live: true, finishedAt: null, outcome: null, endReason: null, lastActivityAt: NOW - 5 }, 'Working · running for 21m'],
+    [{ state: 'inactive' as const, queued: true, finishedAt: null, outcome: null, endReason: null }, 'Queued · queued for 21m'],
   ] as const)('face %#: %s', (patch, text) => {
     render(
       <WorkerRow
@@ -607,9 +543,7 @@ describe('launch failure row', () => {
       provider: 'codex',
       authority: 'projects',
       accessMode: null,
-      metadata: {
-        endFace: { reason: 'never started', resetsAt: null, cause: 'model' },
-      },
+      metadata: { endFace: { reason: 'never started', resetsAt: null, cause: 'model' } },
     },
   })
 
@@ -639,21 +573,14 @@ describe('launch failure row', () => {
       ...unavailable(9),
       runtime: {
         ...unavailable(9).runtime!,
-        metadata: {
-          endFace: { reason: 'never started', resetsAt: null, cause: 'auth' },
-        },
+        metadata: { endFace: { reason: 'never started', resetsAt: null, cause: 'auth' } },
       },
     }
     render(
-      <EarlierAgents
-        executions={[unavailable(1), unavailable(2), auth]}
-        now={500}
-      />
+      <EarlierAgents executions={[unavailable(1), unavailable(2), auth]} now={500} />
     )
     expect(
-      screen.getByRole('button', {
-        name: '2 launches failed: model not available',
-      })
+      screen.getByRole('button', { name: '2 launches failed: model not available' })
     ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: '1 launch failed: sign-in required' })
@@ -661,7 +588,9 @@ describe('launch failure row', () => {
   })
 
   it('keeps the launch failures out of the live list', () => {
-    render(<LiveWorkers executions={[0, 1, 2, 3].map(unavailable)} now={500} />)
+    render(
+      <LiveWorkers executions={[0, 1, 2, 3].map(unavailable)} now={500} />
+    )
     expect(screen.queryByTestId('agent-workers')).toBeNull()
   })
 })
@@ -766,11 +695,11 @@ describe('failed launches clear once relaunched', () => {
       })
     ).toBeInTheDocument()
     fireEvent.click(
-      screen.getByRole('button', {
-        name: '1 launch failed: model not available',
-      })
+      screen.getByRole('button', { name: '1 launch failed: model not available' })
     )
-    expect(screen.getByTestId('launch-failure')).toHaveTextContent('2 attempts')
+    expect(screen.getByTestId('launch-failure')).toHaveTextContent(
+      '2 attempts'
+    )
     expect(screen.queryByRole('region', { name: 'Earlier agents' })).toBeNull()
   })
 })

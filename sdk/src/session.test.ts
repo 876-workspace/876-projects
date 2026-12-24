@@ -130,45 +130,15 @@ describe('session client', () => {
 })
 
 it('uses only the Projects session bearer for release queue reads and fenced writes', async () => {
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(
-      jsonResponse({
-        data: { releaseQueues: [], moreReleaseQueues: false },
-        error: null,
-      })
-    )
-    .mockResolvedValueOnce(
-      jsonResponse({ data: { numbers: [2], tag: 'v2' }, error: null })
-    )
-  const client = createProjectsSessionClient({
-    baseUrl: 'https://projects.example',
-    accessToken: 'session',
-    fetch,
-  })
-  expect((await client.releaseQueues.list('org_1')).data).toEqual({
-    releaseQueues: [],
-    moreReleaseQueues: false,
-  })
-  const body = {
-    holderExecutionId: 'exe_1',
-    fencingToken: '2',
-    deploymentId: 'd_1',
-  }
-  expect(
-    (await client.releaseQueues.finish('org_1', 'repo_1', body)).data
-  ).toEqual({ numbers: [2], tag: 'v2' })
-  expect(fetch).toHaveBeenNthCalledWith(
-    1,
-    'https://projects.example/v1/organizations/org_1/delivery/release-queues',
-    expect.objectContaining({
-      method: 'GET',
-      headers: expect.objectContaining({ authorization: 'Bearer session' }),
-    })
-  )
-  expect(fetch).toHaveBeenNthCalledWith(
-    2,
-    'https://projects.example/v1/organizations/org_1/delivery/release-queues/repo_1/finish',
-    expect.objectContaining({ method: 'POST', body: JSON.stringify(body) })
-  )
+  const fetch = vi.fn()
+    .mockResolvedValueOnce(jsonResponse({ data: { releaseQueues: [], moreReleaseQueues: false }, error: null }))
+    .mockResolvedValueOnce(jsonResponse({ data: { numbers: [2], tag: 'v2' }, error: null }))
+  const client = createProjectsSessionClient({ baseUrl: 'https://projects.example', accessToken: 'session', fetch })
+  expect((await client.releaseQueues.list('org_1')).data).toEqual({ releaseQueues: [], moreReleaseQueues: false })
+  const body = { holderExecutionId: 'exe_1', fencingToken: '2', deploymentId: 'd_1' }
+  expect((await client.releaseQueues.finish('org_1', 'repo_1', body)).data).toEqual({ numbers: [2], tag: 'v2' })
+  expect(fetch).toHaveBeenNthCalledWith(1, 'https://projects.example/v1/organizations/org_1/delivery/release-queues',
+    expect.objectContaining({ method: 'GET', headers: expect.objectContaining({ authorization: 'Bearer session' }) }))
+  expect(fetch).toHaveBeenNthCalledWith(2, 'https://projects.example/v1/organizations/org_1/delivery/release-queues/repo_1/finish',
+    expect.objectContaining({ method: 'POST', body: JSON.stringify(body) }))
 })

@@ -292,6 +292,7 @@ beforeEach(() => {
 })
 
 describe('project schemas', () => {
+
   it('still rejects empty project updates', () => {
     expect(schemas.updateProjectBodySchema.safeParse({}).success).toBe(false)
   })
@@ -764,9 +765,8 @@ describe('projects service', () => {
 
   it('retrieves projects by opaque id or project key through the real service (Blocker 3)', async () => {
     // Repository retrieve matches strictly by id; retrieveByKey matches strictly by uppercase key.
-    repository.retrieve.mockImplementation(
-      async (_tenantId: string, id: string) =>
-        id === mockProjectRow.id ? mockProjectRow : null
+    repository.retrieve.mockImplementation(async (_tenantId: string, id: string) =>
+      id === mockProjectRow.id ? mockProjectRow : null
     )
     repository.retrieveByKey.mockImplementation(
       async (_tenantId: string, key: string) =>

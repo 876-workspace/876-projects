@@ -221,19 +221,11 @@ describe('preferences service', () => {
     expect(initial).toMatchObject({ value: false, source: 'default' })
     const denied = await service.set('o1', key, org(true), member('u1'))
     expect(isError(denied) && denied.code).toBe('projects/preference-forbidden')
-    expect(isError(await service.set('o1', key, org('true'), service_))).toBe(
-      true
-    )
-    const set = await service.set(
-      'o1',
-      key,
-      org(true),
-      member('u1', ['settings.edit'])
-    )
+    expect(isError(await service.set('o1', key, org('true'), service_))).toBe(true)
+    const set = await service.set('o1', key, org(true), member('u1', ['settings.edit']))
     expect(isError(set)).toBe(false)
     expect(await service.retrieve('o1', key, {}, service_)).toMatchObject({
-      source: 'organization',
-      value: true,
+      source: 'organization', value: true,
     })
   })
 

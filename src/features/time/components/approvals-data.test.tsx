@@ -125,7 +125,9 @@ describe('TimesheetApprovalsData', () => {
   it('offers no decision on the approver’s own sheet', async () => {
     render(await TimesheetApprovalsData({ orgId: 'org_1', userId: 'usr_1' }))
 
-    expect(screen.queryByRole('button', { name: 'Approve & lock' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Approve & lock' })
+    ).toBeNull()
     expect(screen.getByRole('button', { name: 'Recall' })).toBeInTheDocument()
   })
 
@@ -138,7 +140,9 @@ describe('TimesheetApprovalsData', () => {
 
     await userEvent.click(screen.getByRole('button', { name: 'Reject' }))
 
-    expect(screen.getByLabelText('Rejection reason')).toBeInTheDocument()
+    expect(
+      screen.getByLabelText('Rejection reason')
+    ).toBeInTheDocument()
   })
 
   it('reports a failed read without dropping the shell', async () => {

@@ -12,10 +12,7 @@ vi.mock('@/lib/personalization/view-preference-store', () => ({
   readPersonalViews: async () => ({
     data: {
       views: {
-        'goals.status': {
-          defaultViewRef: mocks.defaultViewRef ?? null,
-          favoriteViewRefs: [],
-        },
+        'goals.status': { defaultViewRef: mocks.defaultViewRef ?? null, favoriteViewRefs: [] },
       },
       revision: 1,
     },
@@ -57,6 +54,7 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('GoalsPage status filter', () => {
+
   it('defaults to Active when the status param is absent', async () => {
     render(await renderPage())
 

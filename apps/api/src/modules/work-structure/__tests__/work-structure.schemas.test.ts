@@ -1,22 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  applyPresetBodySchema,
-  createCustomFieldBodySchema,
-  createGoalBodySchema,
-  createWorkItemTypeBodySchema,
-  createWorkflowStateBodySchema,
-  customFieldValueInputSchema,
-  deleteGoalQuerySchema,
-  goalListQuerySchema,
-  organizationParamsSchema,
-  updateCustomFieldBodySchema,
-  updateGoalBodySchema,
-  updateWorkItemTypeBodySchema,
-  updateWorkflowStateBodySchema,
-} from '../work-structure.schemas.js'
+import { applyPresetBodySchema, createCustomFieldBodySchema, createGoalBodySchema, createWorkItemTypeBodySchema, createWorkflowStateBodySchema, customFieldValueInputSchema, deleteGoalQuerySchema, goalListQuerySchema, organizationParamsSchema, updateCustomFieldBodySchema, updateGoalBodySchema, updateWorkItemTypeBodySchema, updateWorkflowStateBodySchema } from '../work-structure.schemas.js'
 
 describe('work-structure kebab-case keys', () => {
+
   it('rejects uppercase, spaced, and leading-digit keys', () => {
     for (const key of [
       'Task',
@@ -39,6 +26,7 @@ describe('work-structure kebab-case keys', () => {
 })
 
 describe('createWorkItemTypeBodySchema', () => {
+
   it('rejects hierarchy level 3 and negative levels', () => {
     for (const hierarchyLevel of [-1, 3, 99]) {
       const parsed = createWorkItemTypeBodySchema.safeParse({
@@ -78,6 +66,7 @@ describe('createWorkItemTypeBodySchema', () => {
 })
 
 describe('updateWorkItemTypeBodySchema', () => {
+
   it('rejects an empty update without applying create-time defaults', () => {
     expect(updateWorkItemTypeBodySchema.safeParse({}).success).toBe(false)
   })
@@ -90,6 +79,7 @@ describe('updateWorkItemTypeBodySchema', () => {
 })
 
 describe('createWorkflowStateBodySchema', () => {
+
   it('rejects a category outside the platform set', () => {
     for (const category of ['active', 'archived', 'DONE', '']) {
       const parsed = createWorkflowStateBodySchema.safeParse({
@@ -116,6 +106,7 @@ describe('createWorkflowStateBodySchema', () => {
 })
 
 describe('updateWorkflowStateBodySchema', () => {
+
   it('rejects an empty update with no fields', () => {
     expect(updateWorkflowStateBodySchema.safeParse({}).success).toBe(false)
   })
@@ -129,9 +120,9 @@ describe('updateWorkflowStateBodySchema', () => {
 
 describe('goalListQuerySchema', () => {
   it('requires the project id every goal listing filters on', () => {
-    expect(goalListQuerySchema.safeParse({ projectId: 'prj_1' }).success).toBe(
-      true
-    )
+    expect(
+      goalListQuerySchema.safeParse({ projectId: 'prj_1' }).success
+    ).toBe(true)
     expect(goalListQuerySchema.safeParse({}).success).toBe(false)
   })
 
@@ -144,6 +135,7 @@ describe('goalListQuerySchema', () => {
 })
 
 describe('createGoalBodySchema', () => {
+
   it('rejects fractional dates that are not unix seconds', () => {
     const parsed = createGoalBodySchema.safeParse({
       projectId: 'prj_1',
@@ -168,18 +160,21 @@ describe('createGoalBodySchema', () => {
 })
 
 describe('updateGoalBodySchema', () => {
+
   it('rejects an empty update with no fields', () => {
     expect(updateGoalBodySchema.safeParse({}).success).toBe(false)
   })
 
   it('rejects a project change through the update schema', () => {
-    expect(updateGoalBodySchema.safeParse({ projectId: 'prj_2' }).success).toBe(
-      false
-    )
+    expect(
+      updateGoalBodySchema.safeParse({ projectId: 'prj_2' }).success
+    ).toBe(false)
   })
 
   it('rejects a key change through the update schema', () => {
-    expect(updateGoalBodySchema.safeParse({ key: 'v2' }).success).toBe(false)
+    expect(updateGoalBodySchema.safeParse({ key: 'v2' }).success).toBe(
+      false
+    )
   })
 })
 
@@ -204,13 +199,14 @@ describe('deleteGoalQuerySchema', () => {
     expect(
       deleteGoalQuerySchema.safeParse({ clearIssues: 'yes' }).success
     ).toBe(false)
-    expect(deleteGoalQuerySchema.safeParse({ unknown: '1' }).success).toBe(
-      false
-    )
+    expect(
+      deleteGoalQuerySchema.safeParse({ unknown: '1' }).success
+    ).toBe(false)
   })
 })
 
 describe('createCustomFieldBodySchema', () => {
+
   it('requires options for select and multi-select fields', () => {
     for (const fieldType of ['select', 'multi-select']) {
       expect(
@@ -279,6 +275,7 @@ describe('createCustomFieldBodySchema', () => {
 })
 
 describe('updateCustomFieldBodySchema', () => {
+
   it('rejects an empty update with no fields', () => {
     expect(updateCustomFieldBodySchema.safeParse({}).success).toBe(false)
   })
@@ -302,6 +299,7 @@ describe('updateCustomFieldBodySchema', () => {
 })
 
 describe('customFieldValueInputSchema', () => {
+
   it('rejects fractional numbers that match no typed column', () => {
     expect(
       customFieldValueInputSchema.safeParse({ fieldId: 'cf_1', value: 3.5 })
@@ -324,6 +322,7 @@ describe('customFieldValueInputSchema', () => {
 })
 
 describe('applyPresetBodySchema', () => {
+
   it('rejects an unknown preset key', () => {
     expect(applyPresetBodySchema.safeParse({ key: 'marketing' }).success).toBe(
       false

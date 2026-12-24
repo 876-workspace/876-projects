@@ -28,27 +28,20 @@ beforeEach(() => {
 
 const { GET } = await import('./route.js')
 const call = () =>
-  GET(
-    new NextRequest('http://localhost/api/import-jobs/impj_1/linear/people'),
-    {
-      params: Promise.resolve({ jobId: 'impj_1' }),
-    }
-  )
+  GET(new NextRequest('http://localhost/api/import-jobs/impj_1/linear/people'), {
+    params: Promise.resolve({ jobId: 'impj_1' }),
+  })
 
 describe('GET /api/import-jobs/:jobId/linear/people', () => {
+
   it('returns the access response when denied', async () => {
-    mocks.requireAccess.mockResolvedValue({
-      response: new Response(null, { status: 403 }),
-    })
+    mocks.requireAccess.mockResolvedValue({ response: new Response(null, { status: 403 }) })
     expect((await call()).status).toBe(403)
     expect(mocks.list).not.toHaveBeenCalled()
   })
 
   it('returns 404 for an unknown job', async () => {
-    mocks.list.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/import-job-not-found', message: 'Missing.' },
-    })
+    mocks.list.mockResolvedValue({ data: null, error: { code: 'projects/import-job-not-found', message: 'Missing.' } })
     expect((await call()).status).toBe(404)
   })
 })

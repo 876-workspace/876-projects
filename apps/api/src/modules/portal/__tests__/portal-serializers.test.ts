@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  serializePortalAttachment,
-  serializePortalDiscussion,
-  serializePortalIssue,
-  serializePortalGoal,
-} from '../portal.serializers.js'
+import { serializePortalAttachment, serializePortalDiscussion, serializePortalIssue, serializePortalGoal } from '../portal.serializers.js'
 
 const issueRow = {
   id: 'iss_1',
@@ -167,7 +162,15 @@ describe('portal serializers', () => {
     })
 
     expect(Object.keys(serialized).sort()).toEqual(
-      ['createdAt', 'id', 'issueId', 'goalId', 'name', 'object', 'url'].sort()
+      [
+        'createdAt',
+        'id',
+        'issueId',
+        'goalId',
+        'name',
+        'object',
+        'url',
+      ].sort()
     )
     expect(serialized).not.toHaveProperty('createdBy')
     expect(serialized).not.toHaveProperty('tenantId')

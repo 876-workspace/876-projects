@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { ModelName } from './model-name'
 
 describe('ModelName', () => {
+
   it('shows unmatched raw harness identifiers without a link or /summary hover fetch', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
@@ -72,7 +73,10 @@ describe('ModelName', () => {
     expect(screen.getByText('custom/experimental-v1')).toBeInTheDocument()
 
     rerender(
-      <ModelName modelKey={null} rawModelIdentifier="custom/experimental-v1" />
+      <ModelName
+        modelKey={null}
+        rawModelIdentifier="custom/experimental-v1"
+      />
     )
     expect(container.querySelector('img')).toBeNull()
     expect(container.querySelector('[aria-hidden="true"]')).toBeNull()

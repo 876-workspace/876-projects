@@ -3,12 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
 
-const exportPolicy = vi.hoisted(() =>
-  vi.fn(async (_req: unknown, _res: express.Response) => true)
-)
-vi.mock('../../tenants/export-policy.js', () => ({
-  requireWorkspaceExport: exportPolicy,
-}))
+const exportPolicy = vi.hoisted(() => vi.fn(async (_req: unknown, _res: express.Response) => true))
+vi.mock('../../tenants/export-policy.js', () => ({ requireWorkspaceExport: exportPolicy }))
 const { customModulesService } = vi.hoisted(() => ({
   customModulesService: {
     parseRoleKeysHeader: vi.fn((header?: string) =>
@@ -279,6 +275,7 @@ beforeEach(() => {
 })
 
 describe('custom module definition routes', () => {
+
   it('rejects module creation without the internal key', async () => {
     const app = express()
     app.use(express.json())
@@ -317,6 +314,7 @@ describe('custom module definition routes', () => {
 })
 
 describe('custom record routes', () => {
+
   it('rejects record creation with a blank title', async () => {
     const response = await requestJson(
       'POST',
@@ -328,23 +326,20 @@ describe('custom record routes', () => {
 })
 
 describe('custom module report routes', () => {
+
   it('stops a restricted CSV before reading custom module report rows', async () => {
     exportPolicy.mockImplementationOnce(async (_req, res) => {
-      res
-        .status(403)
-        .json({ error: { code: 'projects/export-policy-blocked' } })
+      res.status(403).json({ error: { code: 'projects/export-policy-blocked' } })
       return false
     })
-    const response = await requestJson(
-      'GET',
-      `${ORG}/custom-modules/cmod_1/reports/by-status?format=csv`
-    )
+    const response = await requestJson('GET', `${ORG}/custom-modules/cmod_1/reports/by-status?format=csv`)
     expect(response.status).toBe(403)
     expect(customModulesService.getStatusReport).not.toHaveBeenCalled()
   })
 })
 
 describe('dashboard widget routes', () => {
+
   it('rejects widget creation with an unknown kind', async () => {
     const response = await requestJson('POST', `${ORG}/dashboard-widgets`, {
       kind: 'pie',

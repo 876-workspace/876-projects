@@ -1,19 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  planLinksSchema,
-  planCreateSchema,
-  planUpdateSchema,
-  planWorkSchema,
-  planFeedbackKindSchema,
-  planDecisionFeedbackPayloadSchema,
-  planCommentFeedbackPayloadSchema,
-  planFeedbackCreateSchema,
-  planFeedbackResolveSchema,
-  planFeedbackSchema,
-  planningCapabilities,
-  normalizePlanTitle,
-  planWebUrl,
-} from './plans.js'
+import { planLinksSchema, planCreateSchema, planUpdateSchema, planWorkSchema, planFeedbackKindSchema, planDecisionFeedbackPayloadSchema, planCommentFeedbackPayloadSchema, planFeedbackCreateSchema, planFeedbackResolveSchema, planFeedbackSchema, planningCapabilities, normalizePlanTitle, planWebUrl } from './plans.js'
 
 describe('planWebUrl', () => {
   it('builds an encoded share URL at the standalone web origin by default', () => {
@@ -23,13 +9,14 @@ describe('planWebUrl', () => {
   })
 
   it('preserves an explicit origin override', () => {
-    expect(
-      planWebUrl('project', 'plan', 'https://override.example.test/')
-    ).toBe('https://override.example.test/projects/project/plans/plan')
+    expect(planWebUrl('project', 'plan', 'https://override.example.test/')).toBe(
+      'https://override.example.test/projects/project/plans/plan'
+    )
   })
 })
 
 describe('planning contracts', () => {
+
   it('keeps Markdown body size limits and rejects non-string bodies', () => {
     for (const body of [null, 1, 'a'.repeat(100001)]) {
       expect(planCreateSchema.safeParse({ title: 'Plan', body }).success).toBe(

@@ -15,9 +15,7 @@ vi.mock('next/navigation', () => ({
 }))
 vi.mock('@/lib/client/view-preferences', () => ({
   updateViewPreference: navigation.update,
-  fetchViewPreference: vi
-    .fn()
-    .mockResolvedValue({ defaultViewRef: null, favoriteViewRefs: [] }),
+  fetchViewPreference: vi.fn().mockResolvedValue({ defaultViewRef: null, favoriteViewRefs: [] }),
 }))
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }))
 
@@ -159,14 +157,7 @@ describe('ViewHeading', () => {
       defaultViewRef: null,
       favoriteViewRefs: ['system:active'],
     })
-    render(
-      <ViewHeading
-        label="Users"
-        options={options}
-        resource="users"
-        initialPreference={{ defaultViewRef: null, favoriteViewRefs: [] }}
-      />
-    )
+    render(<ViewHeading label="Users" options={options} resource="users" initialPreference={{ defaultViewRef: null, favoriteViewRefs: [] }} />)
     const user = userEvent.setup()
     screen.getByRole('button', { name: 'Change users view' }).focus()
     await user.keyboard('{Enter}')
@@ -196,60 +187,19 @@ describe('ViewHeading', () => {
         defaultViewRef: 'system:mine',
         favoriteViewRefs: ['saved:view_1'],
       })
-    render(
-      <ViewHeading
-        titleDropdown
-        label="Issues"
-        resource="issues.status"
-        initialPreference={{ defaultViewRef: null, favoriteViewRefs: [] }}
-        sections={[
-          {
-            label: 'Standard views',
-            views: [
-              { value: 'mine', label: 'My Issues', href: '/issues?view=mine' },
-            ],
-          },
-          {
-            label: 'Saved views',
-            views: [
-              {
-                value: 'view_1',
-                label: 'My saved work',
-                href: '/issues?view=view_1',
-                viewRef: 'saved:view_1',
-              },
-            ],
-          },
-        ]}
-      />
-    )
+    render(<ViewHeading titleDropdown label="Issues" resource="issues.status" initialPreference={{ defaultViewRef: null, favoriteViewRefs: [] }} sections={[
+      { label: 'Standard views', views: [{ value: 'mine', label: 'My Issues', href: '/issues?view=mine' }] },
+      { label: 'Saved views', views: [{ value: 'view_1', label: 'My saved work', href: '/issues?view=view_1', viewRef: 'saved:view_1' }] },
+    ]} />)
     const user = userEvent.setup()
     screen.getByRole('button', { name: 'Change issues view' }).focus()
     await user.keyboard('{Enter}')
     expect(await screen.findByText('Standard views')).toBeInTheDocument()
-    await user.click(
-      screen.getByRole('menuitem', { name: 'Add My saved work to favorites' })
-    )
-    expect(navigation.update).toHaveBeenNthCalledWith(
-      1,
-      'issues.status',
-      'favorite',
-      'saved:view_1'
-    )
-    expect(
-      await screen.findByRole('menuitem', {
-        name: 'Remove My saved work from favorites',
-      })
-    ).toBeInTheDocument()
-    await user.click(
-      screen.getByRole('menuitem', { name: 'Make “My Issues” my default' })
-    )
-    expect(navigation.update).toHaveBeenNthCalledWith(
-      2,
-      'issues.status',
-      'set-default',
-      'system:mine'
-    )
+    await user.click(screen.getByRole('menuitem', { name: 'Add My saved work to favorites' }))
+    expect(navigation.update).toHaveBeenNthCalledWith(1, 'issues.status', 'favorite', 'saved:view_1')
+    expect(await screen.findByRole('menuitem', { name: 'Remove My saved work from favorites' })).toBeInTheDocument()
+    await user.click(screen.getByRole('menuitem', { name: 'Make “My Issues” my default' }))
+    expect(navigation.update).toHaveBeenNthCalledWith(2, 'issues.status', 'set-default', 'system:mine')
   })
 
   it('pins a selected view in its existing menu, excluding unavailable refs', async () => {
@@ -258,29 +208,16 @@ describe('ViewHeading', () => {
       favoriteViewRefs: [],
       pinnedViewRefs: ['saved:gone', 'system:active'],
     })
-    render(
-      <ViewHeading
-        titleDropdown
-        label="Users"
-        options={options}
-        resource="issues.status"
-        enablePins
-        initialPreference={{ defaultViewRef: null, favoriteViewRefs: [] }}
-      />
-    )
+    render(<ViewHeading titleDropdown label="Users" options={options}
+      resource="issues.status" enablePins initialPreference={{ defaultViewRef: null, favoriteViewRefs: [] }}
+    />)
     const user = userEvent.setup()
     screen.getByRole('button', { name: 'Change users view' }).focus()
     await user.keyboard('{Enter}')
     await user.click(screen.getByRole('menuitem', { name: 'Pin this view' }))
-    expect(navigation.update).toHaveBeenCalledWith(
-      'issues.status',
-      'pin',
-      'system:active'
-    )
+    expect(navigation.update).toHaveBeenCalledWith('issues.status', 'pin', 'system:active')
     expect(await screen.findByText('Pinned views')).toBeInTheDocument()
-    expect(
-      screen.getAllByRole('menuitem', { name: 'Active Users' })
-    ).toHaveLength(1)
+    expect(screen.getAllByRole('menuitem', { name: 'Active Users' })).toHaveLength(1)
     expect(screen.queryByText('saved:gone')).not.toBeInTheDocument()
   })
 

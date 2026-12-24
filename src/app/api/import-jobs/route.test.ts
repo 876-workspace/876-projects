@@ -22,8 +22,7 @@ const { GET, POST } = await import('./route.js')
 function request(method: string, body?: unknown) {
   return new NextRequest('http://localhost/api/import-jobs', {
     method,
-    headers:
-      body === undefined ? undefined : { 'content-type': 'application/json' },
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 }
@@ -48,19 +47,9 @@ const job = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.requireAccess.mockResolvedValue({
-    response: null,
-    orgId: 'org_1',
-    userId: 'user_1',
-  })
+  mocks.requireAccess.mockResolvedValue({ response: null, orgId: 'org_1', userId: 'user_1' })
   mocks.list.mockResolvedValue({
-    data: {
-      object: 'list',
-      data: [job],
-      has_more: false,
-      total_count: 1,
-      url: '/x',
-    },
+    data: { object: 'list', data: [job], has_more: false, total_count: 1, url: '/x' },
     error: null,
   })
   mocks.create.mockResolvedValue({ data: job, error: null })
@@ -111,19 +100,14 @@ describe('POST /api/import-jobs', () => {
   })
 
   it('rejects an unknown source with 422', async () => {
-    const response = await POST(
-      request('POST', { source: 'excel', content: 'x' })
-    )
+    const response = await POST(request('POST', { source: 'excel', content: 'x' }))
     expect(response.status).toBe(422)
     expect(mocks.create).not.toHaveBeenCalled()
   })
 
   it('rejects content above 5 MB with 422', async () => {
     const response = await POST(
-      request('POST', {
-        source: 'csv',
-        content: `x,${'y'.repeat(5 * 1024 * 1024)}`,
-      })
+      request('POST', { source: 'csv', content: `x,${'y'.repeat(5 * 1024 * 1024)}` })
     )
     expect(response.status).toBe(422)
     expect(mocks.create).not.toHaveBeenCalled()

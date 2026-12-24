@@ -2,44 +2,49 @@ import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { prismaMock, tenantsMock, projectsMock, preferencesMock, webhooksMock } =
-  vi.hoisted(() => ({
-    prismaMock: {
-      tenant: { findUnique: vi.fn() },
-      projectTeam: { findMany: vi.fn() },
-      release: {
-        findFirst: vi.fn(),
-        findMany: vi.fn(),
-        updateMany: vi.fn(),
-      },
-      releaseUnit: { findFirst: vi.fn() },
-      changeEntry: { findMany: vi.fn() },
-      deployment: {
-        findFirst: vi.fn(),
-        findMany: vi.fn(),
-        update: vi.fn(),
-        updateMany: vi.fn(),
-        create: vi.fn(),
-      },
-      verification: { findFirst: vi.fn(), findMany: vi.fn() },
-      activityEvent: { createMany: vi.fn() },
-      $transaction: vi.fn(),
+const {
+  prismaMock,
+  tenantsMock,
+  projectsMock,
+  preferencesMock,
+  webhooksMock,
+} = vi.hoisted(() => ({
+  prismaMock: {
+    tenant: { findUnique: vi.fn() },
+    projectTeam: { findMany: vi.fn() },
+    release: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateMany: vi.fn(),
     },
-    tenantsMock: {
-      resolveTenant: vi.fn(),
-      resolveTenantBySlug: vi.fn(),
-      resolveOrganizationSlug: vi.fn(),
+    releaseUnit: { findFirst: vi.fn() },
+    changeEntry: { findMany: vi.fn() },
+    deployment: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+      create: vi.fn(),
     },
-    projectsMock: {
-      resolveProject: vi.fn(),
-    },
-    preferencesMock: {
-      resolveForProject: vi.fn(),
-    },
-    webhooksMock: {
-      enqueueWebhookDeliveries: vi.fn(),
-    },
-  }))
+    verification: { findFirst: vi.fn(), findMany: vi.fn() },
+    activityEvent: { createMany: vi.fn() },
+    $transaction: vi.fn(),
+  },
+  tenantsMock: {
+    resolveTenant: vi.fn(),
+    resolveTenantBySlug: vi.fn(),
+    resolveOrganizationSlug: vi.fn(),
+  },
+  projectsMock: {
+    resolveProject: vi.fn(),
+  },
+  preferencesMock: {
+    resolveForProject: vi.fn(),
+  },
+  webhooksMock: {
+    enqueueWebhookDeliveries: vi.fn(),
+  },
+}))
 
 vi.mock('../../../db/index.js', () => ({ prisma: prismaMock }))
 vi.mock('../../tenants/index.js', () => tenantsMock)
@@ -63,14 +68,11 @@ vi.mock('../release-freeze.js', () => ({
   freezeWarning: vi.fn(() => ''),
 }))
 vi.mock('../../../http/session-auth.js', () => ({
-  requireInternalKeyOrSession:
-    () =>
-    (
-      _req: express.Request,
-      _res: express.Response,
-      next: express.NextFunction
-    ) =>
-      next(),
+  requireInternalKeyOrSession: () => (
+    _req: express.Request,
+    _res: express.Response,
+    next: express.NextFunction
+  ) => next(),
   getSessionUserId: () => 'usr_1',
 }))
 
@@ -84,11 +86,7 @@ import * as releaseUnits from '../release-units.service.js'
 import { emitReleasePublishedEvents } from '../release-events.js'
 import { createReleaseUnitBodySchema } from '../releases.schemas.js'
 
-const TENANT = {
-  id: 'ten_1',
-  organizationId: 'org_1',
-  organizationSlug: 'acme',
-}
+const TENANT = { id: 'ten_1', organizationId: 'org_1', organizationSlug: 'acme' }
 const PROJECT = { id: 'prj_1', name: 'Billing Engine', slug: 'billing' }
 const ACTOR = { type: 'user' as const, id: 'usr_1' }
 
@@ -154,10 +152,7 @@ function buildPublicApp() {
 describe('release changelog, feeds, and webhooks', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    prismaMock.tenant.findUnique.mockResolvedValue({
-      publicSharingMode: 'allow',
-      publicSharingTeamIds: [],
-    })
+    prismaMock.tenant.findUnique.mockResolvedValue({ publicSharingMode: 'allow', publicSharingTeamIds: [] })
     prismaMock.projectTeam.findMany.mockResolvedValue([])
     tenantsMock.resolveTenant.mockResolvedValue(TENANT)
     tenantsMock.resolveTenantBySlug.mockResolvedValue(TENANT)
@@ -257,15 +252,10 @@ describe('release changelog, feeds, and webhooks', () => {
 
   it('hides every anonymous representation and does not read releases when the workspace blocks public sharing', async () => {
     prismaMock.releaseUnit.findFirst.mockResolvedValue(unitRow())
-    prismaMock.tenant.findUnique.mockResolvedValue({
-      publicSharingMode: 'off',
-      publicSharingTeamIds: [],
-    })
+    prismaMock.tenant.findUnique.mockResolvedValue({ publicSharingMode: 'off', publicSharingTeamIds: [] })
     const app = buildPublicApp()
     for (const suffix of ['', '.rss', '.atom', '.json']) {
-      const result = await request(app).get(
-        `/public/changelog/acme/billing${suffix}`
-      )
+      const result = await request(app).get(`/public/changelog/acme/billing${suffix}`)
       expect(result.status).toBe(404)
       expect(result.headers['cache-control']).toBe('no-store')
     }
@@ -276,71 +266,36 @@ describe('release changelog, feeds, and webhooks', () => {
     prismaMock.releaseUnit.findFirst.mockResolvedValue(unitRow())
     prismaMock.release.findMany.mockResolvedValue([])
     prismaMock.tenant.findUnique.mockResolvedValue({
-      publicSharingMode: 'approved-lead-teams',
-      publicSharingTeamIds: ['owner-team'],
+      publicSharingMode: 'approved-lead-teams', publicSharingTeamIds: ['owner-team'],
     })
     const app = buildPublicApp()
-    expect(
-      (await request(app).get('/public/changelog/acme/billing')).status
-    ).toBe(404)
-    expect(
-      (await changelog.whatsNew('org_1', 'prj_1', 'billing')).error
-    ).toBeNull()
-    prismaMock.projectTeam.findMany.mockResolvedValueOnce([
-      {
-        teamId: 'owner-team',
-        team: { status: 'active', retiredAt: null },
-      },
-    ])
-    expect(
-      (await request(app).get('/public/changelog/acme/billing')).status
-    ).toBe(200)
-    expect(prismaMock.projectTeam.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { tenantId: 'ten_1', projectId: 'prj_1', role: 'lead' },
-      })
-    )
+    expect((await request(app).get('/public/changelog/acme/billing')).status).toBe(404)
+    expect((await changelog.whatsNew('org_1', 'prj_1', 'billing')).error).toBeNull()
+    prismaMock.projectTeam.findMany.mockResolvedValueOnce([{
+      teamId: 'owner-team', team: { status: 'active', retiredAt: null },
+    }])
+    expect((await request(app).get('/public/changelog/acme/billing')).status).toBe(200)
+    expect(prismaMock.projectTeam.findMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: { tenantId: 'ten_1', projectId: 'prj_1', role: 'lead' },
+    }))
   })
 
   it('blocks new opt-ins and does not advertise public URLs in release webhooks when disabled', async () => {
-    prismaMock.tenant.findUnique.mockResolvedValue({
-      publicSharingMode: 'off',
-      publicSharingTeamIds: [],
-    })
-    const create = await releaseUnits.create(
-      'org_1',
-      'prj_1',
-      createReleaseUnitBodySchema.parse({
-        tagPrefix: 'billing',
-        publicChangelog: true,
-      }),
-      ACTOR
-    )
-    const update = await releaseUnits.update(
-      'org_1',
-      'prj_1',
-      'unit_1',
-      { publicChangelog: true },
-      ACTOR
-    )
+    prismaMock.tenant.findUnique.mockResolvedValue({ publicSharingMode: 'off', publicSharingTeamIds: [] })
+    const create = await releaseUnits.create('org_1', 'prj_1',
+      createReleaseUnitBodySchema.parse({ tagPrefix: 'billing', publicChangelog: true }), ACTOR)
+    const update = await releaseUnits.update('org_1', 'prj_1', 'unit_1', { publicChangelog: true }, ACTOR)
     expect(create.error?.code).toBe('projects/public-sharing-blocked')
     expect(update.error?.code).toBe('projects/public-sharing-blocked')
     await emitReleasePublishedEvents({
-      organizationId: 'org_1',
-      tenantId: 'ten_1',
-      projectId: 'prj_1',
+      organizationId: 'org_1', tenantId: 'ten_1', projectId: 'prj_1',
       release: { id: 'rel', version: '1.0.0' },
       unit: { id: 'unit_1', tagPrefix: 'billing', publicChangelog: true },
-      hasBreakingChanges: false,
-      time: 1700000000,
+      hasBreakingChanges: false, time: 1700000000,
     })
-    expect(webhooksMock.enqueueWebhookDeliveries).toHaveBeenCalledWith(
-      expect.objectContaining({
-        payload: expect.objectContaining({
-          url: '/projects/prj_1/releases/rel',
-        }),
-      })
-    )
+    expect(webhooksMock.enqueueWebhookDeliveries).toHaveBeenCalledWith(expect.objectContaining({
+      payload: expect.objectContaining({ url: '/projects/prj_1/releases/rel' }),
+    }))
   })
 
   it('serves JSON, RSS 2.0, Atom 1.0, and JSON Feed 1.0 without leaking internal fields', async () => {
@@ -413,9 +368,7 @@ describe('release changelog, feeds, and webhooks', () => {
     expect(rssRes.text).not.toContain('SECRET INTERNAL NOTE')
 
     // Parse Atom 1.0 back and validate entries.
-    const atomRes = await request(app).get(
-      '/public/changelog/acme/billing.atom'
-    )
+    const atomRes = await request(app).get('/public/changelog/acme/billing.atom')
     expect(atomRes.status).toBe(200)
     expect(atomRes.headers['content-type']).toContain('application/atom+xml')
     expect(atomRes.text).toContain('xmlns="http://www.w3.org/2005/Atom"')
@@ -429,9 +382,7 @@ describe('release changelog, feeds, and webhooks', () => {
     expect(atomRes.text).not.toContain('PROJ-42')
 
     // Parse JSON Feed 1.0 back cleanly.
-    const jfeedRes = await request(app).get(
-      '/public/changelog/acme/billing.json'
-    )
+    const jfeedRes = await request(app).get('/public/changelog/acme/billing.json')
     expect(jfeedRes.status).toBe(200)
     expect(jfeedRes.headers['content-type']).toContain('application/feed+json')
     const parsedFeed = JSON.parse(jfeedRes.text)

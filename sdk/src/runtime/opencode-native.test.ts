@@ -76,12 +76,7 @@ describe('mapOpencodeSnapshot', () => {
   it('emits a session model on 2.1.4 using the native row mapping', () => {
     const result = mapOpencodeSnapshot(
       { ...context(), harnessVersion: '2.1.4' },
-      {
-        session: {
-          ...corpus.session,
-          model: '{"id":"muse-spark","providerID":"opencode"}',
-        },
-      }
+      { session: { ...corpus.session, model: '{"id":"muse-spark","providerID":"opencode"}' } }
     )
     expect(result.warnings).toEqual([])
     expect(result.events).toEqual([
@@ -120,8 +115,8 @@ describe('mapOpencodeSnapshot', () => {
   it('maps error tool parts to tool.failed', () => {
     const errored = corpus.toolParts.filter(
       (part) =>
-        (part as unknown as { data: { state: { status: string } } }).data.state
-          .status === 'error'
+        (part as unknown as { data: { state: { status: string } } }).data
+          .state.status === 'error'
     )
     expect(errored.length).toBeGreaterThan(0)
     const errorSession =
@@ -150,7 +145,9 @@ describe('mapOpencodeSnapshot', () => {
     )
     expect(typeof model?.safeAttributes.inputTokens).toBe('number')
     expect(typeof model?.safeAttributes.outputTokens).toBe('number')
-    const started = result.events.find((event) => event.kind === 'turn.started')
+    const started = result.events.find(
+      (event) => event.kind === 'turn.started'
+    )
     const completed = result.events.find(
       (event) => event.kind === 'turn.completed'
     )

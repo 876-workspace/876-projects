@@ -11,21 +11,8 @@ import {
 
 describe('parseStatusZ', () => {
   it('lists modified, added and untracked paths, and both sides of a rename', () => {
-    const out = [
-      ' M apps/api/a.ts',
-      '?? new dir/b.ts',
-      'A  c.ts',
-      'R  new.ts',
-      'old.ts',
-      '',
-    ].join('\0')
-    expect(parseStatusZ(out)).toEqual([
-      'apps/api/a.ts',
-      'c.ts',
-      'new dir/b.ts',
-      'new.ts',
-      'old.ts',
-    ])
+    const out = [' M apps/api/a.ts', '?? new dir/b.ts', 'A  c.ts', 'R  new.ts', 'old.ts', ''].join('\0')
+    expect(parseStatusZ(out)).toEqual(['apps/api/a.ts', 'c.ts', 'new dir/b.ts', 'new.ts', 'old.ts'])
   })
 })
 
@@ -45,23 +32,13 @@ describe('attributeSessions', () => {
     expect(owners.size).toBe(2)
   })
   it('does not match a sibling directory sharing a name prefix', () => {
-    expect(
-      attributeSessions(
-        ['/repo'],
-        [{ cwd: '/repo-two/x', executionId: 'ex_a' }]
-      ).size
-    ).toBe(0)
+    expect(attributeSessions(['/repo'], [{ cwd: '/repo-two/x', executionId: 'ex_a' }]).size).toBe(0)
   })
 })
 
-function fakeGit(
-  trees: Record<string, { status: string; remote?: string; branch?: string }>
-): GitRunner {
+function fakeGit(trees: Record<string, { status: string; remote?: string; branch?: string }>): GitRunner {
   return async (cwd, args) => {
-    if (args[0] === 'worktree')
-      return Object.keys(trees)
-        .map((path) => `worktree ${path}\nHEAD abc\n`)
-        .join('\n')
+    if (args[0] === 'worktree') return Object.keys(trees).map((path) => `worktree ${path}\nHEAD abc\n`).join('\n')
     const tree = trees[cwd]
     if (!tree) return undefined
     if (args[0] === 'status') return tree.status
@@ -77,16 +54,8 @@ describe('collectCheckoutReports', () => {
       roots: ['/repo'],
       processes: [{ cwd: '/repo/apps', executionId: 'ex_a' }],
       git: fakeGit({
-        '/repo': {
-          status: ' M a.ts\0?? b.ts\0',
-          remote: 'git@github.com:Acme/Repo.git\n',
-          branch: 'main\n',
-        },
-        '/wt/clean': {
-          status: '',
-          remote: 'git@github.com:Acme/Repo.git',
-          branch: 'x',
-        },
+        '/repo': { status: ' M a.ts\0?? b.ts\0', remote: 'git@github.com:Acme/Repo.git\n', branch: 'main\n' },
+        '/wt/clean': { status: '', remote: 'git@github.com:Acme/Repo.git', branch: 'x' },
         '/wt/noremote': { status: ' M z.ts\0', branch: 'x' },
       }),
     })
@@ -104,13 +73,7 @@ describe('collectCheckoutReports', () => {
     const [report] = await collectCheckoutReports({
       roots: ['/repo'],
       processes: [],
-      git: fakeGit({
-        '/repo': {
-          status: ' M a.ts\0',
-          remote: 'https://github.com/acme/repo',
-          branch: 'HEAD\n',
-        },
-      }),
+      git: fakeGit({ '/repo': { status: ' M a.ts\0', remote: 'https://github.com/acme/repo', branch: 'HEAD\n' } }),
     })
     expect(report).toMatchObject({ branch: null, executionId: null })
   })
@@ -118,13 +81,7 @@ describe('collectCheckoutReports', () => {
     const reports = await collectCheckoutReports({
       roots: ['/home/secret/repo'],
       processes: [],
-      git: fakeGit({
-        '/home/secret/repo': {
-          status: ' M a.ts\0',
-          remote: 'https://github.com/acme/repo',
-          branch: 'main',
-        },
-      }),
+      git: fakeGit({ '/home/secret/repo': { status: ' M a.ts\0', remote: 'https://github.com/acme/repo', branch: 'main' } }),
     })
     expect(JSON.stringify(reports)).not.toContain('secret')
   })
@@ -135,8 +92,6 @@ describe('reportSignature', () => {
     const a = { checkout: 'a', repository: 'r', branch: 'main', paths: ['x'] }
     const b = { checkout: 'b', repository: 'r', branch: 'main', paths: ['y'] }
     expect(reportSignature([a, b])).toBe(reportSignature([b, a]))
-    expect(reportSignature([a])).not.toBe(
-      reportSignature([{ ...a, paths: ['x', 'z'] }])
-    )
+    expect(reportSignature([a])).not.toBe(reportSignature([{ ...a, paths: ['x', 'z'] }]))
   })
 })

@@ -42,16 +42,10 @@ describe('AutomationRuleEditor', () => {
     const field = screen.getByLabelText('Condition field 1')
     const suggestions = container.querySelector('datalist')
     expect(field).toHaveAttribute('list', suggestions?.id)
-    expect(
-      Array.from(suggestions?.options ?? [], (option) => option.value)
-    ).toEqual(['recordType', 'layoutId'])
+    expect(Array.from(suggestions?.options ?? [], (option) => option.value)).toEqual(['recordType', 'layoutId'])
     fireEvent.change(field, { target: { value: 'recordType' } })
-    fireEvent.change(screen.getByLabelText('Condition value 1'), {
-      target: { value: 'bug' },
-    })
-    expect(rule().conditions).toEqual([
-      { fieldKey: 'recordType', op: 'equals', value: 'bug' },
-    ])
+    fireEvent.change(screen.getByLabelText('Condition value 1'), { target: { value: 'bug' } })
+    expect(rule().conditions).toEqual([{ fieldKey: 'recordType', op: 'equals', value: 'bug' }])
   })
 
   it('keeps the id, project, and secret flag while editing', () => {

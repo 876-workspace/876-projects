@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  cleanRawModelIdentifier,
-  resolveAiIdentity,
-  resolveModelLogoKey,
-} from './identity.js'
+import { cleanRawModelIdentifier, resolveAiIdentity, resolveModelLogoKey } from './identity.js'
 
 describe('canonical AI identity', () => {
   it('keeps unknown values deterministic and neutral', () => {
@@ -69,6 +65,7 @@ describe('cleanRawModelIdentifier', () => {
 })
 
 describe('resolveModelLogoKey', () => {
+
   it('does not false-match unrelated prefixes for short family keys', () => {
     expect(resolveModelLogoKey({ model: 'hyper-1' })).toBeNull()
     expect(resolveModelLogoKey({ model: 'stepper-v2' })).toBeNull()
@@ -131,9 +128,15 @@ describe('resolveModelLogoKey', () => {
   })
 
   it('returns null when resolved logos are absent from the manifest', () => {
-    expect(resolveModelLogoKey({ model: 'gemini-4-neon' }, {})).toBeNull()
-    expect(resolveModelLogoKey({ model: 'gpt-6-luna' }, {})).toBeNull()
-    expect(resolveModelLogoKey({ iconKey: 'models/nonexistent' })).toBeNull()
+    expect(
+      resolveModelLogoKey({ model: 'gemini-4-neon' }, {})
+    ).toBeNull()
+    expect(
+      resolveModelLogoKey({ model: 'gpt-6-luna' }, {})
+    ).toBeNull()
+    expect(
+      resolveModelLogoKey({ iconKey: 'models/nonexistent' })
+    ).toBeNull()
     expect(
       resolveModelLogoKey({
         model: 'unknown-model',

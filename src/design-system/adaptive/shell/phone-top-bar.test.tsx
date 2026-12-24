@@ -5,6 +5,7 @@ import {
   Plus as ConsoleActionPlus,
 } from '@/components/ui/icons'
 
+
 import '@testing-library/jest-dom/vitest'
 import * as React from 'react'
 import { cleanup, render, screen } from '@testing-library/react'
@@ -129,9 +130,7 @@ describe('PhoneTopBar', () => {
                 kind: 'link',
                 href: '/outer',
                 placement: 'primary',
-                icon: createActionIcon(ConsoleActionPlus, {
-                  'aria-hidden': true,
-                }),
+                icon: createActionIcon(ConsoleActionPlus, { 'aria-hidden': true }),
               },
             ]}
           />
@@ -144,9 +143,7 @@ describe('PhoneTopBar', () => {
                   kind: 'link',
                   href: '/inner',
                   placement: 'primary',
-                  icon: createActionIcon(ConsoleActionPlus, {
-                    'aria-hidden': true,
-                  }),
+                  icon: createActionIcon(ConsoleActionPlus, { 'aria-hidden': true }),
                 },
                 {
                   id: 'inner.export',
@@ -154,9 +151,7 @@ describe('PhoneTopBar', () => {
                   kind: 'command',
                   command: 'inner.export',
                   placement: 'overflow',
-                  icon: createActionIcon(ConsoleActionArrowDownFromLine, {
-                    'aria-hidden': true,
-                  }),
+                  icon: createActionIcon(ConsoleActionArrowDownFromLine, { 'aria-hidden': true }),
                 },
               ]}
             />

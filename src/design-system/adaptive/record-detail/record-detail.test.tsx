@@ -5,6 +5,7 @@ import {
   Trash as ConsoleActionTrash,
 } from '@/components/ui/icons'
 
+
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -81,6 +82,7 @@ function Record({
 }
 
 describe('RecordDetail', () => {
+
   it('sends the record actions to the top bar capsule on compact, not into the page', () => {
     window.innerWidth = 390
     const { container } = render(<Record />)

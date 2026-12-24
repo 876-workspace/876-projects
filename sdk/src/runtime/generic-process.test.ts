@@ -21,12 +21,7 @@ describe('mapProcessObservations', () => {
   it('maps a process lifecycle into session brackets', () => {
     const result = mapProcessObservations(context(), [
       { phase: 'started', pid: 4242, at: 1000, externalSessionId: 'native_1' },
-      {
-        phase: 'heartbeat',
-        pid: 4242,
-        at: 1060,
-        externalSessionId: 'native_1',
-      },
+      { phase: 'heartbeat', pid: 4242, at: 1060, externalSessionId: 'native_1' },
       {
         phase: 'exited',
         pid: 4242,
@@ -61,7 +56,9 @@ describe('mapProcessObservations', () => {
         signal: 'SIGKILL',
       },
     ])
-    expect(result.events.map((event) => event.kind)).toEqual(['session.ended'])
+    expect(result.events.map((event) => event.kind)).toEqual([
+      'session.ended',
+    ])
     expect(result.events[0]?.safeAttributes).toMatchObject({
       signal: 'SIGKILL',
     })

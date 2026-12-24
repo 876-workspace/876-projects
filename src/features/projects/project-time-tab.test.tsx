@@ -6,9 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { ProjectTimeTab } from './project-time-tab.js'
 
-function row(
-  id: string
-): TimeEntry & { contextLabel: string; workerLabel: string } {
+function row(id: string): TimeEntry & { contextLabel: string; workerLabel: string } {
   return {
     object: 'time-entry',
     id,
@@ -39,7 +37,9 @@ const BASE = {
   projectName: 'Website rebuild',
   entries: [row('tte_1')],
   entriesDetailBaseHref: '/projects/prj_1/time',
-  days: [{ date: '2026-09-01', minutes: 60, entries: [] }],
+  days: [
+    { date: '2026-09-01', minutes: 60, entries: [] },
+  ],
   monthLabel: 'September 2026',
   monthStart: '2026-09-01',
   prevMonthHref: '/projects/prj_1/time?month=prev',
@@ -50,6 +50,7 @@ const BASE = {
 }
 
 describe('ProjectTimeTab', () => {
+
   it('switches between List and Calendar views', async () => {
     render(<ProjectTimeTab {...BASE} />)
 

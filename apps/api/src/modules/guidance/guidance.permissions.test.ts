@@ -217,14 +217,18 @@ describe('guidance publication permissions', () => {
 
   it('requires guidance.draft for promote and PATCH applicability', async () => {
     const app = createApp()
-    const promoteSpy = vi.spyOn(service, 'promote').mockResolvedValue({
-      artifact: { id: 'gdnc_2' },
-      revision: { id: 'rev_2' },
-    } as never)
-    const patchSpy = vi.spyOn(service, 'patchApplicability').mockResolvedValue({
-      drift: false,
-      revision: { id: 'rev_3' },
-    } as never)
+    const promoteSpy = vi
+      .spyOn(service, 'promote')
+      .mockResolvedValue({
+        artifact: { id: 'gdnc_2' },
+        revision: { id: 'rev_2' },
+      } as never)
+    const patchSpy = vi
+      .spyOn(service, 'patchApplicability')
+      .mockResolvedValue({
+        drift: false,
+        revision: { id: 'rev_3' },
+      } as never)
 
     as({ userId: 'u_read', permissions: ['guidance.read'] }, ['guidance.draft'])
     const deniedPromoteOp = await request(app)

@@ -23,6 +23,7 @@ const base = {
 }
 
 describe('describeToolsStatus', () => {
+
   it('recommends a rebuild only when installed differs from origin/main', () => {
     expect(
       describeToolsStatus({ ...base, originMain: B }).recommendations

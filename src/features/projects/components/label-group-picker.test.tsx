@@ -11,13 +11,9 @@ const labels = [
 
 describe('LabelGroupPicker', () => {
   it('renders a group as a section and never offers the group itself', () => {
-    render(
-      <LabelGroupPicker labels={labels} selectedIds={[]} onToggle={vi.fn()} />
-    )
+    render(<LabelGroupPicker labels={labels} selectedIds={[]} onToggle={vi.fn()} />)
     expect(screen.getByRole('group', { name: /Size/ })).toBeInTheDocument()
-    expect(
-      screen.queryByRole('checkbox', { name: 'Size' })
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('checkbox', { name: 'Size' })).not.toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'bug' })).toBeInTheDocument()
   })
 })

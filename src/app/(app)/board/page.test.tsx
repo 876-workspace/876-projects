@@ -72,14 +72,11 @@ beforeEach(() => {
   mocks.listProjects.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listLabels.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.loadMembers.mockResolvedValue({ labels: {}, error: null })
-  mocks.loadStates.mockResolvedValue({
-    states: STATES,
-    scopedStates: STATES,
-    error: null,
-  })
+  mocks.loadStates.mockResolvedValue({ states: STATES, scopedStates: STATES, error: null })
 })
 
 describe('BoardPage', () => {
+
   it('renders every workflow state and navigates when one is selected', async () => {
     const user = userEvent.setup()
     render(await BoardPage({ searchParams: Promise.resolve({}) }))

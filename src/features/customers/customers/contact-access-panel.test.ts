@@ -140,9 +140,7 @@ describe('contact access panel', () => {
       'view_invoices',
     ])
     expect(
-      boxes
-        .filter((box) => box.props.defaultChecked)
-        .map((box) => box.props.value)
+      boxes.filter((box) => box.props.defaultChecked).map((box) => box.props.value)
     ).toEqual(['view'])
   })
 })

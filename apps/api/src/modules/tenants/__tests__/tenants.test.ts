@@ -356,27 +356,18 @@ describe('tenants module', () => {
     repository.retrieveByOrganization.mockResolvedValueOnce(null)
     repository.createWithTriageProject.mockResolvedValueOnce(createdTenantRow)
     const profileFor = vi.fn().mockResolvedValue('detailed-engineering')
-    setProvidersForTest({
-      preferencePolicy: { profileFor, locks: vi.fn().mockResolvedValue([]) },
-    })
+    setProvidersForTest({ preferencePolicy: { profileFor, locks: vi.fn().mockResolvedValue([]) } })
 
     const created = await service.ensure('org_new', {
-      onboarding: true,
-      preferenceProfile: 'minimal-reporting',
+      onboarding: true, preferenceProfile: 'minimal-reporting',
     })
     expect(created.isNew).toBe(true)
     expect(profileFor).not.toHaveBeenCalled()
-    expect(applyProfileMock).toHaveBeenCalledWith(
-      'org_new',
-      'minimal-reporting'
-    )
+    expect(applyProfileMock).toHaveBeenCalledWith('org_new', 'minimal-reporting')
 
     applyProfileMock.mockClear()
     repository.retrieveByOrganization.mockResolvedValueOnce(existingTenantRow)
-    await service.ensure('org_1', {
-      onboarding: true,
-      preferenceProfile: 'detailed-engineering',
-    })
+    await service.ensure('org_1', { onboarding: true, preferenceProfile: 'detailed-engineering' })
     expect(applyProfileMock).not.toHaveBeenCalled()
   })
 

@@ -13,33 +13,21 @@ const template = {
   description: 'For defects',
   teamId: 'team_1',
   currentVersion: 2,
-  definition: {
-    schemaVersion: 1,
-    defaults: { priority: 'high' },
-    subIssues: [{ title: 'Reproduce' }],
-  },
+  definition: { schemaVersion: 1, defaults: { priority: 'high' }, subIssues: [{ title: 'Reproduce' }] },
   createdAt: 1,
   updatedAt: 1,
 } as IssueTemplate
 const fetchMock = vi.fn()
 vi.stubGlobal('fetch', fetchMock)
-afterEach(() => {
-  cleanup()
-  fetchMock.mockReset()
-})
+afterEach(() => { cleanup(); fetchMock.mockReset() })
 
 describe('IssueTemplatePicker', () => {
   it('shows loading, then lets the user pick a template and previews it', async () => {
-    fetchMock.mockResolvedValue(
-      Response.json({ data: [template], error: null })
-    )
+    fetchMock.mockResolvedValue(Response.json({ data: [template], error: null }))
     const onSelect = vi.fn()
     render(<IssueTemplatePicker value="" onSelect={onSelect} />)
     expect(screen.getByRole('status').textContent).toMatch(/loading/i)
-    await userEvent.selectOptions(
-      await screen.findByLabelText('Template'),
-      'tpl_1'
-    )
+    await userEvent.selectOptions(await screen.findByLabelText('Template'), 'tpl_1')
     expect(onSelect).toHaveBeenCalledWith(template)
   })
 

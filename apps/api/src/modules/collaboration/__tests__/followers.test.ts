@@ -97,23 +97,14 @@ describe('followers service', () => {
 
   it('stores the canonical issue id when following by identifier', async () => {
     issuesMod.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
-    repository.followOne.mockResolvedValue({
-      ...followerRow,
-      subjectType: 'work-item',
-      subjectId: 'iss_1',
-    })
+    repository.followOne.mockResolvedValue({ ...followerRow, subjectType: 'work-item', subjectId: 'iss_1' })
 
     const result = await service.follow('org_1', {
-      subjectType: 'work-item',
-      subjectId: 'PROJ-162',
-      userId: 'usr_ada',
+      subjectType: 'work-item', subjectId: 'PROJ-162', userId: 'usr_ada',
     })
 
     expect(result.error).toBeNull()
-    expect(repository.followOne).toHaveBeenCalledWith(
-      tenant.id,
-      expect.objectContaining({ subjectId: 'iss_1' })
-    )
+    expect(repository.followOne).toHaveBeenCalledWith(tenant.id, expect.objectContaining({ subjectId: 'iss_1' }))
   })
 
   it('uses the canonical issue id and user filter when listing followers', async () => {
@@ -121,26 +112,13 @@ describe('followers service', () => {
     repository.listForSubject.mockResolvedValue([])
 
     const result = await service.list('org_1', {
-      subjectType: 'work-item',
-      subjectId: 'PROJ-162',
-      userId: 'usr_ada',
-      limit: 1,
+      subjectType: 'work-item', subjectId: 'PROJ-162', userId: 'usr_ada', limit: 1,
     })
 
-    expect(result).toEqual({
-      data: { items: [], hasMore: false, totalCount: null },
-      error: null,
+    expect(result).toEqual({ data: { items: [], hasMore: false, totalCount: null }, error: null })
+    expect(repository.listForSubject).toHaveBeenCalledWith(tenant.id, 'work-item', 'iss_1', {
+      limit: 1, startingAfter: undefined, userId: 'usr_ada',
     })
-    expect(repository.listForSubject).toHaveBeenCalledWith(
-      tenant.id,
-      'work-item',
-      'iss_1',
-      {
-        limit: 1,
-        startingAfter: undefined,
-        userId: 'usr_ada',
-      }
-    )
   })
 
   it('unfollows and reports whether a row was removed', async () => {
@@ -194,10 +172,7 @@ describe('followers service', () => {
   })
 
   describe('subscriptions', () => {
-    const issueSubject = {
-      subjectType: 'work-item',
-      subjectId: 'PROJ-1',
-    } as const
+    const issueSubject = { subjectType: 'work-item', subjectId: 'PROJ-1' } as const
 
     it('answers not-found for an Issue the viewer cannot read', async () => {
       issuesMod.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
@@ -221,28 +196,14 @@ describe('followers service', () => {
       issuesMod.resolveIssue.mockResolvedValue({ id: 'iss_1', deletedAt: null })
       const canRead = vi.fn().mockResolvedValue(true)
 
-      const on = await service.subscribe(
-        'org_1',
-        issueSubject,
-        'usr_ada',
-        canRead
-      )
-      expect(on.data).toMatchObject({
-        subjectId: 'iss_1',
-        subscribed: true,
-        optedOut: false,
-      })
+      const on = await service.subscribe('org_1', issueSubject, 'usr_ada', canRead)
+      expect(on.data).toMatchObject({ subjectId: 'iss_1', subscribed: true, optedOut: false })
       expect(repository.followOne).toHaveBeenCalledWith(
         tenant.id,
         expect.objectContaining({ subjectId: 'iss_1', userId: 'usr_ada' })
       )
 
-      const off = await service.unsubscribe(
-        'org_1',
-        issueSubject,
-        'usr_ada',
-        canRead
-      )
+      const off = await service.unsubscribe('org_1', issueSubject, 'usr_ada', canRead)
       expect(off.data).toMatchObject({ subscribed: false, optedOut: true })
     })
 

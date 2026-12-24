@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  computeGuidanceStats,
-  guidanceApplicabilitySchema,
-  guidanceArtifactInputSchema,
-  guidanceArtifactSchema,
-  guidanceRevisionSchema,
-  guidanceRevisionInputSchema,
-  type GuidanceRevisionInput,
-} from './guidance.js'
+import { computeGuidanceStats, guidanceApplicabilitySchema, guidanceArtifactInputSchema, guidanceArtifactSchema, guidanceRevisionSchema, guidanceRevisionInputSchema, type GuidanceRevisionInput } from './guidance.js'
 import { guidanceRevisionFingerprint } from '../guidance/digest.js'
 
 function createArtifactInput(
@@ -46,6 +38,7 @@ function createRevisionInput(
 }
 
 describe('guidanceArtifactInputSchema', () => {
+
   it('rejects a project artifact without organizationId', () => {
     const input = createArtifactInput({
       scopeType: 'project',
@@ -249,19 +242,15 @@ describe('Phase 14a applicability, repository, and size stats schemas', () => {
     expect(empty.repositories).toEqual([])
 
     const max = Array.from({ length: 200 }, (_, i) => `prj_${i}`)
+    expect(guidanceApplicabilitySchema.parse({ projects: max }).projects).toHaveLength(200)
     expect(
-      guidanceApplicabilitySchema.parse({ projects: max }).projects
-    ).toHaveLength(200)
-    expect(
-      guidanceApplicabilitySchema.safeParse({ projects: [...max, 'prj_200'] })
-        .success
+      guidanceApplicabilitySchema.safeParse({ projects: [...max, 'prj_200'] }).success
     ).toBe(false)
+    expect(guidanceApplicabilitySchema.safeParse({ repositories: [''] }).success).toBe(
+      false
+    )
     expect(
-      guidanceApplicabilitySchema.safeParse({ repositories: [''] }).success
-    ).toBe(false)
-    expect(
-      guidanceApplicabilitySchema.safeParse({ projects: ['a'.repeat(101)] })
-        .success
+      guidanceApplicabilitySchema.safeParse({ projects: ['a'.repeat(101)] }).success
     ).toBe(false)
   })
 
@@ -314,16 +303,12 @@ describe('Phase 14a applicability, repository, and size stats schemas', () => {
         ...baseRev,
         applicability: { ...baseApp, projects: ['prj_1'] },
       })
-    ).not.toBe(
-      guidanceRevisionFingerprint({ ...baseRev, applicability: baseApp })
-    )
+    ).not.toBe(guidanceRevisionFingerprint({ ...baseRev, applicability: baseApp }))
     expect(
       guidanceRevisionFingerprint({
         ...baseRev,
         applicability: { ...baseApp, repositories: ['repo_1'] },
       })
-    ).not.toBe(
-      guidanceRevisionFingerprint({ ...baseRev, applicability: baseApp })
-    )
+    ).not.toBe(guidanceRevisionFingerprint({ ...baseRev, applicability: baseApp }))
   })
 })

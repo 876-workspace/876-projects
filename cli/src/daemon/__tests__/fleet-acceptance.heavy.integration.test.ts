@@ -62,12 +62,7 @@ afterEach(async () => {
   for (const server of servers) await new Promise((r) => server.close(r))
   servers = []
   vi.unstubAllEnvs()
-  rmSync(home, {
-    recursive: true,
-    force: true,
-    maxRetries: 10,
-    retryDelay: 100,
-  })
+  rmSync(home, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 })
 })
 
 const daemonEnv = () => ({ PROJECTS_DAEMON_DIR: join(home, 'daemon') })
@@ -152,16 +147,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
     const first = commandHeavy(
       host(home),
       { log: (line) => firstLines.push(line) },
-      [
-        '--class',
-        'check',
-        '--key',
-        'console:typecheck',
-        '--',
-        node,
-        '-e',
-        script('first'),
-      ],
+      ['--class', 'check', '--key', 'console:typecheck', '--', node, '-e', script('first')],
       { client }
     )
     await vi.waitFor(() =>
@@ -170,23 +156,12 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
     const second = commandHeavy(
       host(home),
       { log: (line) => secondLines.push(line) },
-      [
-        '--class',
-        'check',
-        '--key',
-        'projects:typecheck',
-        '--',
-        node,
-        '-e',
-        script('second'),
-      ],
+      ['--class', 'check', '--key', 'projects:typecheck', '--', node, '-e', script('second')],
       { client }
     )
     await vi.waitFor(() => expect(secondLines.length).toBeGreaterThan(0))
     // The wait is visible and says why and behind what.
-    expect(secondLines[0]).toMatch(
-      /^Queued projects:typecheck: .+behind console:typecheck/
-    )
+    expect(secondLines[0]).toMatch(/^Queued projects:typecheck: .+behind console:typecheck/)
     expect(readFileSync(log, 'utf8')).not.toContain('second start')
 
     // 137 would be a SIGKILL (the OOM killer); both must finish cleanly, in order.
@@ -226,17 +201,17 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
     })
 
     expect(code).toBe(75)
-    const waiting = stderr.filter((line) =>
-      line.startsWith('876-guard: waiting')
-    )
-    expect(
-      waiting.map((line) => /\((\S+), (\d+)s\/90s\)/.exec(line)?.[2])
-    ).toEqual(['15', '30', '45', '60', '75'])
+    const waiting = stderr.filter((line) => line.startsWith('876-guard: waiting'))
+    expect(waiting.map((line) => /\((\S+), (\d+)s\/90s\)/.exec(line)?.[2])).toEqual([
+      '15',
+      '30',
+      '45',
+      '60',
+      '75',
+    ])
     expect(waiting[0]).toContain('behind tsc:apps-api')
     const block = stderr.join('\n')
-    expect(block).toMatch(
-      /876-host-busy: machine=\S+ class=check key=tsc:\S+ waited=90s retry-after=\d+s/
-    )
+    expect(block).toMatch(/876-host-busy: machine=\S+ class=check key=tsc:\S+ waited=90s retry-after=\d+s/)
     expect(block).toContain('This command did NOT run.')
     // The tool never ran.
     expect(existsSync(ranFile)).toBe(false)
@@ -282,11 +257,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
     mkdirSync(guardDir)
     symlinkSync(ENTRY_SH, join(guardDir, 'tsc'))
     const direct = spawnSync(join(guardDir, 'tsc'), ['--noEmit'], {
-      env: {
-        PATH: `${guardDir}:${bin}:/usr/bin:/bin`,
-        EIGHT76_GUARD: 'off',
-        HOME: home,
-      },
+      env: { PATH: `${guardDir}:${bin}:/usr/bin:/bin`, EIGHT76_GUARD: 'off', HOME: home },
       encoding: 'utf8',
     })
     expect(direct.status).toBe(0)
@@ -318,9 +289,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
     })
     expect(code).toBe(75)
     expect(spawned).toBe(false)
-    expect(
-      stderr.some((line) => line.includes('behind') && line.includes('9001'))
-    ).toBe(true)
+    expect(stderr.some((line) => line.includes('behind') && line.includes('9001'))).toBe(true)
 
     // When the outside holder exits, the same waiter is admitted and runs.
     busyTrees = []
@@ -354,10 +323,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
     const env = { PATH: `${guardDir}:${bin}:/usr/bin:/bin`, HOME: home }
     const time = (command: string) => {
       const start = process.hrtime.bigint()
-      const result = spawnSync(command, ['--version'], {
-        env,
-        encoding: 'utf8',
-      })
+      const result = spawnSync(command, ['--version'], { env, encoding: 'utf8' })
       expect(result.status).toBe(0)
       expect(result.stdout.trim()).toBe('11.3.0')
       return Number(process.hrtime.bigint() - start) / 1e6
@@ -375,10 +341,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
   describe('H6. deploy lock across two machines', () => {
     /** A small lock service with the API's contract: one holder per scope, fencing counter. */
     function lockService() {
-      const state = new Map<
-        string,
-        { holder: string; machine: string; token: number; live: boolean }
-      >()
+      const state = new Map<string, { holder: string; machine: string; token: number; live: boolean }>()
       const counters = new Map<string, number>()
       const server = createServer((req, res) => {
         let body = ''
@@ -393,35 +356,14 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
           }
           if (action === 'acquire') {
             if (held?.live && held.machine !== input.machineId)
-              return reply(
-                {
-                  error: {
-                    code: 'projects/operation-lock-held',
-                    message: 'Held',
-                  },
-                },
-                409
-              )
+              return reply({ error: { code: 'projects/operation-lock-held', message: 'Held' } }, 409)
             const token = (counters.get(input.scope) ?? 0) + 1
             counters.set(input.scope, token)
-            state.set(input.scope, {
-              holder: input.holderExecutionId,
-              machine: input.machineId,
-              token,
-              live: true,
-            })
-            return reply({
-              data: {
-                object: 'operation-lock',
-                ...input,
-                fencingToken: String(token),
-                expiresAt: 0,
-              },
-            })
+            state.set(input.scope, { holder: input.holderExecutionId, machine: input.machineId, token, live: true })
+            return reply({ data: { object: 'operation-lock', ...input, fencingToken: String(token), expiresAt: 0 } })
           }
           if (action === 'release') {
-            if (held && String(held.token) === input.fencingToken)
-              held.live = false
+            if (held && String(held.token) === input.fencingToken) held.live = false
             return reply({ data: { released: true } })
           }
           return reply({ data: { renewed: true } })
@@ -430,10 +372,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
       servers.push(server)
       return new Promise<{ url: string; state: typeof state }>((resolve) =>
         server.listen(0, '127.0.0.1', () =>
-          resolve({
-            url: `http://127.0.0.1:${(server.address() as { port: number }).port}`,
-            state,
-          })
+          resolve({ url: `http://127.0.0.1:${(server.address() as { port: number }).port}`, state })
         )
       )
     }
@@ -470,35 +409,21 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
         `require('fs').appendFileSync(${JSON.stringify(marker)},'${who}\\n');setTimeout(()=>{},600)`,
       ]
       const firstLines: string[] = []
-      const first = commandHeavy(
-        host(worker2),
-        { log: (l) => firstLines.push(l) },
-        deploy('worker2'),
-        {
-          client: admit,
-        }
-      )
-      await vi.waitFor(() =>
-        expect(state.get('deploy:projects')?.live).toBe(true)
-      )
+      const first = commandHeavy(host(worker2), { log: (l) => firstLines.push(l) }, deploy('worker2'), {
+        client: admit,
+      })
+      await vi.waitFor(() => expect(state.get('deploy:projects')?.live).toBe(true))
       const secondLines: string[] = []
-      const second = await commandHeavy(
-        host(main),
-        { log: (l) => secondLines.push(l) },
-        deploy('main'),
-        {
-          client: admit,
-        }
-      )
+      const second = await commandHeavy(host(main), { log: (l) => secondLines.push(l) }, deploy('main'), {
+        client: admit,
+      })
       expect(second).toBe(75)
       expect(await first).toBe(0)
       // Only the holder deployed.
       expect(readFileSync(marker, 'utf8')).toBe('worker2\n')
       // After release the other machine can deploy, with a higher fencing token.
       expect(
-        await commandHeavy(host(main), { log: () => {} }, deploy('main'), {
-          client: admit,
-        })
+        await commandHeavy(host(main), { log: () => {} }, deploy('main'), { client: admit })
       ).toBe(0)
       expect(readFileSync(marker, 'utf8')).toBe('worker2\nmain\n')
       expect(state.get('deploy:projects')?.token).toBe(2)
@@ -524,16 +449,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
         await commandHeavy(
           host(home),
           { log: () => {} },
-          [
-            '--class',
-            'check',
-            '--key',
-            'projects:typecheck',
-            '--',
-            node,
-            '-e',
-            `require('fs').writeFileSync(${JSON.stringify(marker)},'ok')`,
-          ],
+          ['--class', 'check', '--key', 'projects:typecheck', '--', node, '-e', `require('fs').writeFileSync(${JSON.stringify(marker)},'ok')`],
           { client }
         )
       ).toBe(0)
@@ -546,16 +462,7 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
           await commandHeavy(
             host(home),
             { log: () => {} },
-            [
-              '--class',
-              jobClass,
-              '--lock',
-              `${jobClass}:projects`,
-              '--',
-              node,
-              '-e',
-              `require('fs').writeFileSync(${JSON.stringify(ran)},'x')`,
-            ],
+            ['--class', jobClass, '--lock', `${jobClass}:projects`, '--', node, '-e', `require('fs').writeFileSync(${JSON.stringify(ran)},'x')`],
             { client, stderr: () => {} }
           )
         ).toBe(75)
@@ -569,21 +476,11 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
       const outbox = new Outbox(
         join(home, 'outbox.jsonl'),
         async (op) => {
-          if (!online)
-            return {
-              ok: false,
-              retry: true,
-              message: 'Projects API is unreachable',
-            }
+          if (!online) return { ok: false, retry: true, message: 'Projects API is unreachable' }
           delivered.push(op)
           return { ok: true }
         },
-        {
-          now: () => clock,
-          warn: () => {},
-          onError: () => {},
-          onDelivered: () => {},
-        }
+        { now: () => clock, warn: () => {}, onError: () => {}, onDelivered: () => {} }
       )
       await outbox.enqueue('rt:exe_1:exited', 'exe_1', {
         kind: 'runtime-update',

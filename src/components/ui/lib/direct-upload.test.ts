@@ -202,6 +202,7 @@ describe('putDirectToStorage', () => {
   })
 })
 
+
 describe('multipart body', () => {
   it('lets the browser set multipart headers and sends the file field', () => {
     installFakeXhr()

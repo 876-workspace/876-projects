@@ -9,6 +9,7 @@ const QUERY = { from: 1788400000, to: 1788500000, projectId: undefined } as {
 }
 
 describe('AI usage dimensions', () => {
+
   it('rejects removed duplicate dimensions and unknown dimensions', () => {
     expect(() =>
       buildAiUsageQuery('tnt_1', QUERY, 'developer' as never)

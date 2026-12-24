@@ -44,10 +44,7 @@ function profitability(): BillingProjectProfitability {
   }
 }
 
-const HREFS = {
-  invoiceHref: '/invoices/new?project=bpr_1',
-  booksHref: '/books/bpr_1',
-}
+const HREFS = { invoiceHref: '/invoices/new?project=bpr_1', booksHref: '/books/bpr_1' }
 
 describe('BillingProjectionPanel', () => {
   it('reads money from the Billing projection, not Projects drafts', () => {
@@ -62,6 +59,8 @@ describe('BillingProjectionPanel', () => {
     expect(screen.getByText('Billing projection')).toBeInTheDocument()
     expect(screen.getByText('Website rebuild')).toBeInTheDocument()
     expect(screen.getByText('USD 1200.00')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: /create draft/i })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: /create draft/i })
+    ).toBeNull()
   })
 })

@@ -98,42 +98,16 @@ afterEach(() => setServiceAuthenticatorForTests(null))
 describe('execution report HTTP contract', () => {
   it('validates and scopes workflow application and report promotion behind server authorization', async () => {
     workflow.applyWorkflow.mockResolvedValue({ data: [], error: null })
-    promotion.promoteExecutionReport.mockResolvedValue({
-      data: { pageId: 'page', revisionState: 'draft' },
-      error: null,
-    })
-    expect(
-      (
-        await request(app())
-          .post(base + '/runs/run/workflow')
-          .send({ template: 'research-only' })
-      ).status
-    ).toBe(401)
-    expect(
-      (await request(app()).post(base + '/reports/report/promote')).status
-    ).toBe(401)
+    promotion.promoteExecutionReport.mockResolvedValue({ data: { pageId: 'page', revisionState: 'draft' }, error: null })
+    expect((await request(app()).post(base + '/runs/run/workflow').send({ template: 'research-only' })).status).toBe(401)
+    expect((await request(app()).post(base + '/reports/report/promote')).status).toBe(401)
     expect(workflow.applyWorkflow).not.toHaveBeenCalled()
     expect(promotion.promoteExecutionReport).not.toHaveBeenCalled()
-    expect(
-      (await post('/runs/run/workflow', { template: 'unknown' })).status
-    ).toBe(400)
-    expect(
-      (
-        await post('/runs/run/workflow', {
-          template: 'research-then-implement',
-        })
-      ).status
-    ).toBe(200)
-    expect(workflow.applyWorkflow).toHaveBeenCalledWith(
-      'org',
-      'run',
-      'research-then-implement'
-    )
+    expect((await post('/runs/run/workflow', { template: 'unknown' })).status).toBe(400)
+    expect((await post('/runs/run/workflow', { template: 'research-then-implement' })).status).toBe(200)
+    expect(workflow.applyWorkflow).toHaveBeenCalledWith('org', 'run', 'research-then-implement')
     expect((await post('/reports/report/promote', {})).status).toBe(200)
-    expect(promotion.promoteExecutionReport).toHaveBeenCalledWith(
-      'org',
-      'report'
-    )
+    expect(promotion.promoteExecutionReport).toHaveBeenCalledWith('org', 'report')
   })
   it('requires a scoped platform credential without authenticating unknown paths', async () => {
     expect((await request(app()).get(base + '/reports')).status).toBe(401)

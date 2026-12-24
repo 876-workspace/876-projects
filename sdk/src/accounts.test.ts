@@ -1,18 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  agentLine,
-  fleetStatusSchema,
-  formatLimitQuantity,
-  formatResetDuration,
-  limitSnapshotInputSchema,
-  machineEnrollmentSchema,
-  updateAccountInputSchema,
-  upsertAccountInputSchema,
-  upsertAccountInstanceInputSchema,
-  usageSummarySchema,
-} from './index.js'
+import { agentLine, fleetStatusSchema, formatLimitQuantity, formatResetDuration, limitSnapshotInputSchema, machineEnrollmentSchema, updateAccountInputSchema, upsertAccountInputSchema, upsertAccountInstanceInputSchema, usageSummarySchema } from './index.js'
 
 describe('accounts and open quota window contracts', () => {
+
   it('validates account and instance write schemas strictly', () => {
     const validAccount = upsertAccountInputSchema.safeParse({
       accountRef: 'a'.repeat(64),

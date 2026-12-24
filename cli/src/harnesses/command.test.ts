@@ -60,30 +60,19 @@ describe('catalog headless commands', () => {
     ['grok', ['--always-approve']],
   ]
 
-  it.each(fullAccessCommands)(
-    'passes full-access arguments for %s',
-    (harness, flags) => {
-      const command = buildDelegatedHarnessCommand(
-        {
-          taskId: 'task',
-          briefId: 'brief',
-          harness,
-          access: headlessAccessFor(harness),
-        },
-        'assignment',
-        harness === 'cline' ? { args: ['--auto-approve', 'false'] } : undefined
-      )
-      const commandFlags = command.indexOf(flags[0]!)
-      expect(commandFlags).toBeGreaterThan(0)
-      expect(command.slice(commandFlags, commandFlags + flags.length)).toEqual(
-        flags
-      )
-      expect(command).not.toContain('false')
-      expect(
-        injectWorkerPrompt(command, (prompt) => `Worker: ${prompt}`).at(-1)
-      ).toBe('Worker: assignment')
-    }
-  )
+  it.each(fullAccessCommands)('passes full-access arguments for %s', (harness, flags) => {
+    const command = buildDelegatedHarnessCommand(
+      { taskId: 'task', briefId: 'brief', harness, access: headlessAccessFor(harness) },
+      'assignment',
+      harness === 'cline' ? { args: ['--auto-approve', 'false'] } : undefined
+    )
+    const commandFlags = command.indexOf(flags[0]!)
+    expect(commandFlags).toBeGreaterThan(0)
+    expect(command.slice(commandFlags, commandFlags + flags.length)).toEqual(flags)
+    expect(command).not.toContain('false')
+    expect(injectWorkerPrompt(command, (prompt) => `Worker: ${prompt}`).at(-1))
+      .toBe('Worker: assignment')
+  })
 
   it('reports a permission warning for a harness with no full-access flag', () => {
     expect(headlessAccessFor('aider')).toBe('standard')
@@ -93,26 +82,13 @@ describe('catalog headless commands', () => {
   })
 
   it('puts OpenCode effort in the model variant', () => {
-    expect(
-      buildDelegatedHarnessCommand(
-        {
-          taskId: 'task',
-          briefId: 'brief',
-          harness: 'opencode',
-          access: 'trusted',
-          model: 'provider/model#low',
-          effort: 'high',
-        },
-        'assignment'
-      )
-    ).toEqual([
-      'opencode',
-      'run',
-      '--model',
-      'provider/model#high',
-      '--auto',
-      'assignment',
-    ])
+    expect(buildDelegatedHarnessCommand(
+      {
+        taskId: 'task', briefId: 'brief', harness: 'opencode',
+        access: 'trusted', model: 'provider/model#low', effort: 'high',
+      },
+      'assignment'
+    )).toEqual(['opencode', 'run', '--model', 'provider/model#high', '--auto', 'assignment'])
   })
   it.each([
     ['claude', 'mcp list', "-p 'Fix auth'"],
@@ -369,14 +345,10 @@ describe('structured delegation commands', () => {
   })
 
   it('adds Claude stream flags and a single --session-id when provided', () => {
-    const command = buildDelegatedHarnessCommand(
-      spec({ harness: 'claude' }),
-      'work',
-      {
-        nativeSessionId: '11111111-1111-4111-8111-111111111111',
-        claudeConfigDir,
-      }
-    )
+    const command = buildDelegatedHarnessCommand(spec({ harness: 'claude' }), 'work', {
+      nativeSessionId: '11111111-1111-4111-8111-111111111111',
+      claudeConfigDir,
+    })
     expect(command).toEqual([
       'claude',
       '-p',
@@ -393,15 +365,11 @@ describe('structured delegation commands', () => {
   })
 
   it('preserves caller --output-format without duplicating it', () => {
-    const command = buildDelegatedHarnessCommand(
-      spec({ harness: 'claude' }),
-      'work',
-      {
-        nativeSessionId: '11111111-1111-4111-8111-111111111111',
-        args: ['--output-format', 'text'],
-        claudeConfigDir,
-      }
-    )
+    const command = buildDelegatedHarnessCommand(spec({ harness: 'claude' }), 'work', {
+      nativeSessionId: '11111111-1111-4111-8111-111111111111',
+      args: ['--output-format', 'text'],
+      claudeConfigDir,
+    })
     expect(command.filter((arg) => arg === '--output-format')).toHaveLength(1)
     expect(command).toContain('text')
     expect(command).not.toContain('stream-json')
@@ -425,20 +393,14 @@ describe('structured delegation commands', () => {
       autoMemoryEnabled: false,
       claudeMdExcludes: [join(claudeConfigDir, 'CLAUDE.md')],
     })
-    expect(
-      JSON.parse(leanClaudeSettings('/nonexistent-dir')).enabledPlugins
-    ).toEqual({})
+    expect(JSON.parse(leanClaudeSettings('/nonexistent-dir')).enabledPlugins).toEqual({})
   })
 
   it('keeps a caller --settings and leaves other harnesses alone', () => {
-    const own = buildDelegatedHarnessCommand(
-      spec({ harness: 'claude' }),
-      'work',
-      {
-        args: ['--settings', '{}'],
-        claudeConfigDir,
-      }
-    )
+    const own = buildDelegatedHarnessCommand(spec({ harness: 'claude' }), 'work', {
+      args: ['--settings', '{}'],
+      claudeConfigDir,
+    })
     expect(own.filter((arg) => arg === '--settings')).toHaveLength(1)
     expect(
       buildDelegatedHarnessCommand(spec({ harness: 'codex' }), 'work')

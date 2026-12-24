@@ -1,13 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  groupSetsByLayer,
-  isSetVisibleInLayerMode,
-  parseDocsLayerModeParam,
-  withLayerModeHref,
-} from './docs-layers.js'
+import { groupSetsByLayer, isSetVisibleInLayerMode, parseDocsLayerModeParam, withLayerModeHref } from './docs-layers.js'
 
 describe('docs-layers (D04 four layers)', () => {
+
   it('hides Internals in Using it mode unless active, and reveals Internals in How it is built mode', () => {
     expect(isSetVisibleInLayerMode('internals', 'using')).toBe(false)
     expect(isSetVisibleInLayerMode('internals', 'using', 'internals')).toBe(
@@ -67,10 +63,7 @@ describe('docs-layers (D04 four layers)', () => {
       '/projects/p1/docs/api/customers?view=built'
     )
     expect(
-      withLayerModeHref(
-        '/projects/p1/docs/api/customers?lang=ts#create',
-        'built'
-      )
+      withLayerModeHref('/projects/p1/docs/api/customers?lang=ts#create', 'built')
     ).toBe('/projects/p1/docs/api/customers?lang=ts&view=built#create')
     expect(
       withLayerModeHref(

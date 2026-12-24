@@ -166,8 +166,12 @@ describe('heavy stats CLI', () => {
       'cannot-fit: web:build needs 9.0 GB; this machine has 8.0 GB'
     )
     expect(report).not.toContain('2026-11-10:')
-    expect(report).toContain('2026-11-13: wait=36m, psi>=20=25.0% (5/20)')
-    expect(report).toContain('2026-11-14: wait=5m, psi>=20=50.0% (1/2)')
+    expect(report).toContain(
+      '2026-11-13: wait=36m, psi>=20=25.0% (5/20)'
+    )
+    expect(report).toContain(
+      '2026-11-14: wait=5m, psi>=20=50.0% (1/2)'
+    )
     expect(report).toContain(
       'Totals (3d): wait=41m (13.67m/day), psi>=20=27.3% (6/22)'
     )
@@ -182,10 +186,7 @@ describe('heavy stats CLI', () => {
   it('supports --json output reading from default daemon costs path', async () => {
     const dir = await createTempDir()
     vi.stubEnv('PROJECTS_DAEMON_DIR', '')
-    const defaultCostsFile = join(
-      daemonPaths(dir, process.env).dir,
-      'costs.json'
-    )
+    const defaultCostsFile = join(daemonPaths(dir, process.env).dir, 'costs.json')
     const nowMs = Date.parse('2026-11-15T01:00:00.000Z')
     const costs = new Costs(defaultCostsFile, () => nowMs)
     await costs.record('cli:check', 8192, 4096, 120_000)

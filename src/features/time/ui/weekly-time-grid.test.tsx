@@ -16,6 +16,7 @@ function rows(): WeeklyGridRow[] {
 }
 
 describe('WeeklyTimeGrid', () => {
+
   it('shows row, day, and grand totals', () => {
     render(
       <WeeklyTimeGrid
@@ -107,10 +108,7 @@ describe('WeeklyTimeGrid', () => {
       />
     )
 
-    await user.selectOptions(
-      screen.getByLabelText('Context for row 2'),
-      'ctx-1'
-    )
+    await user.selectOptions(screen.getByLabelText('Context for row 2'), 'ctx-1')
 
     expect(onChange).toHaveBeenCalledWith([
       rows()[0],

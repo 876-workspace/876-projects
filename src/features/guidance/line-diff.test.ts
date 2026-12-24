@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { computeLineDiff } from './line-diff'
-import {
-  computeRepositoryTotals,
-  summarizeRepositoryStatuses,
-} from './shared-rules-utils'
+import { computeRepositoryTotals, summarizeRepositoryStatuses } from './shared-rules-utils'
 import type { ProjectRuleItem, RepositoryRuleStatus } from './types'
 
 describe('computeLineDiff', () => {
@@ -16,12 +13,7 @@ describe('computeLineDiff', () => {
 
     expect(diff).toEqual([
       { type: 'unchanged', text: 'line 1', oldLineNumber: 1, newLineNumber: 1 },
-      {
-        type: 'removed',
-        text: 'line 2',
-        oldLineNumber: 2,
-        newLineNumber: null,
-      },
+      { type: 'removed', text: 'line 2', oldLineNumber: 2, newLineNumber: null },
       {
         type: 'added',
         text: 'line 2 edited',
@@ -35,6 +27,7 @@ describe('computeLineDiff', () => {
 })
 
 describe('shared-rules-utils', () => {
+
   it('summarizes repository verification states', () => {
     expect(summarizeRepositoryStatuses([]).label).toBe('Not checked')
 

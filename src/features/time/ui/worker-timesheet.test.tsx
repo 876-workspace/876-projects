@@ -15,12 +15,7 @@ function sheetProps() {
         date: '2026-09-14',
         minutes: 150,
         entries: [
-          {
-            id: 'te_1',
-            label: 'Acme website',
-            minutes: 150,
-            href: '/time/entries/te_1',
-          },
+          { id: 'te_1', label: 'Acme website', minutes: 150, href: '/time/entries/te_1' },
         ],
       },
       { date: '2026-09-15', minutes: 0, entries: [] },

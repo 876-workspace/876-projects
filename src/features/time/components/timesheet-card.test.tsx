@@ -60,17 +60,14 @@ const ok = (data: unknown) => ({ data, error: null })
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.submitTimesheet.mockResolvedValue(
-    ok(timesheet({ status: 'submitted' }))
-  )
+  mocks.submitTimesheet.mockResolvedValue(ok(timesheet({ status: 'submitted' })))
   mocks.recallTimesheet.mockResolvedValue(ok(timesheet({ status: 'draft' })))
-  mocks.approveTimesheet.mockResolvedValue(
-    ok(timesheet({ status: 'approved' }))
-  )
+  mocks.approveTimesheet.mockResolvedValue(ok(timesheet({ status: 'approved' })))
   mocks.rejectTimesheet.mockResolvedValue(ok(timesheet({ status: 'rejected' })))
 })
 
 describe('TimesheetCard', () => {
+
   it('lets the owner submit a draft', async () => {
     render(
       <TimesheetCard
@@ -97,7 +94,9 @@ describe('TimesheetCard', () => {
       />
     )
 
-    expect(screen.queryByRole('button', { name: 'Approve & lock' })).toBeNull()
+    expect(
+      screen.queryByRole('button', { name: 'Approve & lock' })
+    ).toBeNull()
     expect(screen.getByRole('button', { name: 'Recall' })).toBeInTheDocument()
   })
 

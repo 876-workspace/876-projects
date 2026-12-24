@@ -40,18 +40,11 @@ describe('followers resource', () => {
   })
 
   it('filters followers by user', async () => {
-    await resource.list('org 1', {
-      subjectType: 'work-item',
-      subjectId: 'iss_1',
-      userId: 'usr_1',
-      limit: 1,
-    })
+    await resource.list('org 1', { subjectType: 'work-item', subjectId: 'iss_1', userId: 'usr_1', limit: 1 })
 
     expect(request).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({
-        path: '/v1/organizations/org%201/followers?subjectType=work-item&subjectId=iss_1&userId=usr_1&limit=1',
-      }),
+      expect.objectContaining({ path: '/v1/organizations/org%201/followers?subjectType=work-item&subjectId=iss_1&userId=usr_1&limit=1' }),
       followerListSchema
     )
   })

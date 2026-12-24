@@ -48,11 +48,7 @@ const brief = (id: string, key: string, title: string) => ({
   updatedAt: 1788400000,
 })
 
-const fullPlan = (
-  id: string,
-  slug: string,
-  pinnedRuns: { id: string; planRevisionId: null }[] = []
-) => ({
+const fullPlan = (id: string, slug: string, pinnedRuns: { id: string; planRevisionId: null }[] = []) => ({
   ...planSummary(id, slug),
   page: {
     object: 'projects.plan-page' as const,
@@ -98,23 +94,11 @@ describe('reading Executions, Briefs and Plans', () => {
     const { client, registry } = connected()
     vi.spyOn(client.plans, 'list')
       .mockResolvedValueOnce({
-        data: {
-          object: 'list',
-          data: [planSummary('plan_1', 'other')],
-          has_more: true,
-          total_count: 2,
-          url: '',
-        },
+        data: { object: 'list', data: [planSummary('plan_1', 'other')], has_more: true, total_count: 2, url: '' },
         error: null,
       } as never)
       .mockResolvedValueOnce({
-        data: {
-          object: 'list',
-          data: [planSummary('plan_2', 'fleet-and-live-view-fixes')],
-          has_more: false,
-          total_count: 2,
-          url: '',
-        },
+        data: { object: 'list', data: [planSummary('plan_2', 'fleet-and-live-view-fixes')], has_more: false, total_count: 2, url: '' },
         error: null,
       } as never)
     const retrieve = vi.spyOn(client.plans, 'retrieve').mockResolvedValue({
@@ -126,20 +110,10 @@ describe('reading Executions, Briefs and Plans', () => {
       slug: 'fleet-and-live-view-fixes',
     })
     expect(found.isError).toBeFalsy()
-    expect(retrieve).toHaveBeenCalledWith(
-      config.organizationId,
-      'prj_1',
-      'plan_2'
-    )
+    expect(retrieve).toHaveBeenCalledWith(config.organizationId, 'prj_1', 'plan_2')
 
     vi.spyOn(client.plans, 'list').mockResolvedValue({
-      data: {
-        object: 'list',
-        data: [],
-        has_more: false,
-        total_count: 0,
-        url: '',
-      },
+      data: { object: 'list', data: [], has_more: false, total_count: 0, url: '' },
       error: null,
     } as never)
     const missing = await callOperation(registry, 'plan.get', {
@@ -160,13 +134,7 @@ describe('reading Executions, Briefs and Plans', () => {
   it("brief.list lists a Plan's Briefs by slug and searches them by title", async () => {
     const { client, registry } = connected()
     vi.spyOn(client.plans, 'list').mockResolvedValue({
-      data: {
-        object: 'list',
-        data: [planSummary('plan_2', 'fleet')],
-        has_more: false,
-        total_count: 1,
-        url: '',
-      },
+      data: { object: 'list', data: [planSummary('plan_2', 'fleet')], has_more: false, total_count: 1, url: '' },
       error: null,
     } as never)
     vi.spyOn(client.plans, 'retrieve').mockResolvedValue({
@@ -183,13 +151,7 @@ describe('reading Executions, Briefs and Plans', () => {
             object: 'list',
             data:
               runId === 'run_a'
-                ? [
-                    brief(
-                      'brf_1',
-                      'live-view',
-                      'Live view shows replaced sessions'
-                    ),
-                  ]
+                ? [brief('brf_1', 'live-view', 'Live view shows replaced sessions')]
                 : [brief('brf_2', 'heartbeat', 'Heartbeat rejects new facts')],
             has_more: false,
             total_count: 1,
@@ -212,14 +174,10 @@ describe('reading Executions, Briefs and Plans', () => {
       q: 'HEARTBEAT',
     })
     expect(
-      (searched.structuredContent as { briefs: { id: string }[] }).briefs.map(
-        (item) => item.id
-      )
+      (searched.structuredContent as { briefs: { id: string }[] }).briefs.map((item) => item.id)
     ).toEqual(['brf_2'])
 
-    const missingProject = await callOperation(registry, 'brief.list', {
-      plan: 'fleet',
-    })
+    const missingProject = await callOperation(registry, 'brief.list', { plan: 'fleet' })
     expect(missingProject.isError).toBe(true)
   })
 
@@ -250,33 +208,16 @@ describe('reading Executions, Briefs and Plans', () => {
       hasPendingQuestion: false,
     }
     vi.spyOn(client.delivery.delegations, 'list')
-      .mockResolvedValueOnce({
-        data: {
-          object: 'list',
-          data: [record],
-          has_more: false,
-          total_count: 1,
-        },
-        error: null,
-      } as never)
-      .mockResolvedValueOnce({
-        data: { object: 'list', data: [], has_more: false, total_count: 0 },
-        error: null,
-      } as never)
+      .mockResolvedValueOnce({ data: { object: 'list', data: [record], has_more: false, total_count: 1 }, error: null } as never)
+      .mockResolvedValueOnce({ data: { object: 'list', data: [], has_more: false, total_count: 0 }, error: null } as never)
     vi.spyOn(client.delivery.executions, 'retrieve').mockResolvedValue({
       data: { status: 'running' },
       error: null,
     } as never)
     try {
-      const found = await callOperation(registry, 'delegation.get', {
-        taskId: 'agex_child',
-      })
-      expect(found.structuredContent).toMatchObject({
-        delegation: { taskId: 'agex_child' },
-      })
-      const missing = await callOperation(registry, 'delegation.get', {
-        taskId: 'agex_other',
-      })
+      const found = await callOperation(registry, 'delegation.get', { taskId: 'agex_child' })
+      expect(found.structuredContent).toMatchObject({ delegation: { taskId: 'agex_child' } })
+      const missing = await callOperation(registry, 'delegation.get', { taskId: 'agex_other' })
       expect(missing.isError).toBe(true)
       expect(textOf(missing)).toContain('not one of your delegated children')
     } finally {

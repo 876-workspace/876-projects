@@ -1,12 +1,7 @@
 import type { Issue } from './contracts.js'
 import { describe, expect, it } from 'vitest'
 
-import {
-  isIssueActiveWork,
-  isIssueStarted,
-  isStandingIssue,
-  isIssueTerminal,
-} from './issue-state.js'
+import { isIssueActiveWork, isIssueStarted, isStandingIssue, isIssueTerminal } from './issue-state.js'
 
 function issue(
   overrides: Omit<Partial<Issue>, 'state'> & {
@@ -56,9 +51,7 @@ describe('isIssueStarted', () => {
 
 describe('isIssueActiveWork', () => {
   it('lists an in-progress Issue and any Issue a live session holds', () => {
-    expect(isIssueActiveWork(issue({ status: 'in-progress' }), false)).toBe(
-      true
-    )
+    expect(isIssueActiveWork(issue({ status: 'in-progress' }), false)).toBe(true)
     expect(isIssueActiveWork(issue({ status: 'in-review' }), true)).toBe(true)
     expect(isIssueActiveWork(issue({ status: 'todo' }), true)).toBe(true)
   })

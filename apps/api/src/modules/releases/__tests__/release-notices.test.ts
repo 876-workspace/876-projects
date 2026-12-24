@@ -124,11 +124,7 @@ describe('missingChangesetNotices (I41)', () => {
       },
     ])
     mocks.resolveForProject.mockResolvedValue([
-      {
-        key: 'releases.requireChangesetOnExecution',
-        value: true,
-        source: 'project',
-      },
+      { key: 'releases.requireChangesetOnExecution', value: true, source: 'project' },
     ])
 
     const result = await missingChangesetNotices({

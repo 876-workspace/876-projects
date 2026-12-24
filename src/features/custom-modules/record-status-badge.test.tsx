@@ -29,7 +29,11 @@ describe('RecordStatusBadge', () => {
 
   it('prefers an explicit label over the lookup', () => {
     render(
-      <RecordStatusBadge statusKey="doing" statuses={STATUSES} label="Custom" />
+      <RecordStatusBadge
+        statusKey="doing"
+        statuses={STATUSES}
+        label="Custom"
+      />
     )
 
     expect(screen.getByText('Custom')).toBeInTheDocument()

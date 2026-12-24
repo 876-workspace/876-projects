@@ -57,6 +57,7 @@ beforeEach(() => {
 })
 
 describe('getBlueprint', () => {
+
   it('returns transitions sorted with the newest update time', async () => {
     repository.listTransitionsForType.mockResolvedValue([
       transitionRow({ id: 'wft_old', toStateKey: 'done', updatedAt: 1000n }),
@@ -90,16 +91,13 @@ describe('getBlueprint', () => {
 })
 
 describe('putBlueprint', () => {
+
   it('rejects fields unavailable to the configured work-item type before replacing the blueprint', async () => {
     const result = await service.putBlueprint('org_1', 'wit_1', {
-      transitions: [
-        {
-          fromStateKey: 'todo',
-          toStateKey: 'done',
-          name: 'Ship',
-          fieldCriteria: [{ fieldKey: 'nonexistent', op: 'is-not-empty' }],
-        },
-      ],
+      transitions: [{
+        fromStateKey: 'todo', toStateKey: 'done', name: 'Ship',
+        fieldCriteria: [{ fieldKey: 'nonexistent', op: 'is-not-empty' }],
+      }],
     })
     expect(result.error?.code).toBe('projects/invalid-request')
     expect(repository.replaceBlueprint).not.toHaveBeenCalled()
@@ -212,28 +210,20 @@ describe('checkTransition', () => {
   it('requires every configured criterion and prefers a specific transition to a wildcard', async () => {
     repository.listTransitionsForType.mockResolvedValue([
       transitionRow({ id: 'wft_wildcard', fromStateKey: null }),
-      transitionRow({
-        fieldCriteria: [
-          { fieldKey: 'priority', op: 'in', value: ['high', 'urgent'] },
-          { fieldKey: 'estimate', op: 'equals', value: '0' },
-        ],
-      }),
+      transitionRow({ fieldCriteria: [
+        { fieldKey: 'priority', op: 'in', value: ['high', 'urgent'] },
+        { fieldKey: 'estimate', op: 'equals', value: '0' },
+      ] }),
     ])
 
     const blocked = await service.checkTransition({
-      ...base,
-      fieldValues: { priority: 'low', estimate: 0 },
+      ...base, fieldValues: { priority: 'low', estimate: 0 },
     })
     expect(blocked.error?.code).toBe('projects/transition-requirements-unmet')
     expect(blocked.error?.param).toBe('criteria:priority')
-    expect(
-      (
-        await service.checkTransition({
-          ...base,
-          fieldValues: { priority: 'high', estimate: 0 },
-        })
-      ).error
-    ).toBeNull()
+    expect((await service.checkTransition({
+      ...base, fieldValues: { priority: 'high', estimate: 0 },
+    })).error).toBeNull()
   })
 
   it('fails closed for a malformed stored condition', async () => {

@@ -40,8 +40,9 @@ vi.mock('@876/projects/shared/core/client/index', async (importOriginal) => {
   }
 })
 
-const { listMaintainerDocsPages, runBulkDocsPageAction } =
-  await import('./docs-bulk-server.js')
+const { listMaintainerDocsPages, runBulkDocsPageAction } = await import(
+  './docs-bulk-server.js'
+)
 
 const samplePage: DocsNavPage = {
   id: 'pg_1',
@@ -77,6 +78,7 @@ afterEach(() => {
 })
 
 describe('listMaintainerDocsPages', () => {
+
   it('sends includeArchived=true with service credential and x-actor-membership-id', async () => {
     const result = await listMaintainerDocsPages({
       orgId: 'org_1',

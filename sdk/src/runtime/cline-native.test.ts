@@ -62,7 +62,9 @@ describe('mapClineSnapshot', () => {
     expect(result.events[1]?.safeAttributes).toMatchObject({
       status: 'completed',
     })
-    expect(typeof result.events[1]?.safeAttributes.inputTokens).toBe('number')
+    expect(typeof result.events[1]?.safeAttributes.inputTokens).toBe(
+      'number'
+    )
     expect(result.recognizedClasses).toContain(CLINE_CLASS_SESSION)
   })
 
@@ -116,7 +118,9 @@ describe('mapClineSnapshot', () => {
   })
 
   it('maps error tool results to tool.failed from the flag only', () => {
-    const envelope = JSON.parse(JSON.stringify(corpus.messagesEnvelope)) as {
+    const envelope = JSON.parse(
+      JSON.stringify(corpus.messagesEnvelope)
+    ) as {
       messages: {
         content: ({ type: string; is_error?: boolean } | string)[]
       }[]
@@ -132,9 +136,9 @@ describe('mapClineSnapshot', () => {
     expect(target).toBeDefined()
     target!.is_error = true
     const result = mapClineSnapshot(context(), { messages: envelope })
-    expect(result.events.some((event) => event.kind === 'tool.failed')).toBe(
-      true
-    )
+    expect(
+      result.events.some((event) => event.kind === 'tool.failed')
+    ).toBe(true)
   })
 
   it('rejects foreign-session files as malformed', () => {

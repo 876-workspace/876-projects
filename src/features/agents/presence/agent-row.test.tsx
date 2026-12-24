@@ -35,6 +35,7 @@ function makeExecution(
 }
 
 describe('AgentIdentity', () => {
+
   it('falls back to harness icon and name as the title when there is no model', () => {
     render(
       <AgentIdentity
@@ -84,6 +85,7 @@ describe('AgentIdentity', () => {
 })
 
 describe('AgentRow', () => {
+
   it('shows the Gemini model logo beside Gemini 4 Neon in worker-meta instead of Google logo', () => {
     const execution = makeExecution({
       harnessName: 'Antigravity',
@@ -97,9 +99,8 @@ describe('AgentRow', () => {
 
     const meta = screen.getByTestId('worker-meta')
     expect(meta).toHaveTextContent(/^Gemini 4 Neon · High$/)
-    expect(meta.querySelector('[data-slot="model-name"] img')).toHaveAttribute(
-      'src',
-      '/models/gemini.svg'
-    )
+    expect(
+      meta.querySelector('[data-slot="model-name"] img')
+    ).toHaveAttribute('src', '/models/gemini.svg')
   })
 })

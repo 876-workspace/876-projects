@@ -1,14 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import {
-  createAccountSubscriptionInputSchema,
-  importAiPlansInputSchema,
-  listAiPlansQuerySchema,
-  updateAccountSubscriptionInputSchema,
-  updateAiPlanInputSchema,
-  upsertAiPlanInputSchema,
-} from './index.js'
+import { createAccountSubscriptionInputSchema, importAiPlansInputSchema, listAiPlansQuerySchema, updateAccountSubscriptionInputSchema, updateAiPlanInputSchema, upsertAiPlanInputSchema } from './index.js'
 
 describe('plan catalog contracts', () => {
+
   it('rejects malformed plan input', () => {
     const valid = { providerKey: 'x', name: 'Y', kind: 'api' }
     expect(upsertAiPlanInputSchema.safeParse(valid).success).toBe(true)
@@ -53,7 +47,10 @@ describe('plan catalog contracts', () => {
     expect(
       upsertAiPlanInputSchema.safeParse({
         ...valid,
-        families: [{ familyKey: 'claude-opus' }, { familyKey: 'claude-opus' }],
+        families: [
+          { familyKey: 'claude-opus' },
+          { familyKey: 'claude-opus' },
+        ],
       }).success
     ).toBe(false)
     expect(

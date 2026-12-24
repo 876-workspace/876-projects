@@ -4,6 +4,7 @@ import { config, createClient } from './handlers.test-fixtures.js'
 import { registerSoftwareTools } from './software-tools.js'
 
 describe('software relation tool input', () => {
+
   it('surfaces agreed-rule and glossary errors as warnings in context.docs instead of silently swallowing them (Finding 14)', async () => {
     const { client } = createClient()
     const tools = new Map<
@@ -65,12 +66,8 @@ describe('software relation tool input', () => {
       tool.inputSchema.parse({ projectId: 'prj_1', q: 'billing' }) as never
     )) as { content: Array<{ type: string; text: string }> }
     const text = result.content[0]?.text ?? ''
-    expect(text).toContain(
-      'Warning: could not load agreed rules for Billing: Statements denied'
-    )
-    expect(text).toContain(
-      'Warning: could not load glossary terms: Glossary denied'
-    )
+    expect(text).toContain('Warning: could not load agreed rules for Billing: Statements denied')
+    expect(text).toContain('Warning: could not load glossary terms: Glossary denied')
   })
 
   it('denies cross-project reads for a worker principal on software_entity.list, software_entity.get, context.docs, and change_tour.get with zero API calls (Should fix 4)', async () => {

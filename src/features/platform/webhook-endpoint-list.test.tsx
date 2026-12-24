@@ -24,21 +24,13 @@ describe('WebhookEndpointList', () => {
   afterEach(cleanup)
 
   it('flags five or more consecutive failures', () => {
-    render(
-      <WebhookEndpointList
-        endpoints={[makeEndpoint({ consecutiveFailures: 5 })]}
-      />
-    )
+    render(<WebhookEndpointList endpoints={[makeEndpoint({ consecutiveFailures: 5 })]} />)
     const flagged = screen.getByText('5')
     expect(flagged).toHaveClass('text-destructive')
   })
 
   it('does not flag fewer than five failures', () => {
-    render(
-      <WebhookEndpointList
-        endpoints={[makeEndpoint({ consecutiveFailures: 2 })]}
-      />
-    )
+    render(<WebhookEndpointList endpoints={[makeEndpoint({ consecutiveFailures: 2 })]} />)
     expect(screen.getByText('2')).not.toHaveClass('text-destructive')
   })
 })

@@ -10,7 +10,10 @@ describe('Run stages', () => {
       <StageTrack history={[{ stage: 'planning', at: '1' }]} terminal={false} />
     )
     expect(screen.getAllByRole('listitem')).toHaveLength(1)
-    expect(screen.getByText('Planning')).toHaveAttribute('aria-current', 'step')
+    expect(screen.getByText('Planning')).toHaveAttribute(
+      'aria-current',
+      'step'
+    )
   })
   it('preserves loops and numbers repeated stages', () => {
     render(

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { reportPinCreateParamsSchema, reportPinSchema } from './pins.js'
 
 describe('reportPinSchema', () => {
+
   it('rejects an unknown ref type', () =>
     expect(() =>
       reportPinSchema.parse({
@@ -25,6 +26,7 @@ describe('reportPinSchema', () => {
 })
 
 describe('report pin params', () => {
+
   it('rejects an empty ref', () =>
     expect(() =>
       reportPinCreateParamsSchema.parse({ refType: 'system', ref: '' })

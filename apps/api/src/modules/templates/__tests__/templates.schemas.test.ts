@@ -1,68 +1,40 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  createIssueTemplateBodySchema,
-  createTemplateBodySchema,
-  instantiateTemplateBodySchema,
-  issueTemplateDefinitionSchema,
-  previewTemplateBodySchema,
-  templateDefinitionSchema,
-  updateTemplateBodySchema,
-  updateIssueTemplateBodySchema,
-} from '../templates.schemas.js'
+import { createIssueTemplateBodySchema, createTemplateBodySchema, instantiateTemplateBodySchema, issueTemplateDefinitionSchema, previewTemplateBodySchema, templateDefinitionSchema, updateTemplateBodySchema, updateIssueTemplateBodySchema } from '../templates.schemas.js'
 
 describe('issueTemplateDefinitionSchema', () => {
+
   it('rejects more than twenty sub-issues', () => {
-    expect(
-      issueTemplateDefinitionSchema.safeParse({
-        schemaVersion: 1,
-        defaults: {},
-        subIssues: Array.from({ length: 21 }, () => ({ title: 'Step' })),
-      }).success
-    ).toBe(false)
+    expect(issueTemplateDefinitionSchema.safeParse({
+      schemaVersion: 1,
+      defaults: {},
+      subIssues: Array.from({ length: 21 }, () => ({ title: 'Step' })),
+    }).success).toBe(false)
   })
 
   it('rejects invalid state keys and unsupported schema versions', () => {
-    expect(
-      issueTemplateDefinitionSchema.safeParse({
-        schemaVersion: 1,
-        defaults: { stateKey: 'Not a state' },
-      }).success
-    ).toBe(false)
-    expect(
-      issueTemplateDefinitionSchema.safeParse({
-        schemaVersion: 2,
-        defaults: {},
-      }).success
-    ).toBe(false)
+    expect(issueTemplateDefinitionSchema.safeParse({
+      schemaVersion: 1, defaults: { stateKey: 'Not a state' },
+    }).success).toBe(false)
+    expect(issueTemplateDefinitionSchema.safeParse({
+      schemaVersion: 2, defaults: {},
+    }).success).toBe(false)
   })
 })
 
 describe('Issue template request schemas', () => {
+
   it('rejects blank Team IDs, unknown fields, and empty updates', () => {
     const definition = { schemaVersion: 1, defaults: {} }
-    expect(
-      createIssueTemplateBodySchema.safeParse({
-        name: 'Bug',
-        teamId: ' ',
-        definition,
-      }).success
-    ).toBe(false)
-    expect(
-      createIssueTemplateBodySchema.safeParse({
-        name: 'Bug',
-        definition,
-        unknown: true,
-      }).success
-    ).toBe(false)
+    expect(createIssueTemplateBodySchema.safeParse({ name: 'Bug', teamId: ' ', definition }).success).toBe(false)
+    expect(createIssueTemplateBodySchema.safeParse({ name: 'Bug', definition, unknown: true }).success).toBe(false)
     expect(updateIssueTemplateBodySchema.safeParse({}).success).toBe(false)
-    expect(
-      updateIssueTemplateBodySchema.safeParse({ teamId: 'team_1' }).success
-    ).toBe(false)
+    expect(updateIssueTemplateBodySchema.safeParse({ teamId: 'team_1' }).success).toBe(false)
   })
 })
 
 describe('templateDefinitionSchema', () => {
+
   it('rejects an unknown schema version', () => {
     expect(
       templateDefinitionSchema.safeParse({ schemaVersion: 2 }).success
@@ -243,6 +215,7 @@ describe('template pinned resources and saved views', () => {
 })
 
 describe('template request schemas', () => {
+
   it('rejects template updates with no fields', () => {
     expect(updateTemplateBodySchema.safeParse({}).success).toBe(false)
   })

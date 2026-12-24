@@ -2,10 +2,7 @@ import { describe, expect, it } from 'vitest'
 
 import { formatDateInput } from '@/lib/date-input'
 
-import {
-  parseTemplatePreviewQuery,
-  templatePreviewHref,
-} from './template-preview-query.js'
+import { parseTemplatePreviewQuery, templatePreviewHref } from './template-preview-query.js'
 
 const INCLUDE_ALL = {
   includeWorkItems: true,
@@ -14,6 +11,7 @@ const INCLUDE_ALL = {
 }
 
 describe('templatePreviewHref', () => {
+
   it('drops an unusable start date from the URL', () => {
     const href = templatePreviewHref({
       templateId: 'tpl_1',
@@ -48,9 +46,7 @@ describe('parseTemplatePreviewQuery', () => {
 
   it('returns null when no template was chosen', () => {
     expect(parseTemplatePreviewQuery({ start: '2026-09-01' })).toBeNull()
-    expect(
-      parseTemplatePreviewQuery({ templateId: '  ', start: '2026-09-01' })
-    ).toBeNull()
+    expect(parseTemplatePreviewQuery({ templateId: '  ', start: '2026-09-01' })).toBeNull()
   })
 
   it('returns null when the start date is missing or unusable', () => {

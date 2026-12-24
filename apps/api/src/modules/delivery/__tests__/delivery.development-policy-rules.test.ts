@@ -55,6 +55,7 @@ beforeEach(() => {
 })
 
 describe('development policy execution rules', () => {
+
   it('validates rules on the update body', () => {
     expect(
       updateDevelopmentPolicyBodySchema.safeParse({ executionRules: [rule] })
@@ -79,6 +80,7 @@ describe('development policy execution rules', () => {
 })
 
 describe('development policy live capture', () => {
+
   it('round-trips an update to off through policy reads', async () => {
     let stored = policyRow({ traceCapture: 'lifecycle' })
     mocks.ensurePolicy.mockImplementation(async () => stored)
@@ -92,9 +94,7 @@ describe('development policy live capture', () => {
         return stored
       }
     )
-    const input = updateDevelopmentPolicyBodySchema.parse({
-      liveCapture: 'off',
-    })
+    const input = updateDevelopmentPolicyBodySchema.parse({ liveCapture: 'off' })
 
     const updated = await policyService.updateDevelopmentPolicy(
       'org_1',

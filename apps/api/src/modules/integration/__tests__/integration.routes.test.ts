@@ -43,9 +43,7 @@ const {
   exportsService: { buildWorkItemsCsv: vi.fn(), buildTimeEntriesCsv: vi.fn() },
 }))
 
-vi.mock('../../tenants/export-policy.js', () => ({
-  requireWorkspaceExport: vi.fn(async () => true),
-}))
+vi.mock('../../tenants/export-policy.js', () => ({ requireWorkspaceExport: vi.fn(async () => true) }))
 
 vi.mock('../integration.repository.js', () => repository)
 vi.mock('../../projects/index.js', () => projects)
@@ -125,6 +123,7 @@ beforeEach(() => {
 })
 
 describe('integration routes', () => {
+
   it('lists projects with projects:read', async () => {
     projects.list.mockResolvedValueOnce({
       data: { items: [], hasMore: false, totalCount: 0 },

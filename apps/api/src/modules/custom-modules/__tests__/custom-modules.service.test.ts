@@ -144,10 +144,8 @@ beforeEach(() => {
   tenants.resolveTenant.mockResolvedValue(tenant)
   projects.resolveProject.mockResolvedValue({ id: 'prj_1' })
   layouts.enforceLayoutRules.mockResolvedValue({ data: null, error: null })
-  repository.lockCustomRecord.mockImplementation(
-    (_client, tenantId, recordId) =>
-      repository.retrieveRecord(tenantId, 'cmod_1', recordId)
-  )
+  repository.lockCustomRecord.mockImplementation((_client, tenantId, recordId) =>
+    repository.retrieveRecord(tenantId, 'cmod_1', recordId))
   automation.appendOutboxEvent.mockResolvedValue(undefined)
   repository.listModules.mockResolvedValue([])
   repository.retrieveModule.mockResolvedValue(null)
@@ -218,6 +216,7 @@ describe('parseRoleKeysHeader', () => {
 })
 
 describe('listModules', () => {
+
   it('reports a missing tenant', async () => {
     tenants.resolveTenant.mockResolvedValue(null)
     const result = await service.listModules('org_9')
@@ -227,6 +226,7 @@ describe('listModules', () => {
 })
 
 describe('createModule', () => {
+
   it('rejects a duplicate key', async () => {
     repository.retrieveModuleByKey.mockResolvedValue(moduleRow())
     const result = await service.createModule('org_1', {
@@ -254,6 +254,7 @@ describe('createModule', () => {
 })
 
 describe('retrieveModule', () => {
+
   it('reports a missing module', async () => {
     const result = await service.retrieveModule('org_1', 'cmod_9')
     expect(result.data).toBeNull()
@@ -300,6 +301,7 @@ describe('removeModule', () => {
 })
 
 describe('module fields', () => {
+
   it('rejects a duplicate field key', async () => {
     repository.retrieveModule.mockResolvedValue(moduleRow())
     repository.retrieveModuleFieldByKey.mockResolvedValue(fieldRow())
@@ -424,28 +426,17 @@ describe('module statuses', () => {
 })
 
 describe('records', () => {
+
   it('trims the extra record from the correct end of a reverse cursor page', async () => {
     repository.retrieveModule.mockResolvedValue(moduleRow())
     repository.listRecords.mockResolvedValue([
-      recordRow({ id: 'extra' }),
-      recordRow({ id: 'previous-1' }),
-      recordRow({ id: 'previous-2' }),
+      recordRow({ id: 'extra' }), recordRow({ id: 'previous-1' }), recordRow({ id: 'previous-2' }),
     ])
     repository.countRecords.mockResolvedValue(4)
-    const result = await service.listRecords('org_1', 'cmod_1', {
-      limit: 2,
-      endingBefore: 'current',
-      sort: 'title',
-    })
-    expect(result.data?.items.map((item) => item.id)).toEqual([
-      'previous-1',
-      'previous-2',
-    ])
+    const result = await service.listRecords('org_1', 'cmod_1', { limit: 2, endingBefore: 'current', sort: 'title' })
+    expect(result.data?.items.map((item) => item.id)).toEqual(['previous-1', 'previous-2'])
     expect(result.data?.hasMore).toBe(true)
-    expect(repository.listRecords).toHaveBeenCalledWith(
-      tenant.id,
-      expect.objectContaining({ endingBefore: 'current', sort: 'title' })
-    )
+    expect(repository.listRecords).toHaveBeenCalledWith(tenant.id, expect.objectContaining({ endingBefore: 'current', sort: 'title' }))
   })
 
   it('enforces restricted modules', async () => {
@@ -533,13 +524,9 @@ describe('records', () => {
     })
     expect(result.error).toBeNull()
     expect(automation.appendOutboxEvent).toHaveBeenCalledTimes(3)
-    expect(automation.appendOutboxEvent).toHaveBeenCalledWith(
-      tx,
-      expect.objectContaining({
-        type: 'custom-record.property-changed',
-        payload: expect.objectContaining({ changedProperties: ['state'] }),
-      })
-    )
+    expect(automation.appendOutboxEvent).toHaveBeenCalledWith(tx, expect.objectContaining({
+      type: 'custom-record.property-changed', payload: expect.objectContaining({ changedProperties: ['state'] }),
+    }))
   })
 
   it('publishes exact custom field keys without storing before or after values', async () => {
@@ -554,12 +541,9 @@ describe('records', () => {
       fields: [{ key: fieldRow().key, value: 'changed' }],
     })
     expect(result.error).toBeNull()
-    const propertyEvent = automation.appendOutboxEvent.mock.calls
-      .map(([, event]) => event)
+    const propertyEvent = automation.appendOutboxEvent.mock.calls.map(([, event]) => event)
       .find((event) => event.type === 'custom-record.property-changed')
-    expect(propertyEvent?.payload.changedProperties).toEqual([
-      `cf:${fieldRow().key}`,
-    ])
+    expect(propertyEvent?.payload.changedProperties).toEqual([`cf:${fieldRow().key}`])
     expect(propertyEvent?.payload).not.toHaveProperty('after')
   })
 
@@ -570,12 +554,8 @@ describe('records', () => {
     repository.listModuleStatuses.mockResolvedValue([statusRow()])
     const tx = txDouble()
     repository.transaction.mockImplementation(async (fn) => fn(tx))
-    const result = await service.updateRecordFromAutomation(
-      'org_1',
-      'cmodr_1',
-      { title: 'Risk one' },
-      { automationRuleId: 'arl_1', causationDepth: 1 }
-    )
+    const result = await service.updateRecordFromAutomation('org_1', 'cmodr_1',
+      { title: 'Risk one' }, { automationRuleId: 'arl_1', causationDepth: 1 })
     expect(result.error).toBeNull()
     expect(tx.customModuleRecord.update).not.toHaveBeenCalled()
     expect(automation.appendOutboxEvent).not.toHaveBeenCalled()
@@ -589,6 +569,7 @@ describe('records', () => {
 })
 
 describe('links', () => {
+
   it('rejects self links', async () => {
     repository.retrieveModule.mockResolvedValue(moduleRow())
     repository.retrieveRecord.mockResolvedValue(recordRow())
@@ -708,6 +689,7 @@ describe('reports', () => {
 })
 
 describe('widgets', () => {
+
   it('rejects widgets for unknown modules', async () => {
     const result = await service.createWidget('org_1', {
       kind: 'record-count',
@@ -723,6 +705,7 @@ describe('widgets', () => {
 })
 
 describe('automation integration', () => {
+
   it('reports missing automation subjects', async () => {
     const result = await service.retrieveRecordForAutomation('org_1', 'cmodr_9')
     expect(result.error?.code).toBe('projects/automation-subject-not-found')

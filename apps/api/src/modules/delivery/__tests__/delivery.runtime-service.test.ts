@@ -18,9 +18,7 @@ const { repository, service, attribute, checkpoint } = vi.hoisted(() => ({
 }))
 vi.mock('../delivery.repository.js', () => repository)
 vi.mock('../delivery.service.js', () => service)
-vi.mock('../../plans/index.js', () => ({
-  recordEndCheckpointSafely: checkpoint,
-}))
+vi.mock('../../plans/index.js', () => ({ recordEndCheckpointSafely: checkpoint }))
 vi.mock('../../ai-catalog/ai-catalog.attribution.js', () => ({
   attributeExecutionRuntime: attribute,
 }))
@@ -76,19 +74,16 @@ describe('runtime binding', () => {
   it.each([
     ['running', { kind: 'running', currentStatus: 'running' }],
     ['successful', { kind: 'successful', executionStatus: 'completed' }],
-  ] as const)(
-    'refuses a %s restart with a typed error',
-    async (_kind, outcome) => {
-      repository.restartExecutionRuntime.mockResolvedValueOnce(outcome)
-      const result = await restartDelegationRuntime('org', 'child', {})
-      expect(result.error?.code).toBe(
-        _kind === 'running'
-          ? 'projects/execution-already-running'
-          : 'projects/execution-already-completed'
-      )
-      expect(result.data).toBeNull()
-    }
-  )
+  ] as const)('refuses a %s restart with a typed error', async (_kind, outcome) => {
+    repository.restartExecutionRuntime.mockResolvedValueOnce(outcome)
+    const result = await restartDelegationRuntime('org', 'child', {})
+    expect(result.error?.code).toBe(
+      _kind === 'running'
+        ? 'projects/execution-already-running'
+        : 'projects/execution-already-completed'
+    )
+    expect(result.data).toBeNull()
+  })
   it('rejects another parent without writing', async () => {
     const result = await bindDelegationRuntime('org', 'child', {
       parentExecutionId: 'other',
@@ -368,8 +363,7 @@ describe('supervised launch updates', () => {
   })
 
   it('delivers the observed reason for an empty exit-zero startup to the parent', async () => {
-    const endDetail =
-      'Exited 0 without binding a session or recording activity.'
+    const endDetail = 'Exited 0 without binding a session or recording activity.'
     await updateDelegationRuntime('org', 'child', {
       runtimeStatus: 'startup_failed',
       exitCode: 0,
@@ -471,35 +465,20 @@ describe('supervised launch updates', () => {
 
   it.each([
     [{}, 'startup-failed: The launcher reported no reason.'],
-    [
-      { terminationReason: 'Launch failed before handshake.' },
-      'startup-failed: Launch failed before handshake.',
-    ],
+    [{ terminationReason: 'Launch failed before handshake.' }, 'startup-failed: Launch failed before handshake.'],
     [{ terminationReason: 'auth: Sign in required' }, 'auth: Sign in required'],
     [{ endReason: 'auth' as const }, 'auth: The launcher reported no reason.'],
-    [
-      {
-        endReason: 'command-not-accepted' as const,
-        endDetail: 'powerhouse did not accept the command within 90s',
-      },
-      'command-not-accepted: powerhouse did not accept the command within 90s',
-    ],
-    [
-      { terminationReason: '   ' },
-      'startup-failed: The launcher reported no reason.',
-    ],
-  ] as const)(
-    'records a classified startup failure with detail for %j',
-    async (input, reason) => {
-      await updateDelegationRuntime('org', 'child', {
-        runtimeStatus: 'startup_failed',
-        ...input,
-      })
-      expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
-        expect.objectContaining({ terminationReason: reason })
-      )
-    }
-  )
+    [{ endReason: 'command-not-accepted' as const, endDetail: 'powerhouse did not accept the command within 90s' }, 'command-not-accepted: powerhouse did not accept the command within 90s'],
+    [{ terminationReason: '   ' }, 'startup-failed: The launcher reported no reason.'],
+  ] as const)('records a classified startup failure with detail for %j', async (input, reason) => {
+    await updateDelegationRuntime('org', 'child', {
+      runtimeStatus: 'startup_failed',
+      ...input,
+    })
+    expect(repository.updateProcessRuntime).toHaveBeenCalledWith(
+      expect.objectContaining({ terminationReason: reason })
+    )
+  })
 
   it('does not overwrite an already-running execution via queued slot transition', async () => {
     repository.retrieveExecution.mockResolvedValue({

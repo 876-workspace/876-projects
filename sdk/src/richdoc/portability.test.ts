@@ -47,10 +47,7 @@ describe('richdoc portability', () => {
     const memberAccess = /\b(window|document|navigator)\.[A-Za-z_$]/
     const storageAccess = /\b(localStorage|sessionStorage)\b/
     for (const [name, source] of moduleSources()) {
-      expect(
-        memberAccess.test(source.replace(/from\s+['"][^'"]+['"]/g, '')),
-        `${name} uses a DOM global`
-      ).toBe(false)
+      expect(memberAccess.test(source.replace(/from\s+['"][^'"]+['"]/g, '')), `${name} uses a DOM global`).toBe(false)
       expect(storageAccess.test(source), `${name} uses web storage`).toBe(false)
     }
   })

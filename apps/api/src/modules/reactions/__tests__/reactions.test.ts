@@ -20,8 +20,7 @@ vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../reactions.repository.js', () => repo)
 vi.mock('../../issues/issue-team-authorization.js', () => issueAuth)
 vi.mock('../../../http/internal-auth.js', () => ({
-  requireInternalKey: (_req: unknown, _res: unknown, next: () => void) =>
-    next(),
+  requireInternalKey: (_req: unknown, _res: unknown, next: () => void) => next(),
 }))
 vi.mock('../../../http/module-access.js', () => ({
   requireModules: () => (_req: unknown, _res: unknown, next: () => void) =>
@@ -33,18 +32,10 @@ const { summarizeReactions } = await import('../reactions.serializers.js')
 const { emojiSchema } = await import('../reactions.schemas.js')
 const service = await import('../reactions.service.js')
 
-async function call(
-  method: string,
-  path: string,
-  body?: unknown,
-  user = 'usr_1'
-) {
+async function call(method: string, path: string, body?: unknown, user = 'usr_1') {
   const app = express()
   app.use(express.json())
-  app.use(
-    '/v1/organizations/:organizationId/reactions',
-    createReactionsRouter()
-  )
+  app.use('/v1/organizations/:organizationId/reactions', createReactionsRouter())
   app.use(errorHandler)
   const server = app.listen(0)
   await new Promise<void>((resolve) => server.once('listening', resolve))
@@ -76,23 +67,16 @@ beforeEach(() => {
   repo.commentIssueId.mockResolvedValue('iss_1')
   issueAuth.canReadIssueForRequest.mockResolvedValue(true)
   repo.listForSubjects.mockResolvedValue([])
-  repo.setReaction.mockImplementation(
-    async (p: { active?: boolean }) => p.active ?? true
-  )
+  repo.setReaction.mockImplementation(async (p: { active?: boolean }) => p.active ?? true)
 })
 
 describe('emoji validation', () => {
-  it.each([
-    '',
-    'a',
-    'hello',
-    ':Bad Code:',
-    '<script>',
-    '👍'.repeat(17),
-    ':' + 'a'.repeat(40) + ':',
-  ])('rejects %s', (value) => {
-    expect(emojiSchema.safeParse(value).success).toBe(false)
-  })
+  it.each(['', 'a', 'hello', ':Bad Code:', '<script>', '👍'.repeat(17), ':' + 'a'.repeat(40) + ':'])(
+    'rejects %s',
+    (value) => {
+      expect(emojiSchema.safeParse(value).success).toBe(false)
+    }
+  )
 })
 
 describe('toggle', () => {
@@ -104,11 +88,7 @@ describe('toggle', () => {
     expect(second.body.data.active).toBe(true)
     expect(repo.setReaction).toHaveBeenCalledTimes(2)
     expect(repo.setReaction).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        tenantId: 'ten_a',
-        userId: 'usr_1',
-        active: true,
-      })
+      expect.objectContaining({ tenantId: 'ten_a', userId: 'usr_1', active: true })
     )
     const off = await call('POST', URL, { ...body, active: false })
     expect(off.body.data.active).toBe(false)
@@ -146,9 +126,7 @@ describe('toggle', () => {
     issueAuth.canReadIssueForRequest.mockResolvedValue(false)
     const result = await call('POST', URL, body)
     expect(result.status).toBe(404)
-    expect(result.body.error.code ?? result.body.error.type).toContain(
-      'comment-not-found'
-    )
+    expect(result.body.error.code ?? result.body.error.type).toContain('comment-not-found')
     expect(issueAuth.canReadIssueForRequest).toHaveBeenCalledWith(
       expect.anything(),
       expect.anything(),
@@ -158,31 +136,19 @@ describe('toggle', () => {
   })
 
   it('does not run the issue check for other subject types', async () => {
-    await call('POST', URL, {
-      ...body,
-      subjectType: 'discussion_post',
-      subjectId: 'dpt_1',
-    })
+    await call('POST', URL, { ...body, subjectType: 'discussion_post', subjectId: 'dpt_1' })
     expect(issueAuth.canReadIssueForRequest).not.toHaveBeenCalled()
   })
 
   it('rejects unknown subject types and invalid emoji', async () => {
-    expect(
-      (await call('POST', URL, { ...body, subjectType: 'issue' })).status
-    ).toBe(400)
-    expect((await call('POST', URL, { ...body, emoji: 'nope' })).status).toBe(
-      400
-    )
+    expect((await call('POST', URL, { ...body, subjectType: 'issue' })).status).toBe(400)
+    expect((await call('POST', URL, { ...body, emoji: 'nope' })).status).toBe(400)
   })
 
   it('isolates tenants: the readable check and write use the caller tenant', async () => {
     tenantsMod.resolveTenant.mockResolvedValue({ id: 'ten_b' })
     await call('POST', URL, body)
-    expect(repo.subjectReadable).toHaveBeenCalledWith(
-      'ten_b',
-      'issue_comment',
-      'cmt_1'
-    )
+    expect(repo.subjectReadable).toHaveBeenCalledWith('ten_b', 'issue_comment', 'cmt_1')
     expect(repo.setReaction).toHaveBeenCalledWith(
       expect.objectContaining({ tenantId: 'ten_b' })
     )
@@ -195,6 +161,7 @@ describe('toggle', () => {
 })
 
 describe('list and batching', () => {
+
   it('list answers not-found for an issue comment the viewer cannot read', async () => {
     issueAuth.canReadIssueForRequest.mockResolvedValue(false)
     const result = await call(
@@ -211,12 +178,7 @@ describe('list and batching', () => {
       { subjectId: 'b', emoji: '👍', userId: 'usr_2' },
       { subjectId: 'a', emoji: '🎉', userId: 'usr_2' },
     ])
-    const map = await service.summariesFor(
-      'ten_a',
-      'issue_comment',
-      ['a', 'b', 'c'],
-      'usr_1'
-    )
+    const map = await service.summariesFor('ten_a', 'issue_comment', ['a', 'b', 'c'], 'usr_1')
     expect(repo.listForSubjects).toHaveBeenCalledTimes(1)
     expect(map.get('a')).toHaveLength(2)
     expect(map.get('a')?.[0]).toMatchObject({ emoji: '👍', reactedByMe: true })
@@ -226,9 +188,7 @@ describe('list and batching', () => {
 
   it('caps the reactor sample but keeps the full count', () => {
     const rows = Array.from({ length: 25 }, (_, i) => ({
-      subjectId: 's',
-      emoji: '👍',
-      userId: `usr_${i}`,
+      subjectId: 's', emoji: '👍', userId: `usr_${i}`,
     }))
     const [summary] = summarizeReactions(rows, 'usr_24').get('s') ?? []
     expect(summary?.count).toBe(25)

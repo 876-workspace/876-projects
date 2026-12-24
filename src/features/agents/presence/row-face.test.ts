@@ -1,13 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  clockFromText,
-  faceStatusText,
-  faceTime,
-  quotaResetLabel,
-  shortDuration,
-  shortName,
-  storedEndFace,
-} from './row-face'
+import { clockFromText, faceStatusText, faceTime, quotaResetLabel, shortDuration, shortName, storedEndFace } from './row-face'
 
 const NOW = 1_800_000_000
 
@@ -31,11 +23,7 @@ describe('faceStatusText', () => {
 })
 
 describe('faceTime', () => {
-  const row = {
-    startedAt: NOW - 1260,
-    finishedAt: NOW - 1260,
-    lastActivityAt: 0,
-  }
+  const row = { startedAt: NOW - 1260, finishedAt: NOW - 1260, lastActivityAt: 0 }
   it('says ended N ago for ended rows, never "0 min"', () => {
     expect(faceTime(row, 'Stopped', NOW)).toBe('ended 21m ago')
     expect(faceTime(row, 'Done', NOW)).toBe('ended 21m ago')
@@ -46,11 +34,7 @@ describe('faceTime', () => {
       'running for 21m'
     )
     expect(
-      faceTime(
-        { ...row, startedAt: NOW - 12, finishedAt: null },
-        'Working',
-        NOW
-      )
+      faceTime({ ...row, startedAt: NOW - 12, finishedAt: null }, 'Working', NOW)
     ).toBe('running for 12s')
   })
   it('formats durations compactly', () => {
@@ -122,10 +106,7 @@ describe('quota reset', () => {
 
 describe('shortName', () => {
   it.each([
-    [
-      'Phase 2: Session lifetime follows policy',
-      'Session lifetime follows policy',
-    ],
+    ['Phase 2: Session lifetime follows policy', 'Session lifetime follows policy'],
     ['2a. Session lifetime follows policy', 'Session lifetime follows policy'],
     [
       'Implement PROJ-214: one display standard for live view rows. The full spec is be',

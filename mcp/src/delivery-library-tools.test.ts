@@ -10,11 +10,9 @@ type ToolHandler = (args: unknown) => Promise<{
 function setupPack() {
   const handlers = new Map<string, ToolHandler>()
   const server = {
-    registerTool: vi.fn(
-      (name: string, _meta: unknown, handler: ToolHandler) => {
-        handlers.set(name, handler)
-      }
-    ),
+    registerTool: vi.fn((name: string, _meta: unknown, handler: ToolHandler) => {
+      handlers.set(name, handler)
+    }),
   }
   const deliveryLibrary = {
     getCatalog: vi.fn(),
@@ -37,6 +35,7 @@ function setupPack() {
 }
 
 describe('deliveryLibraryToolPack', () => {
+
   it('surfaces denied access and billing capability errors as MCP tool errors', async () => {
     const { handlers, deliveryLibrary } = setupPack()
 
@@ -91,31 +90,16 @@ describe('deliveryLibraryToolPack', () => {
   it('binds selection generation to the configured organization', async () => {
     const { handlers, deliveryLibrary } = setupPack()
     const generation = {
-      selection: { id: 'esl_1' },
-      mode: 'initial',
-      alreadyGenerated: false,
+      selection: { id: 'esl_1' }, mode: 'initial', alreadyGenerated: false,
       counts: { goals: 1, issues: 2, acceptanceCriteria: 2, resourcePins: 1 },
     }
-    deliveryLibrary.generateSelection.mockResolvedValue({
-      data: generation,
-      error: null,
-    })
+    deliveryLibrary.generateSelection.mockResolvedValue({ data: generation, error: null })
     const generate = handlers.get('delivery_library.generate_selection')!
 
-    expect(
-      (await generate({ selectionId: 'esl_1', organizationId: 'org_other' }))
-        .isError
-    ).toBe(true)
+    expect((await generate({ selectionId: 'esl_1', organizationId: 'org_other' })).isError).toBe(true)
     expect(deliveryLibrary.generateSelection).not.toHaveBeenCalled()
-    const response = await generate({
-      selectionId: 'esl_1',
-      projectId: 'prj_1',
-    })
-    expect(deliveryLibrary.generateSelection).toHaveBeenCalledWith(
-      'org_1',
-      'esl_1',
-      { projectId: 'prj_1' }
-    )
+    const response = await generate({ selectionId: 'esl_1', projectId: 'prj_1' })
+    expect(deliveryLibrary.generateSelection).toHaveBeenCalledWith('org_1', 'esl_1', { projectId: 'prj_1' })
     expect(response.structuredContent).toEqual({ generation })
   })
 })

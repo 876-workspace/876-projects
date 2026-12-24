@@ -525,9 +525,7 @@ describe.runIf(enabled)('Initiatives in PostgreSQL', () => {
         { health: 'on-track', body: 'first' },
         'initiative'
       )
-      const snapshot = posted.data!.progress as unknown as {
-        percentage: number
-      }
+      const snapshot = posted.data!.progress as unknown as { percentage: number }
       expect(snapshot.percentage).toBe(100)
       await issue(tenantA, p, 'backlog')
       await updates.editUpdate(

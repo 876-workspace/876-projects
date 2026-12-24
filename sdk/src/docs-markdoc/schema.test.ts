@@ -1,19 +1,9 @@
 import Markdoc from '@markdoc/markdoc'
 import { describe, expect, it } from 'vitest'
-import {
-  ISO_3166_1_ALPHA_2_CODES,
-  MARKDOC_CONFIG,
-  MARKDOC_DISABLED_FUNCTIONS,
-  MARKDOC_DISABLED_TAGS,
-  MARKDOC_TAG_ATTRIBUTE_SCHEMAS,
-  isAllowedMarkdocTag,
-  isDisabledMarkdocTag,
-  isForbiddenMarkdocAttribute,
-  parseMarkdoc,
-  transformMarkdoc,
-} from './index.js'
+import { ISO_3166_1_ALPHA_2_CODES, MARKDOC_CONFIG, MARKDOC_DISABLED_FUNCTIONS, MARKDOC_DISABLED_TAGS, MARKDOC_TAG_ATTRIBUTE_SCHEMAS, isAllowedMarkdocTag, isDisabledMarkdocTag, isForbiddenMarkdocAttribute, parseMarkdoc, transformMarkdoc } from './index.js'
 
 describe('docs-markdoc schema registry', () => {
+
   it('disables built-in if, else, partial, slot tags and all built-in functions in MARKDOC_CONFIG', () => {
     for (const disabled of MARKDOC_DISABLED_TAGS) {
       expect(isAllowedMarkdocTag(disabled)).toBe(false)
@@ -35,9 +25,7 @@ describe('docs-markdoc schema registry', () => {
     const partialErrors = Markdoc.validate(partialAst, MARKDOC_CONFIG)
     expect(partialErrors.some((e) => e.error.id === 'tag-undefined')).toBe(true)
 
-    const fnAst = parseMarkdoc(
-      '{% callout title=equals(1, 1) %}Hi{% /callout %}'
-    )
+    const fnAst = parseMarkdoc('{% callout title=equals(1, 1) %}Hi{% /callout %}')
     const fnErrors = Markdoc.validate(fnAst, MARKDOC_CONFIG)
     expect(fnErrors.some((e) => e.error.id === 'function-undefined')).toBe(true)
   })

@@ -23,12 +23,7 @@ vi.mock('../../workflows/workflows.service.js', () => workflowsService)
 vi.mock('../automation.service.js', () => automationService)
 vi.mock('../../../workers/automation.js', () => worker)
 vi.mock('../../templates/issue-template-schedule.service.js', () => ({
-  drainIssueTemplateSchedules: vi.fn(async () => ({
-    created: 1,
-    suspended: 0,
-    skipped: 0,
-    retried: 0,
-  })),
+  drainIssueTemplateSchedules: vi.fn(async () => ({ created: 1, suspended: 0, skipped: 0, retried: 0 })),
 }))
 vi.mock('../../tenants/index.js', () => ({
   resolveTenant: vi.fn(async () => ({
@@ -133,6 +128,7 @@ beforeEach(() => {
 })
 
 describe('blueprint routes', () => {
+
   it('rejects blueprint calls without the internal key', async () => {
     const { status } = await requestJson(
       'GET',
@@ -146,6 +142,7 @@ describe('blueprint routes', () => {
 })
 
 describe('notification routes', () => {
+
   it('requires the user scope', async () => {
     const { status } = await requestJson('GET', `${ORG}/notifications`)
 
@@ -163,11 +160,7 @@ describe('drain route', () => {
 
     expect(status).toBe(200)
     expect(worker.drainAutomation).toHaveBeenCalledWith(10)
-    expect(body.data).toMatchObject({
-      claimed: 1,
-      succeeded: 1,
-      issueTemplateSchedules: { created: 1 },
-    })
+    expect(body.data).toMatchObject({ claimed: 1, succeeded: 1, issueTemplateSchedules: { created: 1 } })
   })
 
   it('rejects drain calls without the internal key', async () => {

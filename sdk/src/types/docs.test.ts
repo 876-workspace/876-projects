@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  docsAliasSchema,
-  docsGeneratedSourceSchema,
-  defaultDocsProjectConfig,
-  docsProjectConfigInputSchema,
-  docsProjectConfigSchema,
-  docsPageReleaseSchema,
-  docsRevisionSectionSchema,
-  docsSearchDocumentSchema,
-  isReservedDocsPageKey,
-} from './docs.js'
+import { docsAliasSchema, docsGeneratedSourceSchema, defaultDocsProjectConfig, docsProjectConfigInputSchema, docsProjectConfigSchema, docsPageReleaseSchema, docsRevisionSectionSchema, docsSearchDocumentSchema, isReservedDocsPageKey } from './docs.js'
 
 describe('docs contracts', () => {
   it('composes validated project category defaults without duplicate groups', () => {

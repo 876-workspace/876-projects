@@ -57,9 +57,7 @@ describe('GET /api/decisions/resolve', () => {
     const response = await get('planKey=plan&number=8&projectId=prj_1')
     expect(response.status).toBe(200)
     const { data } = await response.json()
-    expect(byProjectNumber).toHaveBeenCalledWith('org_1', 'prj_1', 8, {
-      legacyPlanKey: 'plan',
-    })
+    expect(byProjectNumber).toHaveBeenCalledWith('org_1', 'prj_1', 8, { legacyPlanKey: 'plan' })
     expect(data.bodyMarkdown).toHaveLength(400)
     expect(data.supersededBy).toEqual({ displayId: '#0009' })
     expect(data.href).toBe('/projects/prj_1/decisions/dec_1')
@@ -67,17 +65,9 @@ describe('GET /api/decisions/resolve', () => {
 
   it('returns 404 for an unknown number', async () => {
     requireApiAccess.mockResolvedValue({ response: null, orgId: 'org_1' })
-    byProjectNumber.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/decision-not-found' },
-    })
+    byProjectNumber.mockResolvedValue({ data: null, error: { code: 'projects/decision-not-found' } })
     const response = await get('number=99&projectId=prj_1')
     expect(response.status).toBe(404)
-    expect(byProjectNumber).toHaveBeenCalledWith(
-      'org_1',
-      'prj_1',
-      99,
-      undefined
-    )
+    expect(byProjectNumber).toHaveBeenCalledWith('org_1', 'prj_1', 99, undefined)
   })
 })

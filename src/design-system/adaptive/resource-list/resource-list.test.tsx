@@ -88,9 +88,7 @@ function List({
           {
             id: 'users.export',
             label: 'Export',
-            icon: createActionIcon(ConsoleActionArrowDownFromLine, {
-              'aria-hidden': true,
-            }),
+            icon: createActionIcon(ConsoleActionArrowDownFromLine, { 'aria-hidden': true }),
             placement: 'secondary',
             kind: 'command',
             command: 'users.export',
@@ -138,6 +136,7 @@ afterEach(() => {
 })
 
 describe('ResourceList', () => {
+
   it('mounts only the phone rows on compact, with no table', async () => {
     setWidth(390)
     const load = vi.fn(async () => ({

@@ -50,6 +50,7 @@ const fleet: FleetStatus = {
 }
 
 describe('fleet context', () => {
+
   it('shows a failed stale reader as unknown with its age and error', () => {
     expect(buildFleetContext(fleet, now).accounts[0]).toMatchObject({
       state: 'unknown',
@@ -58,9 +59,7 @@ describe('fleet context', () => {
       error: 'reader-failed',
       windows: [{ state: 'unknown', usedPercent: null }],
     })
-    expect(formatFleetContext(buildFleetContext(fleet, now))).toContain(
-      'reader-failed (1970-01-02T03:45:50.000Z)'
-    )
+    expect(formatFleetContext(buildFleetContext(fleet, now))).toContain('reader-failed (1970-01-02T03:45:50.000Z)')
   })
   it('labels readings older than five minutes stale for orchestration advice', () => {
     const account = fleet.accounts[0]!

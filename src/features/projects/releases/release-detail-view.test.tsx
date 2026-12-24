@@ -131,7 +131,9 @@ describe('ReleaseDetailView', () => {
     const { rerender } = render(
       <ReleaseDetailView projectId="prj_1" release={draft} />
     )
-    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Edit' })
+    ).not.toBeInTheDocument()
 
     rerender(
       <ReleaseDetailView projectId="prj_1" release={draft} canManageRelease />
@@ -144,7 +146,9 @@ describe('ReleaseDetailView', () => {
     rerender(
       <ReleaseDetailView projectId="prj_1" release={RELEASE} canManageRelease />
     )
-    expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Edit' })
+    ).not.toBeInTheDocument()
   })
 
   it('opens Rollback dialog on production deployment and submits to rollback API', async () => {

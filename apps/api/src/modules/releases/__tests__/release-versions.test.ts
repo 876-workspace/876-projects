@@ -9,6 +9,7 @@ import {
 import { behindCount, breakingAvailable } from '../release-units.service.js'
 
 describe('isValidReleaseVersion', () => {
+
   it('rejects 1.x, leading zeros, v prefixes and other prereleases', () => {
     for (const v of [
       '1.0.0',
@@ -28,13 +29,8 @@ describe('isValidReleaseVersion', () => {
 
 describe('compareReleaseVersions', () => {
   it('orders numerically and puts a prerelease before its release', () => {
-    const sorted = [
-      '0.10.0',
-      '0.2.0',
-      '0.2.0-beta.1',
-      '0.2.0-alpha.3',
-      '0.2.0-alpha.10',
-    ].sort(compareReleaseVersions)
+    const sorted = ['0.10.0', '0.2.0', '0.2.0-beta.1', '0.2.0-alpha.3', '0.2.0-alpha.10']
+      .sort(compareReleaseVersions)
     expect(sorted).toEqual([
       '0.2.0-alpha.3',
       '0.2.0-alpha.10',
@@ -50,11 +46,7 @@ describe('proposeReleaseVersion', () => {
 
   it('proposes 0.1.0 for the first release ever', () => {
     expect(
-      proposeReleaseVersion({
-        releasedVersions: [],
-        existingVersions: [],
-        entries: [patch],
-      })
+      proposeReleaseVersion({ releasedVersions: [], existingVersions: [], entries: [patch] })
     ).toBe('0.1.0')
   })
 
@@ -98,30 +90,20 @@ describe('proposeReleaseVersion', () => {
       entries: [patch],
       pre: 'alpha' as const,
     }
-    expect(
-      proposeReleaseVersion({ ...base, existingVersions: ['0.2.0'] })
-    ).toBe('0.2.1-alpha.0')
+    expect(proposeReleaseVersion({ ...base, existingVersions: ['0.2.0'] })).toBe(
+      '0.2.1-alpha.0'
+    )
     expect(
       proposeReleaseVersion({
         ...base,
-        existingVersions: [
-          '0.2.0',
-          '0.2.1-alpha.0',
-          '0.2.1-alpha.1',
-          '0.2.1-beta.0',
-        ],
+        existingVersions: ['0.2.0', '0.2.1-alpha.0', '0.2.1-alpha.1', '0.2.1-beta.0'],
       })
     ).toBe('0.2.1-alpha.2')
   })
 })
 
 describe('canTransitionRelease', () => {
-  const statuses: ReleaseStatus[] = [
-    'draft',
-    'candidate',
-    'released',
-    'withdrawn',
-  ]
+  const statuses: ReleaseStatus[] = ['draft', 'candidate', 'released', 'withdrawn']
   it('allows exactly draft→candidate→released and withdrawal from any live state', () => {
     const allowed = new Set([
       'draft>candidate',
@@ -140,15 +122,7 @@ describe('canTransitionRelease', () => {
 
 describe('consumer derivations', () => {
   it('counts released stable versions newer than the installed one', () => {
-    expect(
-      behindCount('0.2.0', [
-        '0.1.0',
-        '0.2.0',
-        '0.2.1',
-        '0.3.0',
-        '0.4.0-alpha.0',
-      ])
-    ).toBe(2)
+    expect(behindCount('0.2.0', ['0.1.0', '0.2.0', '0.2.1', '0.3.0', '0.4.0-alpha.0'])).toBe(2)
     expect(behindCount('0.3.0', ['0.3.0'])).toBe(0)
   })
 

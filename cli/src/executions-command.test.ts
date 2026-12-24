@@ -16,6 +16,7 @@ const apiWith = (retrieve: ReturnType<typeof vi.fn>) => async () =>
   }) as never
 
 describe('eight76 executions show', () => {
+
   it('names a missing Execution and prints usage without an id', async () => {
     const retrieve = vi.fn().mockResolvedValue({
       data: null,
@@ -23,14 +24,8 @@ describe('eight76 executions show', () => {
     })
     const lines: string[] = []
     const out = { log: (line: string) => lines.push(line) }
-    expect(
-      await commandExecutions(env, out, ['show', 'agex_x'], apiWith(retrieve))
-    ).toBe(1)
-    expect(lines[0]).toBe(
-      'Could not read Execution agex_x: Execution not found'
-    )
-    expect(await commandExecutions(env, out, ['show'], apiWith(retrieve))).toBe(
-      2
-    )
+    expect(await commandExecutions(env, out, ['show', 'agex_x'], apiWith(retrieve))).toBe(1)
+    expect(lines[0]).toBe('Could not read Execution agex_x: Execution not found')
+    expect(await commandExecutions(env, out, ['show'], apiWith(retrieve))).toBe(2)
   })
 })

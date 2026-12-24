@@ -38,7 +38,9 @@ describe('legacy stored templates', () => {
         description: defaults.table.description,
       },
     }
-    expect(documentTemplateSettingsSchema.safeParse(legacy).success).toBe(true)
+    expect(
+      documentTemplateSettingsSchema.safeParse(legacy).success
+    ).toBe(true)
     const resolved = resolveDocumentTemplate('standard', 'invoice', {
       documentDetails: {},
       footer: {},
@@ -68,10 +70,7 @@ describe('footerPageNumberVisible', () => {
     const base = layoutDefaults('standard', 'invoice').footer
     expect(footerPageNumberVisible(base)).toBe(true)
     expect(
-      footerPageNumberVisible({
-        ...base,
-        pageNumber: { ...base.pageNumber, show: false },
-      })
+      footerPageNumberVisible({ ...base, pageNumber: { ...base.pageNumber, show: false } })
     ).toBe(false)
     expect(footerPageNumberVisible({ ...base, showPageNumber: false })).toBe(
       false

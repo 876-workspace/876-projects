@@ -91,11 +91,7 @@ function contactScope(...capabilities: string[]): PortalScope {
     tenantId: 'ten_alpha',
     projectId: 'prj_alpha',
     portalUserId: 'usr_portal_author',
-    contact: {
-      contactId: 'con_contact',
-      billingCustomerId: 'cus_contact',
-      capabilities: new Set(capabilities),
-    },
+    contact: { contactId: 'con_contact', billingCustomerId: 'cus_contact', capabilities: new Set(capabilities) },
   }
 }
 
@@ -104,9 +100,7 @@ describe('contact project portal capabilities', () => {
 
   it('denies a view-only contact from writing comments or reading invoices', async () => {
     const contact = contactScope('view')
-    const comment = await service.createIssueComment(contact, 'ALPHA-7', {
-      body: 'Hello',
-    })
+    const comment = await service.createIssueComment(contact, 'ALPHA-7', { body: 'Hello' })
     expect(comment.error?.code).toBe('projects/portal-forbidden')
     expect(commentsMod.create).not.toHaveBeenCalled()
     const invoices = await service.listInvoices(contact)
@@ -123,26 +117,14 @@ describe('contact project portal capabilities', () => {
   it('scopes contact invoice reads to the verified Billing customer', async () => {
     financeMod.listBilledInvoices.mockResolvedValue({ data: [], error: null })
     await service.listInvoices(contactScope('view_invoices'))
-    expect(financeMod.listBilledInvoices).toHaveBeenCalledWith(
-      'org_alpha',
-      'prj_alpha',
-      'cus_contact'
-    )
+    expect(financeMod.listBilledInvoices).toHaveBeenCalledWith('org_alpha', 'prj_alpha', 'cus_contact')
   })
 
   it('attributes a contact comment to the configured author with contact identification', async () => {
-    issuesMod.retrieveVisibleIssue.mockResolvedValue({
-      data: visibleIssue(),
-      error: null,
-    })
-    commentsMod.create.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/forbidden' },
-    })
+    issuesMod.retrieveVisibleIssue.mockResolvedValue({ data: visibleIssue(), error: null })
+    commentsMod.create.mockResolvedValue({ data: null, error: { code: 'projects/forbidden' } })
 
-    await service.createIssueComment(contactScope('comment'), 'ALPHA-7', {
-      body: 'Hello',
-    })
+    await service.createIssueComment(contactScope('comment'), 'ALPHA-7', { body: 'Hello' })
 
     expect(commentsMod.create).toHaveBeenCalledWith('org_alpha', 'ALPHA-7', {
       authorUserId: 'usr_portal_author',
@@ -391,14 +373,16 @@ describe('portal goal comment writes', () => {
       },
       error: null,
     })
-    workStructureMod.goalDetails.setGoalCommentVisibility.mockResolvedValue({
-      data: {
-        object: 'projects.goal-comment',
-        id: 'mcm_1',
-        clientVisible: true,
-      },
-      error: null,
-    })
+    workStructureMod.goalDetails.setGoalCommentVisibility.mockResolvedValue(
+      {
+        data: {
+          object: 'projects.goal-comment',
+          id: 'mcm_1',
+          clientVisible: true,
+        },
+        error: null,
+      }
+    )
   }
 
   it('creates the goal comment with the portal user as author', async () => {
@@ -414,14 +398,12 @@ describe('portal goal comment writes', () => {
       'prj_alpha',
       'mls_1'
     )
-    expect(workStructureMod.goalDetails.createComment).toHaveBeenCalledWith(
-      'org_alpha',
-      'mls_1',
-      {
-        body: 'Goal note',
-        authorUserId: 'usr_client',
-      }
-    )
+    expect(
+      workStructureMod.goalDetails.createComment
+    ).toHaveBeenCalledWith('org_alpha', 'mls_1', {
+      body: 'Goal note',
+      authorUserId: 'usr_client',
+    })
     expect(result.data?.authorUserId).toBe('usr_client')
   })
 
@@ -480,7 +462,9 @@ describe('portal goal comment writes', () => {
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/goal-not-found')
     expect(result.error?.httpStatus).toBe(404)
-    expect(workStructureMod.goalDetails.createComment).not.toHaveBeenCalled()
+    expect(
+      workStructureMod.goalDetails.createComment
+    ).not.toHaveBeenCalled()
   })
 
   it('reads a goal from another project as 404 without writing', async () => {
@@ -499,7 +483,9 @@ describe('portal goal comment writes', () => {
       'mls_other'
     )
     expect(result.error?.code).toBe('projects/goal-not-found')
-    expect(workStructureMod.goalDetails.createComment).not.toHaveBeenCalled()
+    expect(
+      workStructureMod.goalDetails.createComment
+    ).not.toHaveBeenCalled()
   })
 
   it('reads a revoked grant as 404 without writing', async () => {
@@ -512,7 +498,9 @@ describe('portal goal comment writes', () => {
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/client-grant-not-found')
     expect(workStructureMod.retrieveVisibleGoal).not.toHaveBeenCalled()
-    expect(workStructureMod.goalDetails.createComment).not.toHaveBeenCalled()
+    expect(
+      workStructureMod.goalDetails.createComment
+    ).not.toHaveBeenCalled()
   })
 })
 

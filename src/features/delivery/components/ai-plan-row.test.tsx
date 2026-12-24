@@ -51,9 +51,7 @@ describe('AiPlanRow', () => {
     expect(
       screen.getByText('Claude Opus, Claude Sonnet, claude-haiku')
     ).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Edit' })
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: 'Retire' })
     ).not.toBeInTheDocument()

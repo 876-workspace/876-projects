@@ -33,10 +33,7 @@ import { DailyReviewView } from './daily-review-view'
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.markChangeReviewed.mockResolvedValue({
-    data: { id: 'bchg_1' },
-    error: null,
-  })
+  mocks.markChangeReviewed.mockResolvedValue({ data: { id: 'bchg_1' }, error: null })
   mocks.markChangeSurprised.mockResolvedValue({
     data: {
       object: 'projects.behaviour-change-surprise',
@@ -60,13 +57,11 @@ beforeEach(() => {
     },
     error: null,
   })
-  mocks.updateStatement.mockResolvedValue({
-    data: { id: 'swst_q1' },
-    error: null,
-  })
+  mocks.updateStatement.mockResolvedValue({ data: { id: 'swst_q1' }, error: null })
 })
 
 describe('DailyReviewView', () => {
+
   it('wires Mark reviewed, This surprised me, Use recommendation, Answer, Later, and Stop generating', async () => {
     render(
       <DailyReviewView
@@ -76,9 +71,7 @@ describe('DailyReviewView', () => {
     )
 
     // Mark reviewed on first unreviewed change
-    fireEvent.click(
-      screen.getAllByRole('button', { name: 'Mark reviewed' })[0]!
-    )
+    fireEvent.click(screen.getAllByRole('button', { name: 'Mark reviewed' })[0]!)
     await waitFor(() =>
       expect(mocks.markChangeReviewed).toHaveBeenCalledWith(
         'prj_inv',
@@ -105,9 +98,7 @@ describe('DailyReviewView', () => {
         { note: 'Grace period should stay 7 days.' }
       )
     )
-    expect(
-      await screen.findByRole('link', { name: 'Filed INV-99' })
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('link', { name: 'Filed INV-99' })).toBeInTheDocument()
 
     // Use recommendation on first question
     fireEvent.click(
@@ -164,8 +155,6 @@ describe('DailyReviewView', () => {
     }
     render(<DailyReviewView review={withUnsafePr} canMaintain={false} />)
     expect(screen.queryByRole('link', { name: 'Pull request' })).toBeNull()
-    expect(
-      screen.getByText('Pull request javascript:alert(1)')
-    ).toBeInTheDocument()
+    expect(screen.getByText('Pull request javascript:alert(1)')).toBeInTheDocument()
   })
 })

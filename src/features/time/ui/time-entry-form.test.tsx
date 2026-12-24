@@ -112,11 +112,7 @@ describe('TimeEntryForm', () => {
     const user = userEvent.setup()
     const onStartTimer = vi.fn()
     render(
-      <TimeEntryForm
-        {...baseProps()}
-        initialMode="timer"
-        onStartTimer={onStartTimer}
-      />
+      <TimeEntryForm {...baseProps()} initialMode="timer" onStartTimer={onStartTimer} />
     )
 
     await user.click(screen.getByRole('button', { name: 'Start timer' }))

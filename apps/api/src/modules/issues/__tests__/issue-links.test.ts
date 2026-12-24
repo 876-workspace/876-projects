@@ -2216,10 +2216,7 @@ describe('blocked derivation and link counts on issues', () => {
 
   it('does not read evidence for a dependency that waits on completion', async () => {
     issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
-      dependencyRow({
-        predecessorIssueId: issueB.id,
-        successorIssueId: issueA.id,
-      }),
+      dependencyRow({ predecessorIssueId: issueB.id, successorIssueId: issueA.id }),
     ])
     issueLinksRepo.listIssueStatuses.mockResolvedValue(
       new Map([[issueB.id, 'in-progress']])
@@ -2235,10 +2232,7 @@ describe('blocked derivation and link counts on issues', () => {
   it('clears blocked once the blocking source is canceled', async () => {
     // ARRANGE
     issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
-      dependencyRow({
-        predecessorIssueId: issueB.id,
-        successorIssueId: issueA.id,
-      }),
+      dependencyRow({ predecessorIssueId: issueB.id, successorIssueId: issueA.id }),
     ])
     issueLinksRepo.listIssueStatuses.mockResolvedValue(
       new Map([[issueB.id, 'canceled']])
@@ -2263,10 +2257,7 @@ describe('blocked derivation and link counts on issues', () => {
       category: 'completed',
     })
     issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
-      dependencyRow({
-        predecessorIssueId: issueB.id,
-        successorIssueId: issueA.id,
-      }),
+      dependencyRow({ predecessorIssueId: issueB.id, successorIssueId: issueA.id }),
     ])
     issueLinksRepo.listIssueStatuses.mockResolvedValue(
       new Map([[issueB.id, 'shipped']])
@@ -2388,10 +2379,7 @@ describe('blocked derivation and link counts on issues', () => {
     repository.list.mockResolvedValue([issueA, issueB])
     repository.count.mockResolvedValue(2)
     issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
-      dependencyRow({
-        predecessorIssueId: issueB.id,
-        successorIssueId: issueA.id,
-      }),
+      dependencyRow({ predecessorIssueId: issueB.id, successorIssueId: issueA.id }),
     ])
     issueLinksRepo.listIssueStatuses.mockResolvedValue(
       new Map([[issueB.id, 'in-progress']])

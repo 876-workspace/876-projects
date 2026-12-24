@@ -59,9 +59,7 @@ vi.mock('../teams/index.js', () => ({
   },
 }))
 vi.mock('../tenants/index.js', () => ({ resolveTenant: mocks.resolveTenant }))
-vi.mock('../projects/index.js', () => ({
-  resolveProject: mocks.resolveProject,
-}))
+vi.mock('../projects/index.js', () => ({ resolveProject: mocks.resolveProject }))
 
 const {
   evaluateProjectAccess,
@@ -132,20 +130,13 @@ beforeEach(() => {
 })
 
 describe('one project access function (D11)', () => {
+
   it('lets org admins read and write both public and private projects without roster entries', async () => {
     const actor = personActor(ADMIN.userId)
-    expect(
-      (await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'read')).allowed
-    ).toBe(true)
-    expect(
-      (await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'write')).allowed
-    ).toBe(true)
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed
-    ).toBe(true)
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'write')).allowed
-    ).toBe(true)
+    expect((await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'read')).allowed).toBe(true)
+    expect((await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'write')).allowed).toBe(true)
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed).toBe(true)
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'write')).allowed).toBe(true)
 
     const scope = await getAccessibleProjectScope(TENANT, actor)
     expect(scope.unrestricted).toBe(true)
@@ -154,12 +145,8 @@ describe('one project access function (D11)', () => {
 
   it('lets org members read/write public projects and hides private projects they are not added to', async () => {
     const actor = personActor(MEMBER.userId)
-    expect(
-      (await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'read')).allowed
-    ).toBe(true)
-    expect(
-      (await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'write')).allowed
-    ).toBe(true)
+    expect((await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'read')).allowed).toBe(true)
+    expect((await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'write')).allowed).toBe(true)
 
     const privRead = await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')
     expect(privRead.allowed).toBe(false)
@@ -182,9 +169,7 @@ describe('one project access function (D11)', () => {
       { projectId: PRIVATE_PROJECT.id, role: 'viewer' },
     ])
 
-    expect(
-      (await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'read')).allowed
-    ).toBe(true)
+    expect((await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'read')).allowed).toBe(true)
     const pubWrite = await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'write')
     expect(pubWrite.allowed).toBe(false)
     if (!pubWrite.allowed) {
@@ -192,14 +177,8 @@ describe('one project access function (D11)', () => {
       expect(pubWrite.error.httpStatus).toBe(403)
     }
 
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed
-    ).toBe(true)
-    const privWrite = await evaluateProjectAccess(
-      PRIVATE_PROJECT,
-      actor,
-      'write'
-    )
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed).toBe(true)
+    const privWrite = await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'write')
     expect(privWrite.allowed).toBe(false)
     if (!privWrite.allowed) expect(privWrite.error.httpStatus).toBe(403)
   })
@@ -208,12 +187,8 @@ describe('one project access function (D11)', () => {
     const actor = personActor(GUEST.userId)
 
     // Not added: both public and private are 404 not found.
-    expect(
-      (await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'read')).allowed
-    ).toBe(false)
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed
-    ).toBe(false)
+    expect((await evaluateProjectAccess(PUBLIC_PROJECT, actor, 'read')).allowed).toBe(false)
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed).toBe(false)
 
     // Added to private project as editor: can read & write private, public still hidden.
     mocks.projectMemberFindMany.mockResolvedValue([
@@ -226,40 +201,26 @@ describe('one project access function (D11)', () => {
 
     // Team grant (active member of linked ProjectTeam with allowGuests) grants access.
     mocks.projectMemberFindFirst.mockResolvedValue(null)
-    mocks.projectTeamFindMany.mockResolvedValue([
-      { projectId: 'prj_priv', teamId: 'team_g' },
-    ])
+    mocks.projectTeamFindMany.mockResolvedValue([{ projectId: 'prj_priv', teamId: 'team_g' }])
     mocks.canReadTeamIssue.mockResolvedValue(true)
     mocks.canEditTeamIssue.mockResolvedValue(true)
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed
-    ).toBe(true)
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'write')).allowed
-    ).toBe(true)
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed).toBe(true)
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'write')).allowed).toBe(true)
   })
 
   it('grants private project access through an active ProjectTeam membership, not non-member open read', async () => {
     const actor = personActor(MEMBER.userId)
-    mocks.projectTeamFindMany.mockResolvedValue([
-      { projectId: 'prj_priv', teamId: 'team_open' },
-    ])
+    mocks.projectTeamFindMany.mockResolvedValue([{ projectId: 'prj_priv', teamId: 'team_open' }])
     mocks.canReadTeamIssue.mockResolvedValue(true)
     mocks.canEditTeamIssue.mockResolvedValue(false)
 
     // Non-member of open team cannot read a private project.
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed
-    ).toBe(false)
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed).toBe(false)
 
     // Active member of linked team can read and write the private project.
     mocks.canEditTeamIssue.mockResolvedValue(true)
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed
-    ).toBe(true)
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'write')).allowed
-    ).toBe(true)
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'read')).allowed).toBe(true)
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, actor, 'write')).allowed).toBe(true)
   })
 
   it('bounds an agent credential to its project and never exceeds its launcher authority', async () => {
@@ -273,10 +234,7 @@ describe('one project access function (D11)', () => {
       organizationId: ORG,
       launcher,
     }
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, overreachingAgent, 'read'))
-        .allowed
-    ).toBe(false)
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, overreachingAgent, 'read')).allowed).toBe(false)
 
     // Worker scoped to PUBLIC_PROJECT cannot read PRIVATE_PROJECT even if launcher is admin.
     const adminWorker = {
@@ -287,13 +245,8 @@ describe('one project access function (D11)', () => {
       organizationId: ORG,
       launcher: personActor(ADMIN.userId),
     }
-    expect(
-      (await evaluateProjectAccess(PUBLIC_PROJECT, adminWorker, 'read')).allowed
-    ).toBe(true)
-    expect(
-      (await evaluateProjectAccess(PRIVATE_PROJECT, adminWorker, 'read'))
-        .allowed
-    ).toBe(false)
+    expect((await evaluateProjectAccess(PUBLIC_PROJECT, adminWorker, 'read')).allowed).toBe(true)
+    expect((await evaluateProjectAccess(PRIVATE_PROJECT, adminWorker, 'read')).allowed).toBe(false)
 
     // Worker launched by a project viewer cannot write to that project.
     mocks.projectMemberFindFirst.mockResolvedValue({ role: 'viewer' })
@@ -308,15 +261,8 @@ describe('one project access function (D11)', () => {
       organizationId: ORG,
       launcher,
     }
-    expect(
-      (await evaluateProjectAccess(PUBLIC_PROJECT, viewerWorker, 'read'))
-        .allowed
-    ).toBe(true)
-    const writeDecision = await evaluateProjectAccess(
-      PUBLIC_PROJECT,
-      viewerWorker,
-      'write'
-    )
+    expect((await evaluateProjectAccess(PUBLIC_PROJECT, viewerWorker, 'read')).allowed).toBe(true)
+    const writeDecision = await evaluateProjectAccess(PUBLIC_PROJECT, viewerWorker, 'write')
     expect(writeDecision.allowed).toBe(false)
     if (!writeDecision.allowed) expect(writeDecision.error.httpStatus).toBe(403)
   })

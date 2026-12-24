@@ -6,11 +6,7 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
-import {
-  customModuleSchema,
-  customRecordListSchema,
-  deletedSchema,
-} from '../types.js'
+import { customModuleSchema, customRecordListSchema, deletedSchema } from '../types.js'
 import { createCustomModulesResource } from './custom-modules.js'
 
 describe('custom modules resource', () => {
@@ -81,11 +77,7 @@ describe('custom modules resource', () => {
   })
 
   it('encodes the order and one cursor before reading a sorted page', async () => {
-    await resource.listRecords('org 1', 'cmod_1', {
-      sort: 'title',
-      endingBefore: 'record 2',
-      projectId: 'prj_1',
-    })
+    await resource.listRecords('org 1', 'cmod_1', { sort: 'title', endingBefore: 'record 2', projectId: 'prj_1' })
     expect(requestMock).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({

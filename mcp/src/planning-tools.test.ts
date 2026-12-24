@@ -456,19 +456,18 @@ describe('withSubjectOnlyTitle', () => {
         data: { id: 'pnote_b', resolved: true as const },
         error: null,
       })
-    const { registry: delegateOrchRegistry } =
-      buildProjectsMcpServerWithRegistry(
-        {
-          ...config,
-          principal: {
-            role: 'orchestrator',
-            grant: { projectId: 'prj_1', runId: 'imprun_1' },
-            capabilities: ['execution.delegate'],
-            expiresAt: 2_000_000_000,
-          },
+    const { registry: delegateOrchRegistry } = buildProjectsMcpServerWithRegistry(
+      {
+        ...config,
+        principal: {
+          role: 'orchestrator',
+          grant: { projectId: 'prj_1', runId: 'imprun_1' },
+          capabilities: ['execution.delegate'],
+          expiresAt: 2_000_000_000,
         },
-        orchClient
-      )
+      },
+      orchClient
+    )
     const phaseRes = await callOperation(
       delegateOrchRegistry,
       'phase_note.resolve',
@@ -503,11 +502,7 @@ describe('withSubjectOnlyTitle', () => {
         ...config,
         principal: {
           role: 'worker',
-          grant: {
-            executionId: 'agex_1',
-            projectId: 'prj_1',
-            runId: 'imprun_1',
-          },
+          grant: { executionId: 'agex_1', projectId: 'prj_1', runId: 'imprun_1' },
           capabilities: ['execution.delegate'],
           expiresAt: 2_000_000_000,
         },

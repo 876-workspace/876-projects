@@ -22,8 +22,7 @@ const { GET, POST } = await import('./route.js')
 function request(method: string, body?: unknown) {
   return new NextRequest('http://localhost/api/integration-clients', {
     method,
-    headers:
-      body === undefined ? undefined : { 'content-type': 'application/json' },
+    headers: body === undefined ? undefined : { 'content-type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
 }
@@ -44,11 +43,7 @@ const client = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.requireAccess.mockResolvedValue({
-    response: null,
-    orgId: 'org_1',
-    userId: 'user_1',
-  })
+  mocks.requireAccess.mockResolvedValue({ response: null, orgId: 'org_1', userId: 'user_1' })
   mocks.listClients.mockResolvedValue({ data: [client], error: null })
   mocks.createClient.mockResolvedValue({
     data: { client, secret: 'one-time-secret' },
@@ -115,9 +110,7 @@ describe('POST /api/integration-clients', () => {
   })
 
   it('rejects an empty name with 422', async () => {
-    const response = await POST(
-      request('POST', { name: '  ', scopes: ['projects:read'] })
-    )
+    const response = await POST(request('POST', { name: '  ', scopes: ['projects:read'] }))
     expect(response.status).toBe(422)
     expect(mocks.createClient).not.toHaveBeenCalled()
   })

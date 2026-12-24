@@ -9,9 +9,7 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('@/lib/auth/api-permission', () => ({ requireApiAccess: mocks.access }))
-vi.mock('@/lib/teams/actor', () => ({
-  resolveTeamActorMembershipId: mocks.membership,
-}))
+vi.mock('@/lib/teams/actor', () => ({ resolveTeamActorMembershipId: mocks.membership }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: { projectTeams: { list: mocks.list, add: mocks.add } },
 }))
@@ -20,17 +18,14 @@ const { GET, POST } = await import('./route.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.access.mockResolvedValue({
-    response: null,
-    orgId: 'org1',
-    userId: 'user1',
-  })
+  mocks.access.mockResolvedValue({ response: null, orgId: 'org1', userId: 'user1' })
   mocks.membership.mockResolvedValue('membership1')
   mocks.list.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.add.mockResolvedValue({ data: { id: 'association1' }, error: null })
 })
 
 describe('Project Team app proxy', () => {
+
   it('rejects malformed association bodies before calling the Projects API', async () => {
     const response = await POST(
       new NextRequest('http://local', {

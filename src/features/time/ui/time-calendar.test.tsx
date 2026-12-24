@@ -14,12 +14,7 @@ function calendarProps() {
         date: '2026-09-14',
         minutes: 150,
         entries: [
-          {
-            id: 'te_1',
-            label: 'Acme website',
-            minutes: 150,
-            href: '/time/entries/te_1',
-          },
+          { id: 'te_1', label: 'Acme website', minutes: 150, href: '/time/entries/te_1' },
         ],
       },
     ],
@@ -50,10 +45,7 @@ describe('TimeCalendar', () => {
 
     const links = screen.getAllByRole('link', { name: '+ Log time' })
     expect(links.length).toBeGreaterThan(0)
-    expect(links[0]).toHaveAttribute(
-      'href',
-      '/time/entries/new?date=2026-09-01'
-    )
+    expect(links[0]).toHaveAttribute('href', '/time/entries/new?date=2026-09-01')
   })
 
   it('starts weeks on the host weekStartsOn', () => {

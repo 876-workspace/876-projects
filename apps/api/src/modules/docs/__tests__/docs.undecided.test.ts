@@ -193,9 +193,7 @@ describe('Docs undecided', () => {
     mocks.decisions.mockResolvedValue([
       { id: 'd1', sourceRef: undecidedSourceRef(id), status: 'proposed' },
     ])
-    const result = await proposeDecision('org', 'proj', id, {
-      verifiedPersonId: null,
-    })
+    const result = await proposeDecision('org', 'proj', id, { verifiedPersonId: null })
     expect(result).toMatchObject({
       error: null,
       created: false,
@@ -213,9 +211,7 @@ describe('Docs undecided', () => {
 
   it('refuses an item with no Run to attach to', async () => {
     const id = undecidedItemId('p-feature', 'Who may void?')
-    const result = await proposeDecision('org', 'proj', id, {
-      verifiedPersonId: null,
-    })
+    const result = await proposeDecision('org', 'proj', id, { verifiedPersonId: null })
     expect(result.data).toBeNull()
     expect(result.error).toMatchObject({
       code: 'projects/invalid-request',
@@ -229,9 +225,7 @@ describe('Docs undecided', () => {
     mocks.decisions.mockResolvedValue([
       { id: 'd1', sourceRef: undecidedSourceRef(id), status: 'accepted' },
     ])
-    const result = await proposeDecision('org', 'proj', id, {
-      verifiedPersonId: null,
-    })
+    const result = await proposeDecision('org', 'proj', id, { verifiedPersonId: null })
     expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
   })
 

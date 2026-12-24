@@ -48,6 +48,7 @@ beforeEach(() => {
 })
 
 describe('GET /api/layouts/[layoutId]', () => {
+
   it('returns 404 for a missing layout', async () => {
     mocks.retrieveLayout.mockResolvedValue({
       data: null,
@@ -63,10 +64,7 @@ describe('GET /api/layouts/[layoutId]', () => {
 
 describe('PATCH /api/layouts/[layoutId]', () => {
   it('updates a layout for editors, flattening the definition', async () => {
-    mocks.updateLayout.mockResolvedValue({
-      data: { id: 'layout_1' },
-      error: null,
-    })
+    mocks.updateLayout.mockResolvedValue({ data: { id: 'layout_1' }, error: null })
     const response = await PATCH(
       new NextRequest('http://localhost/api/layouts/layout_1', {
         method: 'PATCH',
@@ -102,6 +100,7 @@ describe('PATCH /api/layouts/[layoutId]', () => {
 })
 
 describe('DELETE /api/layouts/[layoutId]', () => {
+
   it('returns 404 for a missing layout', async () => {
     mocks.deleteLayout.mockResolvedValue({
       data: null,

@@ -6,10 +6,7 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { TimeApprovalWorkspace } from './time-approval-workspace.js'
 
-function approvalRow(): TimeEntry & {
-  contextLabel: string
-  workerLabel: string
-} {
+function approvalRow(): TimeEntry & { contextLabel: string; workerLabel: string } {
   return {
     object: 'time-entry',
     id: 'tte_1',
@@ -62,6 +59,7 @@ const BASE = {
 }
 
 describe('TimeApprovalWorkspace', () => {
+
   it('approves and locks through the host callback', async () => {
     const onApprove = vi.fn()
     render(<TimeApprovalWorkspace {...BASE} onApprove={onApprove} />)

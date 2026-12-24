@@ -34,15 +34,14 @@ beforeEach(() => {
 })
 
 describe('GET custom-field-values', () => {
+
   it('returns 400 when the service fails', async () => {
     mocks.listValues.mockResolvedValue({
       data: null,
       error: { code: 'projects/unavailable', message: 'Down.' },
     })
     const response = await GET(
-      new NextRequest(
-        'http://localhost/api/projects/project_1/custom-field-values'
-      ),
+      new NextRequest('http://localhost/api/projects/project_1/custom-field-values'),
       context()
     )
     expect(response.status).toBe(400)

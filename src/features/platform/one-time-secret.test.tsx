@@ -14,8 +14,6 @@ describe('OneTimeSecret', () => {
     })
     render(<OneTimeSecret secret="sk_abc123" />)
     fireEvent.click(screen.getByRole('button', { name: 'Copy' }))
-    expect(
-      await screen.findByRole('button', { name: 'Copied' })
-    ).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument()
   })
 })

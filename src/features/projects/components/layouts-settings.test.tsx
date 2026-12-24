@@ -76,9 +76,7 @@ describe('LayoutsSettings', () => {
   it('makes a layout default', async () => {
     render(
       <LayoutsSettings
-        layouts={[
-          buildLayout({ id: 'layout_2', isDefault: false, name: 'Alt' }),
-        ]}
+        layouts={[buildLayout({ id: 'layout_2', isDefault: false, name: 'Alt' })]}
         typeNames={{}}
       />
     )

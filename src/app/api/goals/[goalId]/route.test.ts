@@ -34,17 +34,11 @@ beforeEach(() => {
 
 describe('PATCH /api/goals/[goalId]', () => {
   it('forwards a cleared parent along with the goal summary', async () => {
-    mocks.update.mockResolvedValue({
-      data: { id: 'ms_1', parentGoalId: null },
-      error: null,
-    })
+    mocks.update.mockResolvedValue({ data: { id: 'ms_1', parentGoalId: null }, error: null })
     const response = await PATCH(
       new Request('http://localhost/api/goals/ms_1', {
         method: 'PATCH',
-        body: JSON.stringify({
-          parentGoalId: null,
-          summary: 'Launch readiness',
-        }),
+        body: JSON.stringify({ parentGoalId: null, summary: 'Launch readiness' }),
       }),
       context
     )
@@ -72,6 +66,7 @@ describe('GET /api/goals/[goalId]', () => {
 })
 
 describe('DELETE /api/goals/[goalId]', () => {
+
   it('returns 409 and issueCount when live issues remain on the goal', async () => {
     mocks.delete.mockResolvedValue({
       data: null,

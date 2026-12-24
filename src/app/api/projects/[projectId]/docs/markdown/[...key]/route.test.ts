@@ -24,7 +24,9 @@ const context = (key: string[] = ['billing', 'overview']) => ({
   params: Promise.resolve({ projectId: 'prj_1', key }),
 })
 const request = (suffix = 'billing/overview') =>
-  new NextRequest(`http://localhost/api/projects/prj_1/docs/markdown/${suffix}`)
+  new NextRequest(
+    `http://localhost/api/projects/prj_1/docs/markdown/${suffix}`
+  )
 
 const VISIBILITY_BODY = [
   '{% visibility for="all" %}',

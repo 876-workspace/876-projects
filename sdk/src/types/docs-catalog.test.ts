@@ -59,11 +59,7 @@ describe('docs catalog contracts', () => {
     const base = {
       object: 'projects.docs-set' as const,
       product: null,
-      set: {
-        key: 'api-reference' as const,
-        label: 'API reference',
-        reference: true,
-      },
+      set: { key: 'api-reference' as const, label: 'API reference', reference: true },
     }
     const entry = {
       pageId: 'pg_1',

@@ -108,10 +108,7 @@ describe('assertDecisionApprovalAllowed', () => {
       mocks.retrieveDecisionApproval.mockResolvedValue(policy)
       for (const status of ['accepted', 'superseded']) {
         const error = await assertDecisionApprovalAllowed({
-          projectId: 'prj_1',
-          status,
-          executionId: 'exe_1',
-          verifiedPersonId: null,
+          projectId: 'prj_1', status, executionId: 'exe_1', verifiedPersonId: null,
         })
         expect(error?.code).toBe('projects/decision-approval-required')
       }

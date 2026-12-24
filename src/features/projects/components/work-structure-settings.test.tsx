@@ -70,30 +70,17 @@ beforeEach(() => {
 })
 
 describe('WorkStructureSettings', () => {
+
   it('edits a work item type name and position with a scoped partial update', async () => {
-    mocks.updateWorkItemType.mockResolvedValue({
-      data: { ...bugType, name: 'Defect', position: 15 },
-      error: null,
-    })
+    mocks.updateWorkItemType.mockResolvedValue({ data: { ...bugType, name: 'Defect', position: 15 }, error: null })
     render(<WorkStructureSettings kind="work-item-types" items={[bugType]} />)
     fireEvent.click(screen.getByRole('button', { name: 'Edit Bug' }))
     const editor = screen.getByRole('form', { name: 'Edit Bug' })
     const { within } = await import('@testing-library/react')
-    fireEvent.change(within(editor).getByLabelText('Name'), {
-      target: { value: 'Defect' },
-    })
-    fireEvent.change(within(editor).getByLabelText('Sort position'), {
-      target: { value: '15' },
-    })
-    fireEvent.click(
-      within(editor).getByRole('button', { name: 'Save changes' })
-    )
-    await waitFor(() =>
-      expect(mocks.updateWorkItemType).toHaveBeenCalledWith('type_bug', {
-        name: 'Defect',
-        position: 15,
-      })
-    )
+    fireEvent.change(within(editor).getByLabelText('Name'), { target: { value: 'Defect' } })
+    fireEvent.change(within(editor).getByLabelText('Sort position'), { target: { value: '15' } })
+    fireEvent.click(within(editor).getByRole('button', { name: 'Save changes' }))
+    await waitFor(() => expect(mocks.updateWorkItemType).toHaveBeenCalledWith('type_bug', { name: 'Defect', position: 15 }))
     expect(mocks.deleteWorkItemType).not.toHaveBeenCalled()
   })
 

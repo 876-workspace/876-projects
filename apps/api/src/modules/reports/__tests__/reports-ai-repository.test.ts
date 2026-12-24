@@ -111,12 +111,8 @@ it('filters by family and all recursive descendants using bound parameters', () 
   )
   expect(query.text).toContain('WITH RECURSIVE family_descendants AS')
   expect(query.text).toContain('FROM projects_ai_model_families f')
-  expect(query.text).toContain(
-    'JOIN family_descendants fd ON f.parent_key = fd.key'
-  )
-  expect(query.text).toContain(
-    'e.model_family IN (SELECT key FROM family_descendants)'
-  )
+  expect(query.text).toContain('JOIN family_descendants fd ON f.parent_key = fd.key')
+  expect(query.text).toContain('e.model_family IN (SELECT key FROM family_descendants)')
   expect(query.text).not.toContain(family)
   expect(query.values).toContain(family)
 })
@@ -126,31 +122,25 @@ it.each([
   { family: undefined, effort: 'high' },
   { family: 'claude', effort: 'high' },
   { family: 'unknown', effort: 'unknown' },
-])(
-  'binds execution list family and effort filters: $family / $effort',
-  (filters) => {
-    const query = buildAiExecutionListQuery('tenant', {
-      from: 100,
-      to: 200,
-      ...filters,
-    })
-    if (filters.family && filters.family !== 'unknown') {
-      expect(query.text).toContain('WITH RECURSIVE family_descendants AS')
-      expect(query.values).toContain(filters.family)
-    } else {
-      expect(query.text).not.toContain('WITH RECURSIVE')
-    }
-    expect(query.text).toContain(
-      'LEFT JOIN projects_execution_launch_provenance lp ON lp.execution_id = e.id AND lp.tenant_id ='
-    )
-    if (filters.effort) {
-      expect(query.text).toContain(
-        'COALESCE(e.reasoning_canonical, lp.requested_effort)'
-      )
-      if (filters.effort !== 'unknown')
-        expect(query.values).toContain(filters.effort)
-    }
-    expect(query.sql).not.toContain('undefined')
-    expect(query.values).not.toContain(undefined)
+])('binds execution list family and effort filters: $family / $effort', (filters) => {
+  const query = buildAiExecutionListQuery('tenant', {
+    from: 100,
+    to: 200,
+    ...filters,
+  })
+  if (filters.family && filters.family !== 'unknown') {
+    expect(query.text).toContain('WITH RECURSIVE family_descendants AS')
+    expect(query.values).toContain(filters.family)
+  } else {
+    expect(query.text).not.toContain('WITH RECURSIVE')
   }
-)
+  expect(query.text).toContain(
+    'LEFT JOIN projects_execution_launch_provenance lp ON lp.execution_id = e.id AND lp.tenant_id ='
+  )
+  if (filters.effort) {
+    expect(query.text).toContain('COALESCE(e.reasoning_canonical, lp.requested_effort)')
+    if (filters.effort !== 'unknown') expect(query.values).toContain(filters.effort)
+  }
+  expect(query.sql).not.toContain('undefined')
+  expect(query.values).not.toContain(undefined)
+})

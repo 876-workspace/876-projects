@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { resolveDocumentTemplate } from './resolve.js'
 
 describe('other-details additions', () => {
+
   it('fills every new field for templates stored before them', () => {
     const resolved = resolveDocumentTemplate('standard', 'invoice', {
       otherDetails: { showBankDetails: true },

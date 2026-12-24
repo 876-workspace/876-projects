@@ -184,7 +184,9 @@ describe('ProjectWorkTabs', () => {
     expect(
       screen.getByRole('button', { name: /^Hide fields/ })
     ).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /^Filter/ })).toBeInTheDocument()
+    expect(
+      screen.getByRole('button', { name: /^Filter/ })
+    ).toBeInTheDocument()
     expect(
       screen.getByRole('button', { name: 'Group issues' })
     ).toBeInTheDocument()

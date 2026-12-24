@@ -54,6 +54,7 @@ beforeEach(() => {
 })
 
 describe('ProjectCustomFieldSettings', () => {
+
   it('creates a field from the form', async () => {
     render(<ProjectCustomFieldSettings fields={[]} />)
     fireEvent.change(screen.getByLabelText('Label'), {
@@ -110,9 +111,7 @@ describe('ProjectCustomFieldSettings', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: 'Add' }))
 
-    expect(
-      await screen.findByText('Project fields not saved')
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Project fields not saved')).toBeInTheDocument()
     expect(screen.getByLabelText('Label')).toHaveValue('Business unit')
   })
 })

@@ -4,12 +4,7 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 
 import type { Config } from './config.js'
 import { formatDecision } from './format.js'
-import {
-  handleDecisionReferencesList,
-  handleDecisionsCreate,
-  handleDecisionsGet,
-  handleDecisionsUpdate,
-} from './handlers.js'
+import { handleDecisionReferencesList, handleDecisionsCreate, handleDecisionsGet, handleDecisionsUpdate } from './handlers.js'
 
 function testConfig(): Config {
   return {
@@ -66,6 +61,7 @@ function makeDecision(overrides: Partial<Decision> = {}): Decision {
 }
 
 describe('1. formatDecision and formatDecisionList', () => {
+
   it('formats the same project number without a Plan', () => {
     const decision = makeDecision({
       displayId: '#0008',
@@ -78,41 +74,22 @@ describe('1. formatDecision and formatDecisionList', () => {
 })
 
 describe('project number lookup', () => {
-  it.each([{ decision: 'PROJ#0010' }, { decision: '0010', project: 'PROJ' }])(
-    'retrieves a Decision by a project number with %o',
-    async (args) => {
-      const record = makeDecision({ number: 10, displayId: '#0010' })
-      const byProjectNumber = vi
-        .fn()
-        .mockResolvedValue({ data: record, error: null })
-      const list = vi
-        .fn()
-        .mockResolvedValue({
-          data: { references: [], referencedBy: [] },
-          error: null,
-        })
-      const client = {
-        delivery: { decisions: { byProjectNumber, references: { list } } },
-      } as unknown as ProjectsOperatorClient
-      const result = await handleDecisionsGet(client, testConfig(), args)
-      expect(byProjectNumber).toHaveBeenCalledWith('org_test', 'PROJ', '0010')
-      expect(textOf(result)).toContain('#0010 [accepted] Test Decision')
-    }
-  )
+  it.each([
+    { decision: 'PROJ#0010' },
+    { decision: '0010', project: 'PROJ' },
+  ])('retrieves a Decision by a project number with %o', async (args) => {
+    const record = makeDecision({ number: 10, displayId: '#0010' })
+    const byProjectNumber = vi.fn().mockResolvedValue({ data: record, error: null })
+    const list = vi.fn().mockResolvedValue({ data: { references: [], referencedBy: [] }, error: null })
+    const client = { delivery: { decisions: { byProjectNumber, references: { list } } } } as unknown as ProjectsOperatorClient
+    const result = await handleDecisionsGet(client, testConfig(), args)
+    expect(byProjectNumber).toHaveBeenCalledWith('org_test', 'PROJ', '0010')
+    expect(textOf(result)).toContain('#0010 [accepted] Test Decision')
+  })
 
   it('amends and supersedes a Decision addressed by project number', async () => {
-    const original = makeDecision({
-      id: 'dec_10',
-      number: 10,
-      displayId: '#0010',
-      projectId: 'prj_1',
-    })
-    const replacement = makeDecision({
-      id: 'dec_11',
-      number: 11,
-      displayId: '#0011',
-      projectId: 'prj_1',
-    })
+    const original = makeDecision({ id: 'dec_10', number: 10, displayId: '#0010', projectId: 'prj_1' })
+    const replacement = makeDecision({ id: 'dec_11', number: 11, displayId: '#0011', projectId: 'prj_1' })
     const updated = makeDecision({
       id: 'dec_10',
       number: 10,
@@ -135,18 +112,8 @@ describe('project number lookup', () => {
       supersededById: '0011',
       revisionNote: 'Replaced by new policy',
     })
-    expect(byProjectNumber).toHaveBeenNthCalledWith(
-      1,
-      'org_test',
-      'PROJ',
-      '0010'
-    )
-    expect(byProjectNumber).toHaveBeenNthCalledWith(
-      2,
-      'org_test',
-      'prj_1',
-      '0011'
-    )
+    expect(byProjectNumber).toHaveBeenNthCalledWith(1, 'org_test', 'PROJ', '0010')
+    expect(byProjectNumber).toHaveBeenNthCalledWith(2, 'org_test', 'prj_1', '0011')
     expect(update).toHaveBeenCalledWith('org_test', 'dec_10', {
       status: 'superseded',
       supersededById: 'dec_11',
@@ -277,6 +244,7 @@ describe('4. decision_reference.list by number without plan', () => {
 })
 
 describe('7. Additional handler tests for decision tools', () => {
+
   it('handleDecisionsGet fetches references and appends formatted references', async () => {
     const mockDecision = makeDecision({
       id: 'dec_1',

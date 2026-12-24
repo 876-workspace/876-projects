@@ -26,6 +26,7 @@ function idleProps() {
 }
 
 describe('TimerControl', () => {
+
   it('shows the context label and ticking elapsed time when running', () => {
     render(
       <TimerControl
@@ -41,11 +42,11 @@ describe('TimerControl', () => {
   it('announces start and stop transitions in the live region', () => {
     const props = idleProps()
     const { rerender } = render(<TimerControl {...props} />)
-    expect(
-      screen.getByText('', { selector: '[aria-live="polite"]' })
-    ).toBeInTheDocument()
+    expect(screen.getByText('', { selector: '[aria-live="polite"]' })).toBeInTheDocument()
 
-    rerender(<TimerControl {...props} timer={{ startedAt: STARTED_AT }} />)
+    rerender(
+      <TimerControl {...props} timer={{ startedAt: STARTED_AT }} />
+    )
     expect(screen.getByText('Timer started')).toBeInTheDocument()
 
     act(() => {

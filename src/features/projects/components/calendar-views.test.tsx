@@ -174,12 +174,10 @@ describe('CalendarTimeGrid', () => {
     expect(within(weekGrid).getAllByTestId('calendar-day-column')).toHaveLength(
       7
     )
-    expect(
-      within(weekGrid).getByTestId('calendar-allday-band')
-    ).toHaveTextContent('Launch week: Checkout v4')
-    expect(
-      within(weekGrid).getByTestId('calendar-now-line')
-    ).toBeInTheDocument()
+    expect(within(weekGrid).getByTestId('calendar-allday-band')).toHaveTextContent(
+      'Launch week: Checkout v4'
+    )
+    expect(within(weekGrid).getByTestId('calendar-now-line')).toBeInTheDocument()
     expect(within(weekGrid).getByTestId('calendar-now-pill')).toHaveTextContent(
       '13:20'
     )

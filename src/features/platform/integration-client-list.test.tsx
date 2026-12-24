@@ -24,10 +24,7 @@ describe('IntegrationClientList', () => {
 
   it('renders the last-used day', () => {
     render(
-      <IntegrationClientList
-        clients={[makeClient()]}
-        revokeActionBase="/clients"
-      />
+      <IntegrationClientList clients={[makeClient()]} revokeActionBase="/clients" />
     )
     expect(screen.getByText('Mar 4, 2026')).toBeInTheDocument()
   })
@@ -41,9 +38,7 @@ describe('IntegrationClientList', () => {
       />
     )
     expect(screen.getByText('Revoked')).toBeInTheDocument()
-    expect(
-      screen.queryByRole('button', { name: 'Revoke' })
-    ).not.toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument()
   })
 
   it('posts the revoke form to the trimmed base with the encoded id', () => {
@@ -59,14 +54,7 @@ describe('IntegrationClientList', () => {
   })
 
   it('hides the revoke form without canEdit', () => {
-    render(
-      <IntegrationClientList
-        clients={[makeClient()]}
-        revokeActionBase="/clients"
-      />
-    )
-    expect(
-      screen.queryByRole('button', { name: 'Revoke' })
-    ).not.toBeInTheDocument()
+    render(<IntegrationClientList clients={[makeClient()]} revokeActionBase="/clients" />)
+    expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument()
   })
 })

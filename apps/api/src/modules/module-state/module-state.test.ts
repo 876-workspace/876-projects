@@ -24,14 +24,9 @@ describe('module-state service', () => {
   it('lists every canonical module with its default for a fresh tenant', async () => {
     const result = await service.listModuleStates('org_1')
     expect(result.error).toBeNull()
-    expect(result.data?.map((row) => row.module)).toEqual(
-      PROJECTS_MODULE_CATALOG.map((module) => module.key)
-    )
+    expect(result.data?.map((row) => row.module)).toEqual(PROJECTS_MODULE_CATALOG.map((module) => module.key))
     expect(
-      result.data
-        ?.filter((row) => !row.isEnabled)
-        .map((row) => row.module)
-        .sort()
+      result.data?.filter((row) => !row.isEnabled).map((row) => row.module).sort()
     ).toEqual([
       'agent-routing',
       'client-portal',

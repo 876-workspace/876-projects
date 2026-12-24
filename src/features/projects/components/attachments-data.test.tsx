@@ -322,8 +322,7 @@ describe('AttachmentsData', () => {
               data: null,
               error: {
                 code: 'storage/provider-error',
-                message:
-                  'Files are temporarily unavailable. Try again in a moment.',
+                message: 'Files are temporarily unavailable. Try again in a moment.',
               },
             }
           : { data: { object: 'list', data: [link, secondLink] }, error: null }

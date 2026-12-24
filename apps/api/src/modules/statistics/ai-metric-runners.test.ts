@@ -158,12 +158,7 @@ describe('platform AI aggregate SQL (D14)', () => {
     mocks.queryRaw
       .mockResolvedValueOnce([{ currency: 'USD', value: '4200' }])
       .mockResolvedValueOnce([
-        {
-          currency: 'USD',
-          key: 'anthropic',
-          label: 'Anthropic',
-          value: '4200',
-        },
+        { currency: 'USD', key: 'anthropic', label: 'Anthropic', value: '4200' },
       ])
     const cost = await queryPlatformAiApiEquivalentCost(
       WINDOW,

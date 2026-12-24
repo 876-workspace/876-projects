@@ -1,16 +1,9 @@
 import type { CustomModuleField } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
-import {
-  recordInitialValues,
-  toLayoutFieldDescriptors,
-  toRecordFieldInputs,
-  toWidgetViews,
-} from './record-form-helpers.js'
+import { recordInitialValues, toLayoutFieldDescriptors, toRecordFieldInputs, toWidgetViews } from './record-form-helpers.js'
 
-function makeField(
-  overrides: Partial<CustomModuleField> = {}
-): CustomModuleField {
+function makeField(overrides: Partial<CustomModuleField> = {}): CustomModuleField {
   return {
     object: 'projects.custom-module-field' as const,
     id: 'cmodf_1',
@@ -31,6 +24,7 @@ function makeField(
 }
 
 describe('layout field descriptors', () => {
+
   it('prefixes module fields with cf: and maps select controls', () => {
     const descriptors = toLayoutFieldDescriptors([makeField()])
     expect(descriptors[1]).toMatchObject({
@@ -48,28 +42,10 @@ describe('layout field descriptors', () => {
 
   it('sorts fields by position', () => {
     const descriptors = toLayoutFieldDescriptors([
-      makeField({
-        id: 'cmodf_2',
-        key: 'b',
-        label: 'B',
-        fieldType: 'text',
-        options: null,
-        position: 2,
-      }),
-      makeField({
-        id: 'cmodf_1',
-        key: 'a',
-        label: 'A',
-        fieldType: 'text',
-        options: null,
-        position: 0,
-      }),
+      makeField({ id: 'cmodf_2', key: 'b', label: 'B', fieldType: 'text', options: null, position: 2 }),
+      makeField({ id: 'cmodf_1', key: 'a', label: 'A', fieldType: 'text', options: null, position: 0 }),
     ])
-    expect(descriptors.map((field) => field.fieldKey)).toEqual([
-      'title',
-      'cf:a',
-      'cf:b',
-    ])
+    expect(descriptors.map((field) => field.fieldKey)).toEqual(['title', 'cf:a', 'cf:b'])
   })
 })
 
@@ -101,11 +77,7 @@ describe('record values', () => {
 
   it('splits submitted layout values into title plus field inputs', () => {
     expect(
-      toRecordFieldInputs({
-        title: 'Risk one',
-        'cf:severity': 'high',
-        'cf:tags': ['a', 'b'],
-      })
+      toRecordFieldInputs({ title: 'Risk one', 'cf:severity': 'high', 'cf:tags': ['a', 'b'] })
     ).toEqual({
       title: 'Risk one',
       fields: [

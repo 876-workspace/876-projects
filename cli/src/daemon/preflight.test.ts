@@ -6,26 +6,7 @@ import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import { createUsageDependencies } from './usage-preflight.js'
 import type { AgentRouteHealth } from '@876/projects/route-health'
 import type { HostEnvironment } from '../env.js'
-import {
-  HARNESS_MODEL_ALIASES,
-  checkLocalInstallBeforeLaunch,
-  checkInstallMcpTools,
-  computeHarnessLoginFingerprint,
-  getCatalogModelsForHarness,
-  getHarnessAuthCheckCommand,
-  getHarnessModelListingCommand,
-  isValidModelToken,
-  parseModelsOutput,
-  probeHarnessVersion,
-  readConfiguredDefaultModel,
-  recordLaunchedHarnessModel,
-  resolveHarnessModelAlias,
-  resolveHarnessModels,
-  resolveModelCacheAccountKey,
-  runPreflight,
-  runWorkspaceInstall,
-  validateHarnessModel,
-} from './preflight.js'
+import { HARNESS_MODEL_ALIASES, checkLocalInstallBeforeLaunch, checkInstallMcpTools, computeHarnessLoginFingerprint, getCatalogModelsForHarness, getHarnessAuthCheckCommand, getHarnessModelListingCommand, isValidModelToken, parseModelsOutput, probeHarnessVersion, readConfiguredDefaultModel, recordLaunchedHarnessModel, resolveHarnessModelAlias, resolveHarnessModels, resolveModelCacheAccountKey, runPreflight, runWorkspaceInstall, validateHarnessModel } from './preflight.js'
 import type { InstallRoute } from './launch-target.js'
 
 describe('runPreflight', () => {
@@ -248,19 +229,12 @@ describe('runPreflight', () => {
   it('treats a thrown configured check as failed and does not leak environment values', async () => {
     const secret = 'configured-secret-value'
     const result = await runPreflight({
-      route: {
-        harness: 'claude',
-        model: 'sonnet',
-        authCheck: ['claude', 'auth', 'status'],
-        env: { TEST_TOKEN: secret },
-      },
+      route: { harness: 'claude', model: 'sonnet', authCheck: ['claude', 'auth', 'status'], env: { TEST_TOKEN: secret } },
       cwd: tempDir,
       env: host,
       probes: {
         probeVersion: async () => '1.0.0',
-        runAuthCheck: async () => {
-          throw new Error(`probe timed out with ${secret}`)
-        },
+        runAuthCheck: async () => { throw new Error(`probe timed out with ${secret}`) },
       },
     })
     expect(result).toMatchObject({ ok: false, code: 'auth-check-failed' })
@@ -270,24 +244,14 @@ describe('runPreflight', () => {
 
   it('reports an authoritative model rejection from an explicitly configured check', async () => {
     const result = await runPreflight({
-      route: {
-        harness: 'claude',
-        model: 'fake-unavailable-model',
-        authCheck: ['check-account'],
-      },
+      route: { harness: 'claude', model: 'fake-unavailable-model', authCheck: ['check-account'] },
       cwd: tempDir,
       env: host,
       probes: {
         probeVersion: async () => '1.0',
         runAuthCheck: async () => ({
           ok: false,
-          detail: JSON.stringify({
-            type: 'error',
-            error: {
-              code: 'model_not_found',
-              message: 'Model fake-unavailable-model not found.',
-            },
-          }),
+          detail: JSON.stringify({ type: 'error', error: { code: 'model_not_found', message: 'Model fake-unavailable-model not found.' } }),
         }),
       },
     })
@@ -535,9 +499,7 @@ describe('runPreflight', () => {
   it('verifies every HARNESS_MODEL_ALIASES target is accepted by that harness catalog and agy never strips effort suffixes', async () => {
     for (const [harness, aliases] of Object.entries(HARNESS_MODEL_ALIASES)) {
       const catalog = new Set(
-        getCatalogModelsForHarness(
-          harness as keyof typeof HARNESS_MODEL_ALIASES
-        )
+        getCatalogModelsForHarness(harness as keyof typeof HARNESS_MODEL_ALIASES)
       )
       for (const [alias, target] of Object.entries(aliases ?? {})) {
         expect(isValidModelToken(target), `${harness}:${alias}`).toBe(true)
@@ -548,9 +510,9 @@ describe('runPreflight', () => {
     }
 
     // agy model IDs carry an effort suffix; global catalog aliases must not rewrite them.
-    expect(resolveHarnessModelAlias('agy', 'anthropic/claude-sonnet-5-5')).toBe(
-      'anthropic/claude-sonnet-5-5'
-    )
+    expect(
+      resolveHarnessModelAlias('agy', 'anthropic/claude-sonnet-5-5')
+    ).toBe('anthropic/claude-sonnet-5-5')
     expect(resolveHarnessModelAlias('agy', 'claude-sonnet-5-5-high')).toBe(
       'claude-sonnet-5-5-high'
     )
@@ -589,18 +551,12 @@ describe('runPreflight', () => {
       harnessVersion: '1.5.9',
       listModels: async () => ['claude-sonnet-5-5-medium'],
     }
-    expect(
-      await validateHarnessModel({ ...options, effort: 'medium' })
-    ).toEqual({
+    expect(await validateHarnessModel({ ...options, effort: 'medium' })).toEqual({
       ok: true,
       resolvedModel: 'claude-sonnet-5-5',
     })
-    expect(
-      await validateHarnessModel({ ...options, effort: 'not-advertised' })
-    ).toMatchObject({
-      ok: true,
-      warning: expect.stringContaining('not in the known models'),
-    })
+    expect(await validateHarnessModel({ ...options, effort: 'not-advertised' }))
+      .toMatchObject({ ok: true, warning: expect.stringContaining('not in the known models') })
   })
 
   it('resolves only documented exact aliases and never substitutes a similar model', async () => {
@@ -953,34 +909,19 @@ describe('runPreflight', () => {
     const codexHost = { ...host, pathDirs: [bin, '/usr/bin'] }
     const runner = vi.fn(async () => ['gpt-custom-from-runner'])
 
-    const first = await resolveHarnessModels(
-      'codex',
-      undefined,
-      codexHost,
-      runner
-    )
+    const first = await resolveHarnessModels('codex', undefined, codexHost, runner)
     expect(first).toContain('gpt-custom-from-runner')
     expect(first).toContain('gpt-6.2-sol')
     expect(runner).toHaveBeenCalledTimes(1)
 
     // Same version hits cache without re-invoking runner
-    const cached = await resolveHarnessModels(
-      'codex',
-      undefined,
-      codexHost,
-      runner
-    )
+    const cached = await resolveHarnessModels('codex', undefined, codexHost, runner)
     expect(cached).toContain('gpt-custom-from-runner')
     expect(runner).toHaveBeenCalledTimes(1)
 
     // Changing binary version invalidates cache even when probeVersion is not injected
     await writeFile(versionFile, '2.0.0\n')
-    const refreshed = await resolveHarnessModels(
-      'codex',
-      undefined,
-      codexHost,
-      runner
-    )
+    const refreshed = await resolveHarnessModels('codex', undefined, codexHost, runner)
     expect(refreshed).toContain('gpt-custom-from-runner')
     expect(runner).toHaveBeenCalledTimes(2)
   })
@@ -1001,9 +942,9 @@ describe('runPreflight', () => {
     ).not.toBe(
       resolveModelCacheAccountKey('agy', undefined, tempDir, { HOME: agyHome2 })
     )
-    expect(resolveModelCacheAccountKey('agy', 'agy', tempDir, {})).toBe(
-      'default'
-    )
+    expect(
+      resolveModelCacheAccountKey('agy', 'agy', tempDir, {})
+    ).toBe('default')
     expect(
       resolveModelCacheAccountKey('codex', 'codex', tempDir, {
         CODEX_HOME: codexHome,
@@ -1184,17 +1125,15 @@ describe('runPreflight', () => {
     it('honors the install env PATH in probeHarnessVersion and rejects broken installs before launch', async () => {
       const customBin = join(tempDir, 'custom-bin')
       await mkdir(customBin, { recursive: true })
-      await writeFile(join(customBin, 'agy'), '#!/bin/sh\necho "agy 2.3.4"\n', {
-        mode: 0o755,
-      })
+      await writeFile(
+        join(customBin, 'agy'),
+        '#!/bin/sh\necho "agy 2.3.4"\n',
+        { mode: 0o755 }
+      )
       expect(
-        await probeHarnessVersion(
-          'agy',
-          { ...host, pathDirs: [] },
-          {
-            PATH: customBin,
-          }
-        )
+        await probeHarnessVersion('agy', { ...host, pathDirs: [] }, {
+          PATH: customBin,
+        })
       ).toBe('2.3.4')
 
       const missingInstall = await checkLocalInstallBeforeLaunch({

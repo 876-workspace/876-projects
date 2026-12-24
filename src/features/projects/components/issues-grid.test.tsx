@@ -221,7 +221,9 @@ describe('Issues grid view switching and SavedViewsRail', () => {
     )
 
     // Default list view: SavedViewsRail is not mounted; Display menu is shown.
-    expect(container.querySelector('[data-slot="saved-views-rail"]')).toBeNull()
+    expect(
+      container.querySelector('[data-slot="saved-views-rail"]')
+    ).toBeNull()
     expect(screen.getByRole('button', { name: 'Display' })).toBeInTheDocument()
 
     // Switch to Grid view via Console's ListViewSwitcher.
@@ -243,9 +245,7 @@ describe('Issues grid view switching and SavedViewsRail', () => {
       screen.getByRole('button', { name: 'Sort issues' })
     ).toBeInTheDocument()
 
-    const rail = container.querySelector<HTMLElement>(
-      '[data-slot="saved-views-rail"]'
-    )!
+    const rail = container.querySelector<HTMLElement>('[data-slot="saved-views-rail"]')!
     expect(rail).toBeInTheDocument()
     const activeSaved = within(rail).getByRole('link', { name: 'Active Bugs' })
     expect(activeSaved).toHaveAttribute('aria-current', 'page')

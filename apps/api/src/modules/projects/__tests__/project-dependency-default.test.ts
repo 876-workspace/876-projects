@@ -6,6 +6,7 @@ import {
 } from '../projects.schemas.js'
 
 describe('project default dependency rule', () => {
+
   it('rejects an unknown rule on create and update', () => {
     expect(
       createProjectBodySchema.safeParse({
@@ -14,9 +15,8 @@ describe('project default dependency rule', () => {
       }).success
     ).toBe(false)
     expect(
-      updateProjectBodySchema.safeParse({
-        defaultDependencySatisfiedWhen: 'reviewed',
-      }).success
+      updateProjectBodySchema.safeParse({ defaultDependencySatisfiedWhen: 'reviewed' })
+        .success
     ).toBe(false)
   })
 })

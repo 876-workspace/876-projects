@@ -140,9 +140,8 @@ describe('record writing', () => {
       }),
     ])
     expect(
-      checkRecordWriting('issue', {
-        description: 'Run Sonnet at high effort.',
-      })[0]?.message
+      checkRecordWriting('issue', { description: 'Run Sonnet at high effort.' })[0]
+        ?.message
     ).toContain('from the description')
     expect(
       checkRecordWriting('issue', { title: 'Run Opus high on the import' })[0]

@@ -17,9 +17,7 @@ const { GET } = await import('./route.js')
 const context = { params: Promise.resolve({ projectId: 'prj_1' }) }
 
 function get(query: string) {
-  return new Request(
-    `http://localhost/api/projects/prj_1/financial-summary${query}`
-  )
+  return new Request(`http://localhost/api/projects/prj_1/financial-summary${query}`)
 }
 
 beforeEach(() => {

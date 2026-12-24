@@ -46,9 +46,7 @@ const { layoutsRepo, projectCustomFieldsRepo, tenantsRepo, repository } =
     },
   }))
 
-vi.mock('../../tenants/export-policy.js', () => ({
-  requireWorkspaceExport: vi.fn(async () => true),
-}))
+vi.mock('../../tenants/export-policy.js', () => ({ requireWorkspaceExport: vi.fn(async () => true) }))
 
 vi.mock('../../tenants/tenants.repository.js', () => tenantsRepo)
 vi.mock('../../issues/issue-team-authorization.js', () => ({
@@ -259,6 +257,7 @@ beforeEach(() => {
 })
 
 describe('reports routes', () => {
+
   it('exports a report as CSV with a header row', async () => {
     repository.listReportTimeEntries.mockResolvedValue([
       {

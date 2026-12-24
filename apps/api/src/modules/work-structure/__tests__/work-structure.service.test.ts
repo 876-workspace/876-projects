@@ -257,10 +257,9 @@ function resetRepositoryDefaults() {
     deletedAt: null,
     ...data,
   }))
-  repository.updateGoal.mockImplementation(async (_tenantId, _id, patch) => ({
-    ...goalRow,
-    ...patch,
-  }))
+  repository.updateGoal.mockImplementation(
+    async (_tenantId, _id, patch) => ({ ...goalRow, ...patch })
+  )
   repository.deleteGoal.mockResolvedValue({
     status: 'deleted',
     clearedIssueCount: 0,
@@ -304,6 +303,7 @@ beforeEach(() => {
 })
 
 describe('listWorkItemTypes', () => {
+
   it('reports tenant-not-found for an unprovisioned organization', async () => {
     tenants.resolveTenant.mockResolvedValue(null)
 
@@ -315,6 +315,7 @@ describe('listWorkItemTypes', () => {
 })
 
 describe('createWorkItemType', () => {
+
   it('rejects a duplicate key with work-item-type-key-taken', async () => {
     repository.retrieveWorkItemTypeByKey.mockResolvedValue(typeRow)
 
@@ -378,6 +379,7 @@ describe('createWorkItemType', () => {
 })
 
 describe('retrieveWorkItemType', () => {
+
   it('reports work-item-type-not-found for an unknown id', async () => {
     const result = await service.retrieveWorkItemType('org_1', 'wit_missing')
 
@@ -387,6 +389,7 @@ describe('retrieveWorkItemType', () => {
 })
 
 describe('updateWorkItemType', () => {
+
   it('promotes a replacement default atomically', async () => {
     repository.retrieveWorkItemType.mockResolvedValue({
       ...typeRow,
@@ -480,10 +483,7 @@ describe('removeWorkItemType', () => {
   })
 
   it('does not archive a type that is still the default for an active Project', async () => {
-    repository.retrieveWorkItemType.mockResolvedValue({
-      ...typeRow,
-      isDefault: false,
-    })
+    repository.retrieveWorkItemType.mockResolvedValue({ ...typeRow, isDefault: false })
     repository.countProjectsDefaultingToWorkItemType.mockResolvedValue(1)
     const result = await service.removeWorkItemType('org_1', typeRow.id)
     expect(result.error?.code).toBe('projects/work-item-type-in-use')
@@ -506,27 +506,16 @@ describe('workflow states', () => {
     repository.listWorkflowStates.mockResolvedValue([teamState])
     repository.retrieveWorkflowStateByKey.mockResolvedValue(stateRow)
 
-    expect(
-      await service.resolveWorkflowStateByKey('tenant_1', 'review', 'team_1')
-    ).toEqual(teamState)
-    expect(
-      await service.resolveWorkflowStateByKey('tenant_1', 'todo', 'team_1')
-    ).toBeNull()
-    expect(
-      await service.resolveDefaultWorkflowState('tenant_1', 'team_1')
-    ).toEqual(teamState)
+    expect(await service.resolveWorkflowStateByKey('tenant_1', 'review', 'team_1')).toEqual(teamState)
+    expect(await service.resolveWorkflowStateByKey('tenant_1', 'todo', 'team_1')).toBeNull()
+    expect(await service.resolveDefaultWorkflowState('tenant_1', 'team_1')).toEqual(teamState)
     expect(repository.retrieveWorkflowStateByKey).not.toHaveBeenCalled()
   })
 
   it('falls back to tenant states for an uncustomized Team', async () => {
     repository.retrieveWorkflowStateByKey.mockResolvedValue(stateRow)
-    expect(
-      await service.resolveWorkflowStateByKey('tenant_1', 'todo', 'team_1')
-    ).toEqual(stateRow)
-    expect(repository.retrieveWorkflowStateByKey).toHaveBeenCalledWith(
-      'tenant_1',
-      'todo'
-    )
+    expect(await service.resolveWorkflowStateByKey('tenant_1', 'todo', 'team_1')).toEqual(stateRow)
+    expect(repository.retrieveWorkflowStateByKey).toHaveBeenCalledWith('tenant_1', 'todo')
   })
 
   it('lists visible states tagged with their owning Team', async () => {
@@ -696,11 +685,8 @@ describe('goals', () => {
   it('does not write an owner or Team when the Team is outside the Goal Project', async () => {
     repository.isGoalTeamAvailable.mockResolvedValue(false)
     const result = await service.createGoal('org_1', {
-      projectId: 'prj_1',
-      key: 'deliver',
-      name: 'Deliver release',
-      teamId: 'team_elsewhere',
-      ownerUserId: 'usr_1',
+      projectId: 'prj_1', key: 'deliver', name: 'Deliver release',
+      teamId: 'team_elsewhere', ownerUserId: 'usr_1',
     })
     expect(result.error?.code).toBe('projects/team-not-in-project')
     expect(repository.createGoal).not.toHaveBeenCalled()
@@ -781,18 +767,10 @@ describe('goals', () => {
   })
 
   it('previews the same summary normalization without writing a Goal', async () => {
-    repository.retrieveGoal.mockResolvedValue({
-      ...goalRow,
-      summary: 'Old summary',
-    })
-    const preview = await service.updateGoal(
-      'org_1',
-      'ms_1',
-      {
-        summary: '  Ship the revised workflow  ',
-      },
-      { dryRun: true }
-    )
+    repository.retrieveGoal.mockResolvedValue({ ...goalRow, summary: 'Old summary' })
+    const preview = await service.updateGoal('org_1', 'ms_1', {
+      summary: '  Ship the revised workflow  ',
+    }, { dryRun: true })
     expect(preview.data?.summary).toBe('Ship the revised workflow')
     expect(repository.updateGoal).not.toHaveBeenCalled()
     const applied = await service.updateGoal('org_1', 'ms_1', {
@@ -804,12 +782,7 @@ describe('goals', () => {
 
   it('rejects inaccessible or missing Goals in dry run before attempting a write', async () => {
     repository.retrieveGoal.mockResolvedValue(null)
-    const preview = await service.updateGoal(
-      'org_1',
-      'unknown',
-      { summary: 'Hidden Goal' },
-      { dryRun: true }
-    )
+    const preview = await service.updateGoal('org_1', 'unknown', { summary: 'Hidden Goal' }, { dryRun: true })
     expect(preview.error?.code).toBe('projects/goal-not-found')
     expect(repository.updateGoal).not.toHaveBeenCalled()
   })
@@ -960,6 +933,7 @@ describe('goals', () => {
 })
 
 describe('custom fields', () => {
+
   it('rejects a duplicate field key', async () => {
     repository.retrieveCustomFieldByKey.mockResolvedValue(fieldRow)
 
@@ -1179,6 +1153,7 @@ describe('setCustomFieldValue', () => {
 })
 
 describe('validateCustomFieldValues', () => {
+
   it('rejects a batch naming an unknown field', async () => {
     repository.retrieveCustomField.mockResolvedValue(null)
 
@@ -1288,6 +1263,7 @@ describe('getIssueStructure', () => {
 })
 
 describe('presets', () => {
+
   it('reports preset-not-found for an unknown key', async () => {
     const result = await service.applyPreset('org_1', 'marketing')
 

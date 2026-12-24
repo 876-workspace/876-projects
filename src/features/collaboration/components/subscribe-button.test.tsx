@@ -27,17 +27,13 @@ describe('SubscribeButton', () => {
     mocks.get.mockResolvedValue(sub(false))
     mocks.set.mockResolvedValueOnce(sub(true)).mockResolvedValueOnce(sub(false))
     render(<SubscribeButton subjectType="project" subjectId="prj_1" />)
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Subscribe' })
-    )
+    await userEvent.click(await screen.findByRole('button', { name: 'Subscribe' }))
     await userEvent.click(
       await screen.findByRole('button', { name: 'Unsubscribe' })
     )
     expect(mocks.set).toHaveBeenNthCalledWith(1, 'project', 'prj_1', true)
     expect(mocks.set).toHaveBeenNthCalledWith(2, 'project', 'prj_1', false)
-    expect(
-      await screen.findByRole('button', { name: 'Subscribe' })
-    ).toBeEnabled()
+    expect(await screen.findByRole('button', { name: 'Subscribe' })).toBeEnabled()
   })
 
   it('keeps the state and reports an update failure', async () => {

@@ -73,8 +73,8 @@ describe('POST /api/automation-rules/[ruleId]/test', () => {
       },
     })
 
-    expect((await POST(request({ subjectId: 'PROJ-9' }), context)).status).toBe(
-      404
-    )
+    expect(
+      (await POST(request({ subjectId: 'PROJ-9' }), context)).status
+    ).toBe(404)
   })
 })

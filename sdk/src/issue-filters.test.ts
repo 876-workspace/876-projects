@@ -1,21 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  createIssueDisplayState,
-  createIssueFilter,
-  createIssueViewState,
-  decodeIssueFilterParam,
-  encodeIssueFilterParam,
-  ISSUE_FILTER_MAX_CONDITIONS,
-  ISSUE_FILTER_MAX_JSON_BYTES,
-  issueFilterMentionsField,
-  issueFilterSchema,
-  legacyParamsToFilter,
-  parseIssueFilterJson,
-  parseIssueViewState,
-  serializeIssueViewState,
-  type IssueFilterCondition,
-} from './issue-filters.js'
+import { createIssueDisplayState, createIssueFilter, createIssueViewState, decodeIssueFilterParam, encodeIssueFilterParam, ISSUE_FILTER_MAX_CONDITIONS, ISSUE_FILTER_MAX_JSON_BYTES, issueFilterMentionsField, issueFilterSchema, legacyParamsToFilter, parseIssueFilterJson, parseIssueViewState, serializeIssueViewState, type IssueFilterCondition } from './issue-filters.js'
 
 function condition(
   overrides: Partial<IssueFilterCondition> = {}
@@ -30,6 +15,7 @@ function condition(
 }
 
 describe('issueFilterSchema', () => {
+
   it('rejects a fourth group level', () => {
     const deepest = createIssueFilter([condition()])
     const filter = {
@@ -100,11 +86,7 @@ describe('issueFilterSchema', () => {
     expect(
       issueFilterSchema.safeParse(
         createIssueFilter([
-          condition({
-            field: 'assignee',
-            operator: 'isEmpty',
-            value: 'user_1',
-          }),
+          condition({ field: 'assignee', operator: 'isEmpty', value: 'user_1' }),
         ])
       ).success
     ).toBe(false)

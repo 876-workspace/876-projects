@@ -55,7 +55,9 @@ describe('BudgetList', () => {
   })
 
   it('hides edit affordances without the edit permission', () => {
-    render(<BudgetList budgets={[makeBudget()]} {...props} canEdit={false} />)
+    render(
+      <BudgetList budgets={[makeBudget()]} {...props} canEdit={false} />
+    )
 
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()
     expect(

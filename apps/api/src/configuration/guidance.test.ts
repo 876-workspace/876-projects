@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { modelGuidanceInlineBudget } from './guidance.js'
 
 describe('model guidance configuration', () => {
+
   it('reads positive integer budget from environment', () => {
     expect(
       modelGuidanceInlineBudget({ MODEL_GUIDANCE_INLINE_CHARS: '4000' })

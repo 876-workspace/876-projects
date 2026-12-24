@@ -1,10 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  RoleDeletedSchema,
-  RoleListSchema,
-  RoleSchema,
-} from '../role.schema.js'
+import { RoleDeletedSchema, RoleListSchema, RoleSchema } from '../role.schema.js'
 
 function role(overrides: Record<string, unknown> = {}) {
   return {
@@ -24,10 +20,11 @@ function role(overrides: Record<string, unknown> = {}) {
 }
 
 describe('RoleSchema', () => {
+
   it('rejects a wrong object discriminator', () => {
-    expect(
-      RoleSchema.safeParse(role({ object: 'billing_member' })).success
-    ).toBe(false)
+    expect(RoleSchema.safeParse(role({ object: 'billing_member' })).success).toBe(
+      false
+    )
   })
 
   it('rejects an empty id', () => {
@@ -46,6 +43,7 @@ describe('RoleSchema', () => {
 })
 
 describe('RoleListSchema', () => {
+
   it('rejects a list whose item is not a role', () => {
     expect(
       RoleListSchema.safeParse({
@@ -60,6 +58,7 @@ describe('RoleListSchema', () => {
 })
 
 describe('RoleCreatedSchema and RoleDeletedSchema', () => {
+
   it('rejects a tombstone claiming deleted: false', () => {
     expect(
       RoleDeletedSchema.safeParse({
