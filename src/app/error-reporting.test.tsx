@@ -9,6 +9,7 @@ vi.mock('@sentry/nextjs', () => ({ captureException: vi.fn() }))
 vi.mock('@/design-system/adaptive/pwa/chunk-reload', () => ({
   useReloadOnChunkError: vi.fn(),
 }))
+vi.mock('next/navigation', () => ({ useParams: () => ({}) }))
 vi.mock('@/design-system/layout/page', () => ({
   Page: ({ children }: { children: React.ReactNode }) => <>{children}</>,
   PageTitle: ({ children }: { children: React.ReactNode }) => (
