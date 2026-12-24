@@ -2825,6 +2825,65 @@ const NON_TERMINAL_ORDER: Record<string, number> = {
   running: 3,
 }
 
+/**
+ * Records that the process of a running Execution is still alive, with the
+ * effects a heartbeat has in `updateProcessRuntime`: it moves the heartbeat
+ * unless the last one is under ten seconds old, and then also renews the
+ * lease of an open dispatch request. False when the Execution is in any other
+ * state, which only `updateProcessRuntime` can judge. The Execution is locked
+ * before its state is read, so a heartbeat never revives one that just ended.
+ */
+export async function recordProcessHeartbeat(params: {
+  tenantId: string
+  executionId: string
+  parentExecutionId?: string
+  now: bigint
+}): Promise<boolean> {
+  const leaseExpiresAt = params.now + BigInt(RUNNING_LEASE_SECONDS)
+  const alive = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+    WITH execution AS (
+      SELECT id FROM projects_executions
+      WHERE tenant_id = ${params.tenantId} AND id = ${params.executionId}
+        AND status = 'running'
+        AND session_outcome IS DISTINCT FROM 'cancelled'
+        ${params.parentExecutionId === undefined ? Prisma.empty : Prisma.sql`AND parent_execution_id = ${params.parentExecutionId}`}
+      FOR UPDATE
+    ), alive AS (
+      SELECT b.execution_id AS id, b.heartbeat_at
+      FROM projects_execution_runtime_bindings b
+      JOIN execution ON execution.id = b.execution_id
+      WHERE b.tenant_id = ${params.tenantId}
+        AND b.runtime_status IN ('connected', 'running')
+        AND b.runtime_updated_at IS NOT NULL
+      FOR UPDATE OF b
+    ), beat AS (
+      UPDATE projects_execution_runtime_bindings b
+      SET heartbeat_at = ${params.now}
+      FROM alive
+      WHERE b.execution_id = alive.id
+        AND (alive.heartbeat_at IS NULL OR alive.heartbeat_at <= ${params.now - 10n})
+      RETURNING b.execution_id AS id
+    ), renewed AS (
+      UPDATE projects_run_dispatch_items item
+      SET state = 'running', reason_code = NULL, reason_detail = NULL,
+        lease_expires_at = ${leaseExpiresAt}, updated_at = ${params.now}
+      FROM beat
+      WHERE item.tenant_id = ${params.tenantId} AND item.task_id = beat.id
+        AND item.state NOT IN (${Prisma.join([...TERMINAL_STATES])})
+      RETURNING item.id
+    ), attempts AS (
+      UPDATE projects_run_dispatch_attempts attempt
+      SET heartbeat_at = ${params.now}, lease_expires_at = ${leaseExpiresAt}
+      FROM renewed
+      WHERE attempt.tenant_id = ${params.tenantId}
+        AND attempt.item_id = renewed.id AND attempt.finished_at IS NULL
+      RETURNING attempt.id
+    )
+    SELECT id FROM alive
+  `)
+  return alive.length > 0
+}
+
 export async function updateProcessRuntime(params: {
   tenantId: string
   runId: string
@@ -3328,16 +3387,25 @@ The process exited with code ${exitCode} at ${time}. This is runtime evidence on
         ...(hasMetaPatch ? { metadata: mergedMeta ?? Prisma.DbNull } : {}),
       }
       if (binding) {
-        await tx.executionRuntimeBinding.update({
-          where: { executionId: execution.id },
-          data: {
+        // A heartbeat moves its own clock. Everything else is written only
+        // where it differs from what the binding holds.
+        const changed = Object.fromEntries(
+          Object.entries({
             ...data,
             ...(params.authority !== undefined &&
             binding.authority !== 'projects'
               ? { authority: params.authority }
               : {}),
-          },
-        })
+          }).filter(
+            ([column, value]) =>
+              !isDeepStrictEqual(binding[column as keyof typeof binding], value)
+          )
+        ) as Prisma.ExecutionRuntimeBindingUncheckedUpdateInput
+        if (Object.keys(changed).length > 0)
+          await tx.executionRuntimeBinding.update({
+            where: { executionId: execution.id },
+            data: changed,
+          })
       } else {
         await tx.executionRuntimeBinding.create({
           data: {

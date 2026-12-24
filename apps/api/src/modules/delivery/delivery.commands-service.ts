@@ -285,11 +285,8 @@ export async function listMachineCommands(
 ): Promise<ServiceResult<DaemonCommand[]>> {
   const tenant = await resolveEnabledTenant(organizationId)
   if (tenant.error) return tenant
-  const machine = await machineRepository.findMachineById(
-    tenant.data.id,
-    machineId
-  )
-  if (!machine)
+  // The daemon polls this: ask only whether the machine is there.
+  if (!(await machineRepository.machineExists(tenant.data.id, machineId)))
     return { data: null, error: getError('projects/machine-not-found') }
   if (!(await machineRepository.hasActiveMachineEnrollment(tenant.data.id, machineId)))
     return { data: null, error: getError('projects/forbidden') }
