@@ -174,9 +174,9 @@ const gatewayRow = {
 const gateway = usageAccount({
   accountRef: 'acct_gateway',
   name: 'deepseek',
-  providerKey: 'deepseek',
+  providerKey: 'vercel',
   harnessKey: null,
-  productName: 'DeepSeek',
+  productName: 'Vercel AI Gateway',
   planName: null,
   worstPercent: null,
   limits: [
@@ -277,7 +277,7 @@ export const USAGE_FIXTURES = {
     ],
     {
       headline:
-        'Codex runs out in about 25 min at this pace. Claude, Gemini and DeepSeek are on track.',
+        'Codex runs out in about 25 min at this pace. Claude, Gemini and Vercel AI Gateway are on track.',
     }
   ),
 } satisfies Record<string, FleetUsageSummary>

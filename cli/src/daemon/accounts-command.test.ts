@@ -664,4 +664,188 @@ describe('eight76 accounts CLI commands', () => {
       }),
     ])
   })
+
+  describe('mapping an install again', () => {
+    const saved = {
+      id: 'codex-deepseek',
+      harness: 'codex',
+      accountKey: 'deepseek',
+      configDir: '~/.codex-deepseek',
+      env: { CODEX_HOME: '~/.codex-deepseek', KEPT: 'yes' },
+      envFile: '~/.876/deepseek.env',
+      apiKeyEnv: 'AI_GATEWAY_API_KEY',
+      usageSource: 'vercel-ai-gateway' as const,
+      t3InstanceId: 't3-deepseek',
+      access: 'trusted' as const,
+      args: ['--search'],
+      rootSandbox: true,
+    }
+
+    const seed = () =>
+      writeAccountsConfig(home, {
+        accounts: {
+          deepseek: {
+            accountKey: 'deepseek',
+            label: 'deepseek',
+            providerKey: 'deepseek',
+            kind: 'api',
+          },
+        },
+        instances: { [saved.id]: saved },
+      })
+
+    const map = async (
+      extra: string[] = [],
+      account = 'deepseek',
+      harness = 'codex'
+    ) => {
+      const out = collector()
+      const code = await commandAccounts(
+        env,
+        out,
+        [
+          'map',
+          saved.id,
+          '--harness',
+          harness,
+          '--account',
+          account,
+          ...extra,
+        ],
+        { isRoot: false, resolveProjectApi: async () => null }
+      )
+      const instance = (await readAccountsConfig(home)).instances[saved.id]
+      return { code, instance, lines: out.lines.join('\n') }
+    }
+
+    it('keeps every setting the command was not asked to change', async () => {
+      await seed()
+      const { code, instance } = await map()
+      expect(code).toBe(0)
+      expect(instance).toEqual({ ...saved, confidence: expect.any(String) })
+    })
+
+    it('replaces the fields that were passed and merges env over the saved one', async () => {
+      await seed()
+      const { code, instance } = await map([
+        '--config-dir',
+        join(home, 'other-codex'),
+        '--api-key-env',
+        'OTHER_KEY',
+        '--t3-instance',
+        't3-other',
+        '--env',
+        'KEPT=changed',
+        '--env',
+        'ADDED=1',
+      ])
+      expect(code).toBe(0)
+      expect(instance).toEqual({
+        ...saved,
+        configDir: join(home, 'other-codex'),
+        apiKeyEnv: 'OTHER_KEY',
+        t3InstanceId: 't3-other',
+        env: { CODEX_HOME: '~/.codex-deepseek', KEPT: 'changed', ADDED: '1' },
+        confidence: expect.any(String),
+      })
+    })
+
+    it.each([
+      ['account', 'other', 'codex'],
+      ['harness', 'deepseek', 'opencode'],
+    ])(
+      'builds from the flags alone when the %s differs',
+      async (_name, account, harness) => {
+        await seed()
+        const { code, instance } = await map([], account, harness)
+        expect(code).toBe(0)
+        expect(instance).toEqual({
+          id: saved.id,
+          harness,
+          accountKey: account,
+          confidence: expect.any(String),
+        })
+      }
+    )
+
+    it('drops rootSandbox with --no-root-sandbox', async () => {
+      await seed()
+      const { instance } = await map(['--no-root-sandbox'])
+      expect(instance).not.toHaveProperty('rootSandbox')
+      expect(instance?.envFile).toBe(saved.envFile)
+    })
+
+    it('stores --usage-source and --env-file', async () => {
+      const { code, instance } = await map([
+        '--provider',
+        'deepseek',
+        '--api-key-env',
+        'AI_GATEWAY_API_KEY',
+        '--usage-source',
+        'vercel-ai-gateway',
+        '--env-file',
+        '~/.876/new.env',
+      ])
+      expect(code).toBe(0)
+      expect(instance).toMatchObject({
+        usageSource: 'vercel-ai-gateway',
+        envFile: '~/.876/new.env',
+      })
+    })
+
+    it('refuses another usage source and a secret-looking env file path, changing nothing', async () => {
+      await seed()
+      const unknown = await map(['--usage-source', 'openrouter'])
+      expect(unknown.code).toBe(2)
+      expect(unknown.lines).toContain('Expected: vercel-ai-gateway.')
+      const secret = await map(['--env-file', 'sk-ant-api03-1234567890abcdef'])
+      expect(secret.code).toBe(1)
+      expect(secret.lines).toContain('Refusing secret-looking value')
+      expect(secret.instance).toEqual(saved)
+    })
+
+    it('registers the 876 tools under the home directory for a saved ~ config dir', async () => {
+      await mkdir(join(home, '.claude-account4'), { recursive: true })
+      await writeAccountsConfig(home, {
+        accounts: {
+          claude4: {
+            accountKey: 'claude4',
+            label: 'claude4',
+            providerKey: 'anthropic',
+            kind: 'subscription',
+          },
+        },
+        instances: {
+          claude4: {
+            id: 'claude4',
+            harness: 'claude',
+            accountKey: 'claude4',
+            configDir: '~/.claude-account4',
+          },
+        },
+      })
+      const out = collector()
+      expect(
+        await commandAccounts(
+          env,
+          out,
+          [
+            'map',
+            'claude4',
+            '--harness',
+            'claude',
+            '--account',
+            'claude4',
+            '--json',
+          ],
+          { isRoot: false, resolveProjectApi: async () => null }
+        )
+      ).toBe(0)
+      const result = JSON.parse(out.lines[0]!)
+      expect(result.instance.configDir).toBe('~/.claude-account4')
+      expect(result.mcp.note).toContain(
+        join(home, '.claude-account4', '.claude.json')
+      )
+    })
+  })
 })

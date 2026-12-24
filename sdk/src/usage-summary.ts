@@ -375,7 +375,6 @@ function summarizeAccount(
 ): { summary: FleetUsageAccount; exhausted: Set<string> } {
   const readiness = account.readiness ?? fleetAccountReadiness(account, [], now)
   const unavailableReason = UNAVAILABLE_REASON[readiness.state] ?? null
-  const harnessKey = account.installs?.[0]?.harnessKey ?? null
   const exhausted = new Set<string>()
   const ranked = account.windows
     .filter((reading) => !reading.cleared)
@@ -398,15 +397,20 @@ function summarizeAccount(
     })
   const limits = ranked.map((entry) => entry.limit)
   const gateway = gatewayUsageCard(account, now)
+  // The gateway is the product, whichever tool's install holds the key.
+  const providerKey = gateway ? 'vercel' : account.providerKey
+  const harnessKey = gateway
+    ? null
+    : (account.installs?.[0]?.harnessKey ?? null)
   const unavailable = unavailableReason ? { reason: unavailableReason } : null
   return {
     exhausted,
     summary: {
       accountRef: account.accountRef,
       name: account.displayName ?? account.label,
-      providerKey: account.providerKey,
+      providerKey,
       harnessKey,
-      productName: productName(account.providerKey, harnessKey),
+      productName: productName(providerKey, harnessKey),
       planName: account.plan?.name ?? account.planLabel ?? null,
       worstPercent: worstFreshPercent({ limits, unavailable }),
       limits,
