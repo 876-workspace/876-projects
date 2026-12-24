@@ -139,7 +139,8 @@ describe('Recently completed card', () => {
       '/issues/PROJ-1'
     )
     expect(screen.getByRole('listitem')).toHaveTextContent('PROJ-1 · Projects')
-    expect(screen.getByRole('img', { name: 'Projects' })).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Issue completed' })).toBeVisible()
+    expect(screen.queryByRole('img', { name: 'Projects' })).toBeNull()
     expect(screen.getByRole('img', { name: 'Jo Henry' })).toBeVisible()
     expect(screen.queryByRole('link', { name: 'See all' })).toBeNull()
     expect(
@@ -147,7 +148,7 @@ describe('Recently completed card', () => {
     ).toHaveAttribute('href', '/issues?status=completed')
   })
 
-  it('shows the model once, with no harness mark and no tick', () => {
+  it('shows the model as a logo only, with no harness mark', () => {
     const { container } = render(
       card(
         feed(
@@ -161,11 +162,13 @@ describe('Recently completed card', () => {
         )
       )
     )
-    expect(screen.getByText('Claude Opus 5.6')).toBeVisible()
-    expect(screen.getByRole('listitem')).toHaveTextContent('+1')
+    expect(screen.queryByText('Claude Opus 5.6')).toBeNull()
+    expect(
+      screen.getByRole('img', {
+        name: 'Jo Henry, with Claude Opus 5.6 and 1 other model',
+      })
+    ).toHaveTextContent('+1')
     expect(container.querySelector('[data-testid^="harness-mark"]')).toBeNull()
-    // The row's only imagery is the project mark, the model logo and faces.
-    expect(container.querySelector('li .text-good')).toBeNull()
   })
 
   it('names the contributors and counts those not shown', () => {
@@ -182,7 +185,7 @@ describe('Recently completed card', () => {
     expect(stack).toHaveTextContent('+3')
   })
 
-  it('names the team, or counts several teams, beside the faces', () => {
+  it('shows the team mark without its name, and names it for assistive tech', () => {
     const team = { id: 't', name: 'Core', icon: null, color: '#112233' }
     const view = render(
       card(
@@ -198,7 +201,11 @@ describe('Recently completed card', () => {
         })
       )
     )
-    expect(screen.getByText('Core')).toBeVisible()
+    expect(screen.queryByText('Core')).toBeNull()
+    expect(screen.getByRole('img', { name: 'Core' })).toHaveAttribute(
+      'title',
+      'Core'
+    )
     expect(
       view.container.querySelector('[data-slot="team-mark"]')
     ).toHaveTextContent('C')
@@ -211,7 +218,8 @@ describe('Recently completed card', () => {
         })
       )
     )
-    expect(screen.getByText('2 teams')).toBeVisible()
+    expect(screen.queryByText('2 teams')).toBeNull()
+    expect(screen.getByRole('img', { name: 'Jo Henry' })).toBeVisible()
   })
 
   it('titles a project rollup with its count and previews the newest', () => {
@@ -497,7 +505,7 @@ describe('Goal and release rows', () => {
   it('shows a completed goal with its own mark and context', () => {
     render(card(feed(goalCompleted)))
 
-    expect(screen.getByRole('img', { name: 'Goal' })).toBeVisible()
+    expect(screen.getByRole('img', { name: 'Goal completed' })).toBeVisible()
     expect(screen.getByRole('link', { name: 'Faster Home' })).toHaveAttribute(
       'href',
       '/goals/goal_1'
@@ -512,7 +520,9 @@ describe('Goal and release rows', () => {
   it('shows a release with its version', () => {
     render(card(feed(released)))
 
-    expect(screen.getByRole('img', { name: 'Release' })).toBeVisible()
+    expect(
+      screen.getByRole('img', { name: 'Release published' })
+    ).toBeVisible()
     expect(screen.getByRole('link', { name: 'Projects 1.2' })).toHaveAttribute(
       'href',
       '/projects/p/releases/rel_1'
@@ -622,34 +632,104 @@ describe('Newly arrived rows', () => {
   })
 })
 
-describe('Row meta line on a phone', () => {
-  it('keeps the model whole and lets the label truncate first', () => {
-    const { container } = render(
+const opus = { key: 'claude-opus-5-6', name: 'Claude Opus 5.6' }
+const sonnet = { key: 'claude-sonnet-5-6', name: 'Claude Sonnet 5.6' }
+const gpt = { key: 'gpt-6.2-sol', name: 'GPT Sol 6.2' }
+const gemini = { key: 'gemini-3-pro', name: 'Gemini 3 Pro' }
+
+describe('Row type tiles', () => {
+  it.each([
+    ['Issue completed', issueRow],
+    ['Issues completed', rollup()],
+    [
+      'Issues completed',
+      rollup({
+        key: 'goal:g',
+        goal: { id: 'goal_1', key: 'G-1', name: 'Faster Home' },
+      }),
+    ],
+    ['Goal completed', goalCompleted],
+    ['Release published', released],
+  ] as const)('labels the row "%s" by its type, not its project', (label, row) => {
+    const { container } = render(card(feed(row)))
+    const tile = screen.getByRole('img', { name: label })
+    expect(tile).toHaveAttribute('data-slot', 'row-type')
+    expect(tile.querySelector('svg')).not.toBeNull()
+    // No project monogram in the tile or anywhere in the row.
+    expect(tile.textContent).toBe('')
+    expect(screen.queryByRole('img', { name: 'Projects' })).toBeNull()
+    expect(container.querySelectorAll('[data-slot="row-type"]')).toHaveLength(1)
+  })
+})
+
+describe('Row meta line', () => {
+  const people = [
+    { userId: 'r', name: 'Raheem McDonald', avatar: null },
+    { userId: 'a', name: 'Al Roe', avatar: null },
+  ]
+  const withAll = (models: Row['attribution']['models'], modelCount: number) =>
+    render(
       card(
         feed({
           ...issueRow,
           attribution: {
             ...attribution,
-            models: [{ key: 'claude-opus-5-6', name: 'Claude Opus 5.6' }],
-            modelCount: 1,
+            people,
+            peopleCount: 3,
+            models,
+            modelCount,
           },
         })
       )
     )
-    const model = container.querySelector('[data-slot="row-model"]')!
 
-    expect(model).toHaveTextContent('Claude Opus 5.6')
-    expect(model).toHaveClass('shrink-0')
-    expect(model).not.toHaveClass('truncate')
-    expect(model.parentElement).toHaveClass('shrink-0')
-    expect(container.querySelector('[data-slot="model-name"]')).not.toHaveClass(
-      'truncate'
-    )
-    const label = container.querySelector('[data-slot="row-label"]')!
-    expect(label).toHaveClass('truncate', 'min-w-0')
-    // The faces share the label's side and never shrink.
+  it('shows no names as text and names everyone in the group label', () => {
+    const { container } = withAll([opus, sonnet], 2)
+    const meta = container.querySelector('[data-slot="row-attribution"]')!
+    const label =
+      'Raheem McDonald and 2 others, with Claude Opus 5.6 and Claude Sonnet 5.6'
+    expect(meta).toHaveAttribute('role', 'img')
+    expect(meta).toHaveAccessibleName(label)
+    expect(meta).toHaveAttribute('title', label)
+    const line = meta.parentElement!
+    for (const name of ['Raheem McDonald', 'Al Roe', 'Opus', 'Sonnet'])
+      expect(line.textContent).not.toContain(name)
+    // The time is alone on the left; the group sits hard right.
+    expect(line.firstElementChild?.tagName).toBe('TIME')
+    expect(line.lastElementChild).toBe(meta)
+  })
+
+  it('renders one logo for two models of the same brand', () => {
+    const { container } = withAll([opus, sonnet], 2)
+    const logos = container.querySelector('[data-slot="row-models"]')!
+    expect(logos).toHaveAttribute('aria-hidden')
+    expect(logos.querySelectorAll('img, span[aria-hidden]')).toHaveLength(1)
+  })
+
+  it('counts the models beyond those listed', () => {
+    const { container } = withAll([opus, gpt, gemini], 4)
+    const logos = container.querySelector('[data-slot="row-models"]')!
+    expect(logos).toHaveTextContent('+1')
+    expect(logos.querySelectorAll('img, span[aria-hidden]')).toHaveLength(3)
     expect(
-      within(label.parentElement!).getByRole('img', { name: 'Jo Henry' })
-    ).toHaveClass('shrink-0')
+      screen.getByRole('img', {
+        name: 'Raheem McDonald and 2 others, with Claude Opus 5.6, GPT Sol 6.2, Gemini 3 Pro and 1 other model',
+      })
+    ).toBeVisible()
+  })
+
+  it('never wraps, and the faces and logos never shrink', () => {
+    const { container } = withAll([opus], 1)
+    const meta = container.querySelector('[data-slot="row-attribution"]')!
+    expect(meta.parentElement).toHaveClass('flex-nowrap', 'whitespace-nowrap')
+    expect(meta).toHaveClass('shrink-0')
+    expect(container.querySelector('[data-slot="row-people"]')).toHaveClass(
+      'shrink-0'
+    )
+    expect(container.querySelector('[data-slot="row-models"]')).toHaveClass(
+      'shrink-0'
+    )
+    for (const logo of meta.querySelectorAll('[data-slot="row-models"] > *'))
+      expect(logo).toHaveClass('shrink-0')
   })
 })
