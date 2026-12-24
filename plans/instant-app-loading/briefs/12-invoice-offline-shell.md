@@ -4,7 +4,7 @@ Issue: INV-676 · Report: `plans/instant-app-loading/reports/12-invoice-offline-
 
 ## Objective
 
-Opening Invoice on a device that has visited before shows its themed frame and the right skeleton at once, with no customer, financial or organization data stored. An update never interrupts unsaved work. Follow D01, D02, D03 and D09.
+Opening Invoice on a device that has visited before shows its themed frame and the right skeleton at once, with no customer, financial or organization data stored. An update never interrupts unsaved work. Follow D01, D02, D03, D09 and D13.
 
 ## Scope
 
@@ -30,6 +30,7 @@ Repository `876-workspace/876`.
 - Drop the worker's own copies of static files. They are already kept by the browser with a one-year `immutable` rule.
 - Mount registration with `updateMode="prompt"` and `onlineMode="notify"`. Replace `PwaProvider`'s own update handling with the shared one, so there is one update message. It waits for unsaved forms: find how Invoice marks a form with unsaved changes, and connect it. If it has no marker, add `data-dirty` in the shared form wrapper.
 - Add the offline banner Console uses, from the shared package, if Invoice has none. A payment or invoice form submitted offline must fail with its existing message and keep its input. Never queue it.
+- The phone dock in the stored page has Invoice's logo and its fixed icons and labels, as links, by the rules in Phase 5. An item that depends on a permission is a neutral shape.
 - Set the flag in the signed-in frame; remove it at sign-out and on the sign-in page.
 - `public/_headers` for `/sw.js`: the same rules as Console. Today Invoice's has none.
 - The offline text: "You're offline" and "Reconnect to open 876 Invoice."

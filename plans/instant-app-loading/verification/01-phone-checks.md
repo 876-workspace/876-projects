@@ -8,6 +8,8 @@ Do these on a real iPhone (installed app and Safari tab) and a low-cost Android 
 | Watch the change from the stored shell to the real page | No blank moment between them | | | |
 | Tap each dock item once | Item active at once; skeleton or page, never the old page frozen | | | |
 | Turn on airplane mode, close and open the app | Frame, then the offline message with Try again | | | |
+| Still in airplane mode, tap each dock item | Real icons and labels; each section's own skeleton with the offline message | | | |
+| Leave while a page is loading, come back after 10 seconds | The page loads by itself, with no error screen | | | |
 | Turn airplane mode off | The page loads without another tap | | | |
 | Sign out, close and open the app | Themed background, then sign-in; no frame skeleton | | | |
 | Sign in with Google | Works the first time | | | |

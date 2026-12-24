@@ -33,6 +33,7 @@ Repository `876-workspace/876`.
 | `@876/ui/navigation` | store, `NavigationArrival`, `NavigationRegion`, `useNavigationTarget`, `createRouteSkeletons(list)`, `MainNavigationLink` | the route list |
 | `@876/ui/app-shell` | shell document, shell script, flag component, `shell=off` removal, sign-out clearing | name, frame skeleton, route list, offline text |
 | `@876/ui/nav-progress` | reads the navigation store | nothing |
+| `@876/ui/connection-recovery` | `useConnectionRecovery`, `isConnectionError`, the reconnecting and connection-lost pages, `sendClientError` | the report address and app name |
 
 - The navigation store must be one instance per page. `instrumentation-client.ts` and the components must import the same module; prove it in a built bundle, because a duplicate would silently do nothing.
 - Apps that have not adopted the store must keep a working progress bar. If `nav-progress` hears nothing from the store it has no other start, so add the store to every app that mounts `NavProgress` in this phase. It is one line in `instrumentation-client.ts` and one component.

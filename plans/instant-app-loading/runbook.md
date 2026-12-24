@@ -2,11 +2,15 @@
 
 ## Status
 
+Listed in the order the phases run.
+
 | Phase | Issue | Branch | Worker | Status |
 | --- | --- | --- | --- | --- |
 | 1 | PROJ-1191 | feature/instant-app-loading-01-measurements-in-projects | Claude Duet | Ready |
-| 2 | PROJ-1192 | feature/instant-app-loading-02-streamed-frame-in-projects | Claude Duet | Ready |
+| 19 | CORE-193 | feature/instant-app-loading-19-database-connections-in-876-services | Claude Duet | Ready |
+| 20 | CORE-194 | feature/instant-app-loading-20-app-permission-check-in-core | Claude Duet | Ready |
 | 3 | PROJ-1193 | feature/instant-app-loading-03-start-up-reads-in-projects | Claude Duet | Ready |
+| 2 | PROJ-1192 | feature/instant-app-loading-02-streamed-frame-in-projects | Claude Duet | Ready |
 | 4 | PROJ-1194 | feature/instant-app-loading-04-navigation-feedback-in-projects | Claude Duet | Ready |
 | 5 | PROJ-1195 | feature/instant-app-loading-05-offline-shell-in-projects | Claude Duet | Ready |
 | 6 | PROJ-1196 | feature/instant-app-loading-06-home-sections-in-projects | Claude Duet | Ready |
@@ -25,7 +29,7 @@
 | None | PROJ-1200 | None | Orchestrator | Waiting for Phases 7, 14 and 15 |
 | None | PROJ-1201 | None | Orchestrator | Waiting for Phase 3 |
 
-Initiative: Instant loading and offline app shell. Goals: one each in PROJ, UI, CON and INV.
+Initiative: Instant loading and offline app shell. Goals: one each in PROJ, UI, CON, INV and CORE.
 
 ## Time frame
 
@@ -50,9 +54,9 @@ The owner expects about a week. `main` will have moved a long way by then, so `b
 ## Release
 
 1. Ask the other orchestrators who the release owner is for each repository. Hand off if it is not this session.
-2. Projects first: the API (Phase 3 adds a route), then the web app. Watch it for a day.
-3. Do `verification/01-phone-checks.md` for Projects before Console and Invoice are released.
-4. Then 876 once: Billing and CRM first, then Console and Invoice.
+2. Server time (Phases 1, 19, 20, 3). Create the Hyperdrive configurations and put their ids in `wrangler.jsonc`. Deploy Core, watch it for an hour, then the other services and Console. Then the Projects API, then the Projects web app. Measure again and write the figures in `research/01-live-measurements.md`.
+3. Projects interface (Phases 2, 4 to 7, 16). Do `verification/01-phone-checks.md` for Projects, and watch it for a day.
+4. Console and Invoice (Phases 8 to 15, 17): Billing and CRM first, then Console and Invoice, with their phone checks.
 5. If the stored shell misbehaves, build with `APP_SHELL=off` and deploy the web app again. Devices drop it on their next visit.
 
 People with the app open keep the old worker until they accept the update or close the app.

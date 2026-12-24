@@ -4,7 +4,44 @@ Issue: PROJ-1193 · Report: `plans/instant-app-loading/reports/03-start-up-reads
 
 ## Objective
 
-The signed-in frame needs at most four rounds of reads, no read happens twice, and everything the frame needs from the Projects API comes in one request. Follow D08.
+The signed-in frame waits for the session and one access request. No read happens twice, and the optional parts of the frame come in one more request that nothing waits for. Follow D08.
+
+## Corrected facts, 2026-12-24
+
+Read `research/03-access-checks-and-database-connections.md` first. Where this section differs from the rest of the Brief, this section wins.
+
+- Rounds 2 to 8 below do not go from the web app to Core. They go to the Projects API in Germany (`/v1/host/...`), which asks Core when it has no answer from the last 60 s. Each costs about 0.28 s before any work.
+- `requireApiPermission` runs the same chain for every `/api/` route, so background requests are as slow as pages.
+- Phase 20 gives Core one request with the person, memberships, subscription, app membership and flags.
+
+So the target is: **one request for the session, one for access, and no other before the frame.** Both use the Projects API. Add the second as a host route beside its neighbours in `apps/api/src/modules/host-services/`:
+
+```ts
+// POST /v1/host/platform/access/start
+type AccessStartArgs = { appSlug: string; preferredOrganizationId: string | null }
+type AccessStart = {
+  user: HostUser
+  memberships: RoutingMembership[]
+  organizationId: string | null
+  subscription: HostSubscription | null
+  membership: HostAppMembership | null
+  features: { slug: string }[]
+  modules: ModuleState[] | null
+  modulesErrorCode: string | null     // keeps projects/tenant-not-found
+}
+```
+
+- The provider calls Core's `appAccess.start` once with the person's own token. `modules` comes from the Projects database, read once the organization is known.
+- `context.ts` and `access-context.ts` take their answers from this one `cache()` function. Their rules, order of checks and results do not move or change. `requireApiPermission` gets the same benefit without its own edit.
+- The provider lives in `876-workspace/876` (`packages/projects-provider-876`). Change it there in the same phase, on a branch of that repository. The local identity provider answers the same route from its own tables.
+- Do not cache this answer.
+- The frame request in section 2 keeps the optional parts: custom modules, workspace, notification count, triage and preferences. It starts when the organization is known and never holds the frame. Take `modules` out of it.
+- In section 1, only the subscription, app id and member list rules still matter, for callers outside the frame.
+
+Acceptance criteria added:
+
+- [ ] Before the frame, a full load makes two requests to the Projects API and none to Core.
+- [ ] An `/api/` route makes the same two before its own work.
 
 ## Scope
 
@@ -112,11 +149,11 @@ Delete what is no longer called: the layout's separate reads and any helper left
 
 ## Acceptance criteria
 
-- [ ] At most four rounds before the frame, proved by a test.
+- [ ] The two requests above are proved by a test with recorded clients.
 - [ ] No read is repeated in one request.
 - [ ] The frame makes one Projects API request besides the session.
 - [ ] Access results are the same as before for every case tested.
 
 ## Release note for the orchestrator
 
-The API must be deployed before the web app.
+Order: Core with Phase 20, then the Projects API with the new provider, then the web app.

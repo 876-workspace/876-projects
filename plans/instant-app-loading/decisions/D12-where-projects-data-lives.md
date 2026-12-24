@@ -6,11 +6,11 @@ The Projects database is in Germany, because hosted databases ran out of free tr
 
 ## Decision
 
-Recommended default: leave the database and the Projects API where they are. Settle the question from PROJ-1201 after Phase 3, when the frame needs one Projects request instead of about six.
+Recommended default: leave the database and the Projects API where they are. Settle the question from PROJ-1201 after Phase 3, when a page needs one or two requests to Germany before it shows, instead of about nine.
 
 ## Rationale
 
-One crossing costs about a tenth of a second, which may be acceptable. Six in a row are not, and Phase 3 removes them without moving anything.
+One crossing costs about 0.28 s, measured on 2026-12-24 over 175 pairs of requests. Nine in a row cost about 2.5 s. Phase 3 removes most of them without moving anything. The one or two that stay are still noticeable, so this question matters more than it first seemed.
 
 ## Alternatives considered
 

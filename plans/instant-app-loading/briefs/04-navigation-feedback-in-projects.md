@@ -25,6 +25,8 @@ Repository `876-workspace/876-projects`.
 - `find "src/app/(app)" -name loading.tsx` found two files: triage and project software.
 - `PROJECTS_NAVIGATION` in `sdk/src/product/navigation.ts` is still the list of main destinations.
 
+- `src/design-system/adaptive/pwa/use-connection-recovery.ts` and `connection-recovery-page.tsx` were added on 2026-12-24 (pull request 582). They reload a page whose connection dropped.
+
 ## Requirements
 
 ### 1. Navigation store
@@ -140,7 +142,13 @@ Do not change what is read, filtered or permitted.
 
 `MainNavigationLink` wraps `Link` for the sidebar, dock and More: `prefetch={false}` until `pointerenter`, `pointerdown` or `focus`, then `prefetch={null}`. Set `prefetch={false}` on record links in tables and lists. Check in the production build that a touch does start the request.
 
-### 8. Check
+### 8. Dropped connections
+
+- `ReconnectingPage` shows the route skeleton for the current path instead of its generic bars, so a dropped page looks like a loading one.
+- A move that fails because the connection dropped stays pending while the recovery retries, and shows one skeleton, not two in turn.
+- While offline, a tap keeps the current page and shows the offline banner. It must not open the browser's own offline page.
+
+### 9. Check
 
 `scripts/check-route-skeletons.mjs` fails when an entry in `PROJECTS_NAVIGATION` has no route skeleton, or a listed section has no `loading.tsx`. Add it beside the other `check:` scripts and to whatever runs them in CI.
 

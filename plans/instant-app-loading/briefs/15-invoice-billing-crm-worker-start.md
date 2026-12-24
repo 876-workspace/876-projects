@@ -41,6 +41,8 @@ router.use('/invoices', lazyRouter(() => import('./modules/invoices/routes')))
 
 Apply the Phase 14 steps that apply: page manifests, server Sentry, development pages, browser-only code in the server bundle, and the bundle check. Invoice wraps its config with the Sentry plugin, while Console uses a small server module on Workers. Take Console's approach only if errors still arrive with the same detail and scrubbing.
 
+Requests for script files from an earlier release reach Invoice's Worker and get a 307 to sign-in, after 1 to 2 s of CPU (14 in 24 hours on 2026-12-24). Answer any missing file under `/_next/static/` with a plain 404 before the app loads, in all three web Workers. An open page then takes its existing reload path for a missing script.
+
 ### 3. Fewer cold starts per page
 
 For the invoice list, one invoice and Home, list the requests to Billing and CRM made for one page view. Where two requests ask for the same record, make one. Where several small ones always go together, list them for a combined route; build it only if it is as small as Phase 11's settings route.
@@ -52,6 +54,7 @@ For the invoice list, one invoice and Home, list the requests to Billing and CRM
 
 ## Tests
 
+- A missing `/_next/static/` file gives 404 with no redirect, and the app is not loaded.
 - The list of routes and their middleware order is equal before and after, produced by a script from the running app.
 - A route in a lazily loaded group: signed out, wrong organization, missing permission and success give today's results.
 - Two first requests at once to one group both succeed.

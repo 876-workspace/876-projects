@@ -7,11 +7,12 @@ Read this file and your Brief before starting. Do all of the work yourself in yo
 | Repository | Phases | Integration branch |
 | --- | --- | --- |
 | `876-workspace/876-projects` | 1 to 7, 16, 18 | `feature/instant-app-loading` |
-| `876-workspace/876` | 8 to 15, 17, 18 | `feature/instant-app-loading` |
+| `876-workspace/876` | 19, 20, 8 to 15, 17, 18, and the provider part of 3 | `feature/instant-app-loading` |
 
 The plan lives only in `876-projects`, in `plans/instant-app-loading/`. Reports for phases in `876` are also written there.
 
 - Each phase has its own branch: `feature/instant-app-loading-NN-<slug>`, where `<slug>` is the Brief's file name without its number.
+- Order: 1, 19, 20, 3, then 2, 4 to 7, then 8 to 18 (D14). Phase numbers are names, not the order.
 - The first phase in a repository starts from the integration branch. Each later one starts from the phase before it, so work does not wait for a merge.
 - Each phase opens one pull request to the integration branch, or to the previous phase's branch while that is unmerged. Never open one to `main`.
 - Never push to `main`, force-push a shared branch, deploy, run a migration against a live database, or change Cloudflare settings.

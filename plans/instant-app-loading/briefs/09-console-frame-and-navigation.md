@@ -38,6 +38,8 @@ Repository `876-workspace/876`.
 
 Record the rounds before the frame, as Phase 3 did. Console reads its own database for grants and Core for the account and staff membership. Start independent ones together. Do not keep any access answer between requests.
 
+Phase 20 adds one Core request for an app's access answers. Use it where Console reads the account, memberships and permissions separately and the answers are the same. Console's own grants stay in its database and are still checked.
+
 ### 3. Navigation
 
 - Build the route list from `nav-config.ts`, the app sidebar and the workspace sidebar. Reuse the existing skeletons and their column files.
@@ -47,7 +49,11 @@ Record the rounds before the frame, as Phase 3 did. Console reads its own databa
 - Use `MainNavigationLink` in the sidebar, dock and More. Set `prefetch={false}` on record links in lists.
 - Where a section has a `loading.tsx`, make it and the route list use one skeleton. Run `scripts/check-app-structure.mjs`.
 
-### 4. Timing
+### 4. Dropped connections
+
+Use `@876/ui/connection-recovery` in Console's error pages, as Projects does, and add a `/api/client-errors` route with the same limits and fields.
+
+### 5. Timing
 
 Add `apps/console/worker.ts` with `withWorkerTiming`, point `main` at it, and add the new timings to Console's vitals. Console stores vitals through its own route; follow its schema. A database change is out of scope: if stored columns cannot hold the timings, log them and list the storage as a follow-up.
 

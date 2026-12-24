@@ -6,13 +6,13 @@ Goal: Instant loading and navigation in 876 Projects
 
 ## Summary
 
-876 Projects, Console and Invoice open on a blank white page and appear frozen after a tap. This plan makes the interface come from the device and the first bytes, keeps business data on the server, and cuts the server time behind it. Projects goes first. Console and Invoice then take the proven parts from the shared packages.
+876 Projects, Console and Invoice open on a blank white page and appear frozen after a tap. This plan makes the interface come from the device and the first bytes, keeps business data on the server, and cuts the server time behind it. The server work that helps every app ships first, then Projects. Console and Invoice then take the proven parts from the shared packages.
 
 Nothing here stores business data on a device, and nothing adds a branded loading screen.
 
 ## Verified current state
 
-Read from `main` on 2026-12-23 (876-projects `ed283885f`, 876 `a5e9d720c`) and measured against the live apps the same day. Figures are in `research/01-live-measurements.md`.
+Read from `main` on 2026-12-23 and measured against the live apps the same day, then checked again on 2026-12-24 (876-projects `f0f9f2961`, 876 `5e93e470d`). Figures are in `research/01-live-measurements.md` and `research/03-access-checks-and-database-connections.md`.
 
 | Symptom | Cause | Evidence |
 | --- | --- | --- |
@@ -22,10 +22,14 @@ Read from `main` on 2026-12-23 (876-projects `ed283885f`, 876 `a5e9d720c`) and m
 | Theme script "not working" | It is correct, but it cannot run before the document arrives | `theme-script.tsx` in both repositories |
 | Frozen after a tap | The router has no loading boundary to show, and pages await access checks above their own Suspense | Projects: 2 `loading.tsx` for about 205 signed-in pages. Invoice: 6 for about 224. Console: 92 for 318 |
 | Skeleton flashes by | The page frame and its data arrive together after the wait, so the fallback shows for a moment | `issues/(list)/page.tsx` awaits access and six reads before returning |
-| Slow data in Projects | About 13 rounds of reads in sequence. The web Worker runs in us-east-1, the Projects API and database in eu-central-1, Core in us-east-1 | Live Worker settings; `context.ts`, `access-context.ts`, `(app)/layout.tsx` |
+| Slow pages and background requests in Projects | About nine access steps in sequence, each from the web app in us-east-1 to the Projects API in eu-central-1. A step does 9 ms of work and takes 281 ms (175 samples) | `context.ts`, `access-context.ts`, `api-permission.ts`; request logs |
+| One access step takes 1.7 s | Core reads permissions in about ten steps, one after another | `retrieveMyAppRuntimeMembership` in `app-access.service.ts`; 49 samples |
+| Every Core read is slow | Core, six other services and Console open a new database connection for every query. Hyperdrive was planned on 2026-12-18, failed on a token permission, and was never connected | `maxUses: 1` in eight clients; one Hyperdrive configuration in the account |
 | One read made twice | The subscription is read in `context.ts` and again by `resolvePlatformAppId`, which has its own cache | `src/lib/clients/platform-app.ts` |
 | Nothing on the device | Projects' service worker has no fetch handler and clears all caches. Console and Invoice store only an offline page, icons and, in Invoice, static files | `public/sw.js`, `scripts/serwist-shell-worker.ts`, `apps/invoice/src/app/sw.ts` |
 | Extra delay on every request | Console's and Invoice's workers answer every same-origin GET by fetching it themselves | the last `runtimeCaching` rule in both workers |
+
+Pull request 582 (2026-12-24) already makes a page reload by itself when its connection drops. Phases 4, 5 and 8 build on it.
 
 What is already right and stays: hashed static files are served with `immutable` from Cloudflare's cache; `ThemeScript`; `NavProgress`; Console's `loading.tsx` coverage; the `data-loading` and `navigation-performance` rules.
 
@@ -65,6 +69,8 @@ tap or launch
 - [What may be shared between requests](decisions/D08-shared-reads.md)
 - [Service worker updates](decisions/D09-service-worker-updates.md)
 - [Time and size targets](decisions/D10-time-and-size-targets.md)
+- [Interface assets available offline](decisions/D13-interface-assets-offline.md)
+- [Release order](decisions/D14-release-order.md)
 - [OPEN: Where web pages render](decisions/D11-where-web-pages-render.md)
 - [OPEN: Where Projects data lives](decisions/D12-where-projects-data-lives.md)
 
@@ -90,8 +96,10 @@ tap or launch
 | 16 | Browser journeys in Projects | PROJ-1198 | 876-projects | briefs/16-browser-journeys-in-projects.md |
 | 17 | Browser journeys in Console and Invoice | INV-679 | 876 | briefs/17-browser-journeys-in-console-and-invoice.md |
 | 18 | Loading, navigation and offline app guide | PROJ-1199 | both | briefs/18-loading-and-offline-guide.md |
+| 19 | Database connections in 876 services | CORE-193 | 876 | briefs/19-database-connections-in-876-services.md |
+| 20 | App permission check in Core | CORE-194 | 876 | briefs/20-app-permission-check-in-core.md |
 
-Phases 1 to 7 run in order. Phase 8 needs 2, 4 and 5. Phases 9 to 15 need 8. Phase 16 needs 1 to 7, Phase 17 needs 9 to 13, and Phase 18 is last.
+Phases 19 and 20 were added on 2026-12-24 and run early; imported Briefs keep their numbers. Order: 1, 19, 20, 3, 2, 4, 5, 6, 7, then 8 to 18. Phase 3 needs 20. Phase 2 needs 3. Phases 1 and 19 can run together. Phase 8 needs 2, 4 and 5. Phases 9 to 15 need 8. Phase 16 needs 1 to 7, Phase 17 needs 9 to 13, and Phase 18 is last.
 
 Two studies sit beside the phases and belong to the orchestrator: PROJ-1200 (Workers or a Node server) and PROJ-1201 (where Projects data lives). They settle the two open Decisions. No phase waits for them.
 
@@ -101,13 +109,15 @@ Two studies sit beside the phases and belong to the orchestrator: PROJ-1200 (Wor
 | --- | --- | --- |
 | Access control | affected | Phases 2, 9, 11: the frame streams before access is known. Page guards stay and are tested |
 | Data on the device | affected | Phases 5, 10, 12: only the static shell. Tests list every stored file |
-| Projects API and SDK | affected | Phase 3 adds one read route and one SDK method |
+| Projects API and SDK | affected | Phase 3 adds two read routes and two SDK methods |
+| Core | affected | Phase 19 changes how it reaches the database; Phase 20 adds one read route. Access rules do not change |
+| Billing, CRM, Work, Time, Personalization, Communications | affected | Phase 19: the connection only. No query or transaction changes |
 | Database | n/a | No schema change |
 | Shared UI | affected | Phase 8 |
 | Money and Billing contracts | reuse | Phase 15 changes loading only; no contract, calculation or transaction changes |
 | Analytics and errors | reuse | The existing vitals routes, Sentry and PostHog |
 | Community (self-hosted) Projects | affected | Everything must also work with local identity and no Cloudflare |
-| Application resilience plan (CORE-161) | related | Phases 10 and 11 there change the same shells. Whichever merges second adapts |
+| Application resilience plan (CORE-161) | reuse | Merged. Phases 9 to 12 keep the shells and failure states it added |
 | INV-453 | related | Phase 17 covers its journeys; close it with INV-679 |
 
 ## Risks
@@ -118,6 +128,8 @@ Two studies sit beside the phases and belong to the orchestrator: PROJ-1200 (Wor
 | Safari has refused pages answered by our worker before | The worker never answers with a network response, only with the stored page. Real pages are loaded by the browser itself (D02). Checked on a real iPhone before release |
 | A page renders before its access check | React renders pages beside their layout, so a layout was never the boundary. Every page keeps its guard, and tests assert it (D06) |
 | A bad shell reaches devices | One build setting replaces the worker with one that does nothing and takes over at once (D03) |
+| Hyperdrive runs out of connections | Each limit stays well below its role's pool. Core goes first and is watched for an hour. Removing the binding goes back |
+| A combined access answer lets someone in wrongly | It calls the same services in the same order. Every refusal case is compared before and after (Phase 20) |
 | Skeletons hide a slow server | Phases 3, 7, 14 and 15 reduce server time, and data-ready time is measured apart from shell time |
 | More Worker CPU from prefetching | Links load ahead only on touch or hover (D05) |
 

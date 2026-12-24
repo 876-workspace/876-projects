@@ -45,7 +45,7 @@ Money and dates must never appear in a default format and then change. Pages tha
 
 ### 3. Read order
 
-Record the rounds before the frame, then bring them to at most four, as in Phase 3: read the subscription once, start the user and membership reads together, keep the platform app id in memory, and start access, finance access, features and settings as soon as the organization is confirmed.
+Use Core's combined access request from Phase 20, as Projects does in Phase 3. Record the rounds before the frame, then bring them to at most two beside the session: read the subscription once, start the user and membership reads together, keep the platform app id in memory, and start access, finance access, features and settings as soon as the organization is confirmed.
 
 The settings come from Billing in three requests: branding, regional and money. Each can start its own cold Billing instance. If Billing already has a route that returns them together, use it. If not, add one read route in Billing with an SDK method, following its neighbours, which returns the same three values from the same services.
 
@@ -65,7 +65,11 @@ For each section layout:
 - Add `src/app/(app)/loading.tsx` and one per main section, all from the route list. Follow the stacking rule and run `scripts/check-app-structure.mjs`. A `loading.tsx` does not cover the layout beside it, so the section above needs one that does.
 - `useNavigationTarget()` for the active item, `MainNavigationLink` for main navigation, `prefetch={false}` for record links in lists.
 
-### 6. Timing
+### 6. Dropped connections
+
+Use `@876/ui/connection-recovery` in Invoice's error pages, and add a `/api/client-errors` route with the same limits and fields. A form with unsaved text is never reloaded by it.
+
+### 7. Timing
 
 Add `apps/invoice/worker.ts` with `withWorkerTiming`. Send the new timings through the existing PostHog setup with route patterns only: no names, ids, amounts or addresses.
 
@@ -92,7 +96,7 @@ Add `apps/invoice/worker.ts` with `withWorkerTiming`. Send the new timings throu
 ## Acceptance criteria
 
 - [ ] First bytes hold the themed frame skeleton.
-- [ ] At most four rounds of reads before the frame.
+- [ ] At most two rounds of reads before the frame, beside the session.
 - [ ] The tapped item is active at once; a matching skeleton shows after 80 ms when the page is not ready.
 - [ ] Every page has its own access check, enforced by a test.
 

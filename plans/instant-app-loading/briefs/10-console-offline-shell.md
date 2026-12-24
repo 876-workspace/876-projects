@@ -4,7 +4,7 @@ Issue: CON-234 · Report: `plans/instant-app-loading/reports/10-console-offline-
 
 ## Objective
 
-Opening Console on a device that has visited before shows its themed frame and the right skeleton at once, with nothing about any operator, person or organization stored. Follow D01, D02, D03 and D09.
+Opening Console on a device that has visited before shows its themed frame and the right skeleton at once, with nothing about any operator, person or organization stored. Follow D01, D02, D03, D09 and D13.
 
 ## Scope
 
@@ -26,6 +26,7 @@ Repository `876-workspace/876`.
 - Never answer `/login`, `/access-denied`, `/access-unavailable`, `/callback`, `/auth`, `/api`, `/monitoring`, `/dev` or `/design`.
 - The frame skeleton shows neutral bars for navigation, because items depend on permissions. Page titles in the skeleton are the plain section names.
 - The saved Look affects colours. If it is applied by an inline script from local storage, include that script. If it comes only from the server, the shell uses the default and the frame then changes: note it.
+- The phone dock in the stored page has Console's logo and its fixed icons and labels, as links, by the rules in Phase 5. An item that depends on a permission is a neutral shape.
 - Set the flag in the signed-in frame. Remove it at sign-out, on the sign-in page and on both access pages.
 - Keep the update message and its wait for unsaved forms. `updateMode="prompt"` and `onlineMode="notify"` stay.
 - The offline text: "You're offline" and "Reconnect to open 876 Console."

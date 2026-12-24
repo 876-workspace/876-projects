@@ -4,7 +4,7 @@ Issue: PROJ-1195 · Report: `plans/instant-app-loading/reports/05-offline-shell-
 
 ## Objective
 
-Opening Projects on a device that has visited before shows the themed frame and the right skeleton at once, online or offline. The real page then loads from the network exactly as it does today. Follow D01, D02, D03 and D09.
+Opening Projects on a device that has visited before shows the themed frame and the right skeleton at once, online or offline. The real page then loads from the network exactly as it does today. Follow D01, D02, D03, D09 and D13.
 
 ## Scope
 
@@ -34,6 +34,7 @@ One self-contained HTML file with no requests of its own: no scripts, fonts, sty
 - `FirstPaintStyle`, `ThemeScript` and `EnvironmentScript` from Phase 2, unchanged
 - one `<style>` with only the rules it uses
 - `FrameSkeleton`, and one `<template data-route="<id>">` per main destination, from the Phase 4 list
+- the app's logo, and the phone dock with its real icons and labels as inline drawings. Its items are ordinary links to `/`, `/my-work`, `/projects` and `/issues`, the active one chosen by path. More and Search are shown but disabled until the app loads
 - a hidden offline message: "You're offline", "Reconnect to open 876 Projects.", and a "Try again" button
 - the shell script from section 2
 
@@ -121,6 +122,9 @@ self.addEventListener('fetch', (event) => {
 
 `APP_SHELL=off` builds a worker with no fetch handler that calls `skipWaiting()` on install, deletes caches and claims pages.
 
+- Offline, a dock link opens that section's skeleton with the offline message, from the device. The message sits over the skeleton, so the section can still be recognised.
+- `useConnectionRecovery` probes `/sw.js`. Change it to `/pwa/connection.txt`, so both use one file.
+
 ### 4. Build order
 
 `public/sw.js` is generated before `next build`, in both `dev:web` and `build:next`, so the Cloudflare build and the self-hosted build both include it. Add it to `.gitignore`. Check `Dockerfile`, `scripts/verify-self-hosted.mjs` and the release scripts for a copy of the old file.
@@ -148,6 +152,7 @@ self.addEventListener('fetch', (event) => {
 - Script, in jsdom: flag present and absent; offline at start; check fails; check is slow; worker does not answer; second visit within 10 s goes direct; an address with a `#` reloads.
 - Worker, with a fake `self`: a table of requests with the expected answer (shell or untouched) covering every excluded path, POST, another origin, `shell=off`, an iframe, and a handover used once and then expired.
 - `APP_SHELL=off`: answers nothing and takes over at once.
+- Offline, each dock link gives its own section's skeleton, and none asks the network for an icon.
 - Flag: set in the frame, removed at sign-out and sign-in, kept on an organization switch.
 - Registration: no reload on first install; one reload after the person agrees.
 
