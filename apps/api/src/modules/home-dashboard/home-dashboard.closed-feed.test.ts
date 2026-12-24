@@ -311,6 +311,66 @@ describe('goal and release rows', () => {
     ])
   })
 
+  const goalBatch = (id: string, newestAt: number) =>
+    batch(`${id}_`, 3, newestAt, { goal: { id, key: id, name: id } })
+
+  it('keeps the issues of a goal the card has no place for', () => {
+    const rows = composeCompletedRows(
+      [
+        ...goalBatch('g1', 3000),
+        ...goalBatch('g2', 2900),
+        ...goalBatch('g3', 2800),
+        ...projects(8),
+      ],
+      [
+        completedGoal('g1', 3100),
+        completedGoal('g2', 3050),
+        completedGoal('g3', 2850),
+      ]
+    )
+
+    expect(keys(rows)).toEqual([
+      'goal-completed:g1',
+      'goal-completed:g2',
+      'goal:g3',
+      'project:p0',
+      'project:p1',
+    ])
+  })
+
+  it('absorbs every goal whose row finds a place', () => {
+    const rows = composeCompletedRows(
+      [
+        ...goalBatch('g1', 3000),
+        ...goalBatch('g2', 2900),
+        ...goalBatch('g3', 2800),
+        close('other', 100, { project: other }),
+      ],
+      [
+        completedGoal('g1', 3100),
+        completedGoal('g2', 3050),
+        completedGoal('g3', 2850),
+      ]
+    )
+
+    expect(keys(rows)).toEqual([
+      'goal-completed:g1',
+      'goal-completed:g2',
+      'goal-completed:g3',
+      'issue:other',
+    ])
+  })
+
+  it('keeps absorbing while each absorbed goal frees another place', () => {
+    const ids = ['g1', 'g2', 'g3', 'g4']
+    const rows = composeCompletedRows(
+      ids.flatMap((id, index) => goalBatch(id, 3000 - index * 100)),
+      ids.map((id, index) => completedGoal(id, 3100 - index * 100))
+    )
+
+    expect(keys(rows)).toEqual(ids.map((id) => `goal-completed:${id}`))
+  })
+
   it('fills places the work leaves empty with more highlights', () => {
     const highlights = [5, 4, 3, 2, 1].map((at) => release(`r${at}`, at))
 

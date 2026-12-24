@@ -172,22 +172,30 @@ export function releaseRow(release: {
   }
 }
 
-/** The card's rows. A goal row stands in for that goal's issues and rollup. */
+/**
+ * The card's rows. A goal row stands in for that goal's issues and rollup, but
+ * only when the card shows it; any other goal keeps them as work rows.
+ */
 export function composeCompletedRows(
   closes: readonly CompletedClose[],
   highlights: readonly Row[]
 ): Row[] {
-  const completedGoals = new Set(
-    highlights.flatMap((row) => (row.type === 'goal' ? [row.goal.id] : []))
-  )
-  return selectRows(
-    rollUpCompletedIssues(
-      closes.filter(
-        (close) => !close.goal || !completedGoals.has(close.goal.id)
-      )
-    ),
-    [...highlights].sort(compareNewestRow)
-  )
+  const newestHighlights = [...highlights].sort(compareNewestRow)
+  let absorbed = new Set<string>()
+  // Absorbing a goal only frees places, so shown goals only grow until stable.
+  for (;;) {
+    const rows = selectRows(
+      rollUpCompletedIssues(
+        closes.filter((close) => !close.goal || !absorbed.has(close.goal.id))
+      ),
+      newestHighlights
+    )
+    const shown = new Set(
+      rows.flatMap((row) => (row.type === 'goal' ? [row.goal.id] : []))
+    )
+    if (shown.size === absorbed.size) return rows
+    absorbed = shown
+  }
 }
 
 /**
