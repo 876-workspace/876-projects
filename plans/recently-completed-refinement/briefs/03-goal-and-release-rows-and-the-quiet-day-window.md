@@ -26,6 +26,11 @@ Do not commit.
 
 ## Requirements
 
+0. Meta line fixes from the Phase 1 and 2 screenshots (390 px), in `recently-completed-row.tsx` `RowMeta` and `ContributorStack`:
+   - The model name must never truncate: today "Claude Opus 5.6" shows as "Claude Opus …" when a row has faces, losing the version. Make the time and the model block `shrink-0`; let the right side shrink first: its label truncates to nothing (`min-w-0`), the faces stay whole. Only if the model and faces still cannot fit may the faces drop the label entirely.
+   - Overlapping 18 px avatars clip each other's initials ("RI", "JI"). Use a smaller overlap (about `-space-x-1`) and a 1 px ring in the card background colour so each initial reads.
+   - Add a card test at 390 px-equivalent markup asserting the model name element has no truncate class and the label does.
+
 1. Contract: add to `completedRowSchema`
 
    ```ts

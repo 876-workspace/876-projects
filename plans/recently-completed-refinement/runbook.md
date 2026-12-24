@@ -6,9 +6,9 @@ Branch `feature/recently-completed-refinement` in `876-projects`, worktree `/roo
 
 | Phase | Worker | Status | Commit |
 | --- | --- | --- | --- |
-| 1 Work-first rows grouped by goal or project (PROJ-1219) | Claude Sonnet high, claude3 | Not started | — |
-| 2 Completed work tabs for each viewer (PROJ-1220) | Claude Sonnet high, claude2, branch `feature/recently-completed-tabs`, parallel with Phase 1 | Not started | — |
-| 3 Goal and release rows and the quiet-day window (PROJ-1221) | Gemini Neon high | Not started | — |
+| 1 Work-first rows grouped by goal or project (PROJ-1219) | Claude Sonnet high, claude3 | Done | 3d07b70bd |
+| 2 Completed work tabs for each viewer (PROJ-1220) | Claude Sonnet high, claude2, branch `feature/recently-completed-tabs`, parallel with Phase 1 | Done; merged with Phase 2a test fix | 5afdaf719, 0070c4b83 |
+| 3 Goal and release rows and the quiet-day window (PROJ-1221) | Claude Sonnet high, claude3 | Running | — |
 | 4 Recently completed card documentation (PROJ-1222) | Gemini Hydrogen | Not started | — |
 
 Owner, 2026-12-24: main Claude and Codex are out; Phases 1 and 2 run in parallel on claude3 and claude2 (Sonnet high). Phase 2 is merged onto Phase 1 by the orchestrator. Visual work never goes to Codex cloud.
@@ -37,3 +37,7 @@ Owner, 2026-12-24: main Claude and Codex are out; Phases 1 and 2 run in parallel
 | Completed work digest | A person can opt in to a daily or weekly summary |
 | Reactions on completed work | A teammate can acknowledge a row |
 | Run creator recorded on every Run | Every Run started by a person records `createdByUserId` |
+
+## Screenshots after the merge
+
+2026-12-24, fixture page at 390 px and 1280 px, light and dark. Desktop is clean. At 390 px the model name truncated when faces were present and overlapping avatars clipped initials; both fixes are requirement 0 of Phase 3.
