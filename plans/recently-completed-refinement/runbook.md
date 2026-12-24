@@ -44,4 +44,4 @@ Owner, 2026-12-24: main Claude and Codex are out; Phases 1 and 2 run in parallel
 
 After Phase 3 (390 px and desktop, light and dark): model name and avatar initials fixed. Phase 3a: release rows use the tag icon from release pages; the count line keeps each number with its word.
 
-Phase 4 review found a goal could vanish when its row missed the five places; Phase 3b fixes it on claude3. D04 now says admins see the teams they belong to.
+Phase 4 review found a goal could vanish when its row missed the five places; Phase 3b fixed it on claude3 (committed after review). D04 now says admins see the teams they belong to.
