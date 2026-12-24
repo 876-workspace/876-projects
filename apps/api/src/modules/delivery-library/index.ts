@@ -8,7 +8,6 @@ export {
   type DiscoveryAiRunner,
   type ProjectPinsReadClients,
   type ProjectsApiClient,
-  createDeliveryLibraryRouter,
 } from './delivery-library.routes.js'
 export { deliveryLibraryBilling } from './provider-capabilities.js'
 export {

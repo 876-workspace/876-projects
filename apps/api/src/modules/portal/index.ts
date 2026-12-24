@@ -1,11 +1,8 @@
 export * from './portal-auth.js'
-export * from './portal.routes.js'
 export * from './portal.schemas.js'
 export * from './portal.serializers.js'
-export * from './client-grants.routes.js'
 export * from './client-grants.schemas.js'
 export * from './client-grants.serializers.js'
-export * from './attachment-links.routes.js'
 export * from './attachment-links.schemas.js'
 export * from './attachment-links.serializers.js'
 export {

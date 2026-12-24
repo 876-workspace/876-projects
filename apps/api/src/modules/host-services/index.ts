@@ -1,5 +1,4 @@
 import { Router } from 'express'
-export { createServiceTokenRouter } from './service-token.routes.js'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { providers } from '../../providers/index.js'
 import { createPlatformHostRouter } from './platform.routes.js'

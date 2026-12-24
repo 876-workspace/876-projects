@@ -1,4 +1,3 @@
-export * from './initiatives.routes.js'
 export {
   checkParent,
   create,

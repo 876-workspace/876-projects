@@ -1,4 +1,3 @@
-export * from './software.routes.js'
 export {
   contractBindingIdentity,
   upsertContractEntities,
@@ -6,7 +5,6 @@ export {
   type ContractEntityInput,
   type ContractRelationType,
 } from './software.contract-entities.js'
-export { createKnowledgeRouter } from './knowledge.routes.js'
 export {
   canReadSharedScope,
   effectiveTeamPrincipal,
@@ -37,7 +35,6 @@ export {
   projectCapabilities,
   observeProjectSource,
 } from './software.sources.js'
-export { createReconciliationRouter } from './software.obligation-routes.js'
 export {
   list as searchSoftwareEntities,
   upsert as upsertSoftwareEntity,

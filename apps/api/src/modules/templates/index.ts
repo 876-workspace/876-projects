@@ -1,4 +1,3 @@
-export * from './templates.routes.js'
 export * from './issue-templates.service.js'
 export * from './templates.service.js'
 export * from './templates.schemas.js'

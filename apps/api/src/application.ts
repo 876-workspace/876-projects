@@ -2,21 +2,25 @@ import compression from 'compression'
 import cors from 'cors'
 import express, { type Express } from 'express'
 import helmet from 'helmet'
-import { createAuthRouter } from './modules/host-services/auth.routes.js'
-import { createIdentitySessionRouter } from './modules/auth/session.routes.js'
 
 import { errorHandler, notFoundHandler } from './http/error-handler.js'
 import { clientCompatibility } from './http/middleware/client-compatibility.js'
 import { requestContext } from './http/middleware/request-context.js'
+import { lazyRouter } from './http/lazy-router.js'
+import { claims } from './http/route-claims.js'
+import {
+  authRouter,
+  identitySessionRouter,
+  localStorageRouter,
+  readinessRouter,
+} from './http/route-modules.js'
 import { buildRoutes } from './http/routes.js'
 import {
   MIN_CLIENT_VERSION,
   parseClientVersion,
 } from '@876/projects/client-compat'
 import type { TeamEntitlementResolver } from '@876/projects/providers'
-import { createLocalStorageRouter } from './modules/local-access/index.js'
 import { trustedProxyHops } from './configuration/http.js'
-import { createReadinessRouter } from './modules/health/index.js'
 
 export function createApp(
   options: { teamEntitlements?: TeamEntitlementResolver } = {}
@@ -26,9 +30,9 @@ export function createApp(
   app.set('trust proxy', trustedProxyHops())
   app.use(helmet())
   app.use(cors({ origin: false }))
-  app.use('/auth', createAuthRouter())
-  app.use('/identity', createIdentitySessionRouter())
-  app.use(createLocalStorageRouter())
+  app.use('/auth', lazyRouter(authRouter))
+  app.use('/identity', lazyRouter(identitySessionRouter))
+  app.use(lazyRouter(localStorageRouter, claims.localStorage))
   const defaultJson = express.json({ limit: '1mb' })
   const importJson = express.json({ limit: '6mb' })
   const docsJson = express.json({ limit: '4mb' })
@@ -77,7 +81,7 @@ export function createApp(
       },
     })
   )
-  app.use(createReadinessRouter())
+  app.use(lazyRouter(readinessRouter, claims.readiness))
   app.use(buildRoutes(options))
   app.use(notFoundHandler)
   app.use(errorHandler)

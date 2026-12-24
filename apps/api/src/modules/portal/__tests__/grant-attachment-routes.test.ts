@@ -39,8 +39,9 @@ vi.mock('../../work-structure/index.js', () => workStructureMod)
 vi.mock('../client-grants.service.js', () => grantsService)
 vi.mock('../attachment-links.service.js', () => attachmentsService)
 
-const { createClientGrantsRouter, createAttachmentLinksRouter } =
-  await import('../index.js')
+const { createClientGrantsRouter } = await import('../client-grants.routes.js')
+const { createAttachmentLinksRouter } =
+  await import('../attachment-links.routes.js')
 
 const tenant = { id: 'ten_alpha' }
 const project = { id: 'prj_alpha' }

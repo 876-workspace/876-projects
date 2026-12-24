@@ -7,6 +7,7 @@ import { SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/cla
 import { disconnectDb, prisma } from '../../db/index.js'
 import { createApp } from '../../application.js'
 import { buildRoutes } from '../routes.js'
+import { readRoutes } from '../../test/route-list.js'
 import { setServiceAuthenticatorForTests } from '../scoped-auth.js'
 import { generateId } from '../../platform/ids.js'
 import { providers, setProvidersForTest } from '../../providers/index.js'
@@ -25,82 +26,24 @@ type ExtractedRoute = {
 }
 
 /**
- * Introspects Express 5 `buildRoutes()` to enumerate every mounted route so
- * the access matrix is generated directly from the live route list.
+ * Every route `buildRoutes()` mounts, with its lazy routers loaded, so that the
+ * access matrix is generated directly from the live route list.
  */
-function extractMountedRoutes(): ExtractedRoute[] {
-  const proto = express.Router.prototype as unknown as {
-    use: (...args: unknown[]) => unknown
-  }
-  const origUse = proto.use
-  const mountPaths = new WeakMap<object, string>()
-
-  proto.use = function patchedUse(
-    this: { stack: object[] },
-    ...args: unknown[]
-  ) {
-    const before = this.stack.length
-    const result = origUse.apply(this, args)
-    const first = args[0]
-    if (typeof first === 'string') {
-      for (let i = before; i < this.stack.length; i += 1) {
-        const layer = this.stack[i]
-        if (layer && typeof layer === 'object') mountPaths.set(layer, first)
-      }
-    }
-    return result
-  }
-
-  let root: express.Router
-  try {
-    root = buildRoutes()
-  } finally {
-    proto.use = origUse
-  }
-
-  const routes: ExtractedRoute[] = []
-  const join = (prefix: string, next: string) => {
-    const a = prefix.replace(/\/+$/, '')
-    const b = next.startsWith('/') ? next : `/${next}`
-    const merged = `${a}${b === '/' ? '' : b}`
-    return merged || '/'
-  }
-
-  function walk(
-    stack: Array<{
-      route?: { path: string | string[]; methods: Record<string, boolean> }
-      handle?: { stack?: unknown[] }
-    }>,
-    prefix: string
-  ) {
-    for (const layer of stack) {
-      if (layer.route) {
-        const paths = Array.isArray(layer.route.path)
-          ? layer.route.path
-          : [layer.route.path]
-        for (const routePath of paths) {
-          for (const [method, active] of Object.entries(layer.route.methods)) {
-            if (!active) continue
-            routes.push({
-              method: method.toUpperCase(),
-              path: join(prefix, routePath),
-            })
-          }
-        }
-      } else if (layer.handle && Array.isArray(layer.handle.stack)) {
-        const mount = mountPaths.get(layer) ?? ''
-        const nextPrefix = mount ? join(prefix, mount) : prefix
-        walk(layer.handle.stack as typeof stack, nextPrefix)
-      }
-    }
-  }
-
-  walk(
-    (root as unknown as { stack: Parameters<typeof walk>[0] }).stack,
-    ''
-  )
+async function extractMountedRoutes(): Promise<ExtractedRoute[]> {
+  const { routes } = await readRoutes(() => buildRoutes())
   return routes
+    .filter((line) => !line.startsWith('USE '))
+    .map((line) => {
+      const [method = '', path = ''] = line.split(' ')
+      return { method, path }
+    })
 }
+
+// Read before the suite, which needs the list while it is being declared.
+const mountedRoutes =
+  process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1'
+    ? await extractMountedRoutes()
+    : []
 
 /**
  * Organization-level GET routes that intentionally read org-wide configuration,
@@ -405,7 +348,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
     let teamOnlyCycleId!: string
     let workerToken!: string
     let app!: express.Express
-    const allGetRoutes = extractMountedRoutes().filter(
+    const allGetRoutes = mountedRoutes.filter(
       (r) =>
         r.method === 'GET' &&
         r.path.startsWith('/v1/organizations/:organizationId') &&
@@ -1020,7 +963,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         executionId,
         {}
       )
-      if (mintedForFixture.error) throw new Error(mintedForFixture.error.message)
+      if (mintedForFixture.error)
+        throw new Error(mintedForFixture.error.message)
       const delegationTokenId = mintedForFixture.data.id
       const handoffId = generateId('workHandoff')
       await prisma.workHandoff.create({
@@ -1402,7 +1346,10 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       })
       await prisma.timeEntry.updateMany({
-        where: { tenantId: TENANT_ID, id: { in: [pub.timeEntryId, prv.timeEntryId] } },
+        where: {
+          tenantId: TENANT_ID,
+          id: { in: [pub.timeEntryId, prv.timeEntryId] },
+        },
         data: { timesheetId: sharedTimesheetId },
       })
 
@@ -1616,32 +1563,46 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
             path === '/v1/organizations/:organizationId/goals' ||
             path.startsWith('/v1/organizations/:organizationId/goals/:id') ||
             path.startsWith('/v1/organizations/:organizationId/cycles/:id') ||
-            path.startsWith('/v1/organizations/:organizationId/task-lists/:id') ||
+            path.startsWith(
+              '/v1/organizations/:organizationId/task-lists/:id'
+            ) ||
             path === '/v1/organizations/:organizationId/record-attachments' ||
             path ===
               '/v1/organizations/:organizationId/record-attachments/:fileId/content' ||
             path === '/v1/organizations/:organizationId/followers' ||
-            path === '/v1/organizations/:organizationId/followers/subscription' ||
+            path ===
+              '/v1/organizations/:organizationId/followers/subscription' ||
             path === '/v1/organizations/:organizationId/reactions' ||
             path === '/v1/organizations/:organizationId/reviews' ||
             path === '/v1/organizations/:organizationId/review-findings/:id' ||
-            path === '/v1/organizations/:organizationId/delivery/agent-sessions/:sessionId' ||
-            path === '/v1/organizations/:organizationId/delivery/access-requests/:requestId' ||
-            path === '/v1/organizations/:organizationId/delivery/work-handoffs/:handoffId' ||
+            path ===
+              '/v1/organizations/:organizationId/delivery/agent-sessions/:sessionId' ||
+            path ===
+              '/v1/organizations/:organizationId/delivery/access-requests/:requestId' ||
+            path ===
+              '/v1/organizations/:organizationId/delivery/work-handoffs/:handoffId' ||
             path === '/v1/organizations/:organizationId/automation-rules/:id' ||
-            path === '/v1/organizations/:organizationId/custom-modules/:moduleId' ||
-            path === '/v1/organizations/:organizationId/custom-modules/:moduleId/records' ||
-            path === '/v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId' ||
+            path ===
+              '/v1/organizations/:organizationId/custom-modules/:moduleId' ||
+            path ===
+              '/v1/organizations/:organizationId/custom-modules/:moduleId/records' ||
+            path ===
+              '/v1/organizations/:organizationId/custom-modules/:moduleId/records/:recordId' ||
             path === '/v1/organizations/:organizationId/import-jobs/:id' ||
             path === '/v1/organizations/:organizationId/glossary-terms/:id' ||
-            path === '/v1/organizations/:organizationId/delivery/work-context' ||
+            path ===
+              '/v1/organizations/:organizationId/delivery/work-context' ||
             path === '/v1/organizations/:organizationId/delivery/attribution')
       )
 
     const ORG_LIST_GET_SURFACES: Array<{
       routeTemplate: string
       path: (actorUserId: string) => string
-      checkLeak: (bodyText: string, hidden: ProjectFixture, hiddenName: string) => void
+      checkLeak: (
+        bodyText: string,
+        hidden: ProjectFixture,
+        hiddenName: string
+      ) => void
       agentStatus?: number
     }> = [
       {
@@ -1662,7 +1623,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       },
       {
         routeTemplate: '/v1/organizations/:organizationId/issues',
-        path: () => `/v1/organizations/${ORG_ID}/issues?q=${encodeURIComponent(suffix)}`,
+        path: () =>
+          `/v1/organizations/${ORG_ID}/issues?q=${encodeURIComponent(suffix)}`,
         checkLeak: (text, hidden) => {
           expect(text).not.toContain(hidden.id)
           expect(text).not.toContain(hidden.issueIdentifier)
@@ -1678,7 +1640,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       },
       {
-        routeTemplate: '/v1/organizations/:organizationId/exports/work-items.csv',
+        routeTemplate:
+          '/v1/organizations/:organizationId/exports/work-items.csv',
         path: () => `/v1/organizations/${ORG_ID}/exports/work-items.csv`,
         checkLeak: (text, hidden) => {
           expect(text).not.toContain(hidden.issueIdentifier)
@@ -1686,7 +1649,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       },
       {
-        routeTemplate: '/v1/organizations/:organizationId/exports/time-entries.csv',
+        routeTemplate:
+          '/v1/organizations/:organizationId/exports/time-entries.csv',
         path: () => `/v1/organizations/${ORG_ID}/exports/time-entries.csv`,
         checkLeak: (text, hidden) => {
           expect(text).not.toContain(hidden.id)
@@ -1898,7 +1862,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       {
         routeTemplate:
           '/v1/organizations/:organizationId/delivery/agent-sessions',
-        path: () => `/v1/organizations/${ORG_ID}/delivery/agent-sessions?state=all`,
+        path: () =>
+          `/v1/organizations/${ORG_ID}/delivery/agent-sessions?state=all`,
         checkLeak: (text, hidden) => {
           expect(text).not.toContain(hidden.id)
           expect(text).not.toContain(hidden.executionId)
@@ -1907,7 +1872,8 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       {
         routeTemplate:
           '/v1/organizations/:organizationId/delivery/work-handoffs',
-        path: () => `/v1/organizations/${ORG_ID}/delivery/work-handoffs?state=all`,
+        path: () =>
+          `/v1/organizations/${ORG_ID}/delivery/work-handoffs?state=all`,
         checkLeak: (text, hidden, hiddenName) => {
           expect(text).not.toContain(hidden.handoffId)
           expect(text).not.toContain(hiddenName)
@@ -2068,10 +2034,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         const workerPrv = await request(app)
           .get(prvPath)
           .set(headersFor('workerToken'))
-        expect(
-          [401, 403, 404],
-          `workerToken GET ${template} (PRV)`
-        ).toContain(workerPrv.status)
+        expect([401, 403, 404], `workerToken GET ${template} (PRV)`).toContain(
+          workerPrv.status
+        )
         expect(JSON.stringify(workerPrv.body)).not.toContain(PRV_NAME)
       }
     }, 120_000)
@@ -2194,9 +2159,7 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       // A report scoped to an explicit hidden Project is refused.
       for (const key of ['issue-details', 'execution-summary']) {
         const reportPath = `/v1/organizations/${ORG_ID}/reports/export?key=${key}&scope=project&scopeId=${prv.id}`
-        const res = await request(app)
-          .get(reportPath)
-          .set(headersFor('member'))
+        const res = await request(app).get(reportPath).set(headersFor('member'))
         expect(res.status, `member explicit PRV ${reportPath}`).toBe(403)
       }
     }, 60_000)
@@ -2282,7 +2245,11 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           await request(app)
             .post(`/v1/organizations/${ORG_ID}/reviews`)
             .set(headersFor('member'))
-            .send({ execution: prv.executionId, verdict: 'accepted', summary: 'ok' })
+            .send({
+              execution: prv.executionId,
+              verdict: 'accepted',
+              summary: 'ok',
+            })
         ).status
       ).toBe(404)
       expect(
@@ -2290,7 +2257,11 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           await request(app)
             .post(`/v1/organizations/${ORG_ID}/reviews`)
             .set(headersFor('viewer'))
-            .send({ execution: prv.executionId, verdict: 'accepted', summary: 'ok' })
+            .send({
+              execution: prv.executionId,
+              verdict: 'accepted',
+              summary: 'ok',
+            })
         ).status
       ).toBe(403)
       expect(
@@ -2298,7 +2269,11 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
           await request(app)
             .post(`/v1/organizations/${ORG_ID}/corrections`)
             .set(headersFor('member'))
-            .send({ findingIds: [prv.reviewFindingId], title: 'Fix', objective: 'Fix' })
+            .send({
+              findingIds: [prv.reviewFindingId],
+              title: 'Fix',
+              objective: 'Fix',
+            })
         ).status
       ).toBe(404)
 
@@ -2346,7 +2321,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(
         (
           await request(app)
-            .post(`/v1/organizations/${ORG_ID}/captures/${pub.captureId}/promote`)
+            .post(
+              `/v1/organizations/${ORG_ID}/captures/${pub.captureId}/promote`
+            )
             .set(headersFor('member'))
             .send({ projectId: prv.id })
         ).status
@@ -2363,7 +2340,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(
         (
           await request(app)
-            .patch(`/v1/organizations/${ORG_ID}/time-entries/${pub.timeEntryId}`)
+            .patch(
+              `/v1/organizations/${ORG_ID}/time-entries/${pub.timeEntryId}`
+            )
             .set(headersFor('member'))
             .send({ userId: USERS.member.userId, projectId: prv.id })
         ).status
@@ -2371,7 +2350,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(
         (
           await request(app)
-            .patch(`/v1/organizations/${ORG_ID}/time-entries/${pub.timeEntryId}`)
+            .patch(
+              `/v1/organizations/${ORG_ID}/time-entries/${pub.timeEntryId}`
+            )
             .set(headersFor('viewer'))
             .send({ userId: USERS.viewer.userId, projectId: prv.id })
         ).status
@@ -2386,7 +2367,9 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       expect(initProjectsRes.body.data.total_count).toBe(1)
 
       const reorderRes = await request(app)
-        .put(`/v1/organizations/${ORG_ID}/initiatives/${initiativeId}/projects/order`)
+        .put(
+          `/v1/organizations/${ORG_ID}/initiatives/${initiativeId}/projects/order`
+        )
         .set(headersFor('member'))
         .send({ projectIds: [pub.id, prv.id] })
       expect(reorderRes.status).toBe(404)

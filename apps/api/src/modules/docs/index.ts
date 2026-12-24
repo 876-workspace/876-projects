@@ -33,7 +33,6 @@ export {
 export { checkUnits } from './docs.units.js'
 export { lintUnitWarnings } from './docs.content-contracts.js'
 export { parseFieldsMarkdown } from './docs.catalog.js'
-export * from './docs.routes.js'
 export { evaluateRunDocs, docsDebtForRun } from './docs.reconcile.js'
 export type { RunDocsEvaluation } from './docs.reconcile.js'
 export { reconcilePostMerge } from './docs.merge.js'

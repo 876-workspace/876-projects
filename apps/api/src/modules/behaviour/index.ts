@@ -1,8 +1,3 @@
-export { createBehaviourRouter } from './behaviour.routes.js'
-export {
-  createDailyReviewInternalRouter,
-  createDailyReviewRouter,
-} from './daily-review.routes.js'
 export {
   MAX_DAILY_QUESTIONS,
   MAX_WORTH_READING,

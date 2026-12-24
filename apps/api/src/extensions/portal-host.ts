@@ -1,13 +1,4 @@
 import type { ProjectsError } from '../http/errors.js'
-import * as attachmentLinks from '../modules/portal/attachment-links.service.js'
-import * as automation from '../modules/automation/index.js'
-import * as collaboration from '../modules/collaboration/index.js'
-import * as comments from '../modules/comments/index.js'
-import * as discussions from '../modules/discussions/index.js'
-import * as issues from '../modules/issues/index.js'
-import * as workStructure from '../modules/work-structure/index.js'
-import { goalDetails } from '../modules/work-structure/index.js'
-
 /**
  * Community services the hosted Client Portal reads through. Client grants and
  * portal auth/session resolution are Cloud-owned; the issue, goal, comment,
@@ -235,57 +226,85 @@ export type PortalHost = {
   }
 }
 
-/** The Community implementation of the portal host port. */
+/**
+ * The Community implementation of the portal host port. Each call imports its
+ * service, so that mounting extensions does not load those modules.
+ */
 export function createPortalHost(): PortalHost {
   return {
     issues: {
-      listVisibleIssues: (org, project, query) =>
-        issues.listVisibleIssues(org, project, query),
-      retrieveVisibleIssue: (org, project, ref) =>
-        issues.retrieveVisibleIssue(org, project, ref),
+      listVisibleIssues: async (org, project, query) =>
+        (await issues()).listVisibleIssues(org, project, query),
+      retrieveVisibleIssue: async (org, project, ref) =>
+        (await issues()).retrieveVisibleIssue(org, project, ref),
     },
     workStructure: {
-      listVisibleGoals: (org, project, query) =>
-        workStructure.listVisibleGoals(org, project, query),
-      retrieveVisibleGoal: (org, project, goalId) =>
-        workStructure.retrieveVisibleGoal(org, project, goalId),
+      listVisibleGoals: async (org, project, query) =>
+        (await workStructure()).listVisibleGoals(org, project, query),
+      retrieveVisibleGoal: async (org, project, goalId) =>
+        (await workStructure()).retrieveVisibleGoal(org, project, goalId),
     },
     goalDetails: {
-      listVisibleGoalComments: (org, goalId) =>
-        goalDetails.listVisibleGoalComments(org, goalId),
-      createComment: (org, goalId, body) =>
-        goalDetails.createComment(org, goalId, body),
-      setGoalCommentVisibility: (org, goalId, commentId, visible) =>
-        goalDetails.setGoalCommentVisibility(org, goalId, commentId, visible),
+      listVisibleGoalComments: async (org, goalId) =>
+        (await workStructure()).goalDetails.listVisibleGoalComments(
+          org,
+          goalId
+        ),
+      createComment: async (org, goalId, body) =>
+        (await workStructure()).goalDetails.createComment(org, goalId, body),
+      setGoalCommentVisibility: async (org, goalId, commentId, visible) =>
+        (await workStructure()).goalDetails.setGoalCommentVisibility(
+          org,
+          goalId,
+          commentId,
+          visible
+        ),
     },
     comments: {
-      listVisibleComments: (org, issue) =>
-        comments.listVisibleComments(org, issue),
-      create: (org, issue, body) => comments.create(org, issue, body),
-      setCommentVisibility: (org, issue, commentId, visible) =>
-        comments.setCommentVisibility(org, issue, commentId, visible),
+      listVisibleComments: async (org, issue) =>
+        (await comments()).listVisibleComments(org, issue),
+      create: async (org, issue, body) =>
+        (await comments()).create(org, issue, body),
+      setCommentVisibility: async (org, issue, commentId, visible) =>
+        (await comments()).setCommentVisibility(org, issue, commentId, visible),
     },
     discussions: {
-      listDiscussions: (org, project, query, clientVisibleOnly) =>
-        discussions.listDiscussions(org, project, query, clientVisibleOnly),
-      retrieveDiscussion: (org, project, id) =>
-        discussions.retrieveDiscussion(org, project, id),
-      listPosts: (org, project, id, query) =>
-        discussions.listPosts(org, project, id, query),
-      createPost: (org, project, id, body) =>
-        discussions.createPost(org, project, id, body),
+      listDiscussions: async (org, project, query, clientVisibleOnly) =>
+        (await discussions()).listDiscussions(
+          org,
+          project,
+          query,
+          clientVisibleOnly
+        ),
+      retrieveDiscussion: async (org, project, id) =>
+        (await discussions()).retrieveDiscussion(org, project, id),
+      listPosts: async (org, project, id, query) =>
+        (await discussions()).listPosts(org, project, id, query),
+      createPost: async (org, project, id, body) =>
+        (await discussions()).createPost(org, project, id, body),
     },
     attachments: {
-      listAttachmentLinks: (org, project, query) =>
-        attachmentLinks.listAttachmentLinks(org, project, query),
+      listAttachmentLinks: async (org, project, query) =>
+        (
+          await import('../modules/portal/attachment-links.service.js')
+        ).listAttachmentLinks(org, project, query),
     },
     collaboration: {
-      listActivityForScope: (tenantId, project, query) =>
-        collaboration.listActivityForScope(tenantId, project, query),
+      listActivityForScope: async (tenantId, project, query) =>
+        (
+          await import('../modules/collaboration/index.js')
+        ).listActivityForScope(tenantId, project, query),
     },
     automation: {
-      createNotificationRecord: (tenantId, input) =>
-        automation.createNotificationRecord(tenantId, input),
+      createNotificationRecord: async (tenantId, input) =>
+        (
+          await import('../modules/automation/index.js')
+        ).createNotificationRecord(tenantId, input),
     },
   }
 }
+
+const issues = () => import('../modules/issues/index.js')
+const workStructure = () => import('../modules/work-structure/index.js')
+const comments = () => import('../modules/comments/index.js')
+const discussions = () => import('../modules/discussions/index.js')

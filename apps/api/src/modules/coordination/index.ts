@@ -1,4 +1,3 @@
-export * from './coordination.routes.js'
 export * from './coordination.schemas.js'
 export * from './coordination.serializers.js'
 export {

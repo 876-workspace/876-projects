@@ -1,5 +1,3 @@
-export { createTeamsRouter } from './teams.routes.js'
-export { createProjectTeamsRouter } from './project-teams.routes.js'
 export {
   canReadTeamIssue,
   canEditTeamIssue,
@@ -14,7 +12,11 @@ export {
   canShareProjectSourceWithTemplateScope,
   TeamOperationError,
 } from './teams.service.js'
-export { resolveTeamContext, teamContext, teamEndpoint } from './teams.controller.js'
+export {
+  resolveTeamContext,
+  teamContext,
+  teamEndpoint,
+} from './teams.controller.js'
 export {
   importProjectTeamMembership,
   listTeamAccessModes,

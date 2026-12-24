@@ -1,4 +1,3 @@
-export * from './record-attachments.routes.js'
 export * from './record-attachments.schemas.js'
 export * from './record-attachments.serializers.js'
 export * from './record-attachments.service.js'

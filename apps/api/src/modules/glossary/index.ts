@@ -1,4 +1,3 @@
-export { createGlossaryRouter } from './glossary.routes.js'
 export {
   isKnowledgeRebindInProject,
   isKnowledgeSyncInProject,

@@ -1,165 +1,127 @@
-import { createAgentSessionRouter } from '../modules/agent-sessions/index.js'
-import {
-  createHandoffAgentRouter,
-  createWorkHandoffsRouter,
-} from '../modules/work-handoffs/index.js'
-import { createAgentConfigurationRouter } from '../modules/agent-configuration/agent-configuration.routes.js'
 import { Router } from 'express'
-import {
-  createContactProjectAccessResolver,
-  createCustomersRouter,
-  createCustomersPortalApiRouter,
-  customersBilling,
-  customersStorage,
-} from '../modules/customers/index.js'
-import {
-  createDeliveryLibraryRouter,
-  deliveryLibraryBilling,
-} from '../modules/delivery-library/index.js'
+import type { TeamEntitlementResolver } from '@876/projects/providers'
 import { requireInternalKey } from './internal-auth.js'
+import { lazyRouter } from './lazy-router.js'
+import { claims } from './route-claims.js'
 import { requireModules } from './module-access.js'
 import { authorizeProjectsScope } from './scoped-auth.js'
-import {
-  createAuthMethodsRouter,
-  createLocalAuthRouter,
-} from '../modules/local-access/index.js'
-import {
-  createHostServicesRouter,
-  createServiceTokenRouter,
-} from '../modules/host-services/index.js'
-import { createIssueIntakeRouter } from '../modules/issue-intake/index.js'
-import { createWorkspaceAnnouncementsRouter } from '../modules/workspace-announcements/index.js'
-import { createModuleStateRouter } from '../modules/module-state/index.js'
-import { createGuidanceRouter } from '../modules/guidance/index.js'
-import { createPreferencesRouter } from '../modules/preferences/index.js'
-import { createReviewsRouter } from '../modules/reviews/index.js'
-import { createExternalWorkItemsRouter } from '../modules/external-work-items/index.js'
-
-import {
-  createCodeRouter,
-  createGitHubWebhookRouter,
-} from '../modules/code/index.js'
-import { createCalendarRouter } from '../modules/calendar/calendar.routes.js'
-import { createFinanceRouter } from '../modules/finance/finance.routes.js'
-import { createReportsRouter } from '../modules/reports/reports.routes.js'
-import { createTimeRouter } from '../modules/time/time.routes.js'
-import { createIssueTracesRouter } from '../modules/issues/issue-traces.routes.js'
-import { createIssueDraftsRouter } from '../modules/issues/issue-drafts.routes.js'
-import { createIssueRetentionInternalRouter } from '../modules/issues/issue-retention.internal-routes.js'
-import { createIssueAutoCloseInternalRouter } from '../modules/issues/issue-auto-close.internal-routes.js'
-import { createIssuesRouter } from '../modules/issues/issues.routes.js'
-import { createLabelsRouter } from '../modules/labels/labels.routes.js'
-import { createCapturesRouter } from '../modules/captures/captures.routes.js'
-import { createDevelopmentLinksRouter } from '../modules/development-links/development-links.routes.js'
-import {
-  createRunsRouter,
-  createDeliveryRecoveryInternalRouter,
-  createHistoricalReconciliationRouter,
-} from '../modules/delivery/index.js'
-import { createHarnessSessionRouter } from '../modules/harness-sessions/index.js'
-import {
-  createAgentCaptureInternalRouter,
-  createAgentCaptureRouter,
-} from '../modules/agent-capture/index.js'
-import {
-  createAiCatalogInternalRouter,
-  createAiCatalogRouter,
-  createPlatformAiCatalogRouter,
-} from '../modules/ai-catalog/index.js'
-import { createRunTaskRouter } from '../modules/run-tasks/index.js'
-import { createAutomationRouter } from '../modules/automation/automation.routes.js'
-import { createCustomModulesRouter } from '../modules/custom-modules/index.js'
-import { createLayoutsRouter } from '../modules/layouts/layouts.routes.js'
-import { createProjectReadsRouter } from '../modules/projects/project-reads.routes.js'
-import { createMilestonePromotionRouter } from '../modules/projects/milestone-promotion.routes.js'
-import { createMemberDirectoryRouter } from '../modules/projects/member-directory.routes.js'
-import { createProjectsRouter } from '../modules/projects/projects.routes.js'
-import { createTenantsRouter } from '../modules/tenants/tenants.routes.js'
-import { createRuntimeRouter } from '../modules/runtime/index.js'
-import { createWorkStructureRouter } from '../modules/work-structure/work-structure.routes.js'
-import {
-  createProjectCustomFieldsRouter,
-  createProjectCustomFieldValuesRouter,
-} from '../modules/custom-fields/index.js'
-import { createIssueWithTemplate } from '../modules/templates/issue-templates.controller.js'
-import { createTemplatesRouter } from '../modules/templates/templates.routes.js'
-import { createAutomationInternalRouter } from '../modules/automation/automation.internal-routes.js'
-import { createTeamCycleSchedulerRouter } from '../modules/work-structure/team-cycle-scheduler.internal-routes.js'
-import { createTeamTriageSchedulerRouter } from '../modules/work-structure/team-triage-scheduler.internal-routes.js'
-import { createStatusUpdateFeedRouter } from '../modules/coordination/status-update-feed.routes.js'
-import { createCoordinationInternalRouter } from '../modules/coordination/coordination.internal-routes.js'
-import { createTeamsInternalRouter } from '../modules/teams/teams.internal-routes.js'
-import { createDocsTeamspacesInternalRouter } from '../modules/docs/docs.teamspaces.internal-routes.js'
-import { createExportsRouter } from '../modules/exports/index.js'
-import { createImportsRouter } from '../modules/imports/index.js'
 import { mountApiExtensions } from '../extensions/mount.js'
 import {
-  createIntegrationInternalRouter,
-  createIntegrationRouter,
-} from '../modules/integration/index.js'
-import { createMetricsInternalRouter } from '../modules/metrics/index.js'
-import { createWebhooksInternalRouter } from '../modules/webhooks/index.js'
-import { createWorkflowsRouter } from '../modules/workflows/workflows.routes.js'
-import { createActivityRouter } from '../modules/collaboration/activity.routes.js'
-import { createReactionsRouter } from '../modules/reactions/reactions.routes.js'
-import { createFollowersRouter } from '../modules/collaboration/followers.routes.js'
-import { createDiscussionsRouter } from '../modules/discussions/discussions.routes.js'
-import {
-  createInitiativesRouter,
-  createProjectInitiativesRouter,
-} from '../modules/initiatives/index.js'
-import {
-  createOrganizationDeploymentsRouter,
-  createOrganizationReleasesRouter,
-  createPublicChangelogRouter,
-  createDeploymentsRouter,
-  createReleasesRouter,
-  createReleaseUnitsRouter,
-} from '../modules/releases/index.js'
-import {
-  createResourcePinsRouter,
-  createSavedViewsRouter,
-  createStatusUpdatesRouter,
-} from '../modules/coordination/index.js'
-import {
-  createSoftwareRouter,
-  createKnowledgeRouter,
-  createReconciliationRouter,
-} from '../modules/software/index.js'
-import {
-  createBehaviourRouter,
-  createDailyReviewInternalRouter,
-  createDailyReviewRouter,
-} from '../modules/behaviour/index.js'
-import { createGlossaryRouter } from '../modules/glossary/index.js'
-import { createSoftwareInternalRouter } from '../modules/software/software.internal-routes.js'
-import {
-  createPlansRouter,
-  createPlanDocumentsRouter,
-} from '../modules/plans/index.js'
-import {
-  createDocsRouter,
-  createOrganizationDocsRouter,
-} from '../modules/docs/index.js'
-import { createPlanArtifactsRouter } from '../modules/plan-artifacts/plan-artifacts.routes.js'
-import { createRecordAttachmentsRouter } from '../modules/record-attachments/index.js'
-import {
-  createAttachmentLinksRouter,
-  createClientGrantsRouter,
-} from '../modules/portal/index.js'
-import { createPortalRouter } from '../modules/portal/portal.routes.js'
-import { requireContactPortalAccess } from '../modules/portal/portal-auth.js'
-import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
-import {
-  createPlatformStatisticsRouter,
-  createStatisticsRouter,
-} from '../modules/statistics/index.js'
-import { createSuggestionsRouter } from '../modules/suggestions/index.js'
-import { createTeamsRouter } from '../modules/teams/index.js'
-import { createLinearCompatRouter } from '../modules/linear-compat/index.js'
-import type { TeamEntitlementResolver } from '@876/projects/providers'
-import { createDocsTeamspacesRouter } from '../modules/docs/docs.teamspaces.routes.js'
+  activityRouter,
+  agentCaptureInternalRouter,
+  agentCaptureRouter,
+  agentConfigurationRouter,
+  agentSessionRouter,
+  aiCatalogInternalRouter,
+  aiCatalogRouter,
+  attachmentLinksRouter,
+  authMethodsRouter,
+  automationInternalRouter,
+  automationRouter,
+  behaviourRouter,
+  calendarRouter,
+  capturesRouter,
+  clientGrantsRouter,
+  codeRouter,
+  coordinationInternalRouter,
+  customModulesRouter,
+  customersPortalApiRouter,
+  customersRouter,
+  dailyReviewInternalRouter,
+  dailyReviewRouter,
+  deliveryLibraryRouter,
+  deliveryRecoveryInternalRouter,
+  deliveryRouter,
+  deploymentsRouter,
+  developmentLinksRouter,
+  discussionsRouter,
+  docsRouter,
+  docsTeamspacesInternalRouter,
+  docsTeamspacesRouter,
+  exportsRouter,
+  externalWorkItemsRouter,
+  financeRouter,
+  followersRouter,
+  gitHubWebhookRouter,
+  glossaryRouter,
+  guidanceRouter,
+  handoffAgentRouter,
+  harnessSessionRouter,
+  historicalReconciliationRouter,
+  homeDashboardRouter,
+  hostServicesRouter,
+  importsRouter,
+  initiativesRouter,
+  integrationInternalRouter,
+  integrationRouter,
+  issueAutoCloseInternalRouter,
+  issueIntakeRouter,
+  issueRetentionInternalRouter,
+  issueTracesRouter,
+  issuesRouter,
+  knowledgeRouter,
+  labelsRouter,
+  layoutsRouter,
+  linearCompatRouter,
+  localAuthRouter,
+  memberDirectoryRouter,
+  metricsInternalRouter,
+  milestonePromotionRouter,
+  moduleStateRouter,
+  organizationDeploymentsRouter,
+  organizationDocsRouter,
+  organizationReleasesRouter,
+  planArtifactsRouter,
+  planDocumentsRouter,
+  plansRouter,
+  platformAiCatalogRouter,
+  platformStatisticsRouter,
+  portalRouter,
+  preferencesRouter,
+  projectCustomFieldValuesRouter,
+  projectCustomFieldsRouter,
+  projectInitiativesRouter,
+  projectReadsRouter,
+  projectsRouter,
+  publicChangelogRouter,
+  reactionsRouter,
+  reconciliationRouter,
+  recordAttachmentsRouter,
+  releaseUnitsRouter,
+  releasesRouter,
+  reportsRouter,
+  resourcePinsRouter,
+  reviewsRouter,
+  runTaskRouter,
+  runtimeRouter,
+  savedViewsRouter,
+  serviceTokenRouter,
+  softwareInternalRouter,
+  softwareRouter,
+  statisticsRouter,
+  statusUpdateFeedRouter,
+  statusUpdatesRouter,
+  suggestionsRouter,
+  teamCycleSchedulerRouter,
+  teamTriageSchedulerRouter,
+  teamsInternalRouter,
+  teamsRouter,
+  templatesRouter,
+  tenantsRouter,
+  timeRouter,
+  webhooksInternalRouter,
+  workHandoffsRouter,
+  workStructureRouter,
+  workflowsRouter,
+  workspaceAnnouncementsRouter,
+} from './route-modules.js'
 
+/**
+ * Every module router is mounted lazily, so that a new instance imports only
+ * what its first request reaches. A mount shared by several routers lists the
+ * paths each one answers; `lazy-routes.test.ts` checks the list against the
+ * router.
+ */
 export function buildRoutes(
   options: { teamEntitlements?: TeamEntitlementResolver } = {}
 ) {
@@ -171,261 +133,413 @@ export function buildRoutes(
     req.url = `/delivery${req.url}`
     next()
   })
-  runsRouter.use(createRunsRouter())
-  runsRouter.use(createHistoricalReconciliationRouter())
-  runsRouter.use(createHarnessSessionRouter())
-  runsRouter.use(createAgentSessionRouter())
-  runsRouter.use(createAgentCaptureRouter())
-  runsRouter.use(createAiCatalogRouter())
-  runsRouter.use(createRunTaskRouter())
+  runsRouter.use(lazyRouter(deliveryRouter, claims.delivery))
+  runsRouter.use(
+    lazyRouter(historicalReconciliationRouter, claims.historicalReconciliation)
+  )
+  runsRouter.use(lazyRouter(harnessSessionRouter, claims.harnessSession))
+  runsRouter.use(lazyRouter(agentSessionRouter, claims.agentSession))
+  runsRouter.use(lazyRouter(agentCaptureRouter, claims.agentCapture))
+  runsRouter.use(lazyRouter(aiCatalogRouter, claims.aiCatalog))
+  runsRouter.use(lazyRouter(runTaskRouter, claims.runTask))
   router.use('/v1/organizations/:organizationId/runs', runsRouter)
   // Cloud agents sign in with a handoff key, never with a service token.
-  router.use('/handoff', createHandoffAgentRouter())
-  router.use(createLocalAuthRouter())
-  router.use(createAuthMethodsRouter())
-  router.use(createServiceTokenRouter())
-  router.use('/v1/platform', createPlatformStatisticsRouter())
-  router.use('/v1/platform', createPlatformAiCatalogRouter())
-  router.use('/v1/host', createHostServicesRouter())
+  router.use('/handoff', lazyRouter(handoffAgentRouter))
+  router.use(lazyRouter(localAuthRouter, claims.localAuth))
+  router.use(lazyRouter(authMethodsRouter, claims.authMethods))
+  router.use(lazyRouter(serviceTokenRouter, claims.serviceToken))
+  router.use(
+    '/v1/platform',
+    lazyRouter(platformStatisticsRouter, claims.platformStatistics)
+  )
+  router.use(
+    '/v1/platform',
+    lazyRouter(platformAiCatalogRouter, claims.platformAiCatalog)
+  )
+  router.use('/v1/host', lazyRouter(hostServicesRouter))
   router.use(
     '/v1/organizations/:organizationId/teams',
-    createTeamsRouter(options.teamEntitlements)
+    lazyRouter(teamsRouter(options.teamEntitlements))
   )
   router.use(
     '/v1/organizations/:organizationId/docs/teamspaces',
-    createDocsTeamspacesRouter(options.teamEntitlements)
+    lazyRouter(docsTeamspacesRouter(options.teamEntitlements))
   )
-  router.use('/v1/organizations/:organizationId', createModuleStateRouter())
-  router.use('/v1/organizations/:organizationId/issue-intake', createIssueIntakeRouter())
-  router.use('/v1/organizations/:organizationId/announcements', createWorkspaceAnnouncementsRouter())
-  router.use(createReconciliationRouter())
-  router.use('/v1/organizations/:organizationId', createGuidanceRouter())
-  router.use('/v1/organizations/:organizationId', createPreferencesRouter())
-  router.use('/v1/organizations/:organizationId', createReviewsRouter())
   router.use(
     '/v1/organizations/:organizationId',
-    createAgentConfigurationRouter()
+    lazyRouter(moduleStateRouter, claims.moduleState)
+  )
+  router.use(
+    '/v1/organizations/:organizationId/issue-intake',
+    lazyRouter(issueIntakeRouter)
+  )
+  router.use(
+    '/v1/organizations/:organizationId/announcements',
+    lazyRouter(workspaceAnnouncementsRouter)
+  )
+  router.use(lazyRouter(reconciliationRouter, claims.reconciliation))
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(guidanceRouter, claims.guidance)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(preferencesRouter, claims.preferences)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(reviewsRouter, claims.reviews)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(agentConfigurationRouter, claims.agentConfiguration)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/plans',
-    createPlansRouter()
+    lazyRouter(plansRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/plans',
-    createPlanDocumentsRouter()
+    lazyRouter(planDocumentsRouter)
   )
-  router.use(createGitHubWebhookRouter())
-  router.use('/v1/organizations/:organizationId', createCodeRouter())
-  router.use('/v1/tenants', createTenantsRouter())
+  router.use(lazyRouter(gitHubWebhookRouter, claims.gitHubWebhook))
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(codeRouter, claims.code)
+  )
+  router.use('/v1/tenants', lazyRouter(tenantsRouter))
   // Mounted first so `/portfolio` is not captured by `/:projectId`.
   router.use(
     '/v1/organizations/:organizationId/projects',
-    createProjectReadsRouter()
+    lazyRouter(projectReadsRouter, claims.projectReads)
   )
   router.use(
     '/v1/organizations/:organizationId/projects',
-    createProjectsRouter()
-  )
-  router.use('/v1/organizations/:organizationId/milestone-promotions', createMilestonePromotionRouter())
-  router.use(
-    '/v1/organizations/:organizationId/issues',
-    createIssueTracesRouter()
+    lazyRouter(projectsRouter, claims.projects)
   )
   router.use(
-    '/v1/organizations/:organizationId/issues',
-    createIssuesRouter(undefined, createIssueWithTemplate)
+    '/v1/organizations/:organizationId/milestone-promotions',
+    lazyRouter(milestonePromotionRouter)
   )
-  router.use('/v1/organizations/:organizationId/members', createMemberDirectoryRouter())
-  router.use('/v1/organizations/:organizationId/labels', createLabelsRouter())
+  router.use(
+    '/v1/organizations/:organizationId/issues',
+    lazyRouter(issueTracesRouter, claims.issueTraces)
+  )
+  router.use(
+    '/v1/organizations/:organizationId/issues',
+    lazyRouter(issuesRouter)
+  )
+  router.use(
+    '/v1/organizations/:organizationId/members',
+    lazyRouter(memberDirectoryRouter)
+  )
+  router.use(
+    '/v1/organizations/:organizationId/labels',
+    lazyRouter(labelsRouter)
+  )
   router.use(
     '/v1/organizations/:organizationId/captures',
-    createCapturesRouter()
+    lazyRouter(capturesRouter)
   )
   router.use(
     '/v1/organizations/:organizationId',
-    createDevelopmentLinksRouter()
+    lazyRouter(developmentLinksRouter, claims.developmentLinks)
   )
   router.use(
     '/v1/organizations/:organizationId',
-    createExternalWorkItemsRouter()
+    lazyRouter(externalWorkItemsRouter, claims.externalWorkItems)
   )
-  router.use('/v1/organizations/:organizationId', createRunsRouter())
-  router.use('/v1/organizations/:organizationId', createRuntimeRouter())
   router.use(
     '/v1/organizations/:organizationId',
-    createHistoricalReconciliationRouter()
+    lazyRouter(deliveryRouter, claims.delivery)
   )
-  router.use('/v1/organizations/:organizationId', createHomeDashboardRouter())
-  router.use('/v1/organizations/:organizationId', createStatisticsRouter())
-  router.use('/v1/organizations/:organizationId', createSuggestionsRouter())
-  router.use('/v1/organizations/:organizationId', createHarnessSessionRouter())
-  router.use('/v1/organizations/:organizationId', createAgentSessionRouter())
-  router.use('/v1/organizations/:organizationId', createWorkHandoffsRouter())
-  router.use('/v1/organizations/:organizationId', createAgentCaptureRouter())
-  router.use('/v1/organizations/:organizationId', createAiCatalogRouter())
-  router.use('/v1/organizations/:organizationId', createRunTaskRouter())
-  router.use('/v1/organizations/:organizationId', createCalendarRouter())
-  router.use('/v1/organizations/:organizationId', createTimeRouter())
-  router.use('/v1/organizations/:organizationId', createFinanceRouter())
-  router.use('/v1/organizations/:organizationId', createReportsRouter())
-  router.use('/v1/organizations/:organizationId', createWorkStructureRouter())
   router.use(
     '/v1/organizations/:organizationId',
-    createProjectCustomFieldsRouter()
+    lazyRouter(runtimeRouter, claims.runtime)
   )
-  router.use('/v1/organizations/:organizationId', createLayoutsRouter())
-  router.use('/v1/organizations/:organizationId', createCustomModulesRouter())
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(historicalReconciliationRouter, claims.historicalReconciliation)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(homeDashboardRouter, claims.homeDashboard)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(statisticsRouter, claims.statistics)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(suggestionsRouter, claims.suggestions)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(harnessSessionRouter, claims.harnessSession)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(agentSessionRouter, claims.agentSession)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(workHandoffsRouter, claims.workHandoffs)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(agentCaptureRouter, claims.agentCapture)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(aiCatalogRouter, claims.aiCatalog)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(runTaskRouter, claims.runTask)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(calendarRouter, claims.calendar)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(timeRouter, claims.time)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(financeRouter, claims.finance)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(reportsRouter, claims.reports)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(workStructureRouter, claims.workStructure)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(projectCustomFieldsRouter, claims.projectCustomFields)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(layoutsRouter, claims.layouts)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(customModulesRouter, claims.customModules)
+  )
   router.use(
     '/v1/organizations/:organizationId/projects',
-    createProjectCustomFieldValuesRouter()
+    lazyRouter(projectCustomFieldValuesRouter, claims.projectCustomFieldValues)
   )
-  router.use('/v1/organizations/:organizationId', createTemplatesRouter())
-  router.use('/v1/organizations/:organizationId', createAutomationRouter())
-  router.use('/v1/organizations/:organizationId', createWorkflowsRouter())
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(templatesRouter, claims.templates)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(automationRouter, claims.automation)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(workflowsRouter, claims.workflows)
+  )
   router.use(
     '/v1/organizations/:organizationId/followers',
-    createFollowersRouter()
+    lazyRouter(followersRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/reactions',
-    createReactionsRouter()
+    lazyRouter(reactionsRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects',
-    createActivityRouter()
+    lazyRouter(activityRouter, claims.activity)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/discussions',
-    createDiscussionsRouter()
+    lazyRouter(discussionsRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/updates',
-    createStatusUpdatesRouter()
+    lazyRouter(statusUpdatesRouter())
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/resources',
-    createResourcePinsRouter()
+    lazyRouter(resourcePinsRouter())
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/releases',
-    createReleasesRouter()
+    lazyRouter(releasesRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/release-units',
-    createReleaseUnitsRouter()
+    lazyRouter(releaseUnitsRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/deployments',
-    createDeploymentsRouter()
+    lazyRouter(deploymentsRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/deployments',
-    createOrganizationDeploymentsRouter()
+    lazyRouter(organizationDeploymentsRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/releases',
-    createOrganizationReleasesRouter()
+    lazyRouter(organizationReleasesRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/initiatives/:projectId/updates',
-    createStatusUpdatesRouter('initiative')
+    lazyRouter(statusUpdatesRouter('initiative'))
   )
   router.use(
     '/v1/organizations/:organizationId/initiatives/:projectId/resources',
-    createResourcePinsRouter('initiative')
+    lazyRouter(resourcePinsRouter('initiative'))
   )
   router.use(
     '/v1/organizations/:organizationId/initiatives',
-    createInitiativesRouter()
+    lazyRouter(initiativesRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/initiatives',
-    createProjectInitiativesRouter()
+    lazyRouter(projectInitiativesRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/views',
-    createSavedViewsRouter()
+    lazyRouter(savedViewsRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/software-entities',
-    createSoftwareRouter()
+    lazyRouter(softwareRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId',
-    createKnowledgeRouter()
+    lazyRouter(knowledgeRouter, claims.knowledge)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/behaviour-changes',
-    createBehaviourRouter()
+    lazyRouter(behaviourRouter)
   )
-  router.use('/v1/organizations/:organizationId', createDailyReviewRouter())
-  router.use('/v1/organizations/:organizationId', createGlossaryRouter())
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(dailyReviewRouter, claims.dailyReview)
+  )
+  router.use(
+    '/v1/organizations/:organizationId',
+    lazyRouter(glossaryRouter, claims.glossary)
+  )
   router.use(
     '/v1/organizations/:organizationId/docs',
-    createOrganizationDocsRouter()
+    lazyRouter(organizationDocsRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/docs',
-    createDocsRouter()
+    lazyRouter(docsRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/plan-artifacts',
-    createPlanArtifactsRouter()
+    lazyRouter(planArtifactsRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/client-grants',
-    createClientGrantsRouter()
+    lazyRouter(clientGrantsRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/attachment-links',
-    createAttachmentLinksRouter()
+    lazyRouter(attachmentLinksRouter)
   )
   router.use(
     '/v1/organizations/:organizationId/record-attachments',
-    createRecordAttachmentsRouter()
+    lazyRouter(recordAttachmentsRouter)
   )
   router.use(
     '/portal/organizations/:organizationId/projects/:projectId',
-    createPortalRouter()
+    lazyRouter(portalRouter())
   )
   const portalAuthorUserId = process.env.PROJECTS_PORTAL_AUTHOR_USER_ID?.trim()
   if (portalAuthorUserId) {
     router.use(
       '/portal/organizations/:organizationId/x/client-portal/projects/:projectId',
-      createPortalRouter([
-        requireContactPortalAccess(
-          createContactProjectAccessResolver({ billing: customersBilling }),
-          portalAuthorUserId
-        ),
-        requireModules('client-portal'),
-      ])
+      lazyRouter(portalRouter(portalAuthorUserId))
     )
   }
-  router.use('/public/changelog', createPublicChangelogRouter())
-  router.use('/internal', createIssueRetentionInternalRouter())
-  router.use('/internal', createIssueAutoCloseInternalRouter())
-  router.use('/internal', createAutomationInternalRouter())
-  router.use('/internal', createTeamCycleSchedulerRouter())
-  router.use('/internal', createTeamTriageSchedulerRouter())
-  router.use('/v1/organizations/:organizationId/status-update-feed', createStatusUpdateFeedRouter())
-  router.use('/internal', createCoordinationInternalRouter())
-  router.use('/internal', createTeamsInternalRouter())
-  router.use('/internal', createDocsTeamspacesInternalRouter())
-  router.use('/internal', createDeliveryRecoveryInternalRouter())
-  router.use('/internal', createIntegrationInternalRouter())
-  router.use('/internal', createWebhooksInternalRouter())
-  router.use('/internal', createMetricsInternalRouter())
-  router.use('/internal', createAgentCaptureInternalRouter())
-  router.use('/internal', createSoftwareInternalRouter())
-  router.use('/internal', createDailyReviewInternalRouter())
-  router.use('/internal', createAiCatalogInternalRouter())
-  router.use('/v1/integration', createIntegrationRouter())
-  router.use(createLinearCompatRouter())
+  router.use('/public/changelog', lazyRouter(publicChangelogRouter))
+  router.use(
+    '/internal',
+    lazyRouter(issueRetentionInternalRouter, claims.issueRetentionInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(issueAutoCloseInternalRouter, claims.issueAutoCloseInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(automationInternalRouter, claims.automationInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(teamCycleSchedulerRouter, claims.teamCycleScheduler)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(teamTriageSchedulerRouter, claims.teamTriageScheduler)
+  )
+  router.use(
+    '/v1/organizations/:organizationId/status-update-feed',
+    lazyRouter(statusUpdateFeedRouter)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(coordinationInternalRouter, claims.coordinationInternal)
+  )
+  router.use('/internal', lazyRouter(teamsInternalRouter, claims.teamsInternal))
+  router.use(
+    '/internal',
+    lazyRouter(docsTeamspacesInternalRouter, claims.docsTeamspacesInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(deliveryRecoveryInternalRouter, claims.deliveryRecoveryInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(integrationInternalRouter, claims.integrationInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(webhooksInternalRouter, claims.webhooksInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(metricsInternalRouter, claims.metricsInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(agentCaptureInternalRouter, claims.agentCaptureInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(softwareInternalRouter, claims.softwareInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(dailyReviewInternalRouter, claims.dailyReviewInternal)
+  )
+  router.use(
+    '/internal',
+    lazyRouter(aiCatalogInternalRouter, claims.aiCatalogInternal)
+  )
+  router.use('/v1/integration', lazyRouter(integrationRouter))
+  router.use(lazyRouter(linearCompatRouter, claims.linearCompat))
   router.use(
     '/v1/organizations/:organizationId/import-jobs',
-    createImportsRouter()
+    lazyRouter(importsRouter)
   )
-  router.use('/v1/organizations/:organizationId/exports', createExportsRouter())
+  router.use(
+    '/v1/organizations/:organizationId/exports',
+    lazyRouter(exportsRouter)
+  )
   const customersHelpers = {
     requireInternalKey,
     requireModules,
@@ -435,23 +549,16 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/x/customers',
     requireInternalKey,
-    createCustomersRouter(customersHelpers, {
-      billing: customersBilling,
-      storage: customersStorage,
-    })
+    lazyRouter(customersRouter(customersHelpers))
   )
   router.use(
     '/portal/organizations/:organizationId/x/customers',
-    createCustomersPortalApiRouter({ billing: customersBilling }).create(
-      customersHelpers
-    )
+    lazyRouter(customersPortalApiRouter(customersHelpers))
   )
   router.use(
     '/v1/organizations/:organizationId/x/delivery-library',
     requireInternalKey,
-    createDeliveryLibraryRouter(customersHelpers, {
-      billing: deliveryLibraryBilling,
-    })
+    lazyRouter(deliveryLibraryRouter(customersHelpers))
   )
   // Named build-time slots; the Community manifest is empty, so nothing is mounted.
   mountApiExtensions(router)

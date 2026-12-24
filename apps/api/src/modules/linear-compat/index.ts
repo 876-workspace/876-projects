@@ -1,5 +1,4 @@
 export {
-  createLinearCompatRouter,
   LINEAR_COMPAT_MODULE,
   LINEAR_COMPAT_PATH,
 } from './linear-compat.routes.js'

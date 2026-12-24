@@ -6,11 +6,6 @@ import {
 } from '@876/projects/shared/storage/types/files'
 import { uploadCreateParamsSchema } from '@876/projects/shared/storage/types/uploads'
 import {
-  PLAN_ARTIFACT_MAX_SOURCE_BYTES,
-  PLAN_ARTIFACT_SOURCE_CONTENT_TYPE,
-  attachmentContentCapability,
-} from '@876/projects/contracts'
-import {
   PROJECT_LOGO_MAX_BYTES,
   projectLogoContentTypeSchema,
 } from '@876/projects/project-identity'
@@ -130,6 +125,13 @@ export function createStorageClient(store: ByteStore): StorageOperations {
           input.owner_type !== 'organization'
         )
           return fail('storage/invalid-owner')
+        // Imported here: every guard reaches this module through the providers,
+        // and the contracts index builds every schema the SDK has.
+        const {
+          PLAN_ARTIFACT_MAX_SOURCE_BYTES,
+          PLAN_ARTIFACT_SOURCE_CONTENT_TYPE,
+          attachmentContentCapability,
+        } = await import('@876/projects/contracts')
         const artifact = input.route_key === 'projects.planArtifact'
         const logo = input.route_key === 'projects.projectLogo'
         const maxBytes = logo

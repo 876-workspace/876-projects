@@ -1,4 +1,3 @@
-export * from './releases.routes.js'
 export * from './releases.schemas.js'
 export * from './releases.serializers.js'
 export * from './releases.service.js'

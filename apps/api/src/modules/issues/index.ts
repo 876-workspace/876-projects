@@ -1,4 +1,3 @@
-export * from './issues.routes.js'
 export * from './issues.service.js'
 export * from './issues.integration.js'
 export * from './issues.schemas.js'
@@ -28,7 +27,10 @@ export type { IssueActor } from './issue-authorization.js'
 export type { IssueStatusCategory } from './issue-lifecycle.js'
 export { issueLifecycle } from './issue-lifecycle.js'
 export { mutationContext } from './issues.controller.js'
-export { resolveIssueTeamIdentity, type IssueTeamIdentity } from './issue-team-authorization.js'
+export {
+  resolveIssueTeamIdentity,
+  type IssueTeamIdentity,
+} from './issue-team-authorization.js'
 export { markDuplicate } from './issue-links.service.js'
 export {
   AUTO_ASSIGN_AGENT_WORK_PREFERENCE,

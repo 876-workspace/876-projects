@@ -1,4 +1,3 @@
-export * from './metrics.internal-routes.js'
 export {
   getMetricsSummary,
   type MetricsSummary,
