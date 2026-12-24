@@ -322,7 +322,7 @@ export function toPresenceCard(
       entry,
       now,
       levels.get(entry.id) ?? entry.depth,
-      session.attempts
+      session.runAttempts
     )
   )
   const own = mapped[0]!
@@ -389,7 +389,7 @@ export function toPresenceCard(
     runSteps: session.runSteps,
     stageHistory: session.stageHistory,
     milestones: session.milestones,
-    attempts: session.attempts,
+    attempts: session.runAttempts,
     runId: session.runId,
     note: null,
     shape: workflowShape(session),

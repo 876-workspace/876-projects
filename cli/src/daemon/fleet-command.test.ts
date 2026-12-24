@@ -45,6 +45,7 @@ function setup(options: { confirm?: boolean } = {}) {
         })
   )
   const api: Partial<DaemonApi> = {
+    retireMachine: vi.fn(async () => true),
     machineCommand: vi.fn(async (_machine, request) => ({
       id: 'cmd_1',
       kind: request.kind,
@@ -76,6 +77,22 @@ function setup(options: { confirm?: boolean } = {}) {
     })
   return { logs, call, api, confirm, run }
 }
+
+describe('eight76 fleet retire', () => {
+  it('retires the requested machine through Projects', async () => {
+    const { run, api, logs } = setup()
+    expect(await run('retire', 'worker-1')).toBe(0)
+    expect(api.retireMachine).toHaveBeenCalledWith('worker-1')
+    expect(logs).toContain('worker-1: retired.')
+  })
+
+  it('rejects invalid arguments', async () => {
+    const { run, api } = setup()
+    expect(await run('retire')).toBe(1)
+    expect(await run('retire', 'worker-1', '--off')).toBe(1)
+    expect(api.retireMachine).not.toHaveBeenCalled()
+  })
+})
 
 describe('eight76 fleet stop', () => {
   it('asks, then has the local daemon recheck and stop', async () => {
@@ -166,7 +183,9 @@ describe('eight76 fleet status', () => {
       '--local'
     )
     expect(await code).toBe(0)
-    expect(logs).toEqual(['worker-2: workers 2 of 4, 5120 MB available'])
+    expect(logs).toEqual([
+      'worker-2: workers 2 of 4, 5120 MB available (local daemon sample, time unknown)',
+    ])
   })
 
   it('includes Rex workers in local fleet status headroom', async () => {
@@ -178,7 +197,9 @@ describe('eight76 fleet status', () => {
       '--local'
     )
     expect(await code).toBe(0)
-    expect(logs).toEqual(['worker-2: workers 3 of 4, 4096 MB available'])
+    expect(logs).toEqual([
+      'worker-2: workers 3 of 4, 4096 MB available (local daemon sample, time unknown)',
+    ])
   })
 
   it('says so when the machine has no worker limit', async () => {
@@ -190,7 +211,9 @@ describe('eight76 fleet status', () => {
       '--local'
     )
     expect(await code).toBe(0)
-    expect(logs[0]).toBe('worker-2: workers 0 (no limit set), 900 MB available')
+    expect(logs[0]).toBe(
+      'worker-2: workers 0 (no limit set), 900 MB available (local daemon sample, time unknown)'
+    )
   })
 
   it('exits 1 when the daemon is not running', async () => {
@@ -292,6 +315,49 @@ describe('eight76 fleet status', () => {
     expect(output).toContain('Quota readings unavailable.')
     expect(output).not.toContain('/private/path')
     expect(formatServerFleet(fleet, now + 61)).toContain('no active collector lease')
+  })
+
+  it('lists one row per provider account with the installs not linked to it, once', () => {
+    const now = 1_800_000_000
+    const machine = (id: string, label: string) => ({
+      object: 'machine' as const, id, label, role: 'agents' as const,
+      online: true, draining: false, sampledAt: now, lastHeartbeatAt: now,
+      snapshot: null, learnedLimits: [], agents: [], stopCandidates: [], cleanup: null,
+    })
+    const account = (over: Partial<FleetStatus['accounts'][number]>) => ({
+      accountRef: 'ref', providerKey: 'anthropic', label: 'claude4', kind: 'subscription' as const,
+      status: 'active' as const, machines: [], nextAvailableAt: null,
+      windows: [], stale: true, tightestWindow: null, suspendedModels: [], collector: null,
+      ...over,
+    })
+    const reading = {
+      object: 'usage_limit' as const, harnessKey: 'claude', accountRef: 'ref_ph', bucket: 'claude',
+      windowKind: 'five_hour', windowMinutes: 300, scopeModel: null, state: 'available',
+      usedPercent: 10, resetsAt: now + 3600, observedAt: now - 30, provenance: 'reported',
+      confidence: 'high',
+    } as unknown as FleetStatus['accounts'][number]['windows'][number]
+    const fleet = {
+      object: 'fleet', protectedRules: [], suspendedRoutes: [],
+      machines: [machine('m_hz', 'hz-main'), machine('m_ph', 'powerhouse')],
+      accounts: [
+        account({ accountRef: 'ref_hz', machines: ['m_hz'] }),
+        account({
+          accountRef: 'ref_ph', planLabel: 'Claude Pro', machines: ['m_ph'],
+          windows: [reading], collector: { machineId: 'm_ph', expiresAt: now + 60 },
+        }),
+        account({ accountRef: 'ref_codex', providerKey: 'openai', label: 'codex', planLabel: 'ChatGPT Plus', machines: ['m_ph'] }),
+        account({ accountRef: 'ref_codex_old', providerKey: 'codex', label: 'codex', machines: [] }),
+      ],
+    } as unknown as FleetStatus
+    const rows = formatServerFleet(fleet, now)
+      .split('\n')
+      .filter((line) => line.startsWith('  ') && line.includes(' · machines: '))
+    expect(rows).toHaveLength(2)
+    expect(rows[0]).toContain('claude4 (anthropic) · Claude Pro')
+    expect(rows[0]).toContain('machines: powerhouse (online) · collector lease: powerhouse (online)')
+    expect(rows[0]).toContain('install not linked to this account: hz-main (online)')
+    expect(rows[1]).toContain('codex (openai) · ChatGPT Plus')
+    expect(rows[1]).toContain('install not linked to this account: no machine reported')
   })
 
   it('says the server is unreachable, then falls back to this machine', async () => {

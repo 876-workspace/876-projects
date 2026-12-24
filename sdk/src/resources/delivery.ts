@@ -3443,6 +3443,8 @@ export function createDeliveryResource(
             path: `${base(organizationId)}/projects/${encodeURIComponent(projectId)}/plan-imports`,
             body,
             signal: options.signal,
+            // Importing files performs multiple database writes and may include a cold start.
+            timeoutMs: Math.min(300_000, 60_000 + body.files.length * 5_000),
           },
           planImportResultSchema
         )

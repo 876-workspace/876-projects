@@ -33,7 +33,7 @@ export async function liveObservedExecutionIds(
   cutoff: bigint
 ): Promise<Set<string>> {
   const machines = await tx.machine.findMany({
-    where: { tenantId, lastHeartbeatAt: { gt: cutoff } },
+    where: { tenantId, retiredAt: null, lastHeartbeatAt: { gt: cutoff } },
     select: { id: true, observedProcesses: true },
   })
   const ids = new Set<string>()

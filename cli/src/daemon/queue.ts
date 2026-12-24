@@ -37,12 +37,25 @@ export function workerAdmissionHold(input: {
 }): string | null {
   if (input.maxWorkers !== null && input.workers >= input.maxWorkers)
     return `${input.workers} workers running or starting (limit ${input.maxWorkers})`
-  const headroom = Math.max(0, input.availableMb - input.reservedMb)
-  if (headroom < input.requiredMb)
-    return `memory headroom ${headroom} MB after launch reservations; needs ${input.requiredMb} MB`
   if (input.pressure >= MAX_WORKER_MEMORY_PRESSURE)
     return `memory pressure ${input.pressure}% is at or above the ${MAX_WORKER_MEMORY_PRESSURE}% limit`
   return null
+}
+
+/**
+ * Live free memory is advice, not a gate: a worker starts below its floor
+ * and runs under its own memory cap, and this line says it may be ended.
+ * Null when the headroom after launch reservations covers the floor.
+ */
+export function lowMemoryWarning(input: {
+  availableMb: number
+  requiredMb: number
+  reservedMb: number
+}): string | null {
+  const headroom = Math.max(0, input.availableMb - input.reservedMb)
+  return headroom < input.requiredMb
+    ? `low memory: ${headroom} MB free; the kernel may end a worker`
+    : null
 }
 
 export const ADMISSION_RECHECK_MS = 15_000

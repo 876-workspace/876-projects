@@ -97,8 +97,9 @@ describe('launchRexRecipe', () => {
       new RexLaunchError('rex-unavailable', 'Rex is unavailable: Rex server is not running')
     )
 
+    const runtimeUpdate = vi.fn(async () => ({ data: { updated: true }, error: null }))
     const launch = launchRexRecipe({
-      projects: { delivery: { delegation: { runtimeUpdate: vi.fn() } } } as never,
+      projects: { delivery: { delegation: { runtimeUpdate } } } as never,
       organizationId: 'org_fixture',
       homeDir: home,
       executionId: 'agex_fixture',
@@ -108,6 +109,9 @@ describe('launchRexRecipe', () => {
       envFile,
     })
     const error = await launch.catch((caught: unknown) => caught)
+    expect(runtimeUpdate).toHaveBeenCalledWith('org_fixture', 'agex_fixture', expect.objectContaining({
+      runtimeStatus: 'startup_failed', endReason: 'startup-failed', endDetail: 'rex-unavailable: Rex is unavailable: Rex server is not running',
+    }))
     expect(error).toBeInstanceOf(RexLaunchError)
     expect(error).toMatchObject({
       kind: 'rex-unavailable',

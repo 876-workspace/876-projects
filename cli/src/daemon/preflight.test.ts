@@ -1111,7 +1111,7 @@ describe('runPreflight', () => {
   })
 
   describe('custom HOME MCP tool detection and pre-launch profile checks', () => {
-    it('flags missing 876 MCP tools for an agy profile with its own HOME and clears once configured', async () => {
+    it('registers missing 876 MCP tools for an agy profile with its own HOME before launch', async () => {
       const agyHome = join(tempDir, 'agy3-home')
       await mkdir(agyHome, { recursive: true })
       const profile: InstallRoute = {
@@ -1132,8 +1132,8 @@ describe('runPreflight', () => {
         },
       })
       expect(missing.ok).toBe(true)
-      expect(missing.mcpToolsMissing).toBe(true)
-      expect(missing.warning).toContain('no 876 MCP server is registered')
+      expect(missing.mcpToolsMissing).toBeUndefined()
+      expect(missing.warning).toContain('Registered the 876 MCP server for agy')
       expect(missing.warning).toContain(agyHome)
 
       const cfgDir = join(agyHome, '.gemini', 'config')

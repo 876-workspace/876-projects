@@ -322,7 +322,14 @@ describe('supervised launches', () => {
       admission: { decision: 'queued', reasonCode: 'MACHINE_AT_CAPACITY' },
     })
     cap = 2
-    expect(await engine.headroom()).toMatchObject({ maxWorkers: 2 })
+    expect(await engine.headroom()).toMatchObject({ workers: 1, maxWorkers: 2 })
+    expect(await engine.previewAdmission({})).toMatchObject({
+      numbers: { workers: 1, maxWorkers: 2 },
+    })
+    expect(await engine.admissionContext()).toMatchObject({
+      capacity: { maxWorkers: 2, workers: 1 },
+      live: [expect.objectContaining({ key: 'exe_1' })],
+    })
     await engine.admitQueued()
     expect(engine.state.entries['exec:exe_2']?.phase).toBe('running')
     await engine.cancel('exe_1')
