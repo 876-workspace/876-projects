@@ -391,7 +391,7 @@ describe('turn-free usage readers', () => {
     expect(result).toMatchObject({
       status: 'read',
       detectedPlan: { label: 'Token Pass', source: 'vercel-gateway' },
-      rows: [expect.objectContaining({ rawId: 'vercel-gateway:window', windowKind: 'unknown', windowMinutes: null }), expect.anything(), expect.anything()],
+      rows: [expect.objectContaining({ rawId: 'vercel-gateway:window', windowKind: 'five_hour', windowMinutes: 300 }), expect.anything(), expect.anything()],
     })
   })
 

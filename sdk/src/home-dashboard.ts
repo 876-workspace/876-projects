@@ -42,8 +42,19 @@ export const homeCloserPersonSchema = z.object({
   avatar: z.string().nullable(),
 })
 
-export const completedScopeSchema = z.enum(['everyone', 'projects', 'mine'])
+/** A completed-work view: a fixed one, or one Team's (`team:<teamId>`). */
+export const completedScopeSchema = z.union([
+  z.enum(['for-you', 'everyone', 'mine', 'projects']),
+  z.templateLiteral(['team:', z.string().min(1)]),
+])
 export type CompletedScope = z.infer<typeof completedScopeSchema>
+
+export const completedScopeOptionSchema = z.object({
+  value: completedScopeSchema,
+  label: z.string(),
+  placement: z.enum(['tab', 'overflow']),
+})
+export type CompletedScopeOption = z.infer<typeof completedScopeOptionSchema>
 
 const closedIssueSchema = z.object({
   id: z.string(),
@@ -52,33 +63,84 @@ const closedIssueSchema = z.object({
   completedAt: count,
 })
 
-const closerSchema = z.discriminatedUnion('kind', [
-  homeCloserPersonSchema.extend({ kind: z.literal('person') }),
+const attributionSchema = z.object({
+  people: z.array(homeCloserPersonSchema).max(3),
+  peopleCount: count,
+  models: z.array(homeCloserCatalogEntitySchema).max(3),
+  modelCount: count,
+  team: z
+    .object({
+      id: z.string(),
+      name: z.string(),
+      icon: z.string().nullable(),
+      color: z.string().nullable(),
+    })
+    .nullable(),
+  teamCount: count,
+})
+
+const completedProjectSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+  identity: projectIdentitySchema.optional(),
+})
+
+const goalRefSchema = z.object({
+  id: z.string(),
+  key: z.string(),
+  name: z.string(),
+})
+
+const completedRowBase = {
+  key: z.string(),
+  project: completedProjectSchema.nullable(),
+  completedAt: count,
+  attribution: attributionSchema,
+}
+
+export const completedRowSchema = z.discriminatedUnion('type', [
   z.object({
-    kind: z.literal('agent'),
-    model: homeCloserCatalogEntitySchema,
-    harness: homeCloserCatalogEntitySchema.nullable(),
+    ...completedRowBase,
+    type: z.literal('issue'),
+    issue: closedIssueSchema,
+  }),
+  z.object({
+    ...completedRowBase,
+    type: z.literal('rollup'),
+    goal: goalRefSchema.nullable(),
+    count,
+    issues: z.array(closedIssueSchema).min(3).max(10),
+  }),
+  z.object({
+    ...completedRowBase,
+    type: z.literal('goal'),
+    goal: goalRefSchema,
+    issueCount: count,
+  }),
+  z.object({
+    ...completedRowBase,
+    type: z.literal('release'),
+    releaseId: z.string(),
+    name: z.string(),
+    version: z.string(),
   }),
 ])
 
 export const recentlyCompletedSchema = z.object({
-  windowSeconds: z.literal(86400),
+  /** 24 hours, widened to 7 days when the day is too quiet to fill the card. */
+  windowSeconds: z.union([z.literal(86400), z.literal(604800)]),
   scope: completedScopeSchema,
-  counts: z.object({ total: count, agents: count, people: count }),
-  rows: z
-    .array(
-      z.object({
-        kind: z.enum(['issue', 'group']),
-        actor: closerSchema.nullable(),
-        project: homeDashboardProjectSummarySchema
-          .pick({ id: true, key: true, name: true })
-          .nullable(),
-        completedAt: count,
-        count,
-        issues: z.array(closedIssueSchema).min(1),
-      })
-    )
-    .max(5),
+  /** The views this viewer may pick, in order. The first is their default. */
+  scopes: z.array(completedScopeOptionSchema),
+  counts: z.object({
+    issues: count,
+    goals: count,
+    releases: count,
+    agents: count,
+    people: count,
+  }),
+  rows: z.array(completedRowSchema).max(5),
 })
 export type RecentlyCompleted = z.infer<typeof recentlyCompletedSchema>
 
@@ -98,9 +160,7 @@ export type HomeDashboard = z.infer<typeof homeDashboardSchema>
 
 export const homeDashboardQuerySchema = z.object({
   assigneeUserId: z.string().trim().min(1),
-  completedScope: completedScopeSchema.default('everyone'),
+  /** Left out, the server picks the viewer's default view. */
+  completedScope: completedScopeSchema.optional(),
 })
-export type HomeDashboardQuery = Omit<
-  z.output<typeof homeDashboardQuerySchema>,
-  'completedScope'
-> & { completedScope?: CompletedScope }
+export type HomeDashboardQuery = z.output<typeof homeDashboardQuerySchema>

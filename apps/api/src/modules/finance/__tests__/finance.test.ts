@@ -1160,3 +1160,20 @@ it('limits project invoice summaries to the contact’s Billing customer when sp
   expect(result.data?.map(({ invoiceId }) => invoiceId)).toEqual(['inv_client'])
   expect(financeRepo.listBilledEntries).toHaveBeenCalledWith(tenant.id, project.id)
 })
+
+it('lists a billed invoice that is waiting for approval with its status', async () => {
+  financeRepo.listBilledEntries.mockResolvedValue([
+    entryRow({ billedInvoiceId: 'inv_pending', durationMinutes: 60 }),
+  ])
+  invoicesRetrieve.mockResolvedValueOnce({
+    data: { customerId: 'cus_client', status: 'PENDING_APPROVAL' },
+    error: null,
+  })
+
+  const result = await listBilledInvoices('org_fin_1', project.id)
+
+  expect(result.error).toBeNull()
+  expect(result.data).toMatchObject([
+    { invoiceId: 'inv_pending', status: 'PENDING_APPROVAL' },
+  ])
+})

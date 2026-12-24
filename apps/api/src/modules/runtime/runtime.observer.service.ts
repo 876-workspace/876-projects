@@ -17,6 +17,7 @@ import {
   resolveIngestBinding,
 } from './runtime.binding.service.js'
 import { generateId } from '../../platform/ids.js'
+import { memoizeRequest } from '../../platform/request-memo.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import {
   resolveEnabledTenant,
@@ -170,7 +171,7 @@ async function validateObserverTarget(
 async function bindRegisteredObserver(
   organizationId: string,
   tenantId: string,
-  observerId: string,
+  observer: repository.RuntimeObserverRow,
   body: RegisterObserverBody
 ) {
   if (!body.executionId && !body.harnessSessionId) return null
@@ -188,14 +189,14 @@ async function bindRegisteredObserver(
   const binding = identity
     ? await resolveIngestBinding(
         tenantId,
-        observerId,
+        observer,
         body.projectId ?? null,
         body.externalSessionId,
         identity
       )
     : await resolveIngestBinding(
         tenantId,
-        observerId,
+        observer,
         body.projectId ?? null,
         body.externalSessionId
       )
@@ -305,7 +306,7 @@ export async function registerObserver(
     const bindingError = await bindRegisteredObserver(
       organizationId,
       tenantId,
-      resumed.id,
+      resumed,
       body
     )
     if (bindingError) return { data: null, error: bindingError }
@@ -344,7 +345,7 @@ export async function registerObserver(
   const bindingError = await bindRegisteredObserver(
     organizationId,
     tenantId,
-    row.id,
+    row,
     body
   )
   if (bindingError) return { data: null, error: bindingError }
@@ -383,6 +384,15 @@ export async function recordObserverHeartbeat(
       }),
     }
 
+  return refreshObserverHealth(existing, body, corroboration)
+}
+
+/** Records that an observer was heard, on the row the caller just read. */
+export async function refreshObserverHealth(
+  existing: repository.RuntimeObserverRow,
+  body: ObserverHeartbeatBody,
+  corroboration: { hasMcpActivity: boolean; hasProcessActivity: boolean }
+): Promise<ServiceResult<SerializedRuntimeObserver>> {
   const timestamp = now()
   const nowSeconds = Number(timestamp)
   const health = computeObserverHealth({
@@ -404,19 +414,23 @@ export async function recordObserverHeartbeat(
     stoppedAt: null,
   })
 
-  const updated = await repository.updateObserver(tenantId, observerId, {
-    observerReportedStats: body,
-    lastHeartbeatAt: timestamp,
-    health,
-    updatedAt: timestamp,
-  })
+  const updated = await repository.updateObserver(
+    existing.tenantId,
+    existing.id,
+    {
+      observerReportedStats: body,
+      lastHeartbeatAt: timestamp,
+      health,
+      updatedAt: timestamp,
+    }
+  )
   if (!updated)
     return {
       data: null,
       error: getError('projects/runtime-observer-not-found', {
         param: 'observerId',
-        message: `observerId "${observerId}" was not found.`,
-        description: `Runtime observer ${observerId} was not found.`,
+        message: `observerId "${existing.id}" was not found.`,
+        description: `Runtime observer ${existing.id} was not found.`,
       }),
     }
   return { data: serializeRuntimeObserver(updated), error: null }
@@ -497,6 +511,8 @@ export type ValidatedObserverCredential = {
   credentialId: string
   observerInstanceId: string
   tenantId: string
+  /** As it stood when the credential was checked. */
+  observer: repository.RuntimeObserverRow
 }
 
 /**
@@ -505,6 +521,17 @@ export type ValidatedObserverCredential = {
  * one invalid outcome; expiry stays distinct so operators can rotate.
  */
 export async function validateObserverCredential(
+  organizationId: string,
+  rawToken: string
+): Promise<ServiceResult<ValidatedObserverCredential>> {
+  // The route guard and the service it guards both ask within one request.
+  return memoizeRequest(
+    `observer-credential:${organizationId}:${hashObserverCredential(rawToken)}`,
+    () => readObserverCredential(organizationId, rawToken)
+  )
+}
+
+async function readObserverCredential(
   organizationId: string,
   rawToken: string
 ): Promise<ServiceResult<ValidatedObserverCredential>> {
@@ -546,6 +573,7 @@ export async function validateObserverCredential(
       credentialId: row.id,
       observerInstanceId: row.observerInstanceId,
       tenantId,
+      observer,
     },
     error: null,
   }

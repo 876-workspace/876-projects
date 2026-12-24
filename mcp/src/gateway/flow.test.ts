@@ -167,7 +167,7 @@ describe('gateway flow', () => {
       },
       error: null,
     } as never)
-    vi.spyOn(g.operator.agentSessions, 'retrieve').mockResolvedValue({
+    vi.spyOn(g.operator.agentSessions, 'retrieveStatus').mockResolvedValue({
       data: { runId: null },
       error: null,
     } as never)

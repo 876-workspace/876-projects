@@ -27,8 +27,22 @@ vi.mock('./delivery.machine-repository.js', () => mocks.repository)
 vi.mock('./delivery.accounts-repository.js', () => mocks.accounts)
 vi.mock('./delivery.service.js', () => mocks.shared)
 vi.mock('./delivery.repository.js', () => ({ listRepositories: vi.fn() }))
-vi.mock('./delivery.route-health-service.js', () => mocks.routes)
+vi.mock('./delivery.route-health-service.js', () => ({
+  ...mocks.routes,
+  serializeRouteHealth: (row: unknown) => row,
+}))
 vi.mock('./delivery.locks-repository.js', () => mocks.locks)
+vi.mock('./delivery.fleet-repository.js', async () => {
+  const { fleetReadFrom } = await import('./__fixtures__/fleet-read.js')
+  return fleetReadFrom({
+    machines: mocks.repository.listMachines,
+    bindings: mocks.repository.listActiveBindings,
+    limits: mocks.repository.listLimitSnapshots,
+    locks: mocks.locks.list,
+    accounts: mocks.accounts.listAccounts,
+    routes: async () => (await mocks.routes.listRouteHealth()).data,
+  })
+})
 vi.mock('./delivery.usage-history.js', () => ({
   acquireCollectionLeases: vi.fn(),
   readAccountTrends: mocks.trends,

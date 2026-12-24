@@ -19,6 +19,19 @@ import {
   deletedResourceSchema,
   listSchema,
 } from './common.schema.js'
+import { exchangeSnapshotFields } from './exchange-snapshot.schema.js'
+
+/** The schema for one saved promotion discount. */
+export const DocumentDiscountSchema = z.strictObject({
+  object: z.literal('document_discount'),
+  id: z.string(),
+  lineId: z.string(),
+  promotionId: z.string(),
+  couponId: z.string(),
+  name: z.string(),
+  code: z.string().nullable(),
+  amount: z.string(),
+})
 
 /**
  * The schema for a created invoice response.
@@ -70,6 +83,7 @@ export const InvoiceSchema = z
     object: z.literal('invoice'),
     id: z.string().min(1),
     recurringInvoiceId: z.string().min(1).nullable().optional(),
+    ...exchangeSnapshotFields,
   })
   .passthrough() satisfies z.ZodType<Invoice>
 
@@ -106,6 +120,7 @@ export const InvoiceDetailSchema = InvoiceSchema.extend({
   number: z.string(),
   status: z.enum([
     'DRAFT',
+    'PENDING_APPROVAL',
     'OPEN',
     'SENT',
     'PARTIALLY_PAID',
@@ -119,6 +134,10 @@ export const InvoiceDetailSchema = InvoiceSchema.extend({
   billingReason: z.string(),
   subscriptionId: z.string().nullable(),
   salesOrderId: z.string().nullable(),
+  billingProjectId: z.string().nullable().optional(),
+  opportunityId: z.string().nullable().optional(),
+  locationId: z.string().nullable().optional(),
+  discounts: z.array(DocumentDiscountSchema).optional(),
   priceListId: z.string().nullable(),
   salespersonId: z.string().nullable(),
   customerName: z.string().nullable(),
@@ -170,7 +189,7 @@ export const InvoiceDetailSchema = InvoiceSchema.extend({
       variantId: z.string().nullable(),
       priceId: z.string().nullable(),
       description: z.string(),
-      quantity: z.number().int(),
+      quantity: z.string().regex(/^\d+(\.\d+)?$/),
       position: z.number().int(),
       unitAmount: z.string().regex(/^\d+$/),
       taxAmount: z.string().regex(/^\d+$/),

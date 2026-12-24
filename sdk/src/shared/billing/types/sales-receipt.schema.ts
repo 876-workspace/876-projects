@@ -2,6 +2,8 @@ import { z } from 'zod'
 import { customFieldValueSchema } from './custom-field.schema.js'
 
 import { listSchema } from './common.schema.js'
+import { exchangeSnapshotFields } from './exchange-snapshot.schema.js'
+import { DocumentDiscountSchema } from './invoice.schema.js'
 import type { SalesReceipt, SalesReceiptList } from './sales-receipt.js'
 
 export const SalesReceiptSchema = z
@@ -18,6 +20,11 @@ export const SalesReceiptSchema = z
     refundedAmount: z.string(),
     refundableAmount: z.string(),
     receiptAt: z.number().int(),
+    discounts: z.array(DocumentDiscountSchema).optional(),
+    opportunityId: z.string().nullable().optional(),
+    locationId: z.string().nullable().optional(),
+    sourceChannelId: z.string().nullable().optional(),
+    ...exchangeSnapshotFields,
   })
   .passthrough() satisfies z.ZodType<SalesReceipt>
 

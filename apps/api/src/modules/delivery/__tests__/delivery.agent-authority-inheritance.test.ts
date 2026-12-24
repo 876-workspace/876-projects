@@ -22,7 +22,7 @@ const {
     retrieveBrief: vi.fn(),
     listBriefPhaseIssueIds: vi.fn(async () => []),
     createDelegationToken: vi.fn(),
-    retrieveDelegationTokenByHash: vi.fn(),
+    retrieveDelegationGrant: vi.fn(),
     retrieveDelegationTokenBySourceRef: vi.fn(),
     listLiveDelegationTokensByExecution: vi.fn(async () => []),
     listExecutionsByRun: vi.fn(async () => []),
@@ -222,21 +222,29 @@ describe('agent authority inheritance (Item 5)', () => {
       },
       error: null,
     })
-    repository.retrieveDelegationTokenByHash.mockResolvedValue({
-      id: 'delt_1',
-      tenantId: 'ten_1',
-      executionId: 'agex_1',
-      runId: 'imprun_1',
-      projectId: 'prj_prv',
-      briefId: null,
-      phaseId: null,
-      issueIds: ['iss_1'],
-      readIssueIds: [],
-      extraIssueGrants: [],
-      capabilities: null,
-      scopeRole: 'worker',
-      revokedAt: null,
-      expiresAt: NOW + 99999999n,
+    repository.retrieveDelegationGrant.mockResolvedValue({
+      token: {
+        id: 'delt_1',
+        tenantId: 'ten_1',
+        executionId: 'agex_1',
+        runId: 'imprun_1',
+        projectId: 'prj_prv',
+        briefId: null,
+        phaseId: null,
+        issueIds: ['iss_1'],
+        readIssueIds: [],
+        extraIssueGrants: [],
+        capabilities: null,
+        scopeRole: 'worker',
+        revokedAt: null,
+        expiresAt: NOW + 99999999n,
+      },
+      execution: {
+        status: 'running',
+        parentExecutionId: null,
+        briefId: null,
+      },
+      createdByUserId: 'usr_editor',
     })
 
     const verified = await delegationService.verifyDelegationToken(

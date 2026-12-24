@@ -169,13 +169,13 @@ Manage host-local accounts and harness installs configured in `~/.876/accounts.j
 eight76 accounts list [--json]
 eight76 accounts detect [--apply] [--json]
 eight76 accounts add <accountKey> --provider <provider> --kind <subscription|api|free>
-eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <dir>]
+eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <dir>] [--api-key-env <NAME>] [--env-file <path>] [--usage-source vercel-ai-gateway]
 ```
 
 - `list`: Show all configured accounts and local harness installs.
 - `detect`: Discover local harness installs and accounts on this machine.
 - `add`: Register an account entry in `~/.876/accounts.json`.
-- `map`: Map a local harness install instance to an account and config directory.
+- `map`: Map a local harness install instance to an account and config directory. Mapping the same install to the same account again keeps every setting you do not pass. `--usage-source vercel-ai-gateway` reads usage from the Vercel AI Gateway with the key named by `--api-key-env`, which `--env-file` can hold.
 
 ## Build and install
 

@@ -7,6 +7,7 @@ import {
   type AgentSession,
   type AgentSessionRuntime,
   type AgentSessionStage,
+  type AgentSessionStatus,
   type AgentSessionOutcome,
   type AgentIdentitySource,
   type AgentSessionTaskStatus,
@@ -148,7 +149,7 @@ const EVENT_SOURCE_MAP: Record<string, AgentSessionRuntime['source']> = {
   rex: 'rex',
 }
 
-const TOOL_ITEM_KINDS = new Set(['tool_call', 'command', 'mcp_call', 'edit'])
+export const TOOL_ITEM_KINDS = new Set(['tool_call', 'command', 'mcp_call', 'edit'])
 const MAX_RECENT_FILES = 10
 
 const END_REASON_TO_END_CLASS: Partial<Record<StoredEndReason, EndClass>> = {
@@ -387,6 +388,19 @@ function waitSince(
   )
 }
 
+/** The usage limit a session waits on: hit, with no work seen since. */
+function resolveQuotaWait(input: {
+  quotaExhaustedAt: bigint | null
+  quotaStateJson: unknown
+  workedSinceQuota: boolean
+}): AgentSessionStatus['quotaWait'] {
+  if (input.quotaExhaustedAt === null || input.workedSinceQuota) return null
+  return {
+    since: iso(input.quotaExhaustedAt)!,
+    detail: readStringAttr(input.quotaStateJson, 'detail', 'reason'),
+  }
+}
+
 function resolveWaiting(
   row: SessionRow,
   state: AgentSession['state'],
@@ -398,20 +412,19 @@ function resolveWaiting(
   if (state === 'ended' || row.finishedAt != null) return null
 
   const quotaAt = projection?.quotaExhaustedAt ?? null
-  if (quotaAt != null) {
-    const hasLaterWork = sortedEvents.some(
-      (event) =>
-        isWorkEvidenceKind(event.kind as RuntimeEventKind) &&
-        event.occurredAt > quotaAt
-    )
-    if (!hasLaterWork) {
-      return {
-        reason: 'quota',
-        since: iso(quotaAt)!,
-        detail: readStringAttr(projection?.quotaStateJson, 'detail', 'reason'),
-      }
-    }
-  }
+  const quota =
+    quotaAt === null
+      ? null
+      : resolveQuotaWait({
+          quotaExhaustedAt: quotaAt,
+          quotaStateJson: projection?.quotaStateJson,
+          workedSinceQuota: sortedEvents.some(
+            (event) =>
+              isWorkEvidenceKind(event.kind as RuntimeEventKind) &&
+              event.occurredAt > quotaAt
+          ),
+        })
+  if (quota) return { reason: 'quota', ...quota }
 
   const openApproval = sortedItems.find(
     (item) =>
@@ -539,6 +552,240 @@ function buildRuntimeSummary(
     endClass: resolveEndClass(row, endReason, sortedEvents),
   }
 }
+/** The columns that decide whether a session is live. */
+export type PresenceRow = Pick<
+  SessionRow,
+  | 'startedAt'
+  | 'createdAt'
+  | 'finishedAt'
+  | 'sessionOutcome'
+  | 'lastServerActivityAt'
+> & {
+  run: { status: string | null }
+  runtimeBinding: Pick<
+    NonNullable<SessionRow['runtimeBinding']>,
+    'runtimeStatus' | 'heartbeatAt' | 'runtimeUpdatedAt' | 'authority'
+  > | null
+}
+
+/** State, last activity and process liveness of one session. */
+export function sessionPresence(
+  row: PresenceRow,
+  lastMcpActivityAt: bigint | null,
+  now: number
+) {
+  const endedAt = iso(row.finishedAt)
+  const startedAt = iso(row.startedAt ?? row.createdAt)!
+  const latestServerActivity = [
+    row.lastServerActivityAt ?? null,
+    lastMcpActivityAt,
+  ].reduce<bigint | null>(
+    (max, cur) => (cur == null ? max : max == null || cur > max ? cur : max),
+    null
+  )
+  const lastActivityAt = iso(latestServerActivity)
+  const processStatus = (row.runtimeBinding?.runtimeStatus ??
+    null) as RuntimeStatus | null
+  const rawHeartbeat =
+    row.runtimeBinding?.heartbeatAt ??
+    row.runtimeBinding?.runtimeUpdatedAt ??
+    null
+  const processAuthority = (row.runtimeBinding?.authority ??
+    null) as RuntimeAuthority | null
+  // MCP-connected/observed sessions without a daemon process monitor advance
+  // liveness from verified server/MCP activity instead of freezing at start.
+  const isObservedLiveBinding =
+    Boolean(row.runtimeBinding) &&
+    processAuthority !== 'projects' &&
+    processStatus !== null &&
+    ['starting', 'connected', 'running'].includes(processStatus)
+  const effectiveHeartbeat =
+    isObservedLiveBinding &&
+    latestServerActivity !== null &&
+    (rawHeartbeat === null || latestServerActivity > rawHeartbeat)
+      ? latestServerActivity
+      : rawHeartbeat
+  const processHeartbeatAt = iso(effectiveHeartbeat)
+  const process = processStatus
+    ? { status: processStatus, heartbeatAt: processHeartbeatAt }
+    : null
+  // A closed Run accepts no status writes, so its open executions are ended
+  // here even before the sweep records it; the live view never counts them.
+  const state: AgentSession['state'] =
+    row.sessionOutcome || isTerminalRunStatus(row.run.status ?? '')
+      ? 'ended'
+      : agentSessionState({ endedAt, startedAt, lastActivityAt, process }, now)
+  return {
+    state,
+    lastActivityAt,
+    latestServerActivity,
+    processStatus,
+    processHeartbeatAt,
+    processAuthority,
+  }
+}
+
+/** The declared identity of a session: the runtime's own report wins. */
+export function sessionIdentity(
+  row: Pick<
+    SessionRow,
+    | 'identitySources'
+    | 'harnessKey'
+    | 'harnessVersion'
+    | 'rawModelIdentifier'
+    | 'modelKey'
+    | 'rawReasoningEffort'
+    | 'reasoningEffort'
+    | 'role'
+  > & {
+    runtimeBinding: Pick<
+      NonNullable<SessionRow['runtimeBinding']>,
+      'harness' | 'model' | 'reasoningEffort'
+    > | null
+  }
+): AgentSession['identity'] {
+  const sources = (row.identitySources ?? {}) as Record<
+    string,
+    AgentIdentitySource
+  >
+  const field = (key: string, value: string | null) => ({
+    value,
+    source: sources[key] ?? null,
+  })
+  const boundField = (
+    key: string,
+    resolved: string | null | undefined,
+    fallback: string | null
+  ) =>
+    resolved
+      ? { value: resolved, source: 'reported' as const }
+      : field(key, fallback)
+  return {
+    harness: boundField('harness', row.runtimeBinding?.harness, row.harnessKey),
+    harnessVersion: field('harnessVersion', row.harnessVersion),
+    model: boundField(
+      'model',
+      row.runtimeBinding?.model,
+      row.rawModelIdentifier ?? row.modelKey
+    ),
+    reasoningEffort: boundField(
+      'reasoningEffort',
+      row.runtimeBinding?.reasoningEffort,
+      row.rawReasoningEffort ?? row.reasoningEffort
+    ),
+    role: row.role || null,
+  }
+}
+
+/** The runtime binding a session shows: which process or thread runs it. */
+function sessionRuntime(
+  binding: SessionRow['runtimeBinding']
+): NonNullable<AgentSession['runtime']> | null {
+  if (!binding) return null
+  return {
+    provider: binding.provider,
+    authority: binding.authority,
+    accessMode: binding.accessMode,
+    threadRef: binding.threadRef ?? null,
+    runRef: binding.runRef ?? null,
+    machineId: binding.machineId ?? null,
+    pid: binding.pid ?? null,
+    pidStartTime: binding.pidStartTime ?? null,
+    attemptNumber: binding.attemptNumber ?? 1,
+    previousRuntimeBindingId: binding.previousRuntimeBindingId ?? null,
+    restartReason: binding.restartReason ?? null,
+    metadata:
+      binding.metadata &&
+      typeof binding.metadata === 'object' &&
+      !Array.isArray(binding.metadata)
+        ? (binding.metadata as Record<string, unknown>)
+        : null,
+  }
+}
+
+const taskStatus = (status: string): AgentSessionTaskStatus =>
+  status === 'completed'
+    ? 'done'
+    : status === 'canceled' || status === 'skipped'
+      ? 'skipped'
+      : status === 'in-progress' || status === 'in_progress'
+        ? 'in_progress'
+        : 'pending'
+
+/** Present-tense form ("Wiring goals over MCP") when the plan carries one. */
+export function currentTaskOf(
+  tasks: readonly {
+    status: string
+    activeForm: string | null
+    title: string
+  }[]
+): string | null {
+  const current = tasks.find(
+    (task) => taskStatus(task.status) === 'in_progress'
+  )
+  return current?.activeForm?.trim() || current?.title || null
+}
+
+/** One session's own columns, with what its status needs from other tables. */
+export type StatusRow = PresenceRow &
+  Parameters<typeof sessionIdentity>[0] &
+  Pick<
+    SessionRow,
+    | 'id'
+    | 'runId'
+    | 'briefId'
+    | 'nativeRef'
+    | 'status'
+    | 'sessionStage'
+    | 'terminationReason'
+  > & {
+    /** Its place in the tree: a worker without a parent hangs under its Run's root. */
+    parentId: string | null
+    run: { status: string; projectId: string }
+    runtimeBinding: SessionRow['runtimeBinding']
+    lastMcpActivityAt: bigint | null
+    quotaExhaustedAt: bigint | null
+    quotaStateJson: unknown
+    workedSinceQuota: boolean
+    /** The first task in progress. */
+    openTask: { title: string; status: string; activeForm: string | null } | null
+  }
+
+/** The status answer: the values the whole session shows, and nothing else. */
+export function mapSessionStatus(
+  row: StatusRow,
+  now: number
+): Omit<AgentSessionStatus, 'revision'> {
+  const presence = sessionPresence(row, row.lastMcpActivityAt, now)
+  const runtime = sessionRuntime(row.runtimeBinding)
+  if (runtime) delete runtime.metadata
+  return {
+    object: 'agent_session_status',
+    id: row.id,
+    runId: row.runId,
+    parentId: row.parentId,
+    projectId: row.run.projectId,
+    briefId: row.briefId,
+    nativeRef: row.nativeRef,
+    identity: sessionIdentity(row),
+    state: presence.state,
+    executionStatus: row.status,
+    processStatus: presence.processStatus,
+    processAuthority: presence.processAuthority,
+    runtime,
+    outcome: row.sessionOutcome as AgentSessionOutcome | null,
+    endReason: parseEndReason(row.terminationReason),
+    stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
+    currentTask: currentTaskOf(row.openTask ? [row.openTask] : []),
+    quotaWait:
+      presence.state === 'ended' || row.finishedAt !== null
+        ? null
+        : resolveQuotaWait(row),
+    lastActivityAt: presence.lastActivityAt,
+    endedAt: iso(row.finishedAt),
+  }
+}
+
 /**
  * Five minutes without a RunTask change or a projects_session update is "No progress
  * reported". Server activity (the execution state) is a separate signal: the
@@ -659,30 +906,6 @@ export function mapSession(
       : row.run.steps.filter(
           (step) => briefId !== null && step.id === row.stepId
         )
-  const sources = (row.identitySources ?? {}) as Record<
-    string,
-    AgentIdentitySource
-  >
-  const field = (key: string, value: string | null) => ({
-    value,
-    source: sources[key] ?? null,
-  })
-  const boundField = (
-    key: string,
-    resolved: string | null | undefined,
-    fallback: string | null
-  ) =>
-    resolved
-      ? { value: resolved, source: 'reported' as const }
-      : field(key, fallback)
-  const taskStatus = (status: string): AgentSessionTaskStatus =>
-    status === 'completed'
-      ? 'done'
-      : status === 'canceled' || status === 'skipped'
-        ? 'skipped'
-        : status === 'in-progress' || status === 'in_progress'
-          ? 'in_progress'
-          : 'pending'
   const tasks = row.assignedTasks.map((task) => ({
     id: task.id,
     title: task.title,
@@ -701,14 +924,18 @@ export function mapSession(
   }))
   const endedAt = iso(row.finishedAt)
   const startedAt = iso(row.startedAt ?? row.createdAt)!
-  const latestServerActivity = [
-    row.lastServerActivityAt ?? null,
+  const {
+    state,
+    lastActivityAt,
+    latestServerActivity,
+    processStatus,
+    processHeartbeatAt,
+    processAuthority,
+  } = sessionPresence(
+    row,
     runtimeInputs?.projection?.lastMcpActivityAt ?? null,
-  ].reduce<bigint | null>(
-    (max, cur) => (cur == null ? max : max == null || cur > max ? cur : max),
-    null
+    now
   )
-  const lastActivityAt = iso(latestServerActivity)
   const endReason = parseEndReason(row.terminationReason)
   const assignedReal =
     row.assignedIssue &&
@@ -725,37 +952,6 @@ export function mapSession(
   const unplanned =
     (issue as { creatorActorId?: string | null } | undefined)
       ?.creatorActorId === UNPLANNED_ACTOR_ID
-  const processStatus = (row.runtimeBinding?.runtimeStatus ??
-    null) as RuntimeStatus | null
-  const rawHeartbeat =
-    row.runtimeBinding?.heartbeatAt ??
-    row.runtimeBinding?.runtimeUpdatedAt ??
-    null
-  const processAuthority = (row.runtimeBinding?.authority ??
-    null) as RuntimeAuthority | null
-  // MCP-connected/observed sessions without a daemon process monitor advance
-  // liveness from verified server/MCP activity instead of freezing at start.
-  const isObservedLiveBinding =
-    Boolean(row.runtimeBinding) &&
-    processAuthority !== 'projects' &&
-    processStatus !== null &&
-    ['starting', 'connected', 'running'].includes(processStatus)
-  const effectiveHeartbeat =
-    isObservedLiveBinding &&
-    latestServerActivity !== null &&
-    (rawHeartbeat === null || latestServerActivity > rawHeartbeat)
-      ? latestServerActivity
-      : rawHeartbeat
-  const processHeartbeatAt = iso(effectiveHeartbeat)
-  const process = processStatus
-    ? { status: processStatus, heartbeatAt: processHeartbeatAt }
-    : null
-  // A closed Run accepts no status writes, so its open executions are ended
-  // here even before the sweep records it; the live view never counts them.
-  const state: AgentSession['state'] =
-    row.sessionOutcome || isTerminalRunStatus(row.run.status ?? '')
-      ? 'ended'
-      : agentSessionState({ endedAt, startedAt, lastActivityAt, process }, now)
   const runtimeSummary = buildRuntimeSummary(
     row,
     state,
@@ -832,25 +1028,7 @@ export function mapSession(
       )
       return activity ? { activity } : {}
     })(),
-    identity: {
-      harness: boundField(
-        'harness',
-        row.runtimeBinding?.harness,
-        row.harnessKey
-      ),
-      harnessVersion: field('harnessVersion', row.harnessVersion),
-      model: boundField(
-        'model',
-        row.runtimeBinding?.model,
-        row.rawModelIdentifier ?? row.modelKey
-      ),
-      reasoningEffort: boundField(
-        'reasoningEffort',
-        row.runtimeBinding?.reasoningEffort,
-        row.rawReasoningEffort ?? row.reasoningEffort
-      ),
-      role: row.role || null,
-    },
+    identity: sessionIdentity(row),
     assignment: {
       task: row.task ? { id: row.task.id, title: row.task.title } : null,
       brief: row.brief
@@ -863,28 +1041,7 @@ export function mapSession(
           }
         : null,
     },
-    runtime: row.runtimeBinding
-      ? {
-          provider: row.runtimeBinding.provider,
-          authority: row.runtimeBinding.authority,
-          accessMode: row.runtimeBinding.accessMode,
-          threadRef: row.runtimeBinding.threadRef ?? null,
-          runRef: row.runtimeBinding.runRef ?? null,
-          machineId: row.runtimeBinding.machineId ?? null,
-          pid: row.runtimeBinding.pid ?? null,
-          pidStartTime: row.runtimeBinding.pidStartTime ?? null,
-          attemptNumber: row.runtimeBinding.attemptNumber ?? 1,
-          previousRuntimeBindingId:
-            row.runtimeBinding.previousRuntimeBindingId ?? null,
-          restartReason: row.runtimeBinding.restartReason ?? null,
-          metadata:
-            row.runtimeBinding.metadata &&
-            typeof row.runtimeBinding.metadata === 'object' &&
-            !Array.isArray(row.runtimeBinding.metadata)
-              ? (row.runtimeBinding.metadata as Record<string, unknown>)
-              : null,
-        }
-      : null,
+    runtime: sessionRuntime(row.runtimeBinding),
     runtimeSummary,
     processStatus,
     processHeartbeatAt,
@@ -909,13 +1066,7 @@ export function mapSession(
       total: tasks.length,
       done: tasks.filter((task) => task.status === 'done').length,
     },
-    // Present-tense form ("Wiring goals over MCP") when the plan carries one.
-    currentTask:
-      row.assignedTasks
-        .find((task) => taskStatus(task.status) === 'in_progress')
-        ?.activeForm?.trim() ||
-      tasks.find((task) => task.status === 'in_progress')?.title ||
-      null,
+    currentTask: currentTaskOf(row.assignedTasks),
     startedAt,
     lastActivityAt,
     endedAt,

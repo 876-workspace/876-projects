@@ -86,7 +86,7 @@ const base = {
   metrics,
   myWork: work(),
   projects: [],
-  recentlyCompleted: { scope: 'everyone' as const, windowSeconds: 86400 as const, counts: { total: 0, agents: 0, people: 0 }, rows: [] },
+  recentlyCompleted: { scope: 'everyone' as const, scopes: [], windowSeconds: 86400 as const, counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 }, rows: [] },
 }
 const live = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -141,9 +141,15 @@ describe('Home dashboard', () => {
 
   it('links the Recently completed card to closed issues, not run reports', () => {
     render(<HomeDashboard {...base} />)
-    expect(screen.getByText('Nothing closed in the last 24 hours')).toBeTruthy()
-    expect(screen.getByText('No recently closed issues')).toBeTruthy()
-    expect(screen.getAllByRole('link', { name: 'See all' }).map(link => link.getAttribute('href'))).toContain('/issues?status=completed')
+    expect(
+      screen.getByText('Nothing completed in the last 24 hours')
+    ).toBeTruthy()
+    expect(screen.getByText('Nothing completed yet')).toBeTruthy()
+    expect(
+      screen
+        .getByRole('link', { name: 'View completed activity' })
+        .getAttribute('href')
+    ).toBe('/issues?status=completed')
   })
 
   it('shows headline values from the metrics', () => {

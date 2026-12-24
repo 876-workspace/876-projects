@@ -105,6 +105,7 @@ import { commandWaitFleet } from './fleet-wait.js'
 import { readHookStdin, runPathCheckHook } from './path-check-hook.js'
 import { daemonHeadroom, formatHeadroomLine } from './integration/headroom.js'
 import { commandRunFinalize } from './run-finalize.js'
+import { readSessionState } from './session-state.js'
 import { commandReparent } from './daemon/reparent-command.js'
 import { commandResume } from './daemon/resume-command.js'
 import { commandRestart } from './daemon/restart-command.js'
@@ -1572,7 +1573,8 @@ async function commandDelegateInner(
   let parentSource: DelegateParentSource = 'environment'
   let parentExecutionId: string | null = null
   if (parent) {
-    const flagged = await api.projects.agentSessions.retrieve(
+    const flagged = await readSessionState(
+      api.projects.agentSessions,
       api.organizationId,
       parent,
       projectsRequestDeadline()
@@ -1668,7 +1670,8 @@ async function commandDelegateInner(
       binding?.sessionId &&
       (!binding.organizationId || binding.organizationId === api.organizationId)
     ) {
-      const session = await api.projects.agentSessions.retrieve(
+      const session = await readSessionState(
+        api.projects.agentSessions,
         api.organizationId,
         binding.sessionId,
         projectsRequestDeadline()

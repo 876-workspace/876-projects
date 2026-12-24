@@ -1542,7 +1542,7 @@ describe('bundled role defaults', () => {
     const operator = createClient()
     const requestSessionsSeen: (string | undefined)[] = []
     const retrieve = vi
-      .spyOn(operator.client.agentSessions, 'retrieve')
+      .spyOn(operator.client.agentSessions, 'retrieveStatus')
       .mockImplementation((async () => {
         requestSessionsSeen.push(getRequestSession())
         return {

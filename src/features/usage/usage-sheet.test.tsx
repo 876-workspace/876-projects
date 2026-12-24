@@ -58,7 +58,7 @@ describe('content', () => {
     expect(groups.map((group) => group.getAttribute('aria-label'))).toEqual([
       'Claude',
       'Gemini',
-      'DeepSeek',
+      'Vercel AI Gateway',
       'Other tools',
     ])
     const claude = within(groups[0]!).getAllByTestId('usage-sheet-row')

@@ -55,7 +55,9 @@ export function requireRuntimeObserver(
         return
       }
       res.locals[RUNTIME_OBSERVER_KEY] = {
-        ...validated.data,
+        credentialId: validated.data.credentialId,
+        observerInstanceId: validated.data.observerInstanceId,
+        tenantId: validated.data.tenantId,
         rawToken: match[1],
       } satisfies RuntimeObserverPrincipal
       next()

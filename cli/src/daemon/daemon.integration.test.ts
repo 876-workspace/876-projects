@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentSession } from '@876/projects'
+import type { AgentSessionStatus } from '@876/projects'
 import {
   createDaemonClient,
   daemonPaths,
@@ -20,6 +20,7 @@ import { ADMISSION_RECHECK_MS } from './queue.js'
 import { UsageLedger, normalizeLedgerRow } from './usage-ledger.js'
 import type { HostEnvironment } from '../env.js'
 import { RexClient } from '../runtimes/rex-client.js'
+import { withWholeSession } from './api-fake.js'
 
 const TIMING = {
   pollMs: 40,
@@ -36,10 +37,10 @@ const TIMING = {
 type FakeApi = DaemonApi & {
   delivered: QueuedOp[]
   failNext: number
-  sessionState: Partial<AgentSession>
+  sessionState: Partial<AgentSessionStatus>
 }
 function fakeApi(): FakeApi {
-  const api: FakeApi = {
+  const api: FakeApi = withWholeSession({
     delivered: [],
     failNext: 0,
     sessionState: {
@@ -54,7 +55,7 @@ function fakeApi(): FakeApi {
         note: null,
         lastActivityAt: null,
         ...api.sessionState,
-      } as unknown as AgentSession
+      } as unknown as AgentSessionStatus
     },
     async reports() {
       return []
@@ -72,7 +73,7 @@ function fakeApi(): FakeApi {
         ? { ok: true, reportId: 'rpt_1' }
         : { ok: true }
     },
-  }
+  })
   return api
 }
 

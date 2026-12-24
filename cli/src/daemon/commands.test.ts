@@ -21,6 +21,7 @@ import {
 import { runDaemon, type RunningDaemon } from './index.js'
 import { localToolsRefreshFile } from './local-tools-refresh.js'
 import { acquireLock } from './lock.js'
+import { withWholeSession } from './api-fake.js'
 
 let home: string
 let daemon: RunningDaemon | null
@@ -32,12 +33,12 @@ const host = (): HostEnvironment => ({
   platform: 'linux',
   pathSeparator: ':',
 })
-const api: DaemonApi = {
+const api: DaemonApi = withWholeSession({
   session: async () => null,
   reports: async () => [],
   briefScope: async () => null,
   deliver: async () => ({ ok: true }),
-}
+})
 
 beforeEach(async () => {
   home = await mkdtemp(join(tmpdir(), '876-commands-'))
@@ -176,10 +177,10 @@ describe('daemon commands', () => {
       outcome: 'completed',
       endReason: null,
       report: { id: 'rep_early' },
-    }) as Awaited<ReturnType<DaemonApi['session']>>
+    }) as unknown as Awaited<ReturnType<DaemonApi['session']>>
 
     const code = await commandWait(host(), out, [executionId, '--timeout', '0'], {
-      api: { ...api, session },
+      api: withWholeSession({ ...api, session }),
     })
 
     expect(code).toBe(2)
@@ -222,11 +223,11 @@ describe('daemon commands', () => {
           { id: 'agex_mine', parentId: 'agex_p', identity, processStatus: 'running', startedAt: '2026-11-24T00:00:00Z' },
           { id: 'agex_other_orchestrator', parentId: 'agex_root', identity, processStatus: 'running', startedAt: '2026-11-24T00:00:00Z' },
         ],
-      }) as Awaited<ReturnType<DaemonApi['session']>>
-    const resolveApi = vi.spyOn(daemonApi, 'resolveDaemonApi').mockResolvedValue({
+      }) as unknown as Awaited<ReturnType<DaemonApi['session']>>
+    const resolveApi = vi.spyOn(daemonApi, 'resolveDaemonApi').mockResolvedValue(withWholeSession({
       ...api,
       session,
-    })
+    }))
     try {
       expect(await commandChildren(host(), out, ['--parent', 'agex_p', '--json'])).toBe(0)
       expect(JSON.parse(lines[0]!).map((c: { executionId: string }) => c.executionId)).toEqual([
@@ -253,11 +254,11 @@ describe('daemon commands', () => {
           startedAt: '2026-11-24T00:00:00Z',
           summary: 'Working',
         })),
-      }) as Awaited<ReturnType<DaemonApi['session']>>
-    const resolveApi = vi.spyOn(daemonApi, 'resolveDaemonApi').mockResolvedValue({
+      }) as unknown as Awaited<ReturnType<DaemonApi['session']>>
+    const resolveApi = vi.spyOn(daemonApi, 'resolveDaemonApi').mockResolvedValue(withWholeSession({
       ...api,
       session,
-    })
+    }))
 
     try {
       const args = ['--parent', 'agex_p']
@@ -365,7 +366,7 @@ describe('daemon commands', () => {
 
   it('ignores baseline already-terminal API children during --any and waits for the still-running child', async () => {
     let pollCount = 0
-    const mockApi: DaemonApi = {
+    const mockApi: DaemonApi = withWholeSession({
       session: async () => {
         pollCount++
         return {
@@ -401,7 +402,7 @@ describe('daemon commands', () => {
       reports: async () => [],
       briefScope: async () => null,
       deliver: async () => ({ ok: true }),
-    }
+    })
 
     const code = await commandWait(
       host(),
@@ -414,7 +415,7 @@ describe('daemon commands', () => {
   })
 
   it('exits immediately on --any when all API children are already terminal and daemon has none live', async () => {
-    const mockApi: DaemonApi = {
+    const mockApi: DaemonApi = withWholeSession({
       session: async () =>
         ({
           id: 'agex_p',
@@ -438,7 +439,7 @@ describe('daemon commands', () => {
       reports: async () => [],
       briefScope: async () => null,
       deliver: async () => ({ ok: true }),
-    }
+    })
     const started = Date.now()
     const code = await commandWait(
       host(),
@@ -452,7 +453,7 @@ describe('daemon commands', () => {
   })
 
   it('exits immediately on --any when the parent has no children at all', async () => {
-    const mockApi: DaemonApi = {
+    const mockApi: DaemonApi = withWholeSession({
       session: async () =>
         ({
           id: 'agex_p',
@@ -465,7 +466,7 @@ describe('daemon commands', () => {
       reports: async () => [],
       briefScope: async () => null,
       deliver: async () => ({ ok: true }),
-    }
+    })
     const started = Date.now()
     const code = await commandWait(
       host(),
@@ -480,7 +481,7 @@ describe('daemon commands', () => {
 
   it('does not abort --any early on a transient initial API outage when a remote child finishes next', async () => {
     let calls = 0
-    const flakyApi: DaemonApi = {
+    const flakyApi: DaemonApi = withWholeSession({
       session: async () => {
         calls += 1
         if (calls === 1) throw new Error('network timeout')
@@ -507,7 +508,7 @@ describe('daemon commands', () => {
       reports: async () => [],
       briefScope: async () => null,
       deliver: async () => ({ ok: true }),
-    }
+    })
     const code = await commandWait(
       host(),
       out,
@@ -528,7 +529,7 @@ describe('daemon commands', () => {
         throw new Error('ECONNREFUSED')
       },
     }
-    const mockApi: DaemonApi = {
+    const mockApi: DaemonApi = withWholeSession({
       session: async () => {
         apiCalls += 1
         return {
@@ -557,7 +558,7 @@ describe('daemon commands', () => {
       reports: async () => [],
       briefScope: async () => null,
       deliver: async () => ({ ok: true }),
-    }
+    })
     const code = await commandWait(
       host(),
       out,
@@ -579,7 +580,7 @@ describe('daemon commands', () => {
         return { processes: [], children: [] }
       },
     }
-    const mockApi: DaemonApi = {
+    const mockApi: DaemonApi = withWholeSession({
       session: async () => {
         sessionCalls += 1
         return {
@@ -609,7 +610,7 @@ describe('daemon commands', () => {
       reports: async () => [],
       briefScope: async () => null,
       deliver: async () => ({ ok: true }),
-    }
+    })
     await commandWait(
       host(),
       out,
@@ -633,7 +634,7 @@ describe('daemon commands', () => {
         throw new Error('ECONNREFUSED')
       },
     }
-    const mockApi: DaemonApi = {
+    const mockApi: DaemonApi = withWholeSession({
       session: async () =>
         ({
           id: 'agex_remote_done',
@@ -648,7 +649,7 @@ describe('daemon commands', () => {
       reports: async () => [],
       briefScope: async () => null,
       deliver: async () => ({ ok: true }),
-    }
+    })
     const started = Date.now()
     const code = await commandWait(
       host(),
@@ -712,12 +713,12 @@ describe('daemon commands', () => {
     await daemon?.stop()
     daemon = null
 
-    const refusingApi: DaemonApi = {
+    const refusingApi: DaemonApi = withWholeSession({
       session: async () => null,
       reports: async () => [],
       briefScope: async () => null,
       deliver: async () => ({ ok: true }),
-    }
+    })
     const fakeDelegationApi = {
       organizationId: 'org_1',
       launch: {
@@ -1028,7 +1029,7 @@ describe('restartDaemon', () => {
 
 describe('PROJ-244: eight76 wait return conditions', () => {
   it('returns quota-exhausted in JSON and text when API runtimeSummary reports quota waiting on a connected worker', async () => {
-    const quotaApi: DaemonApi = {
+    const quotaApi: DaemonApi = withWholeSession({
       ...api,
       session: async () =>
         ({
@@ -1056,7 +1057,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
             endClass: null,
           },
         }) as never,
-    }
+    })
 
     const code = await commandWait(
       host(),
@@ -1112,7 +1113,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
       {
         api: {
           ...api,
-          session: async () =>
+          wholeSession: async () =>
             ({
               id: executionId,
               parentId: 'agex_p',
@@ -1153,7 +1154,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
     const nowMs = Date.now()
     const staleIso = new Date(nowMs - 5_000).toISOString()
     const freshHeartbeatIso = new Date(nowMs).toISOString()
-    const stalledApi: DaemonApi = {
+    const stalledApi: DaemonApi = withWholeSession({
       ...api,
       session: async () =>
         ({
@@ -1169,7 +1170,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
           endReason: null,
           report: null,
         }) as never,
-    }
+    })
 
     const code = await commandWait(
       host(),
@@ -1270,7 +1271,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
   })
 
   it('returns process-gone when a connected session on this machine has a dead PID, and spares sessions on other machines', async () => {
-    const deadPidApi: DaemonApi = {
+    const deadPidApi: DaemonApi = withWholeSession({
       ...api,
       session: async () =>
         ({
@@ -1290,7 +1291,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
             pid: 999997,
           },
         }) as never,
-    }
+    })
 
     const code = await commandWait(
       host(),
@@ -1335,7 +1336,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
   it('returns report-final immediately when a worker files a final report even if its local process is still running', async () => {
     const executionId = 'agex_final_lingering'
     await launch(executionId, ['sleep', '30'])
-    const finalReportApi: DaemonApi = {
+    const finalReportApi: DaemonApi = withWholeSession({
       ...api,
       session: async () =>
         ({
@@ -1355,7 +1356,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
             submittedAt: '2026-12-01T14:00:00Z',
           },
         }) as never,
-    }
+    })
 
     const code = await commandWait(
       host(),
@@ -1378,7 +1379,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
 
   it('baselines already final-reported children on --any and returns when another child files a final report', async () => {
     let polls = 0
-    const anyReportApi: DaemonApi = {
+    const anyReportApi: DaemonApi = withWholeSession({
       ...api,
       session: async () => {
         polls += 1
@@ -1433,7 +1434,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
           ],
         } as never
       },
-    }
+    })
 
     const code = await commandWait(
       host(),
@@ -1456,7 +1457,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
     daemon = null
 
     const deliveredOps: Array<{ kind: string; body: Record<string, unknown> }> = []
-    const trackingApi: DaemonApi = {
+    const trackingApi: DaemonApi = withWholeSession({
       session: async (id) =>
         ({
           id,
@@ -1477,7 +1478,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
         })
         return { ok: true }
       },
-    }
+    })
     daemon = await runDaemon({
       homeDir: home,
       env: { PROJECTS_DAEMON_DIR: join(home, 'daemon') },
@@ -1569,7 +1570,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
     const startedIso = new Date(Date.now() - 10_000).toISOString()
     const freshActivityIso = new Date().toISOString()
     let seenScope: { harness: string; accountRef: string; sinceSec: number } | null = null
-    const catalogApi: DaemonApi = {
+    const catalogApi: DaemonApi = withWholeSession({
       ...api,
       session: async () =>
         ({
@@ -1595,7 +1596,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
             metadata: { accountRef: 'acct_agy3' },
           },
         }) as never,
-    }
+    })
 
     const code = await commandWait(
       host(),
@@ -1640,7 +1641,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
   })
 
   it('returns process-gone when a managed connected session on this machine has no PID and is absent from the local daemon', async () => {
-    const missingFromDaemonApi: DaemonApi = {
+    const missingFromDaemonApi: DaemonApi = withWholeSession({
       ...api,
       session: async () =>
         ({
@@ -1661,7 +1662,7 @@ describe('PROJ-244: eight76 wait return conditions', () => {
             pid: null,
           },
         }) as never,
-    }
+    })
 
     const code = await commandWait(
       host(),

@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798132282,
+  "project": "PROJ",
+  "planId": "wpg_01a2a8fb55fc770bbf9d134bbae5e28a",
+  "runId": "imprun_01a2a8fb5bb875deb184c1065c93aca8",
+  "issueId": "iss_01a2a8fa4d25700487c2544984953e43",
+  "issue": "PROJ-1238",
+  "goal": "ms_01a29106984b774fbe87669b17a0aa0f",
+  "goalId": "ms_01a29106984b774fbe87669b17a0aa0f",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2a8fb55fc770bbf9d134bbae5e28a",
+      "action": "unchanged",
+      "base": {
+        "title": "Vercel Token Pass usage in the ring and sheet",
+        "body": "## Summary\n\nThe usage ring and sheet had no reading for the Vercel AI Gateway account. The install on powerhouse had lost its usage source, so the daemon asked ChatGPT Codex for the usage instead. The settings were restored by hand on 2026-12-24 and the readings now match the gateway. This plan stops the settings being lost again and corrects how the reading is named.\n\n## How Token Pass works\n\nRead on 2026-12-24 from https://vercel.com/docs/ai-gateway/token-pass and its billing page (updated 2026-12-17).\n\n| | Token Pass, $5 a month | Token Pass Plus, $20 a month |\n| --- | --- | --- |\n| Allowance | One monthly allowance shared by all featured models | Twice the usage per model |\n| Window | Fixed 5 hours, 20% of the allowance, starts on the first featured-model request when none is active | None |\n| Reset | Start of the billing period | Same |\n\n`GET https://ai-gateway.vercel.sh/v1/credits` returns the amounts. With no active window it answers `\"window\":{\"limit\":\"1\",\"resets_at\":null,\"started_at\":null,\"used\":\"0\"}`.\n\n## Phases\n\n| Phase | Name | Brief |\n| --- | --- | --- |\n| 1 | Token Pass window, account name and install settings | briefs/01-token-pass-window-account-name-and-install-settings.md |\n\n## Issues\n\n- PROJ-1238: install settings\n- PROJ-1239: window and account name\n\n## Decisions\n\n- [Name of an idle Token Pass window](decisions/D01-idle-token-pass-window.md)\n\n## Verification\n\n- The test files named in the Brief, and the typecheck of `sdk`, `cli` and the web app.\n- After the release, the stored rows for the account match `GET /v1/credits`, and the window row is `five_hour`.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a29106984b774fbe87669b17a0aa0f",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2a8fa4d25700487c2544984953e43",
+      "action": "updated"
+    },
+    "briefs/01-token-pass-window-account-name-and-install-settings.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a8fb608c750c9ca2a7ae7d324930",
+      "action": "unchanged",
+      "base": {
+        "title": "Token Pass window, account name and install settings",
+        "objective": "Token Pass usage is read, named and kept correctly from the machine's settings to the usage ring.",
+        "body": "## Objective\n\nToken Pass usage is read, named and kept correctly from the machine's settings to the usage ring.\n\n## Scope\n\n- `cli/src/daemon/accounts-command.ts` (`accounts map`) and its tests in `cli/src/daemon/new-install-setup.test.ts` or the existing accounts command test file\n- `cli/src/daemon/usage-readers.ts`, `cli/src/daemon/usage-readers.test.ts`\n- `sdk/src/usage-summary.ts`, `sdk/src/shared/ai-branding/identity.ts`, and the summary tests beside them\n- `src/features/usage/usage-fixtures.ts` and its tests, only as far as the new names require\n\n## Working setup\n\n- Work only in `/root/wt/gateway-token-pass-usage`, branch `fix/gateway-token-pass-usage`. Dependencies are installed.\n- `export PATH=$PATH:/root/.local/share/fnm/node-versions/v22.23.2/installation/bin` gives node and pnpm.\n- Start a child 876 session with `projects_session`, parent `agex_01a2a8f57b0f71b6b934757a2667f16a`, and end it when done. If 876 refuses, carry on and say so in the report.\n\n## Requirements\n\n### 1. `accounts map` keeps settings\n\nToday `instanceEntry` is built from flags alone and `mapLocalInstance` replaces the saved entry.\n\n| Case | Result |\n| --- | --- |\n| Same instance id, same harness, same account key | Start from the saved entry; a flag that was passed replaces its field; every other field stays, including `envFile`, `usageSource`, `apiKeyEnv`, `configDir`, `env`, `t3InstanceId`, `access` and `args` |\n| Harness or account key differs, or the install is new | Built from flags alone, so one account's key never follows to another |\n| `--env KEY=VALUE` passed | Merged over the saved `env` |\n| `--no-root-sandbox` | `rootSandbox` is absent, even when the saved entry has it |\n\n`confidence` is worked out as today, using the resulting `configDir`. Where the code reads `configDir` or `apiKeyEnv` later in the command (account metadata, kind, MCP setup), use the resulting value.\n\nAdd two flags, in the usage text as well:\n\n- `--usage-source <vercel-ai-gateway>`: any other value prints the allowed values and returns 2.\n- `--env-file <path>`: stored as `envFile`; run `assertNoSecretText` on it as `importProfiles` does. Never read or print the file.\n\n### 2. Idle Token Pass window\n\n`vercelGatewayWindow` in `usage-readers.ts`:\n\n| `started_at` | `resets_at` | Result |\n| --- | --- | --- |\n| null or absent | null or absent | `five_hour`, 300 |\n| Both, reset after start | | From the span, as today |\n| Only one, unparseable, or reset not after start | | `unknown`, null, as today |\n\nA non-empty string that does not parse is not absent. Update the function's comment and cite https://vercel.com/docs/ai-gateway/token-pass. Add a test with this live response from 2026-12-24: `{\"balance\":\"0\",\"token_pass\":{\"granted\":\"5\",\"remaining\":\"4.5605278544\",\"resets_at\":\"2027-01-19T08:00:00.000Z\",\"window\":{\"limit\":\"1\",\"resets_at\":null,\"started_at\":null,\"used\":\"0\"}},\"total_used\":\"0.4394721456\"}`. Expect window `five_hour`, 0 of 1, 0%, no reset, `available`; pass used 0.4394721456 of 5. Keep the existing cases that must stay `unknown`.\n\n### 3. Account name and mark\n\nIn `summarizeAccount` (`usage-summary.ts`), an account with a gateway card gets `productName: 'Vercel AI Gateway'`, `providerKey: 'vercel'` and `harnessKey: null`. Other accounts do not change. Add `{ key: 'vercel', name: 'Vercel AI Gateway', iconKey: 'providers/vercel' }` to `AI_PROVIDERS`; the icon already exists in the brand manifest. Do not change the account's stored provider or its reference.\n\n`freshLimits` and the ring keep counting the window and monthly rows. Balance and total rows have no percentage and stay out of the ring. Test: a summary with only the gateway account gives a ring of 9% with provider `vercel` and a label that names Vercel AI Gateway and the monthly limit; beside a Codex account the two have different product names.\n\nMake the gateway entry in `usage-fixtures.ts` match what the summary now returns.\n\n## Constraints\n\n- Match the style of each file. No new dependencies, no version fields, no compatibility paths.\n- No visual design change.\n- Never print, read or store a key. Do not touch `/root/.876` or `/root/.config`.\n- Do not commit, push, stash, switch branches or start other agents.\n\n## Out of scope\n\n- Deploying, and the machines' settings.\n- Showing whether the pass is Token Pass or Token Pass Plus: the response does not say.\n\n## Verification\n\n- `vitest run` on the test files changed, plus `sdk/src/gateway-usage.test.ts`, `sdk/src/usage-summary.test.ts` (or the file that holds those tests), `cli/src/daemon/usage-collector.test.ts`, `cli/src/daemon/accounts.test.ts` and `src/features/usage`.\n- `tsc --noEmit` in `sdk` and `cli`. Build `sdk` first if the others read its build output. The orchestrator runs the root typecheck on another machine; list it as not run.\n\nRun the `sdk`, `cli` and web test runs at the same time, with at most 2 vitest workers each, and the two typechecks at the same time. This machine has 7.6 GB of memory shared with other sessions.\n\n## Deliverables\n\nThe code, the tests, and `plans/gateway-token-pass-usage/reports/01-token-pass-window-account-name-and-install-settings.md` with Summary, Changes, Changed files, Verification, Deviations and Known limitations.\n\nReply with the files changed, each check as command and observed result, and anything left or deviating.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "cli/src/daemon/accounts-command.ts",
+          "cli/src/daemon/new-install-setup.test.ts",
+          "cli/src/daemon/usage-readers.ts",
+          "cli/src/daemon/usage-readers.test.ts",
+          "sdk/src/usage-summary.ts",
+          "sdk/src/shared/ai-branding/identity.ts",
+          "src/features/usage/usage-fixtures.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-idle-token-pass-window.md": {
+      "kind": "decision",
+      "id": "impdec_01a2a8fb646b74d6bccec8b7c12972cb",
+      "action": "unchanged",
+      "base": {
+        "title": "Name of an idle Token Pass window",
+        "body": "The reader names a window only from the response's own start and reset times. Between uses both are null, so the window was stored as `unknown`.\n\nA Token Pass window with neither time is the documented 5-hour window: `five_hour`, 300 minutes, no reset time. A window with only one of the two times, or a reset before its start, stays `unknown`.\n\nVercel documents one window length, 5 hours, for the only tier that has a window. The live response on 2026-12-19 also spanned exactly 5 hours. Using one name keeps the idle and active readings on the same row and the same history.",
+        "consequences": "If Vercel adds a tier with another window length, an idle window is misnamed until its first use."
+      }
+    }
+  }
+}

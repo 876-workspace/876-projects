@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AgentSession } from '@876/projects'
+import type { AgentSessionStatus } from '@876/projects'
 import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 import { commandHeavy } from './heavy.js'
@@ -89,7 +89,7 @@ describe('heavy command over the daemon socket', () => {
   ])('uses execution role $serverRole despite client role $clientRole', async ({ serverRole, clientRole, overtakes }) => {
     home = await mkdtemp(join(tmpdir(), 'eight76-heavy-socket-'))
     const env = { PROJECTS_DAEMON_DIR: join(home, 'daemon') }
-    const identity: AgentSession['identity'] = {
+    const identity: AgentSessionStatus['identity'] = {
       harness: { value: 'codex', source: 'observed' },
       harnessVersion: { value: null, source: null },
       model: { value: null, source: null },
@@ -97,12 +97,13 @@ describe('heavy command over the daemon socket', () => {
       role: 'implementer',
     }
     const session = vi.fn<DaemonApi['session']>()
-      .mockResolvedValueOnce({ identity } as AgentSession)
+      .mockResolvedValueOnce({ identity } as AgentSessionStatus)
       .mockResolvedValueOnce(serverRole === undefined ? null : {
         identity: { ...identity, role: serverRole },
-      } as AgentSession)
+      } as AgentSessionStatus)
     const api: DaemonApi = {
       session,
+      wholeSession: async () => null,
       reports: async () => null,
       briefScope: async () => null,
       deliver: async () => ({ ok: true }),

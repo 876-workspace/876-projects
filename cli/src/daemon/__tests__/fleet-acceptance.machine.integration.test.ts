@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentSession, ExecutionReport } from '@876/projects'
+import type { AgentSessionStatus, ExecutionReport } from '@876/projects'
 import { createDaemonClient, daemonPaths, type DaemonClient } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
@@ -26,6 +26,7 @@ import type { Delivery, QueuedOp } from '../outbox.js'
 import { PortRegistry } from '../ports.js'
 import { probeT3 } from '../runtimes/t3-probe.js'
 import type { Entry } from '../state.js'
+import { withWholeSession } from '../api-fake.js'
 
 vi.setConfig({ testTimeout: 40_000 })
 
@@ -75,9 +76,9 @@ afterEach(async () => {
 
 const env = () => ({ PROJECTS_DAEMON_DIR: join(home, 'daemon') })
 function fakeApi(): DaemonApi {
-  return {
+  return withWholeSession({
     async session() {
-      return { children: [], currentTask: null, note: null, lastActivityAt: null, processStatus: 'connected', endedAt: null, state: 'active' } as unknown as AgentSession
+      return { children: [], currentTask: null, note: null, lastActivityAt: null, processStatus: 'connected', endedAt: null, state: 'active' } as unknown as AgentSessionStatus
     },
     async reports() {
       return [] as ExecutionReport[]
@@ -89,7 +90,7 @@ function fakeApi(): DaemonApi {
       delivered.push(op)
       return op.kind === 'report' ? { ok: true, reportId: 'rpt_1' } : { ok: true }
     },
-  }
+  })
 }
 async function startDaemon(extra: Partial<Parameters<typeof runDaemon>[0]> = {}): Promise<DaemonClient> {
   const daemon = await runDaemon({

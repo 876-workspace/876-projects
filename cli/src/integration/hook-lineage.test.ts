@@ -302,6 +302,7 @@ it('forwards T3 thread attribution from env, ancestor check, and projects_sessio
     version: 'test',
     api: () => ({
       session: async () => null,
+      wholeSession: async () => null,
       reports: async () => [],
       briefScope: async () => null,
       activity: async () => {},
@@ -358,6 +359,7 @@ it('forwards T3 thread attribution from env, ancestor check, and projects_sessio
     version: 'test',
     api: () => ({
       session: async () => null,
+      wholeSession: async () => null,
       reports: async () => [],
       briefScope: async () => null,
       activity: async () => {},

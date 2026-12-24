@@ -31,7 +31,7 @@ const { prisma, repository, service, eventWrite, aiCatalog } = vi.hoisted(
       listBriefPhaseIssueIds: vi.fn(
         async (..._args: unknown[]): Promise<string[]> => []
       ),
-      retrieveDelegationTokenByHash: vi.fn(),
+      retrieveDelegationGrant: vi.fn(),
       retrieveDelegationTokenBySourceRef: vi.fn(),
       listLiveDelegationTokensByExecution: vi.fn(),
       releaseDelegationTokenSourceRef: vi.fn(),
@@ -125,6 +125,15 @@ function tokenRow(overrides: Record<string, unknown> = {}) {
     revokedAt: null,
     createdAt: CREATED_AT,
     ...overrides,
+  }
+}
+
+/** What a token's hash finds: the token, its Execution and who made the Run. */
+function grant(token = {}, execution = {}) {
+  return {
+    token: tokenRow(token),
+    execution: executionRow(execution),
+    createdByUserId: null,
   }
 }
 
@@ -660,8 +669,7 @@ describe('delegation tokens', () => {
   })
 
   it('verifies live tokens into scoped claims', async () => {
-    repository.retrieveDelegationTokenByHash.mockResolvedValue(tokenRow())
-    repository.retrieveExecution.mockResolvedValue(executionRow())
+    repository.retrieveDelegationGrant.mockResolvedValue(grant())
     const result = await delegationService.verifyDelegationToken(
       'org_1',
       'pjdt_raw'
@@ -678,9 +686,8 @@ describe('delegation tokens', () => {
   })
 
   it('includes brief kind and path scope on verified claims when the execution has a Brief', async () => {
-    repository.retrieveDelegationTokenByHash.mockResolvedValue(tokenRow())
-    repository.retrieveExecution.mockResolvedValue(
-      executionRow({ briefId: 'impbrf_doc_1' })
+    repository.retrieveDelegationGrant.mockResolvedValue(
+      grant({}, { briefId: 'impbrf_doc_1' })
     )
     repository.retrieveBrief.mockResolvedValue({
       id: 'impbrf_doc_1',
@@ -701,14 +708,12 @@ describe('delegation tokens', () => {
   })
 
   it.each([
-    ['unknown token', tokenRow({ id: 'missing' }), null],
-    ['revoked token', tokenRow({ revokedAt: CREATED_AT }), 'revoked'],
-    ['expired token', tokenRow({ expiresAt: 1n }), 'expired'],
-  ])('rejects %s', async (_label, row, mode) => {
-    repository.retrieveDelegationTokenByHash.mockResolvedValue(
-      mode === null ? null : row
-    )
-    repository.retrieveExecution.mockResolvedValue(executionRow())
+    ['unknown token', null],
+    ['revoked token', grant({ revokedAt: CREATED_AT })],
+    ['expired token', grant({ expiresAt: 1n })],
+    ['token of a missing execution', { ...grant(), execution: null }],
+  ])('rejects %s', async (_label, stored) => {
+    repository.retrieveDelegationGrant.mockResolvedValue(stored)
     const result = await delegationService.verifyDelegationToken(
       'org_1',
       'pjdt_raw'
@@ -718,9 +723,8 @@ describe('delegation tokens', () => {
   })
 
   it('rejects tokens whose execution went terminal', async () => {
-    repository.retrieveDelegationTokenByHash.mockResolvedValue(tokenRow())
-    repository.retrieveExecution.mockResolvedValue(
-      executionRow({ status: 'failed' })
+    repository.retrieveDelegationGrant.mockResolvedValue(
+      grant({}, { status: 'failed' })
     )
     const result = await delegationService.verifyDelegationToken(
       'org_1',

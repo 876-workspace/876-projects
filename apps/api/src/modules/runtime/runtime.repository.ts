@@ -53,8 +53,11 @@ export async function lockIngestAuthority(
 ): Promise<boolean> {
   const tx = transactionContext.getStore()
   if (!tx) throw new Error('Ingest authority requires a runtime transaction')
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${externalSessionId}))`
-  await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${observerId}))`
+  // One statement, and always in this order. What they guard is read by the
+  // next one, which sees everything committed before the locks were held.
+  await tx.$executeRaw`SELECT
+    pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${externalSessionId})),
+    pg_advisory_xact_lock(hashtext(${tenantId}), hashtext(${observerId}))`
   const rows = await tx.$queryRaw<Array<{ id: string }>>`
     SELECT c.id FROM projects_runtime_observer_credentials c
     JOIN projects_runtime_observer_instances o ON o.id = c.observer_instance_id AND o.tenant_id = c.tenant_id
@@ -314,8 +317,6 @@ export async function updateObserver(
   observerId: string,
   data: RuntimeObserverUpdate
 ): Promise<RuntimeObserverRow | null> {
-  const existing = await retrieveObserver(tenantId, observerId)
-  if (!existing) return null
   const {
     capabilitiesJson,
     recognizedClassCounts,
@@ -323,7 +324,7 @@ export async function updateObserver(
     ...rest
   } = data
   const row = await runtimeDatabase().runtimeObserverInstance.update({
-    where: { id: observerId },
+    where: { id: observerId, tenantId },
     data: {
       ...rest,
       ...(observerReportedStats !== undefined
@@ -336,27 +337,51 @@ export async function updateObserver(
         ? { recognizedClassCounts: toInputJson(recognizedClassCounts) }
         : {}),
     },
+  }).catch((error: unknown) => {
+    if (isMissingRecord(error)) return null
+    throw error
   })
-  return row as RuntimeObserverRow
+  return row as RuntimeObserverRow | null
 }
 
-export async function recordRecognizedEvent(
+/** Prisma's answer to an update of a row that is not there. */
+const isMissingRecord = (error: unknown) =>
+  error instanceof Prisma.PrismaClientKnownRequestError &&
+  error.code === 'P2025'
+
+export type RecognizedEvents = Pick<
+  RuntimeObserverRow,
+  'recognizedEventCount' | 'recognizedClassCounts' | 'lastRecognizedEventAt'
+>
+
+/** Counts a batch of accepted events on their observer, in one write, and returns the new totals. */
+export async function recordRecognizedEvents(
   tenantId: string,
   observerId: string,
-  kind: string,
-  occurredAt: bigint,
+  kinds: readonly string[],
+  lastOccurredAt: bigint,
   receivedAt: bigint
-): Promise<void> {
-  await runtimeDatabase().$executeRaw`
+): Promise<RecognizedEvents> {
+  const counts: Record<string, number> = {}
+  for (const kind of kinds) counts[kind] = (counts[kind] ?? 0) + 1
+  const [totals] = await runtimeDatabase().$queryRaw<RecognizedEvents[]>`
     UPDATE projects_runtime_observer_instances
-    SET recognized_event_count = recognized_event_count + 1,
+    SET recognized_event_count = recognized_event_count + ${kinds.length}::integer,
       recognized_class_counts = COALESCE(recognized_class_counts, '{}'::jsonb)
-        || jsonb_build_object(${kind}::text,
-          COALESCE((recognized_class_counts ->> ${kind}::text)::integer, 0) + 1),
-      last_recognized_event_at = GREATEST(last_recognized_event_at, ${occurredAt}::bigint),
+        || (
+          SELECT jsonb_object_agg(added.key,
+            COALESCE((recognized_class_counts ->> added.key)::integer, 0)
+              + added.value::integer)
+          FROM jsonb_each_text(${JSON.stringify(counts)}::jsonb) AS added
+        ),
+      last_recognized_event_at = GREATEST(last_recognized_event_at, ${lastOccurredAt}::bigint),
       updated_at = ${receivedAt}::bigint
     WHERE tenant_id = ${tenantId} AND id = ${observerId}
+    RETURNING recognized_event_count AS "recognizedEventCount",
+      recognized_class_counts AS "recognizedClassCounts",
+      last_recognized_event_at AS "lastRecognizedEventAt"
   `
+  return totals!
 }
 
 export async function recordMalformedEvent(
@@ -511,40 +536,46 @@ export async function updateBindingIdentity(
   })
 }
 
-export async function findEventBySourceId(
+/** The events already stored under any of the given source ids. */
+export async function findEventsBySourceIds(
   tenantId: string,
   observerInstanceId: string,
-  sourceEventId: string
-): Promise<RuntimeEventRow | null> {
-  const row = await runtimeDatabase().runtimeEvent.findUnique({
-    include: { archivedPayload: { select: { safeAttributesJson: true, omittedAttributes: true } } },
-    where: {
-      tenantId_observerInstanceId_sourceEventId: {
-        tenantId,
-        observerInstanceId,
-        sourceEventId,
-      },
-    },
-  })
-  if (!row) return null
-  const { archivedPayload, ...event } = row
-  return { ...event, ...runtimeEventPayload({ ...event, archivedPayload }) } as RuntimeEventRow
+  sourceEventIds: string[]
+): Promise<RuntimeEventRow[]> {
+  const where = {
+    tenantId,
+    observerInstanceId,
+    sourceEventId: { in: sourceEventIds },
+  }
+  const rows = await runtimeDatabase().runtimeEvent.findMany({ where })
+  // Most batches repeat nothing, and few of the repeats are archived.
+  const archived = rows.some((row) => row.payloadArchivedAt !== null)
+    ? await runtimeDatabase().runtimeEventPayloadArchive.findMany({ where })
+    : []
+  const payloads = new Map(archived.map((row) => [row.sourceEventId, row]))
+  return rows.map((event) => ({
+    ...event,
+    ...runtimeEventPayload({
+      ...event,
+      archivedPayload: payloads.get(event.sourceEventId) ?? null,
+    }),
+  })) as RuntimeEventRow[]
 }
 
-export async function createEvent(
-  data: Omit<RuntimeEventRow, 'safeAttributesJson' | 'omittedAttributes'> & {
+export async function createEvents(
+  events: (Omit<RuntimeEventRow, 'safeAttributesJson' | 'omittedAttributes'> & {
     safeAttributesJson?: unknown
     omittedAttributes?: unknown
-  }
-): Promise<RuntimeEventRow> {
-  const row = await runtimeDatabase().runtimeEvent.create({
-    data: {
-      ...data,
-      safeAttributesJson: toInputJson(data.safeAttributesJson),
-      omittedAttributes: toInputJson(data.omittedAttributes),
-    },
+  })[]
+): Promise<RuntimeEventRow[]> {
+  const rows = await runtimeDatabase().runtimeEvent.createManyAndReturn({
+    data: events.map((event) => ({
+      ...event,
+      safeAttributesJson: toInputJson(event.safeAttributesJson),
+      omittedAttributes: toInputJson(event.omittedAttributes),
+    })),
   })
-  return row as RuntimeEventRow
+  return rows as RuntimeEventRow[]
 }
 
 export async function listUnboundEvents(
@@ -605,6 +636,31 @@ export async function findOpenTurn(
   return row as ExecutionTurnRow | null
 }
 
+/** The open turns of a native session under any of the given native ids, newest last. */
+export async function listOpenTurns(
+  tenantId: string,
+  externalSessionId: string,
+  bindingGeneration: number,
+  nativeTurnIds: readonly (string | null)[]
+): Promise<ExecutionTurnRow[]> {
+  const named = nativeTurnIds.filter((id) => id !== null)
+  return (await runtimeDatabase().executionTurn.findMany({
+    where: {
+      tenantId,
+      externalSessionId,
+      bindingGeneration,
+      endedAt: null,
+      OR: [
+        ...(named.length ? [{ nativeTurnId: { in: named } }] : []),
+        ...(named.length < nativeTurnIds.length
+          ? [{ nativeTurnId: null }]
+          : []),
+      ],
+    },
+    orderBy: { startedAt: 'asc' },
+  })) as ExecutionTurnRow[]
+}
+
 export async function createTurn(
   data: Omit<ExecutionTurnRow, 'endedAt' | 'stopReason'> & {
     endedAt?: bigint | null
@@ -645,46 +701,59 @@ export async function attachTurnsToExecution(
   return result.count
 }
 
-export async function findOpenItem(
+export type OpenItem = Pick<
+  ExecutionItemRow,
+  'id' | 'nativeItemId' | 'startedAt'
+>
+
+/** The open items of a native session under any of the given native ids, newest first. */
+export async function listOpenItems(
   tenantId: string,
   externalSessionId: string,
-  nativeItemId: string,
+  nativeItemIds: string[],
   bindingGeneration: number
-): Promise<ExecutionItemRow | null> {
-  const row = await runtimeDatabase().executionItem.findFirst({
+): Promise<OpenItem[]> {
+  return runtimeDatabase().executionItem.findMany({
     where: {
       tenantId,
       externalSessionId,
-      nativeItemId,
+      nativeItemId: { in: nativeItemIds },
       bindingGeneration,
       endedAt: null,
     },
     orderBy: { startedAt: 'desc' },
+    select: { id: true, nativeItemId: true, startedAt: true },
   })
-  return row as ExecutionItemRow | null
 }
 
-export async function closeItem(
+export async function closeItems(
   tenantId: string,
-  itemId: string,
-  endedAt: bigint,
-  status: string
+  items: readonly { id: string; endedAt: bigint; status: string }[]
 ): Promise<void> {
-  await runtimeDatabase().executionItem.updateMany({
-    where: { tenantId, id: itemId, endedAt: null },
-    data: { endedAt, status },
-  })
+  await runtimeDatabase().$executeRaw`
+    UPDATE projects_execution_items item
+    SET ended_at = closed.ended_at, status = closed.status
+    FROM unnest(
+      ${items.map((item) => item.id)}::text[],
+      ${items.map((item) => item.endedAt)}::bigint[],
+      ${items.map((item) => item.status)}::text[]
+    ) AS closed(id, ended_at, status)
+    WHERE item.tenant_id = ${tenantId} AND item.id = closed.id
+      AND item.ended_at IS NULL
+  `
 }
 
-export async function createItem(
-  data: Omit<ExecutionItemRow, 'safeAttributesJson'> & {
-    safeAttributesJson?: unknown
-  }
-): Promise<ExecutionItemRow> {
-  const row = await runtimeDatabase().executionItem.create({
-    data: { ...data, safeAttributesJson: toInputJson(data.safeAttributesJson) },
+export type NewItem = Omit<ExecutionItemRow, 'safeAttributesJson'> & {
+  safeAttributesJson?: unknown
+}
+
+export async function createItems(items: readonly NewItem[]): Promise<void> {
+  await runtimeDatabase().executionItem.createMany({
+    data: items.map((item) => ({
+      ...item,
+      safeAttributesJson: toInputJson(item.safeAttributesJson),
+    })),
   })
-  return row as ExecutionItemRow
 }
 
 export async function attachItemsToExecution(
@@ -705,14 +774,15 @@ export async function attachItemsToExecution(
   return result.count
 }
 
-export async function createModelCall(
-  data: Omit<ModelCallRow, 'costUsd'> & {
-    tenantId: string
-    costUsd?: Prisma.Decimal | number | string | null
-  }
-): Promise<ModelCallRow> {
-  const row = await runtimeDatabase().modelCall.create({ data })
-  return row as ModelCallRow
+export type NewModelCall = Omit<ModelCallRow, 'costUsd'> & {
+  tenantId: string
+  costUsd?: Prisma.Decimal | number | string | null
+}
+
+export async function createModelCalls(
+  calls: readonly NewModelCall[]
+): Promise<void> {
+  await runtimeDatabase().modelCall.createMany({ data: [...calls] })
 }
 
 export async function retrieveProjection(

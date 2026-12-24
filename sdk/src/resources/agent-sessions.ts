@@ -30,6 +30,7 @@ import type {
   AgentSessionRuntime,
   AgentSessionStage,
   AgentSessionState,
+  AgentSessionStatus,
   AgentSessionTask,
   AgentSessionTaskStatus,
   RuntimeAuthority,
@@ -348,6 +349,35 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
     })
     .loose()
 )
+
+const statusSchema: z.ZodType<AgentSessionStatus> = z
+  .object({
+    object: z.literal('agent_session_status'),
+    id: z.string().min(1),
+    runId: z.string(),
+    parentId: z.string().nullable(),
+    projectId: z.string(),
+    briefId: z.string().nullable(),
+    nativeRef: z.string().nullable(),
+    identity: identitySchema,
+    state: openEnum<AgentSessionState>(),
+    executionStatus: z.string(),
+    processStatus: openEnum<RuntimeStatus>().nullable(),
+    processAuthority: openEnum<RuntimeAuthority>().nullable(),
+    runtime: runtimeBindingSchema.nullable(),
+    outcome: openEnum<AgentSessionOutcome>().nullable(),
+    endReason: endReasonSchema.nullable(),
+    stage: openEnum<AgentSessionStage>(),
+    currentTask: z.string().nullable(),
+    quotaWait: z
+      .object({ since: z.string(), detail: z.string().nullable() })
+      .nullable(),
+    lastActivityAt: z.string().nullable(),
+    endedAt: z.string().nullable(),
+    revision: z.string().min(1),
+  })
+  .loose()
+
 export function createAgentSessionsResource(runtime: Runtime) {
   const root = (organizationId: string) =>
     `/v1/organizations/${encodeURIComponent(organizationId)}/delivery/agent-sessions`
@@ -466,6 +496,34 @@ export function createAgentSessionsResource(runtime: Runtime) {
         runtime,
         { method: 'GET', path: path(organizationId, id), ...options },
         sessionSchema
+      )
+    },
+    /**
+     * The session's state alone, for callers that poll it. With `known`, the
+     * last answer, an unchanged session costs an empty `304` and `known` comes
+     * back as the answer.
+     */
+    retrieveStatus(
+      organizationId: string,
+      id: string,
+      {
+        known,
+        ...options
+      }: RequestOptions & { known?: AgentSessionStatus | undefined } = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: path(organizationId, id),
+          query: { view: 'status' },
+          ...options,
+          ...(known
+            ? { headers: { 'if-none-match': `"${known.revision}"` } }
+            : {}),
+        },
+        statusSchema,
+        known
       )
     },
     update(

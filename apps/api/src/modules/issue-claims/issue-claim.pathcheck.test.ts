@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import { checkAndExtendPath, claimsVersion } from './issue-claim.pathcheck.js'
+import { checkAndExtendPath } from './issue-claim.pathcheck.js'
 import {
   releaseUncommittedEarly,
   reportUncommitted,
@@ -49,10 +49,6 @@ function createStore() {
       update: vi.fn(async ({ where, data }: any) => {
         Object.assign(claims.find((claim) => claim.id === where.id)!, data)
       }),
-      aggregate: vi.fn(async () => ({
-        _count: { _all: claims.length },
-        _max: { updatedAt: 9n },
-      })),
     },
     projectRepository: {
       findMany: vi.fn(async ({ where }: any) =>
@@ -87,7 +83,6 @@ function createStore() {
       delete: vi.fn(async ({ where }: any) => {
         work.splice(work.findIndex((row) => row.id === where.id), 1)
       }),
-      aggregate: vi.fn(async () => ({ _count: { _all: work.length }, _max: { reportedAt: 5n } })),
     },
     issueEvent: { create: vi.fn(async ({ data }: any) => { events.push(data) }) },
   }
@@ -308,15 +303,5 @@ describe('releaseUncommittedEarly', () => {
     expect(forbidden.work).toHaveLength(1)
     const admin = seed()
     expect((await release(admin, { actorUserId: 'user_z', actorIsProjectAdmin: true })).released).toBe(true)
-  })
-})
-
-describe('claimsVersion', () => {
-  it('changes when claims or uncommitted work change', async () => {
-    const store = createStore()
-    store.addExecution('ex_a')
-    const before = await claimsVersion(store.tx, 't_1')
-    store.addClaim({ executionId: 'ex_a' })
-    expect(await claimsVersion(store.tx, 't_1')).not.toBe(before)
   })
 })

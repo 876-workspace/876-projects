@@ -18,7 +18,7 @@ import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentSession, ExecutionReport } from '@876/projects'
+import type { AgentSessionStatus, ExecutionReport } from '@876/projects'
 import {
   createDaemonClient,
   daemonPaths,
@@ -44,6 +44,7 @@ import { runDaemon, type RunningDaemon } from '../index.js'
 import type { Delivery, QueuedOp } from '../outbox.js'
 import { commandChildren, commandWait } from '../commands.js'
 import { writeInstalls } from '../test-installs.js'
+import { withWholeSession } from '../api-fake.js'
 
 vi.setConfig({ testTimeout: 20_000 })
 
@@ -66,11 +67,11 @@ const TIMING = {
 
 type FakeApi = DaemonApi & {
   delivered: QueuedOp[]
-  sessionState: Partial<AgentSession>
+  sessionState: Partial<AgentSessionStatus>
   reportMarker: string | null
 }
 function fakeApi(): FakeApi {
-  const api: FakeApi = {
+  const api: FakeApi = withWholeSession({
     delivered: [],
     reportMarker: null,
     sessionState: {
@@ -85,7 +86,7 @@ function fakeApi(): FakeApi {
         note: null,
         lastActivityAt: null,
         ...api.sessionState,
-      } as unknown as AgentSession
+      } as unknown as AgentSessionStatus
     },
     async reports() {
       return api.reportMarker && existsSync(api.reportMarker)
@@ -103,7 +104,7 @@ function fakeApi(): FakeApi {
         ? { ok: true, reportId: 'rpt_1' }
         : { ok: true }
     },
-  }
+  })
   return api
 }
 

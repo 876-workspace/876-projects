@@ -8,6 +8,7 @@ import type { AgentSession, RuntimeCapabilities } from '@876/projects'
 import type { HostEnvironment } from '../env.js'
 import type { DaemonApi, DaemonCommand } from './api.js'
 import { startCommandChannel } from './command-channel.js'
+import { CAPABILITIES_TTL_MS } from './poll-backoff.js'
 import { commandResume, type ResumeDeps } from './resume-command.js'
 import {
   buildResumeMetadata,
@@ -49,6 +50,7 @@ const session = {
 function api(parts: Partial<DaemonApi>): DaemonApi {
   return {
     session: async () => null,
+    wholeSession: async () => null,
     reports: async () => [],
     briefScope: async () => null,
     deliver: async () => ({ ok: true }),
@@ -504,7 +506,8 @@ describe('command channel', () => {
     await channel.tick()
     expect(commands).not.toHaveBeenCalled()
     caps = { ...off, remoteContinue: true }
-    now = 60_000
+    // Capabilities are kept until they expire.
+    now = CAPABILITIES_TTL_MS
     await channel.tick()
     expect(commands).toHaveBeenCalledWith('host', expect.any(AbortSignal))
     expect(launchResume).toHaveBeenCalledWith(command)

@@ -20,6 +20,7 @@ import type {
 import {
   createProjectsServiceCredential,
   type AgentSession,
+  type AgentSessionStatus,
   type CreateVerificationInput,
   type ExecutionReport,
   type RuntimeCapabilities,
@@ -49,6 +50,7 @@ import type {
 import type { PathIndex } from '@876/projects/path-claims'
 import type { ServiceCredential } from '@876/projects/shared/core/service-auth/client'
 
+import { createKnownStatuses } from '../session-state.js'
 import { cliClientIdentity } from '../version.js'
 
 import {
@@ -56,6 +58,10 @@ import {
   readConnectAccessToken,
   readCredentials,
 } from '../integration/credentials.js'
+import {
+  createFileServiceTokenStore,
+  retryRejectedServiceToken,
+} from '../integration/service-token-store.js'
 import {
   createLaunchProjectsClient,
   type LaunchProjectsClient,
@@ -104,7 +110,7 @@ export type AcceptedT3Execution = {
 
 /** Structured result for reading an Execution so callers distinguish 404 from API outages. */
 export type SessionLookupResult =
-  | { status: 'found'; session: AgentSession }
+  | { status: 'found'; session: AgentSessionStatus }
   | { status: 'not_found'; reason: string }
   | { status: 'unreadable'; reason: string }
 
@@ -188,7 +194,10 @@ export type DaemonApi = {
     executionId: string,
     reason?: string
   ): Promise<CancelExecutionResult | null | false>
-  session(executionId: string): Promise<AgentSession | null>
+  /** What an execution is doing now. An unchanged one costs an empty answer. */
+  session(executionId: string): Promise<AgentSessionStatus | null>
+  /** The whole session, for its report, children, activity or resume data. */
+  wholeSession(executionId: string): Promise<AgentSession | null>
   /** Distinguishes an absent Execution (not_found) from transient/auth/network errors (unreadable). */
   sessionLookup?(executionId: string): Promise<SessionLookupResult>
   /** Live sessions in this organization, used to reconcile dead bindings on this machine. */
@@ -407,6 +416,16 @@ export function createDaemonApi(
   const read = () => AbortSignal.timeout(READ_TIMEOUT_MS)
   const tokens = options.tokens ?? new ObserverTokens()
   const nowSeconds = options.nowSeconds ?? (() => Math.floor(Date.now() / 1000))
+  const statuses = createKnownStatuses()
+  const readStatus = async (executionId: string) => {
+    const result = await http.sessionStatus(
+      executionId,
+      statuses.get(executionId),
+      read()
+    )
+    if (result.data) statuses.keep(executionId, result.data)
+    return result
+  }
   return {
     async enrollMachine(input, credential) {
       const result = await http.post<MachineEnrollment>(
@@ -631,10 +650,13 @@ export function createDaemonApi(
         : false
     },
     async session(executionId) {
+      return (await readStatus(executionId)).data
+    },
+    async wholeSession(executionId) {
       return (await http.session(executionId, read())).data
     },
     async sessionLookup(executionId) {
-      const result = await http.session(executionId, read())
+      const result = await readStatus(executionId)
       if (!result.error && result.data)
         return { status: 'found', session: result.data }
       const code = result.error?.code ?? ''
@@ -862,9 +884,16 @@ export async function resolveDaemonCredentials(
       baseUrl: stored.projectsApiUrl,
       organizationId: stored.organizationId,
       userId: stored.userId || null,
+      // Shared with hooks, the MCP server and other commands: one exchange
+      // serves every process until the token expires or is rejected.
       credential: createProjectsServiceCredential({
         secretKey: stored.apiKey,
         baseUrl: stored.projectsApiUrl,
+        tokenStore: createFileServiceTokenStore({
+          homeDir,
+          baseUrl: stored.projectsApiUrl,
+          secretKey: stored.apiKey,
+        }),
       }),
     }
   const connect = await readConnectAccessToken(homeDir).catch(() => null)
@@ -899,8 +928,9 @@ export function createDaemonVerificationApi(
   return {
     async resolveRunId(executionId) {
       try {
-        const result = await http.session(
+        const result = await http.sessionStatus(
           executionId,
+          undefined,
           AbortSignal.timeout(READ_TIMEOUT_MS)
         )
         return result.error ? null : (result.data.runId ?? null)
@@ -970,7 +1000,11 @@ export async function resolveDaemonApi(
   homeDir: string
 ): Promise<DaemonApi | null> {
   const credentials = await resolveDaemonCredentials(homeDir)
-  const fetcher = createRetryAfterFetch()
+  if (!credentials) return null
+  const fetcher = retryRejectedServiceToken(
+    credentials.credential,
+    createRetryAfterFetch()
+  )
   return credentials
     ? createDaemonApi(
         createDaemonHttpApi({
@@ -1002,7 +1036,10 @@ export async function resolveVerificationApi(
         createDaemonHttpApi({
           ...credentials,
           client: cliClientIdentity(),
-          fetch: createRetryAfterFetch(),
+          fetch: retryRejectedServiceToken(
+            credentials.credential,
+            createRetryAfterFetch()
+          ),
         })
       )
     : null

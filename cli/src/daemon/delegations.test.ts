@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import {
   DELEGATION_REJECT_REASONS,
-  type AgentSession,
+  type AgentSessionStatus,
   type DelegationRejectReason,
 } from '@876/projects'
 import { createDaemonClient, daemonPaths } from '@876/projects/agent-daemon'
@@ -32,6 +32,7 @@ import { writeInstalls } from './test-installs.js'
 import { startT3Delegation } from './runtimes/t3.js'
 import { UsageLedger } from './usage-ledger.js'
 import { RexLaunchError, runInRex } from '../runtimes/rex-runner.js'
+import { withWholeSession } from './api-fake.js'
 
 vi.mock('../runtimes/rex-runner.js', async (orig) => ({
   ...(await orig<typeof import('../runtimes/rex-runner.js')>()),
@@ -63,7 +64,7 @@ const PROBES = {
 
 type DeliveredOp = { kind: string; body: Record<string, unknown> }
 function makeDaemonApi(target: DeliveredOp[]): DaemonApi {
-  return {
+  return withWholeSession({
     session: async () =>
       ({
         processStatus: 'connected',
@@ -73,14 +74,14 @@ function makeDaemonApi(target: DeliveredOp[]): DaemonApi {
         currentTask: null,
         note: null,
         lastActivityAt: null,
-      }) as unknown as AgentSession,
+      }) as unknown as AgentSessionStatus,
     reports: async () => [],
     briefScope: async () => ({ scopePaths: ['src'], forbiddenPaths: [] }),
     deliver: async (op) => {
       target.push({ kind: op.kind, body: op.body as Record<string, unknown> })
       return { ok: true as const }
     },
-  }
+  })
 }
 
 const ok = <T>(data: T) => ({ data, error: null })

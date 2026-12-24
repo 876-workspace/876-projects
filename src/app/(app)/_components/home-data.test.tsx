@@ -135,3 +135,22 @@ it('shows one quiet notice in web copy when the Projects API is down', async () 
   expect(text).not.toContain('(500)')
   expect(getAllByRole('status')).toHaveLength(1)
 })
+
+it('falls back to the default view when the URL names one the viewer cannot pick', async () => {
+  mocks.dashboard.mockResolvedValueOnce({
+    data: null,
+    error: { code: 'projects/invalid-issue-filter', message: 'Filter.' },
+  })
+  render(
+    await HomeData({
+      canViewDelivery: true,
+      agentsEnabled: true,
+      canViewCompleted: true,
+      searchParams: Promise.resolve({ completed: 'team:xyz' }),
+    })
+  )
+  expect(mocks.dashboard.mock.calls).toEqual([
+    ['org', { assigneeUserId: 'user', completedScope: 'team:xyz' }],
+    ['org', { assigneeUserId: 'user' }],
+  ])
+})

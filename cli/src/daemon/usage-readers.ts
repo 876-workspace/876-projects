@@ -656,13 +656,19 @@ function resetTimeSeconds(raw: string | null | undefined): number | null {
 }
 
 /**
- * The window's length, from the response's own `started_at` and `resets_at`
- * and nothing else. A span the response does not give, or gives backwards, is
- * `unknown`. 300, 1440 and 10080 minutes use the ledger's well-known names.
+ * The window's length. With no active window the gateway gives neither
+ * `started_at` nor `resets_at`; a Token Pass window is a fixed 5 hours that
+ * starts on the next featured-model request
+ * (https://vercel.com/docs/ai-gateway/token-pass). Otherwise the length comes
+ * from the response's own two times, and a span it gives only half of,
+ * unreadably or backwards is `unknown`. 300, 1440 and 10080 minutes use the
+ * ledger's well-known names.
  */
 function vercelGatewayWindow(
   window: { started_at?: string | null; resets_at?: string | null }
 ): { windowKind: string; windowMinutes: number | null } {
+  if (window.started_at == null && window.resets_at == null)
+    return { windowKind: 'five_hour', windowMinutes: 300 }
   const startedAt = resetTimeSeconds(window.started_at)
   const resetsAt = resetTimeSeconds(window.resets_at)
   if (startedAt === null || resetsAt === null || resetsAt <= startedAt)

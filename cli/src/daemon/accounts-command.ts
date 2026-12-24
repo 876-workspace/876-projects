@@ -22,6 +22,8 @@ import {
   defaultProviderForHarness,
   detectAccountPlanLabel,
   detectAccounts,
+  expandConfigLocation,
+  localInstanceEntrySchema,
   mapLocalInstance,
   readAccountsConfig,
   readProviderAccountMetadata,
@@ -393,11 +395,11 @@ export async function commandAccounts(
         const accountKey = flagValue(rest, '--account')
         if (!instanceId || !harness || !accountKey) {
           out.log(
-            'Usage: eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <path>] [--env <VAR_NAME|KEY=VALUE>] [--api-key-env <VAR_NAME>] [--t3-instance <id>] [--provider <providerKey>] [--label <label>] [--kind <subscription|api|install>] [--provider-account-id <id>] [--link-id <uuid> --confirm-same-login] [--root-sandbox|--no-root-sandbox] [--json]'
+            'Usage: eight76 accounts map <instanceId> --harness <harness> --account <accountKey> [--config-dir <path>] [--env <VAR_NAME|KEY=VALUE>] [--api-key-env <VAR_NAME>] [--usage-source <vercel-ai-gateway>] [--env-file <path>] [--t3-instance <id>] [--provider <providerKey>] [--label <label>] [--kind <subscription|api|install>] [--provider-account-id <id>] [--link-id <uuid> --confirm-same-login] [--root-sandbox|--no-root-sandbox] [--json]'
           )
           return 2
         }
-        const configDir = flagValue(rest, '--config-dir') ?? null
+        const configDirFlag = flagValue(rest, '--config-dir') ?? null
         let linkId: string | undefined
         if (
           rest.includes('--link-id') ||
@@ -408,7 +410,7 @@ export async function commandAccounts(
             !parsed.success ||
             !rest.includes('--confirm-same-login') ||
             harness !== 'agy' ||
-            !configDir
+            !configDirFlag
           ) {
             out.log(
               'For agy account linking, pass --config-dir, --link-id <uuid> and --confirm-same-login.'
@@ -435,10 +437,33 @@ export async function commandAccounts(
         }
         if (apiKeyEnv) assertSafeEnvVarName('apiKeyEnv', apiKeyEnv)
         assertSafeEnvMap('map', envMap)
-        if (configDir) assertNoSecretText('configDir', configDir)
+        if (configDirFlag) assertNoSecretText('configDir', configDirFlag)
         if (t3InstanceId) assertNoSecretText('t3InstanceId', t3InstanceId)
+        const envFile = flagValue(rest, '--env-file')
+        if (envFile) assertNoSecretText('envFile', envFile)
+        let usageSource: LocalInstanceEntry['usageSource']
+        if (rest.includes('--usage-source')) {
+          const allowed = localInstanceEntrySchema.shape.usageSource.unwrap()
+          const parsed = allowed.safeParse(flagValue(rest, '--usage-source'))
+          if (!parsed.success) {
+            out.log(
+              `Invalid usage source. Expected: ${allowed.options.join(', ')}.`
+            )
+            return 2
+          }
+          usageSource = parsed.data
+        }
 
         const config = await readAccountsConfig(env.homeDir)
+        // Settings carry over only for the same harness and account, so one
+        // account's key never follows an install to another.
+        const saved = config.instances[instanceId]
+        const kept =
+          saved?.harness === harness && saved.accountKey === accountKey
+            ? saved
+            : undefined
+        const configDir = configDirFlag ?? kept?.configDir ?? null
+        apiKeyEnv ??= kept?.apiKeyEnv ?? null
         let account = config.accounts[accountKey]
         const providerFlag = flagValue(rest, '--provider')
         const explicitProviderId =
@@ -516,19 +541,24 @@ export async function commandAccounts(
         // Claude refuses trusted launches as root unless the install sets
         // rootSandbox; a new Claude install follows its siblings by default.
         const rootSandbox = rest.includes('--no-root-sandbox')
-          ? false
+          ? undefined
           : rest.includes('--root-sandbox') ||
-            (config.instances[instanceId]?.rootSandbox ??
-              siblingRootSandbox(config, harness, deps.isRoot))
-        const instanceEntry = {
+            (kept?.rootSandbox ??
+              (siblingRootSandbox(config, harness, deps.isRoot) || undefined))
+        const instanceEntry: LocalInstanceEntry = {
+          ...kept,
           id: instanceId,
           harness,
           accountKey,
           ...(configDir ? { configDir } : {}),
-          ...(Object.keys(envMap).length > 0 ? { env: envMap } : {}),
+          ...(Object.keys(envMap).length > 0
+            ? { env: { ...kept?.env, ...envMap } }
+            : {}),
           ...(apiKeyEnv ? { apiKeyEnv } : {}),
           ...(t3InstanceId ? { t3InstanceId } : {}),
-          ...(rootSandbox ? { rootSandbox: true } : {}),
+          ...(usageSource ? { usageSource } : {}),
+          ...(envFile ? { envFile } : {}),
+          rootSandbox,
           confidence,
         }
         await mapLocalInstance(
@@ -558,7 +588,11 @@ export async function commandAccounts(
           }
         }
 
-        const mcp = await ensureMappedInstallMcp(env, harness, configDir)
+        const mcp = await ensureMappedInstallMcp(
+          env,
+          harness,
+          configDir ? expandConfigLocation(configDir, env.homeDir) : null
+        )
         if (json) {
           out.log(
             JSON.stringify({

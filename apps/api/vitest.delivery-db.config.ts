@@ -44,6 +44,8 @@ export default defineConfig({
       'src/modules/delivery/__tests__/delivery.publication-refresh.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.one-brief.integration.test.ts',
       'src/modules/work-handoffs/__tests__/*.integration.test.ts',
+      'src/modules/agent-sessions/__tests__/*.integration.test.ts',
+      'src/modules/delivery/__tests__/delivery.fleet-read.integration.test.ts',
     ],
     maxWorkers: 1,
     env: {
