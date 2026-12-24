@@ -350,6 +350,32 @@ export async function syncHarness(
   return syncJsonHarness(id, adapter.displayName, target, options)
 }
 
+/**
+ * Registers the canonical 876 MCP server in one harness config file, such as
+ * a mapped install's own config directory, with the same merge-safe writers
+ * as `eight76 mcp ensure`.
+ */
+export async function registerMcpAt(
+  id: HarnessId,
+  targetPath: string,
+  options: SyncOptions = {}
+): Promise<{
+  action: 'configured' | 'already-configured' | 'misconfigured' | 'failed'
+  detail?: string
+}> {
+  const profile = HARNESS_LAUNCH_PROFILES[id]?.mcp
+  if (!profile)
+    return { action: 'failed', detail: 'No verified MCP file encoder for this harness' }
+  if (profile.format === 'toml') return writeTomlConfig(targetPath, id, options)
+  if (profile.format === 'yaml') return writeYamlConfig(targetPath, id, options)
+  if (targetPath.endsWith('.jsonc'))
+    return {
+      action: 'failed',
+      detail: `${targetPath}: jsonc is not merge-safe; migrate to JSON or register manually`,
+    }
+  return writeJsonConfig(targetPath, options, profile)
+}
+
 async function syncRegistry(
   env: HostEnvironment,
   options: SyncOptions

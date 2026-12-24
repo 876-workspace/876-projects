@@ -1204,6 +1204,7 @@ describe('eight76 delegate CLI', () => {
           facts: { totalMemoryBytes: 8 * 1024 ** 3, cpuCount: 4 },
           snapshot: {
             availableMemoryBytes: 0,
+            workerHeadroom: { workers: 3, maxWorkers: 3 },
             memoryPressure: 90,
             queuedCount: 0,
           },
@@ -1221,6 +1222,7 @@ describe('eight76 delegate CLI', () => {
           facts: { totalMemoryBytes: 16 * 1024 ** 3, cpuCount: 8 },
           snapshot: {
             availableMemoryBytes: 6000 * 1024 ** 2,
+            workerHeadroom: { workers: 0, maxWorkers: 4 },
             memoryPressure: 1,
             queuedCount: 0,
           },
@@ -1275,7 +1277,7 @@ describe('eight76 delegate CLI', () => {
     expect(daemonMock.ensureDaemon).not.toHaveBeenCalled()
     expect(fakeClient.call).not.toHaveBeenCalled()
     const payload = JSON.parse(jsonOut.lines.join('\n'))
-    const warning = '2 workers running, hz-main allows 2; launching anyway.'
+    const warning = '3 workers running, hz-main allows 3; new launches wait for a slot.'
     expect(payload).toMatchObject({
       ok: true,
       dryRun: true,
@@ -1296,8 +1298,8 @@ describe('eight76 delegate CLI', () => {
           availableMb: 0,
           pressure: 90,
           requiredMb: 1500,
-          workers: 2,
-          maxWorkers: 2,
+          workers: 3,
+          maxWorkers: 3,
         },
         warnings: [{ code: 'MACHINE_AT_CAPACITY', message: warning }],
       },
@@ -1341,6 +1343,7 @@ describe('eight76 delegate CLI', () => {
           facts: { totalMemoryBytes: 8 * 1024 ** 3, cpuCount: 4 },
           snapshot: {
             availableMemoryBytes: 420 * 1024 ** 2,
+            workerHeadroom: { workers: 0, maxWorkers: 2 },
             memoryPressure: 2,
             queuedCount: 1,
           },
@@ -1355,6 +1358,7 @@ describe('eight76 delegate CLI', () => {
           facts: { totalMemoryBytes: 16 * 1024 ** 3, cpuCount: 8 },
           snapshot: {
             availableMemoryBytes: 7200 * 1024 ** 2,
+            workerHeadroom: { workers: 0, maxWorkers: 4 },
             memoryPressure: 1,
             queuedCount: 0,
           },

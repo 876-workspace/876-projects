@@ -103,6 +103,11 @@ export function createDeliveryRouter(): Router {
     machines.endStuckAgents
   )
   router.post(
+    '/delivery/machines/:machineId/retire',
+    machineOperator,
+    machines.retire
+  )
+  router.post(
     '/delivery/machines/:machineId/revoke',
     machineOperator,
     machines.revoke

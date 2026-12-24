@@ -46,6 +46,7 @@ export async function enrollMachine(input: {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${enrollment.machineId}`}, 0))`
     const where = { tenantId_id: { tenantId, id: enrollment.machineId } }
     const existing = await tx.machine.findUnique({ where })
+    if (existing?.retiredAt != null) return 'retired' as const
     if (
       existing?.osFingerprint &&
       existing.osFingerprint !== enrollment.facts.osFingerprint
@@ -131,6 +132,7 @@ export async function enrollMachine(input: {
       where: {
         tenantId,
         id: { not: enrollment.machineId },
+        retiredAt: null,
         OR: [
           { osFingerprint: enrollment.facts.osFingerprint },
           {
@@ -180,6 +182,7 @@ export function findMachineCredential(
     where: {
       tenantId,
       id: machineId,
+      retiredAt: null,
       enrollments: { some: { tenantId, tokenHash, revokedAt: null } },
     },
     select: { osFingerprint: true },
@@ -188,7 +191,7 @@ export function findMachineCredential(
 
 export function listMachines(tenantId: string) {
   return prisma.machine.findMany({
-    where: { tenantId },
+    where: { tenantId, retiredAt: null },
     include: {
       enrollments: { select: { revokedAt: true } },
       harnessInstallations: {
@@ -240,7 +243,7 @@ export async function recordMachineHeartbeat(
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${machineId}`}, 0))`
     const where = { tenantId_id: { tenantId, id: machineId } }
     const machine = await tx.machine.findUnique({ where })
-    if (!machine) return null
+    if (!machine || machine.retiredAt != null) return null
     // Empty repeats never replace observations. The previous heartbeat remains
     // fresh enough to cover the existing dispatch lease and cleanup interval.
     if (
@@ -398,6 +401,35 @@ export function setMachineDraining(
   return prisma.machine.update({
     where: { tenantId_id: { tenantId, id } },
     data: { draining, updatedAt: now },
+  })
+}
+
+/** Retiring preserves the machine and its historical execution bindings. */
+export async function retireMachine(tenantId: string, target: string, now: bigint) {
+  return prisma.$transaction(async (tx) => {
+    const matches = await tx.machine.findMany({
+      where: { tenantId, OR: [{ id: target }, { label: target }] },
+      select: { id: true },
+    })
+    const exact = matches.find((machine) => machine.id === target)
+    const candidates = exact ? [exact] : matches
+    if (candidates.length === 0) return 'not-found' as const
+    if (candidates.length > 1) return 'ambiguous' as const
+    const machineId = candidates[0]!.id
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${machineId}`}, 0))`
+    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`execution-request:${tenantId}:${machineId}`}, 0))`
+    await tx.machine.updateMany({
+      where: { tenantId, id: machineId, retiredAt: null },
+      data: { retiredAt: now, draining: true, updatedAt: now },
+    })
+    await tx.machineEnrollment.updateMany({
+      where: { tenantId, machineId, revokedAt: null },
+      data: { revokedAt: now },
+    })
+    await tx.accountCollectionLease.deleteMany({
+      where: { tenantId, holderMachineId: machineId },
+    })
+    return 'retired' as const
   })
 }
 

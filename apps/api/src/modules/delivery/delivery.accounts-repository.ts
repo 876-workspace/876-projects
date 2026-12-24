@@ -106,6 +106,7 @@ export async function listAccounts(
     },
     include: {
       instances: {
+        where: { machine: { retiredAt: null } },
         orderBy: { createdAt: 'asc' },
       },
     },
@@ -136,6 +137,7 @@ export async function findAccountByRef(
     },
     include: {
       instances: {
+        where: { machine: { retiredAt: null } },
         orderBy: { createdAt: 'asc' },
       },
     },
@@ -150,6 +152,7 @@ export async function listReportedAccountModels(
   const machines = await prisma.machine.findMany({
     where: {
       tenantId: account.tenantId,
+      retiredAt: null,
       id: { in: account.instances.map(({ machineId }) => machineId) },
       ...(account.ownerUserId ? { ownerUserId: account.ownerUserId } : {}),
     },
@@ -278,7 +281,7 @@ export async function upsertAccountInstance(
     if (!account) return { kind: 'account-not-found' }
 
     const machine = await tx.machine.findUnique({
-      where: { tenantId_id: { tenantId: params.tenantId, id: params.machineId } },
+      where: { tenantId_id: { tenantId: params.tenantId, id: params.machineId }, retiredAt: null },
       select: { id: true, ownerUserId: true },
     })
     if (!machine) return { kind: 'machine-not-found' }

@@ -3,7 +3,11 @@ import { open, readdir, readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
-import type { HarnessKey, ProcessIO } from '@876/projects/agent-lineage'
+import {
+  harnessFromEnv,
+  type HarnessKey,
+  type ProcessIO,
+} from '@876/projects/agent-lineage'
 import type { SessionState } from '@876/projects/agent-session-state'
 import type { ClientInfo } from './work-session.js'
 
@@ -306,28 +310,6 @@ export async function findHarnessAncestor(
     pid = node.parent
   }
   return null
-}
-
-/** Determine harness directly from child-process environment variables. */
-export function harnessFromEnv(
-  env: NodeJS.ProcessEnv = process.env
-): string | undefined {
-  if (
-    env.CLAUDE_CODE_SESSION_ID ||
-    env.CLAUDE_SESSION_ID ||
-    env.CLAUDECODE ||
-    env.CLAUDE_CODE_ENTRYPOINT ||
-    env.CLAUDE_CODE_EXECPATH ||
-    env.CLAUDE_PID
-  ) {
-    return 'claude-code'
-  }
-  if (env.CODEX_THREAD_ID || env.CODEX_SESSION_ID) return 'codex'
-  if (env.MUSE_SESSION_ID) return 'muse'
-  if (env.OPENCODE_SESSION_ID || env.OPENCODE) return 'opencode'
-  if (env.CURSOR_TRACE_ID) return 'cursor'
-  if (env.GEMINI_SESSION_ID) return 'gemini'
-  return undefined
 }
 
 function modelFromEnv(env: NodeJS.ProcessEnv): string | undefined {

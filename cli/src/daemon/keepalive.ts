@@ -37,6 +37,12 @@ export const LAUNCH_CHECK_GAP = 5 * 60
 /** The harnesses a ping command exists for. */
 const PINGABLE_HARNESSES = new Set(['claude', 'codex', 'agy'])
 export const NO_MODEL_REASON = 'no keep-alive model set'
+const notOffered = (model: string) =>
+  `ping model ${model} not offered, nor any model in its bucket`
+const MODELS_UNLISTED =
+  'offered models could not be listed; the account may be signed out'
+const SIGNED_OUT = 'signed out since the last ping; sign in again'
+const QUOTA_USED_UP = 'quota used up until its reset'
 export const KEEPALIVE_TICK_MS = 30 * 60_000
 export const PING_TIMEOUT_MS = 120_000
 export const PING_PROMPT = 'ping'
@@ -113,9 +119,9 @@ export function decideKeepAlive(input: KeepAliveInput): KeepAliveDecision {
     .reverse()
     .find((p) => p.outcome === 'quota-exhausted' && (p.until ?? 0) > now)
   if (blocked)
-    return { action: 'skip', reason: 'quota used up until its reset' }
+    return { action: 'skip', reason: QUOTA_USED_UP }
   if (reading?.exhausted)
-    return { action: 'skip', reason: 'quota used up until its reset' }
+    return { action: 'skip', reason: QUOTA_USED_UP }
 
   if (reading?.resetsAt) {
     const sliding =
@@ -656,7 +662,64 @@ const scopeOf = (
   model: model ?? '',
 })
 
-const notOffered = (model: string) => `ping model ${model} not offered`
+
+const EFFORT_RANK = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max']
+/** Cost order within one model: its effort suffix, lowest first; no suffix sorts as medium. */
+const effortRank = (model: string) => {
+  const suffix = /-([a-z]+)$/.exec(model)?.[1] ?? 'medium'
+  const rank = EFFORT_RANK.indexOf(suffix)
+  return rank < 0 ? EFFORT_RANK.indexOf('medium') : rank
+}
+
+/**
+ * The model to ping: the configured one when the account offers it, else the
+ * lowest-effort offered model in the same usage bucket, so the same window is
+ * kept alive. Null when the account offers nothing in that bucket.
+ */
+export function pickPingModel(
+  wanted: string,
+  offered: readonly string[],
+  harness: string,
+  buckets: BucketMap
+): string | null {
+  if (offered.includes(wanted)) return wanted
+  const bucket = buckets.bucketOf(harness, wanted)
+  const sameBucket = offered
+    .map((model, index) => ({ model, index }))
+    .filter(({ model }) => buckets.bucketOf(harness, model) === bucket)
+  sameBucket.sort(
+    (a, b) => effortRank(a.model) - effortRank(b.model) || a.index - b.index
+  )
+  return sameBucket[0]?.model ?? null
+}
+
+/** Skip reasons that are logged, once per change, because they last. */
+const LASTING_SKIPS = (reason: string) =>
+  reason === MODELS_UNLISTED ||
+  reason === SIGNED_OUT ||
+  reason === QUOTA_USED_UP ||
+  reason.startsWith('ping model ') ||
+  reason.startsWith('account ')
+
+/**
+ * The newest ping for this bucket found the account signed out, and the usage
+ * reader has not read it since: pinging again would fail the same way.
+ */
+async function signedOutSinceLastPing(
+  deps: Pick<KeepAliveDeps, 'stateDir' | 'now'>,
+  key: string,
+  scope: ReturnType<typeof scopeOf>,
+  readLedger: () => Promise<LedgerRow[]>
+): Promise<boolean> {
+  const history = (await readKeepAliveFile(deps.stateDir)).pings[key] ?? []
+  const last = history.reduce<PingRecord | null>(
+    (a, b) => (!a || b.at > a.at ? b : a),
+    null
+  )
+  if (last?.outcome !== 'auth-required') return false
+  const { accountReadAt } = bucketReading(await readLedger(), scope, deps.now())
+  return accountReadAt === null || accountReadAt <= last.at
+}
 
 /**
  * One pass: decide for each active account under its setting, ping where
@@ -665,8 +728,31 @@ const notOffered = (model: string) => `ping model ${model} not offered`
  */
 export async function runKeepAliveTick(
   deps: KeepAliveDeps,
-  options: { waitingAccountRef?: string } = {}
+  options: {
+    waitingAccountRef?: string
+    /** The last logged skip per account, kept across ticks so a lasting skip is logged once. */
+    notices?: Map<string, string>
+  } = {}
 ): Promise<KeepAliveTickResult> {
+  const notices = options.notices ?? new Map<string, string>()
+  /** Logs a lasting skip once per change of reason; any other outcome clears it. */
+  const noteSkip = (
+    account: KeepAliveAccount,
+    bucket: string | null,
+    reason: string | null
+  ) => {
+    // A null bucket is the account as a whole (its status).
+    const key = `${account.accountRef}|${bucket ?? '*'}`
+    if (reason === null || !LASTING_SKIPS(reason)) {
+      notices.delete(key)
+      return
+    }
+    if (notices.get(key) === reason) return
+    notices.set(key, reason)
+    deps.log?.(
+      `Keep-alive: ${account.display}${bucket ? ` ${bucket}` : ''}: ${reason}, skipped`
+    )
+  }
   const prefs = await deps
     .preferences()
     .catch(() => ({ allowed: false, enabled: false }))
@@ -688,12 +774,15 @@ export async function runKeepAliveTick(
   const settings = await deps.settings().catch(() => null)
   const waiting = options.waitingAccountRef
   const chosen = accounts.filter((account) => {
-    if (account.status !== 'active') return false
-    if (waiting === undefined) return true
-    return (
-      account.accountRef === waiting &&
-      settings?.get(waiting)?.policy === 'before-work'
-    )
+    if (waiting !== undefined)
+      return (
+        account.status === 'active' &&
+        account.accountRef === waiting &&
+        settings?.get(waiting)?.policy === 'before-work'
+      )
+    if (account.status === 'active') return true
+    noteSkip(account, null, `account ${account.status}`)
+    return false
   })
   if (!chosen.length) return result
   const workDir = join(deps.stateDir, 'keepalive-work')
@@ -707,27 +796,42 @@ export async function runKeepAliveTick(
       })
       continue
     }
-    const { model } = wanted
-    const scope = scopeOf(account, deps.buckets, model)
-    const { bucket } = scope
+    noteSkip(account, null, null)
+    const bucket = deps.buckets.bucketOf(account.harness, wanted.model)
     if (wanted.settings.policy === 'schedule') {
       const next = nextScheduleSlot(wanted.settings.schedule, deps.now())
       if (next !== null)
         result.nextScheduledAt = Math.min(next, result.nextScheduledAt ?? next)
     }
-    const offered = await deps.offeredModels(account).catch(() => null)
-    if (!offered?.includes(model)) {
-      deps.log?.(
-        `Keep-alive: ${account.display} ${bucket}: ${notOffered(model)}, skipped`
-      )
+    const skip = (reason: string) => {
+      noteSkip(account, bucket, reason)
       result.entries.push({
         account: account.accountRef,
         bucket,
-        decision: { action: 'skip', reason: notOffered(model) },
+        decision: { action: 'skip', reason },
       })
+    }
+    const offered = await deps.offeredModels(account).catch(() => null)
+    if (!offered) {
+      skip(MODELS_UNLISTED)
       continue
     }
+    const model = pickPingModel(
+      wanted.model,
+      offered,
+      account.harness,
+      deps.buckets
+    )
+    if (!model) {
+      skip(notOffered(wanted.model))
+      continue
+    }
+    const scope = scopeOf(account, deps.buckets, model)
     const key = pingKey(account.accountRef, bucket)
+    if (await signedOutSinceLastPing(deps, key, scope, readLedger)) {
+      skip(SIGNED_OUT)
+      continue
+    }
     let before: number | null = null
     const decide = async (afterRead: boolean) => {
       const history = (await readKeepAliveFile(deps.stateDir)).pings[key] ?? []
@@ -770,6 +874,7 @@ export async function runKeepAliveTick(
       decision,
     }
     result.entries.push(entry)
+    noteSkip(account, bucket, decision.action === 'skip' ? decision.reason : null)
     if (decision.action !== 'ping') continue
     await prepareKeepAliveWorkDir(workDir)
     const ping = {
@@ -839,13 +944,17 @@ export function createKeepAliveRunner(
 ) {
   const now = options.now ?? (() => Math.floor(Date.now() / 1000))
   const checked = new Map<string, number>()
+  const notices = new Map<string, string>()
   let tail: Promise<unknown> = Promise.resolve()
   let timer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
   const serial = (waitingAccountRef?: string): Promise<void> => {
     const work = tail.then(async () => {
       if (stopped) return
-      const result = await runKeepAliveTick(await deps(), { waitingAccountRef })
+      const result = await runKeepAliveTick(await deps(), {
+        waitingAccountRef,
+        notices,
+      })
       if (waitingAccountRef !== undefined || stopped) return
       clearTimeout(timer)
       if (result.nextScheduledAt === undefined) return
@@ -919,14 +1028,15 @@ export async function keepAliveStatus(
       null
     )
     let decision: KeepAliveDecision
+    let offered: string[] | null = null
     if (account.status !== 'active')
       decision = { action: 'skip', reason: `account ${account.status}` }
     else if (wanted.skip !== undefined)
       decision = { action: 'skip', reason: wanted.skip }
+    else if (!(offered = await deps.offeredModels(account).catch(() => null)))
+      decision = { action: 'skip', reason: MODELS_UNLISTED }
     else if (
-      !(await deps.offeredModels(account).catch(() => null))?.includes(
-        wanted.model
-      )
+      !pickPingModel(wanted.model, offered, account.harness, deps.buckets)
     )
       decision = { action: 'skip', reason: notOffered(wanted.model) }
     else {

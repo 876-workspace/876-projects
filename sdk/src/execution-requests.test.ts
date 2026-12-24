@@ -71,6 +71,11 @@ describe('execution request contracts', () => {
         capacity: { maxWorkers: 0, availableMb: 1, pressure: 0 },
       })
     ).toThrow()
+    expect(
+      claimExecutionRequestSchema.parse({
+        capacity: { workers: 3, maxWorkers: 3, availableMb: 1, pressure: 0 },
+      }).capacity
+    ).toMatchObject({ workers: 3, maxWorkers: 3 })
     expect(() =>
       finishExecutionRequestSchema.parse({ exitClass: 'quota-ish' })
     ).toThrow()
@@ -120,6 +125,8 @@ describe('execution request contracts', () => {
           label: 'hz-main',
           online: true,
           freeMemoryMb: 2048,
+          memorySampledAt: 1,
+          workerHeadroom: { workers: 1, maxWorkers: 3 },
           slotsFree: 2,
           acceptingWork: true,
           observedProcesses: [
@@ -152,6 +159,11 @@ describe('execution request contracts', () => {
       'generatedAt',
       'machines',
     ])
+    expect(board.machines[0]).toMatchObject({
+      memorySampledAt: 1,
+      workerHeadroom: { workers: 1, maxWorkers: 3 },
+      slotsFree: 2,
+    })
     expect(Object.keys(board.machines[0]!.requests[0]!).sort()).toEqual(
       [
         'accountRef',
