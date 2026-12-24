@@ -100,7 +100,7 @@ The API route accepts the new field with the same limits: at most 20 timings, 8 
 ## Verification
 
 - `pnpm exec vitest run --config vitest.config.ts src/lib/performance src/design-system/adaptive/pwa src/app/api/vitals src/lib/auth`
-- `node --test scripts/performance`
+- `node --test 'scripts/performance/*.test.mjs'`
 - `NODE_OPTIONS=--max-old-space-size=4096 pnpm exec tsc --noEmit -p tsconfig.json`
 
 ## Acceptance criteria
