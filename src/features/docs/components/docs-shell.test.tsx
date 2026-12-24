@@ -7,7 +7,6 @@ import { DocsReaderHeader } from './docs-reader-header.js'
 afterEach(cleanup)
 
 describe('DocsShell mobile behavior', () => {
-
   it('gives DocsReaderHeader search its own full-width row below 640 px without squeezing controls (D6)', () => {
     const { container } = render(
       <DocsReaderHeader

@@ -55,7 +55,6 @@ function setup(config: Record<string, unknown> = {}) {
 }
 
 describe('initiative tools', () => {
-
   it('drafts Updates as agent-draft and has no publish tool', async () => {
     const { handlers, client } = setup({
       scopes: ['projects:write'],
@@ -102,11 +101,15 @@ describe('initiative tools', () => {
   it('archives an Initiative through its guarded update without deleting it', async () => {
     const { handlers, client } = setup({ scopes: ['projects:write'] })
     const result = await handlers.get('initiative.update')!({
-      initiative: 'ini_1', archived: true, expectedRevision: 3,
+      initiative: 'ini_1',
+      archived: true,
+      expectedRevision: 3,
     })
     expect(result.isError).not.toBe(true)
     expect(client.initiatives.update).toHaveBeenCalledWith(
-      expect.any(String), 'ini_1', { archived: true, expectedRevision: 3 },
+      expect.any(String),
+      'ini_1',
+      { archived: true, expectedRevision: 3 }
     )
     expect(client.initiatives.delete).not.toHaveBeenCalled()
   })

@@ -15,7 +15,6 @@ const FILTERS: TimeFilterValues = {
 }
 
 describe('TimeFilters', () => {
-
   it('reveals a custom range for the custom period', async () => {
     const user = userEvent.setup()
     const onChange = vi.fn()

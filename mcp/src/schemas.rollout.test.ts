@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { activityListSchema, customRecordGetSchema, customRecordsListSchema, timeEntriesListSchema, timeSummaryQuerySchema } from './schemas.js'
+import {
+  activityListSchema,
+  customRecordGetSchema,
+  customRecordsListSchema,
+  timeEntriesListSchema,
+  timeSummaryQuerySchema,
+} from './schemas.js'
 
 describe('rollout input schemas', () => {
-
   it('time_entry.list accepts filters and converts ISO windows', () => {
     const parsed = timeEntriesListSchema.safeParse({
       projectId: 'prj_1',

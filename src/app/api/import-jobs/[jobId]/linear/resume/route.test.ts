@@ -26,7 +26,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/import-jobs/:jobId/linear/resume', () => {
-
   it('returns 404 for an unknown job', async () => {
     mocks.resume.mockResolvedValue({
       data: null,

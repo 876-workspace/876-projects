@@ -175,7 +175,6 @@ beforeEach(() => {
 })
 
 describe('D2: docs.write -> projectSource observation -> getProjectConfig', () => {
-
   it('allows getProjectConfig and listProjectSources to succeed after writeBatch on a fresh project', async () => {
     const batch = await writeBatch(
       TENANT.organizationId,

@@ -31,7 +31,6 @@ const createSuccess = vi.fn(async (input: IssueCommentInput) => ({
 }))
 
 describe('IssueComments editor composition', () => {
-
   it('keeps a create draft in the redesigned composer when the service rejects it', async () => {
     const onCreateComment = vi.fn(async () => ({
       data: null,

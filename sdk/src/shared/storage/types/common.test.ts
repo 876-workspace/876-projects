@@ -1,6 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { appErrorSchema, storageErrorCodeSchema, storageErrorResponseSchema } from './common.js'
+import {
+  appErrorSchema,
+  storageErrorCodeSchema,
+  storageErrorResponseSchema,
+} from './common.js'
 
 describe('storageErrorCodeSchema', () => {
   beforeEach(() => {
@@ -24,7 +28,6 @@ describe('storageErrorCodeSchema', () => {
 })
 
 describe('appErrorSchema', () => {
-
   it('rejects server-only httpStatus metadata', () => {
     expect(
       appErrorSchema.safeParse({
@@ -46,7 +49,6 @@ describe('appErrorSchema', () => {
 })
 
 describe('storageErrorResponseSchema', () => {
-
   it('rejects client-only codes from the service envelope', () => {
     expect(
       storageErrorResponseSchema.safeParse({

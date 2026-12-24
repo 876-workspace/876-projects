@@ -5,7 +5,11 @@ import type { AiCatalogDeprecation } from '@876/projects/contracts'
 
 vi.mock('@/ai/catalog/model-name', () => ({
   ModelName: ({ name, modelKey }: { name?: string | null; modelKey: string }) =>
-    React.createElement('span', { 'data-model-key': modelKey }, name ?? modelKey),
+    React.createElement(
+      'span',
+      { 'data-model-key': modelKey },
+      name ?? modelKey
+    ),
 }))
 
 import {

@@ -41,7 +41,6 @@ const cohort = {
 } satisfies MetricDefinition
 
 describe('defineMetric', () => {
-
   const rejects: Array<[string, Record<string, unknown>]> = [
     ['missing scopes', { scopes: undefined }],
     ['missing category', { category: undefined }],

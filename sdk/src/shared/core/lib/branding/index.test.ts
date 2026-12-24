@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { BRAND_ACCENT_PRESETS, DEFAULT_BRANDING, POWERED_BY_876_LABEL, accentForeground, brandTokens, brandedEmailHtml, brandingSchema, isStatusGreen, contrastRatio, resolveBranding } from './index.js'
+import {
+  BRAND_ACCENT_PRESETS,
+  DEFAULT_BRANDING,
+  POWERED_BY_876_LABEL,
+  accentForeground,
+  brandTokens,
+  brandedEmailHtml,
+  brandingSchema,
+  isStatusGreen,
+  contrastRatio,
+  resolveBranding,
+} from './index.js'
 
 const NON_OBJECT_STORED: [unknown][] = [[undefined], [null], ['x']]
 
@@ -8,7 +19,6 @@ function channel(color: string, offset: number): number {
 }
 
 describe('brandingSchema', () => {
-
   it('rejects a named accent color', () => {
     expect(
       brandingSchema.safeParse({ ...DEFAULT_BRANDING, accentColor: 'blue' })
@@ -60,7 +70,6 @@ describe('resolveBranding', () => {
 })
 
 describe('BRAND_ACCENT_PRESETS', () => {
-
   it.each([...BRAND_ACCENT_PRESETS])('keeps $key away from green', (preset) => {
     const red = channel(preset.color, 1)
     const green = channel(preset.color, 3)

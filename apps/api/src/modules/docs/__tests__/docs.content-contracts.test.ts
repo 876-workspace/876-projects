@@ -2,7 +2,12 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { DOCS_PAGE_MODES } from '@876/projects/contracts'
-import { DEFAULT_SECTION_CONTRACT, HARD_PATTERN_CODES, SECTION_CONTENT_CONTRACTS, lintPatchSections } from '../docs.content-contracts.js'
+import {
+  DEFAULT_SECTION_CONTRACT,
+  HARD_PATTERN_CODES,
+  SECTION_CONTENT_CONTRACTS,
+  lintPatchSections,
+} from '../docs.content-contracts.js'
 import { DOCS_PROFILE_MAP } from '../docs.content-contracts.js'
 
 describe('section content contracts', () => {

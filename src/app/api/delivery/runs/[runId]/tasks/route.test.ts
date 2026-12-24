@@ -34,7 +34,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/delivery/runs/[runId]/tasks', () => {
-
   it('surfaces access denial', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(JSON.stringify({ error: 'unauthorized' }), {

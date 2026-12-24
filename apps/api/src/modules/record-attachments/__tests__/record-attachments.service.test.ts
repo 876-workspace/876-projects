@@ -1076,7 +1076,6 @@ describe('record attachment pagination', () => {
 })
 
 describe('sliceTextWindow', () => {
-
   it('cuts exact windows without drift', () => {
     const bytes = Buffer.alloc(20, 'a')
     expect(sliceTextWindow(bytes, 0, 10)).toEqual({ start: 0, end: 10 })
@@ -1121,7 +1120,6 @@ describe('sliceTextWindow', () => {
 })
 
 describe('record attachment content', () => {
-
   it('rejects a file that is not linked to the record', async () => {
     issuesApi.resolveIssue.mockResolvedValue({
       id: 'iss_1',

@@ -152,7 +152,6 @@ beforeEach(() => {
 })
 
 describe('EventForm', () => {
-
   it('creates with no recurrence when the section is left off', async () => {
     render(<EventForm mode="create" options={OPTIONS} />)
 

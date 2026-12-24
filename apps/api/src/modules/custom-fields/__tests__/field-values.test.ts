@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildCustomFieldValueData, type CustomFieldValue, isEmptyCustomFieldValue, missingRequiredFieldKey } from '../field-values.js'
+import {
+  buildCustomFieldValueData,
+  type CustomFieldValue,
+  isEmptyCustomFieldValue,
+  missingRequiredFieldKey,
+} from '../field-values.js'
 
 const selectField = {
   fieldType: 'select',
@@ -11,7 +16,6 @@ const selectField = {
 }
 
 describe('custom field value plumbing', () => {
-
   it('treats populated values as non-empty', () => {
     expect(isEmptyCustomFieldValue('high')).toBe(false)
     expect(isEmptyCustomFieldValue(0)).toBe(false)

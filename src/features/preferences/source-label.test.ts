@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { sourceLabel } from './source-label.js'
 
 describe('sourceLabel', () => {
-
   it('appends · locked when lockedBy is set', () => {
     expect(sourceLabel({ source: 'default', lockedBy: 'organization' })).toBe(
       'Default · locked'

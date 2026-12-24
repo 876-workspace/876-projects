@@ -86,10 +86,14 @@ const {
     transaction: vi.fn(),
   },
   automation: {
-      appendOutboxEvent: vi.fn(),
-      filterEnabledRecipients: async (_t: string, _k: string, ids: readonly string[]) => [...ids],
-      isNotificationEnabled: async () => true,
-    },
+    appendOutboxEvent: vi.fn(),
+    filterEnabledRecipients: async (
+      _t: string,
+      _k: string,
+      ids: readonly string[]
+    ) => [...ids],
+    isNotificationEnabled: async () => true,
+  },
   goalPlanning: {
     retrieveGoalPlanning: vi.fn(),
     createGoalSection: vi.fn(),
@@ -391,11 +395,7 @@ beforeEach(() => {
         client: {
           goal: {
             update: async (args: { where: { id: string }; data: unknown }) =>
-              repository.updateGoal(
-                'prjten_mock',
-                args.where.id,
-                args.data
-              ),
+              repository.updateGoal('prjten_mock', args.where.id, args.data),
           },
         },
         updateGoal: repository.updateGoal,
@@ -463,7 +463,6 @@ describe('work-structure auth', () => {
 })
 
 describe('work-item-type routes', () => {
-
   it('maps a duplicate key to a 409 conflict', async () => {
     repository.retrieveWorkItemTypeByKey.mockResolvedValue(typeRow)
 
@@ -511,7 +510,6 @@ describe('work-item-type routes', () => {
 })
 
 describe('workflow-state routes', () => {
-
   it('rejects duplicates and filters a stale or foreign order through the owning service', async () => {
     expect(
       (
@@ -629,8 +627,15 @@ describe('goal routes', () => {
 
     expect(status).toBe(201)
     expect(body.data.parentGoalId).toBe(goalRow.id)
-    expect(repository.lockGoalHierarchy).toHaveBeenCalledWith(expect.anything(), project.id)
-    expect(repository.retrieveGoal).toHaveBeenCalledWith(tenant.id, goalRow.id, expect.anything())
+    expect(repository.lockGoalHierarchy).toHaveBeenCalledWith(
+      expect.anything(),
+      project.id
+    )
+    expect(repository.retrieveGoal).toHaveBeenCalledWith(
+      tenant.id,
+      goalRow.id,
+      expect.anything()
+    )
   })
 
   it.each([
@@ -660,13 +665,20 @@ describe('goal routes', () => {
     goalDetailsRepo.listGoalCustomFieldValues.mockResolvedValue([])
 
     for (const parentGoalId of [parent.id, null]) {
-      const { status, body } = await requestJson('PATCH', `${ORG}/goals/${goalRow.id}`, {
-        parentGoalId,
-        summary: '  A plain-language summary  ',
-      })
+      const { status, body } = await requestJson(
+        'PATCH',
+        `${ORG}/goals/${goalRow.id}`,
+        {
+          parentGoalId,
+          summary: '  A plain-language summary  ',
+        }
+      )
 
       expect(status).toBe(200)
-      expect(body.data).toMatchObject({ parentGoalId, summary: 'A plain-language summary' })
+      expect(body.data).toMatchObject({
+        parentGoalId,
+        summary: 'A plain-language summary',
+      })
     }
   })
 
@@ -768,35 +780,59 @@ describe('goal routes', () => {
     expect(repository.createGoal).not.toHaveBeenCalled()
   })
 
-  it.each([['itself', goalRow.id], ['another Goal while it has children', 'ms_parent']])(
-    'rejects assigning a Goal to %s',
-    async (_label, parentGoalId) => {
-      repository.retrieveGoal.mockImplementation(async (_tenantId, id) => ({ ...goalRow, id }))
-      repository.hasChildGoals.mockResolvedValue(true)
-      goalDetailsRepo.listGoalCustomFieldValues.mockResolvedValue([])
+  it.each([
+    ['itself', goalRow.id],
+    ['another Goal while it has children', 'ms_parent'],
+  ])('rejects assigning a Goal to %s', async (_label, parentGoalId) => {
+    repository.retrieveGoal.mockImplementation(async (_tenantId, id) => ({
+      ...goalRow,
+      id,
+    }))
+    repository.hasChildGoals.mockResolvedValue(true)
+    goalDetailsRepo.listGoalCustomFieldValues.mockResolvedValue([])
 
-      const { status, body } = await requestJson('PATCH', `${ORG}/goals/${goalRow.id}`, { parentGoalId })
+    const { status, body } = await requestJson(
+      'PATCH',
+      `${ORG}/goals/${goalRow.id}`,
+      { parentGoalId }
+    )
 
-      expect(status).toBe(400)
-      expect(body.error.code).toBe('projects/invalid-parent-goal')
-      expect(repository.updateGoal).not.toHaveBeenCalled()
-    }
-  )
+    expect(status).toBe(400)
+    expect(body.error.code).toBe('projects/invalid-parent-goal')
+    expect(repository.updateGoal).not.toHaveBeenCalled()
+  })
 
   it('rolls up Issue counts and reports the progress of each child Goal', async () => {
     repository.retrieveGoal.mockResolvedValue(goalRow)
-    const child = { id: 'ms_child', key: 'child', name: 'Child Goal', status: 'open' }
-    const empty = { id: 'ms_empty', key: 'empty', name: 'Empty Goal', status: 'open' }
+    const child = {
+      id: 'ms_child',
+      key: 'child',
+      name: 'Child Goal',
+      status: 'open',
+    }
+    const empty = {
+      id: 'ms_empty',
+      key: 'empty',
+      name: 'Empty Goal',
+      status: 'open',
+    }
     goalDetailsRepo.goalProgress.mockResolvedValue([
       { ...goalRow, issueCount: 2, completedIssueCount: 2 },
       { ...child, issueCount: 5, completedIssueCount: 1 },
       { ...empty, issueCount: 0, completedIssueCount: 0 },
     ])
 
-    const { status, body } = await requestJson('GET', `${ORG}/goals/${goalRow.id}/summary`)
+    const { status, body } = await requestJson(
+      'GET',
+      `${ORG}/goals/${goalRow.id}/summary`
+    )
 
     expect(status).toBe(200)
-    expect(goalDetailsRepo.goalProgress).toHaveBeenCalledWith(tenant.id, project.id, goalRow.id)
+    expect(goalDetailsRepo.goalProgress).toHaveBeenCalledWith(
+      tenant.id,
+      project.id,
+      goalRow.id
+    )
     expect(body.data).toEqual({
       object: 'projects.goal-summary',
       goalId: goalRow.id,
@@ -805,8 +841,22 @@ describe('goal routes', () => {
       completedIssueCount: 3,
       progressPercent: 43,
       childGoals: [
-        { ...child, progress: { issueCount: 5, completedIssueCount: 1, progressPercent: 20 } },
-        { ...empty, progress: { issueCount: 0, completedIssueCount: 0, progressPercent: 0 } },
+        {
+          ...child,
+          progress: {
+            issueCount: 5,
+            completedIssueCount: 1,
+            progressPercent: 20,
+          },
+        },
+        {
+          ...empty,
+          progress: {
+            issueCount: 0,
+            completedIssueCount: 0,
+            progressPercent: 0,
+          },
+        },
       ],
     })
   })
@@ -825,10 +875,7 @@ describe('goal routes', () => {
   })
 
   it('maps an unknown goal id to a 404', async () => {
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/goals/ms_missing`
-    )
+    const { status, body } = await requestJson('GET', `${ORG}/goals/ms_missing`)
 
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/goal-not-found')
@@ -861,13 +908,9 @@ describe('goal routes', () => {
     repository.retrieveGoal.mockResolvedValue(goalRow)
     goalDetailsRepo.listGoalCustomFieldValues.mockResolvedValue([])
 
-    const { status, body } = await requestJson(
-      'PATCH',
-      `${ORG}/goals/ms_1`,
-      {
-        status: 'completed',
-      }
-    )
+    const { status, body } = await requestJson('PATCH', `${ORG}/goals/ms_1`, {
+      status: 'completed',
+    })
 
     expect(status).toBe(200)
     expect(typeof body.data.completedAt).toBe('number')
@@ -880,10 +923,7 @@ describe('goal routes', () => {
       issueCount: 3,
     })
 
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ORG}/goals/ms_1`
-    )
+    const { status, body } = await requestJson('DELETE', `${ORG}/goals/ms_1`)
 
     expect(status).toBe(409)
     expect(body.data).toBeNull()
@@ -960,20 +1000,17 @@ describe('goal routes', () => {
 })
 
 describe('goal planning routes', () => {
-
   it('validates structured sections and returns 201 on creation', async () => {
-    const invalid = await requestJson(
-      'POST',
-      `${ORG}/goals/ms_1/sections`,
-      { title: 'Missing key and body' }
-    )
+    const invalid = await requestJson('POST', `${ORG}/goals/ms_1/sections`, {
+      title: 'Missing key and body',
+    })
     expect(invalid.status).toBe(400)
 
-    const created = await requestJson(
-      'POST',
-      `${ORG}/goals/ms_1/sections`,
-      { key: 'goal', title: 'Goal', bodyMarkdown: 'Ship V1' }
-    )
+    const created = await requestJson('POST', `${ORG}/goals/ms_1/sections`, {
+      key: 'goal',
+      title: 'Goal',
+      bodyMarkdown: 'Ship V1',
+    })
     expect(created.status).toBe(201)
     expect(created.body.data.object).toBe('projects.goal-section')
     expect(goalPlanning.createGoalSection).toHaveBeenCalledWith(
@@ -985,7 +1022,6 @@ describe('goal planning routes', () => {
 })
 
 describe('custom-field routes', () => {
-
   it('maps a duplicate field key to a 409 conflict', async () => {
     repository.retrieveCustomFieldByKey.mockResolvedValue(fieldRow)
 
@@ -1012,7 +1048,6 @@ describe('custom-field routes', () => {
 })
 
 describe('preset routes', () => {
-
   it('applies a preset and records it on the tenant', async () => {
     const { status, body } = await requestJson('POST', `${ORG}/presets/apply`, {
       key: 'general',

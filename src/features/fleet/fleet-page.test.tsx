@@ -176,7 +176,6 @@ function renderFleet(status = fleet({ machines: [busyMachine()] })) {
 }
 
 describe('FleetPage', () => {
-
   it('shows one card per machine with its role, size, state and capacity', () => {
     renderFleet(
       fleet({

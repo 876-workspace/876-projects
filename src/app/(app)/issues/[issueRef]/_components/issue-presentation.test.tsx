@@ -65,7 +65,6 @@ function makeIssue(overrides: IssueFixtureOverrides = {}): Issue {
 }
 
 describe('IssueOverview', () => {
-
   it('renders container progress for container types', () => {
     const markup = renderToStaticMarkup(
       <IssueOverview
@@ -87,14 +86,23 @@ describe('IssueOverview', () => {
 })
 
 describe('IssueMetaRail', () => {
-
   it('shows resolved agent attribution without exposing the execution or automation ID', () => {
-    const issue = makeIssue({ creatorActorType: 'agent', creatorActorId: 'agex_creator_1' })
-    const named = renderToStaticMarkup(<IssueMetaRail issue={issue} creatorAgentLabel="GPT Codex · Codex" />)
+    const issue = makeIssue({
+      creatorActorType: 'agent',
+      creatorActorId: 'agex_creator_1',
+    })
+    const named = renderToStaticMarkup(
+      <IssueMetaRail issue={issue} creatorAgentLabel="GPT Codex · Codex" />
+    )
     const unknown = renderToStaticMarkup(<IssueMetaRail issue={issue} />)
-    const automation = renderToStaticMarkup(<IssueMetaRail issue={makeIssue({
-      creatorActorType: 'system', creatorActorId: 'automation:rule_secret_1',
-    })} />)
+    const automation = renderToStaticMarkup(
+      <IssueMetaRail
+        issue={makeIssue({
+          creatorActorType: 'system',
+          creatorActorId: 'automation:rule_secret_1',
+        })}
+      />
+    )
     expect(named).toContain('GPT Codex · Codex (AI)')
     expect(unknown).toContain('Agent (AI)')
     expect(named + unknown).not.toContain('agex_creator_1')
@@ -115,13 +123,28 @@ describe('IssueActivityTimeline', () => {
   it('shows the human principal beside an accessible Codex mark on Issue creation', () => {
     const markup = renderToStaticMarkup(
       <IssueActivityTimeline
-        events={[{
-          object: 'projects.issue-event', id: 'event', issueId: 'iss_2',
-          type: 'created', actorType: 'agent', actorId: 'agex_codex',
-          actorUserId: 'usr_raheem', fromValue: null, toValue: 'PROJ-1', createdAt: 1760000100,
-        }]}
+        events={[
+          {
+            object: 'projects.issue-event',
+            id: 'event',
+            issueId: 'iss_2',
+            type: 'created',
+            actorType: 'agent',
+            actorId: 'agex_codex',
+            actorUserId: 'usr_raheem',
+            fromValue: null,
+            toValue: 'PROJ-1',
+            createdAt: 1760000100,
+          },
+        ]}
         userLabels={{ usr_raheem: 'Raheem McDonald' }}
-        agentActors={{ agex_codex: { label: 'GPT · Codex', iconKey: 'harnesses/codex-cli', iconName: 'Codex' } }}
+        agentActors={{
+          agex_codex: {
+            label: 'GPT · Codex',
+            iconKey: 'harnesses/codex-cli',
+            iconName: 'Codex',
+          },
+        }}
       />
     )
     expect(markup).toContain('aria-label="AI agent: Codex"')
@@ -129,5 +152,4 @@ describe('IssueActivityTimeline', () => {
     expect(markup).toContain('created this issue')
     expect(markup).not.toContain('agex_codex')
   })
-
 })

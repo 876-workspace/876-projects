@@ -186,7 +186,10 @@ describe('GitHubIntegrationsManager', () => {
     // Toggle repository
     fireEvent.click(screen.getByRole('button', { name: 'Disable acme/alpha' }))
     await waitFor(() =>
-      expect(mocks.setRepositoryEnabled).toHaveBeenCalledWith('repo_alpha', false)
+      expect(mocks.setRepositoryEnabled).toHaveBeenCalledWith(
+        'repo_alpha',
+        false
+      )
     )
 
     await waitFor(() =>

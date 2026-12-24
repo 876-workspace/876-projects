@@ -2,7 +2,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../request.js', () => ({ request: vi.fn() }))
 
-import { savedViewListSchema, statusUpdateListSchema, statusUpdateSchema, updateDraftContextSchema } from '../coordination.js'
+import {
+  savedViewListSchema,
+  statusUpdateListSchema,
+  statusUpdateSchema,
+  updateDraftContextSchema,
+} from '../coordination.js'
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import { testCredential } from '../test-credential.js'

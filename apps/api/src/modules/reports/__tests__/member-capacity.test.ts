@@ -320,7 +320,6 @@ beforeEach(() => {
 })
 
 describe('member capacity', () => {
-
   it('refuses an overlapping effective range for the same user', async () => {
     repository.listCapacities.mockResolvedValue([
       capacityRow({ effectiveFrom: 1787800000n, effectiveTo: null }),

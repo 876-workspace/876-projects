@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { EXPORT_SVG_MAX_BYTES, findUnsafeExportSvg } from './svg.js'
 
 describe('findUnsafeExportSvg', () => {
-
   it.each([
     ['<svg><script>alert(1)</script></svg>', 'svg script element'],
     [

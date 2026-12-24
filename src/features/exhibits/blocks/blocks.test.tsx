@@ -19,7 +19,6 @@ function view(node: ReactNode) {
 }
 
 describe('upgraded block data coverage', () => {
-
   it('timeline: unsafe links render as text', () => {
     view(
       <TimelineBlock

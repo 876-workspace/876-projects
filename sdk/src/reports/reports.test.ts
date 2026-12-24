@@ -14,7 +14,6 @@ const details = projectsReportRegistry.get('issue-details')!
 const org = { type: 'organization' as const }
 
 describe('report definitions', () => {
-
   it('refuses a default sort on an unknown column', () =>
     expect(() =>
       defineReport({
@@ -25,7 +24,6 @@ describe('report definitions', () => {
 })
 
 describe('report queries', () => {
-
   it.each([
     ['column', { columns: ['secret'] }],
     ['filter', { filters: { field: 'secret', op: 'eq', value: 1 } }],

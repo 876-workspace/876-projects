@@ -1,9 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
-import { cloneGoalBodySchema, createGoalCustomFieldBodySchema, goalCommentBodySchema, updateGoalWithActorBodySchema } from '../goal-details.schemas.js'
+import {
+  cloneGoalBodySchema,
+  createGoalCustomFieldBodySchema,
+  goalCommentBodySchema,
+  updateGoalWithActorBodySchema,
+} from '../goal-details.schemas.js'
 
 describe('Goal detail schemas', () => {
-
   it('does not treat actor identity alone as a Goal update', () => {
     expect(
       updateGoalWithActorBodySchema.safeParse({ actorUserId: 'usr_actor' })

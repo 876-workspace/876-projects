@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { decimalDifference, formatLimitQuantity, formatUsdAmount, gatewayUsageCard, quotaCheckIn, summarizeUsage, type FleetAccount, type UsageLimitReading } from './contracts.js'
+import {
+  decimalDifference,
+  formatLimitQuantity,
+  formatUsdAmount,
+  gatewayUsageCard,
+  quotaCheckIn,
+  summarizeUsage,
+  type FleetAccount,
+  type UsageLimitReading,
+} from './contracts.js'
 
 const NOW = Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000)
 const sec = (iso: string) => Math.floor(Date.parse(iso) / 1000)
@@ -65,7 +74,10 @@ const LIVE: UsageLimitReading[] = [
 ]
 
 const account = (windows: UsageLimitReading[], label = 'deepseek') =>
-  ({ windows, label, displayName: null }) as Pick<FleetAccount, 'windows' | 'label' | 'displayName'>
+  ({ windows, label, displayName: null }) as Pick<
+    FleetAccount,
+    'windows' | 'label' | 'displayName'
+  >
 
 describe('gatewayUsageCard', () => {
   it('shows the live response as four separate rows, never combined', () => {
@@ -84,12 +96,31 @@ describe('gatewayUsageCard', () => {
       'Total reported usage',
     ])
     const [window, monthly, balance, total] = card.rows
-    expect(window).toMatchObject({ usedPercent: 5.48203608, used: 0.0548203608, limit: 1, status: 'fresh', exhausted: false })
+    expect(window).toMatchObject({
+      usedPercent: 5.48203608,
+      used: 0.0548203608,
+      limit: 1,
+      status: 'fresh',
+      exhausted: false,
+    })
     expect(window!.remaining).toBeCloseTo(0.9451796392, 12)
-    expect(monthly).toMatchObject({ usedPercent: 1.096407216, limit: 5, resetsAt: sec('2027-01-19T08:00:00.000Z') })
+    expect(monthly).toMatchObject({
+      usedPercent: 1.096407216,
+      limit: 5,
+      resetsAt: sec('2027-01-19T08:00:00.000Z'),
+    })
     expect(monthly!.remaining).toBeCloseTo(4.9451796392, 12)
-    expect(balance).toMatchObject({ remaining: 0, usedPercent: null, resetsAt: null })
-    expect(total).toMatchObject({ used: 0.0548203608, limit: null, remaining: null, usedPercent: null })
+    expect(balance).toMatchObject({
+      remaining: 0,
+      usedPercent: null,
+      resetsAt: null,
+    })
+    expect(total).toMatchObject({
+      used: 0.0548203608,
+      limit: null,
+      remaining: null,
+      usedPercent: null,
+    })
   })
 
   it('shows only the balance rows, labelled AI Gateway credits, without a pass', () => {
@@ -103,24 +134,44 @@ describe('gatewayUsageCard', () => {
     const later = sec('2026-12-20T00:05:00Z')
     const card = gatewayUsageCard(account(LIVE), later)!
     expect(card.state).toBe('needs-verification')
-    expect(card.rows[0]).toMatchObject({ status: 'needs-verification', used: 0.0548203608, exhausted: false })
+    expect(card.rows[0]).toMatchObject({
+      status: 'needs-verification',
+      used: 0.0548203608,
+      exhausted: false,
+    })
     expect(card.rows[1]!.status).not.toBe('needs-verification')
   })
 
   it('does not treat a spent window as reopened after its reset passes', () => {
     const spent = reading({ state: 'exhausted', used: 1, usedPercent: 100 })
-    expect(gatewayUsageCard(account([spent]), NOW)!).toMatchObject({ state: 'exhausted' })
-    const past = gatewayUsageCard(account([spent]), sec('2026-12-20T00:05:00Z'))!
+    expect(gatewayUsageCard(account([spent]), NOW)!).toMatchObject({
+      state: 'exhausted',
+    })
+    const past = gatewayUsageCard(
+      account([spent]),
+      sec('2026-12-20T00:05:00Z')
+    )!
     expect(past.state).toBe('needs-verification')
-    expect(past.rows[0]).toMatchObject({ exhausted: false, status: 'needs-verification' })
+    expect(past.rows[0]).toMatchObject({
+      exhausted: false,
+      status: 'needs-verification',
+    })
   })
 
-  it('keeps a failed read\'s last rows with their age and reason', () => {
-    const failed = LIVE.map((row) => ({ ...row, unreadableReason: 'reader-failed' as const, unreadableAt: NOW }))
+  it("keeps a failed read's last rows with their age and reason", () => {
+    const failed = LIVE.map((row) => ({
+      ...row,
+      unreadableReason: 'reader-failed' as const,
+      unreadableAt: NOW,
+    }))
     const card = gatewayUsageCard(account(failed), NOW)!
     expect(card.state).toBe('unreadable')
     expect(card.syncedAt).toBe(NOW - 120)
-    expect(card.rows.every((row) => row.status === 'unreadable' && row.observedAt === NOW - 120)).toBe(true)
+    expect(
+      card.rows.every(
+        (row) => row.status === 'unreadable' && row.observedAt === NOW - 120
+      )
+    ).toBe(true)
   })
 })
 
@@ -137,8 +188,13 @@ describe('summarizeUsage', () => {
         windows: LIVE.map((row) => ({ ...row, accountRef })),
         readiness: { state: 'ready' },
       }) as unknown as FleetAccount
-    const summary = summarizeUsage([fleetAccount('acct_a', 'one'), fleetAccount('acct_b', 'two')], NOW)
-    expect(summary.accounts.map((entry) => entry.gateway?.accountName).sort()).toEqual(['one', 'two'])
+    const summary = summarizeUsage(
+      [fleetAccount('acct_a', 'one'), fleetAccount('acct_b', 'two')],
+      NOW
+    )
+    expect(
+      summary.accounts.map((entry) => entry.gateway?.accountName).sort()
+    ).toEqual(['one', 'two'])
   })
 })
 
@@ -146,15 +202,31 @@ describe('fleet check-in', () => {
   it('lists each gateway account separately with dollar amounts for the rows with no percent', () => {
     const fleetAccount = (accountRef: string, label: string) =>
       ({
-        accountRef, label, displayName: null, providerKey: 'openai', status: 'active', plan: null,
-        installs: [{ harnessKey: 'codex' }], windows: LIVE.map((row) => ({ ...row, accountRef })),
+        accountRef,
+        label,
+        displayName: null,
+        providerKey: 'openai',
+        status: 'active',
+        plan: null,
+        installs: [{ harnessKey: 'codex' }],
+        windows: LIVE.map((row) => ({ ...row, accountRef })),
       }) as unknown as FleetAccount
-    const checkIn = quotaCheckIn([fleetAccount('acct_a', 'one'), fleetAccount('acct_b', 'two')], NOW)
-    expect(checkIn.accounts.map((entry) => entry.accountRef)).toEqual(['acct_a', 'acct_b'])
+    const checkIn = quotaCheckIn(
+      [fleetAccount('acct_a', 'one'), fleetAccount('acct_b', 'two')],
+      NOW
+    )
+    expect(checkIn.accounts.map((entry) => entry.accountRef)).toEqual([
+      'acct_a',
+      'acct_b',
+    ])
     for (const entry of checkIn.accounts) {
       expect(entry.windowLines).toHaveLength(4)
-      expect(entry.windowLines.join('\n')).toContain('$0.0000 credit balance in vercel-gateway:balance/balance')
-      expect(entry.windowLines.join('\n')).toContain('$0.0548 reported in vercel-gateway:total/total_used')
+      expect(entry.windowLines.join('\n')).toContain(
+        '$0.0000 credit balance in vercel-gateway:balance/balance'
+      )
+      expect(entry.windowLines.join('\n')).toContain(
+        '$0.0548 reported in vercel-gateway:total/total_used'
+      )
       expect(entry.windowLines.join('\n')).not.toContain('remaining unknown')
     }
   })
@@ -182,7 +254,15 @@ describe('exact remaining amount', () => {
   })
 
   it('shows the pass remaining exactly and keeps a tiny usage non-zero', () => {
-    const pass = reading({ rawId: 'vercel-gateway:pass', bucket: 'vercel-gateway:pass', windowKind: 'monthly', windowMinutes: null, limit: 5, used: 4.99996, usedPercent: 99.9992 })
+    const pass = reading({
+      rawId: 'vercel-gateway:pass',
+      bucket: 'vercel-gateway:pass',
+      windowKind: 'monthly',
+      windowMinutes: null,
+      limit: 5,
+      used: 4.99996,
+      usedPercent: 99.9992,
+    })
     const row = gatewayUsageCard(account([pass]), NOW)!.rows[0]!
     expect(row.remaining).toBe(0.00004)
     expect(formatLimitQuantity(pass)).toContain('$0.0000 of $5.00 pass left')
@@ -197,11 +277,20 @@ describe('exact remaining amount', () => {
 
 describe('partial allowance readings', () => {
   const partial = (overrides: Partial<UsageLimitReading>) =>
-    gatewayUsageCard(account([reading({ used: null, limit: 1, usedPercent: null, ...overrides })]), NOW)!
+    gatewayUsageCard(
+      account([
+        reading({ used: null, limit: 1, usedPercent: null, ...overrides }),
+      ]),
+      NOW
+    )!
 
   it('marks a window with a limit and no used amount unknown and the card needs verification', () => {
     const card = partial({})
-    expect(card.rows[0]).toMatchObject({ unknown: true, usedPercent: null, remaining: null })
+    expect(card.rows[0]).toMatchObject({
+      unknown: true,
+      usedPercent: null,
+      remaining: null,
+    })
     expect(card.state).toBe('needs-verification')
   })
 
@@ -221,11 +310,24 @@ describe('partial allowance readings', () => {
 
 describe('superseded readings', () => {
   it('keeps only the newest non-cleared reading of each kind', () => {
-    const old = reading({ windowKind: 'five_hour', windowMinutes: 300, state: 'exhausted', used: 1, observedAt: NOW - 600 })
-    const current = reading({ windowKind: 'daily', windowMinutes: 1440, observedAt: NOW - 60 })
+    const old = reading({
+      windowKind: 'five_hour',
+      windowMinutes: 300,
+      state: 'exhausted',
+      used: 1,
+      observedAt: NOW - 600,
+    })
+    const current = reading({
+      windowKind: 'daily',
+      windowMinutes: 1440,
+      observedAt: NOW - 60,
+    })
     const card = gatewayUsageCard(account([old, current]), NOW)!
     expect(card.rows).toHaveLength(1)
-    expect(card.rows[0]).toMatchObject({ title: '24-hour usage', exhausted: false })
+    expect(card.rows[0]).toMatchObject({
+      title: '24-hour usage',
+      exhausted: false,
+    })
     expect(card.state).toBe('available')
   })
 })

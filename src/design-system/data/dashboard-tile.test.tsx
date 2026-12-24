@@ -6,7 +6,6 @@ import { describe, expect, it } from 'vitest'
 import { DashboardTileUnavailable } from './dashboard-tile'
 
 describe('tile states', () => {
-
   it('unavailable shows a message, a status role and no digit', () => {
     render(<DashboardTileUnavailable retry={<button>Try again</button>} />)
     const status = screen.getByRole('status')

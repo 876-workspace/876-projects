@@ -11,7 +11,6 @@ const SCOPED_STATES = [
 ] as const
 
 describe('resolveIssueStatusIds', () => {
-
   it('maps active to backlog, unstarted, and started states only', () => {
     expect(resolveIssueStatusIds('active', SCOPED_STATES)).toEqual([
       'st_backlog',

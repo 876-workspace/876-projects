@@ -25,7 +25,6 @@ function fixtureSrc(name: string, instanceId: string): string {
 }
 
 describe('ArtifactFrame in Chromium', () => {
-
   it('isolates artifact bytes even when the embedding element omits sandbox', async () => {
     await fixtureLog(true)
     const iframe = document.createElement('iframe')

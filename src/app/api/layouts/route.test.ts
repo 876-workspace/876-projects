@@ -11,7 +11,9 @@ vi.mock('@/lib/auth/api-permission', () => ({
   requireApiAccess: mocks.requireAccess,
 }))
 vi.mock('@/lib/clients/projects', () => ({
-  projects: { layouts: { list: mocks.listLayouts, create: mocks.createLayout } },
+  projects: {
+    layouts: { list: mocks.listLayouts, create: mocks.createLayout },
+  },
 }))
 
 const { GET, POST } = await import('./route.js')
@@ -42,7 +44,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/layouts', () => {
-
   it('rejects an unknown entity with 422', async () => {
     const response = await GET(getRequest('?entity=spaceship'))
     expect(response.status).toBe(422)
@@ -52,7 +53,10 @@ describe('GET /api/layouts', () => {
 
 describe('POST /api/layouts', () => {
   it('creates a layout for editors, flattening the definition', async () => {
-    mocks.createLayout.mockResolvedValue({ data: { id: 'layout_1' }, error: null })
+    mocks.createLayout.mockResolvedValue({
+      data: { id: 'layout_1' },
+      error: null,
+    })
     const response = await POST(
       new NextRequest('http://localhost/api/layouts', {
         method: 'POST',

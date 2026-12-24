@@ -15,7 +15,6 @@ const base = {
 }
 
 describe('diffProjectEvents', () => {
-
   it('emits one event per changed concern, with from and to', () => {
     const events = diffProjectEvents(base, {
       ...base,

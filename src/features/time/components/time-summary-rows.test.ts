@@ -58,7 +58,6 @@ function timesheet(overrides: Partial<Timesheet> = {}): Timesheet {
 const NAMES = new Map([['prj_1', 'Website rebuild']])
 
 describe('toTimesheetSummaryEntries', () => {
-
   it('resolves a work-item entry to its parent project', () => {
     expect(
       toTimesheetSummaryEntries(
@@ -76,7 +75,6 @@ describe('toTimesheetSummaryEntries', () => {
 })
 
 describe('toEntriesByTimesheet', () => {
-
   it('groups the entries a sheet carries by that sheet', () => {
     const byTimesheet = toEntriesByTimesheet(
       [
@@ -92,9 +90,9 @@ describe('toEntriesByTimesheet', () => {
   })
 
   it('leaves out entries that belong to no sheet', () => {
-    expect(
-      toEntriesByTimesheet([entry({ timesheetId: null })], NAMES)
-    ).toEqual({})
+    expect(toEntriesByTimesheet([entry({ timesheetId: null })], NAMES)).toEqual(
+      {}
+    )
   })
 })
 
@@ -119,17 +117,30 @@ describe('newestTimesheetFirst', () => {
     const older = timesheet({ id: 'tsh_old', periodStart: '2024-01-01' })
     const newer = timesheet({ id: 'tsh_new', periodStart: '2024-01-08' })
 
-    expect(
-      newestTimesheetFirst([older, newer]).map(({ id }) => id)
-    ).toEqual(['tsh_new', 'tsh_old'])
+    expect(newestTimesheetFirst([older, newer]).map(({ id }) => id)).toEqual([
+      'tsh_new',
+      'tsh_old',
+    ])
   })
 })
 
 describe('entriesInPeriod', () => {
   it('keeps the entries inside the period on both bounds', () => {
-    const first = entry({ id: 'tte_first', startedAt: 1704067200, workDate: '2024-01-01' })
-    const last = entry({ id: 'tte_last', startedAt: 1704671999, workDate: '2024-01-07' })
-    const outside = entry({ id: 'tte_outside', startedAt: 1704672000, workDate: '2024-01-08' })
+    const first = entry({
+      id: 'tte_first',
+      startedAt: 1704067200,
+      workDate: '2024-01-01',
+    })
+    const last = entry({
+      id: 'tte_last',
+      startedAt: 1704671999,
+      workDate: '2024-01-07',
+    })
+    const outside = entry({
+      id: 'tte_outside',
+      startedAt: 1704672000,
+      workDate: '2024-01-08',
+    })
 
     expect(
       entriesInPeriod([first, last, outside], {
@@ -140,7 +151,11 @@ describe('entriesInPeriod', () => {
   })
 
   it('falls back to the work date when the entry has no start', () => {
-    const dated = entry({ id: 'tte_dated', startedAt: null, workDate: '2024-01-03' })
+    const dated = entry({
+      id: 'tte_dated',
+      startedAt: null,
+      workDate: '2024-01-03',
+    })
 
     expect(
       entriesInPeriod([dated], { from: 1704067200, to: 1704671999 }).map(

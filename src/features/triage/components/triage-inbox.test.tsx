@@ -35,7 +35,6 @@ beforeEach(() => {
 })
 
 describe('TriageInbox', () => {
-
   it('shows a load error with a retry that reloads', async () => {
     requestMock.mockResolvedValueOnce({
       data: { items: [item(1)] },

@@ -208,7 +208,6 @@ describe('no tools/list_changed', () => {
 })
 
 describe('tool definitions', () => {
-
   it('gives every inputSchema valid JSON Schema 2020-12, no $schema key and no extra top-level properties', async () => {
     const g = await connect()
     const validator = new AjvJsonSchemaValidator()

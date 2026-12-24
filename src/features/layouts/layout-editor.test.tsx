@@ -584,7 +584,6 @@ describe('LayoutEditor', () => {
   })
 
   describe('serialized definition', () => {
-
     it('serializes every edit it has taken', () => {
       const { definition } = renderEditor()
 

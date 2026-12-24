@@ -32,7 +32,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('EditTemplateForm', () => {
-
   it('saves the edit and returns to the template', async () => {
     render(<EditTemplateForm template={TEMPLATE} />)
 

@@ -101,7 +101,6 @@ describe('LayoutRenderer', () => {
   afterEach(cleanup)
 
   describe('structure', () => {
-
     it('keeps the field order the layout authors', () => {
       const { container } = render(
         <LayoutRenderer layout={LAYOUT} fields={DESCRIPTORS} />
@@ -130,7 +129,6 @@ describe('LayoutRenderer', () => {
   })
 
   describe('visibility', () => {
-
     it('reveals an authored-hidden field once its show rule fires', () => {
       render(
         <LayoutRenderer
@@ -339,7 +337,6 @@ describe('LayoutRenderer', () => {
   })
 
   describe('controls', () => {
-
     it('checks a boolean from a submitted value', () => {
       render(
         <LayoutRenderer

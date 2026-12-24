@@ -296,7 +296,6 @@ describe('toDelegationStatus', () => {
 })
 
 describe('createDelegationInputSchema', () => {
-
   it('requires either task or briefId', () => {
     expect(
       createDelegationInputSchema.safeParse({

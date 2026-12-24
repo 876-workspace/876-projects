@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
 import type { ExecutionBoard, ExecutionRequest } from './execution-requests.js'
-import { FLEET_DIGEST_MAX_LINES, NO_RELEVANT_CHANGES, buildFleetDigest, cursorOf, detectFleetEvents, fleetDigestFor } from './fleet-digest.js'
+import {
+  FLEET_DIGEST_MAX_LINES,
+  NO_RELEVANT_CHANGES,
+  buildFleetDigest,
+  cursorOf,
+  detectFleetEvents,
+  fleetDigestFor,
+} from './fleet-digest.js'
 import type { FleetStatus } from './machines.js'
 import type { IssueClaimLine } from './types/issue-claims.js'
 

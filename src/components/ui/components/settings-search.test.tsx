@@ -30,7 +30,6 @@ function searchbox(): HTMLElement {
 }
 
 describe('SettingsSearch', () => {
-
   it('matches on the item label', async () => {
     const user = userEvent.setup()
     render(<SettingsSearch entries={entries} />)

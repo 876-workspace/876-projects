@@ -2,7 +2,11 @@ import { beforeEach, expect, it, vi } from 'vitest'
 
 const db = vi.hoisted(() => ({
   docsPage: { findMany: vi.fn(), updateMany: vi.fn() },
-  docsRevision: { findMany: vi.fn(), findUniqueOrThrow: vi.fn(), update: vi.fn() },
+  docsRevision: {
+    findMany: vi.fn(),
+    findUniqueOrThrow: vi.fn(),
+    update: vi.fn(),
+  },
   softwareEntityLink: { findMany: vi.fn() },
   $transaction: vi.fn(),
 }))
@@ -64,9 +68,8 @@ vi.mock('../docs.reconcile.js', () => ({
 }))
 const { reconcileUnitPages } = await import('../docs.merge.repository.js')
 const { reconcilePostMerge } = await import('../docs.merge.js')
-const { reconcileDocsForSignedMerge } = await import(
-  '../../code/code.merge-reconciliation.js'
-)
+const { reconcileDocsForSignedMerge } =
+  await import('../../code/code.merge-reconciliation.js')
 
 const SHA_HEAD = 'a'.repeat(40)
 const SHA_MERGE = 'b'.repeat(40)

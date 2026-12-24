@@ -48,7 +48,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/timer/discard', () => {
-
   it('rejects a payload that smuggles an actor', async () => {
     const response = await POST(request({ workerId: 'usr_attacker' }))
 

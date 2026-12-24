@@ -222,7 +222,6 @@ beforeEach(() => {
 afterEach(() => setServiceAuthenticatorForTests(null))
 
 describe('fleet accounts read', () => {
-
   it('keeps canonical machines, plans and collectors', async () => {
     const { data } = await fleetAccounts('org_1', viewer, { now })
     const accounts = new Map(data?.map((row) => [row.accountRef, row]))

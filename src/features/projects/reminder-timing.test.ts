@@ -1,7 +1,11 @@
 import type { Reminder } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
-import { formatReminderTiming, reminderTargetMatches, remindersForTarget } from './reminder-timing.js'
+import {
+  formatReminderTiming,
+  reminderTargetMatches,
+  remindersForTarget,
+} from './reminder-timing.js'
 
 function reminder(overrides: Partial<Reminder> = {}): Reminder {
   return {

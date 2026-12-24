@@ -4,7 +4,33 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import type { CustomersRouterHelpers } from '../kernel/host.js'
 import { toDbUnixSeconds } from '../kernel/timestamps.js'
-import { assertIssuesAuthorizedForDelegation, checkIssuesDelegationAuthorization, createCustomersApiRouter, CustomersDomainError, ESTIMATOR_GUIDANCE_CHECKSUM, ESTIMATOR_GUIDANCE_PROMPT, hashChangeOrderSubject, hashScopeBaselineSnapshot, hashScopeBaselineSubject, TRIAGE_GUIDANCE_PROMPT, type ApprovalDto, type ChangeOrderDto, type ClientRequestDto, type CustomersAiRunner, type CustomersBillingCustomer, type CustomersCrm, type CustomersCrmCustomer, type CustomersCrmNote, type CustomersCrmRequest, type DelegationAuthorizationResult, type EngagementDto, type PromoteChangeOrderResult, type ScopeBaselineDto, type ScopeBaselineSnapshot, type TriageContextResult } from '../extension.js'
+import {
+  assertIssuesAuthorizedForDelegation,
+  checkIssuesDelegationAuthorization,
+  createCustomersApiRouter,
+  CustomersDomainError,
+  ESTIMATOR_GUIDANCE_CHECKSUM,
+  ESTIMATOR_GUIDANCE_PROMPT,
+  hashChangeOrderSubject,
+  hashScopeBaselineSnapshot,
+  hashScopeBaselineSubject,
+  TRIAGE_GUIDANCE_PROMPT,
+  type ApprovalDto,
+  type ChangeOrderDto,
+  type ClientRequestDto,
+  type CustomersAiRunner,
+  type CustomersBillingCustomer,
+  type CustomersCrm,
+  type CustomersCrmCustomer,
+  type CustomersCrmNote,
+  type CustomersCrmRequest,
+  type DelegationAuthorizationResult,
+  type EngagementDto,
+  type PromoteChangeOrderResult,
+  type ScopeBaselineDto,
+  type ScopeBaselineSnapshot,
+  type TriageContextResult,
+} from '../extension.js'
 import { createFakeBilling, createFakePrisma } from './test-helpers.js'
 
 const ORG_ID = 'org_acme'

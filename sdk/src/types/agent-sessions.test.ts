@@ -1,11 +1,32 @@
 import { describe, expect, it } from 'vitest'
-import { unfinishedChildren, agentSessionState, isActiveAgentSession, isFailedLaunch, AGENT_SESSION_ACTIVE_MS, AGENT_SESSION_IDLE_MS, AGENT_PROCESS_STALE_MS, AGENT_PROCESS_LOST_MS, RUNTIME_STATUSES, RUNTIME_AUTHORITIES, type AgentSession } from './agent-sessions.js'
+import {
+  unfinishedChildren,
+  agentSessionState,
+  isActiveAgentSession,
+  isFailedLaunch,
+  AGENT_SESSION_ACTIVE_MS,
+  AGENT_SESSION_IDLE_MS,
+  AGENT_PROCESS_STALE_MS,
+  AGENT_PROCESS_LOST_MS,
+  RUNTIME_STATUSES,
+  RUNTIME_AUTHORITIES,
+  type AgentSession,
+} from './agent-sessions.js'
 
-it.each(['command-not-accepted', 'startup-failed'] as const)('recognizes %s as a failed launch', (reason) => {
-  expect(isFailedLaunch({
-    ended: true, outcome: 'failed', reason, hasServerActivity: true, hasWork: false,
-  })).toBe(true)
-})
+it.each(['command-not-accepted', 'startup-failed'] as const)(
+  'recognizes %s as a failed launch',
+  (reason) => {
+    expect(
+      isFailedLaunch({
+        ended: true,
+        outcome: 'failed',
+        reason,
+        hasServerActivity: true,
+        hasWork: false,
+      })
+    ).toBe(true)
+  }
+)
 
 it('counts live workers and orchestrators, but not queued, exited or stale sessions', () => {
   const now = Date.parse('2026-10-24T00:10:00Z')

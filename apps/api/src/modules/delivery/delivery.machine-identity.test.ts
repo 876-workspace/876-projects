@@ -25,7 +25,6 @@ function row(
 }
 
 describe('delivery.machine-identity', () => {
-
   it('collapses a legacy backfilled null-fingerprint row onto the enrolled machine with the same label', () => {
     const legacy = row('hz-main', {
       label: 'hz-main',

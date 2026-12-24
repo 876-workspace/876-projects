@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { isAllowedRichDocUrl } from './index.js'
 
 describe('richdoc url policy', () => {
-
   it.each([
     'javascript:alert(1)',
     'JAVASCRIPT:alert(1)',

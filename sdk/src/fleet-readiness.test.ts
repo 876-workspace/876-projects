@@ -159,7 +159,6 @@ describe('forecastExhaustAt', () => {
 })
 
 describe('fleetAccountReadiness', () => {
-
   it('opens when the last account-wide limit resets', () => {
     const value = account({
       windows: [

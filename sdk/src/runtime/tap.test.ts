@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { isTier0Clean } from './content-policy.js'
 import { runtimeEventIngestSchema } from './envelope.js'
-import { filterForLevel, toRuntimeIngest, type TapEvent, type TapIngestContext } from './tap.js'
+import {
+  filterForLevel,
+  toRuntimeIngest,
+  type TapEvent,
+  type TapIngestContext,
+} from './tap.js'
 
 function makeContext(
   overrides: Partial<TapIngestContext> = {}
@@ -280,16 +285,19 @@ describe('toRuntimeIngest', () => {
     ['transcript', 'native-log'],
     ['hook', 'hook'],
     ['process', 'process'],
-  ] as const)('maps provenance %s to source %s', (provenance, expectedSource) => {
-    const ingest = toRuntimeIngest(
-      makeEvent({ provenance, nativeAgentId: undefined }),
-      makeContext({ projectId: null, harnessVersion: null })
-    )
-    const parsed = runtimeEventIngestSchema.parse(ingest)
-    expect(parsed.source).toBe(expectedSource)
-    expect(parsed.safeAttributes.provenance).toBe(provenance)
-    expect('nativeAgentId' in parsed.safeAttributes).toBe(false)
-  })
+  ] as const)(
+    'maps provenance %s to source %s',
+    (provenance, expectedSource) => {
+      const ingest = toRuntimeIngest(
+        makeEvent({ provenance, nativeAgentId: undefined }),
+        makeContext({ projectId: null, harnessVersion: null })
+      )
+      const parsed = runtimeEventIngestSchema.parse(ingest)
+      expect(parsed.source).toBe(expectedSource)
+      expect(parsed.safeAttributes.provenance).toBe(provenance)
+      expect('nativeAgentId' in parsed.safeAttributes).toBe(false)
+    }
+  )
 
   it('floors fractional timestamps to integer occurredAt', () => {
     const ingest = toRuntimeIngest(

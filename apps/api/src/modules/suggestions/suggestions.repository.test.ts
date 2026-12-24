@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest'
 const queryRaw = vi.hoisted(() => vi.fn())
 vi.mock('../../db/index.js', () => ({ prisma: { $queryRaw: queryRaw } }))
 
-import { blockReachSql, listBlockReach, type NextIssueGraphInput } from './suggestions.repository.js'
+import {
+  blockReachSql,
+  listBlockReach,
+  type NextIssueGraphInput,
+} from './suggestions.repository.js'
 
 const base: NextIssueGraphInput = {
   tenantId: 'ten_1',
@@ -19,7 +23,6 @@ function build(over: Partial<NextIssueGraphInput> = {}) {
 }
 
 describe('block reach query', () => {
-
   it('never writes', () => {
     expect(build().text).not.toMatch(/\b(INSERT|UPDATE|DELETE)\b/)
   })

@@ -79,7 +79,6 @@ const firstLine = (result: { content?: unknown }) =>
   ((result.content as { text?: string }[])[0]?.text ?? '').split('\n')[0]
 
 describe('tool surface budget (D07)', () => {
-
   it(`keeps name, title, description and input schema within ${TOOL_SURFACE_BUDGET_CHARS} chars`, async () => {
     const g = await connect()
     close = g.close

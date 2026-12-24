@@ -3,7 +3,10 @@ import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { NavEntry, NavGroupDefinition } from '@876/projects/shared/core/access/index'
+import type {
+  NavEntry,
+  NavGroupDefinition,
+} from '@876/projects/shared/core/access/index'
 
 import { Settings } from '../icons.js'
 import { ProductMobileNav } from './product-mobile-nav.js'
@@ -118,7 +121,9 @@ describe('ProductMobileNav', () => {
 
     const sales = screen.getByRole('button', { name: /Sales/ })
     expect(sales).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('link', { name: 'Quotes' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Quotes' })
+    ).not.toBeInTheDocument()
 
     await user.click(sales)
 
@@ -131,7 +136,9 @@ describe('ProductMobileNav', () => {
     await user.click(sales)
 
     expect(sales).toHaveAttribute('aria-expanded', 'false')
-    expect(screen.queryByRole('link', { name: 'Quotes' })).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Quotes' })
+    ).not.toBeInTheDocument()
   })
 
   it('closes the drawer after a route is selected', async () => {

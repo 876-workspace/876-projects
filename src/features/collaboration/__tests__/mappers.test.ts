@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { mapActivityItem, mapClientGrant, mapDiscussionPost } from '../mappers.js'
+import {
+  mapActivityItem,
+  mapClientGrant,
+  mapDiscussionPost,
+} from '../mappers.js'
 
 describe('mapActivityItem', () => {
   const base = {
@@ -97,7 +101,6 @@ describe('mapDiscussionPost', () => {
 })
 
 describe('mapClientGrant', () => {
-
   it('keeps revoked grants visible with their timestamp', () => {
     const grant = mapClientGrant(
       {

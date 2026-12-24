@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { executionReportSchema, executionReportSummarySchema, executionReportStatusSchema } from './contracts.js'
+import {
+  executionReportSchema,
+  executionReportSummarySchema,
+  executionReportStatusSchema,
+} from './contracts.js'
 
 const report = {
   object: 'projects.execution-report',
@@ -23,7 +27,6 @@ const report = {
 }
 
 describe('delivery provenance contracts', () => {
-
   it('represents a final failed report independently of execution status', () => {
     expect(executionReportSchema.parse(report)).toMatchObject({
       status: 'final',

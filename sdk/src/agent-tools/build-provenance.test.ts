@@ -11,7 +11,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { checkBuildCurrency, computeSourceHash, describeBuildCurrency, readBuildInfo, readSourceState, type BuildInfo } from './build-provenance'
+import {
+  checkBuildCurrency,
+  computeSourceHash,
+  describeBuildCurrency,
+  readBuildInfo,
+  readSourceState,
+  type BuildInfo,
+} from './build-provenance'
 
 let repo: string
 
@@ -52,7 +59,6 @@ beforeEach(() => {
 afterEach(() => rmSync(repo, { recursive: true, force: true }))
 
 describe('computeSourceHash', () => {
-
   it('changes when a tracked file changes and returns when it is restored', () => {
     const before = computeSourceHash(repo)
     write('cli/src/cli.ts', 'export const a = 2\n')

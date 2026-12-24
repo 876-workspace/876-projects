@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { can, variantOf, type AccessContext } from './context.js'
-import { defineAppPermissionCatalog, resolveEffectivePermissions } from './index.js'
+import {
+  defineAppPermissionCatalog,
+  resolveEffectivePermissions,
+} from './index.js'
 import { resolveNavigation, type NavGroupDefinition } from './navigation.js'
 
 function ctx(
@@ -40,12 +43,9 @@ const WEIRDS: unknown[] = [
 ]
 
 describe('fuzz — can/hasFeature/variantOf resilient', () => {
-  WEIRDS.forEach((weird, idx) => {
-  })
-  WEIRDS.forEach((weird, idx) => {
-  })
-  WEIRDS.forEach((weird, idx) => {
-  })
+  WEIRDS.forEach((weird, idx) => {})
+  WEIRDS.forEach((weird, idx) => {})
+  WEIRDS.forEach((weird, idx) => {})
 })
 
 describe('fuzz — defineAppPermissionCatalog rejects weird keys', () => {
@@ -114,12 +114,9 @@ describe('fuzz — resolveEffectivePermissions never throws', () => {
       },
     ],
   })
-  WEIRDS.forEach((weird, idx) => {
-  })
-  WEIRDS.forEach((weird, idx) => {
-  })
-  WEIRDS.forEach((weird, idx) => {
-  })
+  WEIRDS.forEach((weird, idx) => {})
+  WEIRDS.forEach((weird, idx) => {})
+  WEIRDS.forEach((weird, idx) => {})
   it('fuzz 100 random permission strings vs catalog', () => {
     const perms = Array.from({ length: 100 }, (_, i) =>
       i % 2 === 0 ? 'mod.view' : `evil:${i}`
@@ -139,15 +136,12 @@ describe('fuzz — groupByModule always returns modules', () => {
       { key: 'mod', label: 'M', permissions: [{ action: 'view', label: 'V' }] },
     ],
   })
-  WEIRDS.forEach((weird, idx) => {
-  })
+  WEIRDS.forEach((weird, idx) => {})
 })
 
 describe('fuzz — hasPermission never throws', () => {
-  WEIRDS.forEach((weird, idx) => {
-  })
-  WEIRDS.forEach((weird, idx) => {
-  })
+  WEIRDS.forEach((weird, idx) => {})
+  WEIRDS.forEach((weird, idx) => {})
 })
 
 describe('fuzz — resolveNavigation never throws', () => {
@@ -165,10 +159,8 @@ describe('fuzz — resolveNavigation never throws', () => {
     'string',
     42,
   ]
-  NAV_WEIRDS.forEach((weird, idx) => {
-  })
-  NAV_WEIRDS.forEach((weird, idx) => {
-  })
+  NAV_WEIRDS.forEach((weird, idx) => {})
+  NAV_WEIRDS.forEach((weird, idx) => {})
   it('resolveNavigation with 500 entries fuzz', () => {
     const big: NavGroupDefinition[] = [
       {

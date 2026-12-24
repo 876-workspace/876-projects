@@ -29,7 +29,6 @@ const base = {
 }
 
 describe('sdk876AppMembershipSchema', () => {
-
   it('stays strict about fields Core does not define', () => {
     expect(
       sdk876AppMembershipSchema.safeParse({ ...base, surprise: true }).success

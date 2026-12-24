@@ -4,10 +4,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const h = vi.hoisted(() => ({ retrieve: vi.fn(), rows: vi.fn() }))
 vi.mock('../../../http/internal-auth.js', () => ({
-  requireInternalKey: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireInternalKey: (_req: unknown, _res: unknown, next: () => void) =>
+    next(),
 }))
 vi.mock('../../../http/module-access.js', () => ({
-  requireModules: () => (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireModules: () => (_req: unknown, _res: unknown, next: () => void) =>
+    next(),
 }))
 vi.mock('../imports.service.js', () => ({
   retrieveJob: h.retrieve,
@@ -29,7 +31,9 @@ beforeEach(() => vi.clearAllMocks())
 describe('import job params with merged organizationId', () => {
   it('retrieves a job using the path organization, not a 400', async () => {
     h.retrieve.mockResolvedValue({ data: { id: 'impj_1' }, error: null })
-    const response = await request(app).get('/v1/organizations/org_1/import-jobs/impj_1')
+    const response = await request(app).get(
+      '/v1/organizations/org_1/import-jobs/impj_1'
+    )
     expect(response.status).toBe(200)
     expect(h.retrieve).toHaveBeenCalledWith('org_1', 'impj_1')
   })

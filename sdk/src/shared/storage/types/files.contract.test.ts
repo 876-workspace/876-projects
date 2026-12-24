@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { deletedFileSchema, fileReadUrlCreateParamsSchema, fileSchema, readUrlSchema } from './files.js'
+import {
+  deletedFileSchema,
+  fileReadUrlCreateParamsSchema,
+  fileSchema,
+  readUrlSchema,
+} from './files.js'
 
 function createFilePayload(overrides: Record<string, unknown> = {}) {
   return {
@@ -25,7 +30,6 @@ function createFilePayload(overrides: Record<string, unknown> = {}) {
 }
 
 describe('fileSchema contract matrix', () => {
-
   it.each(['private', 'organization', 'app'] as const)(
     'rejects ready %s files with a stable url',
     (audience) => {
@@ -93,7 +97,6 @@ describe('fileSchema contract matrix', () => {
 })
 
 describe('readUrlSchema', () => {
-
   it('rejects missing expires_at key', () => {
     expect(
       readUrlSchema.safeParse({
@@ -115,7 +118,6 @@ describe('readUrlSchema', () => {
 })
 
 describe('fileReadUrlCreateParamsSchema', () => {
-
   it('rejects expires_in of 0 and above 3600', () => {
     expect(
       fileReadUrlCreateParamsSchema.safeParse({ expires_in: 0 }).success
@@ -136,7 +138,6 @@ describe('fileReadUrlCreateParamsSchema', () => {
 })
 
 describe('deletedFileSchema', () => {
-
   it('rejects deleted: false', () => {
     expect(
       deletedFileSchema.safeParse({

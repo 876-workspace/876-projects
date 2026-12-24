@@ -71,7 +71,6 @@ function makeDetail(sections: DocsSection[]): DocsPageDetail {
 }
 
 describe('DocsMobileSections', () => {
-
   it('starts collapsed and expands to the section links on toggle', async () => {
     const user = userEvent.setup()
     render(

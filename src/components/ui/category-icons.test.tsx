@@ -4,7 +4,6 @@ import { render } from '@testing-library/react'
 import { CategoryIcon, isCategoryIconKey } from './category-icons.js'
 
 describe('isCategoryIconKey', () => {
-
   it.each([
     ['an unknown key', 'ladybird'],
     ['an empty string', ''],
@@ -18,7 +17,6 @@ describe('isCategoryIconKey', () => {
 })
 
 describe('CategoryIcon', () => {
-
   it.each([
     ['an unknown key', 'ladybird'],
     ['null', null],

@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { createRichDocFullDoc, createRichDocSpikeDoc, createSequentialId, exportMarkdown, importMarkdown, parseRichDoc, RICHDOC_BLOCK_TYPES, RICHDOC_SPIKE_MARKDOWN, validateRichDoc } from './index.js'
+import {
+  createRichDocFullDoc,
+  createRichDocSpikeDoc,
+  createSequentialId,
+  exportMarkdown,
+  importMarkdown,
+  parseRichDoc,
+  RICHDOC_BLOCK_TYPES,
+  RICHDOC_SPIKE_MARKDOWN,
+  validateRichDoc,
+} from './index.js'
 
 function stripIds(value: unknown): unknown {
   return JSON.parse(

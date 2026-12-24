@@ -9,9 +9,7 @@ describe('optimistic issue patches', () => {
       status: 'done',
     })
     expect(operationPatch({ type: 'archive' })).toBeNull()
-    expect(
-      operationPatch({ type: 'add-label', labelId: 'lbl_1' })
-    ).toBeNull()
+    expect(operationPatch({ type: 'add-label', labelId: 'lbl_1' })).toBeNull()
   })
 
   it('applies to the selected rows only', () => {
@@ -19,7 +17,10 @@ describe('optimistic issue patches', () => {
       { id: 'a', priority: 'low' },
       { id: 'b', priority: 'low' },
     ] as Issue[]
-    const out = applyOptimisticPatches(rows, new Map([['a', { priority: 'high' }]]))
+    const out = applyOptimisticPatches(
+      rows,
+      new Map([['a', { priority: 'high' }]])
+    )
     expect(out.map((r) => r.priority)).toEqual(['high', 'low'])
     expect(applyOptimisticPatches(rows, new Map())).toBe(rows)
   })

@@ -30,7 +30,6 @@ function running(overrides: Partial<TimeEntry> = {}): TimeEntry {
 }
 
 describe('toTimerState', () => {
-
   it('names the project the timer is running against', () => {
     expect(
       toTimerState(running(), new Map([['prj_1', 'Website rebuild']]))
@@ -43,7 +42,10 @@ describe('toTimerState', () => {
 
   it('still reports a timer whose project the page cannot name', () => {
     expect(
-      toTimerState(running({ parentContextId: 'prj_9', contextId: 'prj_9' }), new Map()).label
+      toTimerState(
+        running({ parentContextId: 'prj_9', contextId: 'prj_9' }),
+        new Map()
+      ).label
     ).toBe('Tracking another project')
   })
 

@@ -91,7 +91,9 @@ describe('POST /api/task-lists', () => {
       response: new Response(null, { status: 403 }),
     })
 
-    const response = await POST(request({ projectId: 'prj_1', name: 'Groundwork' }))
+    const response = await POST(
+      request({ projectId: 'prj_1', name: 'Groundwork' })
+    )
 
     expect(response.status).toBe(403)
     expect(mocks.create).not.toHaveBeenCalled()
@@ -106,7 +108,9 @@ describe('POST /api/task-lists', () => {
       },
     })
 
-    const response = await POST(request({ projectId: 'prj_missing', name: 'Groundwork' }))
+    const response = await POST(
+      request({ projectId: 'prj_missing', name: 'Groundwork' })
+    )
 
     expect(response.status).toBe(404)
   })

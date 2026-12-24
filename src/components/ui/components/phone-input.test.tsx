@@ -18,7 +18,6 @@ async function openDialCodes() {
 }
 
 describe('PhoneInput', () => {
-
   it('falls back to matching dialCode when countryCode is unknown', () => {
     render(
       <PhoneInput

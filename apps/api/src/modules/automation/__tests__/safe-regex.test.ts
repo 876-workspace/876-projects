@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { branchRegexMatches, validateBranchRegex } from '../safe-regex.js'
 
 describe('validateBranchRegex', () => {
-
   it('rejects catastrophic and unsupported shapes', () => {
     for (const pattern of [
       '(a+)+',

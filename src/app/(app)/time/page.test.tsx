@@ -25,7 +25,9 @@ vi.mock('@/features/time/components/my-time-data', () => ({
 }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
-    projects: { list: vi.fn(async () => ({ data: { data: [] }, error: null })) },
+    projects: {
+      list: vi.fn(async () => ({ data: { data: [] }, error: null })),
+    },
   },
 }))
 

@@ -4,7 +4,6 @@ import { StreamLimitExceededError } from '../../../platform/read-bounded-stream.
 import { createArtifactStorage } from '../plan-artifacts.storage.js'
 
 describe('artifact source downloads', () => {
-
   it('cancels a source exceeding the limit despite a false Content-Length', async () => {
     const cancel = vi.fn()
     const body = new ReadableStream<Uint8Array>({

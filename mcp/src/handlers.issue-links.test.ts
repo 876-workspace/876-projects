@@ -1,6 +1,9 @@
 import { describe, expect, it, vi } from 'vitest'
 import { config, createClient, mockIssue } from './handlers.test-fixtures.js'
-import { handleIssueMarkDuplicate, handleIssueRelationCreate } from './handlers.js'
+import {
+  handleIssueMarkDuplicate,
+  handleIssueRelationCreate,
+} from './handlers.js'
 
 describe('issue link MCP handlers', () => {
   it('creates relations through the SDK service and enforces write capability', async () => {

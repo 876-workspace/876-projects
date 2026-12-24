@@ -8,7 +8,6 @@ import {
 } from '../runtime.schemas.js'
 
 describe('runtime schemas', () => {
-
   it('rejects unknown registration keys', () => {
     expect(() =>
       registerObserverBodySchema.parse({

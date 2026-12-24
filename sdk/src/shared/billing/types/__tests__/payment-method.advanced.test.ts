@@ -50,7 +50,6 @@ function aList(count = 2) {
 }
 
 describe('PaymentMethodSchema / unit / schema validation', () => {
-
   it('rejects when credential leaks into client response (security contract)', () => {
     // Arrange
     const withCredential = aPaymentMethod({
@@ -94,7 +93,6 @@ describe('PaymentMethodSchema / unit / schema validation', () => {
 })
 
 describe('PaymentMethod deleted tombstone / unit / strict', () => {
-
   it('rejects deleted without id', () => {
     expect(
       DeletedPaymentMethodSchema.safeParse({
@@ -117,7 +115,6 @@ describe('PaymentMethod deleted tombstone / unit / strict', () => {
 })
 
 describe('PaymentMethodListSchema / contract / list envelope', () => {
-
   it('rejects list with credential inside data', () => {
     const input = {
       ...aList(1),

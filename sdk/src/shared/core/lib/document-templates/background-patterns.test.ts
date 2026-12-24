@@ -3,7 +3,6 @@ import { resolveDocumentTemplate } from './resolve.js'
 import { documentTemplateOverridesSchema } from './schema.js'
 
 describe('background pattern settings', () => {
-
   it('resolves a stored template saved before patterns existed', () => {
     const resolved = resolveDocumentTemplate('standard', 'invoice', {
       general: { fontSize: 10 },

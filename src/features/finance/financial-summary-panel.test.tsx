@@ -26,9 +26,7 @@ describe('FinancialSummaryPanel', () => {
   afterEach(cleanup)
 
   it('renders planned versus actual hours, cost, and revenue', () => {
-    render(
-      <FinancialSummaryPanel summary={makeSummary()} currency="USD" />
-    )
+    render(<FinancialSummaryPanel summary={makeSummary()} currency="USD" />)
 
     expect(screen.getByText('11h 00m')).toBeInTheDocument()
     expect(screen.getByText('US$550.00')).toBeInTheDocument()

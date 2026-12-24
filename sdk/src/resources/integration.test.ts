@@ -345,9 +345,15 @@ describe('integration client', () => {
     expect(lastCall().url).toContain('/linear/report')
 
     fetch.mockResolvedValueOnce(
-      new Response('entity,row\n', { status: 200, headers: { 'content-type': 'text/csv' } })
+      new Response('entity,row\n', {
+        status: 200,
+        headers: { 'content-type': 'text/csv' },
+      })
     )
-    const csv = await client.importJobs.downloadLinearReportCsv('org_1', 'impj_1')
+    const csv = await client.importJobs.downloadLinearReportCsv(
+      'org_1',
+      'impj_1'
+    )
     expect(csv.data).toBe('entity,row\n')
     expect(lastCall().url).toContain('/linear/report?format=csv')
   })

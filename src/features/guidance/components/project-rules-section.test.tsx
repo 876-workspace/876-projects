@@ -18,7 +18,6 @@ afterEach(() => {
 })
 
 describe('ProjectRulesSection', () => {
-
   it('lists sources, token sizes, per-repository totals, and promote action for mirrored files', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ data: { artifact: { id: 'g_new' } } }), {

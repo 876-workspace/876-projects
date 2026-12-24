@@ -39,7 +39,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/projects/[projectId]/examples', () => {
-
   it('needs the documentation permission', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 403 }),

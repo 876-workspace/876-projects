@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { formatReasoningEffortLabel } from './reasoning-label'
 
 describe('formatReasoningEffortLabel', () => {
-
   it('matches known efforts case-insensitively and trims whitespace', () => {
     expect(formatReasoningEffortLabel('  XHIGH ')).toBe('XHigh')
     expect(formatReasoningEffortLabel('Low')).toBe('Low')

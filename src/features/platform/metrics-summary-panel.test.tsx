@@ -3,7 +3,10 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { formatFailureRate, MetricsSummaryPanel } from './metrics-summary-panel.js'
+import {
+  formatFailureRate,
+  MetricsSummaryPanel,
+} from './metrics-summary-panel.js'
 import type { MetricsSummary } from './types.js'
 
 function makeSummary(): MetricsSummary {

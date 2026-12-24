@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { createRichDocFullDoc, createSequentialId, parseRichDoc, richDocToStaticHtml, type RichDoc } from './index.js'
+import {
+  createRichDocFullDoc,
+  createSequentialId,
+  parseRichDoc,
+  richDocToStaticHtml,
+  type RichDoc,
+} from './index.js'
 
 function docOf(
   type: string,

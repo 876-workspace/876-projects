@@ -23,7 +23,6 @@ function lastCall(): { url: unknown; init: RequestInit | undefined } {
 }
 
 describe('commentsClient.create', () => {
-
   it('returns a shared error value when the network is unreachable', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'))
 
@@ -38,7 +37,6 @@ describe('commentsClient.create', () => {
 })
 
 describe('commentsClient.update', () => {
-
   it('encodes comment ids that are unsafe in a path', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({
@@ -57,7 +55,6 @@ describe('commentsClient.update', () => {
 })
 
 describe('commentsClient.delete', () => {
-
   it('encodes both the comment id and the issue reference', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({

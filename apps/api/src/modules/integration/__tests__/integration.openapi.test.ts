@@ -8,7 +8,6 @@ import {
 } from '../integration.openapi.js'
 
 describe('integration openapi registry', () => {
-
   it('requires a scope on every operation', () => {
     for (const operation of INTEGRATION_OPERATIONS)
       expect(operation.scopes.length).toBeGreaterThan(0)

@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { resolveProjectIdentity, classifyProjectIdentity, projectIdentityObservationSchema } from './project-identity.js'
+import {
+  resolveProjectIdentity,
+  classifyProjectIdentity,
+  projectIdentityObservationSchema,
+} from './project-identity.js'
 
 describe('project identity', () => {
   it('prefers project-root manifests over unrelated repository apps', () => {

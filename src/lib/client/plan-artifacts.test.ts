@@ -21,7 +21,6 @@ beforeEach(() => {
 })
 
 describe('plan artifacts browser client', () => {
-
   it('publishes a file through session, signed PUT, and publish', async () => {
     mockRequest
       .mockResolvedValueOnce({

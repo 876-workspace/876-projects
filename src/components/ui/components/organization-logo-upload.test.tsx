@@ -111,7 +111,6 @@ describe('OrganizationLogoUpload', () => {
   })
 
   describe('availability', () => {
-
     it('does not start an upload when disabled even if a file is selected', async () => {
       renderUpload({ disabled: true })
 
@@ -358,7 +357,6 @@ describe('OrganizationLogoUpload', () => {
   })
 
   describe('remove', () => {
-
     it('clears the rendered logo after the host removes it', async () => {
       const user = userEvent.setup()
       mocks.remove.mockResolvedValue({ data: { removed: true }, error: null })

@@ -16,7 +16,6 @@ function mockClipboard(writeText: ReturnType<typeof vi.fn>) {
 }
 
 describe('MarkdownCodeBlock', () => {
-
   it('copies the raw code text and reports a transient copied state', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     mockClipboard(writeText)

@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { ProjectDependenciesPanel } from './project-dependencies-panel'
 
 describe('ProjectDependenciesPanel', () => {
-
   it('allows adding and removing dependencies when canEdit is true with 44px controls', async () => {
     const onAdd = vi.fn()
     const onRemove = vi.fn()

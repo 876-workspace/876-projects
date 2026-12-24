@@ -18,7 +18,6 @@ const { issueMetadata, projectMetadata, recordTitle } =
   await import('./record-titles.js')
 
 describe('record titles', () => {
-
   it('names the project, never the route parameter', async () => {
     retrieve.mockResolvedValueOnce({ data: { name: 'Triage' }, error: null })
     const metadata = await projectMetadata(

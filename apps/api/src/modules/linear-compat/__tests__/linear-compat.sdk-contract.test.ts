@@ -3,7 +3,15 @@ import type { Server } from 'node:http'
 
 import { LinearClient } from '@linear/sdk'
 import express from 'express'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest'
 
 import { errorHandler } from '../../../http/error-handler.js'
 import { hashIntegrationSecret } from '../../integration/integration.guard.js'
@@ -15,8 +23,12 @@ const m = vi.hoisted(() => ({
     retrieve: vi.fn(),
     create: vi.fn(),
     update: vi.fn(),
-    createIssueBodySchema: { safeParse: (data: unknown) => ({ success: true, data }) },
-    updateIssueBodySchema: { safeParse: (data: unknown) => ({ success: true, data }) },
+    createIssueBodySchema: {
+      safeParse: (data: unknown) => ({ success: true, data }),
+    },
+    updateIssueBodySchema: {
+      safeParse: (data: unknown) => ({ success: true, data }),
+    },
   },
   comments: { list: vi.fn(), create: vi.fn() },
   labels: { list: vi.fn() },
@@ -43,16 +55,29 @@ vi.mock('../../tenants/tenants.repository.js', () => ({
   retrieveByOrganization: vi.fn(async () => ({ id: 'ten_1' })),
 }))
 
-const { createLinearCompatRouter, LINEAR_COMPAT_PATH } = await import(
-  '../linear-compat.routes.js'
-)
+const { createLinearCompatRouter, LINEAR_COMPAT_PATH } =
+  await import('../linear-compat.routes.js')
 
 const SECRET = 'sekret'
 const KEY = `intc_1.${SECRET}`
 const NOW = 1_700_000_000
 
-const team = { id: 'team_1', key: 'ENG', name: 'Eng', description: null, createdAt: NOW, updatedAt: NOW }
-const label = { id: 'lbl_1', name: 'bug', color: '#f00', description: null, createdAt: NOW, updatedAt: NOW }
+const team = {
+  id: 'team_1',
+  key: 'ENG',
+  name: 'Eng',
+  description: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+}
+const label = {
+  id: 'lbl_1',
+  name: 'bug',
+  color: '#f00',
+  description: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+}
 const issue = (n: number, extra: Record<string, unknown> = {}) => ({
   id: `iss_${n}`,
   identifier: `ENG-${n}`,
@@ -62,7 +87,15 @@ const issue = (n: number, extra: Record<string, unknown> = {}) => ({
   priority: 'high',
   createdAt: NOW + n,
   updatedAt: NOW + n,
-  state: { id: 'st_1', name: 'Todo', category: 'unstarted', color: '#999', position: 1, createdAt: NOW, updatedAt: NOW },
+  state: {
+    id: 'st_1',
+    name: 'Todo',
+    category: 'unstarted',
+    color: '#999',
+    position: 1,
+    createdAt: NOW,
+    updatedAt: NOW,
+  },
   teamId: 'team_1',
   assigneeUserId: null,
   projectId: 'prj_1',
@@ -70,8 +103,23 @@ const issue = (n: number, extra: Record<string, unknown> = {}) => ({
   labels: [label],
   ...extra,
 })
-const project = { id: 'prj_1', name: 'Proj', description: null, createdAt: NOW, updatedAt: NOW }
-const cycle = { id: 'cyc_1', number: 1, name: 'C1', startsAt: NOW, endsAt: NOW + 100, completedAt: null, createdAt: NOW, updatedAt: NOW }
+const project = {
+  id: 'prj_1',
+  name: 'Proj',
+  description: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+}
+const cycle = {
+  id: 'cyc_1',
+  number: 1,
+  name: 'C1',
+  startsAt: NOW,
+  endsAt: NOW + 100,
+  completedAt: null,
+  createdAt: NOW,
+  updatedAt: NOW,
+}
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Any = any
@@ -81,8 +129,11 @@ let url: string
 let scopes: string[]
 
 const client = (apiKey = KEY) => new LinearClient({ apiKey, apiUrl: url })
-const raw = (query: string, variables?: Record<string, unknown>, apiKey?: string) =>
-  client(apiKey).client.rawRequest<Any, Any>(query, variables)
+const raw = (
+  query: string,
+  variables?: Record<string, unknown>,
+  apiKey?: string
+) => client(apiKey).client.rawRequest<Any, Any>(query, variables)
 
 /**
  * The SDK surfaces a GraphQL error as a LinearError with its message but drops
@@ -135,7 +186,10 @@ beforeEach(() => {
   )
   m.repo.markClientUsed.mockResolvedValue(undefined)
   m.teams.listIntegrationVisibleTeams.mockResolvedValue([team])
-  m.projects.list.mockResolvedValue({ data: { items: [project], hasMore: false }, error: null })
+  m.projects.list.mockResolvedValue({
+    data: { items: [project], hasMore: false },
+    error: null,
+  })
   m.work.cycles.listCycles.mockResolvedValue({ data: [cycle], error: null })
   m.labels.list.mockResolvedValue({ data: [label], error: null })
   m.work.listEffectiveWorkflowStates.mockResolvedValue([])
@@ -154,8 +208,12 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
   })
 
   it('rejects a wrong or unknown credential', async () => {
-    await expect(raw('{ viewer { id } }', undefined, 'intc_1.nope')).rejects.toBeTruthy()
-    await expect(raw('{ viewer { id } }', undefined, 'intc_9.x')).rejects.toBeTruthy()
+    await expect(
+      raw('{ viewer { id } }', undefined, 'intc_1.nope')
+    ).rejects.toBeTruthy()
+    await expect(
+      raw('{ viewer { id } }', undefined, 'intc_9.x')
+    ).rejects.toBeTruthy()
   })
 
   it('takes tenant identity only from the credential, not the request', async () => {
@@ -164,7 +222,10 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
   })
 
   it('lists and gets issues with relations and numeric priority', async () => {
-    m.issues.list.mockResolvedValue({ data: { items: [issue(1)], hasMore: false }, error: null })
+    m.issues.list.mockResolvedValue({
+      data: { items: [issue(1)], hasMore: false },
+      error: null,
+    })
     m.issues.retrieve.mockResolvedValue({ data: issue(1), error: null })
     const list = await raw(`{ issues(first: 10) { nodes {
       id identifier priority state { name type } team { key } project { name } cycle { number }
@@ -178,15 +239,26 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
       cycle: { number: 1 },
       labels: { nodes: [{ name: 'bug' }] },
     })
-    const one = await raw('query($id: String!) { issue(id: $id) { id title } }', { id: 'ENG-1' })
+    const one = await raw(
+      'query($id: String!) { issue(id: $id) { id title } }',
+      { id: 'ENG-1' }
+    )
     expect(one.data.issue).toEqual({ id: 'iss_1', title: 'Issue 1' })
   })
 
   it('paginates issues with cursors', async () => {
     m.issues.list
-      .mockResolvedValueOnce({ data: { items: [issue(2)], hasMore: true }, error: null })
-      .mockResolvedValueOnce({ data: { items: [issue(1)], hasMore: false }, error: null })
-    const first = await raw('{ issues(first: 1) { nodes { id } pageInfo { hasNextPage endCursor } } }')
+      .mockResolvedValueOnce({
+        data: { items: [issue(2)], hasMore: true },
+        error: null,
+      })
+      .mockResolvedValueOnce({
+        data: { items: [issue(1)], hasMore: false },
+        error: null,
+      })
+    const first = await raw(
+      '{ issues(first: 1) { nodes { id } pageInfo { hasNextPage endCursor } } }'
+    )
     expect(first.data.issues.pageInfo.hasNextPage).toBe(true)
     const after = first.data.issues.pageInfo.endCursor
     const second = await raw(
@@ -195,7 +267,9 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
     )
     expect(second.data.issues.nodes).toEqual([{ id: 'iss_1' }])
     expect(second.data.issues.pageInfo.hasNextPage).toBe(false)
-    expect(m.issues.list.mock.calls[1]![1]).toMatchObject({ starting_after: 'iss_2' })
+    expect(m.issues.list.mock.calls[1]![1]).toMatchObject({
+      starting_after: 'iss_2',
+    })
   })
 
   it('paginates in-memory connections (teams) with cursors', async () => {
@@ -203,7 +277,9 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
       { ...team, id: 'team_a', createdAt: NOW + 2 },
       { ...team, id: 'team_b', createdAt: NOW + 1 },
     ])
-    const first = await raw('{ teams(first: 1) { nodes { id } pageInfo { hasNextPage endCursor } } }')
+    const first = await raw(
+      '{ teams(first: 1) { nodes { id } pageInfo { hasNextPage endCursor } } }'
+    )
     expect(first.data.teams.nodes).toEqual([{ id: 'team_a' }])
     const second = await raw(
       'query($a: String) { teams(first: 1, after: $a) { nodes { id } pageInfo { hasNextPage } } }',
@@ -220,7 +296,10 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
       `mutation($input: IssueCreateInput!) { issueCreate(input: $input) { success issue { id title } } }`,
       { input: { teamId: 'team_1', title: 'Issue 5', priority: 2 } }
     )
-    expect(res.data.issueCreate).toEqual({ success: true, issue: { id: 'iss_5', title: 'Issue 5' } })
+    expect(res.data.issueCreate).toEqual({
+      success: true,
+      issue: { id: 'iss_5', title: 'Issue 5' },
+    })
     expect(m.issues.create.mock.calls[0]![1]).toMatchObject({
       teamId: 'team_1',
       priority: 'high',
@@ -245,8 +324,18 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
 
   it('lists and creates comments', async () => {
     m.issues.retrieve.mockResolvedValue({ data: issue(1), error: null })
-    const c = { id: 'cmt_1', issueId: 'iss_1', authorUserId: null, body: 'hi', createdAt: NOW, updatedAt: NOW }
-    m.comments.list.mockResolvedValue({ data: { items: [c], hasMore: false }, error: null })
+    const c = {
+      id: 'cmt_1',
+      issueId: 'iss_1',
+      authorUserId: null,
+      body: 'hi',
+      createdAt: NOW,
+      updatedAt: NOW,
+    }
+    m.comments.list.mockResolvedValue({
+      data: { items: [c], hasMore: false },
+      error: null,
+    })
     m.comments.create.mockResolvedValue({ data: c, error: null })
     const list = await raw(
       `{ comments(filter: { issue: { id: { eq: "iss_1" } } }) { nodes { id body } } }`
@@ -255,23 +344,33 @@ describe('@linear/sdk against the Linear-compatible endpoint', () => {
     const created = await raw(
       `mutation { commentCreate(input: { issueId: "iss_1", body: "hi" }) { success comment { id } } }`
     )
-    expect(created.data.commentCreate).toEqual({ success: true, comment: { id: 'cmt_1' } })
-    expect(m.comments.create.mock.calls[0]![3]).toEqual({ type: 'system', id: 'intc_1' })
+    expect(created.data.commentCreate).toEqual({
+      success: true,
+      comment: { id: 'cmt_1' },
+    })
+    expect(m.comments.create.mock.calls[0]![3]).toEqual({
+      type: 'system',
+      id: 'intc_1',
+    })
   })
 
   it('enforces credential scopes', async () => {
     scopes = ['projects:read']
     await expect(
-      raw(`mutation { commentCreate(input: { issueId: "iss_1", body: "x" }) { success } }`)
+      raw(
+        `mutation { commentCreate(input: { issueId: "iss_1", body: "x" }) { success } }`
+      )
     ).rejects.toBeTruthy()
     expect(m.comments.create).not.toHaveBeenCalled()
   })
 
   describe('UNSUPPORTED surface', () => {
     it('users query', () => unsupported('{ users { nodes { id } } }'))
-    it('subscriptions', () => unsupported('subscription { issueCreated { id } }'))
+    it('subscriptions', () =>
+      unsupported('subscription { issueCreated { id } }'))
     it('unknown fields', () => unsupported('{ viewer { admin } }'))
-    it('unknown arguments', () => unsupported('{ teams(includeArchived: true) { nodes { id } } }'))
+    it('unknown arguments', () =>
+      unsupported('{ teams(includeArchived: true) { nodes { id } } }'))
     it('unsupported mutation input fields', async () => {
       await unsupported(
         `mutation { issueCreate(input: { teamId: "team_1", title: "t", dueDate: "2030-01-01" }) { success } }`

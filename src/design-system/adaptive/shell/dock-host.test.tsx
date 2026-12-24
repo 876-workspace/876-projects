@@ -9,7 +9,6 @@ import { DockHost } from './dock-host'
 afterEach(cleanup)
 
 describe('DockHost', () => {
-
   it('renders no host column below expanded', () => {
     window.innerWidth = 390
     render(

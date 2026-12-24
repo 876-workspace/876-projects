@@ -16,7 +16,6 @@ beforeEach(() => {
 })
 
 describe('findExecutionIdsWithDescendants', () => {
-
   it('short-circuits without querying when projectId is outside readable projectIds', async () => {
     const ids = await findExecutionIdsWithDescendants('t1', {
       projectId: 'p_forbidden',

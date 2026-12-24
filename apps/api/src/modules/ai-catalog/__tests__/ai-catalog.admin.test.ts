@@ -56,10 +56,17 @@ vi.mock('../../../db/index.js', () => ({
 }))
 vi.mock('../../delivery/index.js', () => deliveryMod)
 
-import { applyManualOverrides, mergeCatalogEntity } from '../ai-catalog.merge.js'
+import {
+  applyManualOverrides,
+  mergeCatalogEntity,
+} from '../ai-catalog.merge.js'
 import { countAffectedExecutionsForObservations } from '../ai-catalog.observation-repository.js'
 import { createPlatformAiCatalogRouter } from '../ai-catalog.platform-routes.js'
-import { lookupObservation, updatePlatformFamily, updatePlatformModel } from '../ai-catalog.service.js'
+import {
+  lookupObservation,
+  updatePlatformFamily,
+  updatePlatformModel,
+} from '../ai-catalog.service.js'
 
 const NOW = 1_800_000_000n
 const PLATFORM_TOKEN = 'tok-platform-manage'
@@ -465,14 +472,12 @@ describe('Hugging Face observation lookup', () => {
       updatedAt: NOW,
     })
     mockDb.aiCatalogExternalRef.findMany.mockResolvedValue([])
-    mockDb.aiModel.findFirst
-      .mockResolvedValueOnce(null)
-      .mockResolvedValueOnce({
-        id: 'aimod_llama',
-        key: 'llama-4-scout',
-        developerOrgKey: 'meta-llama',
-        providerKey: 'meta-llama',
-      })
+    mockDb.aiModel.findFirst.mockResolvedValueOnce(null).mockResolvedValueOnce({
+      id: 'aimod_llama',
+      key: 'llama-4-scout',
+      developerOrgKey: 'meta-llama',
+      providerKey: 'meta-llama',
+    })
     mockDb.aiCatalogSource.upsert.mockResolvedValue({ key: 'huggingface' })
     mockDb.aiCatalogExternalRef.findUnique.mockResolvedValue(null)
     mockDb.aiCatalogExternalRef.upsert.mockResolvedValue({

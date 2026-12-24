@@ -248,7 +248,6 @@ const release = (id: string, completedAt: number) =>
   })
 
 describe('goal and release rows', () => {
-
   it('leaves the issues of a goal that is not completed', () => {
     const rows = composeCompletedRows(batch('g', 3, 3000, { goal }), [
       completedGoal('goal_2', 100),

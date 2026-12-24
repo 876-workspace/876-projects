@@ -21,9 +21,19 @@ function context(jobId: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.requireAccess.mockResolvedValue({ response: null, orgId: 'org_1', userId: 'user_1' })
+  mocks.requireAccess.mockResolvedValue({
+    response: null,
+    orgId: 'org_1',
+    userId: 'user_1',
+  })
   mocks.listRows.mockResolvedValue({
-    data: { object: 'list', data: [], has_more: false, total_count: 0, url: '/x' },
+    data: {
+      object: 'list',
+      data: [],
+      has_more: false,
+      total_count: 0,
+      url: '/x',
+    },
     error: null,
   })
 })
@@ -42,7 +52,10 @@ describe('GET /api/import-jobs/[jobId]/rows', () => {
       data: null,
       error: { code: 'projects/import-job-not-found', message: 'Missing.' },
     })
-    const response = await GET(new NextRequest('http://localhost/x'), context('impj_1'))
+    const response = await GET(
+      new NextRequest('http://localhost/x'),
+      context('impj_1')
+    )
     expect(response.status).toBe(404)
   })
 })

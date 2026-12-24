@@ -9,7 +9,6 @@ import { StatusRing } from './status-ring'
 afterEach(cleanup)
 
 describe('StatusRing', () => {
-
   it('clamps the value to 0–100', () => {
     const { container } = render(<StatusRing value={140} label="Full" />)
     const value = container.querySelector<SVGCircleElement>(

@@ -4,7 +4,11 @@ import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import { testCredential } from '../test-credential.js'
 import { createSoftwareResource } from './software.js'
-import { softwareBindingReviewInputSchema, softwareRelationInputSchema, softwareEntityDetailSchema } from '../types/software.js'
+import {
+  softwareBindingReviewInputSchema,
+  softwareRelationInputSchema,
+  softwareEntityDetailSchema,
+} from '../types/software.js'
 
 const resource = createSoftwareResource(
   buildRuntime({

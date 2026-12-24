@@ -1,7 +1,14 @@
 /** @vitest-environment jsdom */
 
 import '@testing-library/jest-dom/vitest'
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { FormActions } from './form-actions'
@@ -48,7 +55,6 @@ function Fixture({
 }
 
 describe('FormActions', () => {
-
   it('marks the document while a field has focus on compact, so the dock steps away', async () => {
     window.innerWidth = 390
     render(<Fixture />)

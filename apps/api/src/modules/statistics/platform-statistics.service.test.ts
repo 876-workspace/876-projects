@@ -49,14 +49,18 @@ beforeEach(() => {
     {
       currency: null,
       value: '14',
-      breakdown: [{ key: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', value: '14' }],
+      breakdown: [
+        { key: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', value: '14' },
+      ],
     },
   ])
   mocks.queryPlatformAiOrganizationsByModel.mockResolvedValue([
     {
       currency: null,
       value: '5',
-      breakdown: [{ key: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', value: '5' }],
+      breakdown: [
+        { key: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', value: '5' },
+      ],
     },
   ])
   mocks.queryPlatformAiApiEquivalentCost.mockResolvedValue([
@@ -69,7 +73,6 @@ beforeEach(() => {
 })
 
 describe('queryPlatformMetrics', () => {
-
   it('calculates the comparison period when asked', async () => {
     mocks.countExecutionsRecorded
       .mockResolvedValueOnce(10)

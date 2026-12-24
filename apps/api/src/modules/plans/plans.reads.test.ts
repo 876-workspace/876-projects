@@ -21,7 +21,10 @@ vi.mock('../../db/index.js', () => ({
   },
 }))
 
-import { findPlanByRefInProject, listPlanPhaseSummaries } from './plans.reads.js'
+import {
+  findPlanByRefInProject,
+  listPlanPhaseSummaries,
+} from './plans.reads.js'
 
 describe('plans.reads project and phase query helpers', () => {
   beforeEach(() => {

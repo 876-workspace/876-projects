@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { currentHandoffItem, filterHandoffs, handoffStatus } from './handoff-status'
+import {
+  currentHandoffItem,
+  filterHandoffs,
+  handoffStatus,
+} from './handoff-status'
 import { handoff, item, NOW } from './handoff-fixture'
 
 const MINUTE = 60

@@ -23,7 +23,6 @@ const workerHeld = (capability: (typeof AGENT_CAPABILITIES)[number]) =>
   (ROLE_CAPABILITIES.worker as readonly string[]).includes(capability)
 
 describe('MCP_TOOL_POLICY structure', () => {
-
   it('never declares both a resource strategy and an unscoped reason', () => {
     for (const [tool, entry] of Object.entries(MCP_TOOL_POLICY)) {
       expect(
@@ -67,7 +66,6 @@ describe('MCP_TOOL_POLICY structure', () => {
 })
 
 describe('policy and registration consistency', () => {
-
   it('agrees with registration annotations on access mode', () => {
     const registered = registrations()
     for (const [tool, entry] of Object.entries(MCP_TOOL_POLICY)) {

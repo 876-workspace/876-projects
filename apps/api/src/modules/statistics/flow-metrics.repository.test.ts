@@ -134,7 +134,6 @@ describe('reopened Issues and the reopen rate', () => {
 })
 
 describe('scope changes', () => {
-
   it('counts Issues canceled in and moved out of a Goal', () => {
     const goal = { ...base, scope: { type: 'goal', id: 'gol_1' } } as CalcInput
     const sql = scopeChangeSql(goal, 'removed')

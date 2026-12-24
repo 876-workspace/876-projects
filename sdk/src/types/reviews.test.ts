@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { executionReviewSubmitFindingSchema, executionReviewSubmitSchema, findingCategorySchema, findingEvidenceSchema, findingSeveritySchema } from './reviews.js'
+import {
+  executionReviewSubmitFindingSchema,
+  executionReviewSubmitSchema,
+  findingCategorySchema,
+  findingEvidenceSchema,
+  findingSeveritySchema,
+} from './reviews.js'
 
 describe('reviews SDK contracts', () => {
   it('rejects unknown category, severity or evidence kind; defaults apply', () => {

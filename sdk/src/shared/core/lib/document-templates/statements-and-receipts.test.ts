@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { documentTemplateSettingsSchema, documentTemplateOverridesSchema, paperSizeAllowedForDocumentType } from './schema.js'
+import {
+  documentTemplateSettingsSchema,
+  documentTemplateOverridesSchema,
+  paperSizeAllowedForDocumentType,
+} from './schema.js'
 import { layoutDefaults } from './layouts.js'
 import { resolveDocumentTemplate } from './resolve.js'
 

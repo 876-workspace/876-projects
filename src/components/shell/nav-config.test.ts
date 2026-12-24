@@ -133,7 +133,6 @@ function guardedModuleOf(href: string): string | null {
 }
 
 describe('Projects navigation access binding', () => {
-
   it('shows Runs and composed My Work with delivery entitlement and view permission', () => {
     const hrefs = (access: AccessContext) =>
       resolveNavigation(navConfig, access).flatMap((group) =>

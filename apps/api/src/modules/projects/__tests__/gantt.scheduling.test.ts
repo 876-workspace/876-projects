@@ -39,7 +39,6 @@ function edge(
 }
 
 describe('gantt scheduling', () => {
-
   it('shifts the critical path when lag makes a branch longer', () => {
     const base = [
       issue('a', 0, 3600),

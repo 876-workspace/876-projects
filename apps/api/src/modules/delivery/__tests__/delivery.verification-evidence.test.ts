@@ -337,15 +337,23 @@ describe('verification freshness computation', () => {
     expect(mocks.retrieveVerificationReuse).toHaveBeenCalledTimes(1)
 
     mocks.retrieveCheck.mockResolvedValue(matching)
-    const matchSingle = await executionService.retrieveCheck('org_1', 'chk_match', {
-      fingerprint: 'sha256:current',
-    })
+    const matchSingle = await executionService.retrieveCheck(
+      'org_1',
+      'chk_match',
+      {
+        fingerprint: 'sha256:current',
+      }
+    )
     expect(matchSingle.data?.fresh).toBe(true)
 
     mocks.retrieveCheck.mockResolvedValue(stale)
-    const staleSingle = await executionService.retrieveCheck('org_1', 'chk_stale', {
-      fingerprint: 'sha256:current',
-    })
+    const staleSingle = await executionService.retrieveCheck(
+      'org_1',
+      'chk_stale',
+      {
+        fingerprint: 'sha256:current',
+      }
+    )
     expect(staleSingle.data?.fresh).toBe(false)
   })
 

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { billingPermissionCatalog, invoicePermissionCatalog } from './catalogs.js'
+import {
+  billingPermissionCatalog,
+  invoicePermissionCatalog,
+} from './catalogs.js'
 
 /**
  * Billing and Invoice permission keys are durable identifiers: they are stored
@@ -121,7 +124,6 @@ function sortedKeys(catalog: typeof billingPermissionCatalog): string[] {
 }
 
 describe('billingPermissionCatalog', () => {
-
   it('pins the full sorted permission-key snapshot', () => {
     expect(sortedKeys(billingPermissionCatalog)).toEqual(BILLING_KEYS)
   })
@@ -135,7 +137,6 @@ describe('billingPermissionCatalog', () => {
 })
 
 describe('invoicePermissionCatalog', () => {
-
   it('pins the full sorted permission-key snapshot', () => {
     expect(sortedKeys(invoicePermissionCatalog)).toEqual(INVOICE_KEYS)
   })

@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { isAuthCallbackErrorCode, resolveAuthCallbackMessage } from './callback-error.js'
+import {
+  isAuthCallbackErrorCode,
+  resolveAuthCallbackMessage,
+} from './callback-error.js'
 
 describe('resolveAuthCallbackMessage', () => {
-
   it.each([
     ['null', null],
     ['undefined', undefined],
@@ -33,7 +35,6 @@ describe('resolveAuthCallbackMessage', () => {
 })
 
 describe('isAuthCallbackErrorCode', () => {
-
   it('rejects an unrelated auth code', () => {
     expect(isAuthCallbackErrorCode('auth/invalid-credentials')).toBe(false)
   })

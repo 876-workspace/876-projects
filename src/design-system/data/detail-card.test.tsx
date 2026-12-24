@@ -3,7 +3,12 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 
-import { DetailCard, DetailCardBody, DetailCardHeader, DetailCardRouteTabs } from './detail-card'
+import {
+  DetailCard,
+  DetailCardBody,
+  DetailCardHeader,
+  DetailCardRouteTabs,
+} from './detail-card'
 
 const mocks = vi.hoisted(() => ({ pathname: '/customers/cus_2kL9mN4q' }))
 
@@ -12,7 +17,6 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('DetailCardHeader', () => {
-
   it('prefers onClose over closeHref when both are given', async () => {
     const onClose = vi.fn()
     const user = userEvent.setup()

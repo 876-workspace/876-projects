@@ -177,10 +177,7 @@ vi.mock(
   '../../work-structure/goal-details.repository.js',
   () => goalDetailsRepo
 )
-vi.mock(
-  '../../work-structure/goal-list.repository.js',
-  () => goalListRepo
-)
+vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../../work-structure/work-item-type-access.js', () => typeAccess)

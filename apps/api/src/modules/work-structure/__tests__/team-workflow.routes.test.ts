@@ -75,7 +75,6 @@ beforeEach(() => {
 })
 
 describe('Team workflow-state routes', () => {
-
   it('requires Team ownership to change cycle settings', async () => {
     vi.mocked(teams.assertTeamOwner).mockRejectedValue(
       new TeamOperationError('projects/team-not-found')
@@ -137,12 +136,22 @@ describe('Team workflow-state routes', () => {
     const created = await request(app)
       .post(root)
       .set(auth)
-      .send({ key: 'review', name: 'Review', category: 'started', color: '#fff' })
+      .send({
+        key: 'review',
+        name: 'Review',
+        category: 'started',
+        color: '#fff',
+      })
     expect(created.status).toBe(201)
     const invalid = await request(app)
       .post(root)
       .set(auth)
-      .send({ key: 'Bad Key', name: 'Review', category: 'started', color: '#fff' })
+      .send({
+        key: 'Bad Key',
+        name: 'Review',
+        category: 'started',
+        color: '#fff',
+      })
     expect(invalid.status).toBe(400)
     expect(workflow.createTeamWorkflowState).toHaveBeenCalledTimes(1)
   })

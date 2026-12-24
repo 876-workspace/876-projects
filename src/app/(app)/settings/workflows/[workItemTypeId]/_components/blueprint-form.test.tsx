@@ -42,7 +42,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('BlueprintForm', () => {
-
   it('shows an AppError when saving fails', async () => {
     mocks.putBlueprint.mockResolvedValue({
       data: null,

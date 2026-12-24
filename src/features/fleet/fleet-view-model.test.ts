@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import type { ExecutionRequest } from '@876/projects/contracts'
 import { account, machine, NOW, reading } from './fleet-fixtures'
-import { formatPlanMonthlyPrice, freshnessOf, groupByProvider, machineLoad, machineState, planBucketNote, queueRows, shortenBucketNote, waitText } from './fleet-view-model'
+import {
+  formatPlanMonthlyPrice,
+  freshnessOf,
+  groupByProvider,
+  machineLoad,
+  machineState,
+  planBucketNote,
+  queueRows,
+  shortenBucketNote,
+  waitText,
+} from './fleet-view-model'
 
 const request = (extra: Partial<ExecutionRequest> = {}): ExecutionRequest => ({
   id: 'r1',

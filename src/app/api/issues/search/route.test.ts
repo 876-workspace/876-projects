@@ -48,7 +48,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/issues/search', () => {
-
   it('answers 403 and reads nothing when the caller may not view issues', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 403 }),

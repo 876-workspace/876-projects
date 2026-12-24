@@ -110,7 +110,6 @@ describe('integrationSecretMatches', () => {
 })
 
 describe('checkIntegrationRateLimit', () => {
-
   it('blocks past six hundred requests per minute', () => {
     let allowed = 0
     for (let index = 0; index < 601; index += 1)

@@ -35,7 +35,9 @@ function entry(overrides: Partial<TimeEntryRow> = {}): TimeEntryRow {
 
 describe('TimeEntryDetail', () => {
   it('renders context, duration, worker, and approval', () => {
-    render(<TimeEntryDetail entry={entry()} editHref="/time/entries/te_1/edit" />)
+    render(
+      <TimeEntryDetail entry={entry()} editHref="/time/entries/te_1/edit" />
+    )
 
     expect(screen.getByText('Acme website')).toBeInTheDocument()
     expect(screen.getByText('2:30')).toBeInTheDocument()
@@ -46,7 +48,11 @@ describe('TimeEntryDetail', () => {
   it('describes a running entry without times', () => {
     render(
       <TimeEntryDetail
-        entry={entry({ startedAt: 1_757_891_200, endedAt: null, durationMinutes: null })}
+        entry={entry({
+          startedAt: 1_757_891_200,
+          endedAt: null,
+          durationMinutes: null,
+        })}
         editHref="/x"
       />
     )

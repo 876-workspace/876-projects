@@ -46,9 +46,7 @@ describe('timeEntryProjectId', () => {
 
   it('falls back to the entry context for project entries', () => {
     expect(
-      timeEntryProjectId(
-        entry({ parentContextId: null, contextId: 'prj_2' })
-      )
+      timeEntryProjectId(entry({ parentContextId: null, contextId: 'prj_2' }))
     ).toBe('prj_2')
   })
 })
@@ -56,7 +54,9 @@ describe('timeEntryProjectId', () => {
 describe('timeEntryIssueId', () => {
   it('returns the work-item context', () => {
     expect(
-      timeEntryIssueId(entry({ contextResource: 'work-item', contextId: 'iss_1' }))
+      timeEntryIssueId(
+        entry({ contextResource: 'work-item', contextId: 'iss_1' })
+      )
     ).toBe('iss_1')
   })
 
@@ -66,7 +66,6 @@ describe('timeEntryIssueId', () => {
 })
 
 describe('toApprovalStatus', () => {
-
   it('treats a status the table does not know as a draft', () => {
     expect(toApprovalStatus('locked')).toBe('draft')
   })

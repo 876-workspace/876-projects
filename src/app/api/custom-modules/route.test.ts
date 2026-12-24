@@ -18,7 +18,8 @@ vi.mock('@/lib/custom-modules/service-with-roles', () => ({
   serviceWithRoleKeys: (roleKeys: string[]) => ({
     customModules: {
       listModules: (orgId: string) => mocks.listModules(orgId, roleKeys),
-      createModule: (orgId: string, input: unknown) => mocks.createModule(orgId, input),
+      createModule: (orgId: string, input: unknown) =>
+        mocks.createModule(orgId, input),
     },
   }),
 }))
@@ -27,13 +28,20 @@ const { GET, POST } = await import('./route.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.requireAccess.mockResolvedValue({ response: null, orgId: 'org_1', userId: 'user_1' })
+  mocks.requireAccess.mockResolvedValue({
+    response: null,
+    orgId: 'org_1',
+    userId: 'user_1',
+  })
   mocks.resolveKeys.mockResolvedValue(['projects.view'])
 })
 
 describe('GET /api/custom-modules', () => {
   it('lists modules with role keys from the access context', async () => {
-    mocks.listModules.mockResolvedValue({ data: { object: 'list', data: [] }, error: null })
+    mocks.listModules.mockResolvedValue({
+      data: { object: 'list', data: [] },
+      error: null,
+    })
     const response = await GET()
     expect(mocks.requireAccess).toHaveBeenCalledWith({
       module: 'custom-data',
@@ -47,7 +55,10 @@ describe('GET /api/custom-modules', () => {
 
 describe('POST /api/custom-modules', () => {
   it('creates a module for editors', async () => {
-    mocks.createModule.mockResolvedValue({ data: { id: 'cmod_1' }, error: null })
+    mocks.createModule.mockResolvedValue({
+      data: { id: 'cmod_1' },
+      error: null,
+    })
     const response = await POST(
       new NextRequest('http://localhost/api/custom-modules', {
         method: 'POST',
@@ -101,7 +112,10 @@ describe('POST /api/custom-modules', () => {
   })
 
   it('never reads role keys from the request body', async () => {
-    mocks.createModule.mockResolvedValue({ data: { id: 'cmod_1' }, error: null })
+    mocks.createModule.mockResolvedValue({
+      data: { id: 'cmod_1' },
+      error: null,
+    })
     const response = await POST(
       new NextRequest('http://localhost/api/custom-modules', {
         method: 'POST',

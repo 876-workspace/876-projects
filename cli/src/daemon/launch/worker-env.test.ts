@@ -23,7 +23,6 @@ const params = {
 }
 
 describe('worker env', () => {
-
   it('omits unset optional variables', () => {
     const injection = workerInjection({
       ...params,

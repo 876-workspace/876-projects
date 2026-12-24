@@ -57,7 +57,6 @@ function map(relations: SystemMap['relations']): SystemMap {
 }
 
 describe('SystemMapView', () => {
-
   it('shows In another project for a relation with a null target', () => {
     render(
       <SystemMapView

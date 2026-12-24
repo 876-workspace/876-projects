@@ -55,7 +55,11 @@ function buildSeededFakeDb(extraPlans: FakePlanRecord[] = []) {
         if (typeof aliasFilter === 'string') {
           if (!row.aliasKeys.includes(aliasFilter)) return false
         } else if (aliasFilter?.in) {
-          if (!aliasFilter.in.some((candidate) => row.aliasKeys.includes(candidate))) {
+          if (
+            !aliasFilter.in.some((candidate) =>
+              row.aliasKeys.includes(candidate)
+            )
+          ) {
             return false
           }
         }
@@ -94,7 +98,6 @@ function buildSeededFakeDb(extraPlans: FakePlanRecord[] = []) {
 }
 
 describe('resolveAccountPlan', () => {
-
   it('maps every non-null key in PLAN_KEY_BY_PROVIDER_LABEL to a plan present in SEED_PLANS', () => {
     const seededByProviderAndKey = new Set(
       SEED_PLANS.map((plan) => `${plan.providerKey}:${plan.key}`)
@@ -168,16 +171,21 @@ describe('resolveAccountPlan', () => {
       )
     ).toBeNull()
     expect(
-      await resolveAccountPlan({ providerKey: 'anthropic', planLabel: '   ' }, db)
+      await resolveAccountPlan(
+        { providerKey: 'anthropic', planLabel: '   ' },
+        db
+      )
     ).toBeNull()
     expect(
-      await resolveAccountPlan({ providerKey: 'anthropic', planLabel: null }, db)
+      await resolveAccountPlan(
+        { providerKey: 'anthropic', planLabel: null },
+        db
+      )
     ).toBeNull()
   })
 })
 
 describe('loadAccountPlansByIds', () => {
-
   it('loads shared and same-tenant plans while excluding other tenants', async () => {
     const { db, plans } = buildSeededFakeDb([
       {
@@ -187,7 +195,9 @@ describe('loadAccountPlansByIds', () => {
         key: 'team-custom',
         name: 'Team Custom',
         prices: [{ amount: '40', currency: 'USD', period: 'month' }],
-        buckets: [{ key: 'weekly', windowMinutes: 10080, notes: 'Custom pool' }],
+        buckets: [
+          { key: 'weekly', windowMinutes: 10080, notes: 'Custom pool' },
+        ],
         aliasKeys: [],
       },
       {

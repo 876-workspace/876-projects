@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { RICHDOC_MAX_DOCUMENT_BYTES, RICHDOC_MAX_DOCUMENT_CHARS, RICHDOC_MAX_LIST_DEPTH, RichDocError, parseRichDoc, validateRichDoc, type RichDocIssue } from './index.js'
+import {
+  RICHDOC_MAX_DOCUMENT_BYTES,
+  RICHDOC_MAX_DOCUMENT_CHARS,
+  RICHDOC_MAX_LIST_DEPTH,
+  RichDocError,
+  parseRichDoc,
+  validateRichDoc,
+  type RichDocIssue,
+} from './index.js'
 import { richText, testBlock, testDoc, testId } from './test-helpers.js'
 
 function issuesFor(input: unknown): RichDocIssue[] {

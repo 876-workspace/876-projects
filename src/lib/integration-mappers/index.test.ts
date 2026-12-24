@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { generateWebhookSecret, toUiImportJob, toUiImportPreview, toUiIntegrationClient, toUiMetricsSummary, toUiWebhookDelivery, toUiWebhookEndpoint } from './index.js'
+import {
+  generateWebhookSecret,
+  toUiImportJob,
+  toUiImportPreview,
+  toUiIntegrationClient,
+  toUiMetricsSummary,
+  toUiWebhookDelivery,
+  toUiWebhookEndpoint,
+} from './index.js'
 
 const apiClient = {
   object: 'projects.integration-client' as const,
@@ -58,7 +66,15 @@ const apiJob = {
   failureCount: 2,
   contentHash: 'hash',
   unmappedFields: ['Story Points'],
-  preview: [{ rowIndex: 0, kind: 'work-item', title: 'Ship', valid: true, errors: [] as string[] }],
+  preview: [
+    {
+      rowIndex: 0,
+      kind: 'work-item',
+      title: 'Ship',
+      valid: true,
+      errors: [] as string[],
+    },
+  ],
   notes: [],
   createdAt: 1700000000,
   updatedAt: 1700000000,
@@ -83,17 +99,21 @@ const apiSummary = {
 }
 
 describe('toUiIntegrationClient', () => {
-
   it('never exposes secret-adjacent fields', () => {
     const ui = toUiIntegrationClient(apiClient) as Record<string, unknown>
-    for (const key of ['secret', 'secretHash', 'keyPrefix', 'tenantId', 'organizationId']) {
+    for (const key of [
+      'secret',
+      'secretHash',
+      'keyPrefix',
+      'tenantId',
+      'organizationId',
+    ]) {
       expect(ui).not.toHaveProperty(key)
     }
   })
 })
 
 describe('toUiWebhookEndpoint', () => {
-
   it('never exposes the sealed secret', () => {
     const ui = toUiWebhookEndpoint(apiEndpoint) as Record<string, unknown>
     expect(ui).not.toHaveProperty('secret')
@@ -107,7 +127,8 @@ describe('toUiWebhookDelivery', () => {
 
   it('prefers an explicit event type when present', () => {
     expect(
-      toUiWebhookDelivery(apiDelivery({ eventType: 'work-item.created' })).eventType
+      toUiWebhookDelivery(apiDelivery({ eventType: 'work-item.created' }))
+        .eventType
     ).toBe('work-item.created')
   })
 
@@ -132,14 +153,28 @@ describe('toUiImportJob', () => {
 describe('toUiImportPreview', () => {
   it('numbers rows from one', () => {
     const rows = toUiImportPreview(apiJob.preview)
-    expect(rows[0]).toMatchObject({ rowNumber: 1, title: 'Ship', status: 'valid' })
+    expect(rows[0]).toMatchObject({
+      rowNumber: 1,
+      title: 'Ship',
+      status: 'valid',
+    })
   })
 
   it('maps an empty title to null and invalid rows', () => {
     const rows = toUiImportPreview([
-      { rowIndex: 4, kind: 'work-item', title: '', valid: false, errors: ['Missing title'] },
+      {
+        rowIndex: 4,
+        kind: 'work-item',
+        title: '',
+        valid: false,
+        errors: ['Missing title'],
+      },
     ])
-    expect(rows[0]).toMatchObject({ rowNumber: 5, title: null, status: 'invalid' })
+    expect(rows[0]).toMatchObject({
+      rowNumber: 5,
+      title: null,
+      status: 'invalid',
+    })
   })
 })
 

@@ -74,7 +74,6 @@ describe('buildProjectIssueViewSections', () => {
 })
 
 describe('buildSaveableIssueFilter', () => {
-
   it('serializes My work and Team as filter conditions', () => {
     const filter = buildSaveableIssueFilter({
       assignee: 'usr_1',

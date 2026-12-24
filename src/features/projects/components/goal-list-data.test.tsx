@@ -67,32 +67,53 @@ describe('GoalListData', () => {
 
   it('shows real project and member names, but not raw reference IDs when those names are unavailable', async () => {
     mocks.listGoals.mockResolvedValue({
-      data: { data: [{ ...GOAL, ownerUserId: 'usr_former_123' }] }, error: null,
+      data: { data: [{ ...GOAL, ownerUserId: 'usr_former_123' }] },
+      error: null,
     })
-    let markup = renderToStaticMarkup(await GoalListData({ filterStatus: 'active' }))
+    let markup = renderToStaticMarkup(
+      await GoalListData({ filterStatus: 'active' })
+    )
     expect(markup).toContain('Project unavailable')
     expect(markup).toContain('Former member')
     expect(markup).not.toContain('project-1')
     expect(markup).not.toContain('usr_former_123')
 
-    mocks.listProjects.mockResolvedValue({ data: { data: [{ id: GOAL.projectId, name: 'Release Team' }] }, error: null })
-    mocks.memberLabels.mockResolvedValue({ labels: { usr_former_123: 'Ada Lovelace' }, error: null })
-    markup = renderToStaticMarkup(await GoalListData({ filterStatus: 'active' }))
+    mocks.listProjects.mockResolvedValue({
+      data: { data: [{ id: GOAL.projectId, name: 'Release Team' }] },
+      error: null,
+    })
+    mocks.memberLabels.mockResolvedValue({
+      labels: { usr_former_123: 'Ada Lovelace' },
+      error: null,
+    })
+    markup = renderToStaticMarkup(
+      await GoalListData({ filterStatus: 'active' })
+    )
     expect(markup).toContain('Release Team')
     expect(markup).toContain('Ada Lovelace')
   })
 
   it('preserves status, owner, team and project when paging', async () => {
     mocks.listGoals.mockResolvedValue({
-      data: { data: [GOAL], has_more: true }, error: null,
+      data: { data: [GOAL], has_more: true },
+      error: null,
     })
-    const html = renderToStaticMarkup(await GoalListData({
-      filterStatus: 'active', teamId: 'team_1', ownerUserId: 'user_1',
-      project: 'project-1', after: 'goal_0',
-    }))
+    const html = renderToStaticMarkup(
+      await GoalListData({
+        filterStatus: 'active',
+        teamId: 'team_1',
+        ownerUserId: 'user_1',
+        project: 'project-1',
+        after: 'goal_0',
+      })
+    )
     expect(mocks.listGoals).toHaveBeenLastCalledWith('org_1', {
-      status: 'open', teamId: 'team_1', ownerUserId: 'user_1',
-      projectId: 'project-1', after: 'goal_0', limit: 25,
+      status: 'open',
+      teamId: 'team_1',
+      ownerUserId: 'user_1',
+      projectId: 'project-1',
+      after: 'goal_0',
+      limit: 25,
     })
     expect(html).toContain('after=goal-1')
     expect(html).toContain('ownerUserId=user_1')

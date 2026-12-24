@@ -1,7 +1,10 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { docsRuleStatusVocabulary, docsUnitStatusVocabulary } from '@876/projects/docs-vocabulary'
+import {
+  docsRuleStatusVocabulary,
+  docsUnitStatusVocabulary,
+} from '@876/projects/docs-vocabulary'
 
 import { DocsTrustLine } from './docs-trust-line.js'
 
@@ -13,7 +16,6 @@ afterEach(() => {
 const verifiedAt = 1_700_000_000
 
 describe('DocsTrustLine', () => {
-
   it('renders the verified phrase with a date in the reader’s locale and no time', () => {
     vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
     const { container } = render(

@@ -47,7 +47,6 @@ beforeEach(() => {
 })
 
 describe('PATCH /api/capacity/[capacityId]', () => {
-
   it('decodes an encoded capacity id', async () => {
     await PATCH(patch({ minutesPerWeek: 2250 }), {
       params: Promise.resolve({ capacityId: 'cap%2Fone%20two' }),

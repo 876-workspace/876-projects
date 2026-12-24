@@ -1,11 +1,20 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildAiDeliveryHref, buildDrillBreadcrumbs, drillDownRowState, formatUsageDuration, formatUsageRowCost, resolveInitialBreakdown, splitModelEffort, switchBreakdownState, totalRowTokens } from './ai-delivery-drilldown.js'
+import {
+  buildAiDeliveryHref,
+  buildDrillBreadcrumbs,
+  drillDownRowState,
+  formatUsageDuration,
+  formatUsageRowCost,
+  resolveInitialBreakdown,
+  splitModelEffort,
+  switchBreakdownState,
+  totalRowTokens,
+} from './ai-delivery-drilldown.js'
 
 const PERIOD = { from: 100, to: 200, projectId: 'prj_1' }
 
 describe('ai-delivery-drilldown', () => {
-
   it('drills from developer to family, family with children to child family, leaf family to model, and model to effort', () => {
     const fromDev = drillDownRowState({ breakdown: 'developer' }, 'anthropic')
     expect(fromDev).toEqual({ breakdown: 'family', developer: 'anthropic' })
@@ -19,9 +28,13 @@ describe('ai-delivery-drilldown', () => {
       family: 'claude',
     })
 
-    const fromLeafFamily = drillDownRowState(fromParentFamily!, 'claude-sonnet', {
-      familyHasChildren: false,
-    })
+    const fromLeafFamily = drillDownRowState(
+      fromParentFamily!,
+      'claude-sonnet',
+      {
+        familyHasChildren: false,
+      }
+    )
     expect(fromLeafFamily).toEqual({
       breakdown: 'model',
       developer: 'anthropic',
@@ -200,7 +213,10 @@ describe('ai-delivery-drilldown', () => {
     expect(formatUsageDuration(12_340)).toBe('12.3s')
     expect(formatUsageDuration(125_000)).toBe('2m 5s')
     expect(
-      buildAiDeliveryHref(PERIOD, { breakdown: 'model-effort', developer: 'openai' })
+      buildAiDeliveryHref(PERIOD, {
+        breakdown: 'model-effort',
+        developer: 'openai',
+      })
     ).toBe(
       '/reports/ai-delivery?from=100&to=200&projectId=prj_1&breakdown=model-effort&developer=openai'
     )

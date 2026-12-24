@@ -22,7 +22,6 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('resolveDataTableLimit', () => {
-
   it('falls back to the default for an unsupported or missing value', () => {
     expect(resolveDataTableLimit('7')).toBe(20)
     expect(resolveDataTableLimit(undefined)).toBe(20)

@@ -12,7 +12,6 @@ afterEach(async () => {
 })
 
 describe('knowledge MCP resources (Phase 3)', () => {
-
   it('reads and writes statements, examples, settings, lifecycles, glossary terms, behaviour changes and knowledge sources with tenant isolation', async () => {
     const gA = await connectedGateway({ organizationId: 'org_alpha' })
     const gB = await connectedGateway({ organizationId: 'org_beta' })
@@ -229,11 +228,7 @@ describe('knowledge MCP resources (Phase 3)', () => {
     })
     expect(readB.isError).not.toBe(true)
     expect(textOf(readB)).not.toContain('Late fee')
-    expect(listB).toHaveBeenCalledWith(
-      'org_beta',
-      'prj_1',
-      expect.any(Object)
-    )
+    expect(listB).toHaveBeenCalledWith('org_beta', 'prj_1', expect.any(Object))
 
     const wroteStatement = await gA.client.callTool({
       name: 'projects_write',
@@ -409,7 +404,10 @@ describe('knowledge MCP resources (Phase 3)', () => {
     expect(unscopedGlossary.isError).toBe(true)
     expect(listTermsSpy).not.toHaveBeenCalled()
 
-    const listSourcesSpy = vi.spyOn(g.operator.knowledge.knowledgeSources, 'list')
+    const listSourcesSpy = vi.spyOn(
+      g.operator.knowledge.knowledgeSources,
+      'list'
+    )
     const workerSources = await g.client.callTool({
       name: 'projects_read',
       arguments: { resource: 'knowledge_source', action: 'list' },
@@ -417,10 +415,17 @@ describe('knowledge MCP resources (Phase 3)', () => {
     expect(workerSources.isError).toBe(true)
     expect(listSourcesSpy).not.toHaveBeenCalled()
 
-    const getSourceSpy = vi.spyOn(g.operator.knowledge.knowledgeSources, 'retrieve')
+    const getSourceSpy = vi.spyOn(
+      g.operator.knowledge.knowledgeSources,
+      'retrieve'
+    )
     const workerSourceGet = await g.client.callTool({
       name: 'projects_read',
-      arguments: { resource: 'knowledge_source', action: 'get', refs: ['ksrc_1'] },
+      arguments: {
+        resource: 'knowledge_source',
+        action: 'get',
+        refs: ['ksrc_1'],
+      },
     })
     expect(workerSourceGet.isError).toBe(true)
     expect(getSourceSpy).not.toHaveBeenCalled()
@@ -489,8 +494,14 @@ describe('knowledge MCP resources (Phase 3)', () => {
     })
     closers.push(reader.close)
 
-    const retrieveSpy = vi.spyOn(reader.operator.knowledge.glossaryTerms, 'retrieve')
-    const updateSpy = vi.spyOn(reader.operator.knowledge.glossaryTerms, 'update')
+    const retrieveSpy = vi.spyOn(
+      reader.operator.knowledge.glossaryTerms,
+      'retrieve'
+    )
+    const updateSpy = vi.spyOn(
+      reader.operator.knowledge.glossaryTerms,
+      'update'
+    )
     const denied = await reader.client.callTool({
       name: 'projects_write',
       arguments: {

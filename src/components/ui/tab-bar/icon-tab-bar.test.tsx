@@ -49,7 +49,6 @@ beforeAll(() => {
 afterEach(cleanup)
 
 describe('IconTabBar', () => {
-
   it('calls onSelect for button tabs', () => {
     const onSelect = vi.fn()
     render(
@@ -136,7 +135,6 @@ function swipe(target: Element, from: number, to: number, steps = 4) {
 }
 
 describe('TabPager', () => {
-
   it('goes to the next tab on a left swipe and shows it as pending', () => {
     const { pager, onNavigate } = renderPager()
     swipe(screen.getByText('Panel'), 300, 60)

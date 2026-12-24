@@ -61,7 +61,6 @@ const payment = {
 }
 
 describe('PaymentSchema', () => {
-
   it('rejects payment resources that omit amountRefunded', () => {
     const invalid = Object.fromEntries(
       Object.entries(payment).filter(([key]) => key !== 'amountRefunded')

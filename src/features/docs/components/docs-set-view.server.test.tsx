@@ -9,7 +9,6 @@ import * as docsSetMenuModule from './docs-set-menu.js'
 const here = dirname(fileURLToPath(import.meta.url))
 
 describe('DocsSetView (server render & RSC boundary — D1)', () => {
-
   it('keeps DocsSetView as a Server Component that never calls non-component exports from "use client" modules', () => {
     // docsMenuLabel must live in non-client docs-catalog.ts and never be exported from docs-set-menu.tsx.
     expect(typeof docsCatalogModule.docsMenuLabel).toBe('function')

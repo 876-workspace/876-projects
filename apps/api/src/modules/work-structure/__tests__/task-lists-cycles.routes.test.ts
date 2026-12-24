@@ -519,7 +519,6 @@ describe('task-list routes', () => {
 })
 
 describe('cycle routes', () => {
-
   it('filters cycles by derived status', async () => {
     const nowSeconds = Math.floor(Date.now() / 1000)
     cyclesRepo.listCycles.mockResolvedValue([
@@ -582,8 +581,12 @@ describe('cycle routes', () => {
   })
 
   it('does not let callers rewrite a completed Team cycle', async () => {
-    cyclesRepo.retrieveCycle.mockResolvedValue(cycleRow({ teamId: 'team_1', completedAt: 200n }))
-    const { status } = await requestJson('PATCH', `${ORG}/cycles/cyc_1`, { completedAt: null })
+    cyclesRepo.retrieveCycle.mockResolvedValue(
+      cycleRow({ teamId: 'team_1', completedAt: 200n })
+    )
+    const { status } = await requestJson('PATCH', `${ORG}/cycles/cyc_1`, {
+      completedAt: null,
+    })
     expect(status).toBe(400)
     expect(cyclesRepo.updateCycle).not.toHaveBeenCalled()
   })

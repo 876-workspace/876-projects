@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { TIME_CONTEXT_SERVICE, toTimeContext, unixSecondsToDateOnly } from './time.js'
+import {
+  TIME_CONTEXT_SERVICE,
+  toTimeContext,
+  unixSecondsToDateOnly,
+} from './time.js'
 
 describe('toTimeContext', () => {
   it('maps a project entry to the project context with itself as parent', () => {
@@ -31,7 +35,6 @@ describe('toTimeContext', () => {
 })
 
 describe('unixSecondsToDateOnly', () => {
-
   it('formats midnight boundaries without time leakage', () => {
     expect(unixSecondsToDateOnly(0)).toBe('1970-01-01')
   })

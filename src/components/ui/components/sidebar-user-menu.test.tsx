@@ -13,7 +13,6 @@ const user = {
 }
 
 describe('CompactUserMenu', () => {
-
   it('omits the account link when no origin is configured', async () => {
     const actor = userEvent.setup()
     render(<CompactUserMenu user={user} onSignOut={vi.fn()} />)

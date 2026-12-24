@@ -60,7 +60,9 @@ beforeEach(() => {
         outputText: true,
       },
       metadata: {
-        reasoningOptions: [{ type: 'effort', values: ['low', 'medium', 'high'] }],
+        reasoningOptions: [
+          { type: 'effort', values: ['low', 'medium', 'high'] },
+        ],
       },
       createdAt: 1785000000,
       updatedAt: 1788000000,
@@ -210,7 +212,6 @@ beforeEach(() => {
 })
 
 describe('AiCatalogModelPage (ModelDetailData)', () => {
-
   it('renders raw identifier, plain message, catalogue link, and executions when model is not in the catalogue', async () => {
     projectsMock.delivery.catalog.model.mockResolvedValue({
       data: null,

@@ -90,7 +90,6 @@ beforeEach(() => {
 })
 
 describe('AttachmentsPanel', () => {
-
   it('removes one attachment by its link id', async () => {
     renderPanel()
 

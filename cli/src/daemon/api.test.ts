@@ -72,7 +72,7 @@ describe('createDaemonApi deliver', () => {
       .mockResolvedValue({ data: { id: 'rep_1' }, error: null })
     const fakeHttp: DaemonHttpApi = {
       session: vi.fn(),
-    sessionStatus: vi.fn(),
+      sessionStatus: vi.fn(),
       reports: vi.fn(),
       brief: vi.fn(),
       get: vi.fn(),
@@ -204,7 +204,7 @@ describe('createDaemonApi deliver', () => {
     const postMock = vi.fn().mockResolvedValue({ data: command, error: null })
     const api = createDaemonApi({
       session: vi.fn(),
-    sessionStatus: vi.fn(),
+      sessionStatus: vi.fn(),
       reports: vi.fn(),
       brief: vi.fn(),
       get: getMock,
@@ -254,7 +254,9 @@ describe('createDaemonApi deliver', () => {
       .fn()
       .mockResolvedValueOnce({
         data: null,
-        error: { message: 'Invalid facts.runtimes: Unrecognized key: "runtimes"' },
+        error: {
+          message: 'Invalid facts.runtimes: Unrecognized key: "runtimes"',
+        },
       })
       .mockResolvedValueOnce({
         data: { draining: false, repositories: [] },
@@ -702,7 +704,7 @@ describe('createDaemonVerificationApi', () => {
       .mockResolvedValue({ data: { bound: true }, error: null })
     const fakeHttp: DaemonHttpApi = {
       session: vi.fn(),
-    sessionStatus: vi.fn(),
+      sessionStatus: vi.fn(),
       reports: vi.fn(),
       brief: vi.fn(),
       get: vi.fn(),
@@ -798,13 +800,23 @@ describe('fleet release queue board read', () => {
     const board = { machines: [] }
     const projection = { releaseQueues: [], moreReleaseQueues: false }
     vi.mocked(operator.get).mockResolvedValue({ data: board, error: null })
-    vi.mocked(signed.get).mockResolvedValueOnce({ data: projection, error: null })
-      .mockResolvedValueOnce({ data: null, error: { code: 'projects/forbidden', message: 'Denied' } })
+    vi.mocked(signed.get)
+      .mockResolvedValueOnce({ data: projection, error: null })
+      .mockResolvedValueOnce({
+        data: null,
+        error: { code: 'projects/forbidden', message: 'Denied' },
+      })
 
     const api = createDaemonApi(operator, null, { releaseQueueHttp: signed })
     expect(await api.executionBoard?.()).toEqual({ ...board, ...projection })
-    expect(operator.get).toHaveBeenLastCalledWith('/delivery/execution-requests', expect.any(AbortSignal))
-    expect(signed.get).toHaveBeenLastCalledWith('/delivery/release-queues', expect.any(AbortSignal))
+    expect(operator.get).toHaveBeenLastCalledWith(
+      '/delivery/execution-requests',
+      expect.any(AbortSignal)
+    )
+    expect(signed.get).toHaveBeenLastCalledWith(
+      '/delivery/release-queues',
+      expect.any(AbortSignal)
+    )
     expect(await api.executionBoard?.()).toEqual(board)
     expect(await createDaemonApi(operator).executionBoard?.()).toEqual(board)
     expect(signed.get).toHaveBeenCalledTimes(2)
@@ -819,8 +831,16 @@ describe('withoutUnrecognizedKeys', () => {
         { facts: { os: 'linux', a: 1, b: 2 } },
         'Invalid facts: Unrecognized keys: "a", "b"'
       )
-    ).toEqual({ body: { facts: { os: 'linux' } }, dropped: ['facts.a', 'facts.b'] })
-    expect(withoutUnrecognizedKeys({ facts: {} }, 'Invalid facts.x: Unrecognized key: "x"')).toBeNull()
+    ).toEqual({
+      body: { facts: { os: 'linux' } },
+      dropped: ['facts.a', 'facts.b'],
+    })
+    expect(
+      withoutUnrecognizedKeys(
+        { facts: {} },
+        'Invalid facts.x: Unrecognized key: "x"'
+      )
+    ).toBeNull()
     expect(withoutUnrecognizedKeys({}, 'Rate limited')).toBeNull()
   })
 })

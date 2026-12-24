@@ -7,7 +7,6 @@ import {
 } from './capacity-input.js'
 
 describe('parseHoursToMinutes', () => {
-
   it('converts quarter hours to minutes', () => {
     expect(parseHoursToMinutes('37.25')).toBe(2235)
     expect(parseHoursToMinutes('0.05')).toBe(3)

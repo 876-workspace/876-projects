@@ -6,7 +6,13 @@ import type {
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 
-import { MyWorkAgentWork, MyWorkAssigned, MyWorkEvents, MyWorkHeadline, MyWorkReminders } from './my-work-sections.js'
+import {
+  MyWorkAgentWork,
+  MyWorkAssigned,
+  MyWorkEvents,
+  MyWorkHeadline,
+  MyWorkReminders,
+} from './my-work-sections.js'
 import type { MyWorkResult } from '@/types/issues'
 
 const SEPTEMBER_20_2026 = Date.UTC(2026, 8, 20) / 1000
@@ -62,7 +68,6 @@ function agentIssue(
 }
 
 describe('MyWorkAssigned', () => {
-
   it('links each work item to its record and shows key, project, priority and due date', async () => {
     render(
       await MyWorkAssigned({
@@ -176,7 +181,6 @@ describe('MyWorkAssigned', () => {
 })
 
 describe('MyWorkAgentWork', () => {
-
   it('shows its own error', async () => {
     render(
       await MyWorkAgentWork({

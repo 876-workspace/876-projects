@@ -277,7 +277,12 @@ describe('Docs why', () => {
 
     const result = await why('org', 'project', 'entity', { canReadPlans: true })
     expect(result.error).toBeNull()
-    expect(mocks.statements).toHaveBeenCalledWith('tenant', 'project', ['entity'], 50)
+    expect(mocks.statements).toHaveBeenCalledWith(
+      'tenant',
+      'project',
+      ['entity'],
+      50
+    )
     expect(result.data?.statements).toEqual([stmt])
     expect(result.data?.decisions.map((d) => d.id)).toContain('dec_from_stmt')
 

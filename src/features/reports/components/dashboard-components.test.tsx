@@ -17,7 +17,6 @@ afterEach(() => {
 })
 
 describe('Phase 6 shared dashboard components', () => {
-
   it('switches tabs in TabbedRankedListTile and renders Console RankedList rows with share bars', () => {
     const { container } = render(
       <TabbedRankedListTile

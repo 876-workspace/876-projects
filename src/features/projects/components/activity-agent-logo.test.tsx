@@ -58,7 +58,6 @@ const codexExecution = {
 } as Execution
 
 describe('agent logo in activity history views', () => {
-
   it('resolves icons from metadata or label fallback and degrades cleanly for unknown agents', () => {
     expect(
       resolveActivityAgentIcon({ metadata: { harnessKey: 'claude-code' } })

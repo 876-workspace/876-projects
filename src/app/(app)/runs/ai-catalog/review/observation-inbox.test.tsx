@@ -149,9 +149,7 @@ describe('ObservationInboxRow', () => {
         modelKey: 'llama-4-scout',
       })
     })
-    expect(
-      await screen.findByText('Updated 14 executions')
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Updated 14 executions')).toBeInTheDocument()
     expect(mockRefresh).toHaveBeenCalled()
   })
 
@@ -254,9 +252,7 @@ describe('CatalogSyncStatus', () => {
       },
     ]
 
-    render(
-      <CatalogSyncStatus sources={sources} runs={runs} nowSeconds={NOW} />
-    )
+    render(<CatalogSyncStatus sources={sources} runs={runs} nowSeconds={NOW} />)
 
     expect(
       screen.getByText(/models\.dev hasn't synced since/i)

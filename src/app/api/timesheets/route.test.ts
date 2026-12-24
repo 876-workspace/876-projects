@@ -99,7 +99,9 @@ describe('POST /api/timesheets', () => {
   })
 
   it('rejects a payload that names its own worker', async () => {
-    const response = await POST(request({ ...PERIOD, workerId: 'usr_attacker' }))
+    const response = await POST(
+      request({ ...PERIOD, workerId: 'usr_attacker' })
+    )
 
     expect(response.status).toBe(422)
     expect(mocks.create).not.toHaveBeenCalled()

@@ -69,7 +69,6 @@ afterEach(() => {
 })
 
 describe('SharedRulesTable', () => {
-
   it('renders assigned Projects, size warning, Not checked status, and updates Applies to via picker', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
       new Response(JSON.stringify({ data: { drift: true } }), {
@@ -191,13 +190,10 @@ describe('SharedRulesTable', () => {
         })
       )
       .mockResolvedValueOnce(
-        new Response(
-          JSON.stringify({ data: { artifact: { id: 'g_new' } } }),
-          {
-            status: 201,
-            headers: { 'content-type': 'application/json' },
-          }
-        )
+        new Response(JSON.stringify({ data: { artifact: { id: 'g_new' } } }), {
+          status: 201,
+          headers: { 'content-type': 'application/json' },
+        })
       )
 
     render(
@@ -212,9 +208,7 @@ describe('SharedRulesTable', () => {
     })
     fireEvent.click(promoteBtn)
 
-    expect(
-      await screen.findByText('Slug already exists.')
-    ).toBeInTheDocument()
+    expect(await screen.findByText('Slug already exists.')).toBeInTheDocument()
 
     fireEvent.click(
       screen.getByRole('button', { name: 'Promote to shared rule' })

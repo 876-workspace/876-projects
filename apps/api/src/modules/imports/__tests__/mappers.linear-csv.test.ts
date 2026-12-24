@@ -6,7 +6,9 @@ import { buildPreviewRows } from '../imports.service.js'
 describe('mapLinearCsv', () => {
   it('rejects rows without a source ID so retries cannot create duplicates', () => {
     const result = mapLinearCsv('ID,Title\n,Ship\n')
-    expect(result.rowErrors).toEqual([{ rowIndex: 0, message: 'Linear issue ID is required.' }])
+    expect(result.rowErrors).toEqual([
+      { rowIndex: 0, message: 'Linear issue ID is required.' },
+    ])
   })
   it('maps Linear CSV rows including milestones to Goal names', () => {
     const csv = [

@@ -3,14 +3,19 @@ import '@testing-library/jest-dom/vitest'
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { INTEGRATION_SCOPES, IntegrationScopePicker } from './integration-scope-picker.js'
+import {
+  INTEGRATION_SCOPES,
+  IntegrationScopePicker,
+} from './integration-scope-picker.js'
 
 function scopeCheckbox(label: string): HTMLElement {
   return screen.getByRole('checkbox', { name: label })
 }
 
 function scopeInputs(): NodeListOf<HTMLInputElement> {
-  return document.querySelectorAll<HTMLInputElement>('input[type="checkbox"][name="scopes"]')
+  return document.querySelectorAll<HTMLInputElement>(
+    'input[type="checkbox"][name="scopes"]'
+  )
 }
 
 describe('IntegrationScopePicker', () => {

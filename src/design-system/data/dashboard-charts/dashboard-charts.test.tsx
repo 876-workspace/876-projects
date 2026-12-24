@@ -43,7 +43,6 @@ const huge: MetricResultOk = {
 }
 
 describe('Headline', () => {
-
   it('uses the compact stat at kpi size and tones a rise in failures as bad', () => {
     const { container } = render(
       <Headline

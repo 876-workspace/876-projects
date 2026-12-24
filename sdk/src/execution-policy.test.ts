@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { updateAccountInputSchema, upsertAccountInputSchema } from './index.js'
 
 describe('execution policy contracts', () => {
-
   it('lets only an account update, not an upsert, state data treatment', () => {
     expect(
       updateAccountInputSchema.safeParse({

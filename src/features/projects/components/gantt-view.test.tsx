@@ -118,9 +118,11 @@ describe('GanttView', () => {
       screen.getByRole('button', { name: /Interview customers/ }),
       { key: 'ArrowRight' }
     )
-    await waitFor(() => expect(mocks.warning).toHaveBeenCalledWith(
-      'Dates saved with a dependency conflict.'
-    ))
+    await waitFor(() =>
+      expect(mocks.warning).toHaveBeenCalledWith(
+        'Dates saved with a dependency conflict.'
+      )
+    )
     expect(mocks.refresh).toHaveBeenCalled()
   })
 

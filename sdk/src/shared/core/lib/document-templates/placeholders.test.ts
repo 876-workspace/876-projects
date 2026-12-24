@@ -17,7 +17,6 @@ const SECURITY_VALUES: [string, string][] = [
 ]
 
 describe('renderTemplateContent substitution', () => {
-
   it('substitutes several tokens on one line', () => {
     expect(
       renderTemplateContent('%document.number% on %document.date%', {

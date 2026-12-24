@@ -167,7 +167,6 @@ describe('apiIntroductionEvidence', () => {
 })
 
 describe('SDK contracts (D05)', () => {
-
   it('links a method’s parameter and return types to type pages, and names its endpoint', async () => {
     prisma.softwareEntity.findFirst.mockImplementation(
       async ({ where }: { where: { kind: string } }) =>

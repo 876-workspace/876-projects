@@ -37,7 +37,6 @@ describe('CRM catalog - exhaustive contract', () => {
 })
 
 describe('getError / toAppError / isError - value semantics', () => {
-
   it('returns independent objects on each call (no shared mutation)', () => {
     const a = getError('crm/request-not-found')
     const b = getError('crm/request-not-found')

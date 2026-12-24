@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import type { ProjectProgress } from '@876/projects/project-progress'
 
-import { describeAuthor, formatPrecisionDate, formatRatio, presentHealth, readinessChecks, sinceLastUpdate } from './overview-model.js'
+import {
+  describeAuthor,
+  formatPrecisionDate,
+  formatRatio,
+  presentHealth,
+  readinessChecks,
+  sinceLastUpdate,
+} from './overview-model.js'
 
 const DAY = 86_400
 const progress = (

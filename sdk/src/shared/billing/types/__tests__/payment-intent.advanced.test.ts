@@ -44,7 +44,6 @@ function aPaymentIntent(overrides: Record<string, unknown> = {}) {
 }
 
 describe('PaymentIntentSchema / unit / core validation', () => {
-
   it('rejects invalid status (strict enum)', () => {
     const result = PaymentIntentSchema.safeParse(
       aPaymentIntent({ status: 'UNKNOWN' } as any)

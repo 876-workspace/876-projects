@@ -16,7 +16,6 @@ import { createArtifactSource } from './artifact-source.js'
 const client = vi.mocked(planArtifactsClient, { deep: true })
 
 describe('createArtifactSource', () => {
-
   it('rejects list failures instead of reporting an empty project', async () => {
     client.list.mockResolvedValue({
       data: null,

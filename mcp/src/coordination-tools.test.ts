@@ -73,7 +73,6 @@ function setup(config: Record<string, unknown> = {}) {
 }
 
 describe('coordination tools', () => {
-
   it('delimits untrusted PR titles and Run text as data', async () => {
     const { handlers, client, draftContext } = setup()
     const injected =

@@ -1,7 +1,12 @@
 import type { CalendarEntry } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
-import { calendarEntriesByDay, calendarEntryDays, calendarEntryHref, sortCalendarEntries } from './calendar-entries.js'
+import {
+  calendarEntriesByDay,
+  calendarEntryDays,
+  calendarEntryHref,
+  sortCalendarEntries,
+} from './calendar-entries.js'
 
 const DAY = 86_400
 const DAY_START = Date.UTC(2026, 8, 14) / 1000

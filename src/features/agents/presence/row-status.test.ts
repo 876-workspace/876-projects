@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { countsSummary, groupRows, launchFailureCause, rowStatus } from './row-status'
+import {
+  countsSummary,
+  groupRows,
+  launchFailureCause,
+  rowStatus,
+} from './row-status'
 import type { PresenceExecution } from './types'
 
 const NOW = 10_000

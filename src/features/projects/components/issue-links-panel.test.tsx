@@ -182,7 +182,6 @@ describe('formatLag', () => {
 })
 
 describe('IssueLinksPanel', () => {
-
   it('adds a relationship immediately after choosing a search result', async () => {
     renderLinks({ relations: [] })
     await openAndSearch('relationships', 'unrelated', unrelated)

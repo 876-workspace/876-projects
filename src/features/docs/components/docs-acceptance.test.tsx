@@ -109,7 +109,6 @@ const detail = {
 } as unknown as DocsPageDetail
 
 describe('acceptance: the phone table of contents matches the reader article (F3)', () => {
-
   it('links only to sections that are open in the article, not inside the closed How it is built', () => {
     const unit = unitMetaFromPage(page)
     const mobile = render(<DocsMobileSections detail={detail} unit={unit} />)

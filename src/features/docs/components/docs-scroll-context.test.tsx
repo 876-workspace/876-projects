@@ -18,7 +18,20 @@ import {
   DocsFollowingCodePanel,
 } from './docs-code-panel.js'
 import { DocsReference } from './docs-reference.js'
-import { DocsScrollProvider, DocsScrollSection, SCROLL_SPY_CLICK_LOCK_MS, SCROLL_SPY_FALLBACK_TOP, SCROLL_SPY_TOP_OF_PAGE, continuousSectionHref, docsScrollBehavior, isSpyLocked, panelExamplesFor, pickActiveSection, replaceDocsUrl, useDocsScroll } from './docs-scroll-context.js'
+import {
+  DocsScrollProvider,
+  DocsScrollSection,
+  SCROLL_SPY_CLICK_LOCK_MS,
+  SCROLL_SPY_FALLBACK_TOP,
+  SCROLL_SPY_TOP_OF_PAGE,
+  continuousSectionHref,
+  docsScrollBehavior,
+  isSpyLocked,
+  panelExamplesFor,
+  pickActiveSection,
+  replaceDocsUrl,
+  useDocsScroll,
+} from './docs-scroll-context.js'
 import { DocsSetMenuNav } from './docs-set-menu.js'
 import { DocsShell } from './docs-shell.js'
 import { DocsTocNav } from './docs-toc.js'
@@ -141,7 +154,6 @@ afterEach(() => {
 })
 
 describe('pickActiveSection (spec §5.1)', () => {
-
   it('selects the first section at the top of the page (scrollY < 24)', () => {
     const entries = [
       { id: 'intro', top: 10, intersecting: false },
@@ -212,7 +224,6 @@ describe('pickActiveSection (spec §5.1)', () => {
 })
 
 describe('scroll-spy observer, TOC and 700 ms click lock', () => {
-
   it('holds the clicked TOC item for 700 ms and respects prefers-reduced-motion', () => {
     vi.useFakeTimers()
     const scrollIntoView = vi.fn()

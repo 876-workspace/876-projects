@@ -1,7 +1,10 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
 
-import { signWebhookBody, verifyWebhookSignature } from '../../../platform/webhook-signature.js'
+import {
+  signWebhookBody,
+  verifyWebhookSignature,
+} from '../../../platform/webhook-signature.js'
 
 describe('signWebhookBody', () => {
   it('matches a manually computed hmac', () => {

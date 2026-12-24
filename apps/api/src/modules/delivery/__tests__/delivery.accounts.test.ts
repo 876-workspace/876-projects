@@ -1046,7 +1046,6 @@ describe('Accounts, AccountInstances, and cross-machine convergence', () => {
   })
 
   describe('catalogue plan resolution on upsert', () => {
-
     it('skips resolution when an explicit owner-set planId is provided', async () => {
       const result = await upsertAccount('org_1', {
         accountRef: 'ref_owner_override',

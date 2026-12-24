@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 
 import { layoutDefaults } from './layouts.js'
 import { resolveDocumentTemplate } from './resolve.js'
-import { documentTemplateSettingsSchema, totalsCurrencyPosition } from './schema.js'
+import {
+  documentTemplateSettingsSchema,
+  totalsCurrencyPosition,
+} from './schema.js'
 
 describe('legacy stored templates', () => {
   it('parses a table stored before the new fields existed', () => {
@@ -86,7 +89,6 @@ describe('legacy stored templates', () => {
 })
 
 describe('totalsCurrencyPosition', () => {
-
   it('keeps an explicit none even when the legacy flag is on', () => {
     expect(
       totalsCurrencyPosition({
@@ -98,7 +100,6 @@ describe('totalsCurrencyPosition', () => {
 })
 
 describe('template overrides for table and totals', () => {
-
   it('rejects an unknown currency position', () => {
     // ARRANGE
     const defaults = layoutDefaults('standard', 'invoice')

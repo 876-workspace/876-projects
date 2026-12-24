@@ -28,7 +28,6 @@ function goal(id: string): VocabularyGoalRow {
 const window = { since: 1700000000, until: 1700100000 }
 
 describe('buildVocabularyMetrics', () => {
-
   it('excludes deleted rows from every denominator', () => {
     const result = buildVocabularyMetrics(
       [

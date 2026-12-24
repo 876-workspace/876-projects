@@ -23,7 +23,6 @@ function label(overrides: Partial<Label> = {}): Label {
 }
 
 describe('ProjectsLabelsTable', () => {
-
   it('lists group children under their group in desktop and phone views', () => {
     const { container } = render(
       <ProjectsLabelsTable

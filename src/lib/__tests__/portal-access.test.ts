@@ -1,9 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  probePortalGrant,
-  resolvePortalGrant,
-} from '../portal-access/index.js'
+import { probePortalGrant, resolvePortalGrant } from '../portal-access/index.js'
 
 function success(data: unknown = { data: [] }) {
   return { data, error: null }

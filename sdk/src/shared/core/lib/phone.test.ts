@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatPhone, listDialCodes, normalizePhone, parsePhone } from './phone.js'
+import {
+  formatPhone,
+  listDialCodes,
+  normalizePhone,
+  parsePhone,
+} from './phone.js'
 
 describe('normalizePhone', () => {
   it('normalizes raw Jamaican NANP digits', () => {
@@ -110,7 +115,6 @@ describe('parsePhone', () => {
 })
 
 describe('listDialCodes', () => {
-
   it('is sorted alphabetically by countryCode and de-duplicated', () => {
     const codes = listDialCodes()
     const countryCodes = codes.map((c) => c.countryCode)

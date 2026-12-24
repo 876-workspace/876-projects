@@ -34,10 +34,9 @@ function patchRequest(body: unknown) {
 }
 
 function deleteRequest() {
-  return new NextRequest(
-    'http://localhost/api/project-custom-fields/field_1',
-    { method: 'DELETE' }
-  )
+  return new NextRequest('http://localhost/api/project-custom-fields/field_1', {
+    method: 'DELETE',
+  })
 }
 
 beforeEach(() => {
@@ -51,7 +50,10 @@ beforeEach(() => {
 
 describe('PATCH /api/project-custom-fields/[id]', () => {
   it('updates a project field for editors', async () => {
-    mocks.updateField.mockResolvedValue({ data: { id: 'field_1' }, error: null })
+    mocks.updateField.mockResolvedValue({
+      data: { id: 'field_1' },
+      error: null,
+    })
     const response = await PATCH(
       patchRequest({ label: 'Business Unit', required: true }),
       context()
@@ -84,7 +86,6 @@ describe('PATCH /api/project-custom-fields/[id]', () => {
 })
 
 describe('DELETE /api/project-custom-fields/[id]', () => {
-
   it('returns 400 when the service rejects the delete', async () => {
     mocks.deleteField.mockResolvedValue({
       data: null,

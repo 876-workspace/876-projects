@@ -123,7 +123,6 @@ beforeEach(() => {
 })
 
 describe('project custom field routes', () => {
-
   it('maps a duplicate field key to a 409 conflict', async () => {
     repository.retrieveProjectCustomFieldByKey.mockResolvedValue(textField)
 

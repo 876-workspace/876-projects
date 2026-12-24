@@ -4,7 +4,6 @@ import { validateRichDocComment } from './index.js'
 import { richText, testBlock, testDoc, testId } from './test-helpers.js'
 
 describe('richdoc comment profile', () => {
-
   it('reports disallowed blocks with ids', () => {
     const result = validateRichDocComment(
       testDoc([

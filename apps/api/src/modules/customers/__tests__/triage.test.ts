@@ -17,7 +17,12 @@ import type {
 import type { InMemoryDbState } from './test-helpers.js'
 import { hashScopeBaselineSnapshot } from '../kernel/hash.js'
 import type { CustomersRouterHelpers } from '../kernel/host.js'
-import { ESTIMATOR_GUIDANCE_CHECKSUM, ESTIMATOR_GUIDANCE_PROMPT, TRIAGE_GUIDANCE_CHECKSUM, TRIAGE_GUIDANCE_PROMPT } from '../ai-guidance.js'
+import {
+  ESTIMATOR_GUIDANCE_CHECKSUM,
+  ESTIMATOR_GUIDANCE_PROMPT,
+  TRIAGE_GUIDANCE_CHECKSUM,
+  TRIAGE_GUIDANCE_PROMPT,
+} from '../ai-guidance.js'
 import type {
   CustomersCrm,
   CustomersCrmNote,

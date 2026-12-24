@@ -48,7 +48,6 @@ beforeEach(() => {
 })
 
 describe('resolveAttribution', () => {
-
   it('falls back to route gateway or harness route provider when model is absent', async () => {
     repository.findHarness.mockResolvedValue({
       id: 'aihar_1',
@@ -94,7 +93,6 @@ describe('resolveAttribution', () => {
 })
 
 describe('isKnownHarnessRoute', () => {
-
   it('returns false when both harness and route exist without a link', async () => {
     repository.findHarness.mockResolvedValue({ key: 'codex-cli' })
     repository.findRoute.mockResolvedValue({ key: 'cline-free' })

@@ -94,7 +94,6 @@ function jsonResponse(payload: unknown, status = 200): Response {
 }
 
 describe('createLaunchProjectsClient', () => {
-
   it('posts runtime events with bearer auth and counts accepted non-duplicate items', async () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse(

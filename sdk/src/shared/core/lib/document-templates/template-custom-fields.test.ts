@@ -5,7 +5,6 @@ import { resolveDocumentTemplate } from './resolve.js'
 import { documentTemplateSettingsSchema } from './schema.js'
 
 describe('template custom-field controls', () => {
-
   it('resolves a stored template without the new fields to the defaults', () => {
     const stored = {
       documentDetails: { showTitle: false },

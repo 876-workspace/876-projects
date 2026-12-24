@@ -1,10 +1,31 @@
 import { describe, expect, it } from 'vitest'
 
-import { briefsCreateSchema, briefsUpdateSchema, issueCommentSchema, issueCommentsSchema, issueCreateSchema, issueEventsSchema, issueGetSchema, issuesListSchema, issueUpdateSchema, developmentPolicyUpdateSchema, labelCreateSchema, labelsListSchema, goalsListSchema, projectGetSchema, projectsListSchema, verificationCreateSchema, verificationUpdateSchema, workflowStatesListSchema, workItemTypesListSchema, workspaceGetSchema, issuePlansUpsertSchema } from './schemas.js'
+import {
+  briefsCreateSchema,
+  briefsUpdateSchema,
+  issueCommentSchema,
+  issueCommentsSchema,
+  issueCreateSchema,
+  issueEventsSchema,
+  issueGetSchema,
+  issuesListSchema,
+  issueUpdateSchema,
+  developmentPolicyUpdateSchema,
+  labelCreateSchema,
+  labelsListSchema,
+  goalsListSchema,
+  projectGetSchema,
+  projectsListSchema,
+  verificationCreateSchema,
+  verificationUpdateSchema,
+  workflowStatesListSchema,
+  workItemTypesListSchema,
+  workspaceGetSchema,
+  issuePlansUpsertSchema,
+} from './schemas.js'
 
 describe('schemas', () => {
   describe('developmentPolicyUpdateSchema', () => {
-
     it('does not expose unsupported raw or full-payload capture modes', () => {
       expect(
         developmentPolicyUpdateSchema.safeParse({
@@ -37,7 +58,6 @@ describe('schemas', () => {
   })
 
   describe('issuesListSchema', () => {
-
     it('rejects invalid priority values', () => {
       const invalidSingle = issuesListSchema.safeParse({ priority: 'critical' })
       expect(invalidSingle.success).toBe(false)

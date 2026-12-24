@@ -3,7 +3,12 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import '@testing-library/jest-dom/vitest'
 
-import { DetailCard, DetailCardBody, DetailCardHeader, DetailCardRouteTabs } from './detail-card.js'
+import {
+  DetailCard,
+  DetailCardBody,
+  DetailCardHeader,
+  DetailCardRouteTabs,
+} from './detail-card.js'
 
 const mocks = vi.hoisted(() => ({ pathname: '/customers/cus_2kL9mN4q' }))
 
@@ -12,7 +17,6 @@ vi.mock('next/navigation', () => ({
 }))
 
 describe('DetailCardHeader', () => {
-
   it('renders closeHref as a link so a server layout needs no client boundary', () => {
     const consoleError = vi.spyOn(console, 'error').mockImplementation(() => {})
 

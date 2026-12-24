@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { parseOpenRouterCatalog } from '../sources/openrouter.js'
-import { extractOpenRouterModelName, mapOpenRouterCatalog } from '../sources/openrouter.mapping.js'
+import {
+  extractOpenRouterModelName,
+  mapOpenRouterCatalog,
+} from '../sources/openrouter.mapping.js'
 
 function sampleModel(overrides: Record<string, unknown> = {}) {
   return {
@@ -44,7 +47,6 @@ function sampleModel(overrides: Record<string, unknown> = {}) {
 }
 
 describe('openrouter author mapping & name helpers', () => {
-
   it('extracts the part after ": " in model names and preserves names without it', () => {
     expect(extractOpenRouterModelName('Anthropic: Claude Opus 4.6')).toBe(
       'Claude Opus 4.6'

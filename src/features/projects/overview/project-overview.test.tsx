@@ -405,7 +405,6 @@ describe('health through the composer', () => {
 })
 
 describe('updates, provenance and drafts', () => {
-
   it('asks for confirmation before deleting an update', async () => {
     mocks.deleteUpdate.mockResolvedValue({ data: {}, error: null })
     renderOverview({ updates: [update({ editedAt: NOW - 10 })] })
@@ -502,7 +501,6 @@ describe('progress', () => {
 })
 
 describe('resources', () => {
-
   it('does not offer pin forms to readers', () => {
     renderOverview({ canEdit: false })
     expect(
@@ -537,7 +535,6 @@ describe('readiness', () => {
 })
 
 describe('teams, members and label revisions', () => {
-
   it('sends expectedRevision when saving project labels and displays conflict error', async () => {
     mocks.labelsList.mockResolvedValue({
       data: {

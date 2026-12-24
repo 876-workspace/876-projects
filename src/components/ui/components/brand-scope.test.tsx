@@ -27,7 +27,6 @@ afterEach(() => {
 })
 
 describe('BrandScope', () => {
-
   it('keeps a green accent out of button fills', () => {
     const { container } = render(
       <BrandScope branding={{ accentColor: '#16a34a', appearance: 'system' }} />

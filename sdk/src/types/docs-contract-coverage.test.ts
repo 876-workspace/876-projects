@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { contractCoverageState, type ContractCoverageInput } from './docs-contract-coverage'
+import {
+  contractCoverageState,
+  type ContractCoverageInput,
+} from './docs-contract-coverage'
 
 const page = (
   overrides: Partial<NonNullable<ContractCoverageInput['page']>> = {}

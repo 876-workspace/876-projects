@@ -1,6 +1,12 @@
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { LIST_RESTORE_TTL_MS, clearListRestore, readListRestore, saveListRestore, syncListRestoreOwner } from './use-list-restore'
+import {
+  LIST_RESTORE_TTL_MS,
+  clearListRestore,
+  readListRestore,
+  saveListRestore,
+  syncListRestoreOwner,
+} from './use-list-restore'
 
 const entry = (scrollY: number) => ({
   rows: [{ id: String(scrollY) }],

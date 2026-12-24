@@ -34,7 +34,11 @@ const summary = {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.requireAccess.mockResolvedValue({ response: null, orgId: 'org_1', userId: 'user_1' })
+  mocks.requireAccess.mockResolvedValue({
+    response: null,
+    orgId: 'org_1',
+    userId: 'user_1',
+  })
   mocks.summary.mockResolvedValue({ data: summary, error: null })
 })
 

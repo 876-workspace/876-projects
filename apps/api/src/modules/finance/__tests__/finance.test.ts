@@ -472,7 +472,6 @@ beforeEach(() => {
 })
 
 describe('project billing config', () => {
-
   it('returns 404 when no billing config exists', async () => {
     const result = await requestJson(projectPath('/billing'), 'GET')
     expect(result.status).toBe(404)
@@ -503,7 +502,6 @@ describe('project billing config', () => {
 })
 
 describe('budgets', () => {
-
   it('rejects a budget with both amount and hours', async () => {
     const result = await requestJson(projectPath('/budgets'), 'POST', {
       scope: 'project',
@@ -550,7 +548,6 @@ describe('budgets', () => {
 })
 
 describe('rates', () => {
-
   it('creates a user rate without a project', async () => {
     const result = await requestJson(projectPath('/rates'), 'POST', {
       scope: 'user',
@@ -938,8 +935,16 @@ describe('invoice drafts', () => {
     const list = vi.fn().mockResolvedValue({
       data: {
         data: [
-          { projectsProjectId: 'prj_other', customerId: 'cus_other', currency: 'USD' },
-          { projectsProjectId: project.id, customerId: 'cus_linked', currency: 'EUR' },
+          {
+            projectsProjectId: 'prj_other',
+            customerId: 'cus_other',
+            currency: 'USD',
+          },
+          {
+            projectsProjectId: project.id,
+            customerId: 'cus_linked',
+            currency: 'EUR',
+          },
         ],
         has_more: true,
       },
@@ -965,7 +970,13 @@ describe('invoice drafts', () => {
   it('never drafts for another Billing project when the first page is incomplete', async () => {
     const list = vi.fn().mockResolvedValue({
       data: {
-        data: [{ projectsProjectId: 'prj_other', customerId: 'cus_other', currency: 'USD' }],
+        data: [
+          {
+            projectsProjectId: 'prj_other',
+            customerId: 'cus_other',
+            currency: 'USD',
+          },
+        ],
         has_more: true,
       },
       error: null,
@@ -1019,12 +1030,21 @@ it('limits project invoice summaries to the contact’s Billing customer when sp
     entryRow({ billedInvoiceId: 'inv_other', durationMinutes: 30 }),
   ])
   invoicesRetrieve
-    .mockResolvedValueOnce({ data: { customerId: 'cus_client', status: 'paid' }, error: null })
-    .mockResolvedValueOnce({ data: { customerId: 'cus_other', status: 'paid' }, error: null })
+    .mockResolvedValueOnce({
+      data: { customerId: 'cus_client', status: 'paid' },
+      error: null,
+    })
+    .mockResolvedValueOnce({
+      data: { customerId: 'cus_other', status: 'paid' },
+      error: null,
+    })
 
   const result = await listBilledInvoices('org_fin_1', project.id, 'cus_client')
 
   expect(result.error).toBeNull()
   expect(result.data?.map(({ invoiceId }) => invoiceId)).toEqual(['inv_client'])
-  expect(financeRepo.listBilledEntries).toHaveBeenCalledWith(tenant.id, project.id)
+  expect(financeRepo.listBilledEntries).toHaveBeenCalledWith(
+    tenant.id,
+    project.id
+  )
 })

@@ -186,12 +186,15 @@ describe('issue lints', () => {
         summary:
           '25+ proxy API routes under `/api/products`, `/api/modules`, `/api/features`, `/api/apps/[appId]/provisioning`, `/api/sessions/[id]` return `{ error: string }` instead of `{ data: null, error }`.',
       }).map((lint) => lint.code)
-    ).toEqual(expect.arrayContaining(['SUMMARY_TOO_LONG', 'SUMMARY_CONTAINS_CODE']))
+    ).toEqual(
+      expect.arrayContaining(['SUMMARY_TOO_LONG', 'SUMMARY_CONTAINS_CODE'])
+    )
 
     expect(
-      lintIssueSummary('Every module has docs', 'Phase 12 of plans/billing-docs.').map(
-        (lint) => lint.code
-      )
+      lintIssueSummary(
+        'Every module has docs',
+        'Phase 12 of plans/billing-docs.'
+      ).map((lint) => lint.code)
     ).toContain('SUMMARY_META_POINTER')
 
     expect(

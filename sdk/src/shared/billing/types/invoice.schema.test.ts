@@ -73,7 +73,6 @@ const paymentAllocation = {
 }
 
 describe('InvoiceDetailSchema payment history', () => {
-
   it('rejects a malformed payment allocation', () => {
     const parsed = InvoiceDetailSchema.safeParse({
       ...invoice(),
@@ -86,7 +85,6 @@ describe('InvoiceDetailSchema payment history', () => {
 })
 
 describe('invoices waiting for approval', () => {
-
   it('refuses an unknown status', () => {
     const parsed = InvoiceDetailSchema.safeParse({
       ...invoice(),

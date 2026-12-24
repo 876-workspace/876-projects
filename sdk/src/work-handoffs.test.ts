@@ -33,7 +33,6 @@ const input = {
 }
 
 describe('work handoff contracts', () => {
-
   it.each([
     [{ briefIds: [] }],
     [{ briefIds: ['a', 'a'] }],

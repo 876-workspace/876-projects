@@ -180,7 +180,6 @@ beforeEach(() => {
 })
 
 describe('WorkBreakdown', () => {
-
   it('keeps task lists without a goal in their own group', () => {
     const { container } = renderBreakdown()
 

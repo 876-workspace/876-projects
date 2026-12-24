@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { evaluateLayoutRules, toLayoutValue, type Layout, type LayoutRule } from './layout-rules.js'
+import {
+  evaluateLayoutRules,
+  toLayoutValue,
+  type Layout,
+  type LayoutRule,
+} from './layout-rules.js'
 
 function layout(
   overrides: Partial<Layout> = {},
@@ -318,7 +323,6 @@ describe('evaluateLayoutRules precedence', () => {
 })
 
 describe('toLayoutValue', () => {
-
   it('stringifies array items', () => {
     expect(toLayoutValue(['a', 1])).toEqual(['a', '1'])
   })

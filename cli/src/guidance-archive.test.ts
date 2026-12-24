@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { collectInstructions, commandGuidance, type GitRunner } from './guidance-archive.js'
+import {
+  collectInstructions,
+  commandGuidance,
+  type GitRunner,
+} from './guidance-archive.js'
 import type { HostEnvironment } from './env.js'
 import { type CliOutput } from './cli.js'
 

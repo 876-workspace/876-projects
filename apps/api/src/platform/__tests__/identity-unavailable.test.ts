@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { SessionIdentityUnavailable } from '../identity-unavailable.js'
 
 describe('SessionIdentityUnavailable', () => {
-
   it('matches the same-named error a hosted provider throws', () => {
     class HostedSessionIdentityUnavailable extends Error {
       constructor() {

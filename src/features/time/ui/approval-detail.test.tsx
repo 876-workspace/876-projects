@@ -47,7 +47,6 @@ function detailProps() {
 }
 
 describe('ApprovalDetail', () => {
-
   it('requires a reason to reject', async () => {
     const user = userEvent.setup()
     const props = detailProps()

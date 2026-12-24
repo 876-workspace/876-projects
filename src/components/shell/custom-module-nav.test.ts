@@ -6,7 +6,6 @@ import { resolveCustomModuleNavEntries } from '@/lib/custom-modules/module-acces
 import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
 
 describe('custom module navigation binding', () => {
-
   it('shows module entries to a projects viewer', () => {
     const resolved = resolveNavigation(
       [

@@ -171,7 +171,6 @@ describe('createDraft', () => {
 })
 
 describe('publishDraft', () => {
-
   it('delegates compatible publication replay and rejects missing revisions', async () => {
     mocks.revisions.getRevisionWithSections.mockResolvedValueOnce({
       revision: revisionRow({ state: 'published' }),

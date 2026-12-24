@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { assertSemanticGateProvenance, evidenceProvenanceSchema } from './trust.js'
+import {
+  assertSemanticGateProvenance,
+  evidenceProvenanceSchema,
+} from './trust.js'
 
 describe('evidence trust tiers', () => {
-
   it('rejects runtime-only provenance at semantic gates', () => {
     expect(assertSemanticGateProvenance('otlp')).toEqual({
       ok: false,

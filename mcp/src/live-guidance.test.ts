@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config.js'
-import { CHECK_INTERVAL_MS, DEGRADED_NOTICE, SETTINGS_UPDATED_NOTICE, createLiveGuidance, updatedNotice } from './live-guidance.js'
+import {
+  CHECK_INTERVAL_MS,
+  DEGRADED_NOTICE,
+  SETTINGS_UPDATED_NOTICE,
+  createLiveGuidance,
+  updatedNotice,
+} from './live-guidance.js'
 
 type Entry = {
   slug: string

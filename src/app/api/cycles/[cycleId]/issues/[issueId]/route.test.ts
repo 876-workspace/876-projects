@@ -35,7 +35,7 @@ describe('DELETE /api/cycles/[cycleId]/issues/[issueId]', () => {
   it('requires the projects edit permission', async () => {
     await DELETE(
       new Request('http://localhost/api/cycles/cyc_1/issues/iss_1'),
-      context(),
+      context()
     )
 
     expect(mocks.requireAccess).toHaveBeenCalledWith({

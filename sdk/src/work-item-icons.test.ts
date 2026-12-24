@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
 import { WORK_KINDS } from './types.js'
-import { WORK_ITEM_ICON_REGISTRY, resolveWorkItemIcon } from './work-item-icons.js'
+import {
+  WORK_ITEM_ICON_REGISTRY,
+  resolveWorkItemIcon,
+} from './work-item-icons.js'
 
 describe('resolveWorkItemIcon', () => {
-
   it('prefers the type icon over any work kind', () => {
     expect(
       resolveWorkItemIcon({ typeKey: 'bug', workKind: 'cleanup' })?.key
@@ -23,7 +25,9 @@ describe('resolveWorkItemIcon', () => {
   })
 
   it('returns null when nothing meaningful classifies the item', () => {
-    expect(resolveWorkItemIcon({ typeKey: 'task', workKind: null })?.key).toBe('task')
+    expect(resolveWorkItemIcon({ typeKey: 'task', workKind: null })?.key).toBe(
+      'task'
+    )
     expect(resolveWorkItemIcon({ typeKey: 'subtask' })?.key).toBe('subtask')
     expect(resolveWorkItemIcon({})).toBeNull()
     expect(
@@ -32,7 +36,9 @@ describe('resolveWorkItemIcon', () => {
   })
 
   it('returns null for unknown values instead of guessing', () => {
-    expect(resolveWorkItemIcon({ typeKey: 'custom-type', typeName: 'Support case' })).toMatchObject({
+    expect(
+      resolveWorkItemIcon({ typeKey: 'custom-type', typeName: 'Support case' })
+    ).toMatchObject({
       key: 'custom',
       label: 'Support case',
     })

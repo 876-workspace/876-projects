@@ -8,7 +8,6 @@ import {
 } from './textdiff.js'
 
 describe('diffMarkdownLines', () => {
-
   it('marks added and removed lines around context', () => {
     const diff = diffMarkdownLines(
       '# A\n\nOld line\nTail\n',

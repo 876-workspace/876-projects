@@ -80,7 +80,6 @@ beforeEach(() => {
 })
 
 describe('TimeEntriesPanel', () => {
-
   it('hides row actions entirely when the viewer cannot edit', () => {
     render(<TimeEntriesPanel rows={[row()]} {...PANEL} canEdit={false} />)
 

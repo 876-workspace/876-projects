@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { agentRoutingPolicySchema } from './agent-configuration.js'
-import { sanitizeRouteHealthDetail, upsertRouteHealthInputSchema } from './route-health.js'
+import {
+  sanitizeRouteHealthDetail,
+  upsertRouteHealthInputSchema,
+} from './route-health.js'
 
 describe('route health scope key and sanitization', () => {
-
   it('redacts secrets and truncates route health detail to 300 characters', () => {
     const redacted = sanitizeRouteHealthDetail(
       '429 quota reached with Bearer secret_token_1234567890 and api_key=mysecretkey123'

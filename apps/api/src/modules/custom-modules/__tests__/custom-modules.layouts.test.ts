@@ -59,7 +59,6 @@ beforeEach(() => {
 })
 
 describe('custom module layout entities', () => {
-
   it('rejects malformed custom module entities', () => {
     expect(() => layoutEntitySchema.parse('custom-module:Bad Key')).toThrow()
     expect(() => layoutEntitySchema.parse('custom-module:')).toThrow()
@@ -68,7 +67,6 @@ describe('custom module layout entities', () => {
 })
 
 describe('custom module layout validation', () => {
-
   it('rejects cf keys missing from the module', async () => {
     const result = await layoutsService.createLayout('org_1', {
       entity: 'custom-module:risk-log',

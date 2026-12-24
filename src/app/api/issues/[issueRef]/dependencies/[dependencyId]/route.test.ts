@@ -89,7 +89,10 @@ describe('PATCH /api/issues/[issueRef]/dependencies/[dependencyId]', () => {
   })
 
   it('rejects an unknown dependency type', async () => {
-    const response = await PATCH(patchRequest({ type: 'depends-on' }), context())
+    const response = await PATCH(
+      patchRequest({ type: 'depends-on' }),
+      context()
+    )
 
     expect(response.status).toBe(422)
     expect(mocks.update).not.toHaveBeenCalled()

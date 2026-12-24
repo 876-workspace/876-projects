@@ -26,7 +26,6 @@ function baseFile(overrides: Record<string, unknown> = {}) {
 }
 
 describe('security corpus on storage schemas', () => {
-
   it('rejects file ids that look like path traversal', () => {
     expect(fileSchema.safeParse(baseFile({ id: '../file_01' })).success).toBe(
       false

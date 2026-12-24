@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest'
 
 import type { AiBrandManifest } from './types.js'
-import { fallbackInitials, resolveBrandIcon, resolveHarnessBrand, resolveModelBrand, resolveProviderBrand } from './resolver.js'
+import {
+  fallbackInitials,
+  resolveBrandIcon,
+  resolveHarnessBrand,
+  resolveModelBrand,
+  resolveProviderBrand,
+} from './resolver.js'
 
 const manifest: AiBrandManifest = {
   'providers/anthropic': {
@@ -39,7 +45,6 @@ const manifest: AiBrandManifest = {
 }
 
 describe('resolveBrandIcon', () => {
-
   it('returns null for an unknown icon key', () => {
     expect(resolveBrandIcon('providers/zhipu', manifest)).toBeNull()
   })
@@ -89,7 +94,6 @@ describe('resolveModelBrand', () => {
 })
 
 describe('resolveHarnessBrand', () => {
-
   it('never borrows a provider logo for an unknown harness', () => {
     expect(
       resolveHarnessBrand(

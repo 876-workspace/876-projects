@@ -6,7 +6,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { formatRecordValue, RecordList } from './record-list.js'
 import type { CustomModuleRecord } from './types.js'
 
-function makeRecord(overrides?: Partial<CustomModuleRecord>): CustomModuleRecord {
+function makeRecord(
+  overrides?: Partial<CustomModuleRecord>
+): CustomModuleRecord {
   return {
     object: 'projects.custom-module-record',
     id: 'rec_1',

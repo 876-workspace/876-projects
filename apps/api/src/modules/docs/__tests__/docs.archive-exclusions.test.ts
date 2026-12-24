@@ -84,14 +84,16 @@ const state = vi.hoisted(() => {
 
   const prisma = {
     docsPage: {
-      count: vi.fn(async (args?: { where?: Record<string, unknown> }) =>
-        store.pages.filter((page) => matchesWhere(page, args?.where)).length
+      count: vi.fn(
+        async (args?: { where?: Record<string, unknown> }) =>
+          store.pages.filter((page) => matchesWhere(page, args?.where)).length
       ),
       findMany: vi.fn(async (args?: { where?: Record<string, unknown> }) =>
         store.pages.filter((page) => matchesWhere(page, args?.where))
       ),
-      findFirst: vi.fn(async (args?: { where?: Record<string, unknown> }) =>
-        store.pages.find((page) => matchesWhere(page, args?.where)) ?? null
+      findFirst: vi.fn(
+        async (args?: { where?: Record<string, unknown> }) =>
+          store.pages.find((page) => matchesWhere(page, args?.where)) ?? null
       ),
     },
     docsTeamspace: {

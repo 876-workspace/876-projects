@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
-import { createImportJobInputSchema, createIntegrationClientInputSchema, createWebhookEndpointInputSchema, exportTimeEntriesQuerySchema, listWebhookDeliveriesQuerySchema, MAX_IMPORT_BYTES, updateWebhookEndpointInputSchema } from '@/types/integrations'
+import {
+  createImportJobInputSchema,
+  createIntegrationClientInputSchema,
+  createWebhookEndpointInputSchema,
+  exportTimeEntriesQuerySchema,
+  listWebhookDeliveriesQuerySchema,
+  MAX_IMPORT_BYTES,
+  updateWebhookEndpointInputSchema,
+} from '@/types/integrations'
 
 describe('createIntegrationClientInputSchema', () => {
-
   it('rejects an empty name', () => {
     expect(
       createIntegrationClientInputSchema.safeParse({
@@ -47,7 +54,6 @@ describe('createIntegrationClientInputSchema', () => {
 })
 
 describe('webhook endpoint inputs', () => {
-
   it('rejects a plain http url', () => {
     expect(
       createWebhookEndpointInputSchema.safeParse({
@@ -90,7 +96,6 @@ describe('webhook endpoint inputs', () => {
 })
 
 describe('listWebhookDeliveriesQuerySchema', () => {
-
   it('rejects an unknown status', () => {
     expect(
       listWebhookDeliveriesQuerySchema.safeParse({ status: 'succeeded' })
@@ -112,7 +117,6 @@ describe('listWebhookDeliveriesQuerySchema', () => {
 })
 
 describe('createImportJobInputSchema', () => {
-
   it('rejects an unknown source', () => {
     expect(
       createImportJobInputSchema.safeParse({ source: 'excel', content: 'x' })
@@ -136,7 +140,6 @@ describe('createImportJobInputSchema', () => {
 })
 
 describe('export query schemas', () => {
-
   it('rejects a negative time-entries from bound', () => {
     expect(exportTimeEntriesQuerySchema.safeParse({ from: -1 }).success).toBe(
       false

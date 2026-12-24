@@ -128,7 +128,6 @@ beforeEach(() => {
 })
 
 describe('Recently completed card', () => {
-
   it('names the contributors and counts those not shown', () => {
     const people = [jo, { ...jo, userId: 'v', name: 'Al Roe' }]
     render(
@@ -460,7 +459,6 @@ const released: Row = {
 }
 
 describe('Goal and release rows', () => {
-
   // "_" marks a non-breaking space, so the line can only wrap at a plain one.
   it.each([
     [
@@ -556,16 +554,21 @@ describe('Row type tiles', () => {
     ],
     ['Goal completed', goalCompleted],
     ['Release published', released],
-  ] as const)('labels the row "%s" by its type, not its project', (label, row) => {
-    const { container } = render(card(feed(row)))
-    const tile = screen.getByRole('img', { name: label })
-    expect(tile).toHaveAttribute('data-slot', 'row-type')
-    expect(tile.querySelector('svg')).not.toBeNull()
-    // No project monogram in the tile or anywhere in the row.
-    expect(tile.textContent).toBe('')
-    expect(screen.queryByRole('img', { name: 'Projects' })).toBeNull()
-    expect(container.querySelectorAll('[data-slot="row-type"]')).toHaveLength(1)
-  })
+  ] as const)(
+    'labels the row "%s" by its type, not its project',
+    (label, row) => {
+      const { container } = render(card(feed(row)))
+      const tile = screen.getByRole('img', { name: label })
+      expect(tile).toHaveAttribute('data-slot', 'row-type')
+      expect(tile.querySelector('svg')).not.toBeNull()
+      // No project monogram in the tile or anywhere in the row.
+      expect(tile.textContent).toBe('')
+      expect(screen.queryByRole('img', { name: 'Projects' })).toBeNull()
+      expect(container.querySelectorAll('[data-slot="row-type"]')).toHaveLength(
+        1
+      )
+    }
+  )
 })
 
 describe('Row meta line', () => {

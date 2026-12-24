@@ -7,7 +7,16 @@ import {
   AI_MODEL_FAMILIES,
 } from '../../shared/ai-branding/index.js'
 import { seedPlanSchema } from './types.js'
-import { SEED_HARNESSES, SEED_HARNESS_MODELS, SEED_ORGANIZATIONS, SEED_PLANS, SEED_PROVIDERS, validateSeedCatalog, HARNESS_LAUNCH_PROFILES, harnessLaunchProfileSchema } from './index.js'
+import {
+  SEED_HARNESSES,
+  SEED_HARNESS_MODELS,
+  SEED_ORGANIZATIONS,
+  SEED_PLANS,
+  SEED_PROVIDERS,
+  validateSeedCatalog,
+  HARNESS_LAUNCH_PROFILES,
+  harnessLaunchProfileSchema,
+} from './index.js'
 
 describe('ai catalog seed validity', () => {
   it('validates every launch profile and binds each launcher exactly once', () => {

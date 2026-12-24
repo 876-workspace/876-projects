@@ -27,7 +27,6 @@ function expectJsonCall(path: string, method: string, body: unknown) {
 }
 
 describe('work-structure browser clients', () => {
-
   it('patches and deletes an encoded work-item type id', async () => {
     await workItemTypesClient.update('type 1/x', { name: 'Bug' })
     expectJsonCall('/api/work-item-types/type%201%2Fx', 'PATCH', {

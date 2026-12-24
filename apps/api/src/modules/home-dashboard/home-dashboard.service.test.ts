@@ -222,7 +222,9 @@ beforeEach(() => {
   mocks.retrieveUser.mockResolvedValue({ data: null, error: null })
   vi.spyOn(providers.identity, 'createHostPlatformClient').mockReturnValue({
     users: { retrieve: mocks.retrieveUser },
-  } as unknown as ReturnType<typeof providers.identity.createHostPlatformClient>)
+  } as unknown as ReturnType<
+    typeof providers.identity.createHostPlatformClient
+  >)
 })
 
 describe('Home dashboard projection', () => {
@@ -290,17 +292,29 @@ describe('Home dashboard projection', () => {
 
     expect(result.error).toBeNull()
     expect(mocks.listIssues).toHaveBeenCalledTimes(2)
-    expect(mocks.listIssues).toHaveBeenNthCalledWith(1, 'org_1', {
-      status_ids: customStates.map((state) => state.id).join(','),
-      limit: 100,
-      order: 'updated',
-    }, undefined, {})
-    expect(mocks.listIssues).toHaveBeenNthCalledWith(2, 'org_1', {
-      status_ids: customStates.map((state) => state.id).join(','),
-      assignee: 'user_1',
-      limit: 100,
-      order: 'priority',
-    }, undefined, {})
+    expect(mocks.listIssues).toHaveBeenNthCalledWith(
+      1,
+      'org_1',
+      {
+        status_ids: customStates.map((state) => state.id).join(','),
+        limit: 100,
+        order: 'updated',
+      },
+      undefined,
+      {}
+    )
+    expect(mocks.listIssues).toHaveBeenNthCalledWith(
+      2,
+      'org_1',
+      {
+        status_ids: customStates.map((state) => state.id).join(','),
+        assignee: 'user_1',
+        limit: 100,
+        order: 'priority',
+      },
+      undefined,
+      {}
+    )
   })
 
   it('omits issue and project reads when their modules are disabled', async () => {
@@ -333,7 +347,8 @@ describe('Home dashboard projection', () => {
     }))
     mocks.listProjects.mockImplementation(async (_orgId, query) => {
       const items = allOpen.filter(
-        (item) => !query.memberUserId || item.members.includes(query.memberUserId)
+        (item) =>
+          !query.memberUserId || item.members.includes(query.memberUserId)
       )
       return listResult(items, items.length)
     })
@@ -363,12 +378,48 @@ describe('Home dashboard projection', () => {
   it('returns only the three open projects when member of three open and two completed projects', async () => {
     mocks.listProjects.mockResolvedValue(
       listResult([
-        { ...project, id: 'prj_1', key: 'P1', status: 'active', updatedAt: 100 },
-        { ...project, id: 'prj_2', key: 'P2', status: 'planned', updatedAt: 300 },
-        { ...project, id: 'prj_3', key: 'P3', status: 'paused', updatedAt: 200 },
-        { ...project, id: 'prj_4', key: 'P4', status: 'completed', updatedAt: 500 },
-        { ...project, id: 'prj_5', key: 'P5', status: 'completed', updatedAt: 400 },
-        { ...project, id: 'prj_6', key: 'P6', status: 'canceled', updatedAt: 600 },
+        {
+          ...project,
+          id: 'prj_1',
+          key: 'P1',
+          status: 'active',
+          updatedAt: 100,
+        },
+        {
+          ...project,
+          id: 'prj_2',
+          key: 'P2',
+          status: 'planned',
+          updatedAt: 300,
+        },
+        {
+          ...project,
+          id: 'prj_3',
+          key: 'P3',
+          status: 'paused',
+          updatedAt: 200,
+        },
+        {
+          ...project,
+          id: 'prj_4',
+          key: 'P4',
+          status: 'completed',
+          updatedAt: 500,
+        },
+        {
+          ...project,
+          id: 'prj_5',
+          key: 'P5',
+          status: 'completed',
+          updatedAt: 400,
+        },
+        {
+          ...project,
+          id: 'prj_6',
+          key: 'P6',
+          status: 'canceled',
+          updatedAt: 600,
+        },
       ])
     )
 
@@ -405,7 +456,8 @@ describe('Home dashboard projection', () => {
     }
     mocks.listProjects.mockImplementation(async (_orgId, query) => {
       const items = [busyNonMember, memberProject].filter(
-        (item) => !query.memberUserId || item.members.includes(query.memberUserId)
+        (item) =>
+          !query.memberUserId || item.members.includes(query.memberUserId)
       )
       return listResult(items, items.length)
     })
@@ -652,12 +704,15 @@ describe('Completed work views per viewer', () => {
   it.each([
     ['a forged team', 'team:xyz', false],
     ['For you for an admin', 'for-you', true],
-  ] as const)('refuses %s without reading the feed', async (_, scope, admin) => {
-    const result = await feed(viewer(['team_a'], admin), scope)
+  ] as const)(
+    'refuses %s without reading the feed',
+    async (_, scope, admin) => {
+      const result = await feed(viewer(['team_a'], admin), scope)
 
-    expect(result.error?.code).toBe('projects/invalid-issue-filter')
-    expect(mocks.readClosedFeed).not.toHaveBeenCalled()
-  })
+      expect(result.error?.code).toBe('projects/invalid-issue-filter')
+      expect(mocks.readClosedFeed).not.toHaveBeenCalled()
+    }
+  )
 })
 
 describe('Completed goals, releases and the quiet-day window', () => {

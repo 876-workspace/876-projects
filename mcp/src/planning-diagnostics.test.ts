@@ -27,8 +27,6 @@ describe('human title suggestions', () => {
     expect(humanTitleWarnings('Support PostgreSQL connection pooling')).toEqual(
       []
     )
-    expect(humanTitleWarnings('Make goal issues easy to inspect')).toEqual(
-      []
-    )
+    expect(humanTitleWarnings('Make goal issues easy to inspect')).toEqual([])
   })
 })

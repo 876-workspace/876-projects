@@ -7,7 +7,23 @@ import {
   computeInstallAccountRef,
 } from '@876/projects/agent-daemon'
 import type { HostEnvironment } from '../env.js'
-import { installRouteOf, applyDetectedAccounts, assertSafeEnvVarName, attachDetectedInstances, detectAccounts, mapLocalInstance, readAccountsConfig, readProviderAccountMetadata, resolveAccountEntryRef, resolveAccountRefFromParts, resolveAccountTargetRef, resolveRouteAccount, syncAccountsToApi, upsertLocalAccount, writeAccountsConfig } from './accounts.js'
+import {
+  installRouteOf,
+  applyDetectedAccounts,
+  assertSafeEnvVarName,
+  attachDetectedInstances,
+  detectAccounts,
+  mapLocalInstance,
+  readAccountsConfig,
+  readProviderAccountMetadata,
+  resolveAccountEntryRef,
+  resolveAccountRefFromParts,
+  resolveAccountTargetRef,
+  resolveRouteAccount,
+  syncAccountsToApi,
+  upsertLocalAccount,
+  writeAccountsConfig,
+} from './accounts.js'
 import { writeInstalls } from './test-installs.js'
 
 describe('accounts registry, salted refs, metadata readers, and API sync', () => {
@@ -787,7 +803,13 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       recursive: true,
     })
     await writeFile(
-      join(home, 'work-home', '.gemini', 'antigravity-cli', 'antigravity-oauth-token'),
+      join(
+        home,
+        'work-home',
+        '.gemini',
+        'antigravity-cli',
+        'antigravity-oauth-token'
+      ),
       'opaque-token-never-opened'
     )
     // Unsigned-in ~/.codex (no auth.json) must be skipped
@@ -823,7 +845,9 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     })
 
     const upsertAccount = vi.fn(async (input) => ({ ...input }) as never)
-    const upsertInstance = vi.fn(async (input) => ({ id: 'inst', ...input }) as never)
+    const upsertInstance = vi.fn(
+      async (input) => ({ id: 'inst', ...input }) as never
+    )
     const summary = await syncAccountsToApi({
       homeDir: home,
       machineId: 'foxy-boxy',
@@ -901,7 +925,9 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
 
     const logs: string[] = []
     const upsertAccount = vi.fn(async (input) => ({ ...input }) as never)
-    const upsertInstance = vi.fn(async (input) => ({ id: 'inst', ...input }) as never)
+    const upsertInstance = vi.fn(
+      async (input) => ({ id: 'inst', ...input }) as never
+    )
     const summary = await syncAccountsToApi({
       homeDir: home,
       machineId: 'hz1',
@@ -912,7 +938,9 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
       upsertInstance,
     })
 
-    expect(logs).toEqual(['accounts: claude and claude-alt are the same account'])
+    expect(logs).toEqual([
+      'accounts: claude and claude-alt are the same account',
+    ])
     expect(summary).toEqual({ accounts: 1, instances: 2, skipped: 0 })
 
     const saved = await readAccountsConfig(home)
@@ -928,10 +956,16 @@ describe('accounts registry, salted refs, metadata readers, and API sync', () =>
     expect(upsertAccount).toHaveBeenCalledTimes(1)
     expect(upsertInstance).toHaveBeenCalledTimes(2)
     expect(upsertInstance).toHaveBeenCalledWith(
-      expect.objectContaining({ accountRef: expectedRef, configLocation: '~/.claude' })
+      expect.objectContaining({
+        accountRef: expectedRef,
+        configLocation: '~/.claude',
+      })
     )
     expect(upsertInstance).toHaveBeenCalledWith(
-      expect.objectContaining({ accountRef: expectedRef, configLocation: '~/.claude-account2' })
+      expect.objectContaining({
+        accountRef: expectedRef,
+        configLocation: '~/.claude-account2',
+      })
     )
   })
 
@@ -1012,14 +1046,58 @@ describe('the reference of a provider account', () => {
   })
 
   it.each([
-    ['no salt, full saved reference', { salt: null, hashIdentity: 'synth-claude-4', explicitAccountRef: saved }, saved, 'high'],
-    ['no salt, malformed saved reference', { salt: null, hashIdentity: 'synth-claude-4', explicitAccountRef: malformed }, null, 'low'],
-    ['install with a saved reference', { kind: 'install', explicitAccountRef: saved }, fromInstall, 'high'],
-    ['install with a readable identity', { kind: 'install', hashIdentity: 'synth-claude-4' }, fromInstall, 'high'],
-    ['identity over a full saved reference', { hashIdentity: 'synth-claude-4', explicitAccountRef: saved }, fromIdentity, 'high'],
-    ['identity over a malformed saved reference', { hashIdentity: 'synth-claude-4', explicitAccountRef: malformed }, fromIdentity, 'high'],
-    ['no identity, full saved reference', { explicitAccountRef: saved }, saved, 'high'],
-    ['no identity, malformed saved reference', { explicitAccountRef: malformed }, fromInstall, 'low'],
+    [
+      'no salt, full saved reference',
+      { salt: null, hashIdentity: 'synth-claude-4', explicitAccountRef: saved },
+      saved,
+      'high',
+    ],
+    [
+      'no salt, malformed saved reference',
+      {
+        salt: null,
+        hashIdentity: 'synth-claude-4',
+        explicitAccountRef: malformed,
+      },
+      null,
+      'low',
+    ],
+    [
+      'install with a saved reference',
+      { kind: 'install', explicitAccountRef: saved },
+      fromInstall,
+      'high',
+    ],
+    [
+      'install with a readable identity',
+      { kind: 'install', hashIdentity: 'synth-claude-4' },
+      fromInstall,
+      'high',
+    ],
+    [
+      'identity over a full saved reference',
+      { hashIdentity: 'synth-claude-4', explicitAccountRef: saved },
+      fromIdentity,
+      'high',
+    ],
+    [
+      'identity over a malformed saved reference',
+      { hashIdentity: 'synth-claude-4', explicitAccountRef: malformed },
+      fromIdentity,
+      'high',
+    ],
+    [
+      'no identity, full saved reference',
+      { explicitAccountRef: saved },
+      saved,
+      'high',
+    ],
+    [
+      'no identity, malformed saved reference',
+      { explicitAccountRef: malformed },
+      fromInstall,
+      'low',
+    ],
     ['no identity, nothing saved', {}, fromInstall, 'low'],
   ] as const)('%s', (_name, overrides, accountRef, confidence) => {
     expect(resolveAccountRefFromParts({ ...parts, ...overrides })).toEqual({
@@ -1194,7 +1272,14 @@ describe('installRouteOf', () => {
     ['/root/agy2-home/.gemini', '/root/agy2-home'],
     ['/root/agy3-home', '/root/agy3-home'],
   ])('runs agy mapped to %s with HOME %s', (configDir, home) => {
-    expect(installRouteOf({ id: 'agy', harness: 'agy', accountKey: 'agy', configDir, confidence: 'low' }).env)
-      .toEqual({ HOME: home })
+    expect(
+      installRouteOf({
+        id: 'agy',
+        harness: 'agy',
+        accountKey: 'agy',
+        configDir,
+        confidence: 'low',
+      }).env
+    ).toEqual({ HOME: home })
   })
 })

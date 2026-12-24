@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { chooseListState } from './list-state'
 
 describe('chooseListState', () => {
-
   it('tells empty from no results', () => {
     expect(chooseListState({ error: null, count: 0, filtered: false })).toBe(
       'empty'

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { findTemplate, evaluateReport, evaluateDocument, extractSections } from './contracts.js'
+import {
+  findTemplate,
+  evaluateReport,
+  evaluateDocument,
+  extractSections,
+} from './contracts.js'
 import { systemGuidanceSeed } from './seed.js'
 import {
   AGENT_INSTRUCTIONS,
@@ -390,7 +395,8 @@ none.
   })
 
   it('uses one-Brief revision wording instead of stale "Create a new Brief" guidance (Nit 2)', () => {
-    const stalePattern = /create a new brief only when the assignment itself changes/i
+    const stalePattern =
+      /create a new brief only when the assignment itself changes/i
     expect(AGENT_INSTRUCTIONS).not.toMatch(stalePattern)
     expect(WORKER_INSTRUCTIONS).not.toMatch(stalePattern)
     expect(ORCHESTRATOR_INSTRUCTIONS).not.toMatch(stalePattern)

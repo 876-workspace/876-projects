@@ -72,10 +72,7 @@ describe('impact ordering', () => {
     ]
     expect(orderProducerFirst(nodes, edges)).toEqual(['p', 'y', 'x'])
     expect(
-      orderProducerFirst(nodes, [
-        ...edges,
-        { from: 'p', to: 'x' },
-      ])
+      orderProducerFirst(nodes, [...edges, { from: 'p', to: 'x' }])
     ).toHaveLength(3)
   })
 })
@@ -99,8 +96,46 @@ describe('compare and adoption helpers', () => {
 
   it('lists changelog lines after the running version', () => {
     const released = [
-      { id: '1', version: '0.1.0', artifact: null, billOfMaterials: null, changeEntries: [{ id: 'a', category: 'added', summary: 'One', breaking: false, migration: null, userVisible: true }] },
-      { id: '2', version: '0.2.0', artifact: null, billOfMaterials: null, changeEntries: [{ id: 'b', category: 'added', summary: 'Two', breaking: false, migration: null, userVisible: true }, { id: 'c', category: 'fixed', summary: 'Hidden', breaking: false, migration: null, userVisible: false }] },
+      {
+        id: '1',
+        version: '0.1.0',
+        artifact: null,
+        billOfMaterials: null,
+        changeEntries: [
+          {
+            id: 'a',
+            category: 'added',
+            summary: 'One',
+            breaking: false,
+            migration: null,
+            userVisible: true,
+          },
+        ],
+      },
+      {
+        id: '2',
+        version: '0.2.0',
+        artifact: null,
+        billOfMaterials: null,
+        changeEntries: [
+          {
+            id: 'b',
+            category: 'added',
+            summary: 'Two',
+            breaking: false,
+            migration: null,
+            userVisible: true,
+          },
+          {
+            id: 'c',
+            category: 'fixed',
+            summary: 'Hidden',
+            breaking: false,
+            migration: null,
+            userVisible: false,
+          },
+        ],
+      },
     ]
     expect(changelogLines(released, '0.1.0', '0.2.0')).toEqual(['- 0.2.0: Two'])
     expect(changelogLines(released, null, '0.2.0')).toEqual([
@@ -111,10 +146,7 @@ describe('compare and adoption helpers', () => {
 })
 
 describe('shipped state, freeze and highlights', () => {
-  const release = (
-    status: string,
-    deployments: Array<[string, number]>
-  ) => ({
+  const release = (status: string, deployments: Array<[string, number]>) => ({
     version: '0.2.0',
     status,
     releaseUnit: { tagPrefix: 'web' },
@@ -144,7 +176,9 @@ describe('shipped state, freeze and highlights', () => {
 
   it('treats a freeze as active until its end', () => {
     expect(freezeFromValue({ mode: 'off' }, 'organization', 10)).toBeNull()
-    expect(freezeFromValue({ mode: 'block', until: 5 }, 'organization', 10)).toBeNull()
+    expect(
+      freezeFromValue({ mode: 'block', until: 5 }, 'organization', 10)
+    ).toBeNull()
     expect(
       freezeFromValue({ mode: 'block', until: 50, reason: 'r' }, 'project', 10)
     ).toEqual({ mode: 'block', until: 50, reason: 'r', scope: 'project' })
@@ -152,8 +186,12 @@ describe('shipped state, freeze and highlights', () => {
   })
 
   it('shows only an approved public headline', () => {
-    expect(approvedHighlight({ public: { state: 'draft', headline: 'x' } })).toBeNull()
-    expect(approvedHighlight({ public: { state: 'approved', headline: 'x' } })).toBe('x')
+    expect(
+      approvedHighlight({ public: { state: 'draft', headline: 'x' } })
+    ).toBeNull()
+    expect(
+      approvedHighlight({ public: { state: 'approved', headline: 'x' } })
+    ).toBe('x')
     expect(approvedHighlight(null)).toBeNull()
   })
 })

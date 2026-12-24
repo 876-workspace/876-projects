@@ -49,7 +49,6 @@ function stubObserver() {
 }
 
 describe('PhoneRecordList', () => {
-
   it('loads more when the sentinel comes within 400px, and from the button', () => {
     stubObserver()
     const onLoadMore = vi.fn()

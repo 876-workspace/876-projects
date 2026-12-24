@@ -1,24 +1,38 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 import express from 'express'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { guidanceArtifactSchema, guidanceRevisionSchema } from '@876/projects/guidance'
-import { API_KEY_HEADER, SERVICE_TOKEN_HEADER } from '@876/projects/shared/core/service-auth/claims'
+import {
+  guidanceArtifactSchema,
+  guidanceRevisionSchema,
+} from '@876/projects/guidance'
+import {
+  API_KEY_HEADER,
+  SERVICE_TOKEN_HEADER,
+} from '@876/projects/shared/core/service-auth/claims'
 import { fakePrincipal } from '../../../test/fake-service-auth.js'
 import type { DeliveryLibraryRouterHelpers } from '../delivery-library.routes.js'
 
 const generatorMocks = vi.hoisted(() => ({
-  listProjectPinnedResources: vi.fn(async (_clients: unknown, _orgId: string, projectId: string) => ({
-    object: 'projects.delivery-library.project-pins',
-    projectId,
-    pinnedResources: [],
-    pinIds: ['pin_1'],
-  })),
+  listProjectPinnedResources: vi.fn(
+    async (_clients: unknown, _orgId: string, projectId: string) => ({
+      object: 'projects.delivery-library.project-pins',
+      projectId,
+      pinnedResources: [],
+      pinIds: ['pin_1'],
+    })
+  ),
 }))
 
 vi.mock('../generator/index.js', async (importOriginal) => ({
@@ -70,16 +84,27 @@ function runGit(cwd: string, args: string[]): string {
 
 function initGitRepo(
   dir: string,
-  files: Record<string, string>,
+  files: Record<string, string>
 ): { dir: string; sha: string } {
   writeFileTree(dir, files)
   runGit(dir, ['init', '-q'])
   runGit(dir, ['add', '-A'])
-  runGit(dir, ['-c', 'user.name=Test', '-c', 'user.email=test@876.invalid', 'commit', '-q', '-m', 'init'])
+  runGit(dir, [
+    '-c',
+    'user.name=Test',
+    '-c',
+    'user.email=test@876.invalid',
+    'commit',
+    '-q',
+    '-m',
+    'init',
+  ])
   return { dir, sha: runGit(dir, ['rev-parse', 'HEAD']) }
 }
 
-function createSampleLibraryFiles(overrides: Record<string, string> = {}): Record<string, string> {
+function createSampleLibraryFiles(
+  overrides: Record<string, string> = {}
+): Record<string, string> {
   return {
     'stacks/web-app.yaml': `
 key: web-app
@@ -174,7 +199,18 @@ function sha256Of(text: string): string {
 }
 
 function createInMemoryGuidanceAdmin(): GuidanceAdminClient & {
-  store: Map<string, { artifact: GuidanceAdminArtifactSummary & { kind: string; sourcePath: string | null; sourceRepositoryId: string | null; sourceSyncedAt: number | null }; revisions: Array<GuidanceAdminRevisionSummary & { bodyMarkdown: string }> }>
+  store: Map<
+    string,
+    {
+      artifact: GuidanceAdminArtifactSummary & {
+        kind: string
+        sourcePath: string | null
+        sourceRepositoryId: string | null
+        sourceSyncedAt: number | null
+      }
+      revisions: Array<GuidanceAdminRevisionSummary & { bodyMarkdown: string }>
+    }
+  >
   calls: { create: number; draft: number; release: number }
 } {
   const store = new Map<
@@ -200,7 +236,11 @@ function createInMemoryGuidanceAdmin(): GuidanceAdminClient & {
       if (!found) {
         return {
           data: null,
-          error: { code: 'projects/guidance-not-found', message: `Guidance "${slug}" not found`, status: 404 },
+          error: {
+            code: 'projects/guidance-not-found',
+            message: `Guidance "${slug}" not found`,
+            status: 404,
+          },
         }
       }
       return {
@@ -232,7 +272,10 @@ function createInMemoryGuidanceAdmin(): GuidanceAdminClient & {
       calls.draft += 1
       const found = store.get(slug)
       if (!found) {
-        return { data: null, error: { code: 'projects/guidance-not-found', status: 404 } }
+        return {
+          data: null,
+          error: { code: 'projects/guidance-not-found', status: 404 },
+        }
       }
       const last = found.revisions[found.revisions.length - 1]
       if (last && last.bodyMarkdown === input.bodyMarkdown) {
@@ -245,25 +288,52 @@ function createInMemoryGuidanceAdmin(): GuidanceAdminClient & {
         checksum: sha256Of(input.bodyMarkdown),
       }
       found.revisions.push(revision)
-      return { data: { drift: true, revision: { id: revision.id, revision: revision.revision } }, error: null }
+      return {
+        data: {
+          drift: true,
+          revision: { id: revision.id, revision: revision.revision },
+        },
+        error: null,
+      }
     },
     async release(_org, slug, input) {
       calls.release += 1
       const found = store.get(slug)
       if (!found) {
-        return { data: null, error: { code: 'projects/guidance-not-found', status: 404 } }
+        return {
+          data: null,
+          error: { code: 'projects/guidance-not-found', status: 404 },
+        }
       }
       if (input.action === 'publish-canary') {
         if (found.artifact.canaryRevisionId !== input.expectedRevisionId) {
-          return { data: null, error: { code: 'projects/conflict', message: 'Stale canary pointer' } }
+          return {
+            data: null,
+            error: {
+              code: 'projects/conflict',
+              message: 'Stale canary pointer',
+            },
+          }
         }
         found.artifact.canaryRevisionId = input.revisionId
       } else if (input.action === 'promote-stable') {
         if (found.artifact.canaryRevisionId !== input.revisionId) {
-          return { data: null, error: { code: 'projects/canary-required', message: 'Must publish canary first' } }
+          return {
+            data: null,
+            error: {
+              code: 'projects/canary-required',
+              message: 'Must publish canary first',
+            },
+          }
         }
         if (found.artifact.stableRevisionId !== input.expectedRevisionId) {
-          return { data: null, error: { code: 'projects/conflict', message: 'Stale stable pointer' } }
+          return {
+            data: null,
+            error: {
+              code: 'projects/conflict',
+              message: 'Stale stable pointer',
+            },
+          }
         }
         found.artifact.stableRevisionId = input.revisionId
       }
@@ -283,7 +353,12 @@ async function startTestApp(options: {
   deps?: Parameters<typeof createDeliveryLibraryRouter>[1]
 }) {
   const app = express()
-  if (options.workerAuth || options.authRole || options.authOrgId || options.sessionOrgId) {
+  if (
+    options.workerAuth ||
+    options.authRole ||
+    options.authOrgId ||
+    options.sessionOrgId
+  ) {
     app.use((_req, res, next) => {
       if (options.workerAuth || options.authRole || options.authOrgId) {
         res.locals.projectsAuth = {
@@ -305,19 +380,21 @@ async function startTestApp(options: {
         ? { ok: false, reason: options.scopeReason ?? 'forbidden' }
         : { ok: true, principal: fakePrincipal() },
     createRouter: () => express.Router({ mergeParams: true }),
-    requireModules: (...modules) => async (_req, res, next) => {
-      if (options.moduleEnabled === false) {
-        res.status(403).json({
-          data: null,
-          error: {
-            code: 'projects/module-disabled',
-            message: `Module(s) disabled: ${modules.join(', ')}`,
-          },
-        })
-        return
-      }
-      next()
-    },
+    requireModules:
+      (...modules) =>
+      async (_req, res, next) => {
+        if (options.moduleEnabled === false) {
+          res.status(403).json({
+            data: null,
+            error: {
+              code: 'projects/module-disabled',
+              message: `Module(s) disabled: ${modules.join(', ')}`,
+            },
+          })
+          return
+        }
+        next()
+      },
   }
 
   const defaultLibraryRoot =
@@ -340,7 +417,10 @@ async function startTestApp(options: {
   const baseUrl = `http://127.0.0.1:${address.port}`
   return {
     baseUrl,
-    close: () => new Promise<void>((resolve, reject) => server.close((err) => (err ? reject(err) : resolve()))),
+    close: () =>
+      new Promise<void>((resolve, reject) =>
+        server.close((err) => (err ? reject(err) : resolve()))
+      ),
   }
 }
 
@@ -364,7 +444,11 @@ describe('loadDeliveryLibrary & version ban', () => {
       expect(pin.checksum).toMatch(/^sha256:[a-f0-9]{64}$/)
       expect(pin.commitSha.length).toBeGreaterThan(0)
     }
-    expect(Object.values(library.pinsByPath).some((pin) => pin.path.startsWith('blueprints/'))).toBe(false)
+    expect(
+      Object.values(library.pinsByPath).some((pin) =>
+        pin.path.startsWith('blueprints/')
+      )
+    ).toBe(false)
     expect(findForbiddenVersionKeys(library)).toEqual([])
   })
 
@@ -375,19 +459,20 @@ describe('loadDeliveryLibrary & version ban', () => {
     })
     writeFileTree(dir, files)
 
-    await expect(loadDeliveryLibrary({ libraryRoot: dir })).rejects.toThrow(/Forbidden version/)
+    await expect(loadDeliveryLibrary({ libraryRoot: dir })).rejects.toThrow(
+      /Forbidden version/
+    )
 
     const nestedSchemaVersionDir = makeTempDir('dl-schema-version-ban-')
     writeFileTree(
       nestedSchemaVersionDir,
       createSampleLibraryFiles({
         'components/catalog.yaml': `${createSampleLibraryFiles()['components/catalog.yaml']}\nschemaVersion: 2\n`,
-      }),
+      })
     )
-    await expect(loadDeliveryLibrary({ libraryRoot: nestedSchemaVersionDir })).rejects.toThrow(
-      /Forbidden version/,
-    )
-
+    await expect(
+      loadDeliveryLibrary({ libraryRoot: nestedSchemaVersionDir })
+    ).rejects.toThrow(/Forbidden version/)
   })
 
   it('rejects non-permissive starter licenses and missing cross-references', async () => {
@@ -395,11 +480,10 @@ describe('loadDeliveryLibrary & version ban', () => {
     writeFileTree(
       gplDir,
       createSampleLibraryFiles({
-        'starters/demo-starter/starter.yaml': createSampleLibraryFiles()['starters/demo-starter/starter.yaml'].replace(
-          'license: MIT',
-          'license: GPL-3.0-only',
-        ),
-      }),
+        'starters/demo-starter/starter.yaml': createSampleLibraryFiles()[
+          'starters/demo-starter/starter.yaml'
+        ].replace('license: MIT', 'license: GPL-3.0-only'),
+      })
     )
     await expect(loadDeliveryLibrary({ libraryRoot: gplDir })).rejects.toThrow()
 
@@ -407,13 +491,14 @@ describe('loadDeliveryLibrary & version ban', () => {
     writeFileTree(
       brokenRefDir,
       createSampleLibraryFiles({
-        'starters/demo-starter/starter.yaml': createSampleLibraryFiles()['starters/demo-starter/starter.yaml'].replace(
-          'stack: web-app',
-          'stack: missing-stack',
-        ),
-      }),
+        'starters/demo-starter/starter.yaml': createSampleLibraryFiles()[
+          'starters/demo-starter/starter.yaml'
+        ].replace('stack: web-app', 'stack: missing-stack'),
+      })
     )
-    await expect(loadDeliveryLibrary({ libraryRoot: brokenRefDir })).rejects.toThrow(/missing stack/)
+    await expect(
+      loadDeliveryLibrary({ libraryRoot: brokenRefDir })
+    ).rejects.toThrow(/missing stack/)
   })
 })
 
@@ -433,10 +518,14 @@ describe('git commit SHA pinning & historical checkout', () => {
 
     const initialLoaded = await loadDeliveryLibrary({ libraryRoot: repoDir })
     expect(initialLoaded.headCommitSha).toBe(sha1)
-    expect(initialLoaded.pinsByPath['components/catalog.yaml']?.commitSha).toBe(sha1)
-    expect(initialLoaded.pinsByPath['stacks/web-app.yaml']?.commitSha).toBe(sha1)
+    expect(initialLoaded.pinsByPath['components/catalog.yaml']?.commitSha).toBe(
+      sha1
+    )
+    expect(initialLoaded.pinsByPath['stacks/web-app.yaml']?.commitSha).toBe(
+      sha1
+    )
     expect(initialLoaded.pinsByPath['components/catalog.yaml']?.checksum).toBe(
-      sha256Of(readFileSync(join(repoDir, 'components/catalog.yaml'), 'utf8')),
+      sha256Of(readFileSync(join(repoDir, 'components/catalog.yaml'), 'utf8'))
     )
 
     // Modify only the component and auth skill in commit 2; stack remains at sha1
@@ -444,14 +533,14 @@ describe('git commit SHA pinning & historical checkout', () => {
       join(repoDir, 'components/catalog.yaml'),
       initialFiles['components/catalog.yaml'].replace(
         'Read and manage structured items.',
-        'Updated read and manage structured items.',
+        'Updated read and manage structured items.'
       ),
-      'utf8',
+      'utf8'
     )
     writeFileSync(
       join(repoDir, 'skills/auth-skill/SKILL.md'),
       `${initialFiles['skills/auth-skill/SKILL.md']}\n- Rotate signing secrets quarterly.\n`,
-      'utf8',
+      'utf8'
     )
     runGit(repoDir, ['add', '.'])
     runGit(repoDir, ['commit', '-m', 'Update catalog component and auth skill'])
@@ -460,26 +549,39 @@ describe('git commit SHA pinning & historical checkout', () => {
 
     const updatedLoaded = await loadDeliveryLibrary({ libraryRoot: repoDir })
     expect(updatedLoaded.headCommitSha).toBe(sha2)
-    expect(updatedLoaded.pinsByPath['components/catalog.yaml']?.commitSha).toBe(sha2)
-    expect(updatedLoaded.pinsByPath['skills/auth-skill/SKILL.md']?.commitSha).toBe(sha2)
-    expect(updatedLoaded.pinsByPath['stacks/web-app.yaml']?.commitSha).toBe(sha1)
+    expect(updatedLoaded.pinsByPath['components/catalog.yaml']?.commitSha).toBe(
+      sha2
+    )
+    expect(
+      updatedLoaded.pinsByPath['skills/auth-skill/SKILL.md']?.commitSha
+    ).toBe(sha2)
+    expect(updatedLoaded.pinsByPath['stacks/web-app.yaml']?.commitSha).toBe(
+      sha1
+    )
 
     // Checkout old snapshot cleanly at commitShaPin = sha1 while working tree stays on sha2
-    const checkedOutInitial = await loadDeliveryLibrary({ libraryRoot: repoDir, commitShaPin: sha1 })
+    const checkedOutInitial = await loadDeliveryLibrary({
+      libraryRoot: repoDir,
+      commitShaPin: sha1,
+    })
     expect(checkedOutInitial.headCommitSha).toBe(sha1)
-    expect(checkedOutInitial.components.catalog?.summary).toBe('Read and manage structured items.')
-    expect(checkedOutInitial.pinsByPath['components/catalog.yaml']?.commitSha).toBe(sha1)
+    expect(checkedOutInitial.components.catalog?.summary).toBe(
+      'Read and manage structured items.'
+    )
+    expect(
+      checkedOutInitial.pinsByPath['components/catalog.yaml']?.commitSha
+    ).toBe(sha1)
 
     // Uncommitted working tree changes downgrade both resource pin and headCommitSha honestly
     writeFileSync(
       join(repoDir, 'quality/sec-baseline.md'),
       `${initialFiles['quality/sec-baseline.md']}\n- [ ] Uncommitted dev edit.\n`,
-      'utf8',
+      'utf8'
     )
     const dirtyLoaded = await loadDeliveryLibrary({ libraryRoot: repoDir })
-    expect(dirtyLoaded.pinsByPath['quality/sec-baseline.md']?.commitSha).toMatch(
-      /^uncommitted-[a-f0-9]{16}$/,
-    )
+    expect(
+      dirtyLoaded.pinsByPath['quality/sec-baseline.md']?.commitSha
+    ).toMatch(/^uncommitted-[a-f0-9]{16}$/)
     expect(dirtyLoaded.headCommitSha).toMatch(/^uncommitted-[a-f0-9]{16}$/)
     expect(dirtyLoaded.headCommitSha).not.toBe(sha2)
   })
@@ -498,32 +600,40 @@ describe('git commit SHA pinning & historical checkout', () => {
 
     const initialLoaded = await loadDeliveryLibrary({ libraryRoot: repoDir })
     const initialStackPin = initialLoaded.pinsByPath['stacks/web-app.yaml']
-    const initialStarterPin = initialLoaded.pinsByPath['starters/demo-starter/starter.yaml']
+    const initialStarterPin =
+      initialLoaded.pinsByPath['starters/demo-starter/starter.yaml']
 
     writeFileSync(
       join(repoDir, 'stacks/web-app.md'),
       `${initialFiles['stacks/web-app.md']}\nKeep database transactions isolated per tenant.\n`,
-      'utf8',
+      'utf8'
     )
     writeFileSync(
       join(repoDir, 'starters/demo-starter/LICENSE.md'),
       `${initialFiles['starters/demo-starter/LICENSE.md']}\nCopyright (c) Client Delivery.\n`,
-      'utf8',
+      'utf8'
     )
     runGit(repoDir, ['add', '.'])
-    runGit(repoDir, ['commit', '-m', 'Update stack companion markdown and starter license'])
+    runGit(repoDir, [
+      'commit',
+      '-m',
+      'Update stack companion markdown and starter license',
+    ])
     const companionSha = runGit(repoDir, ['rev-parse', 'HEAD'])
     expect(companionSha).not.toBe(initialSha)
 
     const updatedLoaded = await loadDeliveryLibrary({ libraryRoot: repoDir })
     const updatedStackPin = updatedLoaded.pinsByPath['stacks/web-app.yaml']
-    const updatedStarterPin = updatedLoaded.pinsByPath['starters/demo-starter/starter.yaml']
+    const updatedStarterPin =
+      updatedLoaded.pinsByPath['starters/demo-starter/starter.yaml']
 
     expect(updatedStackPin?.commitSha).toBe(companionSha)
     expect(updatedStackPin?.checksum).not.toBe(initialStackPin?.checksum)
     expect(updatedStarterPin?.commitSha).toBe(companionSha)
     expect(updatedStarterPin?.checksum).not.toBe(initialStarterPin?.checksum)
-    expect(updatedLoaded.pinsByPath['components/catalog.yaml']?.commitSha).toBe(initialSha)
+    expect(updatedLoaded.pinsByPath['components/catalog.yaml']?.commitSha).toBe(
+      initialSha
+    )
   })
 })
 
@@ -531,28 +641,44 @@ describe('createDeliveryLibraryGuidanceSource', () => {
   it('treats an absent optional checkout as no entries, but does not swallow a pinned checkout error', async () => {
     const absent = join(makeTempDir('dl-guidance-absent-'), 'delivery-library')
     const context = { organizationId: 'org_test', channel: 'stable' as const }
-    await expect(createDeliveryLibraryGuidanceSource({ libraryRoot: absent }).entries(context)).resolves.toEqual([])
-    await expect(createDeliveryLibraryGuidanceSource({
-      libraryRoot: absent,
-      commitShaPin: 'a'.repeat(40),
-    }).entries(context)).rejects.toThrow()
+    await expect(
+      createDeliveryLibraryGuidanceSource({ libraryRoot: absent }).entries(
+        context
+      )
+    ).resolves.toEqual([])
+    await expect(
+      createDeliveryLibraryGuidanceSource({
+        libraryRoot: absent,
+        commitShaPin: 'a'.repeat(40),
+      }).entries(context)
+    ).rejects.toThrow()
   })
 
   it('keeps malformed contents visible when the optional checkout exists', async () => {
     const dir = makeTempDir('dl-guidance-malformed-')
     mkdirSync(join(dir, 'skills', 'missing-metadata'), { recursive: true })
-    writeFileSync(join(dir, 'skills', 'missing-metadata', 'SKILL.md'), '# Not a valid skill')
+    writeFileSync(
+      join(dir, 'skills', 'missing-metadata', 'SKILL.md'),
+      '# Not a valid skill'
+    )
     const source = createDeliveryLibraryGuidanceSource({ libraryRoot: dir })
-    await expect(source.entries({ organizationId: 'org_test', channel: 'stable' }))
-      .rejects.toThrow(/frontmatter/)
+    await expect(
+      source.entries({ organizationId: 'org_test', channel: 'stable' })
+    ).rejects.toThrow(/frontmatter/)
   })
 
   it('emits valid GuidanceEntry records for skills, stacks, and quality with <= 120 card words', async () => {
-    const { dir } = initGitRepo(makeTempDir('dl-guidance-src-'), createSampleLibraryFiles())
+    const { dir } = initGitRepo(
+      makeTempDir('dl-guidance-src-'),
+      createSampleLibraryFiles()
+    )
     const source = createDeliveryLibraryGuidanceSource({ libraryRoot: dir })
     expect(source.id).toBe('delivery-library')
 
-    const entries = await source.entries({ organizationId: 'org_test', channel: 'stable' })
+    const entries = await source.entries({
+      organizationId: 'org_test',
+      channel: 'stable',
+    })
     const kinds = new Set(entries.map((e) => e.artifact.kind))
     expect(kinds).toEqual(new Set(['skill', 'guide', 'reference']))
     expect(entries.length).toBe(3)
@@ -572,7 +698,10 @@ describe('createDeliveryLibraryGuidanceSource', () => {
       expect(parsed.artifact.sourceSyncedAt!).toBeGreaterThan(1_700_000_000)
       expect(parsed.artifact.sourceSyncedAt!).toBeLessThan(10_000_000_000)
 
-      const cardWords = [parsed.revision.card.summary, ...parsed.revision.card.rules]
+      const cardWords = [
+        parsed.revision.card.summary,
+        ...parsed.revision.card.rules,
+      ]
         .join(' ')
         .trim()
         .split(/\s+/).length
@@ -598,7 +727,7 @@ describe('indexDeliveryLibraryToProjects', () => {
     // Dry run plans without mutating
     const dryRunRes = await indexDeliveryLibraryToProjects(
       { guidanceAdmin },
-      { organizationId: 'org_1', libraryRoot: repoDir, dryRun: true },
+      { organizationId: 'org_1', libraryRoot: repoDir, dryRun: true }
     )
     expect(dryRunRes.dryRun).toBe(true)
     expect(guidanceAdmin.calls.create).toBe(0)
@@ -606,11 +735,13 @@ describe('indexDeliveryLibraryToProjects', () => {
     // Initial sync creates template + guidance artifacts
     const sync1 = await indexDeliveryLibraryToProjects(
       { guidanceAdmin },
-      { organizationId: 'org_1', libraryRoot: repoDir },
+      { organizationId: 'org_1', libraryRoot: repoDir }
     )
     expect(sync1.counts.guidanceCreated).toBe(3) // 1 skill + 1 stack + 1 quality
     expect('templates' in sync1).toBe(false)
-    const authArtifact = guidanceAdmin.store.get('delivery-library/skills/auth-skill')?.artifact
+    const authArtifact = guidanceAdmin.store.get(
+      'delivery-library/skills/auth-skill'
+    )?.artifact
     expect(authArtifact?.sourceRevision).toBe(sha1)
     expect(authArtifact?.sourceSyncedAt).toBeTypeOf('number')
     expect(authArtifact?.sourceSyncedAt ?? 0).toBeGreaterThan(1_700_000_000)
@@ -620,7 +751,7 @@ describe('indexDeliveryLibraryToProjects', () => {
     const prevDraft = guidanceAdmin.calls.draft
     const sync2 = await indexDeliveryLibraryToProjects(
       { guidanceAdmin },
-      { organizationId: 'org_1', libraryRoot: repoDir },
+      { organizationId: 'org_1', libraryRoot: repoDir }
     )
     expect(sync2.counts.guidanceUnchanged).toBe(3)
     expect(guidanceAdmin.calls.draft).toBe(prevDraft)
@@ -629,37 +760,40 @@ describe('indexDeliveryLibraryToProjects', () => {
     writeFileSync(
       join(repoDir, 'skills/auth-skill/SKILL.md'),
       `${initialFiles['skills/auth-skill/SKILL.md']}\n- Audit session revocation daily.\n`,
-      'utf8',
+      'utf8'
     )
     runGit(repoDir, ['add', '.'])
     runGit(repoDir, ['commit', '-m', 'update auth skill rules'])
 
     const sync3 = await indexDeliveryLibraryToProjects(
       { guidanceAdmin },
-      { organizationId: 'org_1', libraryRoot: repoDir },
+      { organizationId: 'org_1', libraryRoot: repoDir }
     )
     expect(sync3.counts.guidanceUpdated).toBe(1)
     expect(sync3.counts.guidanceUnchanged).toBe(2)
-    const skillSync = sync3.guidance.find((g) => g.slug === 'delivery-library/skills/auth-skill')
+    const skillSync = sync3.guidance.find(
+      (g) => g.slug === 'delivery-library/skills/auth-skill'
+    )
     expect(skillSync?.action).toBe('updated')
 
     // Commit 3 modifies companion stack markdown; updates stack guidance, leaves skill/quality unchanged
     writeFileSync(
       join(repoDir, 'stacks/web-app.md'),
       `${initialFiles['stacks/web-app.md']}\nPrefer explicit idempotency keys on retries.\n`,
-      'utf8',
+      'utf8'
     )
     runGit(repoDir, ['add', '.'])
     runGit(repoDir, ['commit', '-m', 'update stack companion guide'])
 
     const sync4 = await indexDeliveryLibraryToProjects(
       { guidanceAdmin },
-      { organizationId: 'org_1', libraryRoot: repoDir },
+      { organizationId: 'org_1', libraryRoot: repoDir }
     )
     expect(sync4.counts.guidanceUpdated).toBe(1)
     expect(sync4.counts.guidanceUnchanged).toBe(2)
     expect(
-      sync4.guidance.find((g) => g.slug === 'delivery-library/stacks/web-app')?.action,
+      sync4.guidance.find((g) => g.slug === 'delivery-library/stacks/web-app')
+        ?.action
     ).toBe('updated')
   })
 })
@@ -668,7 +802,9 @@ describe('createDeliveryLibraryRouter', () => {
   it('enforces module gate and permission scope for every role', async () => {
     const disabled = await startTestApp({ moduleEnabled: false })
     try {
-      const res = await fetch(`${disabled.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`)
+      const res = await fetch(
+        `${disabled.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`
+      )
       expect(res.status).toBe(403)
       const body = (await res.json()) as { error: { code: string } }
       expect(body.error.code).toBe('projects/module-disabled')
@@ -676,9 +812,14 @@ describe('createDeliveryLibraryRouter', () => {
       await disabled.close()
     }
 
-    const forbidden = await startTestApp({ moduleEnabled: true, scopeOk: false })
+    const forbidden = await startTestApp({
+      moduleEnabled: true,
+      scopeOk: false,
+    })
     try {
-      const res = await fetch(`${forbidden.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`)
+      const res = await fetch(
+        `${forbidden.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`
+      )
       expect(res.status).toBe(403)
       const body = (await res.json()) as { error: { code: string } }
       expect(body.error.code).toBe('projects/forbidden')
@@ -686,9 +827,15 @@ describe('createDeliveryLibraryRouter', () => {
       await forbidden.close()
     }
 
-    const workerDenied = await startTestApp({ moduleEnabled: true, scopeOk: false, workerAuth: true })
+    const workerDenied = await startTestApp({
+      moduleEnabled: true,
+      scopeOk: false,
+      workerAuth: true,
+    })
     try {
-      const res = await fetch(`${workerDenied.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`)
+      const res = await fetch(
+        `${workerDenied.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`
+      )
       expect(res.status).toBe(403)
     } finally {
       await workerDenied.close()
@@ -703,11 +850,14 @@ describe('createDeliveryLibraryRouter', () => {
       authOrgId: 'org_other',
     })
     try {
-      const res = await fetch(`${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/sync`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ dryRun: true }),
-      })
+      const res = await fetch(
+        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/sync`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ dryRun: true }),
+        }
+      )
       expect(res.status).toBe(403)
     } finally {
       await srv.close()
@@ -723,19 +873,36 @@ describe('createDeliveryLibraryRouter', () => {
       expect(headers.get('x-projects-actor-permissions')).toBeNull()
       expect(headers.get('x-actor-session-token')).toBeNull()
       if (new URL(String(url)).pathname === '/service-tokens') {
-        expect(headers.get(API_KEY_HEADER)).toBe('configured-service-key-for-this-test')
-        return Response.json({ data: {
-          object: 'service-token', accessToken: 'exchanged-token', tokenType: 'Bearer',
-          expiresIn: 300, expiresAt: Math.floor(Date.now() / 1000) + 300,
-          audience: 'projects', scopes: ['projects.platform.manage'], organizationId: null,
-        }, error: null })
+        expect(headers.get(API_KEY_HEADER)).toBe(
+          'configured-service-key-for-this-test'
+        )
+        return Response.json({
+          data: {
+            object: 'service-token',
+            accessToken: 'exchanged-token',
+            tokenType: 'Bearer',
+            expiresIn: 300,
+            expiresAt: Math.floor(Date.now() / 1000) + 300,
+            audience: 'projects',
+            scopes: ['projects.platform.manage'],
+            organizationId: null,
+          },
+          error: null,
+        })
       }
       expect(headers.get(API_KEY_HEADER)).toBeNull()
       expect(headers.get(SERVICE_TOKEN_HEADER)).toBe('exchanged-token')
       expect(headers.get('x-request-id')).toBe('req_1')
-      return Response.json({ data: {
-        object: 'list', data: [], has_more: false, total_count: 0, url: new URL(String(url)).pathname,
-      }, error: null })
+      return Response.json({
+        data: {
+          object: 'list',
+          data: [],
+          has_more: false,
+          total_count: 0,
+          url: new URL(String(url)).pathname,
+        },
+        error: null,
+      })
     })
     const srv = await startTestApp({
       moduleEnabled: true,
@@ -746,21 +913,37 @@ describe('createDeliveryLibraryRouter', () => {
       },
     })
     try {
-      generatorMocks.listProjectPinnedResources.mockImplementationOnce(async (clients: unknown, orgId: string, projectId: string) => {
-        const result = await (clients as { resourcePins: { list(o: string, p: string): Promise<{ error: unknown }> } }).resourcePins.list(orgId, projectId)
-        if (result.error) throw result.error
-        return { object: 'projects.delivery-library.project-pins', projectId, pinnedResources: [], pinIds: [] }
-      })
-      const response = await fetch(`${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/projects/prj_1/pins`, {
-        headers: {
-          authorization: 'Bearer caller',
-          [API_KEY_HEADER]: 'caller-key',
-          [SERVICE_TOKEN_HEADER]: 'caller-token',
-          'x-actor-session-token': 'unverified-session-token',
-          'x-projects-actor-permissions': 'all',
-          'x-request-id': 'req_1',
-        },
-      })
+      generatorMocks.listProjectPinnedResources.mockImplementationOnce(
+        async (clients: unknown, orgId: string, projectId: string) => {
+          const result = await (
+            clients as {
+              resourcePins: {
+                list(o: string, p: string): Promise<{ error: unknown }>
+              }
+            }
+          ).resourcePins.list(orgId, projectId)
+          if (result.error) throw result.error
+          return {
+            object: 'projects.delivery-library.project-pins',
+            projectId,
+            pinnedResources: [],
+            pinIds: [],
+          }
+        }
+      )
+      const response = await fetch(
+        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/projects/prj_1/pins`,
+        {
+          headers: {
+            authorization: 'Bearer caller',
+            [API_KEY_HEADER]: 'caller-key',
+            [SERVICE_TOKEN_HEADER]: 'caller-token',
+            'x-actor-session-token': 'unverified-session-token',
+            'x-projects-actor-permissions': 'all',
+            'x-request-id': 'req_1',
+          },
+        }
+      )
       expect(response.status).toBe(200)
     } finally {
       await srv.close()
@@ -776,7 +959,7 @@ describe('createDeliveryLibraryRouter', () => {
     })
     try {
       const res = await fetch(
-        `${unauthenticated.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`,
+        `${unauthenticated.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`
       )
       expect(res.status).toBe(401)
       const body = (await res.json()) as { error: { code: string } }
@@ -794,7 +977,7 @@ describe('createDeliveryLibraryRouter', () => {
     })
     try {
       const getRes = await fetch(
-        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`,
+        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`
       )
       expect(getRes.status).toBe(200)
 
@@ -804,7 +987,7 @@ describe('createDeliveryLibraryRouter', () => {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify({ dryRun: true }),
-        },
+        }
       )
       expect(postRes.status).toBe(403)
       const body = (await postRes.json()) as { error: { code: string } }
@@ -822,7 +1005,7 @@ describe('createDeliveryLibraryRouter', () => {
     })
     try {
       const res = await fetch(
-        `${mismatched.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`,
+        `${mismatched.baseUrl}/v1/organizations/org_1/x/delivery-library/resources`
       )
       expect(res.status).toBe(403)
       const body = (await res.json()) as { error: { code: string } }
@@ -839,34 +1022,40 @@ describe('createDeliveryLibraryRouter', () => {
     const srv = await startTestApp({ moduleEnabled: true, scopeOk: true })
     try {
       const resList = await fetch(
-        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/resources?kind=skill`,
+        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/resources?kind=skill`
       )
       expect(resList.status).toBe(200)
 
-      const drySyncRes = await fetch(`${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/sync`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ dryRun: true }),
-      })
+      const drySyncRes = await fetch(
+        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/sync`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ dryRun: true }),
+        }
+      )
       expect(drySyncRes.status).toBe(200)
 
-      const liveSyncRes = await fetch(`${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/sync`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ dryRun: false }),
-      })
-      expect(liveSyncRes.status).toBe(503)
-      expect(((await liveSyncRes.json()) as { error: { code: string } }).error.code).toBe(
-        'projects/delivery-library-host-unavailable',
+      const liveSyncRes = await fetch(
+        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/sync`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ dryRun: false }),
+        }
       )
+      expect(liveSyncRes.status).toBe(503)
+      expect(
+        ((await liveSyncRes.json()) as { error: { code: string } }).error.code
+      ).toBe('projects/delivery-library-host-unavailable')
 
       const pinsRes = await fetch(
-        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/projects/prj_1/pins`,
+        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/projects/prj_1/pins`
       )
       expect(pinsRes.status).toBe(503)
-      expect(((await pinsRes.json()) as { error: { code: string } }).error.code).toBe(
-        'projects/delivery-library-host-unavailable',
-      )
+      expect(
+        ((await pinsRes.json()) as { error: { code: string } }).error.code
+      ).toBe('projects/delivery-library-host-unavailable')
     } finally {
       if (prevEnv !== undefined) {
         process.env.PROJECTS_API_URL = prevEnv
@@ -884,28 +1073,34 @@ describe('createDeliveryLibraryRouter', () => {
       },
     })
     try {
-      const syncRes = await fetch(`${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/sync`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({}),
-      })
+      const syncRes = await fetch(
+        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/sync`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({}),
+        }
+      )
       expect(syncRes.status).toBe(200)
 
-      const badVersionRes = await fetch(`${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/sync`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ version: 1 }),
-      })
+      const badVersionRes = await fetch(
+        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/sync`,
+        {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ version: 1 }),
+        }
+      )
       expect(badVersionRes.status).toBe(400)
 
       const pinsRes = await fetch(
-        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/projects/prj_generated_1/pins`,
+        `${srv.baseUrl}/v1/organizations/org_1/x/delivery-library/projects/prj_generated_1/pins`
       )
       expect(pinsRes.status).toBe(200)
       expect(generatorMocks.listProjectPinnedResources).toHaveBeenCalledWith(
         expect.anything(),
         'org_1',
-        'prj_generated_1',
+        'prj_generated_1'
       )
     } finally {
       await srv.close()

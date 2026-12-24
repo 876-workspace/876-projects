@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { markdownToRichDocDraft, parseStoredRichDoc, summarizeLosses } from './format.js'
+import {
+  markdownToRichDocDraft,
+  parseStoredRichDoc,
+  summarizeLosses,
+} from './format.js'
 
 describe('richdoc format helpers', () => {
-
   it('parses stored rich content and rejects foreign shapes', () => {
     expect(parseStoredRichDoc(null)).toBeNull()
     expect(parseStoredRichDoc(undefined)).toBeNull()

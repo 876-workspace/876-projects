@@ -345,7 +345,6 @@ describe('resolveEffectivePermissions — security', () => {
 })
 
 describe('catalog vs access-control boundary', () => {
-
   it('grants nothing for a retired permission key held by a stored role', () => {
     const storedRole = { permissions: ['console:support', 'users:read'] }
     const effective = resolveEffectivePermissions({

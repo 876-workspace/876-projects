@@ -38,7 +38,6 @@ beforeEach(() => {
 })
 
 describe('DELETE /api/projects/[projectId]/baselines/[baselineId]', () => {
-
   it('deletes the baseline scoped to the organization', async () => {
     const response = await DELETE(request(), context)
 

@@ -134,9 +134,15 @@ describe('ModelHoverCard', () => {
     const link = screen.getByRole('link', { name: 'Missing Model' })
     fireEvent.focus(link)
 
-    expect(await screen.findByText('Not in the AI catalogue.')).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'View model' })).not.toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Missing Model' })).not.toBeInTheDocument()
+    expect(
+      await screen.findByText('Not in the AI catalogue.')
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'View model' })
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Missing Model' })
+    ).not.toBeInTheDocument()
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

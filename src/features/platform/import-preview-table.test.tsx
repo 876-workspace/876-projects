@@ -24,7 +24,12 @@ describe('ImportPreviewTable', () => {
       <ImportPreviewTable
         rows={[
           makeRow({ rowNumber: 7, status: 'valid' }),
-          makeRow({ rowNumber: 3, title: null, status: 'invalid', errors: ['Missing title'] }),
+          makeRow({
+            rowNumber: 3,
+            title: null,
+            status: 'invalid',
+            errors: ['Missing title'],
+          }),
         ]}
       />
     )

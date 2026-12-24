@@ -103,7 +103,6 @@ describe('PATCH /api/task-lists/[taskListId]', () => {
 })
 
 describe('DELETE /api/task-lists/[taskListId]', () => {
-
   it('returns authorization failures without touching the service', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 403 }),

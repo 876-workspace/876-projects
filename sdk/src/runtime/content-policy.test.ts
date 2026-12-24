@@ -34,9 +34,7 @@ describe('Tier 0 content policy', () => {
       ok: 'fine',
     })
     expect(result.attributes).toEqual({ ok: 'fine' })
-    expect(result.omitted).toEqual(
-      expect.arrayContaining(['nested', 'huge'])
-    )
+    expect(result.omitted).toEqual(expect.arrayContaining(['nested', 'huge']))
   })
 
   it('keeps valid filePaths array and omits invalid filePaths or other arrays', () => {

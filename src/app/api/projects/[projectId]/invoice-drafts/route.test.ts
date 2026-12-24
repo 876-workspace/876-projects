@@ -46,7 +46,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/projects/[projectId]/invoice-drafts', () => {
-
   it('answers 410 and points at Billing instead of drafting in Projects', async () => {
     const response = await POST(post({ from: 1, to: 2 }), context)
 

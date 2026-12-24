@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { softwareVocabularyBlock } from './software-vocabulary.js'
 
 describe('Software Entity vocabulary', () => {
-
   it('teaches the five questions and keeps work out of the map', () => {
     const block = softwareVocabularyBlock()
     expect(block).toContain('Break software down with five questions')

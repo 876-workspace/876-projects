@@ -44,14 +44,12 @@ describe('hexColorSchema', () => {
 })
 
 describe('templateFileIdSchema', () => {
-
   it.each(INVALID_FILE_IDS)('rejects %j', (value) => {
     expect(templateFileIdSchema.safeParse(value).success).toBe(false)
   })
 })
 
 describe('documentTemplateSettingsSchema', () => {
-
   it('rejects an unknown key at the top level', () => {
     const defaults = layoutDefaults('standard', 'invoice')
     expect(
@@ -109,7 +107,6 @@ describe('documentTemplateSettingsSchema', () => {
 })
 
 describe('documentTemplateOverridesSchema', () => {
-
   const INVALID_OVERRIDES: [unknown][] = [
     [{ general: { paperSize: 'a3' } }],
     [{ unknownSection: {} }],

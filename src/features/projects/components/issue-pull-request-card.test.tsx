@@ -93,7 +93,6 @@ function pr(over: Partial<PullRequestSummary> = {}): PullRequestSummary {
 beforeEach(() => vi.resetAllMocks())
 
 describe('PullRequestCard', () => {
-
   it('shows blockers, failing checks and reviewers when expanded, with no merge button', () => {
     render(
       <PullRequestCard

@@ -15,7 +15,6 @@ beforeEach(() => {
 })
 
 describe('local product entitlements', () => {
-
   it('does not manufacture enabled modules for an inactive organization', async () => {
     organization.mockResolvedValue({ active: false })
     expect(await entitlementsLocal.resolveModules('org_local')).toEqual([])

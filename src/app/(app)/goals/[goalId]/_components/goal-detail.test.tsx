@@ -99,7 +99,6 @@ const planning: GoalPlanning = {
 }
 
 describe('GoalDetailView', () => {
-
   it('labels the goal as a goal', () => {
     render(
       <GoalDetailView

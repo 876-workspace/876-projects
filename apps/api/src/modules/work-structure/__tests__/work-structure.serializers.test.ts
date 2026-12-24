@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest'
 
-import { serializeCustomField, serializeCustomFieldValue, serializeGoal, serializeWorkItemType, type CustomFieldRow, type CustomFieldValueRow, type GoalRow, type WorkItemTypeRow } from '../work-structure.serializers.js'
+import {
+  serializeCustomField,
+  serializeCustomFieldValue,
+  serializeGoal,
+  serializeWorkItemType,
+  type CustomFieldRow,
+  type CustomFieldValueRow,
+  type GoalRow,
+  type WorkItemTypeRow,
+} from '../work-structure.serializers.js'
 
 const SECOND = 1787767200
 

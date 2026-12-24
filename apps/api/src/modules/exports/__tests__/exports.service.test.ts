@@ -32,7 +32,6 @@ beforeEach(() => {
 })
 
 describe('buildWorkItemsCsv', () => {
-
   it('guards formula injection', async () => {
     issues.list.mockResolvedValueOnce({
       data: {

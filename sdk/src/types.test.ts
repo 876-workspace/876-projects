@@ -92,7 +92,6 @@ const validIssue: Issue = {
 }
 
 describe('issueSchema', () => {
-
   it('issueSchema rejects a payload with the wrong object discriminator', () => {
     const invalid = { ...validIssue, object: 'wrong.issue' }
     const result = issueSchema.safeParse(invalid)
@@ -113,7 +112,6 @@ describe('issueSchema', () => {
 })
 
 describe('verification contracts and reuse policy', () => {
-
   it('parses verification evidence fields, optional fresh flag, and null defaults', () => {
     const base = {
       object: 'projects.verification' as const,

@@ -4,10 +4,13 @@ import { render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { describe, expect, it, vi } from 'vitest'
 
-import { BlockOptions, COMMENT_CATALOG_KEYS, filterCatalog } from './blockmenu.js'
+import {
+  BlockOptions,
+  COMMENT_CATALOG_KEYS,
+  filterCatalog,
+} from './blockmenu.js'
 
 describe('filterCatalog', () => {
-
   it('restricts the comment profile to the compact subset', () => {
     const keys = filterCatalog('', COMMENT_CATALOG_KEYS).map(
       (entry) => entry.key

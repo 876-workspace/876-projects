@@ -67,7 +67,6 @@ beforeEach(() => {
 })
 
 describe('PlanFeedbackPanel', () => {
-
   it('renders feedback items (decisions and comments) with authors linking to anchors', async () => {
     mockList.mockResolvedValueOnce(
       mockListResponse([

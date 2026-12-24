@@ -17,14 +17,11 @@ vi.mock('@/lib/clients/portal', () => ({
 const { POST } = await import('./route.js')
 
 function request(body: unknown) {
-  return new Request(
-    'http://localhost/api/portal/prj_1/goals/mls_1/comments',
-    {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-    }
-  )
+  return new Request('http://localhost/api/portal/prj_1/goals/mls_1/comments', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 }
 
 const context = {

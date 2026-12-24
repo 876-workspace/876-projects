@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { effectiveFeature, findTriggerWords, removeTriggerWords } from './agent-features.js'
+import {
+  effectiveFeature,
+  findTriggerWords,
+  removeTriggerWords,
+} from './agent-features.js'
 
 describe('agent features', () => {
   describe('effectiveFeature', () => {

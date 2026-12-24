@@ -120,7 +120,6 @@ beforeEach(() => {
 })
 
 describe('PlansData list', () => {
-
   it('paginates from the last plan id', async () => {
     const first = makePlan()
     const second = makePlan({ id: 'plan_2', title: 'Second' })

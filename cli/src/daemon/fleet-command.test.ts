@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 
-import type { CleanupReport, ExecutionBoardOrchestrator, FleetStatus } from '@876/projects'
+import type {
+  CleanupReport,
+  ExecutionBoardOrchestrator,
+  FleetStatus,
+} from '@876/projects'
 import type { DaemonClient } from '@876/projects/agent-daemon'
 
 import type { DaemonApi } from './api.js'
@@ -280,19 +284,50 @@ describe('eight76 fleet status', () => {
   it('separates offline host placement, account access, and collector leases from observed quota', () => {
     const now = 1_800_000_000
     const fleet: FleetStatus = {
-      object: 'fleet', protectedRules: [], suspendedRoutes: [],
-      machines: [{
-        object: 'machine', id: 'm1', label: 'build-host', role: 'agents',
-        online: false, draining: false, sampledAt: now - 1200, lastHeartbeatAt: now - 1200,
-        snapshot: null, learnedLimits: [], agents: [], stopCandidates: [], cleanup: null,
-      }],
-      accounts: [{
-        accountRef: 'opaque', providerKey: 'anthropic', label: 'Work', kind: 'subscription',
-        planLabel: 'Team', status: 'disabled', machines: ['m1'], nextAvailableAt: null,
-        windows: [], stale: true, tightestWindow: null, suspendedModels: [],
-        collector: { machineId: 'm1', expiresAt: now + 60 },
-        installs: [{ machineId: 'm1', harnessKey: 'claude', configLocation: '/private/path' }],
-      }],
+      object: 'fleet',
+      protectedRules: [],
+      suspendedRoutes: [],
+      machines: [
+        {
+          object: 'machine',
+          id: 'm1',
+          label: 'build-host',
+          role: 'agents',
+          online: false,
+          draining: false,
+          sampledAt: now - 1200,
+          lastHeartbeatAt: now - 1200,
+          snapshot: null,
+          learnedLimits: [],
+          agents: [],
+          stopCandidates: [],
+          cleanup: null,
+        },
+      ],
+      accounts: [
+        {
+          accountRef: 'opaque',
+          providerKey: 'anthropic',
+          label: 'Work',
+          kind: 'subscription',
+          planLabel: 'Team',
+          status: 'disabled',
+          machines: ['m1'],
+          nextAvailableAt: null,
+          windows: [],
+          stale: true,
+          tightestWindow: null,
+          suspendedModels: [],
+          collector: { machineId: 'm1', expiresAt: now + 60 },
+          installs: [
+            {
+              machineId: 'm1',
+              harnessKey: 'claude',
+              configLocation: '/private/path',
+            },
+          ],
+        },
+      ],
     }
     const output = formatServerFleet(fleet, now)
     expect(output).toContain('Work (anthropic) · Team · paused')
@@ -300,39 +335,85 @@ describe('eight76 fleet status', () => {
     expect(output).toContain('collector lease: build-host (offline)')
     expect(output).toContain('Quota readings unavailable.')
     expect(output).not.toContain('/private/path')
-    expect(formatServerFleet(fleet, now + 61)).toContain('no active collector lease')
+    expect(formatServerFleet(fleet, now + 61)).toContain(
+      'no active collector lease'
+    )
   })
 
   it('lists one row per provider account with the installs not linked to it, once', () => {
     const now = 1_800_000_000
     const machine = (id: string, label: string) => ({
-      object: 'machine' as const, id, label, role: 'agents' as const,
-      online: true, draining: false, sampledAt: now, lastHeartbeatAt: now,
-      snapshot: null, learnedLimits: [], agents: [], stopCandidates: [], cleanup: null,
+      object: 'machine' as const,
+      id,
+      label,
+      role: 'agents' as const,
+      online: true,
+      draining: false,
+      sampledAt: now,
+      lastHeartbeatAt: now,
+      snapshot: null,
+      learnedLimits: [],
+      agents: [],
+      stopCandidates: [],
+      cleanup: null,
     })
     const account = (over: Partial<FleetStatus['accounts'][number]>) => ({
-      accountRef: 'ref', providerKey: 'anthropic', label: 'claude4', kind: 'subscription' as const,
-      status: 'active' as const, machines: [], nextAvailableAt: null,
-      windows: [], stale: true, tightestWindow: null, suspendedModels: [], collector: null,
+      accountRef: 'ref',
+      providerKey: 'anthropic',
+      label: 'claude4',
+      kind: 'subscription' as const,
+      status: 'active' as const,
+      machines: [],
+      nextAvailableAt: null,
+      windows: [],
+      stale: true,
+      tightestWindow: null,
+      suspendedModels: [],
+      collector: null,
       ...over,
     })
     const reading = {
-      object: 'usage_limit' as const, harnessKey: 'claude', accountRef: 'ref_ph', bucket: 'claude',
-      windowKind: 'five_hour', windowMinutes: 300, scopeModel: null, state: 'available',
-      usedPercent: 10, resetsAt: now + 3600, observedAt: now - 30, provenance: 'reported',
+      object: 'usage_limit' as const,
+      harnessKey: 'claude',
+      accountRef: 'ref_ph',
+      bucket: 'claude',
+      windowKind: 'five_hour',
+      windowMinutes: 300,
+      scopeModel: null,
+      state: 'available',
+      usedPercent: 10,
+      resetsAt: now + 3600,
+      observedAt: now - 30,
+      provenance: 'reported',
       confidence: 'high',
     } as unknown as FleetStatus['accounts'][number]['windows'][number]
     const fleet = {
-      object: 'fleet', protectedRules: [], suspendedRoutes: [],
+      object: 'fleet',
+      protectedRules: [],
+      suspendedRoutes: [],
       machines: [machine('m_hz', 'hz-main'), machine('m_ph', 'powerhouse')],
       accounts: [
         account({ accountRef: 'ref_hz', machines: ['m_hz'] }),
         account({
-          accountRef: 'ref_ph', planLabel: 'Claude Pro', machines: ['m_ph'],
-          windows: [reading], collector: { machineId: 'm_ph', expiresAt: now + 60 },
+          accountRef: 'ref_ph',
+          planLabel: 'Claude Pro',
+          machines: ['m_ph'],
+          windows: [reading],
+          collector: { machineId: 'm_ph', expiresAt: now + 60 },
         }),
-        account({ accountRef: 'ref_codex', providerKey: 'openai', label: 'codex', planLabel: 'ChatGPT Plus', machines: ['m_ph'] }),
-        account({ accountRef: 'ref_codex_old', providerKey: 'codex', label: 'codex', machines: [] }),
+        account({
+          accountRef: 'ref_codex',
+          providerKey: 'openai',
+          label: 'codex',
+          planLabel: 'ChatGPT Plus',
+          machines: ['m_ph'],
+        }),
+        account({
+          accountRef: 'ref_codex_old',
+          providerKey: 'codex',
+          label: 'codex',
+          machines: [],
+        }),
       ],
     } as unknown as FleetStatus
     const rows = formatServerFleet(fleet, now)
@@ -340,10 +421,16 @@ describe('eight76 fleet status', () => {
       .filter((line) => line.startsWith('  ') && line.includes(' · machines: '))
     expect(rows).toHaveLength(2)
     expect(rows[0]).toContain('claude4 (anthropic) · Claude Pro')
-    expect(rows[0]).toContain('machines: powerhouse (online) · collector lease: powerhouse (online)')
-    expect(rows[0]).toContain('install not linked to this account: hz-main (online)')
+    expect(rows[0]).toContain(
+      'machines: powerhouse (online) · collector lease: powerhouse (online)'
+    )
+    expect(rows[0]).toContain(
+      'install not linked to this account: hz-main (online)'
+    )
     expect(rows[1]).toContain('codex (openai) · ChatGPT Plus')
-    expect(rows[1]).toContain('install not linked to this account: no machine reported')
+    expect(rows[1]).toContain(
+      'install not linked to this account: no machine reported'
+    )
   })
 
   it('says the server is unreachable, then falls back to this machine', async () => {
@@ -493,12 +580,18 @@ describe('eight76 fleet status', () => {
             key: 'claude-pro',
             name: 'Claude Pro',
             prices: [{ amount: '20', currency: 'USD', period: 'month' }],
-            buckets: [{ key: 'five_hour', windowMinutes: 300, notes: '5-hour window' }],
+            buckets: [
+              { key: 'five_hour', windowMinutes: 300, notes: '5-hour window' },
+            ],
           },
           status: 'active',
           machines: ['mach_1'],
           installs: [
-            { machineId: 'mach_1', harnessKey: 'claude', configLocation: '~/.claude' },
+            {
+              machineId: 'mach_1',
+              harnessKey: 'claude',
+              configLocation: '~/.claude',
+            },
           ],
           tightestWindow: null,
           suspendedModels: [],
@@ -516,7 +609,11 @@ describe('eight76 fleet status', () => {
           status: 'active',
           machines: ['mach_1'],
           installs: [
-            { machineId: 'mach_1', harnessKey: 'agy', configLocation: '~/.gemini' },
+            {
+              machineId: 'mach_1',
+              harnessKey: 'agy',
+              configLocation: '~/.gemini',
+            },
           ],
           tightestWindow: null,
           suspendedModels: [],

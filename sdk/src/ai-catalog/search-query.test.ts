@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { parseCatalogQuery } from './search-query.js'
 
 describe('parseCatalogQuery', () => {
-
   it('parses a standalone canonical effort with no remaining terms', () => {
     expect(parseCatalogQuery('max')).toEqual({
       terms: [],

@@ -42,7 +42,6 @@ afterEach(() => {
 })
 
 describe('AnnouncementRegion', () => {
-
   it('shows an offline bar without replacing the page when the interface drops', async () => {
     render(
       <>

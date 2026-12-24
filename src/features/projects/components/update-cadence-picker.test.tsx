@@ -4,7 +4,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { UpdateCadencePicker } from './update-cadence-picker'
 
 describe('UpdateCadencePicker', () => {
-
   it('renders 44px minimum target size buttons and invokes onChange when canEdit is true', async () => {
     const onChange = vi.fn()
 

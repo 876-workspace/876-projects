@@ -282,7 +282,6 @@ describe('richdoc invalid variants', () => {
 })
 
 describe('richdoc inline marks and mentions', () => {
-
   it('rejects duplicate marks, bad links and empty mentions', () => {
     expect(
       codesFor(

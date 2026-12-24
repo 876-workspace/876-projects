@@ -36,7 +36,8 @@ describe('readRuntimeDelegationCapabilities', () => {
       bindingRetry: true,
       cancel: true,
       maxRuntime: true,
-      maxRuntimeLimitMs: readRuntimeDelegationCapabilities({ kind: 'process' }).maxRuntimeLimitMs,
+      maxRuntimeLimitMs: readRuntimeDelegationCapabilities({ kind: 'process' })
+        .maxRuntimeLimitMs,
       queueAdmission: false,
       followUpMessages: false,
     })
@@ -55,7 +56,9 @@ describe('readRuntimeDelegationCapabilities', () => {
   })
 
   it('reports nothing for an unknown runtime kind', () => {
-    expect(readRuntimeDelegationCapabilities({ kind: 'tmux' }).supported).toBe(false)
+    expect(readRuntimeDelegationCapabilities({ kind: 'tmux' }).supported).toBe(
+      false
+    )
   })
 
   it('returns a fresh record each call', () => {

@@ -9,7 +9,6 @@ import {
 } from '../../run-tasks/run-task.schemas.js'
 
 describe('canonical Plan pin contract', () => {
-
   it('rejects the removed page alias instead of silently accepting it', () => {
     expect(
       createRunBodySchema.safeParse({ title: 'Run', planPageId: 'plan_1' })

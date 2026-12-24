@@ -4,7 +4,11 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
-import { projectSchema, projectTemplateSchema, templatePreviewSchema } from '../types.js'
+import {
+  projectSchema,
+  projectTemplateSchema,
+  templatePreviewSchema,
+} from '../types.js'
 import { createProjectTemplatesResource } from './project-templates.js'
 
 import { testCredential } from '../test-credential.js'

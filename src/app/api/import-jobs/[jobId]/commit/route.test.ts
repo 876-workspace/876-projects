@@ -21,7 +21,11 @@ function context(jobId: string) {
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.requireAccess.mockResolvedValue({ response: null, orgId: 'org_1', userId: 'user_1' })
+  mocks.requireAccess.mockResolvedValue({
+    response: null,
+    orgId: 'org_1',
+    userId: 'user_1',
+  })
   mocks.commit.mockResolvedValue({
     data: { object: 'projects.import-job', id: 'impj_1', status: 'committed' },
     error: null,
@@ -30,7 +34,10 @@ beforeEach(() => {
 
 describe('POST /api/import-jobs/[jobId]/commit', () => {
   it('requires the projects edit permission', async () => {
-    await POST(new NextRequest('http://localhost/x', { method: 'POST' }), context('impj_1'))
+    await POST(
+      new NextRequest('http://localhost/x', { method: 'POST' }),
+      context('impj_1')
+    )
     expect(mocks.requireAccess).toHaveBeenCalledWith({
       module: 'projects',
       permission: 'projects.edit',

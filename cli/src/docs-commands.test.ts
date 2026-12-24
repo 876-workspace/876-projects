@@ -164,7 +164,6 @@ function harness() {
 }
 
 describe('eight76 docs (Phase 13)', () => {
-
   it('says when a project has no reference of the kind', async () => {
     const { run } = harness()
     expect(

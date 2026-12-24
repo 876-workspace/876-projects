@@ -28,7 +28,6 @@ function clientWith(data: unknown) {
 }
 
 describe('Plan documents SDK', () => {
-
   it('encodes a relative path in the query and parses the body', async () => {
     const { client, fetch } = clientWith({ ...summary, body: 'hello' })
     const result = await client.plans.documents.get(

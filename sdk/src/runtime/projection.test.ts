@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { deriveCoverage, deriveRuntimeActivity, type RuntimeActivityInput } from './projection.js'
+import {
+  deriveCoverage,
+  deriveRuntimeActivity,
+  type RuntimeActivityInput,
+} from './projection.js'
 
 function input(overrides: Partial<RuntimeActivityInput> = {}) {
   return {

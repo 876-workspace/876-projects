@@ -145,7 +145,9 @@ describe('recordEndCheckpoint', () => {
 
   it('records continuation note for a brief without a phaseId', async () => {
     db.execution.findFirst.mockResolvedValue(
-      execution({ brief: { id: 'impbrf_1', phaseId: null, currentRevision: 1 } })
+      execution({
+        brief: { id: 'impbrf_1', phaseId: null, currentRevision: 1 },
+      })
     )
     expect(await recordEndCheckpoint('ten', 'exec_1')).toEqual({
       recorded: true,

@@ -12,7 +12,6 @@ const spec = {
 }
 
 describe('saved report spec', () => {
-
   it.each([
     [{ ...spec, columns: ['salary'] }, 'salary'],
     [{ ...spec, filters: { field: 'salary', op: 'eq', value: 1 } }, 'salary'],

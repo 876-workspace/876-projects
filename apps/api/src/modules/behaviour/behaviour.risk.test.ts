@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { enforceBehaviourRiskOnCreate, enforceBehaviourRiskOnUpdate, evaluateBehaviourRiskFloor } from './behaviour.risk.js'
+import {
+  enforceBehaviourRiskOnCreate,
+  enforceBehaviourRiskOnUpdate,
+  evaluateBehaviourRiskFloor,
+} from './behaviour.risk.js'
 
 describe('behaviour risk and always-for-review server policy (Item 2)', () => {
   it.each([

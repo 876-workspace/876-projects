@@ -65,7 +65,6 @@ beforeEach(() => {
 })
 
 describe('metric runners', () => {
-
   it('counts live agent sessions in the requested scope', async () => {
     expect(
       await metricRunners['executions-running']!(

@@ -9,7 +9,6 @@ function mockFetchJson(body: unknown, status = 200) {
 }
 
 describe('Customers SDK routes', () => {
-
   it('keeps the contact session in a header on the organization-scoped portal request', async () => {
     const fetch = mockFetchJson({
       data: { contactId: 'con_1', engagements: [] },

@@ -5,7 +5,11 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
-import { deletedSchema, timeEntryListSchema, timeEntrySchema } from '../types.js'
+import {
+  deletedSchema,
+  timeEntryListSchema,
+  timeEntrySchema,
+} from '../types.js'
 import { createTimeEntriesResource } from './time-entries.js'
 
 import { testCredential } from '../test-credential.js'

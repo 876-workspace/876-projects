@@ -75,7 +75,6 @@ beforeEach(() => {
 })
 
 describe('software service ownership', () => {
-
   it('accepts bounded local paths without a linked repository', async () => {
     mocks.repository.upsertBinding.mockResolvedValue({ id: 'binding_local' })
     mocks.repository.createBindingLink.mockResolvedValue({

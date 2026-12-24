@@ -34,7 +34,6 @@ function entry(overrides: Partial<AccessAppEntry> = {}): AccessAppEntry {
 }
 
 describe('AppAccessSummary', () => {
-
   it('renders No access for an unassigned app', () => {
     render(
       <AppAccessSummary entries={[entry({ assigned: false, role: null })]} />

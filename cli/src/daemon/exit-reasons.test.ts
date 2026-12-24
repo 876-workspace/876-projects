@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { classifyExit, type ExitFacts } from './classify.js'
-import { classifiedEndReason, formatWorkerEnd, workerEndReason } from './exit-reasons.js'
+import {
+  classifiedEndReason,
+  formatWorkerEnd,
+  workerEndReason,
+} from './exit-reasons.js'
 
 const facts = (over: Partial<ExitFacts>): ExitFacts => ({
   exitCode: 0,
@@ -68,7 +72,6 @@ describe('worker end reasons', () => {
 })
 
 describe('wait exit codes', () => {
-
   it('names the reset time for quota', () => {
     expect(formatWorkerEnd('quota', { resetAt: 1_800_000_000 })).toContain(
       '2027-01-15'

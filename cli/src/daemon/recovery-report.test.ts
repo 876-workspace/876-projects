@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
 import { classifyExit } from './classify.js'
-import { buildRecoveryReport, earlyHarnessError, type RecoveryInput } from './recovery-report.js'
+import {
+  buildRecoveryReport,
+  earlyHarnessError,
+  type RecoveryInput,
+} from './recovery-report.js'
 
 const exit = {
   at: 1,
@@ -245,7 +249,10 @@ describe('buildRecoveryReport', () => {
   }
 
   it.each([
-    ['Error: your payment is past due', 'Account subscription refused (billing)'],
+    [
+      'Error: your payment is past due',
+      'Account subscription refused (billing)',
+    ],
     [
       '--dangerously-skip-permissions cannot be used with root/sudo privileges',
       'Root launch refused',
@@ -260,7 +267,9 @@ describe('buildRecoveryReport', () => {
     const report = buildRecoveryReport(
       failing('a\nBearer abcdefghijklmnop1234 failed\nsegfault in foo')
     )
-    expect(report.bodyMarkdown).toContain('- Cause: exited with code 1: segfault in foo')
+    expect(report.bodyMarkdown).toContain(
+      '- Cause: exited with code 1: segfault in foo'
+    )
     expect(report.bodyMarkdown).toContain('## Last error lines')
     expect(report.bodyMarkdown).not.toContain('abcdefghijklmnop1234')
   })
@@ -270,8 +279,14 @@ describe('terminal harness diagnostics stay evidence, not instructions', () => {
   it('extracts bounded, redacted errors without including ordinary stream events', () => {
     const secret = 'sk-ant-fakePreviewSecret0123456789'
     const log = [
-      JSON.stringify({ type: 'item.completed', item: { text: 'private worker output' } }),
-      JSON.stringify({ type: 'turn.failed', error: { message: `gateway failed ${secret} ${'x'.repeat(800)}` } }),
+      JSON.stringify({
+        type: 'item.completed',
+        item: { text: 'private worker output' },
+      }),
+      JSON.stringify({
+        type: 'turn.failed',
+        error: { message: `gateway failed ${secret} ${'x'.repeat(800)}` },
+      }),
       JSON.stringify({ type: 'turn.completed' }),
     ].join('\n')
     const diagnostic = earlyHarnessError(log)!
@@ -279,24 +294,46 @@ describe('terminal harness diagnostics stay evidence, not instructions', () => {
     expect(diagnostic).not.toContain(secret)
     expect(diagnostic).not.toContain('private worker output')
     expect(diagnostic.length).toBeLessThanOrEqual(500)
-    expect(earlyHarnessError('ordinary output\nError: connection failed\n')).toBe('Error: connection failed')
+    expect(
+      earlyHarnessError('ordinary output\nError: connection failed\n')
+    ).toBe('Error: connection failed')
     expect(earlyHarnessError('ordinary output')).toBeNull()
   })
 
   it('reports a final structured failure even when trailing events have no error message', () => {
     const log = [
-      JSON.stringify({ type: 'result', is_error: true, errors: ['Model unavailable. sk-ant-fakePreviewSecret0123456789'] }),
-      JSON.stringify({ type: 'session.end', note: 'Trailing metadata, not the error' }),
+      JSON.stringify({
+        type: 'result',
+        is_error: true,
+        errors: ['Model unavailable. sk-ant-fakePreviewSecret0123456789'],
+      }),
+      JSON.stringify({
+        type: 'session.end',
+        note: 'Trailing metadata, not the error',
+      }),
     ].join('\n')
     const base = input()
-    const result = buildRecoveryReport(input({
-      outputTail: log, startupFailure: true,
-      launchCommand: ['/private/path/claude', '--model=custom-value', 'Private worker prompt'],
-      classification: { ...base.classification, runtimeStatus: 'startup_failed', endReason: 'crashed' },
-    }))
+    const result = buildRecoveryReport(
+      input({
+        outputTail: log,
+        startupFailure: true,
+        launchCommand: [
+          '/private/path/claude',
+          '--model=custom-value',
+          'Private worker prompt',
+        ],
+        classification: {
+          ...base.classification,
+          runtimeStatus: 'startup_failed',
+          endReason: 'crashed',
+        },
+      })
+    )
     expect(result.bodyMarkdown).toContain('## Final harness error (redacted)')
     expect(result.bodyMarkdown).toContain('Model unavailable. [redacted]')
-    expect(result.bodyMarkdown).not.toContain('sk-ant-fakePreviewSecret0123456789')
+    expect(result.bodyMarkdown).not.toContain(
+      'sk-ant-fakePreviewSecret0123456789'
+    )
     expect(result.bodyMarkdown).not.toContain('Private worker prompt')
     expect(result.bodyMarkdown).not.toContain('/private/path')
     expect(result.bodyMarkdown).not.toContain('custom-value')

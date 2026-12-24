@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { createProjectsClient } from '../client.js'
-import { isExtensionModuleKey, registerExtensionResources, resetExtensionResourcesForTests } from './index.js'
+import {
+  isExtensionModuleKey,
+  registerExtensionResources,
+  resetExtensionResourcesForTests,
+} from './index.js'
 
 describe('extension module keys', () => {
   it('accepts short lowercase keys and rejects path tricks', () => {

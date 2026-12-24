@@ -31,7 +31,6 @@ function registerTools() {
 }
 
 describe('delegation access tools', () => {
-
   it('surfaces the server error when access_request.grant decides a request from an ended worker', async () => {
     const { client, handlers } = registerTools()
     const decide = vi

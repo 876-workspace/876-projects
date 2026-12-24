@@ -111,7 +111,6 @@ beforeEach(() => {
 })
 
 describe('issue work structure policy', () => {
-
   it('rejects a missing required field that applies to the selected type', async () => {
     repository.listCustomFields.mockResolvedValue([baseField])
 

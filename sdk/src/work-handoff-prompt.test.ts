@@ -64,7 +64,6 @@ const input = {
 }
 
 describe('buildWorkHandoffPrompt', () => {
-
   it('keeps the reporting section as agreed', () => {
     const prompt = buildWorkHandoffPrompt(input)
     const start = prompt.indexOf('Report your progress')

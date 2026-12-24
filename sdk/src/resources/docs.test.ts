@@ -5,7 +5,10 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import { testCredential } from '../test-credential.js'
-import { docsBulkPagesResultSchema, docsPageDetailSchema } from '../types/docs.js'
+import {
+  docsBulkPagesResultSchema,
+  docsPageDetailSchema,
+} from '../types/docs.js'
 import { docsSetMenuSchema } from '../types/docs-catalog.js'
 import { createDocsResource } from './docs.js'
 import { docsGapsResponseSchema } from '../types/docs-progressive.js'

@@ -29,7 +29,10 @@ describe('WebhookDeliveryTable', () => {
     render(
       <WebhookDeliveryTable
         deliveries={[
-          makeDelivery({ attempt: 3, nextAttemptAt: Date.UTC(2026, 2, 4, 10, 0) / 1000 }),
+          makeDelivery({
+            attempt: 3,
+            nextAttemptAt: Date.UTC(2026, 2, 4, 10, 0) / 1000,
+          }),
         ]}
       />
     )

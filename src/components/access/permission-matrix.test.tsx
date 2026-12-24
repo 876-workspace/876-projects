@@ -38,7 +38,6 @@ function open(label: string) {
 }
 
 describe('PermissionMatrix', () => {
-
   it('shows correct granted and total counts', () => {
     renderMatrix()
     expect(screen.getByText('1/2')).toBeVisible()

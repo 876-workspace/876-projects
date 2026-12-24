@@ -37,7 +37,6 @@ function summary(runValue: Run, ownerLabel?: string | null) {
 }
 
 describe('RunSummary', () => {
-
   it('never shows the owner id: unresolved reads as a former member', () => {
     const { rerender } = render(summary(run()))
     expect(screen.getByText('Former member')).toBeInTheDocument()

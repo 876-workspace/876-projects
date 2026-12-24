@@ -35,7 +35,6 @@ const groups: SettingsHubGroup[] = [
 ]
 
 describe('SettingsHub', () => {
-
   it('treats an available item without an href as planned', () => {
     const missingHref: SettingsHubGroup[] = [
       {

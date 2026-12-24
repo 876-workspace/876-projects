@@ -28,7 +28,9 @@ describe('projectsErrorStatus', () => {
 
   it('answers conflicts with conflict', () => {
     expect(projectsErrorStatus('projects/time-entry-locked')).toBe(409)
-    expect(projectsErrorStatus('projects/timesheet-transition-invalid')).toBe(409)
+    expect(projectsErrorStatus('projects/timesheet-transition-invalid')).toBe(
+      409
+    )
     expect(projectsErrorStatus('projects/capacity-overlap')).toBe(409)
     expect(projectsErrorStatus('projects/template-key-taken')).toBe(409)
     expect(projectsErrorStatus('projects/project-key-taken')).toBe(409)
@@ -52,8 +54,12 @@ describe('projectsErrorStatus', () => {
     expect(projectsErrorStatus('projects/invalid-request')).toBe(422)
     expect(projectsErrorStatus('projects/invalid-template-key')).toBe(422)
     expect(projectsErrorStatus('projects/invalid-project-key')).toBe(422)
-    expect(projectsErrorStatus('projects/invalid-template-definition')).toBe(422)
-    expect(projectsErrorStatus('projects/template-missing-references')).toBe(422)
+    expect(projectsErrorStatus('projects/invalid-template-definition')).toBe(
+      422
+    )
+    expect(projectsErrorStatus('projects/template-missing-references')).toBe(
+      422
+    )
     expect(projectsErrorStatus('projects/template-dependency-cycle')).toBe(422)
     expect(projectsErrorStatus('projects/issue-dependency-cycle')).toBe(422)
   })

@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { canMerge, canVerify, checkWorkAuthorizationEligibility, deriveActivity, deriveCurrentPermission, deriveGettingReady, isActionAuthorized, selectLiveHeadline, type AuthorizationEvent } from './work-structure.js'
+import {
+  canMerge,
+  canVerify,
+  checkWorkAuthorizationEligibility,
+  deriveActivity,
+  deriveCurrentPermission,
+  deriveGettingReady,
+  isActionAuthorized,
+  selectLiveHeadline,
+  type AuthorizationEvent,
+} from './work-structure.js'
 
 function authorizationEvent(
   overrides: Partial<AuthorizationEvent> = {}

@@ -37,7 +37,6 @@ beforeEach(() => {
 })
 
 describe('activity cursor across equal timestamps', () => {
-
   it('paginates equal-timestamp pages with a stable cursor', async () => {
     repository.listActivity.mockResolvedValue([
       row('evt_3', 1787767200n),

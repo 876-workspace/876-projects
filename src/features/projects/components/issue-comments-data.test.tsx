@@ -31,7 +31,6 @@ beforeEach(() => {
 })
 
 describe('IssueCommentsData', () => {
-
   it('creates the comment scoped to the rendered issue reference', async () => {
     const user = userEvent.setup()
     createMock.mockResolvedValue({

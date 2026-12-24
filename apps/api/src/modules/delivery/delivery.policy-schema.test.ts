@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { updateDevelopmentPolicyBodySchema } from './delivery.schemas.js'
 
 describe('updateDevelopmentPolicyBodySchema capture options', () => {
-
   it('rejects an unknown live capture level with the trace capture error shape', () => {
     const live = updateDevelopmentPolicyBodySchema.safeParse({
       liveCapture: 'unsupported',

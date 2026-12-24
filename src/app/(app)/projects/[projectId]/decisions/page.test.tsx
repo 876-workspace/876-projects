@@ -50,7 +50,6 @@ function page(status?: string) {
 }
 
 describe('Project Decisions status views', () => {
-
   it.each([
     ['accepted', ['accepted']],
     ['all', ['proposed', 'accepted', 'rejected', 'superseded']],

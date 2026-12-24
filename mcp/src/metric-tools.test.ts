@@ -66,7 +66,6 @@ const unavailable: MetricResult = {
 const scope = { type: 'project', id: 'prj_1' }
 
 describe('metric formatting', () => {
-
   it('shows percent from basis points and humanised durations', () => {
     expect(
       formatMetricResults([
@@ -117,7 +116,6 @@ describe('metric formatting', () => {
 })
 
 describe('metric operations', () => {
-
   it('runs the refs as one batch and keeps the compact text', async () => {
     const g = await gateway()
     const query = vi.spyOn(g.operator.metrics, 'query').mockResolvedValue({

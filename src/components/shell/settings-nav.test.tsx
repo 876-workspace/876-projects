@@ -46,13 +46,15 @@ const groups: SettingsNavGroup[] = [
 ]
 
 describe('SettingsNav', () => {
-
   it('filters settings navigation without treating future items as destinations', () => {
     usePathname.mockReturnValue('/settings')
     render(<SettingsNav groups={groups} />)
     const search = screen.getByRole('searchbox', { name: 'Search settings' })
     fireEvent.change(search, { target: { value: 'workspace teams' } })
-    expect(screen.getByRole('link', { name: 'Teams' })).toHaveAttribute('href', '/settings/teams')
+    expect(screen.getByRole('link', { name: 'Teams' })).toHaveAttribute(
+      'href',
+      '/settings/teams'
+    )
     expect(screen.queryByText('Categories')).toBeNull()
     fireEvent.change(search, { target: { value: 'categories' } })
     expect(screen.getByText('No settings match your search.')).toBeVisible()

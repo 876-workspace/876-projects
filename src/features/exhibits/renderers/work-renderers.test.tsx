@@ -37,7 +37,6 @@ afterEach(() => {
 
 describe('Work-aware exhibits renderers', () => {
   describe('work.issues', () => {
-
     it('renders unavailable state with author label and Unavailable when resolver rejects or returns null', async () => {
       mockResolve.mockResolvedValue(null)
 
@@ -59,7 +58,6 @@ describe('Work-aware exhibits renderers', () => {
   })
 
   describe('work.dependencies', () => {
-
     it('marks unavailable nodes with author label and Unavailable', async () => {
       mockResolve.mockRejectedValue(new Error('Access denied'))
 
@@ -80,7 +78,6 @@ describe('Work-aware exhibits renderers', () => {
   })
 
   describe('pr.status', () => {
-
     it('renders unavailable when PR is missing or unauthorized', async () => {
       vi.mocked(codeClient.projectPullRequest).mockResolvedValue({
         data: null,
@@ -108,7 +105,6 @@ describe('Work-aware exhibits renderers', () => {
   })
 
   describe('run.progress', () => {
-
     it('renders unavailable when Run is missing or inaccessible', async () => {
       vi.mocked(deliveryClient.retrieveRun).mockResolvedValue({
         data: null,

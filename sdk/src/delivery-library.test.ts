@@ -3,7 +3,6 @@ import { createProjectsClient } from './client.js'
 import { testCredential } from './test-credential.js'
 
 describe('Delivery Library SDK routes', () => {
-
   it('preserves denied access and billing capability errors without throwing', async () => {
     const forbidden = {
       code: 'projects/forbidden',
@@ -27,7 +26,10 @@ describe('Delivery Library SDK routes', () => {
         Response.json({ data: null, error: disabled }, { status: 403 })
       )
       .mockImplementation(async () =>
-        Response.json({ data: null, error: billingUnavailable }, { status: 502 })
+        Response.json(
+          { data: null, error: billingUnavailable },
+          { status: 502 }
+        )
       )
 
     const client = createProjectsClient({

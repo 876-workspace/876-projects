@@ -41,7 +41,6 @@ beforeEach(() => {
 })
 
 describe('activity feed', () => {
-
   it('paginates with limit+1 and returns a stable (createdAt,id) cursor', async () => {
     repository.listActivity.mockResolvedValue([
       row('evt_2', 1787767250n),

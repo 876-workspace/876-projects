@@ -37,7 +37,6 @@ function row(projectId: string | null, values: Record<string, unknown>) {
 }
 
 describe('computeEffectivePolicy', () => {
-
   it.each([
     {
       name: 'organization only',

@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { createCustomModuleInputSchema, createCustomModuleLinkInputSchema, createCustomRecordInputSchema, listCustomRecordsQuerySchema, replaceCustomModuleStatusesInputSchema, updateCustomModuleInputSchema, updateCustomRecordInputSchema, updateDashboardWidgetInputSchema } from '@/types/custom-modules'
+import {
+  createCustomModuleInputSchema,
+  createCustomModuleLinkInputSchema,
+  createCustomRecordInputSchema,
+  listCustomRecordsQuerySchema,
+  replaceCustomModuleStatusesInputSchema,
+  updateCustomModuleInputSchema,
+  updateCustomRecordInputSchema,
+  updateDashboardWidgetInputSchema,
+} from '@/types/custom-modules'
 
 describe('custom module inputs', () => {
-
   it('rejects module keys outside kebab-case', () => {
     expect(
       createCustomModuleInputSchema.safeParse({

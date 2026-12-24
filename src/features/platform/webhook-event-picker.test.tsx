@@ -14,7 +14,10 @@ describe('WebhookEventPicker', () => {
 
   it('checks the default-selected events', () => {
     render(
-      <WebhookEventPicker options={['issue.created', 'time.logged']} defaultSelected={['time.logged']} />
+      <WebhookEventPicker
+        options={['issue.created', 'time.logged']}
+        defaultSelected={['time.logged']}
+      />
     )
     expect(eventCheckbox('time.logged')).toBeChecked()
     expect(eventCheckbox('issue.created')).not.toBeChecked()

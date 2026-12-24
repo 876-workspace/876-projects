@@ -2,11 +2,28 @@ import { describe, expect, it, vi } from 'vitest'
 
 import { prisma } from '../../../db/index.js'
 import { findPageSummary } from '../../docs/index.js'
-import { buildCustomerAppFileCaller, completeCustomerUploadSession, createCustomerFileReadUrl, createCustomerResourceLink, createCustomerUploadSession, hashAgreementSubject, hashDeliverableSubject, listCustomerResourceLinks, PROJECTS_CUSTOMERS_SOURCE_APP_ID, resolveGoal, resolveGoalsMap, resolveRelease, resolveReleaseIssues, resolveReleasesMap, retrieveCustomerStorageFile, validateCustomerFileReadCaller, type CustomersStorage } from '../extension.js'
+import {
+  buildCustomerAppFileCaller,
+  completeCustomerUploadSession,
+  createCustomerFileReadUrl,
+  createCustomerResourceLink,
+  createCustomerUploadSession,
+  hashAgreementSubject,
+  hashDeliverableSubject,
+  listCustomerResourceLinks,
+  PROJECTS_CUSTOMERS_SOURCE_APP_ID,
+  resolveGoal,
+  resolveGoalsMap,
+  resolveRelease,
+  resolveReleaseIssues,
+  resolveReleasesMap,
+  retrieveCustomerStorageFile,
+  validateCustomerFileReadCaller,
+  type CustomersStorage,
+} from '../extension.js'
 import type { PrismaClient } from '../../../db/generated/prisma/client.js'
 
 describe('Phase 04 kernel additions', () => {
-
   it('computes deterministic agreement subject hashes across timestamp types', () => {
     const h1 = hashAgreementSubject({
       id: 'agr_1',
@@ -308,7 +325,9 @@ describe('Phase 04 host-reads helpers', () => {
 
   const fakePrisma = {
     goal: {
-      async findFirst(args: { where: { id: string; tenantId: string; deletedAt: null } }) {
+      async findFirst(args: {
+        where: { id: string; tenantId: string; deletedAt: null }
+      }) {
         return (
           goals.find(
             (row) =>
@@ -338,7 +357,9 @@ describe('Phase 04 host-reads helpers', () => {
           ) ?? null
         )
       },
-      async findMany(args: { where: { tenantId: string; id: { in: string[] } } }) {
+      async findMany(args: {
+        where: { tenantId: string; id: { in: string[] } }
+      }) {
         return releases.filter(
           (row) =>
             row.tenantId === args.where.tenantId &&
@@ -391,7 +412,11 @@ describe('Phase 04 host-reads helpers', () => {
     )
     expect([...relMap.keys()]).toEqual(['rel_1'])
 
-    const releaseIssues = await resolveReleaseIssues('ten_a', 'rel_1', fakePrisma)
+    const releaseIssues = await resolveReleaseIssues(
+      'ten_a',
+      'rel_1',
+      fakePrisma
+    )
     expect(releaseIssues.map((row) => row.identifier)).toEqual([
       'PRJ-1',
       'PRJ-2',
@@ -419,7 +444,6 @@ describe('Phase 04 host-reads helpers', () => {
 })
 
 describe('Phase 04 Storage port and audience enforcement', () => {
-
   it('blocks organization-only signed URL calls on client-audience and app-arbitrated files', async () => {
     let readUrlCalls = 0
     let lastCallerSeen: unknown = null
@@ -436,7 +460,10 @@ describe('Phase 04 Storage port and audience enforcement', () => {
               expires_at: 1700001000,
               method: 'PUT',
               upload_body: 'raw',
-              headers: { 'Content-Type': 'application/pdf', 'Content-Length': '1024' },
+              headers: {
+                'Content-Type': 'application/pdf',
+                'Content-Length': '1024',
+              },
             },
             error: null,
           }
@@ -458,8 +485,20 @@ describe('Phase 04 Storage port and audience enforcement', () => {
         },
       },
       files: {
-        async verifyAgreement() { return { data: { sha256: 'abc', object_identity: 'etag', recorded_sha256: 'abc', recorded_object_identity: 'etag' }, error: null } },
-        async retainAgreement(id) { return { data: { id }, error: null } },
+        async verifyAgreement() {
+          return {
+            data: {
+              sha256: 'abc',
+              object_identity: 'etag',
+              recorded_sha256: 'abc',
+              recorded_object_identity: 'etag',
+            },
+            error: null,
+          }
+        },
+        async retainAgreement(id) {
+          return { data: { id }, error: null }
+        },
         async retrieve(fileId, caller) {
           lastCallerSeen = caller
           return {

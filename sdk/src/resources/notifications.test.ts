@@ -4,7 +4,10 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
-import { notificationListSchema, notificationPreferencesSchema } from '../types.js'
+import {
+  notificationListSchema,
+  notificationPreferencesSchema,
+} from '../types.js'
 import { createNotificationsResource } from './notifications.js'
 
 import { testCredential } from '../test-credential.js'

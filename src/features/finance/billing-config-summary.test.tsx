@@ -64,7 +64,11 @@ describe('BillingConfigSummary', () => {
 
   it('hides edit affordances without the edit permission', () => {
     render(
-      <BillingConfigSummary billing={makeBilling()} {...props} canEdit={false} />
+      <BillingConfigSummary
+        billing={makeBilling()}
+        {...props}
+        canEdit={false}
+      />
     )
 
     expect(screen.queryByRole('link', { name: 'Edit' })).not.toBeInTheDocument()

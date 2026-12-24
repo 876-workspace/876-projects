@@ -27,7 +27,6 @@ function lastHtml(onChange: ReturnType<typeof vi.fn>): string {
 }
 
 describe('RichTextEditor', () => {
-
   it('bolds the selected text', () => {
     const { onChange, editable } = setup()
 
@@ -221,7 +220,6 @@ function setupFull(value = '<p>hello</p>') {
 }
 
 describe('RichTextEditor full toolbar', () => {
-
   it('labels the format trigger with the current block', () => {
     setupFull('<h2>Title</h2>')
 

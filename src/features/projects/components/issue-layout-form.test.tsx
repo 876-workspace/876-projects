@@ -135,7 +135,6 @@ beforeEach(() => {
 })
 
 describe('NewIssueForm with a resolved layout', () => {
-
   it('maps named layout inputs to the create body', async () => {
     renderForm()
     fireEvent.change(screen.getByLabelText('Title'), {

@@ -7,7 +7,23 @@ import {
   mockGoal,
   textOf,
 } from './handlers.test-fixtures.js'
-import { handleCyclesList, handleIssueComment, handleIssueCreate, handleIssueUpdate, handleLabelCreate, handleGoalsList, handleProjectCreate, handleProjectUpdate, handleReportHealth, handleReportWork, handleReportWorkload, handleTaskListsList, handleTimeEntriesList, handleTimeEntryCreate, handleTimeSummary } from './handlers.js'
+import {
+  handleCyclesList,
+  handleIssueComment,
+  handleIssueCreate,
+  handleIssueUpdate,
+  handleLabelCreate,
+  handleGoalsList,
+  handleProjectCreate,
+  handleProjectUpdate,
+  handleReportHealth,
+  handleReportWork,
+  handleReportWorkload,
+  handleTaskListsList,
+  handleTimeEntriesList,
+  handleTimeEntryCreate,
+  handleTimeSummary,
+} from './handlers.js'
 
 const mockTaskList = {
   object: 'task-list' as const,

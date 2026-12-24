@@ -25,7 +25,6 @@ const catalog = [
 ]
 
 describe('EffectivePermissionList', () => {
-
   it('renders human labels instead of known raw keys', () => {
     render(
       <EffectivePermissionList

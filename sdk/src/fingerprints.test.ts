@@ -14,7 +14,6 @@ import {
 } from './fingerprints.js'
 
 describe('fingerprint engine', () => {
-
   it('ignores key order and JSON formatting', () => {
     const ordered = fingerprintJsonContract('config-schema', {
       type: 'object',

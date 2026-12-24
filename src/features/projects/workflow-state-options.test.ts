@@ -134,7 +134,11 @@ describe('loadWorkflowStateOptions', () => {
     expect(mocks.list).toHaveBeenCalledTimes(1)
     expect(mocks.list).toHaveBeenCalledWith('org_1', { scope: 'visible' })
     expect(first).toEqual({ states: STATES, scopedStates: STATES, error: null })
-    expect(second).toEqual({ states: STATES, scopedStates: STATES, error: null })
+    expect(second).toEqual({
+      states: STATES,
+      scopedStates: STATES,
+      error: null,
+    })
   })
 
   it('returns an empty list with the client error when the fetch fails', async () => {

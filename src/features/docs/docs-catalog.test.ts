@@ -1,6 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { decodeSegment, docsMenuItemHref, docsSetHref, flattenSetMenu, menuPageIds, placementLabelsByPageKey, placementTabs, productTabs, projectTabs, selectedMenuItem, setMenuPrevNext } from './docs-catalog.js'
+import {
+  decodeSegment,
+  docsMenuItemHref,
+  docsSetHref,
+  flattenSetMenu,
+  menuPageIds,
+  placementLabelsByPageKey,
+  placementTabs,
+  productTabs,
+  projectTabs,
+  selectedMenuItem,
+  setMenuPrevNext,
+} from './docs-catalog.js'
 import {
   catalogFixture,
   guidesSet,

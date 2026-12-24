@@ -16,7 +16,6 @@ afterEach(() => {
 })
 
 describe('ReleaseShippedPill and surface integrations', () => {
-
   it('shows shipped pills on Docs Why, Docs Changes, and Triage when release status is supplied', () => {
     const whyData: DocsWhy = {
       object: 'projects.docs-why',

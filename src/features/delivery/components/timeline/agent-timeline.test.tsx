@@ -31,8 +31,11 @@ vi.mock('@/lib/client/delivery', () => ({
   },
 }))
 
-const { buildAgentTimelineData, buildUsageBreakdown, buildUsageSummaryQueryForRun } =
-  await import('./timeline-model.js')
+const {
+  buildAgentTimelineData,
+  buildUsageBreakdown,
+  buildUsageSummaryQueryForRun,
+} = await import('./timeline-model.js')
 const { RunTimelineWorkspace } = await import('./run-timeline-workspace.js')
 const { RunFinalization } = await import('../run-finalization.js')
 
@@ -304,7 +307,10 @@ const usageSummary = usageSummarySchema.parse({
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.reviewDecision.mockResolvedValue({ data: { ...openDecision, status: 'accepted' }, error: null })
+  mocks.reviewDecision.mockResolvedValue({
+    data: { ...openDecision, status: 'accepted' },
+    error: null,
+  })
 })
 
 describe('timeline-model', () => {
@@ -340,12 +346,16 @@ describe('timeline-model', () => {
     expect(orchWaitBar?.hatched).toBe(true)
 
     // Solid completed work bar is NOT hatched; queued wait bar IS hatched.
-    const earlyWorkBar = data.lanes[1]!.bars.find((b) => b.sourceType === 'task')
+    const earlyWorkBar = data.lanes[1]!.bars.find(
+      (b) => b.sourceType === 'task'
+    )
     expect(earlyWorkBar?.hatched).toBe(false)
     expect(earlyWorkBar?.totalTokens).toBe(1600)
     expect(earlyWorkBar?.costUsd).toBe(0.012)
 
-    const lateQueueBar = data.lanes[2]!.bars.find((b) => b.sourceType === 'wait')
+    const lateQueueBar = data.lanes[2]!.bars.find(
+      (b) => b.sourceType === 'wait'
+    )
     expect(lateQueueBar?.hatched).toBe(true)
     expect(lateQueueBar?.kind).toBe('waiting')
 
@@ -369,8 +379,16 @@ describe('timeline-model', () => {
   })
 
   it('computes a live now marker on active runs', () => {
-    const liveRun = { ...baseRun, status: 'implementing' as const, completedAt: null }
-    const liveExec = { ...orchestratorExec, status: 'running' as const, finishedAt: null }
+    const liveRun = {
+      ...baseRun,
+      status: 'implementing' as const,
+      completedAt: null,
+    }
+    const liveExec = {
+      ...orchestratorExec,
+      status: 'running' as const,
+      finishedAt: null,
+    }
     const data = buildAgentTimelineData({
       run: liveRun,
       executions: [liveExec],
@@ -496,7 +514,9 @@ describe('RunTimelineWorkspace', () => {
     // Screen-reader table equivalent is rendered
     const srTable = screen.getByRole('table', { name: 'Agent timeline' })
     expect(srTable).toBeInTheDocument()
-    expect(within(srTable).getByText('Search Sentry errors')).toBeInTheDocument()
+    expect(
+      within(srTable).getByText('Search Sentry errors')
+    ).toBeInTheDocument()
 
     // Context-window card is intentionally omitted (Req 4 / D03)
     expect(screen.queryByText(/context window/i)).not.toBeInTheDocument()
@@ -527,7 +547,9 @@ describe('RunTimelineWorkspace', () => {
     ).toBeVisible()
 
     // Usage card updates to execution-scoped rollup usage for the selected lane
-    expect(screen.getByText('Execution usage (task rollups)')).toBeInTheDocument()
+    expect(
+      screen.getByText('Execution usage (task rollups)')
+    ).toBeInTheDocument()
     expect(screen.getAllByText('1,200').length).toBeGreaterThanOrEqual(2)
     expect(
       screen.getByRole('img', {
@@ -583,7 +605,10 @@ describe('RunTimelineWorkspace', () => {
       nextCursor: null,
       hasMore: false,
     })
-    mocks.runtimeTimeline.mockResolvedValue({ data: runtimeTimeline, error: null })
+    mocks.runtimeTimeline.mockResolvedValue({
+      data: runtimeTimeline,
+      error: null,
+    })
 
     const { container } = render(
       <RunTimelineWorkspace
@@ -607,7 +632,9 @@ describe('RunTimelineWorkspace', () => {
     })
     fireEvent.focus(orchBar)
     expect(
-      screen.getByRole('region', { name: 'Details for Inspect deployment diff' })
+      screen.getByRole('region', {
+        name: 'Details for Inspect deployment diff',
+      })
     ).toBeInTheDocument()
 
     // Moving focus into the hover card link keeps the card open, Escape dismisses & restores focus
@@ -620,7 +647,9 @@ describe('RunTimelineWorkspace', () => {
     expect(hoverCard).toBeInTheDocument()
     fireEvent.keyDown(hoverCard, { key: 'Escape' })
     expect(
-      screen.queryByRole('region', { name: 'Details for Inspect deployment diff' })
+      screen.queryByRole('region', {
+        name: 'Details for Inspect deployment diff',
+      })
     ).not.toBeInTheDocument()
     expect(document.activeElement).toBe(orchBar)
 
@@ -656,7 +685,9 @@ describe('RunTimelineWorkspace', () => {
     expect(mocks.runtimeTimeline).toHaveBeenCalledWith('exec_orch')
     expect(await screen.findByText('Execution usage')).toBeInTheDocument()
     expect(
-      screen.getByRole('button', { name: /Orchestrator: Inspect connection pool/i })
+      screen.getByRole('button', {
+        name: /Orchestrator: Inspect connection pool/i,
+      })
     ).toBeInTheDocument()
   })
 })

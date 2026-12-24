@@ -12,7 +12,6 @@ function renderEditor(props?: Partial<ComponentProps<typeof MarkdownEditor>>) {
 }
 
 describe('MarkdownEditor visual contract', () => {
-
   it('switches the active mode to Preview and hides formatting actions', () => {
     renderEditor()
 

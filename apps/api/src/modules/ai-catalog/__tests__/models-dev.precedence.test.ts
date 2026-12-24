@@ -4,7 +4,6 @@ import { mergeCatalogEntity } from '../ai-catalog.merge.js'
 const NOW = 1796500000n
 
 describe('AI catalog source precedence (D06)', () => {
-
   it('prevents seed from overwriting models-dev values', () => {
     const existing = {
       id: 'aimod_1',

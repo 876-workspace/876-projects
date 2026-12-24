@@ -5,8 +5,20 @@ import { describe, expect, it, vi } from 'vitest'
 import { ApprovalList } from './approval-list.js'
 
 const ROWS = [
-  { workerId: 'w-1', workerName: 'Ada', minutes: 480, status: 'submitted' as const, detailHref: '/approvals/w-1' },
-  { workerId: 'w-2', workerName: 'Grace', minutes: 120, status: 'approved' as const, detailHref: '/approvals/w-2' },
+  {
+    workerId: 'w-1',
+    workerName: 'Ada',
+    minutes: 480,
+    status: 'submitted' as const,
+    detailHref: '/approvals/w-1',
+  },
+  {
+    workerId: 'w-2',
+    workerName: 'Grace',
+    minutes: 120,
+    status: 'approved' as const,
+    detailHref: '/approvals/w-2',
+  },
 ]
 
 function listProps() {

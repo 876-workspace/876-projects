@@ -42,7 +42,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('ModuleBookView', () => {
-
   it('hides the owner actions from people without the permission', () => {
     render(
       <ModuleBookView

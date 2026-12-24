@@ -118,7 +118,6 @@ describe('PATCH /api/events/[eventId]/attendees/[userId]', () => {
 })
 
 describe('DELETE /api/events/[eventId]/attendees/[userId]', () => {
-
   it('returns authorization failures without touching the service', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 403 }),

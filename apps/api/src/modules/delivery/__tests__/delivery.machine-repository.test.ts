@@ -3,12 +3,26 @@ const { tx, database } = vi.hoisted(() => {
   const tx = {
     $executeRaw: vi.fn(),
     $queryRaw: vi.fn(),
-    execution: { findFirst: vi.fn(), findMany: vi.fn(), updateManyAndReturn: vi.fn() },
+    execution: {
+      findFirst: vi.fn(),
+      findMany: vi.fn(),
+      updateManyAndReturn: vi.fn(),
+    },
     executionRuntimeBinding: { findMany: vi.fn(), updateMany: vi.fn() },
     delegationAccessRequest: { updateMany: vi.fn() },
     workHandoffItem: { updateMany: vi.fn() },
-    machine: { findMany: vi.fn(), findUnique: vi.fn(), upsert: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
-    machineEnrollment: { findFirst: vi.fn(), create: vi.fn(), updateMany: vi.fn() },
+    machine: {
+      findMany: vi.fn(),
+      findUnique: vi.fn(),
+      upsert: vi.fn(),
+      update: vi.fn(),
+      updateMany: vi.fn(),
+    },
+    machineEnrollment: {
+      findFirst: vi.fn(),
+      create: vi.fn(),
+      updateMany: vi.fn(),
+    },
     runDispatchItem: { findMany: vi.fn(), updateMany: vi.fn() },
     runDispatchAttempt: { updateMany: vi.fn() },
     accountCollectionLease: { deleteMany: vi.fn() },
@@ -33,7 +47,10 @@ import {
   recordMachineHeartbeat,
 } from '../delivery.machine-repository.js'
 
-import { listAccounts, findAccountByRef } from '../delivery.accounts-repository.js'
+import {
+  listAccounts,
+  findAccountByRef,
+} from '../delivery.accounts-repository.js'
 
 const facts = {
   os: 'linux',
@@ -85,7 +102,10 @@ describe('delivery.machine repository', () => {
   })
 
   it('refuses ambiguous retirement targets', async () => {
-    tx.machine.findMany.mockResolvedValueOnce([{ id: 'first' }, { id: 'second' }])
+    tx.machine.findMany.mockResolvedValueOnce([
+      { id: 'first' },
+      { id: 'second' },
+    ])
     expect(await retireMachine('tenant', 'worker-1', 1000n)).toBe('ambiguous')
     expect(tx.machine.updateMany).not.toHaveBeenCalled()
   })
@@ -93,21 +113,35 @@ describe('delivery.machine repository', () => {
   it('excludes retired machine installs from account reads', async () => {
     await listAccounts('tenant')
     await findAccountByRef('tenant', 'account')
-    for (const query of [database.account.findMany, database.account.findUnique]) {
-      expect(query).toHaveBeenCalledWith(expect.objectContaining({
-        include: { instances: { where: { machine: { retiredAt: null } }, orderBy: { createdAt: 'asc' } } },
-      }))
+    for (const query of [
+      database.account.findMany,
+      database.account.findUnique,
+    ]) {
+      expect(query).toHaveBeenCalledWith(
+        expect.objectContaining({
+          include: {
+            instances: {
+              where: { machine: { retiredAt: null } },
+              orderBy: { createdAt: 'asc' },
+            },
+          },
+        })
+      )
     }
   })
 
   it('excludes retired machines from fleet listings and rejects fresh heartbeats and enrollment', async () => {
     await listMachines('tenant')
-    expect(tx.machine.findMany).toHaveBeenCalledWith(expect.objectContaining({
-      where: { tenantId: 'tenant', retiredAt: null },
-    }))
+    expect(tx.machine.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { tenantId: 'tenant', retiredAt: null },
+      })
+    )
     tx.machine.findUnique.mockResolvedValue({ retiredAt: 999n })
     expect(await enrollMachine(input)).toBe('retired')
-    expect(await recordMachineHeartbeat('tenant', 'machine', {}, 1000n)).toBeNull()
+    expect(
+      await recordMachineHeartbeat('tenant', 'machine', {}, 1000n)
+    ).toBeNull()
     expect(tx.machine.upsert).not.toHaveBeenCalled()
     expect(tx.machine.update).not.toHaveBeenCalled()
   })
@@ -116,7 +150,11 @@ describe('delivery.machine repository', () => {
     await listMachineIdentities('tenant')
     const query = tx.machine.findMany.mock.calls[0]?.[0]
     expect(query.where).toEqual({ tenantId: 'tenant', retiredAt: null })
-    expect(query.select).toMatchObject({ id: true, ownerUserId: true, visibility: true })
+    expect(query.select).toMatchObject({
+      id: true,
+      ownerUserId: true,
+      visibility: true,
+    })
     expect(query.select).not.toHaveProperty('observedProcesses')
     expect(query.select).not.toHaveProperty('harnessInstallations')
   })
@@ -136,39 +174,76 @@ describe('delivery.machine repository', () => {
   })
 
   it('reconciles an orphan on a machine heartbeat without a live view request', async () => {
-    tx.machine.findUnique.mockResolvedValue({ sampledAt: null, inventories: null })
-    tx.execution.findMany.mockResolvedValueOnce([]).mockResolvedValueOnce([{ id: 'orphan' }])
+    tx.machine.findUnique.mockResolvedValue({
+      sampledAt: null,
+      inventories: null,
+    })
+    tx.execution.findMany
+      .mockResolvedValueOnce([])
+      .mockResolvedValueOnce([{ id: 'orphan' }])
     tx.$queryRaw.mockResolvedValueOnce([{ id: 'orphan' }])
     tx.execution.updateManyAndReturn.mockResolvedValueOnce([{ id: 'orphan' }])
     await recordMachineHeartbeat('tenant', 'machine', {}, 10_000n)
-    expect(tx.execution.updateManyAndReturn).toHaveBeenCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ tenantId: 'tenant', id: { in: ['orphan'] } }),
-      data: expect.objectContaining({ finishedAt: 10_000n, terminationReason: expect.stringMatching(/^lost: /) }),
-    }))
+    expect(tx.execution.updateManyAndReturn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId: 'tenant',
+          id: { in: ['orphan'] },
+        }),
+        data: expect.objectContaining({
+          finishedAt: 10_000n,
+          terminationReason: expect.stringMatching(/^lost: /),
+        }),
+      })
+    )
   })
 
   it('stores the incoming process observations before checking for orphans', async () => {
     const process = {
-      pid: 42, startTime: '100', harness: 'codex', parents: [], cwd: null,
-      cpuPercent: null, rssBytes: null, account: null, executionId: 'live',
-      protected: false, protectedReason: null,
+      pid: 42,
+      startTime: '100',
+      harness: 'codex',
+      parents: [],
+      cwd: null,
+      cpuPercent: null,
+      rssBytes: null,
+      account: null,
+      executionId: 'live',
+      protected: false,
+      protectedReason: null,
     }
-    tx.machine.findUnique.mockResolvedValue({ sampledAt: null, inventories: null })
+    tx.machine.findUnique.mockResolvedValue({
+      sampledAt: null,
+      inventories: null,
+    })
     tx.machine.findMany.mockImplementationOnce(async () => [
-      { observedProcesses: tx.machine.update.mock.calls[0]?.[0].data.observedProcesses },
+      {
+        observedProcesses:
+          tx.machine.update.mock.calls[0]?.[0].data.observedProcesses,
+      },
     ])
 
-    await recordMachineHeartbeat('tenant', 'machine', { processes: [process] }, 10_000n)
+    await recordMachineHeartbeat(
+      'tenant',
+      'machine',
+      { processes: [process] },
+      10_000n
+    )
 
-    expect(tx.execution.findMany).toHaveBeenLastCalledWith(expect.objectContaining({
-      where: expect.objectContaining({ NOT: { id: { in: ['live'] } } }),
-    }))
+    expect(tx.execution.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ NOT: { id: { in: ['live'] } } }),
+      })
+    )
   })
 
   it('serializes first enrollment and stores only the supplied hash', async () => {
     expect(await enrollMachine(input)).toBe('enrolled')
     expect(tx.$executeRaw).toHaveBeenCalledTimes(2)
-    expect(tx.$executeRaw.mock.calls.map((call) => call[1])).toEqual(['tenant:machine-enroll', 'tenant:machine'])
+    expect(tx.$executeRaw.mock.calls.map((call) => call[1])).toEqual([
+      'tenant:machine-enroll',
+      'tenant:machine',
+    ])
     expect(tx.machine.findUnique).toHaveBeenCalledWith({
       where: { tenantId_id: { tenantId: 'tenant', id: 'machine' } },
     })
@@ -309,9 +384,9 @@ describe('delivery.machine repository', () => {
       { id: 'someone_elses', ownerUserId: 'usr_other' },
     ])
 
-    expect(
-      await enrollMachine({ ...input, ownerUserId: 'usr_owner' })
-    ).toBe('enrolled')
+    expect(await enrollMachine({ ...input, ownerUserId: 'usr_owner' })).toBe(
+      'enrolled'
+    )
 
     expect(tx.machineEnrollment.updateMany).toHaveBeenCalledWith({
       where: {
@@ -333,7 +408,10 @@ describe('delivery.machine repository', () => {
 
   it('renews active and recovering dispatch item leases on machine heartbeat for live workers', async () => {
     const now = 20_000n
-    tx.machine.findUnique.mockResolvedValue({ sampledAt: 19_900n, inventories: null })
+    tx.machine.findUnique.mockResolvedValue({
+      sampledAt: 19_900n,
+      inventories: null,
+    })
     tx.machine.update.mockResolvedValue({
       id: 'machine',
       observedProcesses: [{ executionId: 'agex_obs', pid: 4001 }],
@@ -386,7 +464,10 @@ describe('delivery.machine repository', () => {
 
   it('promotes queued dispatch items to running when a machine heartbeat observes their live process', async () => {
     const now = 21_000n
-    tx.machine.findUnique.mockResolvedValue({ sampledAt: 20_900n, inventories: null })
+    tx.machine.findUnique.mockResolvedValue({
+      sampledAt: 20_900n,
+      inventories: null,
+    })
     tx.machine.update.mockResolvedValue({
       id: 'machine',
       observedProcesses: [{ executionId: 'agex_started', pid: 4100 }],

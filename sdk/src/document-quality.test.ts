@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { documentWritingWarnings, normalizeDocumentNewlines } from './document-quality.js'
+import {
+  documentWritingWarnings,
+  normalizeDocumentNewlines,
+} from './document-quality.js'
 
 describe('document quality', () => {
   it('repairs transport escapes without changing fenced or inline code or serialized JSON', () => {

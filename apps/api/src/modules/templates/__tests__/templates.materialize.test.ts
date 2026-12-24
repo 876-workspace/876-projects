@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { planMaterialization, type MaterializeCatalogs, type MaterializePlan } from '../templates.materialize.js'
+import {
+  planMaterialization,
+  type MaterializeCatalogs,
+  type MaterializePlan,
+} from '../templates.materialize.js'
 import { DAY_SECONDS } from '../templates.schemas.js'
 import type { TemplateDefinition } from '../templates.schemas.js'
 
@@ -89,7 +93,6 @@ function planOf(definition: TemplateDefinition): MaterializePlan {
 }
 
 describe('planMaterialization date maths', () => {
-
   it('crosses a month boundary with whole-day arithmetic', () => {
     const anchor = Date.UTC(2026, 0, 31) / 1000
     const definition = baseDefinition()

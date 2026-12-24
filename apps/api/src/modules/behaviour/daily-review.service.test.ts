@@ -217,11 +217,24 @@ beforeEach(() => {
   )
   mocks.resolveProject.mockImplementation(
     async (tenantId: string, projectRef: string) => {
-      if (tenantId === TEN_1 && (projectRef === PRJ_1 || projectRef === 'INV')) {
-        return { id: PRJ_1, tenantId: TEN_1, key: 'INV', visibility: 'organization' }
+      if (
+        tenantId === TEN_1 &&
+        (projectRef === PRJ_1 || projectRef === 'INV')
+      ) {
+        return {
+          id: PRJ_1,
+          tenantId: TEN_1,
+          key: 'INV',
+          visibility: 'organization',
+        }
       }
       if (tenantId === TEN_1 && projectRef === PRJ_PRIV) {
-        return { id: PRJ_PRIV, tenantId: TEN_1, key: 'SEC', visibility: 'private' }
+        return {
+          id: PRJ_PRIV,
+          tenantId: TEN_1,
+          key: 'SEC',
+          visibility: 'private',
+        }
       }
       return null
     }
@@ -237,8 +250,20 @@ beforeEach(() => {
     }) => {
       if (args?.where?.tenantId === TEN_2) return []
       const all = [
-        { id: PRJ_1, tenantId: TEN_1, key: 'INV', name: 'Invoice', visibility: 'organization' },
-        { id: PRJ_PRIV, tenantId: TEN_1, key: 'SEC', name: 'Secret', visibility: 'private' },
+        {
+          id: PRJ_1,
+          tenantId: TEN_1,
+          key: 'INV',
+          name: 'Invoice',
+          visibility: 'organization',
+        },
+        {
+          id: PRJ_PRIV,
+          tenantId: TEN_1,
+          key: 'SEC',
+          name: 'Secret',
+          visibility: 'private',
+        },
       ]
       if (args?.where?.visibility === 'private') {
         return all.filter((project) => project.visibility === 'private')
@@ -250,10 +275,22 @@ beforeEach(() => {
   mocks.prisma.project.findFirst.mockImplementation(
     async (args: { where: { id: string; tenantId: string } }) => {
       if (args.where.tenantId === TEN_1 && args.where.id === PRJ_1) {
-        return { id: PRJ_1, tenantId: TEN_1, key: 'INV', name: 'Invoice', visibility: 'organization' }
+        return {
+          id: PRJ_1,
+          tenantId: TEN_1,
+          key: 'INV',
+          name: 'Invoice',
+          visibility: 'organization',
+        }
       }
       if (args.where.tenantId === TEN_1 && args.where.id === PRJ_PRIV) {
-        return { id: PRJ_PRIV, tenantId: TEN_1, key: 'SEC', name: 'Secret', visibility: 'private' }
+        return {
+          id: PRJ_PRIV,
+          tenantId: TEN_1,
+          key: 'SEC',
+          name: 'Secret',
+          visibility: 'private',
+        }
       }
       return null
     }
@@ -274,7 +311,8 @@ beforeEach(() => {
   mocks.prisma.activityEvent.findMany.mockResolvedValue([])
   mocks.prisma.notification.findFirst.mockResolvedValue(null)
   mocks.prisma.$transaction.mockImplementation(
-    async (fn: (tx: typeof mocks.prisma) => Promise<unknown>) => fn(mocks.prisma)
+    async (fn: (tx: typeof mocks.prisma) => Promise<unknown>) =>
+      fn(mocks.prisma)
   )
   mocks.verifiedStatementIds.mockResolvedValue(new Set())
   mocks.getPageReadsSummary.mockResolvedValue({
@@ -298,7 +336,6 @@ beforeEach(() => {
 })
 
 describe('daily review service, ranking, caps, empty day, inbox, and isolation', () => {
-
   it('caps Needs you at 5 questions ranked riskiest first, puts overflow and deferred in Waiting, and caps Worth reading at 3', async () => {
     mocks.prisma.softwareEntity.findMany.mockResolvedValue([
       {
@@ -380,16 +417,47 @@ describe('daily review service, ranking, caps, empty day, inbox, and isolation',
     mocks.prisma.activityEvent.findMany.mockResolvedValue([
       {
         entityId: 'q_deferred',
-        metadata: { date: REVIEW_DATE, deferredUntil: Number(DAY_NOON) + 50000 },
+        metadata: {
+          date: REVIEW_DATE,
+          deferredUntil: Number(DAY_NOON) + 50000,
+        },
       },
     ])
 
     // 5 decisions today -> worthReading capped strictly at 3
     mocks.prisma.decision.findMany.mockResolvedValue([
-      { id: 'dec_1', projectId: PRJ_1, number: 1, title: 'One', status: 'accepted', updatedAt: DAY_NOON },
-      { id: 'dec_2', projectId: PRJ_1, number: 2, title: 'Two', status: 'accepted', updatedAt: DAY_NOON },
-      { id: 'dec_3', projectId: PRJ_1, number: 3, title: 'Three', status: 'accepted', updatedAt: DAY_NOON },
-      { id: 'dec_4', projectId: PRJ_1, number: 4, title: 'Four', status: 'accepted', updatedAt: DAY_NOON },
+      {
+        id: 'dec_1',
+        projectId: PRJ_1,
+        number: 1,
+        title: 'One',
+        status: 'accepted',
+        updatedAt: DAY_NOON,
+      },
+      {
+        id: 'dec_2',
+        projectId: PRJ_1,
+        number: 2,
+        title: 'Two',
+        status: 'accepted',
+        updatedAt: DAY_NOON,
+      },
+      {
+        id: 'dec_3',
+        projectId: PRJ_1,
+        number: 3,
+        title: 'Three',
+        status: 'accepted',
+        updatedAt: DAY_NOON,
+      },
+      {
+        id: 'dec_4',
+        projectId: PRJ_1,
+        number: 4,
+        title: 'Four',
+        status: 'accepted',
+        updatedAt: DAY_NOON,
+      },
     ])
 
     const res = await getDailyReview(ownerActor, ORG_1, { date: REVIEW_DATE })
@@ -572,7 +640,12 @@ describe('daily review service, ranking, caps, empty day, inbox, and isolation',
 
   it('requires a person to defer a question ("Later") and hides private projects', async () => {
     const agentAttempt = await deferDailyReviewQuestion(
-      { kind: 'agent', userId: null, executionId: 'exec_1', delegatedProjectId: null },
+      {
+        kind: 'agent',
+        userId: null,
+        executionId: 'exec_1',
+        delegatedProjectId: null,
+      },
       ORG_1,
       'swst_1',
       REVIEW_DATE
@@ -591,7 +664,9 @@ describe('daily review service, ranking, caps, empty day, inbox, and isolation',
       'swst_priv',
       REVIEW_DATE
     )
-    expect(privateAttempt.error?.code).toBe('projects/software-statement-not-found')
+    expect(privateAttempt.error?.code).toBe(
+      'projects/software-statement-not-found'
+    )
   })
 
   it('never leaks organization or private projects to guests or revoked users in daily inbox notifications', async () => {
@@ -711,7 +786,10 @@ describe('daily review service, ranking, caps, empty day, inbox, and isolation',
     for (const [method, url] of [
       ['get', `/v1/organizations/${ORG_1}/daily-review`],
       ['get', `/v1/organizations/${ORG_1}/projects/${PRJ_1}/daily-review`],
-      ['post', `/v1/organizations/${ORG_1}/daily-review/questions/swst_1/defer`],
+      [
+        'post',
+        `/v1/organizations/${ORG_1}/daily-review/questions/swst_1/defer`,
+      ],
       ['post', `/v1/organizations/${ORG_1}/daily-review/notify`],
     ] as const) {
       const res = await request(app)[method](url).set({
@@ -752,16 +830,25 @@ describe('daily review service, ranking, caps, empty day, inbox, and isolation',
 
 describe('daily merge closeout evidence', () => {
   const merged = {
-    issueId: 'issue_verified', identifier: 'INV-8', title: 'Check closeout',
-    number: 34, mergedAt: DAY_NOON, hasOpenRun: true,
+    issueId: 'issue_verified',
+    identifier: 'INV-8',
+    title: 'Check closeout',
+    number: 34,
+    mergedAt: DAY_NOON,
+    hasOpenRun: true,
   }
 
   it('adds closeout evidence to a previously empty day without changing issue state', async () => {
     mocks.prisma.$queryRaw.mockResolvedValueOnce([merged])
-    const result = await getDailyReview(ownerActor, ORG_1, { date: REVIEW_DATE, project: 'INV' })
+    const result = await getDailyReview(ownerActor, ORG_1, {
+      date: REVIEW_DATE,
+      project: 'INV',
+    })
     expect(result.data?.empty).toBe(false)
     expect(result.data?.mergedCloseout).toEqual({
-      available: true, more: false, items: [{ ...merged, mergedAt: Number(DAY_NOON) }],
+      available: true,
+      more: false,
+      items: [{ ...merged, mergedAt: Number(DAY_NOON) }],
     })
     expect(mocks.prisma.$queryRaw.mock.calls[0]).toContainEqual([PRJ_1])
     expect(mocks.prisma.$transaction).not.toHaveBeenCalled()
@@ -769,21 +856,37 @@ describe('daily merge closeout evidence', () => {
 
   it('keeps the rest of the review available when the optional projection fails', async () => {
     mocks.prisma.$queryRaw.mockRejectedValueOnce(new Error('fixture failure'))
-    const result = await getDailyReview(ownerActor, ORG_1, { date: REVIEW_DATE, project: 'INV' })
+    const result = await getDailyReview(ownerActor, ORG_1, {
+      date: REVIEW_DATE,
+      project: 'INV',
+    })
     expect(result.error).toBeNull()
-    expect(result.data?.mergedCloseout).toEqual({ available: false, more: false, items: [] })
+    expect(result.data?.mergedCloseout).toEqual({
+      available: false,
+      more: false,
+      items: [],
+    })
   })
 
   it('includes new evidence in the opted-in digest but does not repeat older closeout-only alerts', async () => {
     mocks.prisma.$queryRaw.mockResolvedValueOnce([merged])
-    mocks.prisma.$queryRaw.mockResolvedValueOnce([{ ...merged, mergedAt: DAY_NOON - 86400n }])
-    const notify = () => sendDailyReviewInboxForUser({
-      organizationId: ORG_1, tenantId: TEN_1, userId: ownerActor.userId!, date: REVIEW_DATE,
-    })
+    mocks.prisma.$queryRaw.mockResolvedValueOnce([
+      { ...merged, mergedAt: DAY_NOON - 86400n },
+    ])
+    const notify = () =>
+      sendDailyReviewInboxForUser({
+        organizationId: ORG_1,
+        tenantId: TEN_1,
+        userId: ownerActor.userId!,
+        date: REVIEW_DATE,
+      })
     expect((await notify()).created).toBe(true)
-    expect(mocks.createNotificationRecord).toHaveBeenCalledWith(TEN_1, expect.objectContaining({
-      title: expect.stringContaining('1 merged Issue still open'),
-    }))
+    expect(mocks.createNotificationRecord).toHaveBeenCalledWith(
+      TEN_1,
+      expect.objectContaining({
+        title: expect.stringContaining('1 merged Issue still open'),
+      })
+    )
     expect((await notify()).created).toBe(false)
     expect(mocks.createNotificationRecord).toHaveBeenCalledTimes(1)
   })

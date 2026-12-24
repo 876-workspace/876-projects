@@ -8,7 +8,6 @@ import { DataTableColumnHeader } from './data-table-column-header'
 type Row = { name: string }
 
 describe('DataTableColumnHeader', () => {
-
   it('toggles sorting from the header button without reaching the row', async () => {
     const toggle = vi.fn()
     const column = {

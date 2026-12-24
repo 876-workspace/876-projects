@@ -88,7 +88,6 @@ describe('POST /api/projects/[projectId]/client-grants', () => {
 })
 
 describe('POST /api/projects/[projectId]/client-grants/[grantId]/revoke', () => {
-
   it('maps a missing grant to 404', async () => {
     mocks.revoke.mockResolvedValue({
       data: null,

@@ -13,9 +13,8 @@ vi.mock('../../tenants/index.js', () => tenantsMod)
 vi.mock('../notification-preferences.repository.js', () => repository)
 
 const service = await import('../notification-preferences.service.js')
-const { updateNotificationPreferencesBodySchema } = await import(
-  '../notification-preferences.schemas.js'
-)
+const { updateNotificationPreferencesBodySchema } =
+  await import('../notification-preferences.schemas.js')
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -24,9 +23,11 @@ beforeEach(() => {
 })
 
 describe('notification preferences', () => {
-
   it('merges updates into the stored disabled kinds', async () => {
-    repository.findDisabledKinds.mockResolvedValue(['merged-old', 'code.merged'])
+    repository.findDisabledKinds.mockResolvedValue([
+      'merged-old',
+      'code.merged',
+    ])
     const result = await service.updateNotificationPreferences(
       'org_1',
       'usr_ada',
@@ -60,15 +61,15 @@ describe('notification preferences', () => {
 
   it('filters a batch of recipients with one query', async () => {
     repository.findUsersDisabling.mockResolvedValue(['usr_bob'])
-    const enabled = await service.filterEnabledRecipients(
-      'ten_1',
-      'mention',
-      ['usr_ada', 'usr_bob', 'usr_ada']
-    )
+    const enabled = await service.filterEnabledRecipients('ten_1', 'mention', [
+      'usr_ada',
+      'usr_bob',
+      'usr_ada',
+    ])
     expect(enabled).toEqual(['usr_ada'])
     expect(repository.findUsersDisabling).toHaveBeenCalledTimes(1)
-    expect(await service.filterEnabledRecipients('ten_1', 'mention', [])).toEqual(
-      []
-    )
+    expect(
+      await service.filterEnabledRecipients('ten_1', 'mention', [])
+    ).toEqual([])
   })
 })

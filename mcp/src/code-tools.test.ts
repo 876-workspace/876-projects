@@ -130,7 +130,6 @@ beforeEach(() => {
 })
 
 describe('MCP Code tools', () => {
-
   it('code_pull_request.get filters by PR number when supplied', async () => {
     const res = await handlers.handleCodePullRequestGet(client, config, {
       issueId: 'PROJ-1',

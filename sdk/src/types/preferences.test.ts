@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { preferenceWriteInputSchema } from './preferences.js'
 
 describe('preference types', () => {
-
   it('validates expectedRevision in preferenceWriteInputSchema', () => {
     const input = {
       scopeType: 'user' as const,

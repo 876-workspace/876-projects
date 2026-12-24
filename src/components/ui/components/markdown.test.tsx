@@ -5,7 +5,6 @@ import { describe, expect, it } from 'vitest'
 import { Markdown } from './markdown.js'
 
 describe('Markdown', () => {
-
   it('drops unsafe URL schemes and leaves raw HTML inert', () => {
     const { container } = render(
       <Markdown

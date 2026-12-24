@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { appPermissionCatalogs, projectsPermissionCatalog } from './catalogs.js'
 
 describe('projectsPermissionCatalog', () => {
-
   it('grants delivery execution to admin roles while members keep view', () => {
     const keys = new Set(
       projectsPermissionCatalog.permissions.map((permission) => permission.key)

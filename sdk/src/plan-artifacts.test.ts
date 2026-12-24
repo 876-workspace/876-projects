@@ -1,9 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { ARTIFACT_BRIDGE_MAX_MESSAGE_BYTES, PLAN_ARTIFACT_MAX_SOURCE_BYTES, artifactBridgeMessageSchema, artifactExportDataSchema, artifactResizeSchema, buildArtifactContentSecurityPolicy, buildArtifactSandbox, planArtifactUploadOpenSchema, planArtifactVersionSchema } from './plan-artifacts.js'
+import {
+  ARTIFACT_BRIDGE_MAX_MESSAGE_BYTES,
+  PLAN_ARTIFACT_MAX_SOURCE_BYTES,
+  artifactBridgeMessageSchema,
+  artifactExportDataSchema,
+  artifactResizeSchema,
+  buildArtifactContentSecurityPolicy,
+  buildArtifactSandbox,
+  planArtifactUploadOpenSchema,
+  planArtifactVersionSchema,
+} from './plan-artifacts.js'
 
 describe('plan artifact contracts', () => {
-
   it('rejects non-sha256 hashes and oversized sources', () => {
     expect(() =>
       planArtifactVersionSchema.parse({

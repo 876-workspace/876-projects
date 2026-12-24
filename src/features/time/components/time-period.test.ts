@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 
-import { defaultTimePeriod, formatTimePeriod, resolveTimePeriod, shiftTimePeriod } from './time-period.js'
+import {
+  defaultTimePeriod,
+  formatTimePeriod,
+  resolveTimePeriod,
+  shiftTimePeriod,
+} from './time-period.js'
 
 // Wednesday 2024-01-03 12:00 UTC, in the week that starts Monday 2024-01-01.
 const WEDNESDAY = 1704283200
@@ -8,7 +13,6 @@ const MONDAY = 1704067200
 const WEEK_END = 1704671999
 
 describe('defaultTimePeriod', () => {
-
   it('keeps Sunday in the week that started six days earlier', () => {
     expect(defaultTimePeriod(MONDAY + 6 * 86400)).toEqual({
       from: MONDAY,

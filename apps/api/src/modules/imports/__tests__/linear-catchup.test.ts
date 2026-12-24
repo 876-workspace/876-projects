@@ -13,12 +13,20 @@ vi.mock('../../../db/index.js', () => ({
   prisma: { externalWorkItemLink: { updateMany: h.updateMany } },
 }))
 
-const { catchUpLinearIssue, markLinearIssueSynced } = await import('../linear-catchup.js')
+const { catchUpLinearIssue, markLinearIssueSynced } =
+  await import('../linear-catchup.js')
 
 const link = { id: 'l1', workItemId: 'iss_1', lastSyncedAt: 1000n }
 const issue = (over: Record<string, unknown> = {}) => ({
-  id: 'iss_1', title: 'Old', description: 'd', priority: 'low', estimate: 1, dueDate: null,
-  status: 'todo', updatedAt: 1000n, ...over,
+  id: 'iss_1',
+  title: 'Old',
+  description: 'd',
+  priority: 'low',
+  estimate: 1,
+  dueDate: null,
+  status: 'todo',
+  updatedAt: 1000n,
+  ...over,
 })
 
 beforeEach(() => {
@@ -28,7 +36,12 @@ beforeEach(() => {
 
 describe('catchUpLinearIssue', () => {
   it('updates only the fields that changed in Linear on an issue nobody edited', async () => {
-    const outcome = await catchUpLinearIssue('ten_1', link, { title: 'New', description: 'd', priority: 'low' }, 'in-progress')
+    const outcome = await catchUpLinearIssue(
+      'ten_1',
+      link,
+      { title: 'New', description: 'd', priority: 'low' },
+      'in-progress'
+    )
     expect(outcome).toBe('updated')
     const patch = h.update.mock.calls[0]![2]
     expect(patch).toMatchObject({ title: 'New', status: 'in-progress' })
@@ -40,14 +53,25 @@ describe('catchUpLinearIssue', () => {
 
   it('reports a conflict and writes nothing when the issue was edited in 876 since the import', async () => {
     h.retrieve.mockResolvedValue(issue({ updatedAt: 1001n }))
-    expect(await catchUpLinearIssue('ten_1', link, { title: 'New' }, null)).toBe('conflict')
+    expect(
+      await catchUpLinearIssue('ten_1', link, { title: 'New' }, null)
+    ).toBe('conflict')
     expect(h.update).not.toHaveBeenCalled()
   })
 
   it('is unchanged when Linear has nothing new, and missing when the issue is gone', async () => {
-    expect(await catchUpLinearIssue('ten_1', link, { title: 'Old', priority: 'low' }, 'todo')).toBe('unchanged')
+    expect(
+      await catchUpLinearIssue(
+        'ten_1',
+        link,
+        { title: 'Old', priority: 'low' },
+        'todo'
+      )
+    ).toBe('unchanged')
     expect(h.update).not.toHaveBeenCalled()
     h.retrieve.mockResolvedValue(null)
-    expect(await catchUpLinearIssue('ten_1', link, { title: 'x' }, null)).toBe('missing')
+    expect(await catchUpLinearIssue('ten_1', link, { title: 'x' }, null)).toBe(
+      'missing'
+    )
   })
 })

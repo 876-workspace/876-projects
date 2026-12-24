@@ -65,7 +65,6 @@ describe('layoutDefaults immutability', () => {
 })
 
 describe('layoutStructure', () => {
-
   it('falls back to standard for an unknown key', () => {
     // ARRANGE + ACT + ASSERT
     expect(layoutStructure('nope')).toEqual(layoutStructure('standard'))
@@ -73,7 +72,6 @@ describe('layoutStructure', () => {
 })
 
 describe('new layout document types', () => {
-
   it('keeps sales and payment receipts on receipt only', () => {
     for (const key of [
       'mirrored',

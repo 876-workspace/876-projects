@@ -183,10 +183,7 @@ vi.mock(
   '../../work-structure/goal-details.repository.js',
   () => goalDetailsRepo
 )
-vi.mock(
-  '../../work-structure/goal-list.repository.js',
-  () => goalListRepo
-)
+vi.mock('../../work-structure/goal-list.repository.js', () => goalListRepo)
 vi.mock('../../work-structure/task-lists.repository.js', () => taskListsRepo)
 vi.mock('../../work-structure/cycles.repository.js', () => cyclesRepo)
 vi.mock('../../work-structure/work-item-type-access.js', () => typeAccess)
@@ -614,7 +611,12 @@ describe('gantt read model', () => {
 
   it('uses explicitly recorded progress for the work item without changing dates', async () => {
     ganttRepo.listGanttIssues.mockResolvedValue([
-      issueRow({ taskListId: null, goalId: null, status: 'in-progress', percentComplete: 40 }),
+      issueRow({
+        taskListId: null,
+        goalId: null,
+        status: 'in-progress',
+        percentComplete: 40,
+      }),
     ])
     const result = await ganttService.getGantt('org_gantt_1', project.id, {
       zoom: 'week',

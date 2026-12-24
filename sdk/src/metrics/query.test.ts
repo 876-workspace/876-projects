@@ -20,7 +20,6 @@ const snapshotMetric = defineMetric({
 })
 
 describe('validateMetricRequest', () => {
-
   const cases: Array<
     [string, typeof flowMetric | typeof snapshotMetric, object]
   > = [

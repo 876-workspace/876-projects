@@ -33,7 +33,6 @@ beforeEach(() => {
 })
 
 describe('closed feed query', () => {
-
   it('reads seven days when the window is widened', async () => {
     const { values } = await query('everyone', { windowSeconds: 604800 })
 

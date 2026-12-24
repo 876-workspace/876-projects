@@ -114,7 +114,6 @@ describe('formatBrief provenance', () => {
 })
 
 describe('formatBrief', () => {
-
   it('only includes accepted decisions', () => {
     const markdown = formatBrief(briefInput())
     expect(markdown).toContain('Use BigInt timestamps')

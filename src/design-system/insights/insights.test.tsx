@@ -6,7 +6,13 @@ import {
   dailyActiveUsers,
   unavailable,
 } from '@/design-system/data/dashboard-charts/metric-results.fixture'
-import { InsightBreakdown, InsightList, InsightTile, InsightValue, metricInsight } from './index'
+import {
+  InsightBreakdown,
+  InsightList,
+  InsightTile,
+  InsightValue,
+  metricInsight,
+} from './index'
 
 describe('InsightTile', () => {
   it('shows error and retry, and unavailable without a value', () => {

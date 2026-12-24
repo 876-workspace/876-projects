@@ -37,7 +37,10 @@ describe('registered error transport', () => {
     app.get('/paged', (_req, res) =>
       sendProjectsList(
         res,
-        { data: { items: [], hasMore: true, nextCursor: 'goal_25' }, error: null },
+        {
+          data: { items: [], hasMore: true, nextCursor: 'goal_25' },
+          error: null,
+        },
         '/paged'
       )
     )

@@ -23,7 +23,6 @@ import { INITIATIVE_STATUS_VIEWS } from './initiative-filters'
 afterEach(cleanup)
 
 describe('InitiativeList DataTable desktop and phone rows', () => {
-
   it('shows No progress data rather than 0%', () => {
     const item = makeInitiative()
     const { container } = render(

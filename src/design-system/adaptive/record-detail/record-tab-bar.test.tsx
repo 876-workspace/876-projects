@@ -73,7 +73,6 @@ afterEach(() => {
 })
 
 describe('record tab bar', () => {
-
   it('renders icon tabs as links on compact', () => {
     setWidth(393)
     route.pathname = '/users/john/sessions'

@@ -27,7 +27,6 @@ const renderTile = (t: TileDefinition, size: string) => (
 )
 
 describe('Dashboard', () => {
-
   it('orders notices, actions, then grid', () => {
     const dashboard: ResolvedDashboard = {
       key: 'x',

@@ -57,7 +57,6 @@ const line = {
 }
 
 describe('invoice host contract', () => {
-
   it('refuses an unknown status', () => {
     const parsed = invoicesRetrieveDataSchema.safeParse({
       ...invoice,

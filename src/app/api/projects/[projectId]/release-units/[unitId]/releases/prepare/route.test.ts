@@ -54,7 +54,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/projects/[projectId]/release-units/[unitId]/releases/prepare', () => {
-
   it('updates version when user overrides the proposed version', async () => {
     const response = await POST(makeRequest({ version: '0.3.0' }), context)
     expect(response.status).toBe(201)

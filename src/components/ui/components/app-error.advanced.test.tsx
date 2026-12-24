@@ -12,7 +12,6 @@ function error(overrides: Partial<{ code: string; message: string }> = {}) {
 }
 
 describe('AppError - non-blocking notice', () => {
-
   it('hides code by default, shows when showCode true', () => {
     const { rerender } = render(<AppError error={error()} />)
     expect(screen.queryByText('crm/team-not-found')).not.toBeInTheDocument()

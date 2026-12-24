@@ -48,7 +48,6 @@ beforeEach(() => {
 })
 
 describe('EventAttendeesPanel', () => {
-
   it('records an acceptance for the viewer, once', async () => {
     render(
       <EventAttendeesPanel

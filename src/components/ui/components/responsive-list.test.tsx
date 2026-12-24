@@ -70,7 +70,6 @@ function desktopTable() {
 }
 
 describe('ResponsiveList', () => {
-
   it('Href mapping, when every row has a link, yields one link per row', () => {
     render(
       <ResponsiveList

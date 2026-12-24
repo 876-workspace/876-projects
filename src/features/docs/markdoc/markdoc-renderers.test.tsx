@@ -17,7 +17,13 @@ import { DocsDetail, docsPagePanelExamples } from '../components/docs-data.js'
 import { DocsLayerProvider } from '../components/docs-layer-context.js'
 import { DocsSectionBody } from '../components/docs-section-body.js'
 import { Attribute, EnumValue } from './components/attribute-tags.js'
-import { MarkdocContent, extractMarkdocAsideExamples, isAllowedMarkdocHref, isAllowedMarkdocImageSrc, renderMarkdocNode } from './index.js'
+import {
+  MarkdocContent,
+  extractMarkdocAsideExamples,
+  isAllowedMarkdocHref,
+  isAllowedMarkdocImageSrc,
+  renderMarkdocNode,
+} from './index.js'
 
 vi.mock('../components/docs-page-actions.js', () => ({
   DocsPageActions: () => null,
@@ -108,7 +114,6 @@ function makeDetail(
 }
 
 describe('Markdoc per-tag renderers (§4.2 — all 28 tags)', () => {
-
   it('3 & 4. renders {% attribute %} (nested, secondary, location grouping, pills) and {% enum-value %}', () => {
     const md = `
 {% attribute name="email" type="string" required=true pii=true in="body" %}
@@ -326,7 +331,9 @@ Too many requests hit the endpoint.
     const nodeTab = screen.getByRole('tab', { name: 'Node SDK' })
     expect(curlTab).toHaveAttribute('aria-selected', 'true')
     expect(
-      screen.getByText(/curl -X POST https:\/\/api\.example\.com\/v1\/customers/)
+      screen.getByText(
+        /curl -X POST https:\/\/api\.example\.com\/v1\/customers/
+      )
     ).toBeInTheDocument()
 
     fireEvent.click(nodeTab)

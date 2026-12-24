@@ -26,7 +26,6 @@ const capabilities = [
 ]
 
 describe('computeObserverHealth', () => {
-
   it.each([
     [null, 0, 'healthy'],
     [null, 200, 'healthy'],

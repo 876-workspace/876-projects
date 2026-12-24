@@ -37,7 +37,21 @@ vi.mock('../../tenants/index.js', () => ({
   })),
 }))
 
-import { formatResetTime, listExecutionNotices, markExecutionNoticesSeen, produceBudgetWarningNotice, produceChildConnectedNotice, produceChildExitedNotice, produceChildLostNotice, produceChildQuestionNotice, produceChildReportNotice, produceChildUnconfirmedNotice, producePolicyModelDeniedNotice, produceRouteHealthNotices, produceScopeViolationNotice } from '../delivery.notice-service.js'
+import {
+  formatResetTime,
+  listExecutionNotices,
+  markExecutionNoticesSeen,
+  produceBudgetWarningNotice,
+  produceChildConnectedNotice,
+  produceChildExitedNotice,
+  produceChildLostNotice,
+  produceChildQuestionNotice,
+  produceChildReportNotice,
+  produceChildUnconfirmedNotice,
+  producePolicyModelDeniedNotice,
+  produceRouteHealthNotices,
+  produceScopeViolationNotice,
+} from '../delivery.notice-service.js'
 
 describe('ExecutionNotice producers and endpoints', () => {
   beforeEach(() => {
@@ -60,7 +74,6 @@ describe('ExecutionNotice producers and endpoints', () => {
   })
 
   describe('subject formatting and helpers', () => {
-
     it('formats reset time as UTC string', () => {
       // 1700087700 seconds = 2023-11-15T22:35:00.000Z
       expect(formatResetTime(1700087700n)).toBe('22:35 UTC')
@@ -156,7 +169,8 @@ describe('ExecutionNotice producers and endpoints', () => {
           'Exited 0 without binding a session.\nhttps://name:private-password@example.test',
       })
 
-      const [notice] = vi.mocked(repository.createExecutionNotice).mock.calls[0]!
+      const [notice] = vi.mocked(repository.createExecutionNotice).mock
+        .calls[0]!
       expect(notice.summary).toContain('Exited 0 without binding a session.')
       expect(notice.summary).not.toContain('private-password')
       expect(notice.summary).not.toContain('\n')
@@ -173,7 +187,8 @@ describe('ExecutionNotice producers and endpoints', () => {
         endNotice: 'crash on worker 1\nNo work was started.',
       })
 
-      const [notice] = vi.mocked(repository.createExecutionNotice).mock.calls[0]!
+      const [notice] = vi.mocked(repository.createExecutionNotice).mock
+        .calls[0]!
       expect(notice.summary).toBe('crash on worker 1\nNo work was started.')
     })
 
@@ -370,7 +385,6 @@ describe('ExecutionNotice producers and endpoints', () => {
   })
 
   describe('HTTP endpoints and authorization', () => {
-
     it('forbids worker credential from accessing another execution notices', async () => {
       const result = await listExecutionNotices(
         'org_1',

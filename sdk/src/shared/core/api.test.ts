@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { apiError, apiJson } from './api.js'
 
 describe('API response envelopes', () => {
-
   it('returns client-safe errors without HTTP metadata in the body', async () => {
     const response = apiError('The example was not found.', { status: 404 })
 

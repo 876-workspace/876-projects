@@ -125,7 +125,6 @@ describe('resolveRate order', () => {
 })
 
 describe('amountMinorForMinutes rounding', () => {
-
   it('rounds half up at the minute-to-hour conversion', () => {
     expect(amountMinorForMinutes(30, 6001)).toBe(3001)
   })

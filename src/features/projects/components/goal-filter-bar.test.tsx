@@ -97,7 +97,6 @@ afterEach(() => {
 })
 
 describe('GoalFilterBar', () => {
-
   it('navigates when the project filter changes inside the Filter menu', () => {
     renderBar()
 
@@ -128,14 +127,17 @@ describe('GoalFilterBar', () => {
   })
 
   it('clears the Goal filters and all page state without changing the active view', () => {
-    mocks.search = 'status=completed&project=prj_1&page=2&after=next&sort=target&scope=a&scope=b'
+    mocks.search =
+      'status=completed&project=prj_1&page=2&after=next&sort=target&scope=a&scope=b'
     renderBar({ project: 'prj_1', status: 'completed' })
 
     expect(screen.getByRole('link', { name: 'Clear all' })).toHaveAttribute(
       'href',
       '/goals?status=completed&sort=target&scope=a&scope=b'
     )
-    expect(screen.getByRole('link', { name: 'Remove project filter' })).toHaveAttribute(
+    expect(
+      screen.getByRole('link', { name: 'Remove project filter' })
+    ).toHaveAttribute(
       'href',
       '/goals?status=completed&sort=target&scope=a&scope=b'
     )

@@ -2,7 +2,12 @@ import { describe, expect, it } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 
-import { ListPane, ListPaneBody, ListPaneHeader, ListPaneItem } from './list-pane'
+import {
+  ListPane,
+  ListPaneBody,
+  ListPaneHeader,
+  ListPaneItem,
+} from './list-pane'
 
 describe('ListPaneItem', () => {
   it('marks only the selected row as current', () => {

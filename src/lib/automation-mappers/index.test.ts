@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest'
 
-import { serviceActionToUi, serviceBlueprintToUi, serviceRuleToUi, toAutomationTrigger, uiActionToService, uiRuleToServiceInput, uiTransitionsToServiceInput } from './index.js'
+import {
+  serviceActionToUi,
+  serviceBlueprintToUi,
+  serviceRuleToUi,
+  toAutomationTrigger,
+  uiActionToService,
+  uiRuleToServiceInput,
+  uiTransitionsToServiceInput,
+} from './index.js'
 import type { ServiceAutomationRule } from '@/types/automations'
 
 const rule: ServiceAutomationRule = {
@@ -18,7 +26,6 @@ const rule: ServiceAutomationRule = {
 }
 
 describe('automation-mappers', () => {
-
   it('converts reminder days into whole-day minute offsets', () => {
     expect(
       uiActionToService({
@@ -34,14 +41,25 @@ describe('automation-mappers', () => {
 
   it('keeps typed Set field values intact across the rule editor', () => {
     for (const value of [true, 3, null, ['low', 'high'], 'false']) {
-      const original = { type: 'set-field' as const, fieldKey: 'cf:severity', value }
+      const original = {
+        type: 'set-field' as const,
+        fieldKey: 'cf:severity',
+        value,
+      }
       expect(uiActionToService(serviceActionToUi(original))).toEqual(original)
     }
-    expect(() => uiActionToService({
-      type: 'set-field', params: { fieldKey: 'cf:severity', valueEncoding: 'json', value: '{}' },
-    })).toThrow('Set field JSON')
-    expect(toAutomationTrigger('custom-record.button-pressed')).toBe('custom-record.button-pressed')
-    expect(toAutomationTrigger('work-item.property-changed')).toBe('work-item.property-changed')
+    expect(() =>
+      uiActionToService({
+        type: 'set-field',
+        params: { fieldKey: 'cf:severity', valueEncoding: 'json', value: '{}' },
+      })
+    ).toThrow('Set field JSON')
+    expect(toAutomationTrigger('custom-record.button-pressed')).toBe(
+      'custom-record.button-pressed'
+    )
+    expect(toAutomationTrigger('work-item.property-changed')).toBe(
+      'work-item.property-changed'
+    )
   })
 
   it('falls back to work-item.created for an unknown trigger', () => {
@@ -77,18 +95,31 @@ describe('automation-mappers', () => {
   })
 
   it('preserves field criteria when reading and saving a blueprint', () => {
-    const fieldCriteria = [{ fieldKey: 'priority', op: 'equals' as const, value: 'high' }]
+    const fieldCriteria = [
+      { fieldKey: 'priority', op: 'equals' as const, value: 'high' },
+    ]
     const editor = serviceBlueprintToUi({
       object: 'projects.workflow-blueprint',
       workItemTypeId: 'wit_1',
       updatedAt: 1,
-      transitions: [{
-        id: 'wtr_1', workItemTypeId: 'wit_1', fromStateKey: 'todo',
-        toStateKey: 'done', name: 'Ship', requiredPermission: null,
-        requiredFieldKeys: [], requiresComment: false, fieldCriteria,
-      }],
+      transitions: [
+        {
+          id: 'wtr_1',
+          workItemTypeId: 'wit_1',
+          fromStateKey: 'todo',
+          toStateKey: 'done',
+          name: 'Ship',
+          requiredPermission: null,
+          requiredFieldKeys: [],
+          requiresComment: false,
+          fieldCriteria,
+        },
+      ],
     })
-    expect(uiTransitionsToServiceInput(editor.transitions).transitions[0].fieldCriteria).toEqual(fieldCriteria)
+    expect(
+      uiTransitionsToServiceInput(editor.transitions).transitions[0]
+        .fieldCriteria
+    ).toEqual(fieldCriteria)
   })
 
   it('strips editor row ids when saving a blueprint', () => {

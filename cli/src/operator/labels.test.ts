@@ -25,7 +25,6 @@ function setup() {
 }
 
 describe('labels operator commands', () => {
-
   it('updates only the requested fields and supports explicit clearing', async () => {
     const g = setup()
     expect(

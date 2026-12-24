@@ -180,7 +180,6 @@ describe('formatAttachmentContinuation', () => {
 })
 
 describe('pageContinuation', () => {
-
   it('continues after the final item id', () => {
     const result = pageContinuation({
       items: [{ id: 'a' }, { id: 'b' }],

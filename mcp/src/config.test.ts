@@ -5,7 +5,13 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { ConfigError, DEFAULT_PROJECTS_API_URL, missingUserNote, resolveConfig, validateConfig } from './config.js'
+import {
+  ConfigError,
+  DEFAULT_PROJECTS_API_URL,
+  missingUserNote,
+  resolveConfig,
+  validateConfig,
+} from './config.js'
 import { serviceCredential } from './service-credential.js'
 
 describe('config', () => {
@@ -211,17 +217,34 @@ describe('credentials file', () => {
   it('rejects a stale organization unless the launcher supplies its own credential', async () => {
     const home = makeTempDir()
     write(home, {
-      apiKey: '876_sk_saved', projectsApiUrl: 'https://projects.example',
+      apiKey: '876_sk_saved',
+      projectsApiUrl: 'https://projects.example',
       organizationId: 'org_current',
     })
-    await expect(resolveConfig({
-      PROJECTS_ORGANIZATION_ID: ' org_stale ', PROJECTS_INTERNAL_KEY: '876_sk_inherited',
-    }, home)).rejects.toThrow(/PROJECTS_ORGANIZATION_ID differs from the saved login/)
-    await expect(resolveConfig({ PROJECTS_ORGANIZATION_ID: ' org_current ' }, home))
-      .resolves.toMatchObject({ organizationId: 'org_current' })
-    await expect(resolveConfig({
-      PROJECTS_ORGANIZATION_ID: 'org_other', API_876_SECRET_KEY: '876_sk_launcher',
-    }, home)).resolves.toMatchObject({ organizationId: 'org_other', secretKey: '876_sk_launcher' })
+    await expect(
+      resolveConfig(
+        {
+          PROJECTS_ORGANIZATION_ID: ' org_stale ',
+          PROJECTS_INTERNAL_KEY: '876_sk_inherited',
+        },
+        home
+      )
+    ).rejects.toThrow(/PROJECTS_ORGANIZATION_ID differs from the saved login/)
+    await expect(
+      resolveConfig({ PROJECTS_ORGANIZATION_ID: ' org_current ' }, home)
+    ).resolves.toMatchObject({ organizationId: 'org_current' })
+    await expect(
+      resolveConfig(
+        {
+          PROJECTS_ORGANIZATION_ID: 'org_other',
+          API_876_SECRET_KEY: '876_sk_launcher',
+        },
+        home
+      )
+    ).resolves.toMatchObject({
+      organizationId: 'org_other',
+      secretKey: '876_sk_launcher',
+    })
   })
 
   it('uses the configured API URL for an older login without a saved URL', async () => {

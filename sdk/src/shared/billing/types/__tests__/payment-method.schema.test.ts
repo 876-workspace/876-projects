@@ -38,7 +38,6 @@ function validMethod(overrides: Record<string, unknown> = {}) {
 }
 
 describe('PaymentMethodSchema', () => {
-
   it('rejects credential field (never client-safe)', () => {
     const withCredential = {
       ...validMethod(),
@@ -79,7 +78,6 @@ describe('PaymentMethodSchema', () => {
 })
 
 describe('PaymentMethodListSchema', () => {
-
   it('rejects list item with credential', () => {
     expect(
       PaymentMethodListSchema.safeParse({

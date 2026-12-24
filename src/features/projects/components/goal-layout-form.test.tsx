@@ -2,7 +2,11 @@
 import '@testing-library/jest-dom/vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import type { Layout } from '@876/projects/layout-rules'
-import type { GoalCustomField, GoalDetail, Project } from '@876/projects/contracts'
+import type {
+  GoalCustomField,
+  GoalDetail,
+  Project,
+} from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -133,7 +137,6 @@ beforeEach(() => {
 })
 
 describe('GoalForm with a resolved layout', () => {
-
   it('maps named layout inputs to the create body', async () => {
     render(
       <GoalForm
@@ -216,28 +219,36 @@ describe('GoalForm with a resolved layout', () => {
 })
 
 describe('GoalForm parent Goal picker', () => {
-  it.each([null, layout])('saves a cleared parent with layout %j', async (activeLayout) => {
-    mocks.updateGoal.mockResolvedValue({ data: childGoal, error: null })
-    render(
-      <GoalForm
-        mode="edit"
-        projects={[project]}
-        members={[]}
-        goal={childGoal}
-        parentGoals={[{ id: 'goal_parent', key: 'parent', name: 'Parent Goal' }]}
-        layout={activeLayout}
-      />
-    )
+  it.each([null, layout])(
+    'saves a cleared parent with layout %j',
+    async (activeLayout) => {
+      mocks.updateGoal.mockResolvedValue({ data: childGoal, error: null })
+      render(
+        <GoalForm
+          mode="edit"
+          projects={[project]}
+          members={[]}
+          goal={childGoal}
+          parentGoals={[
+            { id: 'goal_parent', key: 'parent', name: 'Parent Goal' },
+          ]}
+          layout={activeLayout}
+        />
+      )
 
-    const picker = screen.getByRole('combobox', { name: 'Parent Goal' })
-    expect(picker).toHaveValue('goal_parent')
-    fireEvent.change(picker, { target: { value: '' } })
-    fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
+      const picker = screen.getByRole('combobox', { name: 'Parent Goal' })
+      expect(picker).toHaveValue('goal_parent')
+      fireEvent.change(picker, { target: { value: '' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes' }))
 
-    await waitFor(() =>
-      expect(mocks.updateGoal).toHaveBeenCalledWith(childGoal.id, expect.objectContaining({ parentGoalId: null }))
-    )
-  })
+      await waitFor(() =>
+        expect(mocks.updateGoal).toHaveBeenCalledWith(
+          childGoal.id,
+          expect.objectContaining({ parentGoalId: null })
+        )
+      )
+    }
+  )
 
   it('submits the goal summary on create and clears it to null on edit', async () => {
     render(

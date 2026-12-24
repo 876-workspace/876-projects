@@ -9,7 +9,10 @@ const { PATCH } = await import('./route.js')
 const context = { params: Promise.resolve({ projectId: 'project' }) }
 const patch = (body: unknown) =>
   PATCH(
-    new Request('https://app.test', { method: 'PATCH', body: JSON.stringify(body) }),
+    new Request('https://app.test', {
+      method: 'PATCH',
+      body: JSON.stringify(body),
+    }),
     context
   )
 
@@ -25,7 +28,9 @@ it('answers 409 with the Projects code on a stale revision', async () => {
   })
   const response = await patch({ status: 'active', expectedRevision: 1 })
   expect(response.status).toBe(409)
-  expect((await response.json()).error.code).toBe('projects/project-revision-conflict')
+  expect((await response.json()).error.code).toBe(
+    'projects/project-revision-conflict'
+  )
 })
 
 it('rejects a bare health change, which must go through an Update', async () => {

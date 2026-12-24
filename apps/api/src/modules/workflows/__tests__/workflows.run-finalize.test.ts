@@ -7,7 +7,8 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock('../../../http/internal-auth.js', () => ({
-  requireInternalKey: (_req: unknown, _res: unknown, next: () => void) => next(),
+  requireInternalKey: (_req: unknown, _res: unknown, next: () => void) =>
+    next(),
 }))
 
 vi.mock('../../../http/module-access.js', () => ({

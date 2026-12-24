@@ -7,7 +7,6 @@ import {
 } from './identity'
 
 describe('resolvePresenceIdentity', () => {
-
   it('drops generic model names and unknown marks', () => {
     const id = resolvePresenceIdentity({
       harness: null,

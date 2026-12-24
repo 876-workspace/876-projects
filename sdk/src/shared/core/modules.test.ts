@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import { BILLING_COMMERCIAL_MODULE_KEYS, BILLING_MODULE_REGISTRY, defineAppModuleRegistry, FINANCE_MODULES, findAppModule, getAppModuleRegistry, INVOICE_COMMERCIAL_MODULE_KEYS, INVOICE_MODULE_REGISTRY, PROJECTS_COMMERCIAL_MODULE_KEYS, PROJECTS_MODULE_REGISTRY } from './modules.js'
+import {
+  BILLING_COMMERCIAL_MODULE_KEYS,
+  BILLING_MODULE_REGISTRY,
+  defineAppModuleRegistry,
+  FINANCE_MODULES,
+  findAppModule,
+  getAppModuleRegistry,
+  INVOICE_COMMERCIAL_MODULE_KEYS,
+  INVOICE_MODULE_REGISTRY,
+  PROJECTS_COMMERCIAL_MODULE_KEYS,
+  PROJECTS_MODULE_REGISTRY,
+} from './modules.js'
 
 describe('canonical application module registry', () => {
-
   it('reuses the same shared module definitions in Billing and Invoice', () => {
     const billing = new Map(
       BILLING_MODULE_REGISTRY.modules.map((module) => [module.key, module])

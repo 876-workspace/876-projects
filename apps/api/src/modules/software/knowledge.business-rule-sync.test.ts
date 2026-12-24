@@ -35,7 +35,10 @@ vi.mock('../../db/index.js', () => ({
   },
 }))
 
-import { renderBusinessRuleFieldsFromStatements, syncBusinessRulePageStatements } from './knowledge.statements.js'
+import {
+  renderBusinessRuleFieldsFromStatements,
+  syncBusinessRulePageStatements,
+} from './knowledge.statements.js'
 import { migrateBusinessRulePagesToStatements } from '../docs/docs.units.repository.js'
 
 const makeTx = () =>
@@ -69,7 +72,6 @@ beforeEach(() => {
 })
 
 describe('business-rule pages single home (D15 / Work item 6)', () => {
-
   it('syncs rule fact and open questions into statements, never overwrites person-agreed rules, and renders fields back from statements', async () => {
     const created: Array<Record<string, unknown>> = []
     mocks.softwareStatement.create.mockImplementation(

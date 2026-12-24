@@ -51,7 +51,6 @@ function moveCursorToEnd(box: HTMLTextAreaElement, text: string) {
 }
 
 describe('MarkdownEditor tabs', () => {
-
   it('Preview tab, with markdown content, renders the formatted content and hides the editor', () => {
     render(
       <ControlledEditor
@@ -250,7 +249,6 @@ describe('MarkdownEditor disabled state', () => {
 })
 
 describe('MarkdownEditor props and controlled value', () => {
-
   it('Typing, in the textarea, updates the value through onValueChange', () => {
     const handleChange = vi.fn()
     render(

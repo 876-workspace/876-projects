@@ -29,7 +29,6 @@ function harness(projects: Record<string, unknown>) {
 }
 
 describe('operator groups', () => {
-
   it.each(['routing', 'policy', 'repos', 'projects', 'labels', 'catalog'])(
     '%s prints usage and exits 2 for an unknown subcommand',
     async (group) => {
@@ -53,7 +52,6 @@ describe('operator groups', () => {
 })
 
 describe('routing', () => {
-
   it('refuses to set without --yes and exits 2', async () => {
     const updateRouting = vi.fn()
     const { lines, run } = harness({ agentConfiguration: { updateRouting } })

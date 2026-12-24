@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { createdPerDay, dayKeyForUnixSeconds, serializeCustomRecord } from '../custom-modules.serializers.js'
+import {
+  createdPerDay,
+  dayKeyForUnixSeconds,
+  serializeCustomRecord,
+} from '../custom-modules.serializers.js'
 
 const SECOND = 1787767200n
 

@@ -40,7 +40,6 @@ function folder(phases: number, reports: number, documents = 0) {
 }
 
 describe('planImportBatches', () => {
-
   it('splits a large folder so every request stays within the file and size limits', () => {
     const files = folder(12, 30, 60)
     const { batches } = planImportBatches(files)

@@ -29,7 +29,6 @@ beforeEach(() => {
 })
 
 describe('IssueCommentsLoader', () => {
-
   it('shows the failure instead of an empty thread when the request fails', async () => {
     listMock.mockResolvedValue({
       data: null,

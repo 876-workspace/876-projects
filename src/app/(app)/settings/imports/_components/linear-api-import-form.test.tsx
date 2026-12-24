@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -88,7 +94,10 @@ describe('Linear (API) import source', () => {
   it('shows an error when the import cannot start', async () => {
     mocks.startLinear.mockResolvedValue({
       data: null,
-      error: { code: 'projects/linear-unauthorized', message: 'Token rejected.' },
+      error: {
+        code: 'projects/linear-unauthorized',
+        message: 'Token rejected.',
+      },
     })
     openLinear()
     fireEvent.change(screen.getByLabelText('Linear token'), {
@@ -101,7 +110,9 @@ describe('Linear (API) import source', () => {
   it('requires a token', () => {
     openLinear()
     fireEvent.click(screen.getByRole('button', { name: 'Fetch from Linear' }))
-    expect(screen.getByText('Enter a Linear API key or OAuth token.')).toBeInTheDocument()
+    expect(
+      screen.getByText('Enter a Linear API key or OAuth token.')
+    ).toBeInTheDocument()
     expect(mocks.startLinear).not.toHaveBeenCalled()
   })
 })

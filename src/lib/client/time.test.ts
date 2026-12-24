@@ -83,7 +83,6 @@ describe('timeClient.createEntry', () => {
 })
 
 describe('timeClient.updateEntry and deleteEntry', () => {
-
   it('deletes without a user in the query the browser controls', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ data: { object: 'projects.time-entry' }, error: null })
@@ -99,7 +98,6 @@ describe('timeClient.updateEntry and deleteEntry', () => {
 })
 
 describe('timeClient timesheets', () => {
-
   it('sends the decision note without naming the approver', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ data: { object: 'projects.timesheet' }, error: null })

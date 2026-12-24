@@ -79,7 +79,11 @@ describe('delegate.start recipe', () => {
           ...config,
           principal: {
             role: 'orchestrator',
-            grant: { executionId: 'exec_parent', runId: 'run_fixture', issueIds: [] },
+            grant: {
+              executionId: 'exec_parent',
+              runId: 'run_fixture',
+              issueIds: [],
+            },
             capabilities: null,
             expiresAt: 9999999999,
           },
@@ -151,7 +155,11 @@ describe('delegate.start recipe', () => {
     expect(getDaemonClient).not.toHaveBeenCalled()
   })
   it('says prepared, and starts nothing, for T3', async () => {
-    vi.mocked(buildLaunchRecipe).mockResolvedValueOnce({ ...recipe, runtime: 't3', after: [] } as never)
+    vi.mocked(buildLaunchRecipe).mockResolvedValueOnce({
+      ...recipe,
+      runtime: 't3',
+      after: [],
+    } as never)
     vi.mocked(launchRexRecipe).mockClear()
     const { registry } = server()
     const result = await callOperation(registry, 'delegate.start', {
@@ -159,7 +167,10 @@ describe('delegate.start recipe', () => {
       runtime: 't3',
     })
     expect(result.isError, JSON.stringify(result.content)).toBeFalsy()
-    expect(result.structuredContent).toMatchObject({ runtime: 't3', state: 'prepared' })
+    expect(result.structuredContent).toMatchObject({
+      runtime: 't3',
+      state: 'prepared',
+    })
     expect(result.structuredContent).not.toHaveProperty('runtimeBinding')
     expect(launchRexRecipe).not.toHaveBeenCalled()
   })
@@ -183,10 +194,17 @@ describe('delegate.start recipe', () => {
       bindingError: 'Projects is down',
     })
     const { registry } = server()
-    const result = await callOperation(registry, 'delegate.start', { brief: 'brief_fixture' })
+    const result = await callOperation(registry, 'delegate.start', {
+      brief: 'brief_fixture',
+    })
     expect(result.isError, JSON.stringify(result.content)).toBeFalsy()
-    expect(result.structuredContent).toMatchObject({ state: 'running', bindingPending: true })
-    expect((result.content[0] as { text: string }).text).toContain('has not recorded the runtime binding')
+    expect(result.structuredContent).toMatchObject({
+      state: 'running',
+      bindingPending: true,
+    })
+    expect((result.content[0] as { text: string }).text).toContain(
+      'has not recorded the runtime binding'
+    )
   })
 
   it('returns the recipe warnings and still starts the worker when live memory is low', async () => {
@@ -196,7 +214,9 @@ describe('delegate.start recipe', () => {
     } as never)
     vi.mocked(launchRexRecipe).mockClear()
     const { registry } = server()
-    const result = await callOperation(registry, 'delegate.start', { brief: 'brief_fixture' })
+    const result = await callOperation(registry, 'delegate.start', {
+      brief: 'brief_fixture',
+    })
     expect(result.isError, JSON.stringify(result.content)).toBeFalsy()
     expect(launchRexRecipe).toHaveBeenCalledOnce()
     expect(result.structuredContent).toMatchObject({
@@ -227,24 +247,38 @@ describe('delegate.start recipe', () => {
       runtime: 'rex',
     })
     expect(result.isError).toBe(true)
-    expect(JSON.stringify(result.structuredContent ?? result.content)).toContain('unauthorized')
+    expect(
+      JSON.stringify(result.structuredContent ?? result.content)
+    ).toContain('unauthorized')
     expect(buildLaunchRecipe).not.toHaveBeenCalled()
     expect(launchRexRecipe).not.toHaveBeenCalled()
   })
 
   it('carries the reject reason of a recipe refusal and keeps Rex failures apart', async () => {
     vi.mocked(buildLaunchRecipe).mockRejectedValueOnce(
-      new LaunchRecipeError('auth-required', 'Run codex login.', 'invalid-credentials')
+      new LaunchRecipeError(
+        'auth-required',
+        'Run codex login.',
+        'invalid-credentials'
+      )
     )
     const { registry } = server()
-    const refused = await callOperation(registry, 'delegate.start', { brief: 'brief_fixture' })
+    const refused = await callOperation(registry, 'delegate.start', {
+      brief: 'brief_fixture',
+    })
     expect(refused.isError).toBe(true)
-    expect(JSON.stringify(refused.structuredContent ?? refused.content)).toContain('invalid-credentials')
+    expect(
+      JSON.stringify(refused.structuredContent ?? refused.content)
+    ).toContain('invalid-credentials')
     vi.mocked(launchRexRecipe).mockRejectedValueOnce(
       new RexLaunchError('rex-unavailable', 'Rex is unavailable.')
     )
-    const failed = await callOperation(registry, 'delegate.start', { brief: 'brief_fixture' })
+    const failed = await callOperation(registry, 'delegate.start', {
+      brief: 'brief_fixture',
+    })
     expect(failed.isError).toBe(true)
-    expect(JSON.stringify(failed.structuredContent ?? failed.content)).not.toContain('invalid-credentials')
+    expect(
+      JSON.stringify(failed.structuredContent ?? failed.content)
+    ).not.toContain('invalid-credentials')
   })
 })

@@ -1,7 +1,24 @@
-import type { Issue, IssueList, RecordAttachment, Verification } from '@876/projects/contracts'
+import type {
+  Issue,
+  IssueList,
+  RecordAttachment,
+  Verification,
+} from '@876/projects/contracts'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { appendErrorDetails, setIdentityNote, formatComment, formatDate, formatIssue, formatIssueList, formatRecordAttachment, formatRecordAttachmentList, formatVerification, toolError, type ToolResult } from './format.js'
+import {
+  appendErrorDetails,
+  setIdentityNote,
+  formatComment,
+  formatDate,
+  formatIssue,
+  formatIssueList,
+  formatRecordAttachment,
+  formatRecordAttachmentList,
+  formatVerification,
+  toolError,
+  type ToolResult,
+} from './format.js'
 
 /** Narrows the SDK's content union to the text block these tools always emit. */
 function textOf(result: ToolResult, index = 0): string {
@@ -103,7 +120,6 @@ const sampleIssue: Issue = {
 }
 
 describe('format', () => {
-
   it('a list with has_more: true says more results are available', () => {
     const issueList: IssueList = {
       object: 'list',
@@ -269,7 +285,6 @@ describe('format', () => {
 })
 
 describe('intake evidence formatters', () => {
-
   const sampleAttachment: RecordAttachment = {
     object: 'projects.record-attachment',
     linkId: 'rlink_1',

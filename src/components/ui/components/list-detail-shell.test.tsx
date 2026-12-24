@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import '@testing-library/jest-dom/vitest'
 
-import { useListDetailRoute, usePathDetailSegments } from './list-detail-shell.js'
+import {
+  useListDetailRoute,
+  usePathDetailSegments,
+} from './list-detail-shell.js'
 
 const mocks = vi.hoisted(() => ({ segments: [] as string[], pathname: '/' }))
 
@@ -22,7 +25,6 @@ function route(takeover: string[] = []) {
 }
 
 describe('useListDetailRoute', () => {
-
   it('opens on a record segment and reports its key', () => {
     mocks.segments = ['user_2kL9mN4q']
 

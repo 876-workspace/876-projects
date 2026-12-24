@@ -1,16 +1,18 @@
 import { describe, expect, it } from 'vitest'
 
-import { customModuleSchema, customModuleStatusSchema, layoutEntitySchema } from './types.js'
+import {
+  customModuleSchema,
+  customModuleStatusSchema,
+  layoutEntitySchema,
+} from './types.js'
 
 describe('custom module layout entities', () => {
-
   it('rejects malformed custom module entities', () => {
     expect(() => layoutEntitySchema.parse('custom-module:Bad')).toThrow()
   })
 })
 
 describe('custom module contracts', () => {
-
   it('rejects an unknown module scope', () => {
     expect(() =>
       customModuleSchema.parse({

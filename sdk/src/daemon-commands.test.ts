@@ -301,17 +301,26 @@ describe('daemon command schemas and remote heavy job validation', () => {
       runId: 'imprun_1',
       cwd: '/root/projects/remote',
       worktree: true,
-      worktreeSetup: { branch: 'worker/phase-1', base: 'origin/main', planFolder: 'plans/rollout' },
+      worktreeSetup: {
+        branch: 'worker/phase-1',
+        base: 'origin/main',
+        planFolder: 'plans/rollout',
+      },
       grants: ['issue.update'],
       requestedByExecutionId: 'agex_parent_1',
     })
     expect(delegateSubmit.machine).toBe('foxy-boxy')
     expect(delegateSubmit.worktreeSetup).toEqual({
-      branch: 'worker/phase-1', base: 'origin/main', planFolder: 'plans/rollout',
+      branch: 'worker/phase-1',
+      base: 'origin/main',
+      planFolder: 'plans/rollout',
     })
-    expect(submitDelegateStartSchema.safeParse({
-      ...delegateSubmit, worktreeSetup: { planFolder: 'plans/../private' },
-    }).success).toBe(false)
+    expect(
+      submitDelegateStartSchema.safeParse({
+        ...delegateSubmit,
+        worktreeSetup: { planFolder: 'plans/../private' },
+      }).success
+    ).toBe(false)
 
     const delegateCmd = daemonCommandSchema.parse({
       object: 'daemon-command',
@@ -351,7 +360,9 @@ describe('daemon command schemas and remote heavy job validation', () => {
     })
     expect(delegateCmd.kind).toBe('delegate_start')
     if (delegateCmd.kind !== 'delegate_start') throw new Error('unreachable')
-    expect(delegateCmd.payload.worktreeSetup).toEqual(delegateSubmit.worktreeSetup)
+    expect(delegateCmd.payload.worktreeSetup).toEqual(
+      delegateSubmit.worktreeSetup
+    )
     expect(delegateCmd.result?.delegation).toMatchObject({
       ok: true,
       state: 'queued',

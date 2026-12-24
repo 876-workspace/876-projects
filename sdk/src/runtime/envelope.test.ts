@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { runtimeEventEnvelopeSchema, runtimeEventIngestSchema } from './envelope.js'
+import {
+  runtimeEventEnvelopeSchema,
+  runtimeEventIngestSchema,
+} from './envelope.js'
 
 const envelope = {
   id: 'rtev_1',
@@ -29,7 +32,6 @@ const envelope = {
 } as const
 
 describe('runtimeEventEnvelopeSchema', () => {
-
   it('rejects unknown event kinds', () => {
     expect(() =>
       runtimeEventEnvelopeSchema.parse({ ...envelope, kind: 'agent.vibes' })
@@ -53,7 +55,6 @@ describe('runtimeEventEnvelopeSchema', () => {
 })
 
 describe('runtimeEventIngestSchema', () => {
-
   it('rejects server-stamped fields on ingest', () => {
     expect(() =>
       runtimeEventIngestSchema.parse({

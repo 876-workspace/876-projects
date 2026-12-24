@@ -181,7 +181,6 @@ function render(
 }
 
 describe('contact portal pages', () => {
-
   beforeEach(() => {
     vi.clearAllMocks()
   })

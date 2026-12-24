@@ -128,7 +128,6 @@ beforeEach(() => {
 })
 afterEach(cleanup)
 describe('External tracking human review', () => {
-
   it('uses the configured mapping and requires explicit selection when unmapped', () => {
     panel()
     fireEvent.click(screen.getByRole('button', { name: /Connect/ }))

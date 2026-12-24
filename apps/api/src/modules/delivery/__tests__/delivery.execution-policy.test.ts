@@ -57,7 +57,6 @@ describe('pathMatchesGlob', () => {
 })
 
 describe('ruleMatches', () => {
-
   it('matches Brief scope globs that may cover the same files', () => {
     expect(
       ruleMatches(billingRule, work({ scopePaths: ['apps/api/src/**'] }))
@@ -367,7 +366,6 @@ describe('reviewerSatisfies', () => {
 })
 
 describe('executionRulesSchema', () => {
-
   it.each([
     ['an empty reason', [{ match: {}, require: {}, reason: ' ' }]],
     [

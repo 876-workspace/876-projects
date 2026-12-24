@@ -1,7 +1,12 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it } from 'vitest'
 
-import { SHORTCUTS, createShortcutMatcher, findShortcutConflicts, isShortcutSuppressed } from './registry'
+import {
+  SHORTCUTS,
+  createShortcutMatcher,
+  findShortcutConflicts,
+  isShortcutSuppressed,
+} from './registry'
 
 describe('shortcut registry', () => {
   it('has no duplicate or shadowed bindings', () => {
@@ -42,9 +47,9 @@ describe('shortcut registry', () => {
     expect(isShortcutSuppressed({ target: input })).toBe(true)
     expect(isShortcutSuppressed({ target: editor })).toBe(true)
     expect(isShortcutSuppressed({ target: button, metaKey: true })).toBe(true)
-    expect(isShortcutSuppressed({ target: button, defaultPrevented: true })).toBe(
-      true
-    )
+    expect(
+      isShortcutSuppressed({ target: button, defaultPrevented: true })
+    ).toBe(true)
     expect(isShortcutSuppressed({ target: button })).toBe(false)
   })
 })

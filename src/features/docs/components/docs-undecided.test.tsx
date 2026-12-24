@@ -49,7 +49,6 @@ const data: DocsUndecided = {
 }
 
 describe('DocsUndecidedView', () => {
-
   it('proposes once and then shows the Decision link instead of the action', async () => {
     const fetchMock = vi.fn().mockResolvedValue({
       ok: true,

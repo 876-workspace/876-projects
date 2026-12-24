@@ -33,7 +33,6 @@ function registerPacks(client: Record<string, unknown>) {
 }
 
 describe('Customers MCP tool packs', () => {
-
   it('routes change-control tools and rejects D08 forbidden decision/disposition keys', async () => {
     const clientRequests = {
       getTriageContext: vi.fn().mockResolvedValue({

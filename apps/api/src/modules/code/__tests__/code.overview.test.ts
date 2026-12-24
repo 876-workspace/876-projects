@@ -1,5 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { missingAppPermissions, missingAppEvents, getGitHubOverview, listShadowResults, applySuggestedRules } from '../code.overview.js'
+import {
+  missingAppPermissions,
+  missingAppEvents,
+  getGitHubOverview,
+  listShadowResults,
+  applySuggestedRules,
+} from '../code.overview.js'
 
 const mocks = vi.hoisted(() => ({
   resolveTenant: vi.fn(),

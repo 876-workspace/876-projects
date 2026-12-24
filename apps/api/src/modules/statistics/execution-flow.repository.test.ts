@@ -68,7 +68,13 @@ describe('execution outcomes', () => {
     expect(outcomes.values).not.toContain('canceled')
     expect(rate.values.flat()).not.toContain('canceled')
     expect(rate.values.flat()).toEqual(
-      expect.arrayContaining(['completed', 'failed', 'killed', 'interrupted', 'quota-exhausted'])
+      expect.arrayContaining([
+        'completed',
+        'failed',
+        'killed',
+        'interrupted',
+        'quota-exhausted',
+      ])
     )
   })
 
@@ -77,24 +83,29 @@ describe('execution outcomes', () => {
       {
         ...base,
         scope: { type: 'project', id: 'prj_1' },
-        access: { projectIds: ['prj_1'], allowShared: false, teamIds: undefined },
+        access: {
+          projectIds: ['prj_1'],
+          allowShared: false,
+          teamIds: undefined,
+        },
       },
       'outcomes'
     ).total
     expect(text(sql)).toContain('r.project_id = ?')
     expect(sql.values).toContain('prj_1')
     expect(
-      executionFlowSql({ ...base, scope: { type: 'user', id: 'usr_1' } }, 'outcomes')
-        .total.values
+      executionFlowSql(
+        { ...base, scope: { type: 'user', id: 'usr_1' } },
+        'outcomes'
+      ).total.values
     ).toContain('usr_1')
   })
 })
 
 describe('success rate', () => {
-
   it('calculates each bucket from its own totals, never an average of rates', async () => {
     fixture({
-      'width_bucket': [
+      width_bucket: [
         { idx: 1, n: 1, ok: 1 },
         { idx: 3, n: 9, ok: 0 },
       ],
@@ -105,14 +116,19 @@ describe('success rate', () => {
       { start: 1_300, end: 1_600 },
       { start: 1_600, end: 2_000 },
     ]
-    const result = await calculateExecutionFlow({ ...base, spine }, 'success-rate')
+    const result = await calculateExecutionFlow(
+      { ...base, spine },
+      'success-rate'
+    )
     expect(result.value).toBe(1000)
     expect(result.series).toEqual([10_000, null, 0])
   })
 
   it('is unavailable when nothing finished', async () => {
     fixture({ 'count(*)::int AS n': [{ n: 0, ok: 0 }] })
-    await expect(calculateExecutionFlow(base, 'success-rate')).rejects.toMatchObject({
+    await expect(
+      calculateExecutionFlow(base, 'success-rate')
+    ).rejects.toMatchObject({
       code: 'metrics/nothing-to-measure',
     })
   })
@@ -131,7 +147,9 @@ describe('attempts per Issue', () => {
 
   it('is unavailable without any Execution', async () => {
     fixture({ 'count(DISTINCT': [{ n: 0, issues: 0 }] })
-    await expect(calculateExecutionFlow(base, 'per-issue')).rejects.toMatchObject({
+    await expect(
+      calculateExecutionFlow(base, 'per-issue')
+    ).rejects.toMatchObject({
       code: 'metrics/nothing-to-measure',
     })
   })
@@ -145,7 +163,9 @@ describe('queue wait', () => {
 
   it('is unavailable when nothing started', async () => {
     fixture({ percentile_cont: [{ n: 0, p50: null }] })
-    await expect(calculateExecutionFlow(base, 'queue-wait')).rejects.toMatchObject({
+    await expect(
+      calculateExecutionFlow(base, 'queue-wait')
+    ).rejects.toMatchObject({
       code: 'metrics/nothing-to-measure',
     })
   })
@@ -156,12 +176,12 @@ describe('missing reports', () => {
     const query = executionFlowSql(base, 'missing-report').total
     const sql = text(query)
     expect(sql).toContain("rep.kind = 'recovery'")
-    expect(sql).toContain("daemon:recovery:%")
-    expect(sql).toContain("server:recovery:%")
+    expect(sql).toContain('daemon:recovery:%')
+    expect(sql).toContain('server:recovery:%')
     expect(sql).toContain('NOT EXISTS')
     expect(sql).toMatch(/EXISTS \(SELECT 1 FROM projects_execution_reports rep/)
     expect(query.values.flat()).not.toContain('canceled')
-    fixture({ 'projects_execution_reports': [{ n: 3 }] })
+    fixture({ projects_execution_reports: [{ n: 3 }] })
     expect((await calculateExecutionFlow(base, 'missing-report')).value).toBe(3)
   })
 })

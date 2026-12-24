@@ -48,7 +48,6 @@ const EMPTY: ApiIntroductionEvidence = {
 }
 
 describe('apiIntroduction', () => {
-
   it('fills sections from the evidence it has', () => {
     const sections = apiIntroduction({
       ...EMPTY,

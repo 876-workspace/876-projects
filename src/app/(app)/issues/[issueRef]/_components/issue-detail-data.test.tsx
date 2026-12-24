@@ -185,7 +185,6 @@ beforeEach(() => {
 })
 
 describe('IssueDetailData', () => {
-
   it('shows Issue-linked documentation only with Projects read access', async () => {
     const restricted = await renderDetail(makeIssue())
     expect(mocks.documentsData).not.toHaveBeenCalled()

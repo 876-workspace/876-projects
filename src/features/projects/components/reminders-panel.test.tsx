@@ -52,7 +52,6 @@ beforeEach(() => {
 })
 
 describe('RemindersPanel', () => {
-
   it('adds a reminder for the record it was given, in the chosen unit', async () => {
     render(<RemindersPanel target={{ issueId: 'iss_1' }} reminders={[]} />)
 

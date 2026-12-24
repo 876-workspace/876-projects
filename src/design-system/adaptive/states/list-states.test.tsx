@@ -8,7 +8,6 @@ import { AccessState, ErrorState } from './list-states'
 afterEach(cleanup)
 
 describe('list states', () => {
-
   it('names the section and offers nothing that would fail without access', () => {
     render(<AccessState section="Users" />)
     expect(screen.getByRole('status')).toHaveTextContent(

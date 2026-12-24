@@ -13,7 +13,10 @@ vi.mock('../../../db/index.js', () => ({
   },
 }))
 
-import { findEventsBySourceIds, touchExecutionActivityIfStale } from '../runtime.repository.js'
+import {
+  findEventsBySourceIds,
+  touchExecutionActivityIfStale,
+} from '../runtime.repository.js'
 
 describe('runtime repository', () => {
   beforeEach(() => {

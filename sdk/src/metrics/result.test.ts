@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest'
 
-import { metricChangeBasisPoints, metricChangeTone, metricResultSchema } from './result.js'
+import {
+  metricChangeBasisPoints,
+  metricChangeTone,
+  metricResultSchema,
+} from './result.js'
 
 const window = {
   kind: 'period',

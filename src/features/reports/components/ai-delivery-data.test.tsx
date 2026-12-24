@@ -228,7 +228,6 @@ beforeEach(() => {
 })
 
 describe('AiDeliveryData', () => {
-
   it('keeps other sections mounted when one aggregate fails', async () => {
     mocks.usageModel.mockResolvedValue({
       data: null,

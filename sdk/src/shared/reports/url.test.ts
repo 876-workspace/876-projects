@@ -19,13 +19,45 @@ const definition = defineReport({
   period: { kind: 'range', dateField: 'document-date', default: 'this-month' },
   currencyMode: 'grouped',
   columns: [
-    { key: 'customer', label: 'Customer', type: 'string', align: 'left', defaultVisible: true, sortable: true, groupable: true },
-    { key: 'amount', label: 'Amount', type: 'money', align: 'right', defaultVisible: true, sortable: true, groupable: false },
+    {
+      key: 'customer',
+      label: 'Customer',
+      type: 'string',
+      align: 'left',
+      defaultVisible: true,
+      sortable: true,
+      groupable: true,
+    },
+    {
+      key: 'amount',
+      label: 'Amount',
+      type: 'money',
+      align: 'right',
+      defaultVisible: true,
+      sortable: true,
+      groupable: false,
+    },
   ],
-  filters: [{ key: 'customer', label: 'Customer', type: 'string', operators: ['eq', 'contains'] }],
+  filters: [
+    {
+      key: 'customer',
+      label: 'Customer',
+      type: 'string',
+      operators: ['eq', 'contains'],
+    },
+  ],
   defaultSort: [{ field: 'amount', direction: 'desc' }],
   groupings: ['customer'],
-  capabilities: { pin: true, customize: true, save: true, export: true, print: true, compare: false, group: false, chart: false },
+  capabilities: {
+    pin: true,
+    customize: true,
+    save: true,
+    export: true,
+    print: true,
+    compare: false,
+    group: false,
+    chart: false,
+  },
   inclusion: 'Includes everything.',
 })
 
@@ -39,7 +71,10 @@ describe('encode/decodeReportQuery', () => {
     }
     const q = encodeReportQuery(patch)
     expect(q.length).toBeGreaterThan(0)
-    expect(decodeReportQuery(q, definition)).toEqual({ value: patch, notice: null })
+    expect(decodeReportQuery(q, definition)).toEqual({
+      value: patch,
+      notice: null,
+    })
   })
 
   it('encodes an untyped patch record, dropping unknown keys', () => {
@@ -89,14 +124,19 @@ describe('encode/decodeReportQuery', () => {
   })
 
   it('round-trips unicode filter values', () => {
-    const patch = { filters: { field: 'customer', op: 'contains' as const, value: 'Caf\u00e9' } }
+    const patch = {
+      filters: {
+        field: 'customer',
+        op: 'contains' as const,
+        value: 'Caf\u00e9',
+      },
+    }
     const q = encodeReportQuery(patch)
     expect(decodeReportQuery(q, definition).value).toEqual(patch)
   })
 })
 
 describe('parseReportSearchParams', () => {
-
   it('falls back to the default period with a notice on garbage', () => {
     const { query, notice } = parseReportSearchParams(
       new URLSearchParams('period=bogus'),

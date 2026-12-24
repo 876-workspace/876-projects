@@ -9,11 +9,8 @@ vi.mock('next/navigation', () => ({
 import { IssueTabs } from './issue-tabs.js'
 
 describe('IssueTabs', () => {
-
   it('hides the Runs route from users without permission', () => {
-    render(
-      <IssueTabs issueRef="PROJ-388" canViewDelivery={false} />
-    )
+    render(<IssueTabs issueRef="PROJ-388" canViewDelivery={false} />)
 
     expect(screen.queryAllByRole('link', { name: 'Runs' })).toHaveLength(0)
   })

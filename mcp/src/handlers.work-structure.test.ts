@@ -1,7 +1,18 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { config, createClient, mockWorkItemType, textOf } from './handlers.test-fixtures.js'
-import { handleIssueDependencyCreate, handleGoalsList, handleWorkflowStatesList, handleWorkItemTypesList, handleRunTasksCreate } from './handlers.js'
+import {
+  config,
+  createClient,
+  mockWorkItemType,
+  textOf,
+} from './handlers.test-fixtures.js'
+import {
+  handleIssueDependencyCreate,
+  handleGoalsList,
+  handleWorkflowStatesList,
+  handleWorkItemTypesList,
+  handleRunTasksCreate,
+} from './handlers.js'
 
 describe('work-structure MCP handlers', () => {
   const { client, fetchMock } = createClient()

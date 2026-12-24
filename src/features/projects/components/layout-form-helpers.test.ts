@@ -2,7 +2,19 @@
 import type { Layout } from '@876/projects/layout-rules'
 import { describe, expect, it } from 'vitest'
 
-import { customFieldDescriptor, customFieldInputValue, isLayoutRuleError, issueToLayoutValues, layoutDateInput, layoutDateTimestamp, missingLayoutFields, goalToLayoutValues, projectToLayoutValues, readLayoutFormValues, splitLayoutCustomValues } from './layout-form-helpers.js'
+import {
+  customFieldDescriptor,
+  customFieldInputValue,
+  isLayoutRuleError,
+  issueToLayoutValues,
+  layoutDateInput,
+  layoutDateTimestamp,
+  missingLayoutFields,
+  goalToLayoutValues,
+  projectToLayoutValues,
+  readLayoutFormValues,
+  splitLayoutCustomValues,
+} from './layout-form-helpers.js'
 
 const layout: Layout = {
   object: 'projects.layout',
@@ -35,7 +47,6 @@ const layout: Layout = {
 }
 
 describe('isLayoutRuleError', () => {
-
   it('matches the field-disabled code', () => {
     expect(isLayoutRuleError('projects/layout-field-disabled')).toBe(true)
   })

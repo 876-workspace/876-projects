@@ -15,7 +15,6 @@ const mock = vi.mocked(request)
 beforeEach(() => mock.mockReset())
 
 describe('Plan artifact transport', () => {
-
   it('reads content bytes with the delivered policy', async () => {
     const bytes = new TextEncoder().encode('<p>hi</p>')
     const fetch = vi.fn(async () => ({

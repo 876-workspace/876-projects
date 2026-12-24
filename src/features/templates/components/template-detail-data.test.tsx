@@ -62,7 +62,6 @@ beforeEach(() => {
 })
 
 describe('TemplateDetailData', () => {
-
   it('answers a template that does not exist with not-found', async () => {
     mocks.retrieve.mockResolvedValue({
       data: null,

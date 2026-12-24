@@ -1,6 +1,17 @@
 import { describe, expect, it } from 'vitest'
 
-import { DOC_GENERATOR_NAMES, generateCliReference, generateConfigReference, generateDataSchemaReference, generateJobRegistryReference, generateMcpToolRegistry, generateOpenApiReference, generateReference, generateStorybookReference, generateTypeDocReference } from './doc-generators.js'
+import {
+  DOC_GENERATOR_NAMES,
+  generateCliReference,
+  generateConfigReference,
+  generateDataSchemaReference,
+  generateJobRegistryReference,
+  generateMcpToolRegistry,
+  generateOpenApiReference,
+  generateReference,
+  generateStorybookReference,
+  generateTypeDocReference,
+} from './doc-generators.js'
 import {
   fingerprintJsonContract,
   fingerprintOpenApiOperation,

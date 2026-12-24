@@ -273,26 +273,52 @@ describe('labels module', () => {
 
   it('archives and restores without deleting the definition, and reads archived labels only when requested', async () => {
     repository.retrieve.mockResolvedValueOnce(mockLabelRow)
-    repository.update.mockResolvedValueOnce({ ...mockLabelRow, archivedAt: 1787767200n, position: 4 })
-    const archived = await service.update('org_test_1', mockLabelRow.id, { archived: true })
+    repository.update.mockResolvedValueOnce({
+      ...mockLabelRow,
+      archivedAt: 1787767200n,
+      position: 4,
+    })
+    const archived = await service.update('org_test_1', mockLabelRow.id, {
+      archived: true,
+    })
     expect(archived.data).toMatchObject({ archivedAt: 1787767200, position: 4 })
-    expect(repository.update).toHaveBeenCalledWith(tenant.id, mockLabelRow.id, expect.objectContaining({
-      archivedAt: expect.any(BigInt),
-    }))
+    expect(repository.update).toHaveBeenCalledWith(
+      tenant.id,
+      mockLabelRow.id,
+      expect.objectContaining({
+        archivedAt: expect.any(BigInt),
+      })
+    )
     expect(repository.hardDelete).not.toHaveBeenCalled()
-    repository.list.mockResolvedValueOnce([{ ...mockLabelRow, archivedAt: 1787767200n }])
+    repository.list.mockResolvedValueOnce([
+      { ...mockLabelRow, archivedAt: 1787767200n },
+    ])
     await service.list('org_test_1', true)
     expect(repository.list).toHaveBeenCalledWith(tenant.id, true)
-    repository.retrieve.mockResolvedValueOnce({ ...mockLabelRow, archivedAt: 1787767200n })
+    repository.retrieve.mockResolvedValueOnce({
+      ...mockLabelRow,
+      archivedAt: 1787767200n,
+    })
     repository.update.mockResolvedValueOnce(mockLabelRow)
-    const restored = await service.update('org_test_1', mockLabelRow.id, { archived: false })
+    const restored = await service.update('org_test_1', mockLabelRow.id, {
+      archived: false,
+    })
     expect(restored.data?.archivedAt).toBeNull()
-    expect(repository.update).toHaveBeenCalledWith(tenant.id, mockLabelRow.id, expect.objectContaining({ archivedAt: null }))
+    expect(repository.update).toHaveBeenCalledWith(
+      tenant.id,
+      mockLabelRow.id,
+      expect.objectContaining({ archivedAt: null })
+    )
   })
 
   it('rejects changing the sort position of an archived label without restoring it', async () => {
-    repository.retrieve.mockResolvedValueOnce({ ...mockLabelRow, archivedAt: 1787767200n })
-    const result = await service.update('org_test_1', mockLabelRow.id, { position: 4 })
+    repository.retrieve.mockResolvedValueOnce({
+      ...mockLabelRow,
+      archivedAt: 1787767200n,
+    })
+    const result = await service.update('org_test_1', mockLabelRow.id, {
+      position: 4,
+    })
     expect(result.error?.code).toBe('projects/label-archived')
     expect(repository.update).not.toHaveBeenCalled()
   })

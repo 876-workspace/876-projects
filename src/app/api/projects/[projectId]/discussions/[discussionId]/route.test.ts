@@ -26,10 +26,9 @@ function patchRequest(body: unknown) {
 }
 
 function deleteRequest() {
-  return new Request(
-    'http://localhost/api/projects/prj_1/discussions/dis_1',
-    { method: 'DELETE' }
-  )
+  return new Request('http://localhost/api/projects/prj_1/discussions/dis_1', {
+    method: 'DELETE',
+  })
 }
 
 const context = {
@@ -72,7 +71,6 @@ describe('PATCH /api/projects/[projectId]/discussions/[discussionId]', () => {
 })
 
 describe('DELETE /api/projects/[projectId]/discussions/[discussionId]', () => {
-
   it('maps a missing discussion to 404', async () => {
     mocks.remove.mockResolvedValue({
       data: null,

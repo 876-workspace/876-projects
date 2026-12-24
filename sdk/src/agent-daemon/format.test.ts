@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { formatChildLines, formatDuration, formatWaitLine, formatWaitTimeout, type ChildStatus } from './format.js'
+import {
+  formatChildLines,
+  formatDuration,
+  formatWaitLine,
+  formatWaitTimeout,
+  type ChildStatus,
+} from './format.js'
 
 const child = (change: Partial<ChildStatus> = {}): ChildStatus => ({
   executionId: 'agex_1',
@@ -92,11 +98,17 @@ describe('status lines', () => {
   })
 
   it('prints the wait line and the timeout line', () => {
-    expect(formatWaitLine({
-      executionId: 'agex_1', runtimeStatus: 'startup_failed',
-      endReason: 'command-not-accepted',
-      endDetail: 'powerhouse did not accept the command within 90s', reportId: null,
-    })).toBe('agex_1 startup_failed reason=command-not-accepted report=none\npowerhouse did not accept the command within 90s')
+    expect(
+      formatWaitLine({
+        executionId: 'agex_1',
+        runtimeStatus: 'startup_failed',
+        endReason: 'command-not-accepted',
+        endDetail: 'powerhouse did not accept the command within 90s',
+        reportId: null,
+      })
+    ).toBe(
+      'agex_1 startup_failed reason=command-not-accepted report=none\npowerhouse did not accept the command within 90s'
+    )
     expect(
       formatWaitLine({
         executionId: 'agex_1',
@@ -114,7 +126,9 @@ describe('status lines', () => {
         endDetail: 'Account quota exhausted.',
         reportId: null,
       })
-    ).toBe('agex_2 stalled reason=quota-exhausted report=none\nAccount quota exhausted.')
+    ).toBe(
+      'agex_2 stalled reason=quota-exhausted report=none\nAccount quota exhausted.'
+    )
     expect(
       formatWaitLine({
         executionId: 'agex_3',

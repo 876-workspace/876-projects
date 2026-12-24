@@ -83,7 +83,15 @@ describe('exhibit data schemas', () => {
     ).toBe(false)
   })
 })
-import { lineChartSchema, metricRowSchema, codeDiffSchema, workIssuesSchema, workDependenciesSchema, prStatusSchema, runProgressSchema } from './schemas.js'
+import {
+  lineChartSchema,
+  metricRowSchema,
+  codeDiffSchema,
+  workIssuesSchema,
+  workDependenciesSchema,
+  prStatusSchema,
+  runProgressSchema,
+} from './schemas.js'
 
 describe('additional exhibit contracts', () => {
   it('rejects duplicate decision option IDs', () => {

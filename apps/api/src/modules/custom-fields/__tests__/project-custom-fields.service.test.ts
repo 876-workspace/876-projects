@@ -80,7 +80,6 @@ beforeEach(() => {
 })
 
 describe('project custom fields service', () => {
-
   it('reports tenant-not-found when the workspace is missing', async () => {
     tenants.resolveTenant.mockResolvedValue(null)
 

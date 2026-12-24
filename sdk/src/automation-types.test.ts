@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { automationActionSchema, automationRuleSchema, automationTriggerSchema } from './types.js'
+import {
+  automationActionSchema,
+  automationRuleSchema,
+  automationTriggerSchema,
+} from './types.js'
 
 describe('workflow automation contracts', () => {
-
   it('rejects unknown triggers', () => {
     expect(() => automationTriggerSchema.parse('issue.exploded')).toThrow()
   })

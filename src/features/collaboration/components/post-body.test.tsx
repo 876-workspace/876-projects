@@ -43,7 +43,6 @@ function markdownPost(): UiDiscussionPost {
 }
 
 describe('PostReplyBody', () => {
-
   it('falls back to the body when stored rich JSON is corrupt', () => {
     render(
       <PostReplyBody

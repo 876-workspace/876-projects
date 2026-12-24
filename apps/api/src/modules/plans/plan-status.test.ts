@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { planCompletionHops, transitionPlanStatus } from './plan-status.js'
 
 describe('plan-status helpers', () => {
-
   it('enforces transitionPlanStatus lifecycle rules', () => {
     expect(transitionPlanStatus('draft', 'active')).toEqual({ ok: true })
     expect(transitionPlanStatus('active', 'completed')).toEqual({ ok: true })

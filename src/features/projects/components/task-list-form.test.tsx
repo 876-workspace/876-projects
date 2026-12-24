@@ -121,7 +121,6 @@ beforeEach(() => {
 })
 
 describe('TaskListForm', () => {
-
   it('offers only the goals of the selected project', () => {
     render(
       <TaskListForm

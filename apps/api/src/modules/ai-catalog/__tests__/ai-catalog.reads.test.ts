@@ -23,7 +23,11 @@ const { deliveryMod, repository } = vi.hoisted(() => ({
 vi.mock('../../delivery/index.js', () => deliveryMod)
 vi.mock('../ai-catalog.repository.js', () => repository)
 
-import { getModel, listObservations, listProviderModels } from '../ai-catalog.service.js'
+import {
+  getModel,
+  listObservations,
+  listProviderModels,
+} from '../ai-catalog.service.js'
 
 const CREATED_AT = 1788400000n
 
@@ -50,7 +54,6 @@ beforeEach(() => {
 })
 
 describe('filtered catalogue reads', () => {
-
   it('lists unresolved observations for the review queue', async () => {
     repository.listObservationsFiltered.mockResolvedValue([
       {

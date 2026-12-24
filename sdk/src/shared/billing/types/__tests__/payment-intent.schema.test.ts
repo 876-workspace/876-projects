@@ -45,7 +45,6 @@ function validIntent(overrides: Record<string, unknown> = {}) {
 }
 
 describe('PaymentIntentSchema', () => {
-
   it('rejects invalid status', () => {
     expect(
       PaymentIntentSchema.safeParse(validIntent({ status: 'INVALID' } as any))

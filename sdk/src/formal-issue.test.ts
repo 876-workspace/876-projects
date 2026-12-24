@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_GITHUB_ISSUE_PUBLICATION_POLICY, buildFormalIssueDraft, recommendGitHubPublication, formalIssueDocumentSchema, formalIssueTitleSchema, renderFormalIssueDocument, resolveGitHubIssueType, selectFormalAcceptanceCriteria } from './formal-issue.js'
+import {
+  DEFAULT_GITHUB_ISSUE_PUBLICATION_POLICY,
+  buildFormalIssueDraft,
+  recommendGitHubPublication,
+  formalIssueDocumentSchema,
+  formalIssueTitleSchema,
+  renderFormalIssueDocument,
+  resolveGitHubIssueType,
+  selectFormalAcceptanceCriteria,
+} from './formal-issue.js'
 
 describe('formal issue standard', () => {
   it('builds a reviewed projection without copying internal description', () => {

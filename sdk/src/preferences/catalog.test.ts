@@ -57,10 +57,17 @@ describe('PREFERENCE_CATALOG', () => {
 
   it('only accepts a built-in destination or an opaque saved-view id', () => {
     expect(homeDestinationSchema.safeParse('saved:view_1').success).toBe(true)
-    expect(homeDestinationSchema.safeParse('https://example.test').success).toBe(false)
-    expect(homeDestinationSchema.safeParse('saved:../../outside').success).toBe(false)
-    expect(PREFERENCE_CATALOG.find((definition) => definition.key === HOME_DESTINATION_KEY))
-      .toMatchObject({ scopes: ['user'], default: 'home', agentVisible: false })
+    expect(
+      homeDestinationSchema.safeParse('https://example.test').success
+    ).toBe(false)
+    expect(homeDestinationSchema.safeParse('saved:../../outside').success).toBe(
+      false
+    )
+    expect(
+      PREFERENCE_CATALOG.find(
+        (definition) => definition.key === HOME_DESTINATION_KEY
+      )
+    ).toMatchObject({ scopes: ['user'], default: 'home', agentVisible: false })
   })
 
   it('modelSelectorSchema rejects {}', () => {

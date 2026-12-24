@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import type { AccessContext } from '@876/projects/shared/core/access/index'
-import { findHostedPage, mergeNavigation, resolveHostedProjectTabs, resolveHostedRedirect, validateHostedSlots } from './extension-registry'
+import {
+  findHostedPage,
+  mergeNavigation,
+  resolveHostedProjectTabs,
+  resolveHostedRedirect,
+  validateHostedSlots,
+} from './extension-registry'
 import type { HostedPage } from './extension-types'
 
 const load = async () => ({ default: () => null })

@@ -18,7 +18,6 @@ function message(data: unknown, source: unknown) {
 }
 
 describe('artifact bridge', () => {
-
   it('binds on ready from the exact iframe window only', () => {
     const hooks = events()
     const iframeWindow = {} as Window

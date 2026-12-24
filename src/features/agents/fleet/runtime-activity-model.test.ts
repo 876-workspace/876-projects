@@ -36,7 +36,6 @@ const live = (runtimeSummary?: AgentSessionRuntime) => ({
 })
 
 describe('runtimeActivityView', () => {
-
   it('reads the tool, files, tokens, last activity and source', () => {
     const view = runtimeActivityView(live(summary()), NOW)!
     expect(view.notObservable).toBe(false)

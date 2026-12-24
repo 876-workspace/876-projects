@@ -16,7 +16,6 @@ const AVATAR_TONES = [
 ]
 
 describe('MobileFactList', () => {
-
   it('renders an em dash for an empty-string value', () => {
     render(<MobileFact label="Project lead" value="" />)
 

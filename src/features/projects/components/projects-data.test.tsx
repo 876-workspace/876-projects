@@ -149,20 +149,30 @@ describe('ProjectsData', () => {
 
   it('restores a personal saved default and freezes it for the next page', async () => {
     mocks.savedViewsList.mockResolvedValue({
-      data: { data: [{ id: 'view_1', name: 'Blocked', filters: { v: 1, blocked: true } }] },
+      data: {
+        data: [
+          { id: 'view_1', name: 'Blocked', filters: { v: 1, blocked: true } },
+        ],
+      },
       error: null,
     })
     mocks.listPortfolio.mockResolvedValue({
       data: {
-        items: [], availableTeams: [], availableCustomers: [],
-        appliedFilters: { v: 1, blocked: true }, truncated: true, nextCursor: '250',
+        items: [],
+        availableTeams: [],
+        availableCustomers: [],
+        appliedFilters: { v: 1, blocked: true },
+        truncated: true,
+        nextCursor: '250',
       },
       error: null,
     })
 
-    const result = renderToStaticMarkup(await ProjectsData({
-      preference: { defaultViewRef: 'saved:view_1', favoriteViewRefs: [] },
-    }))
+    const result = renderToStaticMarkup(
+      await ProjectsData({
+        preference: { defaultViewRef: 'saved:view_1', favoriteViewRefs: [] },
+      })
+    )
     expect(mocks.listPortfolio).toHaveBeenCalledWith('org_1', {
       filters: { v: 1, blocked: true },
     })
@@ -171,7 +181,9 @@ describe('ProjectsData', () => {
   })
 
   it('does not query a broader collection for an unavailable explicit view', async () => {
-    const result = renderToStaticMarkup(await ProjectsData({ queryParams: { view: 'missing' } }))
+    const result = renderToStaticMarkup(
+      await ProjectsData({ queryParams: { view: 'missing' } })
+    )
     expect(result).toContain('This saved view is unavailable')
     expect(mocks.listPortfolio).not.toHaveBeenCalled()
   })

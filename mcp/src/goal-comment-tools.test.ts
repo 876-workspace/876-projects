@@ -34,7 +34,6 @@ function setup(config: Partial<Config> = {}) {
 }
 
 describe('Goal comment operations', () => {
-
   it('uses the configured user as the author and rejects caller-supplied attribution', async () => {
     const { handlers, create } = setup()
     const run = handlers.get('goal_comment.create')!

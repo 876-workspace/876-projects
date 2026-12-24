@@ -1,7 +1,12 @@
 import { createHmac } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 
-import { postWebhook, signWebhookBody, WEBHOOK_SIGNATURE_HEADER, type WebhookRequest } from '../webhook.js'
+import {
+  postWebhook,
+  signWebhookBody,
+  WEBHOOK_SIGNATURE_HEADER,
+  type WebhookRequest,
+} from '../webhook.js'
 
 describe('signWebhookBody', () => {
   it('signs the exact bytes "<timestamp>.<body>" with HMAC-SHA256', () => {

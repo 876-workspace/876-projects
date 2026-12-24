@@ -192,7 +192,6 @@ function claims(start: { nonce: string }, over: Record<string, unknown> = {}) {
 }
 
 describe('OIDC sign-in', () => {
-
   it('links a verified email to an existing local user and signs in', async () => {
     store.users.push({
       id: 'user_1',

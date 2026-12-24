@@ -52,7 +52,6 @@ describe('resolveTopBar', () => {
 })
 
 describe('parentRoute', () => {
-
   it('skips ancestors that render no UI', () => {
     expect(parentRoute('/workspace/acme/crm')?.href).toBe('/')
     expect(parentRoute('/communications/email')?.href).toBe('/')

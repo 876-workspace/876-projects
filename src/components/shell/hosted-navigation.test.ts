@@ -67,7 +67,6 @@ const cloudNavigation: NavGroupDefinition[] = [
 ]
 
 describe('mergeShellNavigation', () => {
-
   it('drops built-in /time when a hosted page redirects /time to a hosted nav entry (Cloud)', () => {
     const merged = mergeShellNavigation(PROJECTS_NAVIGATION, cloudNavigation, [
       cloudTimePage,

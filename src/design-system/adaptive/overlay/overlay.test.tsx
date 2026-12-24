@@ -5,7 +5,6 @@ import {
   Trash as ConsoleActionTrash,
 } from '@/components/ui/icons'
 
-
 import '@testing-library/jest-dom/vitest'
 import * as React from 'react'
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
@@ -62,7 +61,6 @@ afterEach(async () => {
 })
 
 describe('Overlay', () => {
-
   it('opens a dialog and returns focus to the opener on Escape (O2)', async () => {
     const user = userEvent.setup()
     render(<Harness intent="quick-edit" />)

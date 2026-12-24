@@ -17,7 +17,6 @@ afterEach(() => {
 })
 
 describe('provider registry', () => {
-
   const hostedEnv = {
     PROJECTS_PROVIDERS: '876',
     API_URL: 'https://core.example',

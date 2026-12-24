@@ -71,9 +71,7 @@ describe('mapMuseRecords session lifecycle', () => {
     expect(result.events[1]?.safeAttributes).toMatchObject({
       exitReason: 'clean',
     })
-    expect(
-      typeof result.events[1]?.safeAttributes.uptimeMs
-    ).toBe('number')
+    expect(typeof result.events[1]?.safeAttributes.uptimeMs).toBe('number')
     expect(result.recognizedClasses).toEqual([
       MUSE_CLASS_SESSION,
       MUSE_CLASS_SESSION,
@@ -108,15 +106,9 @@ describe('mapMuseRecords turns and models', () => {
     expect(completed?.safeAttributes).toMatchObject({
       model: 'muse-spark-1.3-contributor',
     })
-    expect(
-      typeof completed?.safeAttributes.inputTokens
-    ).toBe('number')
-    expect(
-      typeof completed?.safeAttributes.outputTokens
-    ).toBe('number')
-    const turnIds = new Set(
-      result.events.map((event) => event.turnId)
-    )
+    expect(typeof completed?.safeAttributes.inputTokens).toBe('number')
+    expect(typeof completed?.safeAttributes.outputTokens).toBe('number')
+    const turnIds = new Set(result.events.map((event) => event.turnId))
     expect(turnIds.size).toBe(1)
   })
 
@@ -132,16 +124,20 @@ describe('mapMuseRecords turns and models', () => {
     const records = load('turn-bracket.json')
     const terminal = (records as Record<string, unknown>[]).find(
       (record) =>
-        ((record.payload as Record<string, unknown>).event as Record<string, unknown>)
-          ?.kind === 'terminal'
+        (
+          (record.payload as Record<string, unknown>).event as Record<
+            string,
+            unknown
+          >
+        )?.kind === 'terminal'
     )
     const event = (terminal?.payload as Record<string, unknown>)
       .event as Record<string, unknown>
     event.terminal = 'stalled-forever'
     const result = mapMuseRecords(contextFor(records), records)
-    expect(
-      result.events.some((item) => item.kind === 'turn.completed')
-    ).toBe(false)
+    expect(result.events.some((item) => item.kind === 'turn.completed')).toBe(
+      false
+    )
     expect(result.unrecognizedClasses).toContain('muse.turn:stalled-forever')
     expect(
       result.warnings.some(
@@ -164,18 +160,14 @@ describe('mapMuseRecords tools', () => {
       toolName: 'read_file',
     })
     expect(result.events[0]?.turnId).toBe(result.events[1]?.turnId)
-    expect(result.events[0]?.nativeItemId).toBe(
-      result.events[1]?.nativeItemId
-    )
+    expect(result.events[0]?.nativeItemId).toBe(result.events[1]?.nativeItemId)
     expect(
-      result.recognizedClasses.filter(
-        (klass) => klass === MUSE_CLASS_TOOL
-      ).length
+      result.recognizedClasses.filter((klass) => klass === MUSE_CLASS_TOOL)
+        .length
     ).toBe(3)
     expect(
-      result.recognizedClasses.filter(
-        (klass) => klass === MUSE_CLASS_INTERNAL
-      ).length
+      result.recognizedClasses.filter((klass) => klass === MUSE_CLASS_INTERNAL)
+        .length
     ).toBe(2)
   })
 
@@ -196,11 +188,17 @@ describe('mapMuseRecords tools', () => {
     const records = load('tool-failure.json') as Record<string, unknown>[]
     const failed = records.find(
       (record) =>
-        ((record.payload as Record<string, unknown>).event as Record<string, unknown>)
-          ?.kind === 'failed'
+        (
+          (record.payload as Record<string, unknown>).event as Record<
+            string,
+            unknown
+          >
+        )?.kind === 'failed'
     )
-    const event = (failed?.payload as Record<string, unknown>)
-      .event as Record<string, unknown>
+    const event = (failed?.payload as Record<string, unknown>).event as Record<
+      string,
+      unknown
+    >
     event.reason = 'Error 429: Too Many Requests, quota exceeded for model'
     const result = mapMuseRecords(contextFor(records), records)
     expect(result.events.map((item) => item.kind)).toEqual([
@@ -208,9 +206,7 @@ describe('mapMuseRecords tools', () => {
       'tool.failed',
       'quota.exhausted',
     ])
-    const quota = result.events.find(
-      (item) => item.kind === 'quota.exhausted'
-    )
+    const quota = result.events.find((item) => item.kind === 'quota.exhausted')
     expect(quota?.safeAttributes).toEqual({ failedClass: MUSE_CLASS_TOOL })
     expect(JSON.stringify(result.events)).not.toContain('429')
     expect(result.recognizedClasses).toContain(MUSE_CLASS_QUOTA)
@@ -220,8 +216,12 @@ describe('mapMuseRecords tools', () => {
     const records = load('tool-success.json') as Record<string, unknown>[]
     const completed = records.find(
       (record) =>
-        ((record.payload as Record<string, unknown>).event as Record<string, unknown>)
-          ?.kind === 'completed'
+        (
+          (record.payload as Record<string, unknown>).event as Record<
+            string,
+            unknown
+          >
+        )?.kind === 'completed'
     )
     const event = (completed?.payload as Record<string, unknown>)
       .event as Record<string, unknown>
@@ -251,8 +251,12 @@ describe('mapMuseRecords tools', () => {
     const records = load('tool-failure.json') as Record<string, unknown>[]
     const proposed = records.find(
       (record) =>
-        ((record.payload as Record<string, unknown>).event as Record<string, unknown>)
-          ?.kind === 'proposed'
+        (
+          (record.payload as Record<string, unknown>).event as Record<
+            string,
+            unknown
+          >
+        )?.kind === 'proposed'
     )
     const event = (proposed?.payload as Record<string, unknown>)
       .event as Record<string, unknown>
@@ -293,9 +297,7 @@ describe('mapMuseRecords guards', () => {
     expect(result.unrecognizedClasses).toEqual([])
     expect(result.warnings).toEqual([])
     expect(
-      result.recognizedClasses.every(
-        (klass) => klass === MUSE_CLASS_INTERNAL
-      )
+      result.recognizedClasses.every((klass) => klass === MUSE_CLASS_INTERNAL)
     ).toBe(true)
   })
 

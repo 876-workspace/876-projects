@@ -174,7 +174,6 @@ beforeEach(() => {
 })
 
 describe('comments module', () => {
-
   it('attributes an agent comment to the agent and the owner of its Run', async () => {
     delivery.retrieveExecution.mockResolvedValue({
       data: { id: 'agex_worker', runId: 'imprun_1' },

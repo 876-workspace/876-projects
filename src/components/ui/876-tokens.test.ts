@@ -55,7 +55,6 @@ function referencedProperties(css: string): string[] {
 }
 
 describe('876 design tokens', () => {
-
   it('references no custom property that neither this package nor Tailwind defines', () => {
     const css = readLocalCss()
     const defined = definedProperties(css)

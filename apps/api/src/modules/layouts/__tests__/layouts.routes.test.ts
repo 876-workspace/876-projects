@@ -119,7 +119,6 @@ beforeEach(() => {
 })
 
 describe('layout routes', () => {
-
   it('filters the layout list by entity', async () => {
     layoutsRepo.listLayouts.mockResolvedValue([
       layoutRow(),

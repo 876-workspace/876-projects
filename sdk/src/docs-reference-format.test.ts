@@ -31,7 +31,6 @@ const error = {
 }
 
 describe('reference formatting (Phase 13)', () => {
-
   it('reads one method with its signature, page text cut at the limit', () => {
     const reference = {
       object: 'projects.docs-entity-reference',

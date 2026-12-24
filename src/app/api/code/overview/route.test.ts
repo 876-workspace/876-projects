@@ -32,7 +32,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/code/overview', () => {
-
   it('rejects forbidden requests', async () => {
     mocks.requireAccess.mockResolvedValueOnce({
       response: new Response(JSON.stringify({ error: 'forbidden' }), {

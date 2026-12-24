@@ -1,7 +1,18 @@
 import type { CustomModule } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
 
-import { callerRoleKeys, defaultStatusKey, findModuleByKey, hasModuleAccess, isValidModuleKey, keyFromName, orgScopeModules, projectScopeModules, roleKeysHeaderValue, visibleModules } from './module-access.js'
+import {
+  callerRoleKeys,
+  defaultStatusKey,
+  findModuleByKey,
+  hasModuleAccess,
+  isValidModuleKey,
+  keyFromName,
+  orgScopeModules,
+  projectScopeModules,
+  roleKeysHeaderValue,
+  visibleModules,
+} from './module-access.js'
 
 function makeModule(overrides: Partial<CustomModule> = {}): CustomModule {
   return {
@@ -22,7 +33,6 @@ function makeModule(overrides: Partial<CustomModule> = {}): CustomModule {
 }
 
 describe('module keys', () => {
-
   it('rejects keys with capitals, underscores, or leading digits', () => {
     expect(isValidModuleKey('RiskLog')).toBe(false)
     expect(isValidModuleKey('risk_log')).toBe(false)
@@ -65,13 +75,18 @@ describe('caller role keys', () => {
   it('filters module lists to what the caller may use', () => {
     const modules = [
       makeModule({ id: 'cmod_1', key: 'risks' }),
-      makeModule({ id: 'cmod_2', key: 'secrets', restrictedToRoleKeys: ['admin'] }),
+      makeModule({
+        id: 'cmod_2',
+        key: 'secrets',
+        restrictedToRoleKeys: ['admin'],
+      }),
     ]
-    expect(visibleModules(modules, ['staff']).map((module) => module.key)).toEqual(['risks'])
-    expect(visibleModules(modules, ['admin']).map((module) => module.key)).toEqual([
-      'risks',
-      'secrets',
-    ])
+    expect(
+      visibleModules(modules, ['staff']).map((module) => module.key)
+    ).toEqual(['risks'])
+    expect(
+      visibleModules(modules, ['admin']).map((module) => module.key)
+    ).toEqual(['risks', 'secrets'])
   })
 })
 
@@ -88,12 +103,15 @@ describe('module lookup', () => {
       makeModule({ id: 'cmod_2', scope: 'project', projectId: 'proj_1' }),
       makeModule({ id: 'cmod_3', scope: 'project', projectId: null }),
     ]
-    expect(orgScopeModules(modules).map((module) => module.id)).toEqual(['cmod_1'])
-    expect(projectScopeModules(modules, 'proj_1').map((module) => module.id)).toEqual([
-      'cmod_2',
-      'cmod_3',
+    expect(orgScopeModules(modules).map((module) => module.id)).toEqual([
+      'cmod_1',
     ])
-    expect(projectScopeModules(modules, 'proj_2').map((module) => module.id)).toEqual(['cmod_3'])
+    expect(
+      projectScopeModules(modules, 'proj_1').map((module) => module.id)
+    ).toEqual(['cmod_2', 'cmod_3'])
+    expect(
+      projectScopeModules(modules, 'proj_2').map((module) => module.id)
+    ).toEqual(['cmod_3'])
   })
 })
 
@@ -108,7 +126,9 @@ describe('status and field labels', () => {
   })
 
   it('falls back to the first status without a default', () => {
-    expect(defaultStatusKey([{ key: 'triage', isDefault: false }])).toBe('triage')
+    expect(defaultStatusKey([{ key: 'triage', isDefault: false }])).toBe(
+      'triage'
+    )
     expect(defaultStatusKey([])).toBe('open')
   })
 })

@@ -234,7 +234,6 @@ describe('DataTable', () => {
 })
 
 describe('DataTable density', () => {
-
   it('stores the chosen density for the list', async () => {
     mocks.save.mockResolvedValue({
       defaultViewRef: 'system:compact',

@@ -1,6 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { getIssueVisibility, listIssueCommentVisibility, listGoalCommentVisibility, setRecordVisibility } from '../visibility/index.js'
+import {
+  getIssueVisibility,
+  listIssueCommentVisibility,
+  listGoalCommentVisibility,
+  setRecordVisibility,
+} from '../visibility/index.js'
 
 vi.mock('@/lib/clients/credential', () => ({
   getServiceCredential: () => ({
@@ -105,7 +110,6 @@ describe('setRecordVisibility', () => {
 })
 
 describe('visibility reads', () => {
-
   it('returns null when the flag cannot be read', async () => {
     fetchMock.mockRejectedValue(new Error('down'))
 
@@ -158,9 +162,7 @@ describe('visibility reads', () => {
       })
     )
 
-    await expect(
-      listGoalCommentVisibility('org_1', 'ms_1')
-    ).resolves.toEqual({
+    await expect(listGoalCommentVisibility('org_1', 'ms_1')).resolves.toEqual({
       cmt_2: false,
     })
   })

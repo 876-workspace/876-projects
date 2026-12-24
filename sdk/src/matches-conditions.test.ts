@@ -7,14 +7,9 @@ function condition(overrides: Partial<LayoutCondition>): LayoutCondition {
 }
 
 describe('matchesConditions', () => {
-
   it('matches equals against scalar values', () => {
-    expect(
-      matchesConditions([condition({})], { state: 'done' })
-    ).toBe(true)
-    expect(
-      matchesConditions([condition({})], { state: 'todo' })
-    ).toBe(false)
+    expect(matchesConditions([condition({})], { state: 'done' })).toBe(true)
+    expect(matchesConditions([condition({})], { state: 'todo' })).toBe(false)
   })
 
   it('matches not-equals', () => {
@@ -37,10 +32,9 @@ describe('matchesConditions', () => {
 
   it('matches emptiness', () => {
     expect(
-      matchesConditions(
-        [condition({ fieldKey: 'assignee', op: 'is-empty' })],
-        { assignee: null }
-      )
+      matchesConditions([condition({ fieldKey: 'assignee', op: 'is-empty' })], {
+        assignee: null,
+      })
     ).toBe(true)
     expect(
       matchesConditions(
@@ -55,12 +49,12 @@ describe('matchesConditions', () => {
       condition({}),
       condition({ fieldKey: 'priority', op: 'equals', value: 'high' }),
     ]
-    expect(
-      matchesConditions(when, { state: 'done', priority: 'high' })
-    ).toBe(true)
-    expect(
-      matchesConditions(when, { state: 'done', priority: 'low' })
-    ).toBe(false)
+    expect(matchesConditions(when, { state: 'done', priority: 'high' })).toBe(
+      true
+    )
+    expect(matchesConditions(when, { state: 'done', priority: 'low' })).toBe(
+      false
+    )
   })
 
   it('treats missing values as empty', () => {

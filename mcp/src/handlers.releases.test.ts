@@ -1,7 +1,15 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { config, createClient, mockProject } from './handlers.test-fixtures.js'
-import { handleDeploymentRollback, handleReleaseImpact, handleReleaseNotesContext, handleReleaseNotesUpdate, handleReleasePrepare, handleReportDelivery, handleReportShipped } from './handlers.releases.js'
+import {
+  handleDeploymentRollback,
+  handleReleaseImpact,
+  handleReleaseNotesContext,
+  handleReleaseNotesUpdate,
+  handleReleasePrepare,
+  handleReportDelivery,
+  handleReportShipped,
+} from './handlers.releases.js'
 import { buildProjectsMcpServerWithRegistry } from './server.js'
 import { callOperation } from './test-support/operations.js'
 

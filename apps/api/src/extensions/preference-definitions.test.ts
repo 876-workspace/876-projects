@@ -4,7 +4,6 @@ import { PREFERENCE_CATALOG, definePreference } from '@876/projects/preferences'
 import { allPreferenceDefinitions } from './preference-definitions.js'
 
 describe('allPreferenceDefinitions', () => {
-
   it('appends a new key when provided in extra', () => {
     const extraDef = definePreference({
       key: 'extension.custom_key',

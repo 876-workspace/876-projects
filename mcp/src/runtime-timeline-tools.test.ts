@@ -3,7 +3,10 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import type { Config } from './config.js'
 import { CALLER_EXECUTION_ENV } from './authorization.js'
 import { textOf } from './handlers.test-fixtures.js'
-import { handleExecutionRollupGet, handleExecutionTimelineGet } from './runtime-timeline-tools.js'
+import {
+  handleExecutionRollupGet,
+  handleExecutionTimelineGet,
+} from './runtime-timeline-tools.js'
 
 const config: Config = {
   apiUrl: 'https://projects.example.test',
@@ -75,7 +78,6 @@ afterEach(() => {
 })
 
 describe('execution_timeline.get', () => {
-
   it('rejects invalid arguments without calling the API', async () => {
     vi.stubEnv(CALLER_EXECUTION_ENV, 'agex_1')
     const client = createClient()

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { executionNoticeSchema, formatNoticeBlock, formatNoticeTime, type ExecutionNotice } from './notices.js'
+import {
+  executionNoticeSchema,
+  formatNoticeBlock,
+  formatNoticeTime,
+  type ExecutionNotice,
+} from './notices.js'
 
 describe('ExecutionNotice SDK contracts', () => {
   it('parses valid execution notice and enforces 2000 char max summary', () => {
@@ -64,7 +69,6 @@ describe('notice block formatting', () => {
   })
 
   describe('formatNoticeBlock', () => {
-
     it('formats ≤ 5 notices without count line', () => {
       const nowMs = Date.UTC(2026, 10, 9, 12, 0, 0)
       const ts = Math.floor(nowMs / 1000)

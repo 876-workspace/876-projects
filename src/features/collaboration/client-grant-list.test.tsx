@@ -40,9 +40,7 @@ describe('ClientGrantList', () => {
       <ClientGrantList grants={[makeGrant()]} revokeActionBase="/grants" />
     )
 
-    expect(
-      screen.getByRole('button', { name: 'Revoke' })
-    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Revoke' })).toBeInTheDocument()
     const form = document.querySelector('form')
     expect(form).toHaveAttribute('action', '/grants/grant_1')
     expect(form).toHaveAttribute('method', 'post')

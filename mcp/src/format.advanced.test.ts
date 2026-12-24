@@ -18,7 +18,6 @@ function comment(overrides: Partial<Comment> = {}): Comment {
 }
 
 describe('formatComment', () => {
-
   it('omits the author attribution when no author is recorded', () => {
     const text = formatComment(comment({ authorUserId: null }))
 
@@ -36,7 +35,6 @@ describe('formatComment', () => {
 })
 
 describe('formatComments', () => {
-
   it('preserves the given oldest-first order across the thread', () => {
     const text = formatComments([
       comment({ id: 'cmt_old', body: 'First thought' }),

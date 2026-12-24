@@ -44,9 +44,12 @@ describe('StatusEditor', () => {
   it('edits a status label', () => {
     const { statuses } = renderEditor()
 
-    fireEvent.change(screen.getByLabelText('Label', { selector: '#status-1-label' }), {
-      target: { value: 'In progress' },
-    })
+    fireEvent.change(
+      screen.getByLabelText('Label', { selector: '#status-1-label' }),
+      {
+        target: { value: 'In progress' },
+      }
+    )
 
     expect(statuses()[1].label).toBe('In progress')
   })
@@ -54,9 +57,12 @@ describe('StatusEditor', () => {
   it('edits a status key', () => {
     const { statuses } = renderEditor()
 
-    fireEvent.change(screen.getByLabelText('Key', { selector: '#status-0-key' }), {
-      target: { value: 'todo' },
-    })
+    fireEvent.change(
+      screen.getByLabelText('Key', { selector: '#status-0-key' }),
+      {
+        target: { value: 'todo' },
+      }
+    )
 
     expect(statuses()[0].key).toBe('todo')
   })
@@ -88,10 +94,7 @@ describe('StatusEditor', () => {
     const removes = screen.getAllByRole('button', { name: 'Remove' })
     fireEvent.click(removes[0])
 
-    expect(statuses().map((status) => status.key)).toEqual([
-      'doing',
-      'shipped',
-    ])
+    expect(statuses().map((status) => status.key)).toEqual(['doing', 'shipped'])
   })
 
   it('moves a status down and renumbers positions', () => {

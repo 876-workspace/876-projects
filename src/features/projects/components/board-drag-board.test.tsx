@@ -82,7 +82,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('BoardDragBoard', () => {
-
   it('moves an issue through its state control', async () => {
     render(
       <BoardDragBoard

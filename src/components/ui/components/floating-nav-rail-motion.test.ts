@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest'
 
-import { FLOATING_NAV_RAIL_EASING, FLOATING_NAV_RAIL_SPRING } from './floating-nav-rail-motion.js'
+import {
+  FLOATING_NAV_RAIL_EASING,
+  FLOATING_NAV_RAIL_SPRING,
+} from './floating-nav-rail-motion.js'
 
 function stops(): { progress: number; percentage: number }[] {
   const body = FLOATING_NAV_RAIL_EASING.slice('linear('.length, -1)
@@ -19,7 +22,6 @@ function stops(): { progress: number; percentage: number }[] {
 }
 
 describe('floating nav rail spring', () => {
-
   it('stays underdamped for a controlled overshoot', () => {
     const { stiffness, damping, mass } = FLOATING_NAV_RAIL_SPRING
     const dampingRatio = damping / (2 * Math.sqrt(stiffness * mass))

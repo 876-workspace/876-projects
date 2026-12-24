@@ -3,7 +3,10 @@ import { testCredential } from './test-credential.js'
 
 vi.mock('./request.js', () => ({ request: vi.fn() }))
 
-import { createContactProjectPortalClient, createProjectsPortalClient } from './portal.js'
+import {
+  createContactProjectPortalClient,
+  createProjectsPortalClient,
+} from './portal.js'
 import { request } from './request.js'
 import { portalCommentSchema, portalIssueListSchema } from './types.js'
 

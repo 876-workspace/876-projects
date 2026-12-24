@@ -6,7 +6,6 @@ import {
 } from './delivery-enums.js'
 
 describe('execution role reads', () => {
-
   it('maps the server-assigned worker alias to implementer', () => {
     expect(normalizeExecutionRole('worker')).toBe('implementer')
   })

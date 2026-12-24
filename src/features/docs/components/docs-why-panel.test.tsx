@@ -44,7 +44,6 @@ const data: DocsWhy = {
 }
 
 describe('DocsWhyPanel', () => {
-
   it('renders redacted background as text with no Plan link', () => {
     render(
       <DocsWhyPanel

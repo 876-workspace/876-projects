@@ -23,11 +23,12 @@ vi.mock('@/lib/clients/projects', () => ({
 }))
 
 const { GET: list } = await import('./[teamId]/workflow-states/route.js')
-const { POST: archive } = await import(
-  './[teamId]/workflow-states/[stateId]/archive/route.js'
-)
+const { POST: archive } =
+  await import('./[teamId]/workflow-states/[stateId]/archive/route.js')
 
-const context = { params: Promise.resolve({ teamId: 'team1', stateId: 'wfs1' }) }
+const context = {
+  params: Promise.resolve({ teamId: 'team1', stateId: 'wfs1' }),
+}
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -36,7 +37,6 @@ beforeEach(() => {
 })
 
 describe('Team workflow BFF routes', () => {
-
   it('returns 503 without calling the API when the Membership is unresolved', async () => {
     mocks.resolveActor.mockResolvedValue(null)
     const response = await list(new Request('http://localhost/x'), context)
@@ -45,7 +45,10 @@ describe('Team workflow BFF routes', () => {
   })
 
   it('maps identity-unavailable to 503', async () => {
-    mocks.listTeamStates.mockResolvedValue({ data: null, error: { code: 'projects/identity-unavailable', message: 'x' } })
+    mocks.listTeamStates.mockResolvedValue({
+      data: null,
+      error: { code: 'projects/identity-unavailable', message: 'x' },
+    })
     const response = await list(new Request('http://localhost/x'), context)
     expect(response?.status).toBe(503)
   })

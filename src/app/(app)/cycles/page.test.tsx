@@ -12,7 +12,10 @@ vi.mock('@/lib/personalization/view-preference-store', () => ({
   readPersonalViews: async () => ({
     data: {
       views: {
-        'cycles.status': { defaultViewRef: mocks.defaultViewRef ?? null, favoriteViewRefs: [] },
+        'cycles.status': {
+          defaultViewRef: mocks.defaultViewRef ?? null,
+          favoriteViewRefs: [],
+        },
       },
       revision: 1,
     },

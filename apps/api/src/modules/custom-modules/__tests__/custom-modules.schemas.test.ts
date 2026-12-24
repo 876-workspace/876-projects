@@ -1,9 +1,19 @@
 import { describe, expect, it } from 'vitest'
 
-import { createLinkBodySchema, createModuleBodySchema, createModuleFieldBodySchema, createModuleStatusBodySchema, createRecordBodySchema, createWidgetBodySchema, listRecordsQuerySchema, reorderStatusesBodySchema, updateModuleBodySchema, updateRecordBodySchema } from '../custom-modules.schemas.js'
+import {
+  createLinkBodySchema,
+  createModuleBodySchema,
+  createModuleFieldBodySchema,
+  createModuleStatusBodySchema,
+  createRecordBodySchema,
+  createWidgetBodySchema,
+  listRecordsQuerySchema,
+  reorderStatusesBodySchema,
+  updateModuleBodySchema,
+  updateRecordBodySchema,
+} from '../custom-modules.schemas.js'
 
 describe('createModuleBodySchema', () => {
-
   it('rejects a project scope without projectId', () => {
     expect(() =>
       createModuleBodySchema.parse({
@@ -46,7 +56,6 @@ describe('updateModuleBodySchema', () => {
 })
 
 describe('createModuleFieldBodySchema', () => {
-
   it('rejects an unknown field type', () => {
     expect(() =>
       createModuleFieldBodySchema.parse({
@@ -59,7 +68,6 @@ describe('createModuleFieldBodySchema', () => {
 })
 
 describe('createModuleStatusBodySchema', () => {
-
   it('rejects an unknown category', () => {
     expect(() =>
       createModuleStatusBodySchema.parse({
@@ -72,14 +80,12 @@ describe('createModuleStatusBodySchema', () => {
 })
 
 describe('reorderStatusesBodySchema', () => {
-
   it('rejects an empty ordered list', () => {
     expect(() => reorderStatusesBodySchema.parse({ orderedIds: [] })).toThrow()
   })
 })
 
 describe('createRecordBodySchema', () => {
-
   it('rejects a blank title', () => {
     expect(() => createRecordBodySchema.parse({ title: '  ' })).toThrow()
   })
@@ -92,7 +98,6 @@ describe('updateRecordBodySchema', () => {
 })
 
 describe('listRecordsQuerySchema', () => {
-
   it('coerces limit from a string', () => {
     expect(listRecordsQuerySchema.parse({ limit: '10' }).limit).toBe(10)
   })
@@ -103,7 +108,6 @@ describe('listRecordsQuerySchema', () => {
 })
 
 describe('createLinkBodySchema', () => {
-
   it('rejects an unknown target type', () => {
     expect(() =>
       createLinkBodySchema.parse({
@@ -116,7 +120,6 @@ describe('createLinkBodySchema', () => {
 })
 
 describe('createWidgetBodySchema', () => {
-
   it('rejects an unknown kind', () => {
     expect(() =>
       createWidgetBodySchema.parse({ kind: 'pie', moduleId: 'cmod_1' })

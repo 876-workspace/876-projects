@@ -12,7 +12,6 @@ describe('currentMonthPeriod', () => {
 })
 
 describe('parsePeriodQuery', () => {
-
   it('returns null when either bound is missing', () => {
     expect(parsePeriodQuery({})).toBeNull()
     expect(parsePeriodQuery({ from: '1' })).toBeNull()

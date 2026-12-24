@@ -448,7 +448,6 @@ describe('delivery.decision-insights service (04d)', () => {
   })
 
   describe('decisionChecks', () => {
-
     it('detects conflicting-accepted with exact detail string and smaller id as decisionId', async () => {
       const dec1 = {
         ...mockDecision('dec_01', {

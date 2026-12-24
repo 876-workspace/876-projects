@@ -103,7 +103,6 @@ describe('uploadCreateParamsSchema', () => {
 })
 
 describe('uploadHeadersSchema', () => {
-
   it('rejects zero Content-Length', () => {
     expect(
       uploadHeadersSchema.safeParse({
@@ -134,7 +133,6 @@ describe('uploadHeadersSchema', () => {
 })
 
 describe('uploadSessionSchema', () => {
-
   it('rejects session ids that do not start with upl_', () => {
     expect(
       uploadSessionSchema.safeParse(createUploadSession({ id: 'session_123' }))

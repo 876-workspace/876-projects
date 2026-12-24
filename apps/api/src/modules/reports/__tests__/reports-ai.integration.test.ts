@@ -1,7 +1,13 @@
 import { createIssueFixture } from '../../../test/issue-fixture.js'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { prisma, disconnectDb } from '../../../db/index.js'
-import { retrieveAiOverview, retrieveAiResults, retrieveAiUsage, retrieveAiRetries, retrieveAiOrchestration } from '../reports.ai-repository.js'
+import {
+  retrieveAiOverview,
+  retrieveAiResults,
+  retrieveAiUsage,
+  retrieveAiRetries,
+  retrieveAiOrchestration,
+} from '../reports.ai-repository.js'
 
 const tenantId = 'analytics_fixture_tenant'
 const other = 'analytics_fixture_other'

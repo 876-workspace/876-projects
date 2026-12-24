@@ -11,7 +11,6 @@ const exec = (id: string, createdAt: number) =>
   ({ id, status: 'completed', createdAt }) as Execution
 
 describe('BriefAttempts', () => {
-
   it('does not claim "not reviewed" when reviews could not load', () => {
     render(<BriefAttempts executions={[exec('exec_1', 1)]} reviews={null} />)
     expect(screen.queryByText('not reviewed')).toBeNull()

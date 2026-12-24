@@ -19,7 +19,6 @@ const base = {
 }
 
 describe('recordAttachmentListEnvelopeSchema', () => {
-
   it('rejects a truncated list without a cursor', () => {
     const parsed = recordAttachmentListEnvelopeSchema.safeParse({
       ...base,
@@ -61,7 +60,6 @@ describe('recordAttachmentListEnvelopeSchema', () => {
 })
 
 describe('classifyInspectability', () => {
-
   it('normalizes parameters and casing before the table lookup', () => {
     expect(
       classifyInspectability('text/plain; charset=utf-8', 128, 'ready')

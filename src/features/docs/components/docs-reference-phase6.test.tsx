@@ -178,9 +178,7 @@ describe('Phase 6 generated references feeding continuous components & sticky co
     expect(screen.getAllByText('POST /v1/customers').length).toBeGreaterThan(0)
     expect(screen.getByText('Path')).toBeTruthy()
     expect(screen.getByText('Query')).toBeTruthy()
-    expect(
-      screen.getByText(/Secret API key with customers:write/)
-    ).toBeTruthy()
+    expect(screen.getByText(/Secret API key with customers:write/)).toBeTruthy()
     expect(screen.getByText('billing/duplicate-email')).toBeTruthy()
     expect(screen.getByText('Emits customer.created webhook')).toBeTruthy()
 
@@ -409,9 +407,7 @@ describe('Phase 6 generated references feeding continuous components & sticky co
 
     expect(screen.getByText('Read projects data')).toBeTruthy()
     expect(
-      screen.getByText(
-        'Call projects_context first to locate the project key.'
-      )
+      screen.getByText('Call projects_context first to locate the project key.')
     ).toBeTruthy()
     expect(screen.getByText('Read-only; no state mutation.')).toBeTruthy()
     expect(screen.getByRole('heading', { name: 'docs.check' })).toBeTruthy()

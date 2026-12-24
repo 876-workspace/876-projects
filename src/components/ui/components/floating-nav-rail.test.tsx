@@ -6,7 +6,6 @@ import { TooltipProvider } from './tooltip.js'
 import { FloatingNavRailToggle } from './floating-nav-rail.js'
 
 describe('FloatingNavRail', () => {
-
   it('notifies the consumer when its presentation toggle is pressed', () => {
     const onExpandedChange = vi.fn()
 

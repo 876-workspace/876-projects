@@ -164,7 +164,6 @@ describe('postWebhook injectable transport', () => {
 })
 
 describe('default https transport', () => {
-
   it('records three-xx without following redirects', async () => {
     setupResponse(302, '')
     const result = await signature.postWebhook(

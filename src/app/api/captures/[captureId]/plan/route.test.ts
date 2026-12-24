@@ -31,7 +31,6 @@ beforeEach(() => {
 })
 
 describe('Capture develop-into-plan boundary', () => {
-
   it('rejects a forged author without writing', async () => {
     expect(
       (

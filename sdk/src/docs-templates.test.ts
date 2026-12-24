@@ -1,5 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { DOCS_TEMPLATES, DOCS_UNIT_KINDS, compactDocsTemplate, compactDocsTemplateFields, DOCS_FIELD_TIERS, defineDocsTemplate, docsUnitKey, DOCS_SETS, docsSetForPage, DOCS_DEPTHS, docsDepthRank, DOCS_CHANGE_NOTE_PHRASES, isDocsPlaceholder, missingDocsFields } from './docs-templates.js'
+import {
+  DOCS_TEMPLATES,
+  DOCS_UNIT_KINDS,
+  compactDocsTemplate,
+  compactDocsTemplateFields,
+  DOCS_FIELD_TIERS,
+  defineDocsTemplate,
+  docsUnitKey,
+  DOCS_SETS,
+  docsSetForPage,
+  DOCS_DEPTHS,
+  docsDepthRank,
+  DOCS_CHANGE_NOTE_PHRASES,
+  isDocsPlaceholder,
+  missingDocsFields,
+} from './docs-templates.js'
 import { DOC_GENERATOR_NAMES } from './doc-generator-contracts.js'
 import { DOCS_PAGE_MODES } from './types/docs.js'
 import {
@@ -205,7 +220,9 @@ describe('page shapes (D10)', () => {
     expect(text).toContain('Shape of a business-rule page:')
     expect(text).toContain('Good business-rule page:')
     expect(text).toContain('Bad business-rule page (do not write like this):')
-    expect(text).toContain('Before you call the docs.write workflow, check each page:')
+    expect(text).toContain(
+      'Before you call the docs.write workflow, check each page:'
+    )
     expect(
       text.endsWith(compactDocsTemplateFields('business-rule', 'standard'))
     ).toBe(true)
@@ -285,9 +302,9 @@ describe('doc sets', () => {
     expect(docsSetForPage({ unitKind: 'error', generator: null })).toBe(
       'error-reference'
     )
-    expect(
-      docsSetForPage({ unitKind: null, generator: 'error-catalog' })
-    ).toBe('error-reference')
+    expect(docsSetForPage({ unitKind: null, generator: 'error-catalog' })).toBe(
+      'error-reference'
+    )
     const api = DOCS_SETS.find((set) => set.key === 'api-reference')!
     expect(api.kinds).not.toContain('error')
     expect(api.generators).not.toContain('error-catalog')

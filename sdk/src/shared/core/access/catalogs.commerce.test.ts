@@ -14,7 +14,6 @@ const expectedActions = [
 ] as const
 
 describe('commercePermissionCatalog', () => {
-
   it('declares exactly the requested actions for each permission group', () => {
     expect(
       commercePermissionCatalog.modules.map((module) => [

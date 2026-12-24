@@ -8,11 +8,21 @@ import {
 
 describe('host-busy formatter and retry-after computation', () => {
   it('computes retry-after as rounded-up p90 minus elapsed with a 60s minimum', () => {
-    expect(computeRetryAfterSec({ p90DurationMs: 420_000, elapsedMs: 180_000 })).toBe(240)
-    expect(computeRetryAfterSec({ p90DurationMs: 120_100, elapsedMs: 0 })).toBe(121)
-    expect(computeRetryAfterSec({ p90DurationMs: 70_000, elapsedMs: 50_000 })).toBe(MIN_RETRY_AFTER_SEC)
-    expect(computeRetryAfterSec({ p90DurationMs: null, elapsedMs: 10_000 })).toBe(MIN_RETRY_AFTER_SEC)
-    expect(computeRetryAfterSec({ p90DurationMs: 30_000, elapsedMs: 45_000 })).toBe(MIN_RETRY_AFTER_SEC)
+    expect(
+      computeRetryAfterSec({ p90DurationMs: 420_000, elapsedMs: 180_000 })
+    ).toBe(240)
+    expect(computeRetryAfterSec({ p90DurationMs: 120_100, elapsedMs: 0 })).toBe(
+      121
+    )
+    expect(
+      computeRetryAfterSec({ p90DurationMs: 70_000, elapsedMs: 50_000 })
+    ).toBe(MIN_RETRY_AFTER_SEC)
+    expect(
+      computeRetryAfterSec({ p90DurationMs: null, elapsedMs: 10_000 })
+    ).toBe(MIN_RETRY_AFTER_SEC)
+    expect(
+      computeRetryAfterSec({ p90DurationMs: 30_000, elapsedMs: 45_000 })
+    ).toBe(MIN_RETRY_AFTER_SEC)
   })
 
   it('formats elapsed durations concisely', () => {

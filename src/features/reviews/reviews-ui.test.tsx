@@ -37,7 +37,6 @@ const two = [
 ]
 
 describe('ReviewPanel', () => {
-
   it('hides status actions without write permission', () => {
     render(<ReviewPanel reviews={[review()]} findings={two} canWrite={false} />)
     expect(screen.queryByRole('button', { name: 'Mark verified' })).toBeNull()

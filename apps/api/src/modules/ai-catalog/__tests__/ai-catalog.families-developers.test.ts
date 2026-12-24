@@ -15,7 +15,11 @@ const { deliveryMod, repository } = vi.hoisted(() => ({
 vi.mock('../../delivery/index.js', () => deliveryMod)
 vi.mock('../ai-catalog.repository.js', () => repository)
 
-import { getDeveloper, getFamily, listDevelopers } from '../ai-catalog.service.js'
+import {
+  getDeveloper,
+  getFamily,
+  listDevelopers,
+} from '../ai-catalog.service.js'
 import type { CatalogSearchModelRow } from '../ai-catalog.serializers.js'
 
 const NOW = 1788400000n
@@ -84,7 +88,6 @@ beforeEach(() => {
 })
 
 describe('families and developers service', () => {
-
   it('returns family detail with ancestors, children, and search-ordered models', async () => {
     repository.findModelFamilyDetail.mockResolvedValue({
       family: {

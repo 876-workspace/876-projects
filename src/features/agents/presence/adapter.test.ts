@@ -213,14 +213,24 @@ describe('short live card', () => {
       unplanned: true,
       projectName: '876 Projects',
       tasks: [
-        { id: '1', title: 'Review the Codex pull requests', status: 'in_progress', position: 0 },
+        {
+          id: '1',
+          title: 'Review the Codex pull requests',
+          status: 'in_progress',
+          position: 0,
+        },
       ],
     } as Partial<AgentSession>)
     const card = toPresenceCard(unplanned, NOW)
     expect(card.title).not.toMatch(/without an issue/i)
     expect(card.executions[0]!.title).not.toMatch(/without an issue/i)
     const bare = toPresenceCard(
-      lead({ title: 'Agent sessions without an Issue', goalName: null, issueKey: null, unplanned: true } as Partial<AgentSession>),
+      lead({
+        title: 'Agent sessions without an Issue',
+        goalName: null,
+        issueKey: null,
+        unplanned: true,
+      } as Partial<AgentSession>),
       NOW
     )
     expect(bare.title).not.toMatch(/without an issue/i)

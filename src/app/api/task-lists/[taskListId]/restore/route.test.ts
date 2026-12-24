@@ -32,7 +32,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/task-lists/[taskListId]/restore', () => {
-
   it('requires the projects edit permission', async () => {
     await POST(new Request('http://localhost', { method: 'POST' }), context())
 

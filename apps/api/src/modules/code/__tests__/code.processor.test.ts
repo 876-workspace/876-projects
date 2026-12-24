@@ -207,7 +207,11 @@ describe('ingress contract', () => {
       mocks.enqueue.mockClear()
       expect(await send('deployment_status', deployment(url))).toBe(202)
       return mocks.enqueue.mock.calls[0]?.[4] as {
-        deployment: { provider: string | null; url: string | null; linkUrl: string | null }
+        deployment: {
+          provider: string | null
+          url: string | null
+          linkUrl: string | null
+        }
       }
     }
     expect((await stored('https://x.vercel.app')).deployment).toMatchObject({
@@ -216,14 +220,20 @@ describe('ingress contract', () => {
       linkUrl: 'https://x.vercel.app/',
     })
     // Not a preview host: no preview fields, but the link survives. Query strings are dropped.
-    expect((await stored('https://deploy.example.com/app?token=abc')).deployment).toMatchObject({
+    expect(
+      (await stored('https://deploy.example.com/app?token=abc')).deployment
+    ).toMatchObject({
       provider: null,
       url: null,
       linkUrl: 'https://deploy.example.com/app',
     })
     // Plain http and embedded credentials are never stored as a URL.
-    expect((await stored('http://deploy.example.com')).deployment.linkUrl).toBeNull()
-    expect((await stored('https://user:pw@deploy.example.com')).deployment.linkUrl).toBeNull()
+    expect(
+      (await stored('http://deploy.example.com')).deployment.linkUrl
+    ).toBeNull()
+    expect(
+      (await stored('https://user:pw@deploy.example.com')).deployment.linkUrl
+    ).toBeNull()
   })
 
   it('does not touch the preview row for a non-preview deployment, but still links it', async () => {
@@ -246,8 +256,16 @@ describe('ingress contract', () => {
     )
 
     mocks.applyPreview.mockResolvedValue(1)
-    const preview = { ...deployment, provider: 'vercel', url: 'https://x.vercel.app/', linkUrl: 'https://x.vercel.app/' }
-    await process({ eventKind: 'deployment-status', payload: { deployment: preview } })
+    const preview = {
+      ...deployment,
+      provider: 'vercel',
+      url: 'https://x.vercel.app/',
+      linkUrl: 'https://x.vercel.app/',
+    }
+    await process({
+      eventKind: 'deployment-status',
+      payload: { deployment: preview },
+    })
     expect(mocks.applyPreview).toHaveBeenCalledTimes(1)
   })
 
@@ -257,7 +275,14 @@ describe('ingress contract', () => {
       ref: 'refs/heads/main',
       deleted: false,
       sender: { id: 555 },
-      commits: [{ id: 'a'.repeat(40), url: 'https://github.com/org/repo/commit/a', message: 'PROJ-1 #done', ...commit }],
+      commits: [
+        {
+          id: 'a'.repeat(40),
+          url: 'https://github.com/org/repo/commit/a',
+          message: 'PROJ-1 #done',
+          ...commit,
+        },
+      ],
     })
     const queuedCommit = async (commit: Record<string, unknown>) => {
       mocks.enqueue.mockClear()
@@ -274,13 +299,18 @@ describe('ingress contract', () => {
     expect(anonymous.commit.authorGithubLogin).toBeUndefined()
     expect(anonymous.pusher).toBe('555')
     // GitHub normally sends the login, which is carried for link resolution.
-    const byLogin = await queuedCommit({ author: { name: 'Alice', username: 'alice' } })
+    const byLogin = await queuedCommit({
+      author: { name: 'Alice', username: 'alice' },
+    })
     expect(byLogin.commit.authorGithubLogin).toBe('alice')
     expect(byLogin.commit.authorGithubUserId).toBeUndefined()
     const byId = await queuedCommit({ author: { id: 7, username: 'alice' } })
     expect(byId.commit.authorGithubUserId).toBe('7')
     // A forged field in the delivery is not trusted over the author object.
-    const forged = await queuedCommit({ authorGithubUserId: '999', author: { name: 'x' } })
+    const forged = await queuedCommit({
+      authorGithubUserId: '999',
+      author: { name: 'x' },
+    })
     expect(forged.commit.authorGithubUserId).toBeUndefined()
   })
 

@@ -85,7 +85,6 @@ function makeItem(
 }
 
 describe('guidance sync/check/diff CLI', () => {
-
   it('walks through Scenario B: sync, edit detection, behind detection, removal, local file preservation, check, diff, and propose-upstream', async () => {
     const repoDir = makeTempRepo()
     fs.mkdirSync(path.join(repoDir, '.agents/rules'), { recursive: true })

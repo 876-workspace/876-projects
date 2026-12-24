@@ -37,7 +37,6 @@ const body = (result: { content?: unknown }) =>
     .join('\n')
 
 describe('projects_workflow', () => {
-
   it('answers an unknown workflow with the allowed names', async () => {
     const g = await gateway()
     const result = await run(g, { name: 'nothing.here' })

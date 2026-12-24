@@ -4,7 +4,11 @@ import {
   type DocsDepth,
   type DocsUnitKind,
 } from '@876/projects/contracts'
-import { lintDocsUnit, lintUnitWarnings, type DocsUnitLintInput } from '../docs.content-contracts.js'
+import {
+  lintDocsUnit,
+  lintUnitWarnings,
+  type DocsUnitLintInput,
+} from '../docs.content-contracts.js'
 
 type Unit = DocsUnitLintInput & { kind: DocsUnitKind }
 

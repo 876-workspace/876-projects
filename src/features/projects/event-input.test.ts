@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { buildRecurrenceInput, dateFieldTimestamp, dateFieldValue, EMPTY_RECURRENCE_DRAFT, recurrenceDraftFromRule } from './event-input.js'
+import {
+  buildRecurrenceInput,
+  dateFieldTimestamp,
+  dateFieldValue,
+  EMPTY_RECURRENCE_DRAFT,
+  recurrenceDraftFromRule,
+} from './event-input.js'
 import type { RecurrenceDraft } from '@/types/events'
 
 const SEPTEMBER_30_2026 = Date.UTC(2026, 8, 30) / 1000
@@ -60,7 +66,6 @@ describe('buildRecurrenceInput', () => {
 })
 
 describe('recurrenceDraftFromRule', () => {
-
   it('rebuilds the section from a stored rule', () => {
     expect(
       recurrenceDraftFromRule({

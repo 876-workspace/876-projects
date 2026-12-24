@@ -43,7 +43,10 @@ describe('fleet access', () => {
 
   it('shows an organization record to every member in fleet mode', () => {
     expect(
-      canSee({ userId: 'u2' }, { ownerUserId: 'u1', visibility: 'organization' })
+      canSee(
+        { userId: 'u2' },
+        { ownerUserId: 'u1', visibility: 'organization' }
+      )
     ).toBe(true)
     expect(
       canSee(
@@ -69,7 +72,11 @@ describe('fleet access', () => {
     expect(canSee(viewer, otherPrivateInOrg1, 'board')).toBe(true)
     expect(canSee({ userId: 'u2' }, mine, 'board')).toBe(true)
     expect(
-      canSee(viewer, { ownerUserId: null, visibility: 'private', organizationId: 'org_1' }, 'board')
+      canSee(
+        viewer,
+        { ownerUserId: null, visibility: 'private', organizationId: 'org_1' },
+        'board'
+      )
     ).toBe(true)
   })
 
@@ -157,7 +164,12 @@ describe('fleet access', () => {
 })
 
 describe('readingChanged', () => {
-  const base = { state: 'available', cleared: false, usedPercent: 10, resetsAt: 100n }
+  const base = {
+    state: 'available',
+    cleared: false,
+    usedPercent: 10,
+    resetsAt: 100n,
+  }
   it('ignores a move under a point', () =>
     expect(readingChanged(base, { ...base, usedPercent: 10.9 })).toBe(false))
   it('records a point or more', () =>

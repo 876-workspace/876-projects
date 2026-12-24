@@ -1,5 +1,32 @@
 import { describe, expect, it, vi } from 'vitest'
-import { canReadTeam, canDiscoverTeam, canManageTeam, canJoinTeam, canCreateTeamIssue, canReadIssue, canEditIssue, canMoveIssue, canReadProject, canDiscoverOwnerlessTeam, filterReadableTeamIds, filterReadableIssueIds, resolveAccessMode, effectiveRole, withoutSource, resolveHistoricalIdentity, summarizeIdentityField, planGroupSync, previewGroupUnbind, resolveAgentPolicy, resolveGuidance, updateTeamSchema, type AccessTeam, type HumanPrincipal, type MembershipSource, planProjectTeamMigration } from './index.js'
+import {
+  canReadTeam,
+  canDiscoverTeam,
+  canManageTeam,
+  canJoinTeam,
+  canCreateTeamIssue,
+  canReadIssue,
+  canEditIssue,
+  canMoveIssue,
+  canReadProject,
+  canDiscoverOwnerlessTeam,
+  filterReadableTeamIds,
+  filterReadableIssueIds,
+  resolveAccessMode,
+  effectiveRole,
+  withoutSource,
+  resolveHistoricalIdentity,
+  summarizeIdentityField,
+  planGroupSync,
+  previewGroupUnbind,
+  resolveAgentPolicy,
+  resolveGuidance,
+  updateTeamSchema,
+  type AccessTeam,
+  type HumanPrincipal,
+  type MembershipSource,
+  planProjectTeamMigration,
+} from './index.js'
 
 const human: HumanPrincipal = {
   kind: 'human',

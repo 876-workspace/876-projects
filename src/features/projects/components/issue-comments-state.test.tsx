@@ -23,7 +23,6 @@ function comment(overrides: Partial<Comment> = {}): Comment {
 const createComment = vi.fn(async () => ({ data: null, error: null }))
 
 describe('IssueComments server refresh and deletion failures', () => {
-
   it('keeps the comment and surfaces an AppError when deletion fails', async () => {
     const existing = comment()
     const onDeleteComment = vi.fn(async () => ({

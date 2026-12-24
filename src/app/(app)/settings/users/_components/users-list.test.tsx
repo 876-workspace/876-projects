@@ -18,7 +18,18 @@ vi.mock('next/navigation', () => ({
   useParams: () =>
     route.membershipId ? { membershipId: route.membershipId } : {},
   useSearchParams: () =>
-    new URLSearchParams(Object.entries({ status: route.status, projects_access: route.projectsAccess, member_type: route.memberType, role: route.role, team: route.team }).filter((entry): entry is [string,string] => entry[1] !== null).map(([key,value])=>`${key}=${value}`).join('&')),
+    new URLSearchParams(
+      Object.entries({
+        status: route.status,
+        projects_access: route.projectsAccess,
+        member_type: route.memberType,
+        role: route.role,
+        team: route.team,
+      })
+        .filter((entry): entry is [string, string] => entry[1] !== null)
+        .map(([key, value]) => `${key}=${value}`)
+        .join('&')
+    ),
 }))
 
 function member(overrides: Partial<OrgMember> = {}): OrgMember {
@@ -49,26 +60,86 @@ describe('UsersList', () => {
     route.team = null
   })
   it('shows Projects access and Team roles from the Projects projection', () => {
-    render(<UsersList members={[member()]} people={[{
-      membershipId: 'mem_1',
-      projectsAccess: true,
-      memberType: 'guest',
-      teams: [{ id: 'team_1', name: 'Platform', key: 'PLAT', role: 'member', sources: [] }],
-      projects: [{ id: 'p1', name: 'Launch', role: 'editor' }],
-    }]} />)
-    expect(screen.getByRole('columnheader', { name: 'Projects access' })).toBeInTheDocument()
+    render(
+      <UsersList
+        members={[member()]}
+        people={[
+          {
+            membershipId: 'mem_1',
+            projectsAccess: true,
+            memberType: 'guest',
+            teams: [
+              {
+                id: 'team_1',
+                name: 'Platform',
+                key: 'PLAT',
+                role: 'member',
+                sources: [],
+              },
+            ],
+            projects: [{ id: 'p1', name: 'Launch', role: 'editor' }],
+          },
+        ]}
+      />
+    )
+    expect(
+      screen.getByRole('columnheader', { name: 'Projects access' })
+    ).toBeInTheDocument()
     expect(screen.getByText('Active · Guest')).toBeInTheDocument()
     expect(screen.getByText('Platform (member)')).toBeInTheDocument()
-    expect(screen.getByRole('columnheader', { name: 'Project collaborations' })).toBeInTheDocument()
+    expect(
+      screen.getByRole('columnheader', { name: 'Project collaborations' })
+    ).toBeInTheDocument()
     expect(screen.getByText('Launch (editor)')).toBeInTheDocument()
   })
   it('filters by Projects access and Team without changing Core roster ownership', () => {
     route.projectsAccess = 'yes'
     route.team = 'team_1'
-    render(<UsersList members={[member(), member({ id:'mem_2', user_id:'usr_2', first_name:'Grace', last_name:'Hopper' })]} people={[
-      { membershipId:'mem_1', projectsAccess:true, memberType:'member', teams:[{id:'team_1',name:'Platform',key:'PLAT',role:'member',sources:[]}], projects:[{id:'p1',name:'Launch',role:'editor'}] },
-      { membershipId:'mem_2', projectsAccess:true, memberType:'member', teams:[{id:'team_2',name:'Console',key:'CON',role:'owner',sources:[]}], projects:[] },
-    ]} />)
+    render(
+      <UsersList
+        members={[
+          member(),
+          member({
+            id: 'mem_2',
+            user_id: 'usr_2',
+            first_name: 'Grace',
+            last_name: 'Hopper',
+          }),
+        ]}
+        people={[
+          {
+            membershipId: 'mem_1',
+            projectsAccess: true,
+            memberType: 'member',
+            teams: [
+              {
+                id: 'team_1',
+                name: 'Platform',
+                key: 'PLAT',
+                role: 'member',
+                sources: [],
+              },
+            ],
+            projects: [{ id: 'p1', name: 'Launch', role: 'editor' }],
+          },
+          {
+            membershipId: 'mem_2',
+            projectsAccess: true,
+            memberType: 'member',
+            teams: [
+              {
+                id: 'team_2',
+                name: 'Console',
+                key: 'CON',
+                role: 'owner',
+                sources: [],
+              },
+            ],
+            projects: [],
+          },
+        ]}
+      />
+    )
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument()
     expect(screen.queryByText('Grace Hopper')).toBeNull()
   })

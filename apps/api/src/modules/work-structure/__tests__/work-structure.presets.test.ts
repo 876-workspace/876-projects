@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { workStructurePresets } from '../presets.js'
 
 describe('workStructurePresets catalog', () => {
-
   it('gives every preset exactly one default work item type', () => {
     for (const preset of workStructurePresets) {
       const defaults = preset.workItemTypes.filter((type) => type.isDefault)

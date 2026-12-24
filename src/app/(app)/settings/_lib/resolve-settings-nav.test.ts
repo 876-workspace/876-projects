@@ -31,7 +31,6 @@ function labels(groups: ReturnType<typeof resolveSettingsNav>): string[] {
 }
 
 describe('resolveSettingsNav', () => {
-
   it('drops module-gated sections without the module', () => {
     const groups = resolveSettingsNav(
       context(

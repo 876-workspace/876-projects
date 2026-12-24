@@ -28,7 +28,9 @@ vi.mock('../../tenants/index.js', () => ({
 
 const access = vi.hoisted(() => ({
   resolveTemplateViewer: vi.fn(async () => ({
-    actor: { kind: 'service' }, tenantId: 'prjten_test_1', organizationId: 'org_1',
+    actor: { kind: 'service' },
+    tenantId: 'prjten_test_1',
+    organizationId: 'org_1',
   })),
   canAccessTemplate: vi.fn(async () => true),
   canReadTemplateSource: vi.fn(async () => true),
@@ -172,11 +174,25 @@ describe('templates routes', () => {
   })
 
   it('does not instantiate or preview a Team blueprint without live scope access', async () => {
-    service.retrieveTemplate.mockResolvedValue({ data: { ...template, teamId: 'hidden-team' }, error: null })
-    access.canAccessTemplate.mockResolvedValueOnce(false).mockResolvedValueOnce(false)
+    service.retrieveTemplate.mockResolvedValue({
+      data: { ...template, teamId: 'hidden-team' },
+      error: null,
+    })
+    access.canAccessTemplate
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(false)
     const root = '/v1/organizations/org_1/project-templates/prjtpl_1'
-    expect((await requestRaw('POST', `${root}/preview`, { startDate: 100 })).status).toBe(404)
-    expect((await requestRaw('POST', `${root}/instantiate`, { name: 'Project', startDate: 100 })).status).toBe(404)
+    expect(
+      (await requestRaw('POST', `${root}/preview`, { startDate: 100 })).status
+    ).toBe(404)
+    expect(
+      (
+        await requestRaw('POST', `${root}/instantiate`, {
+          name: 'Project',
+          startDate: 100,
+        })
+      ).status
+    ).toBe(404)
     expect(service.previewTemplate).not.toHaveBeenCalled()
     expect(service.instantiateTemplate).not.toHaveBeenCalled()
   })

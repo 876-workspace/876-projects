@@ -132,33 +132,61 @@ describe('resources — issues', () => {
   it('keeps draft updates and discard revision on the private scoped resource', async () => {
     const id = '46151786-cee7-4fdb-971f-aff0ee1c7fd9'
     const fields = {
-      title: '', description: null, projectId: null, teamId: null,
-      templateId: null, status: null, priority: 'none' as const,
-      assigneeUserId: null, dueDate: null,
+      title: '',
+      description: null,
+      projectId: null,
+      teamId: null,
+      templateId: null,
+      status: null,
+      priority: 'none' as const,
+      assigneeUserId: null,
+      dueDate: null,
     }
-    fetch.mockResolvedValueOnce(jsonResponse({ id, revision: 1, updatedAt: 10, fields }, 201))
+    fetch.mockResolvedValueOnce(
+      jsonResponse({ id, revision: 1, updatedAt: 10, fields }, 201)
+    )
     expect((await client.issues.createDraft('org/1', fields)).data?.id).toBe(id)
-    expect(String(fetch.mock.calls[0]?.[0])).toContain('/v1/organizations/org%2F1/issue-drafts')
-    fetch.mockResolvedValueOnce(jsonResponse({ id, revision: 2, updatedAt: 11, fields }))
-    expect((await client.issues.updateDraft('org/1', id, 1, fields)).data?.revision).toBe(2)
-    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toEqual({ revision: 1, fields })
-    fetch.mockResolvedValueOnce(jsonResponse({ id, deleted: true, object: 'projects.issue-draft' }))
-    expect((await client.issues.discardDraft('org/1', id, 2)).data?.deleted).toBe(true)
+    expect(String(fetch.mock.calls[0]?.[0])).toContain(
+      '/v1/organizations/org%2F1/issue-drafts'
+    )
+    fetch.mockResolvedValueOnce(
+      jsonResponse({ id, revision: 2, updatedAt: 11, fields })
+    )
+    expect(
+      (await client.issues.updateDraft('org/1', id, 1, fields)).data?.revision
+    ).toBe(2)
+    expect(JSON.parse(String(fetch.mock.calls[1]?.[1]?.body))).toEqual({
+      revision: 1,
+      fields,
+    })
+    fetch.mockResolvedValueOnce(
+      jsonResponse({ id, deleted: true, object: 'projects.issue-draft' })
+    )
+    expect(
+      (await client.issues.discardDraft('org/1', id, 2)).data?.deleted
+    ).toBe(true)
     expect(String(fetch.mock.calls[2]?.[0])).toContain(`/${id}?revision=2`)
   })
 
   it('replays the original collection query through the scoped neighbours route', async () => {
-    fetch.mockResolvedValueOnce(jsonResponse({
-      previous: null,
-      next: { id: 'issue_2', identifier: 'ISS-2' },
-    }))
-    const query = client.issues.collectionQuery({ order: 'manual', startingAfter: 'page_2' })
+    fetch.mockResolvedValueOnce(
+      jsonResponse({
+        previous: null,
+        next: { id: 'issue_2', identifier: 'ISS-2' },
+      })
+    )
+    const query = client.issues.collectionQuery({
+      order: 'manual',
+      startingAfter: 'page_2',
+    })
     const result = await client.issues.neighbours('org/1', 'issue_1', query)
     expect(result.data?.next?.identifier).toBe('ISS-2')
     const url = new URL(String(fetch.mock.calls[0]?.[0]))
     expect(url.pathname).toBe('/v1/organizations/org%2F1/issues/neighbours')
     expect(Object.fromEntries(url.searchParams)).toEqual({
-      anchor: 'issue_1', order: 'manual', starting_after: 'page_2',
+      anchor: 'issue_1',
+      order: 'manual',
+      starting_after: 'page_2',
     })
   })
 

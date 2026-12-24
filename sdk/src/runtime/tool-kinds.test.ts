@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { refineToolKind } from './tool-kinds.js'
 
 describe('refineToolKind', () => {
-
   it('treats MCP namespaced tools as MCP calls on any harness', () => {
     expect(refineToolKind('muse-code', 'mcp__876_projects__issue_get')).toBe(
       'mcp_call'

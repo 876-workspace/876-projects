@@ -39,7 +39,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/projects/[projectId]/code/pull-requests/[pullRequestId]', () => {
-
   it('surfaces unauthorized response when access is denied', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(JSON.stringify({ error: 'unauthorized' }), {

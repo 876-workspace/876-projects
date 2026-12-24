@@ -1,6 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { McpServer } from '@modelcontextprotocol/server'
-import { PLAN_IMPORT_DESCRIPTION, PLAN_IMPORT_TOOL_NAME, PLAN_RECONCILE_TOOL_NAME, registerPlanImportTools } from './plan-import-tools.js'
+import {
+  PLAN_IMPORT_DESCRIPTION,
+  PLAN_IMPORT_TOOL_NAME,
+  PLAN_RECONCILE_TOOL_NAME,
+  registerPlanImportTools,
+} from './plan-import-tools.js'
 import {
   formatPlanImportSummary,
   planFolderName,
@@ -10,7 +15,6 @@ import type { ProjectsOperatorClient } from '@876/projects/operator'
 import { createClient } from './handlers.test-fixtures.js'
 
 describe('plan.import tool', () => {
-
   it('formats the summary with conflicts and staged items exactly per runtime-text §7', () => {
     const items = [
       {
@@ -259,7 +263,6 @@ describe('plan.import tool', () => {
 })
 
 describe('plan.reconcile tool', () => {
-
   it('defaults dryRun to true, forwards dryRun/limit/cursor, and returns nextCursor', async () => {
     const registered: Record<string, (args: unknown) => Promise<unknown>> = {}
     const server = {

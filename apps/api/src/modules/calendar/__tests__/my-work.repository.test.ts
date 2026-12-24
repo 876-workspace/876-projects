@@ -116,32 +116,55 @@ describe('assigned Issues', () => {
 describe('team work and Goals', () => {
   it('intersects membership, visibility, project scope and live status for Team Issues', async () => {
     await repository.listTeamMyWorkIssues('ten_1', 'usr_1', OPEN, {
-      readableProjectIds: ['prj_visible'], allowUnassignedWorkspace: true,
-      readableTeamIds: ['team_a', 'team_visible_only'], memberTeamIds: ['team_a'],
+      readableProjectIds: ['prj_visible'],
+      allowUnassignedWorkspace: true,
+      readableTeamIds: ['team_a', 'team_visible_only'],
+      memberTeamIds: ['team_a'],
     })
     const { where } = prisma.issue.findMany.mock.calls[0]![0]
-    expect(where).toMatchObject({ archivedAt: null, deletedAt: null, AND: [
-      { OR: [{ projectId: { in: ['prj_visible'] } }, { projectId: null }] },
-      { OR: [{ teamId: null }, { teamId: { in: ['team_a', 'team_visible_only'] } }] },
-      { teamId: { in: ['team_a'] }, OR: [{ assigneeUserId: null }, { assigneeUserId: { not: 'usr_1' } }] },
-    ] })
+    expect(where).toMatchObject({
+      archivedAt: null,
+      deletedAt: null,
+      AND: [
+        { OR: [{ projectId: { in: ['prj_visible'] } }, { projectId: null }] },
+        {
+          OR: [
+            { teamId: null },
+            { teamId: { in: ['team_a', 'team_visible_only'] } },
+          ],
+        },
+        {
+          teamId: { in: ['team_a'] },
+          OR: [{ assigneeUserId: null }, { assigneeUserId: { not: 'usr_1' } }],
+        },
+      ],
+    })
   })
 
   it('selects open Goals belonging to the person or their Teams only within readable Projects', async () => {
     prisma.goal.count.mockResolvedValue(1)
-    prisma.goal.findMany.mockResolvedValue([{ id: 'goal_combined', ownerUserId: 'usr_1', teamId: 'team_a' }])
+    prisma.goal.findMany.mockResolvedValue([
+      { id: 'goal_combined', ownerUserId: 'usr_1', teamId: 'team_a' },
+    ])
     const result = await repository.listMyWorkGoals('ten_1', 'usr_1', {
-      readableProjectIds: ['prj_visible'], allowUnassignedWorkspace: false, memberTeamIds: ['team_a'],
+      readableProjectIds: ['prj_visible'],
+      allowUnassignedWorkspace: false,
+      memberTeamIds: ['team_a'],
     })
     expect(result.totalCount).toBe(1)
     expect(result.rows).toHaveLength(1)
     const where = {
-      tenantId: 'ten_1', deletedAt: null, status: 'open', projectId: { in: ['prj_visible'] },
+      tenantId: 'ten_1',
+      deletedAt: null,
+      status: 'open',
+      projectId: { in: ['prj_visible'] },
       project: { archivedAt: null },
       OR: [{ ownerUserId: 'usr_1' }, { teamId: { in: ['team_a'] } }],
     }
     expect(prisma.goal.count).toHaveBeenCalledWith({ where })
-    expect(prisma.goal.findMany).toHaveBeenCalledWith(expect.objectContaining({ where, take: 50 }))
+    expect(prisma.goal.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where, take: 50 })
+    )
   })
 })
 

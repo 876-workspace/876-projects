@@ -54,7 +54,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('AutomationRulesManager', () => {
-
   it('disables an enabled rule', async () => {
     render(
       <AutomationRulesManager

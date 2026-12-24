@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest'
 import { resolveUserStatus } from './user-status.js'
 
 describe('resolveUserStatus', () => {
-
   it('treats all as the explicit no-filter opt-out', () => {
     expect(resolveUserStatus('all')).toBe('all')
   })

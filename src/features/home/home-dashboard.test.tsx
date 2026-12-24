@@ -69,7 +69,13 @@ const base = {
   metrics,
   myWork: work(),
   projects: [],
-  recentlyCompleted: { scope: 'everyone' as const, scopes: [], windowSeconds: 86400 as const, counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 }, rows: [] },
+  recentlyCompleted: {
+    scope: 'everyone' as const,
+    scopes: [],
+    windowSeconds: 86400 as const,
+    counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 },
+    rows: [],
+  },
 }
 const live = vi.hoisted(() => ({
   refresh: vi.fn(),
@@ -167,10 +173,12 @@ describe('Home dashboard', () => {
           organization: { byKey: {}, error: outage },
           organizationToday: { byKey: {}, error: outage },
         }}
-        myWork={{
-          data: null,
-          error: { code: 'projects/api-unavailable', message: outage },
-        } as unknown as MyWorkResult}
+        myWork={
+          {
+            data: null,
+            error: { code: 'projects/api-unavailable', message: outage },
+          } as unknown as MyWorkResult
+        }
       />
     )
     const text = container.textContent ?? ''

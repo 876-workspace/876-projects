@@ -1,8 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { isEffortSupported, normalizeRawModelIdentifier, normalizeSelectOptions, resolveCanonicalReasoningEffort } from './ai-runtime.js'
+import {
+  isEffortSupported,
+  normalizeRawModelIdentifier,
+  normalizeSelectOptions,
+  resolveCanonicalReasoningEffort,
+} from './ai-runtime.js'
 
 describe('canonical reasoning vocabulary', () => {
-
   it('preserves legacy ultra as raw instead of inventing meaning', () => {
     expect(resolveCanonicalReasoningEffort('ultra')).toEqual({
       canonical: null,
@@ -16,7 +20,6 @@ describe('canonical reasoning vocabulary', () => {
 })
 
 describe('provider reasoning goldens', () => {
-
   it('supports xhigh for Grok 4.7 and maps it for Grok 4.5', () => {
     expect(isEffortSupported('xhigh', ['low', 'medium', 'high', 'xhigh'])).toBe(
       true

@@ -27,7 +27,8 @@ describe('richdoc ids', () => {
   it('mints time-ordered UUIDv7 block ids', () => {
     const ids = Array.from({ length: 1_000 }, createRichDocBlockId)
     for (const id of ids) expect(id[4 + 12]).toBe('7')
-    for (let i = 1; i < ids.length; i++) expect(ids[i]! > ids[i - 1]!).toBe(true)
+    for (let i = 1; i < ids.length; i++)
+      expect(ids[i]! > ids[i - 1]!).toBe(true)
   })
 
   it.each([

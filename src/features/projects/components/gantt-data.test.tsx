@@ -105,7 +105,6 @@ beforeEach(() => {
 })
 
 describe('GanttData', () => {
-
   it('surfaces a timeline load failure as a banner and skips the canvas', async () => {
     mocks.retrieve.mockResolvedValue({
       data: null,

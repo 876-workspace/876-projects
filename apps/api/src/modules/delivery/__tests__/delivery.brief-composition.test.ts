@@ -312,7 +312,11 @@ describe('Brief composition (05a)', () => {
       mocks.retrieveBrief.mockResolvedValue(existing)
       mocks.countBriefExecutions.mockResolvedValue(1)
       mocks.listLiveBriefExecutions.mockResolvedValue([
-        { id: 'exe_worker_1', briefRevisionId: 'impbrfr_1', briefRevision: { revision: 1 } },
+        {
+          id: 'exe_worker_1',
+          briefRevisionId: 'impbrfr_1',
+          briefRevision: { revision: 1 },
+        },
       ])
 
       const result = await updateBrief('org', 'b_1', {

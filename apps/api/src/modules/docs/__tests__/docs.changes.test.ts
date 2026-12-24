@@ -262,12 +262,17 @@ describe('Docs changes', () => {
       visibility: 'private',
     })
     mocks.canReadProject.mockResolvedValue(false)
-    const denied = await changes('org', 'project', {}, {
-      kind: 'person',
-      userId: 'usr_outsider',
-      executionId: null,
-      delegatedProjectId: null,
-    })
+    const denied = await changes(
+      'org',
+      'project',
+      {},
+      {
+        kind: 'person',
+        userId: 'usr_outsider',
+        executionId: null,
+        delegatedProjectId: null,
+      }
+    )
     expect(denied.data).toBeNull()
     expect(denied.error?.code).toBe('projects/project-not-found')
   })

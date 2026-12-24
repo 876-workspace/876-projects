@@ -56,7 +56,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/automation-rules/preview', () => {
-
   it('rejects unauthenticated requests', async () => {
     mocks.requireAccess.mockResolvedValueOnce({
       response: new Response(JSON.stringify({ error: 'unauthorized' }), {
