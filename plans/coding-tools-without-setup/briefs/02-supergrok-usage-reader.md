@@ -8,6 +8,7 @@ A signed-in Grok account appears in the usage ring, sheet, fleet status and laun
 
 - `cli/src/daemon/accounts.ts`, `usage-installs.ts`, `usage-collector.ts`, `usage-readers.ts`, `plan-label.ts`, `buckets.json`
 - `sdk/src/usage-summary.ts`
+- `cli/src/harnesses/adapters.ts` and where binaries are looked up, for requirement 4
 - The tests beside these files, and `src/features/usage/usage-fixtures.ts` if a new name needs it
 
 Phase 1 is on the branch already. Read `../plan.md` and `../decisions/D02-grok-usage-source.md` first.
@@ -57,6 +58,10 @@ The prepaid balance is not shown: its unit is not known.
 - Confirm the xAI and Grok marks draw in the ring and sheet from the existing brand files.
 - Confirm `eight76 usage check --harness grok --account grok --verbose` works and prints no token, email or name.
 - Launch advice treats a spent weekly window as out until its reset.
+
+### 4. Grok mistaken for Cursor
+
+Grok's installer adds a binary named `agent`, which is also one of Cursor's names, so `eight76 setup` on powerhouse reports Cursor as installed at `/usr/local/bin/agent`. Find Cursor by `cursor-agent` first, and accept `agent` only when it does not resolve into another tool's directory such as `.grok`. Test both cases.
 
 ## Constraints
 
