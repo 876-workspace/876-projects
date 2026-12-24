@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "importedAt": 1798122585,
+  "importedAt": 1798124308,
   "project": "PROJ",
   "planId": "wpg_01a2a821419c75fd90f4aa27855e7e0f",
   "runId": "imprun_01a2a81e2868704ba01a76ce3802d391",
@@ -77,7 +77,7 @@
     "briefs/03-goal-and-release-rows-and-the-quiet-day-window.md": {
       "kind": "brief",
       "id": "impbrf_01a2a82153d873328dee47be5f9f5cee",
-      "action": "updated",
+      "action": "unchanged",
       "base": {
         "title": "Goal and release rows and the quiet-day window",
         "objective": "Completed goals and released releases appear as their own rows with up to two reserved places; a goal row replaces its issue rows; a quiet day widens the window to seven days and says so; a newly arrived row gets one shimmer pass.",
@@ -272,6 +272,21 @@
         "body": "## Objective\n\n`src/features/home/recently-completed-card.test.tsx` covers both the Phase 1 rows and the Phase 2 tabs on the merged code, and every scoped test passes.\n\n## Scope\n\nWork in the worktree you are given. It is mid-merge (`git status` shows the merge in progress). Edit only `src/features/home/recently-completed-card.test.tsx`, and other test files under `src/features/home`, `src/app/api/home`, `src/app/(app)/_components`, `apps/api/src/modules/home-dashboard` and `sdk/src/resources/home-dashboard.test.ts` only if a test there fails on the merged code. Do not change non-test source; if a source bug blocks a test, describe it in the report instead. Do not commit, do not run `git merge --abort`, do not reset.\n\n## Current state\n\n- The test file has three conflict hunks. `HEAD` is Phase 1: fixtures for the new row union (`type: 'issue' | 'rollup'`, `key`, `attribution`), tests for row layout, rollup expand, preview line, no harness mark, no tick.\n- `origin/feature/recently-completed-tabs` is Phase 2: `git show origin/feature/recently-completed-tabs:src/features/home/recently-completed-card.test.tsx`. Its `describe('Recently completed views')` block (pinned team first, URL over stored default, unoffered URL view, pin and default from the overflow menu, empty Mine points at the first team) is the part to keep. Its other tests use the old `kind`/`actor` row shape and are superseded by Phase 1's.\n- The merged contract: `RecentlyCompleted` has `scopes: CompletedScopeOption[]` and `counts: { issues, agents, people }`. The card reads `initial.scopes`, so every fixture needs `scopes`. My projects for an admin sits in the overflow menu (\"More completed views\").\n\n## Requirements\n\n1. Resolve the three hunks: keep all Phase 1 row tests; add `scopes` to their fixtures (admin views: Everyone and Mine as tabs, My projects in overflow); scope-change tests open My projects through the overflow menu, as Phase 2 does.\n2. Keep Phase 2's `Recently completed views` describe block with its mocks and fixtures, converted to the new row shape and `counts.issues`.\n3. Empty-state expectations follow the merged card: Mine says \"Nothing of yours in the last 24 hours\"; other views say \"Nothing completed yet\".\n4. Run, and make pass: `pnpm exec vitest run src/features/home src/app/api/home \"src/app/(app)/_components\"`; in `apps/api`, `pnpm exec vitest run src/modules/home-dashboard`; in `sdk`, `pnpm exec vitest run src/resources/home-dashboard.test.ts`. Then `pnpm exec tsc --noEmit -p .` only if the root project typecheck finishes in reasonable time; report the result either way.\n\n## Deliverables\n\nThe resolved test file (no conflict markers anywhere: `git diff --check` clean) and `plans/recently-completed-refinement/reports/02a-card-tests-for-merged-rows-and-tabs.md` with Summary, Changed files, Verification (commands and results) and any source bug found.\n",
         "size": null,
         "parent": "02-completed-work-tabs-for-each-viewer",
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03a-release-icon-and-count-line-wrap.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2a88f5d6075e9a59d0e0db123771c",
+      "action": "created",
+      "base": {
+        "title": "Release icon and count line wrap",
+        "objective": "Release rows use the same icon as release pages, and the count line never separates a number from its word when it wraps.",
+        "body": "## Objective\n\nRelease rows use the same icon as release pages, and the count line never separates a number from its word when it wraps.\n\n## Scope\n\nEdit only `src/features/home/recently-completed-row.tsx`, `src/features/home/recently-completed-card.tsx`, their tests in `src/features/home/`, and the report file. Do not commit.\n\n## Current code\n\n- `recently-completed-row.tsx` around line 218: `const Icon = row.type === 'goal' ? RectangleStackIcon : ArchiveBoxIcon`. The goal icon matches the Goals navigation (`goals: RectangleStackIcon`) and stays. Release pages use `TagIcon` (`src/features/projects/releases/release-detail-view.tsx`).\n- `recently-completed-card.tsx` builds the count line, for example \"119 issues completed in the last 24 hours · 1 goal · 1 release\". At 390 px it wraps as \"… · 1 goal · 1\" / \"release\".\n\n## Requirements\n\n1. Release rows use `TagIcon` instead of `ArchiveBoxIcon`; remove the unused import.\n2. In the count line, join each number to its word with a non-breaking space (`\\u00a0`) for every part (\"119 issues\", \"1 goal\", \"2 releases\"), and keep each \" · part\" segment from splitting inside itself (wrap each part in a `whitespace-nowrap` span, or use non-breaking spaces throughout the part). The line may still wrap between parts.\n3. When issues are 0 but goals or releases are not, drop the \"0 issues completed\" part and read \"Completed in the last 24 hours · 1 goal\" (or \"… 7 days\").\n4. Update the card tests for these three cases.\n\n## Verification\n\n`pnpm exec vitest run src/features/home`. Report the command and result.\n\n## Deliverables\n\nThe code above and `plans/recently-completed-refinement/reports/03a-release-icon-and-count-line-wrap.md` with Summary, Changed files and Verification.\n",
+        "size": null,
+        "parent": "03-goal-and-release-rows-and-the-quiet-day-window",
         "parentSections": [],
         "scopePaths": [],
         "forbiddenPaths": []
