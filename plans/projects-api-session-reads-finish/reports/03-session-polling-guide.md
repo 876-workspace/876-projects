@@ -89,7 +89,7 @@ Do not call `agentSessions.retrieve()` in a loop, and do not add a second poll f
 | Capture: small batches of runtime events        | 60 s, the first 30 s, 200 at once      | `daemon/taps/runner.ts`                                        | The live transcript is up to 60 s behind                                       |
 | Hooks: session state on disk                    | 60 s, 24 hours once ended              | `SESSION_VIEW_TTL_MS` in `integration/hook-client.ts`          | An end from elsewhere is seen within 60 s                                      |
 | Hooks: open workers of a parent                 | 2 s                                    | `WORKERS_VIEW_TTL_MS` in `integration/hook-client.ts`          | Groups a burst of hooks                                                        |
-| Hooks: activity line alone                      | 120 s                                  | `ACTIVITY_WINDOW_MS` in `session-updates.ts`                   | The live line is up to 2 minutes old                                           |
+| Hooks: activity line alone                      | 105 s                                  | `ACTIVITY_WINDOW_MS` in `session-updates.ts`                   | The live line is up to 105 s old, less than the 2 minutes until `idle`         |
 | Hooks: plan, title, note, identity              | 15 s                                   | `CHANGE_WINDOW_MS` in `session-updates.ts`                     | A turn that ends and waits is sent at once                                     |
 | Hooks: fleet digest                             | 3 minutes                              | `FLEET_CHECK_MS` in `integration/hook-run.ts`                  | The orchestrator's fleet summary is up to 3 minutes old                        |
 | MCP: agent configuration                        | 5 minutes, 1 after a failure           | `AGENT_CONFIGURATION_TTL_MS` in `mcp/src/feature-cache.ts`     | A changed feature reaches a running server in about 5 minutes                  |
@@ -207,7 +207,8 @@ None of these grows with the number of sessions in a Run. About 8 statements are
 
 ## Known limitations
 
-- **A busy session can read as idle for a few seconds.** The activity line goes out every 120 seconds and the daemon looks for it every 5, but a session reads as `idle` after 120 seconds without a sign of work. It shows for sessions with no capture and no `projects_*` calls in that time. Phase 2 introduced this. A window of 105 seconds avoids it and makes the modelled hour 721 requests, which is still 71% fewer.
+- **The activity window is close to its limit.** A session reads as `idle` after 120 seconds without a sign of work, so the activity line goes out every 105 seconds. That leaves 15 seconds for the daemon's 5 second check and the request. A daemon or network slower than that can still let a busy session read as idle for a moment.
+- `02-fewer-tool-calls.md` counts the activity line every 120 seconds. At 105 seconds the modelled hour is about 721 requests instead of 704, 71% fewer than 2,476 instead of 72%.
 - **A managed worker's process can read as stalled between heartbeats.** The daemon sends its heartbeat every 5 minutes, and the API calls a process stale after 3. Both values are older than this plan. This follows from the code; it was not seen on a live system.
 - The costs come from the reports of phases 1 and 2 of `projects-api-load-follow-ups` and phase 1 of this plan. They were not measured again here. The list, start and fleet rows come from a larger test set than the others.
 - The modelled hour in `02-fewer-tool-calls.md` leaves out the MCP server's notice checks and `eight76 watch`.
@@ -215,6 +216,5 @@ None of these grows with the number of sessions in a Run. About 8 statements are
 ## Follow-up actions
 
 1. Publish the `## Guide` part to 876 Projects.
-2. Shorten the activity window to 105 seconds, then change its row in the guide.
-3. Decide whether a managed worker's heartbeat goes out more often or the API waits longer before it calls the process stale.
-4. Let `eight76 watch` back off as `eight76 wait` does.
+2. Decide whether a managed worker's heartbeat goes out more often or the API waits longer before it calls the process stale.
+3. Let `eight76 watch` back off as `eight76 wait` does.
