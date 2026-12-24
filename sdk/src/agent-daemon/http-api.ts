@@ -12,7 +12,10 @@ import {
 import type { ServiceCredential } from '../shared/core/service-auth/client.js'
 import type { Brief } from '../types.js'
 import type { ExecutionReport } from '../delivery-provenance-types.js'
-import type { AgentSession } from '../types/agent-sessions.js'
+import type {
+  AgentSession,
+  AgentSessionStatus,
+} from '../types/agent-sessions.js'
 
 /**
  * The few Projects calls the long-lived daemon makes. The full SDK client
@@ -29,6 +32,16 @@ export type DaemonHttpApi = {
     executionId: string,
     signal?: AbortSignal
   ): Promise<DaemonHttpResult<AgentSession>>
+  /**
+   * What a session is doing now, without its report, children or history. With
+   * `known`, an unchanged session is answered with an empty 304 and `known` is
+   * returned.
+   */
+  sessionStatus(
+    executionId: string,
+    known?: AgentSessionStatus,
+    signal?: AbortSignal
+  ): Promise<DaemonHttpResult<AgentSessionStatus>>
   reports(
     executionId: string,
     signal?: AbortSignal
@@ -103,7 +116,8 @@ export function createDaemonHttpApi(options: {
     path: string,
     body: object | undefined,
     signal: AbortSignal | undefined,
-    additionalHeaders: Record<string, string> = {}
+    additionalHeaders: Record<string, string> = {},
+    known?: T
   ): Promise<DaemonHttpResult<T>> {
     try {
       return await withProjectsDeadline(
@@ -111,7 +125,14 @@ export function createDaemonHttpApi(options: {
         `${root}${path}`,
         signal,
         (bounded) =>
-          sendUnbounded<T>(method, path, body, bounded, additionalHeaders)
+          sendUnbounded<T>(
+            method,
+            path,
+            body,
+            bounded,
+            additionalHeaders,
+            known
+          )
       )
     } catch (error) {
       const failure =
@@ -126,7 +147,8 @@ export function createDaemonHttpApi(options: {
     path: string,
     body: object | undefined,
     signal: AbortSignal | undefined,
-    additionalHeaders: Record<string, string>
+    additionalHeaders: Record<string, string>,
+    known: T | undefined
   ): Promise<DaemonHttpResult<T>> {
     const machineIngestion =
       method === 'POST' && /^\/delivery\/machines\/[^/]+\/heartbeat$/.test(path)
@@ -164,6 +186,8 @@ export function createDaemonHttpApi(options: {
           ? { code: response.timeout.code, message: response.timeout.message }
           : OFFLINE,
       }
+    if (response.status === 304 && known !== undefined)
+      return { data: known, error: null }
     const payload = response.payload as {
       data?: T
       error?: { code?: string; message?: string } | null
@@ -198,6 +222,15 @@ export function createDaemonHttpApi(options: {
         `/delivery/agent-sessions/${encodeURIComponent(id)}`,
         undefined,
         signal
+      ),
+    sessionStatus: (id, known, signal) =>
+      send(
+        'GET',
+        `/delivery/agent-sessions/${encodeURIComponent(id)}?view=status`,
+        undefined,
+        signal,
+        known ? { 'if-none-match': `"${known.revision}"` } : {},
+        known
       ),
     reports: (id, signal) =>
       send('GET', DAEMON_ENDPOINTS.report(id), undefined, signal),

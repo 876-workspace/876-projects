@@ -13,15 +13,18 @@ import { resumeEnv } from './child-env.js'
 import type { DaemonApi, DaemonCommand } from './api.js'
 import type { RemoteHeavyJobOutcome } from './remote-job.js'
 import {
+  CAPABILITIES_TTL_MS,
   COMMAND_POLL_MIN_MS,
   REPORT_MIN_INTERVAL_MS,
   createPollBackoff,
 } from './poll-backoff.js'
 
 /**
- * Idle polls back off from 5 s to 60 s; any command or local activity resets
- * to 5 s. Delegate admission treats a daemon as polling for
- * REMOTE_DAEMON_POLL_STALE_SECONDS, which stays above this cap.
+ * Idle polls back off from 15 s to 60 s; any command or local activity resets
+ * to 15 s. Work started on this machine reaches the daemon over its socket and
+ * never waits for a poll. Work and cancels from elsewhere wait at most 60 s.
+ * Delegate admission treats a daemon as polling for
+ * REMOTE_DAEMON_POLL_STALE_SECONDS, which stays above the longest interval.
  */
 export { POLL_MAX_MS as COMMAND_POLL_MAX_MS } from './poll-backoff.js'
 
@@ -181,10 +184,11 @@ export function startCommandChannel(options: {
         const api = options.api()
         if (options.isDraining?.()) return
         if (!api?.commands || !api.ackCommand) return
-        // Capabilities change rarely: ask at most once a minute.
+        // Capabilities change rarely. A failed read is retried after a minute.
         if (
           !capabilities ||
-          nowMs() - capabilities.at >= REPORT_MIN_INTERVAL_MS
+          nowMs() - capabilities.at >=
+            (capabilities.value ? CAPABILITIES_TTL_MS : REPORT_MIN_INTERVAL_MS)
         )
           capabilities = {
             at: nowMs(),

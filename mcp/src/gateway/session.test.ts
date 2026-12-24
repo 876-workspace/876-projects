@@ -219,7 +219,7 @@ describe('projects_session', () => {
         data: { session, url: 'https://example.test/agents' },
         error: null,
       } as never)
-      vi.spyOn(g.operator.agentSessions, 'retrieve').mockResolvedValue({
+      vi.spyOn(g.operator.agentSessions, 'retrieveStatus').mockResolvedValue({
         data: session,
         error: null,
       } as never)
@@ -880,7 +880,7 @@ describe('projects_session', () => {
       )
     )
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_parent')
-    const retrieve = vi.spyOn(g.operator.agentSessions, 'retrieve')
+    const retrieve = vi.spyOn(g.operator.agentSessions, 'retrieveStatus')
     const endSpy = vi
       .spyOn(g.operator.agentSessions, 'end')
       .mockResolvedValue({

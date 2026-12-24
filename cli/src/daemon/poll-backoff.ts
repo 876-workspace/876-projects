@@ -4,6 +4,8 @@ export const POLL_MIN_MS = 5_000
 export const COMMAND_POLL_MIN_MS = 15_000
 /** Longest delay between command polls while idle. */
 export const POLL_MAX_MS = 60_000
+/** Runtime capabilities are asked for again after this long. */
+export const CAPABILITIES_TTL_MS = 5 * 60_000
 /** Unchanged reports (capabilities, accounts) go out at most this often. */
 export const REPORT_MIN_INTERVAL_MS = 60_000
 

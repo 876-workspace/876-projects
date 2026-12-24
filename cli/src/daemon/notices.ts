@@ -69,7 +69,11 @@ export function formatEndNotice(input: {
   return `${head}${attempts}${input.executionId ? `\nexecution: ${safe(input.executionId)}` : ''}\nevidence: ${evidence}\nwork: worktree ${safe(input.cwd)} (${changeCount}), report ${input.reportWritten ? 'written' : 'not written'}. ${resume}${leftovers}`.slice(0, 2000)
 }
 
-export const DAEMON_NOTICES_CACHE_TTL_MS = 10_000
+/**
+ * Hooks ask after every tool call while their session delegates. A report or
+ * end this daemon delivers clears the cache, so local results are not held.
+ */
+export const DAEMON_NOTICES_CACHE_TTL_MS = 60_000
 const DEFAULT_FETCH_TIMEOUT_MS = 1_500
 const MAX_CACHED_EXECUTIONS = 200
 

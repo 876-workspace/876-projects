@@ -1,3 +1,7 @@
+import {
+  readSessionState,
+  retryRejectedServiceToken,
+} from '@876/agent-runtime'
 import { createProjectsServiceCredential } from '@876/projects/service'
 import {
   createProjectsOperatorClient,
@@ -20,7 +24,10 @@ import {
 } from './delegate-tools.js'
 import { mcpClientVersion, mcpIdentityHeaders } from './build-info.js'
 import { registerGuidanceResources } from './guidance-tools.js'
-import { serviceCredential } from './service-credential.js'
+import {
+  serviceCredential,
+  sharedTokenStore,
+} from './service-credential.js'
 import { registerProjectTools } from './tool-definitions.js'
 import { withConformingOutput } from './tool-output.js'
 import {
@@ -40,7 +47,7 @@ import {
   createOperationRegistry,
   type OperationRegistry,
 } from './operations/index.js'
-import { createFeatureCache } from './feature-cache.js'
+import { createFeatureCache, featureCacheShare } from './feature-cache.js'
 import { registerGatewayTools } from './gateway/index.js'
 import { createFleetReader } from './fleet.js'
 import { mcpToolSignal } from './request-guard.js'
@@ -56,6 +63,11 @@ import {
 export function buildProjectsOperatorClient(
   config: Config
 ): ProjectsOperatorClient {
+  const credential = serviceCredential(config)
+  // A service token the API rejects is discarded and exchanged once more.
+  const send = retryRejectedServiceToken(credential, (input, init) =>
+    fetch(input, init)
+  )
   return createProjectsOperatorClient({
     baseUrl: config.apiUrl,
     agentSessionId: getRequestSession,
@@ -84,13 +96,15 @@ export function buildProjectsOperatorClient(
         ...(options?.signal ? [options.signal] : []),
       ])
       signal.throwIfAborted()
-      const response = await fetch(url, { ...options, headers, signal })
+      const response = await send(url, { ...options, headers, signal })
       const activeSession = headers.get('x-876-agent-session')?.trim()
-      if (activeSession && response.ok && !signal.aborted)
+      // An unchanged session answers a conditional read with 304.
+      const accepted = response.ok || response.status === 304
+      if (activeSession && accepted && !signal.aborted)
         noteSessionActivity(activeSession)
       return response
     },
-    credential: serviceCredential(config),
+    credential,
   })
 }
 
@@ -126,6 +140,7 @@ export function buildCaptureProjectsOperatorClient(
     credential: createProjectsServiceCredential({
       secretKey: config.secretKey,
       baseUrl: config.apiUrl,
+      tokenStore: sharedTokenStore(config),
     }),
   })
 }
@@ -225,9 +240,12 @@ export function buildProjectsMcpServerWithRegistry(
     try {
       return await Promise.race([
         expired,
-        client.agentSessions
-          .retrieve(config.organizationId, sessionId, { signal: controller.signal })
-          .then((result) => !controller.signal.aborted && result.error === null),
+        readSessionState(
+          client.agentSessions,
+          config.organizationId,
+          sessionId,
+          { signal: controller.signal }
+        ).then((result) => !controller.signal.aborted && result.error === null),
       ])
     } finally {
       clearTimeout(timer)
@@ -255,7 +273,11 @@ export async function createFeatureAwareMcpServer(
   config: Config,
   client = buildProjectsOperatorClient(config)
 ): Promise<McpServer> {
-  const cache = createFeatureCache(client, config.organizationId)
+  const cache = createFeatureCache(
+    client,
+    config.organizationId,
+    featureCacheShare(config)
+  )
   let current = await cache.read()
   let updateFeatures: (features: AgentFeatures) => void = () => undefined
   const server = buildProjectsMcpServer(config, client, {

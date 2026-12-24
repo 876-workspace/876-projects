@@ -2,6 +2,7 @@ import { Client } from '@modelcontextprotocol/client'
 import { InMemoryTransport } from '@modelcontextprotocol/server'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { config, createClient } from './handlers.test-fixtures.js'
+import { AGENT_CONFIGURATION_TTL_MS } from './feature-cache.js'
 import { DEFAULT_FEATURES, toolFeatureEnabled } from './feature-policy.js'
 import { createFeatureAwareMcpServer } from './server.js'
 
@@ -88,6 +89,8 @@ describe('connection feature configuration', () => {
     const before = (await client.listTools()).tools
     expect(await describedResources(client)).toMatch(/^cycle /m)
     await vi.advanceTimersByTimeAsync(60_000)
+    expect(retrieve).toHaveBeenCalledTimes(1)
+    await vi.advanceTimersByTimeAsync(AGENT_CONFIGURATION_TTL_MS - 60_000)
     expect(retrieve).toHaveBeenCalledTimes(2)
     expect(changed).not.toHaveBeenCalled()
     expect((await client.listTools()).tools).toEqual(before)

@@ -15,10 +15,12 @@ import {
 } from './api.js'
 import { Outbox, runtimeEventsKey, type QueuedOp } from './outbox.js'
 import { ObserverTokens } from './taps/observer-tokens.js'
+import { sessionStatusFixture } from '../session-fixture.js'
 
 function fakeHttp(): DaemonHttpApi {
   return {
     session: vi.fn(),
+    sessionStatus: vi.fn(),
     reports: vi.fn(),
     brief: vi.fn(),
     get: vi.fn(),
@@ -70,6 +72,7 @@ describe('createDaemonApi deliver', () => {
       .mockResolvedValue({ data: { id: 'rep_1' }, error: null })
     const fakeHttp: DaemonHttpApi = {
       session: vi.fn(),
+    sessionStatus: vi.fn(),
       reports: vi.fn(),
       brief: vi.fn(),
       get: vi.fn(),
@@ -201,6 +204,7 @@ describe('createDaemonApi deliver', () => {
     const postMock = vi.fn().mockResolvedValue({ data: command, error: null })
     const api = createDaemonApi({
       session: vi.fn(),
+    sessionStatus: vi.fn(),
       reports: vi.fn(),
       brief: vi.fn(),
       get: getMock,
@@ -739,7 +743,8 @@ describe('createDaemonVerificationApi', () => {
       })
 
     const api = createDaemonVerificationApi({
-      session: sessionMock,
+      session: vi.fn(),
+      sessionStatus: sessionMock,
       reports: vi.fn(),
       brief: vi.fn(),
       get: vi.fn(),
@@ -787,6 +792,7 @@ describe('createDaemonVerificationApi', () => {
       .mockResolvedValue({ data: { bound: true }, error: null })
     const fakeHttp: DaemonHttpApi = {
       session: vi.fn(),
+    sessionStatus: vi.fn(),
       reports: vi.fn(),
       brief: vi.fn(),
       get: vi.fn(),
@@ -817,6 +823,31 @@ describe('createDaemonVerificationApi', () => {
     )
   })
 
+  it('sends the last status it read, so an unchanged session is not sent again', async () => {
+    const first = sessionStatusFixture()
+    const changed = sessionStatusFixture({ revision: 'rev_2' })
+    const sessionStatus = vi
+      .fn()
+      .mockResolvedValueOnce({ data: first, error: null })
+      .mockResolvedValueOnce({ data: changed, error: null })
+      .mockResolvedValue({ data: null, error: { code: 'x', message: 'x' } })
+    const http = { ...fakeHttp(), sessionStatus }
+    const api = createDaemonApi(http)
+    await api.session('agex_1')
+    await api.session('agex_1')
+    expect(await api.session('agex_1')).toBeNull()
+    await api.sessionLookup!('agex_1')
+    await api.session('agex_2')
+    expect(sessionStatus.mock.calls.map(([id, known]) => [id, known])).toEqual([
+      ['agex_1', undefined],
+      ['agex_1', first],
+      ['agex_1', changed],
+      ['agex_1', changed],
+      ['agex_2', undefined],
+    ])
+    expect(http.session).not.toHaveBeenCalled()
+  })
+
   it('distinguishes found, not_found and unreadable in sessionLookup', async () => {
     const sessionMock = vi
       .fn()
@@ -832,7 +863,7 @@ describe('createDaemonVerificationApi', () => {
         data: null,
         error: { code: 'network/offline', message: 'Projects is unreachable.' },
       })
-    const http = { ...fakeHttp(), session: sessionMock }
+    const http = { ...fakeHttp(), sessionStatus: sessionMock }
     const api = createDaemonApi(http)
 
     expect(await api.sessionLookup!('agex_1')).toEqual({

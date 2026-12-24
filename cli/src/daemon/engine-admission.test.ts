@@ -7,7 +7,7 @@ import { promisify } from 'node:util'
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import type { AgentSession, ClaimResult } from '@876/projects'
+import type { AgentSessionStatus, ClaimResult } from '@876/projects'
 import { daemonPaths } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 
@@ -17,6 +17,7 @@ import { Engine, type EngineOptions } from './engine.js'
 import { Journal } from './journal.js'
 import { Outbox } from './outbox.js'
 import { emptyState } from './state.js'
+import { withWholeSession } from './api-fake.js'
 
 const execFileAsync = promisify(execFile)
 
@@ -50,7 +51,7 @@ afterEach(async () => {
   await rm(cwd, { recursive: true, force: true })
 })
 
-function makeSession(overrides: Partial<AgentSession> = {}): AgentSession {
+function makeSession(overrides: Partial<AgentSessionStatus> = {}): AgentSessionStatus {
   return {
     children: [],
     currentTask: null,
@@ -60,12 +61,12 @@ function makeSession(overrides: Partial<AgentSession> = {}): AgentSession {
     endedAt: null,
     state: 'active',
     ...overrides,
-  } as unknown as AgentSession
+  } as unknown as AgentSessionStatus
 }
 
 /** An API whose sessions come from `sessions`; an Execution it does not list is unreadable. */
 const apiWith = (
-  sessions: Record<string, Partial<AgentSession>>,
+  sessions: Record<string, Partial<AgentSessionStatus>>,
   options: {
     notFound?: ReadonlySet<string>
     onLookup?: (
@@ -74,7 +75,7 @@ const apiWith = (
   } = {}
 ) =>
   (() =>
-    ({
+    withWholeSession({
       async session(id: string) {
         const session = sessions[id]
         if (!session) return null
@@ -98,7 +99,7 @@ const apiWith = (
       async briefScope() {
         return { scopePaths: [], forbiddenPaths: [] }
       },
-    }) as unknown as DaemonApi) as EngineOptions['api']
+    } as unknown as DaemonApi)) as EngineOptions['api']
 
 async function createEngine(extra: Partial<EngineOptions> = {}) {
   const paths = daemonPaths(home)

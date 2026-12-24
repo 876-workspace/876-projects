@@ -26,7 +26,10 @@ import type { ParsedTapEvent, StreamParser } from './types.js'
 
 const DEFAULT_POLL_MS = 1_000
 const FLUSH_BATCH_SIZE = 200
-const FLUSH_INTERVAL_MS = 30_000
+/** The first events also register the observer, so a new worker shows soon. */
+const FIRST_FLUSH_MS = 30_000
+/** After that a small batch waits longer; the API allows five silent minutes. */
+const FLUSH_INTERVAL_MS = 60_000
 const MAX_PENDING_EVENTS = 2_000
 const VOLUME_WINDOW_MS = 24 * 60 * 60 * 1_000
 const VOLUME_CAP_EVENTS = 5_000
@@ -202,15 +205,18 @@ export class TapRunner {
 
   private scheduleFlushTimer(): void {
     if (this.stopped || this.flushTimer || this.pending.length === 0) return
-    this.flushTimer = setTimeout(() => {
-      this.flushTimer = undefined
-      if (this.stopped) return
-      void this.enqueueWork(async () => {
+    this.flushTimer = setTimeout(
+      () => {
+        this.flushTimer = undefined
         if (this.stopped) return
-        this.observerAttemptedInPass = false
-        await this.flush(true)
-      })
-    }, FLUSH_INTERVAL_MS)
+        void this.enqueueWork(async () => {
+          if (this.stopped) return
+          this.observerAttemptedInPass = false
+          await this.flush(true)
+        })
+      },
+      this.observerId ? FLUSH_INTERVAL_MS : FIRST_FLUSH_MS
+    )
   }
 
   private clearFlushTimer(): void {
