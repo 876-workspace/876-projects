@@ -8,11 +8,7 @@ import {
   type RecentlyCompleted,
 } from '@876/projects/contracts'
 import { ModelName } from '@/ai/catalog/model-name'
-import {
-  ArchiveBoxIcon,
-  HashtagIcon,
-  RectangleStackIcon,
-} from '@/components/ui/icons'
+import { HashtagIcon, RectangleStackIcon, TagIcon } from '@/components/ui/icons'
 import {
   Avatar,
   AvatarFallback,
@@ -215,7 +211,7 @@ const markBoxClass =
 /** Goals and releases are told apart by their icon; work shows its project. */
 function LeadingMark({ row }: { row: Row }) {
   if (row.type === 'goal' || row.type === 'release') {
-    const Icon = row.type === 'goal' ? RectangleStackIcon : ArchiveBoxIcon
+    const Icon = row.type === 'goal' ? RectangleStackIcon : TagIcon
     return (
       <span
         role="img"

@@ -147,14 +147,19 @@ export function RecentlyCompletedCard({
   const period =
     snapshot.windowSeconds === 604800 ? 'last 7 days' : 'last 24 hours'
   // Issues, goals and releases are listed side by side, never added together.
-  const countLabel =
-    counts.issues + counts.goals + counts.releases === 0
-      ? `Nothing completed in the ${period}`
-      : [
-          `${plural(counts.issues, 'issue')} completed in the ${period}`,
-          ...(counts.goals ? [plural(counts.goals, 'goal')] : []),
-          ...(counts.releases ? [plural(counts.releases, 'release')] : []),
-        ].join(' · ')
+  const highlights = [
+    ...(counts.goals ? [plural(counts.goals, 'goal')] : []),
+    ...(counts.releases ? [plural(counts.releases, 'release')] : []),
+  ]
+  const lead = counts.issues
+    ? `${plural(counts.issues, 'issue')} completed in the ${period}`
+    : highlights.length
+      ? `Completed in the ${period}`
+      : `Nothing completed in the ${period}`
+  // The line wraps only between parts, and each dot stays with what follows it.
+  const countLabel = [lead, ...highlights]
+    .map((part) => part.replaceAll(' ', '\u00a0'))
+    .join(' ·\u00a0')
 
   const shownView = snapshot.scopes.find(
     (option) => option.value === snapshot.scope

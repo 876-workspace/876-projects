@@ -522,29 +522,35 @@ describe('Goal and release rows', () => {
     )
   })
 
+  // "_" marks a non-breaking space, so the line can only wrap at a plain one.
   it.each([
     [
       { issues: 16, goals: 1, releases: 1 },
       86400 as const,
-      '16 issues completed in the last 24 hours · 1 goal · 1 release',
+      '16_issues_completed_in_the_last_24_hours ·_1_goal ·_1_release',
     ],
     [
       { issues: 9, goals: 2, releases: 3 },
       604800 as const,
-      '9 issues completed in the last 7 days · 2 goals · 3 releases',
+      '9_issues_completed_in_the_last_7_days ·_2_goals ·_3_releases',
     ],
     [
-      { issues: 0, goals: 0, releases: 1 },
+      { issues: 0, goals: 1, releases: 0 },
       86400 as const,
-      '0 issues completed in the last 24 hours · 1 release',
+      'Completed_in_the_last_24_hours ·_1_goal',
+    ],
+    [
+      { issues: 0, goals: 0, releases: 2 },
+      604800 as const,
+      'Completed_in_the_last_7_days ·_2_releases',
     ],
     [
       { issues: 0, goals: 0, releases: 0 },
       604800 as const,
-      'Nothing completed in the last 7 days',
+      'Nothing_completed_in_the_last_7_days',
     ],
   ])('lists %j without adding them together', (counts, windowSeconds, line) => {
-    render(
+    const { container } = render(
       card({
         ...empty,
         windowSeconds,
@@ -552,7 +558,10 @@ describe('Goal and release rows', () => {
       })
     )
 
-    expect(screen.getByText(line)).toBeVisible()
+    // `textContent` keeps the non-breaking spaces that text queries collapse.
+    expect(container.querySelector('[aria-live="polite"]')?.textContent).toBe(
+      line.replaceAll('_', '\u00a0')
+    )
   })
 
   it('names the seven-day window in an empty view', () => {
