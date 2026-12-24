@@ -762,7 +762,7 @@ describe('MCP delegate tools', () => {
 
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
 
-    vi.spyOn(operator.agentSessions, 'retrieve').mockResolvedValue({
+    vi.spyOn(operator.agentSessions, 'retrieveStatus').mockResolvedValue({
       data: {
         id: 'agex_observed_worker',
         runtime: {
@@ -822,7 +822,7 @@ describe('MCP delegate tools', () => {
 
     process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
 
-    vi.spyOn(operator.agentSessions, 'retrieve').mockResolvedValue({
+    vi.spyOn(operator.agentSessions, 'retrieveStatus').mockResolvedValue({
       data: {
         id: 'agex_managed_worker',
         runtime: {
