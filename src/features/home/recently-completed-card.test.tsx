@@ -1,12 +1,24 @@
 import '@testing-library/jest-dom/vitest'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   decodeIssueFilterParam,
   type RecentlyCompleted,
 } from '@876/projects/contracts'
 const load = vi.hoisted(() => vi.fn())
+const preferences = vi.hoisted(() => ({ read: vi.fn(), write: vi.fn() }))
 vi.mock('@/lib/client/request', () => ({ request: load }))
+vi.mock('@/lib/client/view-preferences', () => ({
+  fetchViewPreference: preferences.read,
+  updateViewPreference: preferences.write,
+}))
 import { RecentlyCompletedCard } from './recently-completed-card'
 
 type Row = RecentlyCompleted['rows'][number]
@@ -52,8 +64,45 @@ function rollup(overrides: Partial<Rollup> = {}): Rollup {
     ...overrides,
   }
 }
+type Option = RecentlyCompleted['scopes'][number]
+const tab = (value: Option['value'], label: string): Option => ({
+  value,
+  label,
+  placement: 'tab',
+})
+const overflow = (value: Option['value'], label: string): Option => ({
+  value,
+  label,
+  placement: 'overflow',
+})
+const adminViews = [
+  tab('everyone', 'Everyone'),
+  tab('mine', 'Mine'),
+  overflow('projects', 'My projects'),
+]
+const memberViews = [
+  tab('for-you', 'For you'),
+  tab('mine', 'Mine'),
+  tab('team:a', 'Alpha'),
+  tab('team:b', 'Beta'),
+  overflow('projects', 'My projects'),
+  overflow('everyone', 'Everyone'),
+]
+const noPreference = { defaultViewRef: null, favoriteViewRefs: [] }
+const tabNames = () =>
+  within(screen.getByRole('group', { name: 'Completed issues scope' }))
+    .getAllByRole('button')
+    .map((button) => button.textContent)
+const member: RecentlyCompleted = {
+  scope: 'for-you',
+  scopes: memberViews,
+  windowSeconds: 86400,
+  counts: { issues: 0, agents: 0, people: 0 },
+  rows: [],
+}
 const empty: RecentlyCompleted = {
   scope: 'everyone',
+  scopes: adminViews,
   windowSeconds: 86400,
   counts: { issues: 0, agents: 0, people: 0 },
   rows: [],
@@ -73,6 +122,8 @@ const card = (value: RecentlyCompleted) => (
 
 beforeEach(() => {
   load.mockReset()
+  preferences.read.mockReset().mockResolvedValue(noPreference)
+  preferences.write.mockReset()
   window.history.replaceState(null, '', '/?other=kept')
 })
 
@@ -245,7 +296,9 @@ describe('Recently completed card', () => {
     await act(async () =>
       resolve({ data: { ...empty, scope: 'mine' }, error: null })
     )
-    expect(screen.getByText('Nothing completed yet')).toBeVisible()
+    expect(
+      screen.getByText('Nothing of yours in the last 24 hours')
+    ).toBeVisible()
     expect(
       screen.getByText('Nothing completed in the last 24 hours')
     ).toBeVisible()
@@ -262,7 +315,12 @@ describe('Recently completed card', () => {
         error: null,
       })
     render(card(initial))
-    fireEvent.click(screen.getByRole('button', { name: 'My projects' }))
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More completed views' })
+    )
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'My projects' })
+    )
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Service unavailable.'
     )
@@ -291,5 +349,125 @@ describe('Recently completed card', () => {
       screen.getByRole('button', { name: '4 issues completed in Projects' })
     ).toHaveAttribute('aria-expanded', 'true')
     expect(screen.getAllByRole('link', { name: first.title })).toHaveLength(1)
+  })
+})
+
+describe('Recently completed views', () => {
+  it('puts the pinned team first and opens on the stored default', async () => {
+    preferences.read.mockResolvedValue({
+      ...noPreference,
+      defaultViewRef: 'system:team-b',
+      pinnedViewRefs: ['system:team-b', 'system:team-gone'],
+    })
+    load.mockResolvedValue({
+      data: { ...member, scope: 'team:b' },
+      error: null,
+    })
+    render(<RecentlyCompletedCard initial={member} now={2000} />)
+
+    expect(
+      await screen.findByText('Nothing completed by Beta in the last 24 hours')
+    ).toBeVisible()
+    expect(tabNames()).toEqual(['Beta', 'For you', 'Mine', 'Alpha'])
+    expect(screen.getByRole('button', { name: 'Beta' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(window.location.search).toBe('?other=kept&completed=team%3Ab')
+    expect(load).toHaveBeenCalledTimes(1)
+    expect(load).toHaveBeenCalledWith(
+      '/api/home/recently-completed?completed=team%3Ab',
+      expect.anything()
+    )
+    expect(preferences.read).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the view the URL names over the stored default', async () => {
+    window.history.replaceState(null, '', '/?completed=projects')
+    preferences.read.mockResolvedValue({
+      ...noPreference,
+      defaultViewRef: 'system:mine',
+    })
+    render(
+      <RecentlyCompletedCard
+        initial={{ ...member, scope: 'projects' }}
+        now={2000}
+      />
+    )
+    await act(async () => {})
+
+    expect(screen.getByRole('button', { name: 'My projects' })).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    expect(load).not.toHaveBeenCalled()
+  })
+
+  it('applies the stored default when the URL names a view not offered', async () => {
+    window.history.replaceState(null, '', '/?completed=team%3Axyz')
+    preferences.read.mockResolvedValue({
+      ...noPreference,
+      defaultViewRef: 'system:mine',
+    })
+    load.mockResolvedValue({ data: { ...member, scope: 'mine' }, error: null })
+    render(<RecentlyCompletedCard initial={member} now={2000} />)
+
+    await waitFor(() => expect(window.location.search).toBe('?completed=mine'))
+  })
+
+  it('pins and sets a default from the overflow menu', async () => {
+    preferences.write.mockResolvedValue({
+      ...noPreference,
+      pinnedViewRefs: ['system:everyone'],
+    })
+    render(<RecentlyCompletedCard initial={member} now={2000} />)
+    await act(async () => {})
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More completed views' })
+    )
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Pin Everyone' })
+    )
+
+    await waitFor(() =>
+      expect(tabNames()).toEqual([
+        'Everyone',
+        'For you',
+        'Mine',
+        'Alpha',
+        'Beta',
+      ])
+    )
+    expect(preferences.write).toHaveBeenCalledWith(
+      'home.completed',
+      'pin',
+      'system:everyone'
+    )
+    fireEvent.click(
+      screen.getByRole('menuitem', { name: 'Set Alpha as default' })
+    )
+    expect(preferences.write).toHaveBeenCalledWith(
+      'home.completed',
+      'set-default',
+      'system:team-a'
+    )
+  })
+
+  it('points an empty Mine at the first team', async () => {
+    load.mockResolvedValue({
+      data: { ...member, scope: 'team:a' },
+      error: null,
+    })
+    render(
+      <RecentlyCompletedCard
+        initial={{ ...member, scope: 'mine' }}
+        now={2000}
+      />
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'View Alpha' }))
+
+    expect(
+      await screen.findByText('Nothing completed by Alpha in the last 24 hours')
+    ).toBeVisible()
   })
 })

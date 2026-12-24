@@ -86,7 +86,7 @@ const base = {
   metrics,
   myWork: work(),
   projects: [],
-  recentlyCompleted: { scope: 'everyone' as const, windowSeconds: 86400 as const, counts: { issues: 0, agents: 0, people: 0 }, rows: [] },
+  recentlyCompleted: { scope: 'everyone' as const, scopes: [], windowSeconds: 86400 as const, counts: { issues: 0, agents: 0, people: 0 }, rows: [] },
 }
 const live = vi.hoisted(() => ({
   refresh: vi.fn(),

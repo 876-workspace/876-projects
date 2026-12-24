@@ -1,9 +1,13 @@
+import type { CompletedScope } from '@876/projects/contracts'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   listIssues: vi.fn(),
   resolveTenant: vi.fn(),
   readClosedFeed: vi.fn(),
+  readActiveTeams: vi.fn(),
+  listMyWorkTeamScope: vi.fn(),
+  listReadableTeamIds: vi.fn(),
   listProjects: vi.fn(),
   listActiveWork: vi.fn(),
   listWorkflowStates: vi.fn(),
@@ -15,6 +19,11 @@ vi.mock('../tenants/index.js', () => ({ resolveTenant: mocks.resolveTenant }))
 vi.mock('./home-dashboard.closed-feed.repository.js', () => ({
   CLOSED_WINDOW_SECONDS: 86400,
   readClosedFeed: mocks.readClosedFeed,
+  readActiveTeams: mocks.readActiveTeams,
+}))
+vi.mock('../teams/index.js', () => ({
+  listMyWorkTeamScope: mocks.listMyWorkTeamScope,
+  listReadableTeamIds: mocks.listReadableTeamIds,
 }))
 vi.mock('../issues/index.js', () => ({ list: mocks.listIssues }))
 vi.mock('../projects/index.js', () => ({ list: mocks.listProjects }))
@@ -184,6 +193,9 @@ function scope(
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.resolveTenant.mockResolvedValue({ id: 'tenant_1' })
+  mocks.readActiveTeams.mockResolvedValue([])
+  mocks.listMyWorkTeamScope.mockResolvedValue({ readable: [], member: [] })
+  mocks.listReadableTeamIds.mockResolvedValue([])
   mocks.readClosedFeed.mockResolvedValue({
     counts: { issues: 0, agents: 0, people: 0 },
     issues: [],
@@ -245,6 +257,7 @@ describe('Home dashboard projection', () => {
     expect(result.data?.recentlyCompleted).toEqual({
       windowSeconds: 86400,
       scope: 'everyone',
+      scopes: [],
       counts: { issues: 0, agents: 0, people: 0 },
       rows: [],
     })
@@ -514,5 +527,147 @@ describe('Home dashboard projection', () => {
     })
     expect(JSON.stringify(rows)).not.toContain('usr_gone')
     expect(JSON.stringify(rows)).not.toContain('codex')
+  })
+})
+
+describe('Completed work views per viewer', () => {
+  const names: Record<string, string> = {
+    team_a: 'Alpha',
+    team_b: 'Beta',
+    team_c: 'Gamma',
+    team_open: 'Open',
+  }
+
+  function viewer(memberTeams: string[], unrestricted = false) {
+    mocks.listMyWorkTeamScope.mockResolvedValue({
+      member: memberTeams,
+      readable: [...memberTeams, 'team_open'],
+    })
+    mocks.listReadableTeamIds.mockResolvedValue([...memberTeams, 'team_open'])
+    return {
+      scope: {
+        unrestricted,
+        readableIds: new Set<string>(['prj_1']),
+        writableIds: new Set<string>(),
+        hiddenIds: [],
+      },
+      actor: {
+        kind: 'person' as const,
+        userId: 'user_1',
+        membershipId: 'mem_1',
+        executionId: null,
+        delegatedProjectId: null,
+        memberType: 'member' as const,
+        isAdmin: unrestricted,
+        teamPrincipal: {
+          kind: 'human' as const,
+          tenantId: 'tenant_1',
+          membershipId: 'mem_1',
+          activeMembership: true,
+          activeAppAssignment: true,
+          memberType: 'member' as const,
+          permissions: [],
+        },
+      },
+    }
+  }
+
+  async function feed(
+    access: ReturnType<typeof viewer>,
+    completedScope?: CompletedScope
+  ) {
+    return retrieveHomeDashboard(
+      'org_1',
+      { assigneeUserId: 'user_1', completedScope },
+      ['issues'],
+      access
+    )
+  }
+
+  function placed(
+    result: Awaited<ReturnType<typeof feed>>,
+    placement: 'tab' | 'overflow'
+  ) {
+    return result.data?.recentlyCompleted.scopes
+      .filter((option) => option.placement === placement)
+      .map((option) => option.label)
+  }
+
+  beforeEach(() => {
+    mocks.readActiveTeams.mockImplementation(
+      async (_tenantId: string, ids: string[]) =>
+        ids.map((id) => ({ id, name: names[id]! }))
+    )
+  })
+
+  it.each([
+    {
+      who: 'an admin with no teams',
+      teams: [],
+      admin: true,
+      tabs: ['Everyone', 'Mine'],
+      overflow: ['My projects'],
+      opens: 'everyone',
+    },
+    {
+      who: 'a member on two teams',
+      teams: ['team_a', 'team_b'],
+      admin: false,
+      tabs: ['For you', 'Mine', 'Alpha', 'Beta'],
+      overflow: ['My projects', 'Everyone'],
+      opens: 'for-you',
+    },
+    {
+      who: 'a member on three teams',
+      teams: ['team_a', 'team_b', 'team_c'],
+      admin: false,
+      tabs: ['For you', 'Mine', 'Alpha', 'Beta'],
+      overflow: ['Gamma', 'My projects', 'Everyone'],
+      opens: 'for-you',
+    },
+    {
+      who: 'a member with no team',
+      teams: [],
+      admin: false,
+      tabs: ['For you', 'Mine'],
+      overflow: ['My projects', 'Everyone'],
+      opens: 'for-you',
+    },
+  ])('offers $who their views', async (expected) => {
+    const result = await feed(viewer(expected.teams, expected.admin))
+
+    expect(result.error).toBeNull()
+    expect(placed(result, 'tab')).toEqual(expected.tabs)
+    expect(placed(result, 'overflow')).toEqual(expected.overflow)
+    expect(result.data?.recentlyCompleted.scope).toBe(expected.opens)
+    expect(mocks.readClosedFeed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        scope: expected.opens,
+        memberTeamIds: expected.teams,
+      })
+    )
+  })
+
+  it('keeps old My projects links working', async () => {
+    const result = await feed(viewer([]), 'projects')
+
+    expect(result.data?.recentlyCompleted.scope).toBe('projects')
+  })
+
+  it('adds a readable team a link names to the overflow', async () => {
+    const result = await feed(viewer(['team_a']), 'team:team_open')
+
+    expect(result.data?.recentlyCompleted.scope).toBe('team:team_open')
+    expect(placed(result, 'overflow')).toContain('Open')
+  })
+
+  it.each([
+    ['a forged team', 'team:xyz', false],
+    ['For you for an admin', 'for-you', true],
+  ] as const)('refuses %s without reading the feed', async (_, scope, admin) => {
+    const result = await feed(viewer(['team_a'], admin), scope)
+
+    expect(result.error?.code).toBe('projects/invalid-issue-filter')
+    expect(mocks.readClosedFeed).not.toHaveBeenCalled()
   })
 })

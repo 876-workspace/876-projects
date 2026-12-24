@@ -34,6 +34,7 @@ describe('Home dashboard resource', () => {
       recentlyCompleted: {
         windowSeconds: 86400,
         scope: 'mine',
+        scopes: [{ value: 'mine', label: 'Mine', placement: 'tab' }],
         counts: { issues: 0, agents: 0, people: 0 },
         rows: [],
       },
@@ -89,6 +90,7 @@ describe('Home dashboard resource', () => {
       recentlyCompleted: {
         windowSeconds: 86400,
         scope: 'everyone',
+        scopes: [{ value: 'everyone', label: 'Everyone', placement: 'tab' }],
         counts: { issues: 4, agents: 4, people: 0 },
         rows,
       },
@@ -132,6 +134,7 @@ describe('Home dashboard resource', () => {
       recentlyCompleted: {
         windowSeconds: 86400,
         scope: 'mine',
+        scopes: [{ value: 'mine', label: 'Mine', placement: 'tab' }],
         counts: { issues: 0, agents: 0, people: 0 },
         rows: [],
       },

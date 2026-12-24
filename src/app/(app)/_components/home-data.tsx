@@ -41,15 +41,23 @@ export async function HomeData({
     )
   const { completed } = await searchParams
   const selected = completedScopeSchema.safeParse(completed)
-  const completedScope = selected.success ? selected.data : 'everyone'
+  const completedScope = selected.success ? selected.data : undefined
+  const retrieveDashboard = async () => {
+    const result = await projects.homeDashboard.retrieve(orgId, {
+      assigneeUserId: userId,
+      completedScope,
+    })
+    // A forged or outdated ?completed= falls back to the viewer's default view.
+    return completedScope &&
+      result.error?.code === 'projects/invalid-issue-filter'
+      ? projects.homeDashboard.retrieve(orgId, { assigneeUserId: userId })
+      : result
+  }
   const user = { type: 'user' as const, id: userId }
   const organization = { type: 'organization' as const }
   const [result, myWork, userMetrics, organizationMetrics, todayMetrics] =
     await Promise.all([
-      projects.homeDashboard.retrieve(orgId, {
-        assigneeUserId: userId,
-        completedScope,
-      }),
+      retrieveDashboard(),
       projects.myWork.retrieve(orgId, userId),
       loadHeadlineMetrics(orgId, {
         scope: user,
@@ -102,7 +110,8 @@ export async function HomeData({
         myWork={myWork}
         projects={snapshot?.projects ?? []}
         recentlyCompleted={!canViewCompleted ? null : snapshot?.recentlyCompleted ?? {
-          scope: completedScope,
+          scope: completedScope ?? 'everyone',
+          scopes: [],
           windowSeconds: 86400,
           counts: { issues: 0, agents: 0, people: 0 },
           rows: [],

@@ -1,6 +1,7 @@
 import {
   homeDashboardSchema,
   type CompletedScope,
+  type CompletedScopeOption,
   type RecentlyCompleted,
   type HomeDashboard,
   type HomeDashboardQuery,
@@ -17,6 +18,7 @@ import { providers } from '../../providers/index.js'
 import { listModels } from '../ai-catalog/index.js'
 import { list as listIssues } from '../issues/index.js'
 import { list as listProjects } from '../projects/index.js'
+import { listMyWorkTeamScope } from '../teams/index.js'
 import {
   resolveClosingModel,
   type CloserCatalog,
@@ -25,6 +27,7 @@ import {
 import {
   type AccessibleProjectScope,
   canReadSharedScope,
+  effectiveTeamPrincipal,
   type KnowledgeActor,
   readableTeamIdsFor,
 } from '../software/project-access.js'
@@ -33,6 +36,7 @@ import { listWorkflowStates } from '../work-structure/index.js'
 import { resolveTenant } from '../tenants/index.js'
 import {
   CLOSED_WINDOW_SECONDS,
+  readActiveTeams,
   readClosedFeed,
   type ClosedFeedProject,
 } from './home-dashboard.closed-feed.repository.js'
@@ -65,12 +69,8 @@ function completedProject(project: ClosedFeedProject | null) {
     key,
     name,
     identity: resolveProjectIdentity(
-      manualIdentity == null
-        ? null
-        : storedProjectIdentitySchema.parse(manualIdentity),
-      detectedIdentity == null
-        ? null
-        : projectIdentitySchema.parse(detectedIdentity),
+      storedProjectIdentitySchema.safeParse(manualIdentity).data ?? null,
+      projectIdentitySchema.safeParse(detectedIdentity).data ?? null,
       project
     ),
   }
@@ -114,9 +114,74 @@ async function loadClosingPeople(
   return people
 }
 
+/**
+ * The completed-work views a viewer may pick, default first, and the one to
+ * read. `null` when the request names a view this viewer is not offered.
+ */
+async function resolveCompletedView(
+  tenantId: string,
+  requested: CompletedScope | undefined,
+  actor: KnowledgeActor | null | undefined,
+  unrestricted: boolean
+) {
+  const principal = effectiveTeamPrincipal(actor)
+  const teams =
+    principal?.tenantId === tenantId
+      ? await listMyWorkTeamScope(principal)
+      : { readable: [], member: [] }
+
+  const teamOption = (
+    team: { id: string; name: string },
+    placement: CompletedScopeOption['placement']
+  ): CompletedScopeOption => ({
+    value: `team:${team.id}`,
+    label: team.name,
+    placement,
+  })
+  const mine: CompletedScopeOption = {
+    value: 'mine',
+    label: 'Mine',
+    placement: 'tab',
+  }
+  const myProjects: CompletedScopeOption = {
+    value: 'projects',
+    label: 'My projects',
+    placement: 'overflow',
+  }
+  const everyone: CompletedScopeOption = {
+    value: 'everyone',
+    label: 'Everyone',
+    placement: unrestricted ? 'tab' : 'overflow',
+  }
+  const memberTeams = (await readActiveTeams(tenantId, teams.member)).map(
+    (team, index) => teamOption(team, index < 2 ? 'tab' : 'overflow')
+  )
+  const scopes: CompletedScopeOption[] = unrestricted
+    ? [everyone, mine, ...memberTeams, myProjects]
+    : [
+        { value: 'for-you', label: 'For you', placement: 'tab' },
+        mine,
+        ...memberTeams,
+        myProjects,
+        everyone,
+      ]
+
+  const scope = requested ?? (unrestricted ? 'everyone' : 'for-you')
+  if (!scopes.some((option) => option.value === scope)) {
+    // A link may name a Team the viewer can read without belonging to it.
+    const teamId = scope.startsWith('team:') ? scope.slice('team:'.length) : ''
+    if (!teams.readable.includes(teamId)) return null
+    const [team] = await readActiveTeams(tenantId, [teamId])
+    if (!team) return null
+    scopes.push(teamOption(team, 'overflow'))
+  }
+
+  return { scope, scopes, memberTeamIds: teams.member }
+}
+
 async function loadClosedFeed(
   organizationId: string,
-  scope: CompletedScope,
+  requested: CompletedScope | undefined,
   enabled: boolean,
   access: {
     actor?: KnowledgeActor | null
@@ -127,23 +192,37 @@ async function loadClosedFeed(
     | { readableProjectIds: string[]; allowUnassignedWorkspace: boolean }
     | undefined,
   now: number
-): Promise<RecentlyCompleted> {
-  const empty = {
-    windowSeconds: CLOSED_WINDOW_SECONDS,
-    scope,
-    counts: { issues: 0, agents: 0, people: 0 },
-    rows: [],
-  } as const
-  if (!enabled || !access.scope || access.actor?.denied)
-    return { ...empty, rows: [] }
+): Promise<ServiceResult<RecentlyCompleted>> {
+  const empty = (): ServiceResult<RecentlyCompleted> => ({
+    data: {
+      windowSeconds: CLOSED_WINDOW_SECONDS,
+      scope: requested ?? 'everyone',
+      scopes: [],
+      counts: { issues: 0, agents: 0, people: 0 },
+      rows: [],
+    },
+    error: null,
+  })
+  if (!enabled || !access.scope || access.actor?.denied) return empty()
 
   const tenant = await resolveTenant(organizationId)
-  if (!tenant) return { ...empty, rows: [] }
+  if (!tenant) return empty()
+
+  const view = await resolveCompletedView(
+    tenant.id,
+    requested,
+    access.actor,
+    access.scope.unrestricted
+  )
+  if (!view)
+    return { data: null, error: getError('projects/invalid-issue-filter') }
+  const { scope, scopes, memberTeamIds } = view
 
   const { counts, issues } = await readClosedFeed({
     tenantId: tenant.id,
     now,
     scope,
+    memberTeamIds,
     // Dashboard's assignee query is not a verified viewer identity.
     userId: access.actor?.userId ?? access.actor?.attestedUserId,
     membershipId: access.actor?.membershipId,
@@ -167,26 +246,31 @@ async function loadClosedFeed(
       )
     ),
   ])
+  const rows = rollUpCompletedIssues(
+    issues.map((row) => {
+      const { id, identifier, title, completedAt, goal, team } = row
+      return {
+        issue: { id, identifier, title, completedAt },
+        project: completedProject(row.project),
+        goal,
+        team,
+        person: (row.personId && people.get(row.personId)) || null,
+        runCreator:
+          (row.runCreatedByUserId && people.get(row.runCreatedByUserId)) ||
+          null,
+        model: row.personId ? null : resolveClosingModel(row, catalog.models),
+      }
+    })
+  )
   return {
-    windowSeconds: CLOSED_WINDOW_SECONDS,
-    scope,
-    counts,
-    rows: rollUpCompletedIssues(
-      issues.map((row) => {
-        const { id, identifier, title, completedAt, goal, team } = row
-        return {
-          issue: { id, identifier, title, completedAt },
-          project: completedProject(row.project),
-          goal,
-          team,
-          person: (row.personId && people.get(row.personId)) || null,
-          runCreator:
-            (row.runCreatedByUserId && people.get(row.runCreatedByUserId)) ||
-            null,
-          model: row.personId ? null : resolveClosingModel(row, catalog.models),
-        }
-      })
-    ),
+    data: {
+      windowSeconds: CLOSED_WINDOW_SECONDS,
+      scope,
+      scopes,
+      counts,
+      rows,
+    },
+    error: null,
   }
 }
 
@@ -245,7 +329,6 @@ export async function retrieveHomeDashboard(
     access.actor?.userId ?? access.actor?.attestedUserId ?? query.assigneeUserId
 
   const now = Math.floor(Date.now() / 1000)
-  const completedScope = query.completedScope ?? 'everyone'
 
   const [
     issuesResult,
@@ -288,7 +371,7 @@ export async function retrieveHomeDashboard(
         : Promise.resolve(emptyProjects),
       loadClosedFeed(
         organizationId,
-        completedScope,
+        query.completedScope,
         issuesEnabled,
         access,
         readableTeamIds,
@@ -300,6 +383,8 @@ export async function retrieveHomeDashboard(
   if (issuesResult.error) return { data: null, error: issuesResult.error }
   if (mineResult.error) return { data: null, error: mineResult.error }
   if (projectsResult.error) return { data: null, error: projectsResult.error }
+  if (recentlyCompleted.error)
+    return { data: null, error: recentlyCompleted.error }
 
   const openIssues = issuesResult.data.items
   const dueSoon = openIssues.filter(
@@ -340,8 +425,7 @@ export async function retrieveHomeDashboard(
         blocked: issue.blocked,
       })),
       projects,
-      recentlyCompleted,
-
+      recentlyCompleted: recentlyCompleted.data,
     }),
     error: null,
   }

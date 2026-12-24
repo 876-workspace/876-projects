@@ -8,7 +8,7 @@ import {
   type RecentlyCompleted,
 } from '@876/projects/contracts'
 import { ModelName } from '@/ai/catalog/model-name'
-import { ExclamationCircleIcon } from '@/components/ui/icons'
+import { HashtagIcon } from '@/components/ui/icons'
 import {
   Avatar,
   AvatarFallback,
@@ -200,7 +200,7 @@ export function RecentlyCompletedRow({ row, now }: { row: Row; now: number }) {
             aria-hidden
             className="bg-filled text-fg-muted inline-flex size-5 shrink-0 items-center justify-center rounded-md"
           >
-            <ExclamationCircleIcon className="size-3.5" />
+            <HashtagIcon className="size-3.5" />
           </span>
         )}
         <div className="min-w-0 flex-1">
