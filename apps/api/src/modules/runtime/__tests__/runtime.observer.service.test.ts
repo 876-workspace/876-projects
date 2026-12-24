@@ -23,16 +23,17 @@ const mocks = vi.hoisted(() => ({
   attachEventsToExecution: vi.fn(),
   attachTurnsToExecution: vi.fn(),
   attachItemsToExecution: vi.fn(),
-  findEventBySourceId: vi.fn(),
-  createEvent: vi.fn(),
+  findEventsBySourceIds: vi.fn(),
+  createEvents: vi.fn(),
   findOpenTurn: vi.fn(),
+  listOpenTurns: vi.fn(),
   createTurn: vi.fn(),
   closeTurn: vi.fn(),
-  findOpenItem: vi.fn(),
-  createItem: vi.fn(),
-  closeItem: vi.fn(),
-  createModelCall: vi.fn(),
-  recordRecognizedEvent: vi.fn(),
+  listOpenItems: vi.fn(),
+  createItems: vi.fn(),
+  closeItems: vi.fn(),
+  createModelCalls: vi.fn(),
+  recordRecognizedEvents: vi.fn(),
   lockIngestAuthority: vi.fn(),
   touchExecutionActivityIfStale: vi.fn(),
   retrieveProjection: vi.fn(),
@@ -67,16 +68,17 @@ vi.mock('../runtime.repository.js', () => ({
   attachEventsToExecution: mocks.attachEventsToExecution,
   attachTurnsToExecution: mocks.attachTurnsToExecution,
   attachItemsToExecution: mocks.attachItemsToExecution,
-  findEventBySourceId: mocks.findEventBySourceId,
-  createEvent: mocks.createEvent,
+  findEventsBySourceIds: mocks.findEventsBySourceIds,
+  createEvents: mocks.createEvents,
   findOpenTurn: mocks.findOpenTurn,
+  listOpenTurns: mocks.listOpenTurns,
   createTurn: mocks.createTurn,
   closeTurn: mocks.closeTurn,
-  findOpenItem: mocks.findOpenItem,
-  createItem: mocks.createItem,
-  closeItem: mocks.closeItem,
-  createModelCall: mocks.createModelCall,
-  recordRecognizedEvent: mocks.recordRecognizedEvent,
+  listOpenItems: mocks.listOpenItems,
+  createItems: mocks.createItems,
+  closeItems: mocks.closeItems,
+  createModelCalls: mocks.createModelCalls,
+  recordRecognizedEvents: mocks.recordRecognizedEvents,
   lockIngestAuthority: mocks.lockIngestAuthority,
   touchExecutionActivityIfStale: mocks.touchExecutionActivityIfStale,
   retrieveProjection: mocks.retrieveProjection,
@@ -576,22 +578,26 @@ describe('delegated child observation without work authorization', () => {
     mocks.attachTurnsToExecution.mockResolvedValue(0)
     mocks.attachItemsToExecution.mockResolvedValue(0)
     mocks.lockIngestAuthority.mockResolvedValue(true)
-    mocks.findEventBySourceId.mockResolvedValue(null)
-    mocks.createEvent.mockImplementation(
-      async (data: Record<string, unknown>) => {
-        events.push(data)
-        return data
+    mocks.findEventsBySourceIds.mockResolvedValue([])
+    mocks.createEvents.mockImplementation(
+      async (rows: Record<string, unknown>[]) => {
+        events.push(...rows)
+        return rows
       }
     )
     mocks.findOpenTurn.mockResolvedValue(null)
-    mocks.findOpenItem.mockResolvedValue(null)
-    mocks.createItem.mockImplementation(
-      async (data: Record<string, unknown>) => {
-        items.push(data)
-        return data
+    mocks.listOpenTurns.mockResolvedValue([])
+    mocks.listOpenItems.mockResolvedValue([])
+    mocks.createItems.mockImplementation(
+      async (rows: Record<string, unknown>[]) => {
+        items.push(...rows)
       }
     )
-    mocks.recordRecognizedEvent.mockResolvedValue(undefined)
+    mocks.recordRecognizedEvents.mockResolvedValue({
+      recognizedEventCount: 1,
+      recognizedClassCounts: {},
+      lastRecognizedEventAt: 1n,
+    })
     mocks.retrieveProjection.mockResolvedValue(null)
     mocks.upsertProjection.mockImplementation(async (data: unknown) => data)
     mocks.touchExecutionActivityIfStale.mockResolvedValue(undefined)
@@ -722,16 +728,18 @@ describe('delegated child observation without work authorization', () => {
     mocks.attachTurnsToExecution.mockResolvedValue(0)
     mocks.attachItemsToExecution.mockResolvedValue(0)
     mocks.lockIngestAuthority.mockResolvedValue(true)
-    mocks.findEventBySourceId.mockResolvedValue(null)
-    mocks.createEvent.mockImplementation(
-      async (data: Record<string, unknown>) => data
+    mocks.findEventsBySourceIds.mockResolvedValue([])
+    mocks.createEvents.mockImplementation(
+      async (rows: Record<string, unknown>[]) => rows
     )
     mocks.findOpenTurn.mockResolvedValue(null)
-    mocks.findOpenItem.mockResolvedValue(null)
-    mocks.createItem.mockImplementation(
-      async (data: Record<string, unknown>) => data
-    )
-    mocks.recordRecognizedEvent.mockResolvedValue(undefined)
+    mocks.listOpenTurns.mockResolvedValue([])
+    mocks.listOpenItems.mockResolvedValue([])
+    mocks.recordRecognizedEvents.mockResolvedValue({
+      recognizedEventCount: 1,
+      recognizedClassCounts: {},
+      lastRecognizedEventAt: 1n,
+    })
     mocks.retrieveProjection.mockResolvedValue(null)
     mocks.upsertProjection.mockImplementation(async (data: unknown) => data)
     mocks.touchExecutionActivityIfStale.mockResolvedValue(undefined)

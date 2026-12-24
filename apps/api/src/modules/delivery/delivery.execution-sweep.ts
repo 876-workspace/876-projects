@@ -166,6 +166,50 @@ async function batch(
   return locked.length ? { ...where, id: { in: locked.map((row) => row.id) } } : null
 }
 
+const openRun = {
+  run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
+} satisfies Prisma.ExecutionWhereInput
+
+/** No server activity since `cutoff`. */
+const silentSince = (cutoff: bigint) =>
+  ({
+    OR: [
+      { lastServerActivityAt: { lte: cutoff } },
+      { lastServerActivityAt: null, startedAt: { lte: cutoff } },
+      { lastServerActivityAt: null, startedAt: null, createdAt: { lte: cutoff } },
+    ],
+  }) satisfies Prisma.ExecutionWhereInput
+
+/**
+ * Whether `endClosedRunExecutions` or `endOrphanExecutions` could find
+ * anything to end, in one read. It asks only the conditions that cost nothing
+ * more, so a yes may still end nothing, but a no never hides an ending.
+ */
+export async function mayEndExecutions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint
+): Promise<boolean> {
+  const cutoff = timestamp - ORPHAN_SILENCE_SECONDS
+  const candidate = await tx.execution.findFirst({
+    where: {
+      tenantId,
+      ...open,
+      OR: [
+        { run: { status: { in: [...TERMINAL_RUN_STATUSES] } } },
+        {
+          AND: [
+            silentSince(cutoff),
+            { runtimeBinding: { isNot: liveRuntimeBinding(cutoff) } },
+          ],
+        },
+      ],
+    },
+    select: { id: true },
+  })
+  return candidate !== null
+}
+
 /**
  * Ends every open execution of a closed Run (or of one Run). A closed Run
  * accepts no status writes, so nothing else can end them. No report is written.
@@ -294,22 +338,13 @@ export async function endOrphanExecutions(
 ): Promise<string[]> {
   const cutoff = timestamp - ORPHAN_SILENCE_SECONDS
   const live = observed ?? (await liveObservedExecutionIds(tx, tenantId, cutoff))
-  const silent = {
-    OR: [
-      { lastServerActivityAt: { lte: cutoff } },
-      { lastServerActivityAt: null, startedAt: { lte: cutoff } },
-      { lastServerActivityAt: null, startedAt: null, createdAt: { lte: cutoff } },
-    ],
-  } satisfies Prisma.ExecutionWhereInput
   const candidates = await batch(tx, tenantId, {
     tenantId,
     ...open,
-    ...silent,
+    ...silentSince(cutoff),
     ...(live.size ? { NOT: { id: { in: [...live] } } } : {}),
-    run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } },
-    children: {
-      none: { ...open, run: { status: { notIn: [...TERMINAL_RUN_STATUSES] } } },
-    },
+    ...openRun,
+    children: { none: { ...open, ...openRun } },
     AND: [
       exceptHandoffSessions,
       { runtimeBinding: { isNot: liveRuntimeBinding(cutoff) } },

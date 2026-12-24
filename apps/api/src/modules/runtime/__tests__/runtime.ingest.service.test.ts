@@ -3,21 +3,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 const mocks = vi.hoisted(() => ({
   resolveEnabledTenant: vi.fn(),
   validateObserverCredential: vi.fn(),
-  recordObserverHeartbeat: vi.fn(),
+  refreshObserverHealth: vi.fn(),
   resolveIngestBinding: vi.fn(),
-  foldEventIntoProjection: vi.fn(),
-  retrieveObserver: vi.fn(),
-  findEventBySourceId: vi.fn(),
-  createEvent: vi.fn(),
+  foldEventsIntoProjection: vi.fn(),
+  findEventsBySourceIds: vi.fn(),
+  createEvents: vi.fn(),
   findOpenTurn: vi.fn(),
+  listOpenTurns: vi.fn(),
   createTurn: vi.fn(),
   closeTurn: vi.fn(),
-  findOpenItem: vi.fn(),
-  createItem: vi.fn(),
-  closeItem: vi.fn(),
-  createModelCall: vi.fn(),
+  listOpenItems: vi.fn(),
+  createItems: vi.fn(),
+  closeItems: vi.fn(),
+  createModelCalls: vi.fn(),
   updateObserver: vi.fn(),
-  recordRecognizedEvent: vi.fn(),
+  recordRecognizedEvents: vi.fn(),
   lockIngestAuthority: vi.fn(),
   touchExecutionActivityIfStale: vi.fn(),
 }))
@@ -27,29 +27,29 @@ vi.mock('../../delivery/index.js', () => ({
 }))
 vi.mock('../runtime.observer.service.js', () => ({
   validateObserverCredential: mocks.validateObserverCredential,
-  recordObserverHeartbeat: mocks.recordObserverHeartbeat,
+  refreshObserverHealth: mocks.refreshObserverHealth,
 }))
 vi.mock('../runtime.binding.service.js', () => ({
   resolveIngestBinding: mocks.resolveIngestBinding,
 }))
 vi.mock('../runtime.projection.service.js', () => ({
-  foldEventIntoProjection: mocks.foldEventIntoProjection,
+  foldEventsIntoProjection: mocks.foldEventsIntoProjection,
 }))
 vi.mock('../runtime.repository.js', () => ({
   withRuntimeTransaction: async (work: () => Promise<unknown>) => work(),
   lockIngestAuthority: mocks.lockIngestAuthority,
-  retrieveObserver: mocks.retrieveObserver,
-  findEventBySourceId: mocks.findEventBySourceId,
-  createEvent: mocks.createEvent,
+  findEventsBySourceIds: mocks.findEventsBySourceIds,
+  createEvents: mocks.createEvents,
   findOpenTurn: mocks.findOpenTurn,
+  listOpenTurns: mocks.listOpenTurns,
   createTurn: mocks.createTurn,
   closeTurn: mocks.closeTurn,
-  findOpenItem: mocks.findOpenItem,
-  createItem: mocks.createItem,
-  closeItem: mocks.closeItem,
-  createModelCall: mocks.createModelCall,
+  listOpenItems: mocks.listOpenItems,
+  createItems: mocks.createItems,
+  closeItems: mocks.closeItems,
+  createModelCalls: mocks.createModelCalls,
   updateObserver: mocks.updateObserver,
-  recordRecognizedEvent: mocks.recordRecognizedEvent,
+  recordRecognizedEvents: mocks.recordRecognizedEvents,
   touchExecutionActivityIfStale: mocks.touchExecutionActivityIfStale,
 }))
 
@@ -118,6 +118,24 @@ function storedEventRow(overrides = {}) {
   }
 }
 
+const totals = {
+  recognizedEventCount: 1,
+  recognizedClassCounts: { 'tool.started': 1 },
+  lastRecognizedEventAt: 1000n,
+}
+
+function authenticateAs(overrides = {}) {
+  mocks.validateObserverCredential.mockResolvedValue({
+    data: {
+      credentialId: 'rtcred_1',
+      observerInstanceId: 'rtobs_1',
+      tenantId,
+      observer: { ...observer, ...overrides },
+    },
+    error: null,
+  })
+}
+
 beforeEach(() => {
   vi.resetAllMocks()
   mocks.lockIngestAuthority.mockResolvedValue(true)
@@ -125,32 +143,21 @@ beforeEach(() => {
     data: { id: tenantId },
     error: null,
   })
-  mocks.validateObserverCredential.mockResolvedValue({
-    data: {
-      credentialId: 'rtcred_1',
-      observerInstanceId: 'rtobs_1',
-      tenantId,
-    },
-    error: null,
-  })
-  mocks.retrieveObserver.mockResolvedValue(observer)
-  mocks.recordObserverHeartbeat.mockResolvedValue({ data: null, error: null })
+  authenticateAs()
+  mocks.recordRecognizedEvents.mockResolvedValue(totals)
+  mocks.refreshObserverHealth.mockResolvedValue({ data: null, error: null })
   mocks.resolveIngestBinding.mockResolvedValue(binding)
-  mocks.findEventBySourceId.mockResolvedValue(null)
-  mocks.createEvent.mockImplementation(async (data: unknown) => ({
-    ...storedEventRow(),
-    ...(data as object),
-  }))
+  mocks.findEventsBySourceIds.mockResolvedValue([])
+  mocks.createEvents.mockImplementation(async (rows: object[]) =>
+    rows.map((data) => ({ ...storedEventRow(), ...data }))
+  )
   mocks.findOpenTurn.mockResolvedValue(null)
+  mocks.listOpenTurns.mockResolvedValue([])
   mocks.createTurn.mockImplementation(async (data: unknown) => ({
     ...(data as object),
     id: 'exturn_1',
   }))
-  mocks.findOpenItem.mockResolvedValue(null)
-  mocks.createItem.mockImplementation(async (data: unknown) => ({
-    ...(data as object),
-    id: 'exitem_1',
-  }))
+  mocks.listOpenItems.mockResolvedValue([])
   mocks.touchExecutionActivityIfStale.mockResolvedValue(undefined)
 })
 
@@ -166,7 +173,7 @@ describe('ingestRuntimeEvents', () => {
     })
     expect(result.error?.code).toBe('projects/runtime-cross-session-denied')
     expect(mocks.resolveIngestBinding).not.toHaveBeenCalled()
-    expect(mocks.createEvent).not.toHaveBeenCalled()
+    expect(mocks.createEvents).not.toHaveBeenCalled()
   })
   it('rejects authority retired between authentication and transaction entry', async () => {
     mocks.lockIngestAuthority.mockResolvedValue(false)
@@ -174,8 +181,8 @@ describe('ingestRuntimeEvents', () => {
       events: [event()],
     })
     expect(result.error?.code).toBe('projects/runtime-binding-invalid')
-    expect(mocks.createEvent).not.toHaveBeenCalled()
-    expect(mocks.recordRecognizedEvent).not.toHaveBeenCalled()
+    expect(mocks.createEvents).not.toHaveBeenCalled()
+    expect(mocks.recordRecognizedEvents).not.toHaveBeenCalled()
   })
 
   it('ingests a tool start with item maintenance and projection fold', async () => {
@@ -185,41 +192,44 @@ describe('ingestRuntimeEvents', () => {
 
     expect(result.error).toBeNull()
     expect(result.data?.[0]?.duplicate).toBe(false)
-    expect(result.data?.[0]?.itemId).toBe('exitem_1')
-    expect(mocks.createItem).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'tool_call', status: 'in_progress' })
+    expect(result.data?.[0]?.itemId).toBe(
+      mocks.createItems.mock.calls[0]![0][0].id
     )
-    expect(mocks.foldEventIntoProjection).toHaveBeenCalledWith(
+    expect(mocks.createItems).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'tool_call', status: 'in_progress' }),
+      ])
+    )
+    expect(mocks.foldEventsIntoProjection).toHaveBeenCalledWith(
       tenantId,
       'agex_1',
-      expect.objectContaining({ kind: 'tool.started' })
+      [expect.objectContaining({ kind: 'tool.started' })]
     )
-    expect(mocks.recordRecognizedEvent).toHaveBeenCalledWith(
+    expect(mocks.recordRecognizedEvents).toHaveBeenCalledWith(
       tenantId,
       'rtobs_1',
-      'tool.started',
+      ['tool.started'],
       1000n,
       expect.any(BigInt)
     )
-    expect(mocks.recordObserverHeartbeat).toHaveBeenCalledWith(
-      'org_1',
-      'rtobs_1',
+    expect(mocks.refreshObserverHealth).toHaveBeenCalledWith(
+      { ...observer, ...totals },
       {},
       { hasMcpActivity: false, hasProcessActivity: true }
     )
   })
 
   it('returns duplicates without rewriting', async () => {
-    mocks.findEventBySourceId.mockResolvedValue(storedEventRow())
+    mocks.findEventsBySourceIds.mockResolvedValue([storedEventRow()])
 
     const result = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
       events: [event()],
     })
 
     expect(result.data?.[0]?.duplicate).toBe(true)
-    expect(mocks.createEvent).not.toHaveBeenCalled()
-    expect(mocks.foldEventIntoProjection).not.toHaveBeenCalled()
-    expect(mocks.recordObserverHeartbeat).not.toHaveBeenCalled()
+    expect(mocks.createEvents).not.toHaveBeenCalled()
+    expect(mocks.foldEventsIntoProjection).not.toHaveBeenCalled()
+    expect(mocks.refreshObserverHealth).not.toHaveBeenCalled()
   })
 
   it('rejects cross-organization, cross-harness, and cross-project writes', async () => {
@@ -241,7 +251,7 @@ describe('ingestRuntimeEvents', () => {
     expect(crossProject.error?.code).toBe(
       'projects/runtime-cross-session-denied'
     )
-    expect(mocks.createEvent).not.toHaveBeenCalled()
+    expect(mocks.createEvents).not.toHaveBeenCalled()
   })
 
   it('rejects an invalid credential before touching the store', async () => {
@@ -255,7 +265,7 @@ describe('ingestRuntimeEvents', () => {
     })
 
     expect(result.error?.code).toBe('projects/runtime-credential-invalid')
-    expect(mocks.createEvent).not.toHaveBeenCalled()
+    expect(mocks.createEvents).not.toHaveBeenCalled()
   })
 
   it('scrubs forbidden content before persistence and records omissions', async () => {
@@ -272,7 +282,10 @@ describe('ingestRuntimeEvents', () => {
       ],
     })
 
-    const stored = mocks.createEvent.mock.calls[0][0] as Record<string, unknown>
+    const stored = mocks.createEvents.mock.calls[0][0][0] as Record<
+      string,
+      unknown
+    >
     expect(stored.safeAttributesJson).toEqual({ model: 'spark', tokensOut: 20 })
     expect(stored.omittedAttributes).toEqual(['prompt'])
   })
@@ -284,10 +297,10 @@ describe('ingestRuntimeEvents', () => {
     expect(mocks.createTurn).toHaveBeenCalledWith(
       expect.objectContaining({ nativeTurnId: 'turn_1', provenance: 'otlp' })
     )
-    expect(mocks.foldEventIntoProjection).toHaveBeenCalledWith(
+    expect(mocks.foldEventsIntoProjection).toHaveBeenCalledWith(
       tenantId,
       'agex_1',
-      expect.objectContaining({ openTurnId: 'exturn_1' })
+      [expect.objectContaining({ openTurnId: 'exturn_1' })]
     )
 
     mocks.findOpenTurn.mockResolvedValue({
@@ -303,8 +316,9 @@ describe('ingestRuntimeEvents', () => {
       expect.any(BigInt),
       'completed'
     )
-    const lastFold = mocks.foldEventIntoProjection.mock.calls.at(-1)?.[2] as
-      Record<string, unknown> | undefined
+    const lastFold = mocks.foldEventsIntoProjection.mock.calls
+      .at(-1)?.[2]
+      .at(-1) as Record<string, unknown> | undefined
     expect(lastFold?.openTurnId).toBeNull()
   })
 
@@ -324,24 +338,23 @@ describe('ingestRuntimeEvents', () => {
       ],
     })
 
-    expect(mocks.createItem).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'model_call', status: 'completed' })
+    expect(mocks.createItems).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'model_call', status: 'completed' }),
+      ])
     )
-    expect(mocks.createModelCall).toHaveBeenCalledWith(
+    expect(mocks.createModelCalls).toHaveBeenCalledWith([
       expect.objectContaining({
-        itemId: 'exitem_1',
+        itemId: mocks.createItems.mock.calls[0]![0][0].id,
         model: 'spark',
         tokensIn: 10,
         tokensOut: 20,
-      })
-    )
+      }),
+    ])
   })
 
   it('refines tool items into command, edit, and MCP call kinds', async () => {
-    mocks.retrieveObserver.mockResolvedValue({
-      ...observer,
-      harnessKey: 'muse-code',
-    })
+    authenticateAs({ harnessKey: 'muse-code' })
     await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
       events: [
         event({
@@ -350,8 +363,10 @@ describe('ingestRuntimeEvents', () => {
         }),
       ],
     })
-    expect(mocks.createItem).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'command', title: 'bash' })
+    expect(mocks.createItems).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'command', title: 'bash' }),
+      ])
     )
 
     vi.resetAllMocks()
@@ -360,35 +375,20 @@ describe('ingestRuntimeEvents', () => {
       data: { id: tenantId },
       error: null,
     })
-    mocks.validateObserverCredential.mockResolvedValue({
-      data: {
-        credentialId: 'rtcred_1',
-        observerInstanceId: 'rtobs_1',
-        tenantId,
-      },
-      error: null,
-    })
-    mocks.retrieveObserver.mockResolvedValue({
-      ...observer,
-      harnessKey: 'opencode',
-    })
-    mocks.recordObserverHeartbeat.mockResolvedValue({ data: null, error: null })
+    authenticateAs({ harnessKey: 'opencode' })
+    mocks.refreshObserverHealth.mockResolvedValue({ data: null, error: null })
     mocks.resolveIngestBinding.mockResolvedValue(binding)
-    mocks.findEventBySourceId.mockResolvedValue(null)
-    mocks.createEvent.mockImplementation(async (data: unknown) => ({
-      ...storedEventRow(),
-      ...(data as object),
-    }))
+    mocks.findEventsBySourceIds.mockResolvedValue([])
+    mocks.createEvents.mockImplementation(async (rows: object[]) =>
+      rows.map((data) => ({ ...storedEventRow(), ...data }))
+    )
     mocks.findOpenTurn.mockResolvedValue(null)
+    mocks.listOpenTurns.mockResolvedValue([])
     mocks.createTurn.mockImplementation(async (data: unknown) => ({
       ...(data as object),
       id: 'exturn_1',
     }))
-    mocks.findOpenItem.mockResolvedValue(null)
-    mocks.createItem.mockImplementation(async (data: unknown) => ({
-      ...(data as object),
-      id: 'exitem_1',
-    }))
+    mocks.listOpenItems.mockResolvedValue([])
     await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
       events: [
         event({
@@ -397,8 +397,10 @@ describe('ingestRuntimeEvents', () => {
         }),
       ],
     })
-    expect(mocks.createItem).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'edit', title: 'edit' })
+    expect(mocks.createItems).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'edit', title: 'edit' }),
+      ])
     )
   })
 
@@ -412,15 +414,19 @@ describe('ingestRuntimeEvents', () => {
         }),
       ],
     })
-    expect(mocks.createItem).toHaveBeenCalledWith(
-      expect.objectContaining({
-        kind: 'model_call',
-        status: 'in_progress',
-        nativeItemId: 'resp_1',
-      })
+    expect(mocks.createItems).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'model_call',
+          status: 'in_progress',
+          nativeItemId: 'resp_1',
+        }),
+      ])
     )
 
-    mocks.findOpenItem.mockResolvedValue({ id: 'exitem_open' })
+    mocks.listOpenItems.mockResolvedValue([
+      { id: 'exitem_open', nativeItemId: 'resp_1', startedAt: 1n },
+    ])
     await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
       events: [
         event({
@@ -430,15 +436,44 @@ describe('ingestRuntimeEvents', () => {
         }),
       ],
     })
-    expect(mocks.closeItem).toHaveBeenCalledWith(
-      tenantId,
-      'exitem_open',
-      expect.any(BigInt),
-      'completed'
-    )
-    expect(mocks.createModelCall).toHaveBeenCalledWith(
-      expect.objectContaining({ itemId: 'exitem_open', tokensIn: 5 })
-    )
+    expect(mocks.closeItems).toHaveBeenCalledWith(tenantId, [
+      { id: 'exitem_open', endedAt: 1000n, status: 'completed' },
+    ])
+    expect(mocks.createModelCalls).toHaveBeenCalledWith([
+      expect.objectContaining({ itemId: 'exitem_open', tokensIn: 5 }),
+    ])
+  })
+
+  it('writes the items of a batch once, closed where the batch closes them', async () => {
+    const tool = (sourceEventId: string, overrides: object) =>
+      event({ sourceEventId, nativeItemId: 'call_1', ...overrides })
+    const result = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
+      events: [
+        tool('src_1', { kind: 'tool.started', occurredAt: 1000 }),
+        tool('src_2', { kind: 'tool.failed', occurredAt: 1004 }),
+        tool('src_3', { kind: 'tool.started', occurredAt: 1005 }),
+        tool('src_4', { nativeItemId: 'call_2', occurredAt: 1006 }),
+      ],
+    })
+    expect(mocks.createItems).toHaveBeenCalledOnce()
+    const [items] = mocks.createItems.mock.calls[0]!
+    expect(items).toMatchObject([
+      {
+        nativeItemId: 'call_1',
+        status: 'failed',
+        startedAt: 1000n,
+        endedAt: 1004n,
+      },
+      { nativeItemId: 'call_1', status: 'in_progress', endedAt: null },
+      { nativeItemId: 'call_2', status: 'in_progress', endedAt: null },
+    ])
+    expect(result.data?.map((entry) => entry.itemId)).toEqual([
+      items[0].id,
+      items[0].id,
+      items[1].id,
+      items[2].id,
+    ])
+    expect(mocks.closeItems).not.toHaveBeenCalled()
   })
 
   it('records lone terminal events as instant items', async () => {
@@ -451,39 +486,61 @@ describe('ingestRuntimeEvents', () => {
         }),
       ],
     })
-    expect(mocks.closeItem).not.toHaveBeenCalled()
-    expect(mocks.createItem).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed', nativeItemId: 'call_9' })
+    expect(mocks.closeItems).not.toHaveBeenCalled()
+    expect(mocks.createItems).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ status: 'failed', nativeItemId: 'call_9' }),
+      ])
     )
   })
 
   it('maintains approval, subagent, compaction, and quota items', async () => {
     await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
       events: [
-        event({ kind: 'approval.requested', nativeItemId: 'appr_1' }),
-        event({ kind: 'subagent.started', nativeItemId: 'sub_1' }),
-        event({ kind: 'compaction.started', nativeItemId: 'cmp_1' }),
+        event({
+          sourceEventId: 'src_1',
+          kind: 'approval.requested',
+          nativeItemId: 'appr_1',
+        }),
+        event({
+          sourceEventId: 'src_2',
+          kind: 'subagent.started',
+          nativeItemId: 'sub_1',
+        }),
+        event({
+          sourceEventId: 'src_3',
+          kind: 'compaction.started',
+          nativeItemId: 'cmp_1',
+        }),
       ],
     })
-    expect(mocks.createItem).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'approval', status: 'in_progress' })
+    expect(mocks.createItems).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'approval', status: 'in_progress' }),
+      ])
     )
-    expect(mocks.createItem).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'subagent', status: 'in_progress' })
+    expect(mocks.createItems).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'subagent', status: 'in_progress' }),
+      ])
     )
-    expect(mocks.createItem).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'compaction', status: 'in_progress' })
+    expect(mocks.createItems).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({ kind: 'compaction', status: 'in_progress' }),
+      ])
     )
 
     await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
       events: [event({ kind: 'quota.exhausted' })],
     })
-    expect(mocks.createItem).toHaveBeenCalledWith(
-      expect.objectContaining({
-        kind: 'error',
-        status: 'failed',
-        title: 'Usage exhausted',
-      })
+    expect(mocks.createItems).toHaveBeenCalledWith(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'error',
+          status: 'failed',
+          title: 'Usage exhausted',
+        }),
+      ])
     )
   })
 
@@ -498,8 +555,8 @@ describe('ingestRuntimeEvents', () => {
     })
 
     expect(result.error).toBeNull()
-    expect(mocks.createEvent).toHaveBeenCalledOnce()
-    expect(mocks.foldEventIntoProjection).not.toHaveBeenCalled()
+    expect(mocks.createEvents).toHaveBeenCalledOnce()
+    expect(mocks.foldEventsIntoProjection).not.toHaveBeenCalled()
     expect(mocks.touchExecutionActivityIfStale).not.toHaveBeenCalled()
   })
 
@@ -527,5 +584,44 @@ describe('ingestRuntimeEvents', () => {
     })
 
     expect(mocks.touchExecutionActivityIfStale).not.toHaveBeenCalled()
+  })
+
+  it('writes what a batch only moves along once for all of its events', async () => {
+    mocks.findEventsBySourceIds.mockResolvedValue([
+      storedEventRow({ sourceEventId: 'src_old' }),
+    ])
+
+    const result = await service.ingestRuntimeEvents('org_1', 'pjrt_x', {
+      events: [
+        event({ sourceEventId: 'src_a', occurredAt: 1010 }),
+        event({ sourceEventId: 'src_old' }),
+        event({ sourceEventId: 'src_b', occurredAt: 1030 }),
+        // Sent twice in one batch: the second is a duplicate of the first.
+        event({ sourceEventId: 'src_a', occurredAt: 1010 }),
+      ],
+    })
+
+    expect(result.data?.map((entry) => entry.duplicate)).toEqual([
+      false,
+      true,
+      false,
+      true,
+    ])
+    expect(mocks.findEventsBySourceIds).toHaveBeenCalledOnce()
+    expect(mocks.createEvents).toHaveBeenCalledOnce()
+    expect(mocks.createEvents.mock.calls[0][0]).toHaveLength(2)
+    expect(mocks.recordRecognizedEvents).toHaveBeenCalledExactlyOnceWith(
+      tenantId,
+      'rtobs_1',
+      ['tool.started', 'tool.started'],
+      1030n,
+      expect.any(BigInt)
+    )
+    expect(mocks.foldEventsIntoProjection).toHaveBeenCalledOnce()
+    expect(mocks.touchExecutionActivityIfStale).toHaveBeenCalledExactlyOnceWith(
+      tenantId,
+      'agex_1',
+      1030n
+    )
   })
 })

@@ -475,23 +475,18 @@ export async function verifyDelegationToken(
     data: null,
     error: getError('projects/delegation-token-invalid'),
   }
-  const row = await repository.retrieveDelegationTokenByHash(
+  const grant = await repository.retrieveDelegationGrant(
     tenantId,
     hashDelegationToken(rawToken)
   )
-  if (!row || row.revokedAt !== null) return invalid
+  if (!grant || grant.token.revokedAt !== null) return invalid
+  const { token: row, execution } = grant
   if (row.expiresAt <= toDbUnixSeconds(nowUnixSeconds())) return invalid
-  const execution = await repository.retrieveExecution(
-    tenantId,
-    row.executionId
-  )
   if (!execution || isTerminalExecutionStatus(execution.status)) return invalid
   const brief = execution.briefId
     ? await repository.retrieveBrief(tenantId, execution.briefId)
     : null
-  const run = await resolveRun(tenantId, row.runId)
-  const launchedByUserId =
-    run && run.error === null ? (run.data.createdByUserId ?? null) : null
+  const launchedByUserId = grant.createdByUserId
   const grantedBriefId = execution.briefId ?? row.briefId ?? null
   // When the Execution is bound to a Brief, that Brief's own phase is
   // authoritative so a stale or mismatched token phaseId is never returned (R3-N1).

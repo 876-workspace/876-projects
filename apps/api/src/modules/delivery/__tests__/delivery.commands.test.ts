@@ -31,6 +31,7 @@ const {
   machineRepo: {
     listMachines: vi.fn(),
     findMachineById: vi.fn(),
+    machineExists: vi.fn(),
     findMachineCredential: vi.fn(),
     hasActiveMachineEnrollment: vi.fn(),
     listActiveBindings: vi.fn(),
@@ -115,6 +116,7 @@ beforeEach(() => {
   })
   machineRepo.listMachines.mockResolvedValue([makeMachine()])
   machineRepo.findMachineById.mockResolvedValue(makeMachine())
+  machineRepo.machineExists.mockResolvedValue(true)
   machineRepo.hasActiveMachineEnrollment.mockResolvedValue(true)
   machineRepo.findMachineCredential.mockImplementation(
     async (_tenantId: string, machineId: string, tokenHash: string) =>

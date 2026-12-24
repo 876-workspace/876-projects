@@ -27,6 +27,7 @@ import {
   endSchema,
   listSchema,
   paramsSchema,
+  retrieveSchema,
 } from './agent-session.schemas.js'
 
 const organizationSchema = z.object({ organizationId: z.string().min(1) })
@@ -82,11 +83,52 @@ export async function retrieve(req: Request, res: Response) {
     rootParam: 'params',
   })
   if (params.error !== null) return sendProjectsResult(res, params)
-  return sendProjectsResult(
-    res,
-    await service.retrieve(params.data.organizationId, params.data.sessionId)
+  const query = parseRequestInput(retrieveSchema, req.query, {
+    rootParam: 'query',
+  })
+  if (query.error !== null) return sendProjectsResult(res, query)
+  const { organizationId, sessionId } = params.data
+  const known = knownRevisions(req)
+  const isKnown = (revision: string) => known.has(revision)
+  if (query.data.view === 'status') {
+    const status = await service.status(organizationId, sessionId)
+    if (status.error !== null) return sendProjectsResult(res, status)
+    return sendRevised(res, status.data.revision, status.data, isKnown)
+  }
+  const found = await service.retrieve(
+    organizationId,
+    sessionId,
+    known.size > 0 ? isKnown : undefined
+  )
+  if (found.error !== null) return sendProjectsResult(res, found)
+  return sendRevised(res, found.data.revision, found.data.session, isKnown)
+}
+
+/**
+ * The revisions a caller holds, from `If-None-Match`. A proxy that compresses
+ * an answer marks its tag as weak, which changes nothing here.
+ */
+function knownRevisions(req: Request): ReadonlySet<string> {
+  return new Set(
+    [
+      ...(req.get('if-none-match') ?? '').matchAll(/(?:W\/)?"([^"]*)"/g),
+    ].map((match) => match[1]!)
   )
 }
+
+/** Answers with the revision as the tag, and without a body when it is known. */
+function sendRevised(
+  res: Response,
+  revision: string,
+  data: unknown,
+  isKnown: (revision: string) => boolean
+) {
+  res.setHeader('ETag', `"${revision}"`)
+  return isKnown(revision)
+    ? res.status(304).end()
+    : sendProjectsResult(res, { data, error: null })
+}
+
 export async function update(req: Request, res: Response) {
   const params = parseRequestInput(paramsSchema, req.params, {
     rootParam: 'params',

@@ -356,6 +356,14 @@ export async function bindDelegationRuntime(
   return { data: { bound: true }, error: null }
 }
 
+/** A heartbeat that carries nothing else to record. */
+const isPlainHeartbeat = (input: UpdateDelegationRuntimeBody) =>
+  input.heartbeat === true &&
+  Object.entries(input).every(
+    ([key, value]) =>
+      value === undefined || key === 'heartbeat' || key === 'parentExecutionId'
+  )
+
 export async function updateDelegationRuntime(
   organizationId: string,
   executionId: string,
@@ -393,6 +401,19 @@ export async function updateDelegationRuntime(
       }
     }
   }
+  // Most updates only say that the process still runs.
+  if (
+    isPlainHeartbeat(input) &&
+    (await repository.recordProcessHeartbeat({
+      tenantId: tenant.data.id,
+      executionId,
+      ...(input.parentExecutionId !== undefined
+        ? { parentExecutionId: input.parentExecutionId }
+        : {}),
+      now: toDbUnixSeconds(nowUnixSeconds()),
+    }))
+  )
+    return { data: { updated: true }, error: null }
   const execution = await repository.retrieveExecution(
     tenant.data.id,
     executionId

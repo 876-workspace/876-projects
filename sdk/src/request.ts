@@ -96,7 +96,9 @@ function agentSessionHeader(runtime: Runtime): Record<string, string> {
 export async function request<T>(
   runtime: Runtime,
   init: ClientRequestInit,
-  dataSchema: z.ZodType<T>
+  dataSchema: z.ZodType<T>,
+  /** What the caller already holds: the answer when nothing changed (304). */
+  unchanged?: T
 ): Promise<Result<T>> {
   let credential: Awaited<ReturnType<typeof credentialHeaders>>
   try {
@@ -145,6 +147,8 @@ export async function request<T>(
         ? { code: response.timeout.code, message: response.timeout.message }
         : NETWORK_OFFLINE_ERROR,
     }
+  if (response.status === 304 && unchanged !== undefined)
+    return { data: unchanged, error: null }
   const envelope = envelopeSchema.safeParse(response.payload)
   if (isProjectsOutageStatus(response.status, envelope.data?.error?.code))
     return {

@@ -1,4 +1,4 @@
-import type { Prisma } from '../../db/generated/prisma/client.js'
+import { Prisma } from '../../db/generated/prisma/client.js'
 import { normalizeRepository } from '@876/projects/repository-identity'
 import { liveClaimWhere } from './issue-claim.reads.js'
 import {
@@ -247,21 +247,22 @@ export async function checkAndExtendPath(
 }
 
 /** Cheap change marker: the heartbeat response carries it so daemons fetch the index only when it moved. */
+export const claimsVersionQuery = (tenantId: string) => Prisma.sql`
+  SELECT concat_ws(':', claims.count, claims.latest, work.count, work.latest) AS version
+  FROM (
+    SELECT count(*) AS count, coalesce(max(updated_at), 0) AS latest
+    FROM projects_issue_claims WHERE tenant_id = ${tenantId}
+  ) claims, (
+    SELECT count(*) AS count, coalesce(max(reported_at), 0) AS latest
+    FROM projects_uncommitted_work WHERE tenant_id = ${tenantId}
+  ) work`
+
 export async function claimsVersion(
-  tx: Prisma.TransactionClient,
+  tx: Pick<Prisma.TransactionClient, '$queryRaw'>,
   tenantId: string
 ): Promise<string> {
-  const [claims, work] = await Promise.all([
-    tx.issueClaim.aggregate({
-      where: { tenantId },
-      _count: { _all: true },
-      _max: { updatedAt: true },
-    }),
-    tx.uncommittedWork.aggregate({
-      where: { tenantId },
-      _count: { _all: true },
-      _max: { reportedAt: true },
-    }),
-  ])
-  return `${claims._count._all}:${claims._max.updatedAt ?? 0}:${work._count._all}:${work._max.reportedAt ?? 0}`
+  const [row] = await tx.$queryRaw<{ version: string }[]>(
+    claimsVersionQuery(tenantId)
+  )
+  return row!.version
 }

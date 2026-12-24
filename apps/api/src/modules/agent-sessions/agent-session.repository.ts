@@ -72,7 +72,13 @@ export async function replaceTaskWorkers(
     data: { taskId: null, updatedAt: timestamp },
   })
   await tx.execution.updateMany({
-    where: { tenantId, parentExecutionId: parentId, id: { in: unique } },
+    where: {
+      tenantId,
+      parentExecutionId: parentId,
+      id: { in: unique },
+      // A worker already linked to this task is not written again.
+      OR: [{ taskId: null }, { taskId: { not: taskId } }],
+    },
     data: { taskId, updatedAt: timestamp },
   })
   return true
@@ -107,57 +113,6 @@ export async function diagnoseInvalidTaskWorkers(
   return reasons.length > 0 ? `${reasons.join('; ')}.` : null
 }
 
-export async function listRun(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  runId: string
-) {
-  const initial = await tx.execution.findMany({
-    where: {
-      tenantId,
-      OR: [{ runId, ...sessionExecution }, { parent: { tenantId, runId } }],
-    },
-    include: sessionInclude,
-  })
-  if (initial.length === 0) return initial
-  const byId = new Map(initial.map((row) => [row.id, row]))
-  let frontier = initial
-    .filter((row) => row.runId !== runId)
-    .map((row) => row.id)
-  for (let depth = 0; depth < 10; depth++) {
-    const missingParents = [
-      ...new Set(
-        [...byId.values()]
-          .map((row) => row.parentExecutionId)
-          .filter(
-            (parentId): parentId is string =>
-              parentId !== null && !byId.has(parentId)
-          )
-      ),
-    ]
-    if (frontier.length === 0 && missingParents.length === 0) break
-    const or: Prisma.ExecutionWhereInput[] = []
-    if (frontier.length > 0) or.push({ parentExecutionId: { in: frontier } })
-    if (missingParents.length > 0) or.push({ id: { in: missingParents } })
-    const next = await tx.execution.findMany({
-      where: {
-        tenantId,
-        id: { notIn: [...byId.keys()] },
-        OR: or,
-      },
-      include: sessionInclude,
-    })
-    if (next.length === 0) break
-    frontier = []
-    for (const row of next) {
-      if (!byId.has(row.id)) {
-        byId.set(row.id, row)
-        frontier.push(row.id)
-      }
-    }
-  }
-  return [...byId.values()]
-}
 export const retrieve = (
   tx: Prisma.TransactionClient,
   tenantId: string,
@@ -166,6 +121,55 @@ export const retrieve = (
   tx.execution.findFirst({
     where: { tenantId, id, ...sessionExecution },
     include: sessionInclude,
+  })
+
+/** Which Run and Issue a session is on: what a write to it locks. */
+export const placeOf = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string
+) =>
+  tx.execution.findFirst({
+    where: { tenantId, id, ...sessionExecution },
+    select: { runId: true, run: { select: { issueId: true } } },
+  })
+
+/** What an update compares before it writes anything. */
+const updatedSelect = {
+  parentExecutionId: true,
+  finishedAt: true,
+  sessionOutcome: true,
+  nativeRef: true,
+  sessionStage: true,
+  sessionTitle: true,
+  sessionNote: true,
+  sessionActivityText: true,
+  sessionActivityKind: true,
+  sessionActivitySource: true,
+  sessionActivityTitle: true,
+  identitySources: true,
+  harnessKey: true,
+  harnessVersion: true,
+  rawModelIdentifier: true,
+  rawReasoningEffort: true,
+  role: true,
+  runtimeBinding: { select: { pid: true } },
+  assignedTasks: {
+    orderBy: { position: 'asc' },
+    select: { title: true, status: true, position: true, issueId: true },
+  },
+} satisfies Prisma.ExecutionSelect
+export type UpdatedSessionRow = Prisma.ExecutionGetPayload<{
+  select: typeof updatedSelect
+}>
+export const retrieveUpdated = (
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  id: string
+) =>
+  tx.execution.findFirst({
+    where: { tenantId, id, ...sessionExecution },
+    select: updatedSelect,
   })
 
 /** What starting under a session reads of it, before and after locking it. */
@@ -301,6 +305,19 @@ export const listOpenOnMachine = (tenantId: string, machineId: string) =>
       },
     },
   })
+
+/** The last MCP call of each session, for its liveness. */
+export async function lastMcpActivity(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionIds: string[]
+): Promise<ReadonlyMap<string, bigint | null>> {
+  const rows = await tx.executionRuntimeProjection.findMany({
+    where: { tenantId, executionId: { in: executionIds } },
+    select: { executionId: true, lastMcpActivityAt: true },
+  })
+  return new Map(rows.map((row) => [row.executionId, row.lastMcpActivityAt]))
+}
 
 export const reports = (
   tx: Prisma.TransactionClient,

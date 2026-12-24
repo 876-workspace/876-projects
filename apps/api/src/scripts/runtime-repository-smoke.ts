@@ -136,10 +136,10 @@ try {
   const started = performance.now()
   await Promise.all(
     Array.from({ length: 100 }, (_, index) =>
-      repository.recordRecognizedEvent(
+      repository.recordRecognizedEvents(
         base.tenantId,
         'observer_b',
-        'tool.started',
+        ['tool.started'],
         BigInt(index),
         100n
       )
@@ -154,10 +154,10 @@ try {
   assert.deepEqual(observer?.recognizedClassCounts, { 'tool.started': 100 })
   await assert.rejects(
     repository.withRuntimeTransaction(async () => {
-      await repository.recordRecognizedEvent(
+      await repository.recordRecognizedEvents(
         base.tenantId,
         'observer_b',
-        'tool.started',
+        ['tool.started'],
         100n,
         100n
       )

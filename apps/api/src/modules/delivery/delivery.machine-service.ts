@@ -524,11 +524,8 @@ export async function machineHeartbeat(
       body.checkouts,
       BigInt(now)
     )
-  const claimsVersion = await repository.readClaimsVersion(tenant.data.id)
-  const [repositories, acceptedT3Bindings] = await Promise.all([
-    deliveryRepository.listRepositories(tenant.data.id),
-    repository.listAcceptedT3Bindings(tenant.data.id, row.id),
-  ])
+  const { claimsVersion, repositories, acceptedT3Bindings, commands } =
+    await repository.readHeartbeatAnswer(tenant.data.id, machineId, BigInt(now))
   const acceptedT3Executions = acceptedT3Bindings.flatMap((binding) => {
     if (!binding.threadRef) return []
     const meta =
@@ -558,18 +555,13 @@ export async function machineHeartbeat(
       },
     ]
   })
-  const commands = await repository.takePendingCommands(
-    tenant.data.id,
-    machineId,
-    BigInt(now)
-  )
   return {
     data: {
       draining: row.draining,
-      repositories: repositories.map(({ id, url }) => ({ id, url })),
+      repositories,
       commands: commands.map(serializeCommand),
       acceptedT3Executions,
-      ...(claimsVersion ? { claimsVersion } : {}),
+      claimsVersion,
     },
     error: null,
   }
@@ -817,8 +809,7 @@ export async function revokeMachine(
   return { data: { revoked: result.count > 0 }, error: null }
 }
 
-type CommandRow = Awaited<ReturnType<typeof repository.createMachineCommand>>
-function serializeCommand(row: CommandRow): MachineCommand {
+function serializeCommand(row: repository.PendingCommand): MachineCommand {
   return {
     id: row.id,
     kind: row.kind === 'stop' ? 'stop' : 'cleanup',
