@@ -20,8 +20,12 @@ import { withSessionStateLock } from '@876/projects/agent-session-state'
 
 /** A change the owner watches (plan, title, identity, note, waiting or not). */
 export const CHANGE_WINDOW_MS = 15_000
-/** The "doing now" line alone. */
-export const ACTIVITY_WINDOW_MS = 2 * 60_000
+/**
+ * The "doing now" line alone. A session reads as idle after two minutes without
+ * a sign of work (AGENT_SESSION_ACTIVE_MS), so a held line goes out before that,
+ * with room for the daemon's flush and a slow request.
+ */
+export const ACTIVITY_WINDOW_MS = 105_000
 /** A pending update nothing could deliver for this long is dropped. */
 const MAX_PENDING_MS = 60 * 60_000
 /** Files with nothing pending are removed after this long. */

@@ -3,7 +3,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import type { UpdateAgentSessionInput } from '@876/projects'
+import {
+  AGENT_SESSION_ACTIVE_MS,
+  type UpdateAgentSessionInput,
+} from '@876/projects'
 
 import {
   flushDueSessionUpdates,
@@ -56,13 +59,25 @@ describe('combined session updates', () => {
     expect(await flushDue()).toBe(0)
   })
 
-  it('posts at most 30 activity lines in an hour of tool calls every 5 s', async () => {
-    for (let i = 0; i < 720; i++) {
-      await queue(activity(`file ${i}`))
-      clock += 5_000
+  it('posts at most 35 activity lines in a busy hour and never lets the session read as idle', async () => {
+    const at: number[] = []
+    const record = async () => void at.push(clock)
+    // A tool call every 7 s; the daemon looks for a held line every 5 s.
+    for (let second = 0; second < 3_600; second += 1) {
+      if (second % 7 === 0)
+        await queueSessionUpdate(
+          { homeDir: home, organizationId: 'org_1', now: () => clock },
+          'agex_1',
+          activity(`file ${second}`),
+          record
+        )
+      if (second % 5 === 0)
+        await flushDueSessionUpdates(home, 'org_1', record, clock)
+      clock += 1_000
     }
-    expect(sent.length).toBeLessThanOrEqual(30)
-    expect(sent.length).toBeGreaterThanOrEqual(29)
+    expect(at.length).toBeLessThanOrEqual(35)
+    const gaps = at.slice(1).map((time, index) => time - at[index]!)
+    expect(Math.max(...gaps)).toBeLessThan(AGENT_SESSION_ACTIVE_MS)
   })
 
   it('sends a plan change within 15 s', async () => {
