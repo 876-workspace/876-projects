@@ -16,6 +16,8 @@ export type DelegationSpec = {
   briefId: string
   harness: HarnessId
   model?: string
+  /** When true, `model` is recorded but not passed as a flag. The tool uses its default. */
+  omitModelFlag?: boolean
   effort?: string
   role?: string
   capabilities?: string[]
@@ -92,7 +94,8 @@ function omitEffortOptions(
     const value = equals < 0 ? remaining[index + 1] : arg.slice(equals + 1)
     if (
       profile.configEffortFlags.includes(flag) &&
-      value && /^\s*model_reasoning_effort\s*=/.test(value)
+      value &&
+      /^\s*model_reasoning_effort\s*=/.test(value)
     ) {
       if (equals < 0) index++
       continue
@@ -135,7 +138,7 @@ export function buildDelegatedHarnessCommand(
 ): string[] {
   const profile: HarnessLaunchProfile = HARNESS_LAUNCH_PROFILES[spec.harness]
   const options: string[] = []
-  if (spec.model) {
+  if (spec.model && !spec.omitModelFlag) {
     const trimmedModel = spec.model.trim()
     if (!isValidModelToken(trimmedModel)) {
       throw new DelegationCommandError(
@@ -149,9 +152,10 @@ export function buildDelegatedHarnessCommand(
         'MODEL_UNSUPPORTED',
         `${spec.harness} does not support model selection`
       )
-    const model = spec.harness === 'opencode' && spec.effort
-      ? `${trimmedModel.split('#')[0]}#${spec.effort}`
-      : trimmedModel
+    const model =
+      spec.harness === 'opencode' && spec.effort
+        ? `${trimmedModel.split('#')[0]}#${spec.effort}`
+        : trimmedModel
     options.push(flag, model)
   }
   if (spec.effort && spec.harness !== 'opencode') {
@@ -227,7 +231,10 @@ export function buildDelegatedHarnessCommand(
 function commandBinaryName(command: readonly string[]): string {
   const file = command[0] ?? ''
   return process.platform === 'win32'
-    ? win32.basename(file).replace(/\.(cmd|exe|bat)$/i, '').toLowerCase()
+    ? win32
+        .basename(file)
+        .replace(/\.(cmd|exe|bat)$/i, '')
+        .toLowerCase()
     : basename(file)
 }
 

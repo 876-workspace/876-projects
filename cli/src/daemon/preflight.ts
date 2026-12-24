@@ -14,7 +14,11 @@ import {
 } from '@876/projects/ai-catalog/seed'
 import { resolveMcpLaunch, type McpLaunch } from '../canonical.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from '../env.js'
-import type { HarnessId } from '../harness.js'
+import {
+  harnessDisplayName,
+  launchHarnessId,
+  type HarnessId,
+} from '../harness.js'
 import { harnessConfigPaths } from '../harnesses/adapters.js'
 import { findBinary } from '../harnesses/shared.js'
 import { isValidModelToken } from '../model-token.js'
@@ -76,7 +80,8 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
 ) => {
   const harness = route.harness as HarnessId
   const launch = HARNESS_LAUNCH_PROFILES[harness]
-  if (route.access === 'standard' || !launch?.fullAccessFlags.length) return null
+  if (route.access === 'standard' || !launch?.fullAccessFlags.length)
+    return null
   const installEnv = headlessInstallEnv(route, isRoot)
   const path = [
     ...(installEnv.PATH?.split(host.pathSeparator) ?? []),
@@ -86,10 +91,15 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
     .filter(Boolean)
     .join(host.pathSeparator)
   const env = { ...process.env, ...installEnv, PATH: path }
-  const binary = host.platform === 'win32'
-    ? await findBinary(hostEnvironmentFromProcess(env, host.platform), launch.binaries)
-    : launch.binaries[0]
-  if (!binary) return 'The harness executable could not be found for the permission probe.'
+  const binary =
+    host.platform === 'win32'
+      ? await findBinary(
+          hostEnvironmentFromProcess(env, host.platform),
+          launch.binaries
+        )
+      : launch.binaries[0]
+  if (!binary)
+    return 'The harness executable could not be found for the permission probe.'
   return await new Promise<string | null>((resolvePromise) => {
     let output = ''
     let settled = false
@@ -108,24 +118,36 @@ export const probeHeadlessLaunch: ProbeHeadlessLaunchFn = async (
     timer.unref?.()
     let child: ReturnType<typeof nodeSpawn> | undefined
     try {
-      child = spawnHarnessProcess(binary, [...launch.fullAccessFlags, '--version'], {
-        env,
-        stdio: ['ignore', 'pipe', 'pipe'],
-      })
+      child = spawnHarnessProcess(
+        binary,
+        [...launch.fullAccessFlags, '--version'],
+        {
+          env,
+          stdio: ['ignore', 'pipe', 'pipe'],
+        }
+      )
     } catch (error) {
-      return done(redactSecrets(error instanceof Error ? error.message : String(error), Object.values(installEnv)))
+      return done(
+        redactSecrets(
+          error instanceof Error ? error.message : String(error),
+          Object.values(installEnv)
+        )
+      )
     }
     const record = (chunk: Buffer) => {
       output = (output + chunk.toString()).slice(-2000)
     }
     child.stdout?.on('data', record)
     child.stderr?.on('data', record)
-    child.on('error', (error) => done(redactSecrets(error.message, Object.values(installEnv))))
+    child.on('error', (error) =>
+      done(redactSecrets(error.message, Object.values(installEnv)))
+    )
     child.on('close', (code) =>
       done(
         code === 0 && !ROOT_REFUSAL_PATTERN.test(output)
           ? null
-          : redactSecrets(output.trim(), Object.values(installEnv)) || `exited with code ${code}`
+          : redactSecrets(output.trim(), Object.values(installEnv)) ||
+              `exited with code ${code}`
       )
     )
   })
@@ -161,12 +183,13 @@ export async function probeHarnessVersion(
     .filter(Boolean)
     .join(host.pathSeparator)
   const env = { ...process.env, ...(installEnv ?? {}), PATH: path }
-  const binary = host.platform === 'win32'
-    ? await findBinary(
-        hostEnvironmentFromProcess(env, host.platform),
-        HARNESS_LAUNCH_PROFILES[harnessId].binaries
-      )
-    : command[0]
+  const binary =
+    host.platform === 'win32'
+      ? await findBinary(
+          hostEnvironmentFromProcess(env, host.platform),
+          HARNESS_LAUNCH_PROFILES[harnessId].binaries
+        )
+      : command[0]
   if (!binary) return null
   let child: ReturnType<typeof nodeSpawn>
   try {
@@ -396,6 +419,24 @@ const CATALOG_ALIASES_BY_HARNESS: ReadonlyMap<
 
 export { isValidModelToken }
 
+/** Refusal when the tool's binary is not on PATH: its name, the binaries, and the profile source. */
+export function missingToolMessage(harness: string): string {
+  const id = launchHarnessId(harness) ?? harness
+  const profile = HARNESS_LAUNCH_PROFILES[id as HarnessId]
+  const name = harnessDisplayName(id)
+  if (!profile) return `${name} is not on PATH.`
+  return `${name} is not on PATH. Looked for ${profile.binaries.join(', ')}. ${profile.source}`
+}
+
+/** Sign-in command for a tool whose own check reports signed out. Tools with no check have none. */
+export function harnessSignInCommand(harness: string): string | null {
+  const id = launchHarnessId(harness) ?? harness
+  if (!getHarnessAuthCheckCommand(id)) return null
+  const bin = HARNESS_LAUNCH_PROFILES[id as HarnessId]?.binaries[0] ?? id
+  if (id === 'claude') return `${bin} auth login`
+  return `${bin} login`
+}
+
 /**
  * Resolves a harness's documented exact CLI model alias or catalog alias to a
  * concrete model identifier. Never substitutes a similar model.
@@ -454,11 +495,60 @@ export function getHarnessModelListingCommand(
 
 const MODEL_CACHE_TTL_MS = 24 * 60 * 60 * 1000
 
+export type ParsedModelProbe = {
+  models: string[]
+  /** The model the tool's list marks as the default, when it marks one. */
+  defaultModel: string | null
+}
+
+/**
+ * Parse a tool's model listing. `bullets` reads lines such as `* grok-4.7 (default)`
+ * and `- grok-4.6`, and a `Default model:` line. Prose such as `You are logged in`
+ * is not a model.
+ */
+export function parseModelProbe(
+  output: string,
+  parser: HarnessModelProbeParser = 'lines'
+): ParsedModelProbe {
+  const models = parseModelsOutput(output, parser)
+  if (parser !== 'bullets') return { models, defaultModel: null }
+  const clean = output.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
+  let marked: string | null = null
+  for (const rawLine of clean.split('\n')) {
+    const line = rawLine.trim()
+    const header = /^default model:\s*(\S+)/i.exec(line)
+    if (header && isValidModelToken(header[1]!)) marked = header[1]!
+    const bullet = /^[*•-]\s+(\S+)/.exec(line)
+    if (bullet && /\(default\)/i.test(line)) {
+      const token = bullet[1]!.replace(/[),]+$/, '')
+      if (isValidModelToken(token)) marked = token
+    }
+  }
+  const defaultModel =
+    marked === null
+      ? null
+      : (models.find(
+          (model) => model.toLowerCase() === marked!.toLowerCase()
+        ) ?? null)
+  return { models, defaultModel }
+}
+
 export function parseModelsOutput(
   output: string,
   parser: HarnessModelProbeParser = 'lines'
 ): string[] {
   const clean = output.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
+  if (parser === 'bullets') {
+    const models: string[] = []
+    for (const rawLine of clean.split('\n')) {
+      const line = rawLine.trim()
+      const bullet = /^[*•-]\s+(\S+)/.exec(line)
+      if (!bullet) continue
+      const token = bullet[1]!.replace(/[),]+$/, '')
+      if (isValidModelToken(token)) models.push(token)
+    }
+    return Array.from(new Set(models))
+  }
   if (parser === 'json') {
     const trimmed = clean.trim()
     if (!trimmed) return []
@@ -509,11 +599,7 @@ export function parseModelsOutput(
     )
       continue
     const match = /^([a-zA-Z0-9_./:-]+)/.exec(line)
-    if (
-      match?.[1] &&
-      !match[1].startsWith('-') &&
-      !match[1].startsWith('/')
-    ) {
+    if (match?.[1] && !match[1].startsWith('-') && !match[1].startsWith('/')) {
       models.push(match[1])
     }
   }
@@ -576,9 +662,7 @@ export async function readConfiguredDefaultModel(
         parsed = parseToml(raw)
       } else {
         const stripped = file.endsWith('.jsonc')
-          ? raw
-              .replace(/\/\*[\s\S]*?\*\//g, '')
-              .replace(/^\s*\/\/.*$/gm, '')
+          ? raw.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
           : raw
         parsed = JSON.parse(stripped)
       }
@@ -704,7 +788,12 @@ function getModelCacheFilePath(
     homeDir,
     installEnv
   )
-  return join(homeDir, '.876', 'cache', `models-${harnessId}-${accountKey}.json`)
+  return join(
+    homeDir,
+    '.876',
+    'cache',
+    `models-${harnessId}-${accountKey}.json`
+  )
 }
 
 interface ModelCacheRecord {
@@ -715,6 +804,7 @@ interface ModelCacheRecord {
   loginFingerprint?: string | null
   models?: string[]
   launchedModels?: string[]
+  defaultModel?: string | null
 }
 
 export interface ResolveHarnessModelsOptions {
@@ -728,7 +818,7 @@ async function probeHarnessModels(
   listingProbe: { command: string[]; parser: HarnessModelProbeParser },
   host: HostEnvironment,
   installEnv: Record<string, string>
-): Promise<string[] | null> {
+): Promise<ParsedModelProbe | null> {
   try {
     const output = await new Promise<string | null>((resolvePromise) => {
       let stdout = ''
@@ -779,7 +869,7 @@ async function probeHarnessModels(
       })
     })
     if (!output) return null
-    return parseModelsOutput(output, listingProbe.parser)
+    return parseModelProbe(output, listingProbe.parser)
   } catch {
     return null
   }
@@ -899,6 +989,7 @@ export async function resolveHarnessModels(
   const listingProbe = getHarnessModelListingProbe(harnessId)
   const hasProbe = Boolean(customRunner || listingProbe)
   let discovered: string[] | null = null
+  let discoveredDefault: string | null = null
   if (customRunner) {
     try {
       const raw = await customRunner(harnessId, account)
@@ -909,8 +1000,16 @@ export async function resolveHarnessModels(
       discovered = null
     }
   } else if (listingProbe) {
-    discovered = await probeHarnessModels(listingProbe, host, installEnv)
+    const probed = await probeHarnessModels(listingProbe, host, installEnv)
+    discovered = probed?.models ?? null
+    discoveredDefault = probed?.defaultModel ?? null
   }
+  const defaultModel =
+    discoveredDefault ??
+    (typeof cachedData?.defaultModel === 'string' &&
+    isValidModelToken(cachedData.defaultModel)
+      ? cachedData.defaultModel
+      : null)
 
   const models = new Set<string>()
   let probeDiscoveredCount = 0
@@ -960,6 +1059,7 @@ export async function resolveHarnessModels(
             harnessVersion: versionForWrite,
             loginFingerprint,
             models: modelList,
+            ...(defaultModel ? { defaultModel } : {}),
             ...(preservedLaunched.length > 0
               ? { launchedModels: preservedLaunched }
               : {}),
@@ -975,6 +1075,29 @@ export async function resolveHarnessModels(
   }
 
   return modelList
+}
+
+/** The default marked on the tool's cached model list, if the list marked one. */
+export async function readHarnessDefaultModel(
+  harnessId: HarnessId,
+  account: string | undefined,
+  host: HostEnvironment,
+  installEnv: Record<string, string> = {}
+): Promise<string | null> {
+  try {
+    const parsed = JSON.parse(
+      await readFile(
+        getModelCacheFilePath(harnessId, account, host.homeDir, installEnv),
+        'utf8'
+      )
+    ) as ModelCacheRecord
+    return typeof parsed.defaultModel === 'string' &&
+      isValidModelToken(parsed.defaultModel)
+      ? parsed.defaultModel
+      : null
+  } catch {
+    return null
+  }
 }
 
 /**
@@ -1091,13 +1214,18 @@ async function runConfiguredAuthCheck(
     let child: ReturnType<typeof nodeSpawn> | undefined
     const timer = setTimeout(() => {
       finish(false, 'Authentication check timed out.')
-      try { child?.kill('SIGKILL') } catch {}
+      try {
+        child?.kill('SIGKILL')
+      } catch {}
     }, 10_000)
     timer.unref?.()
     const path = [
       ...(env.PATH?.split(host.pathSeparator) ?? []),
-      ...host.pathDirs, ...(process.env.PATH?.split(host.pathSeparator) ?? []),
-    ].filter(Boolean).join(host.pathSeparator)
+      ...host.pathDirs,
+      ...(process.env.PATH?.split(host.pathSeparator) ?? []),
+    ]
+      .filter(Boolean)
+      .join(host.pathSeparator)
     try {
       child = spawnHarnessProcess(command[0]!, command.slice(1), {
         env: { ...process.env, ...env, PATH: path },
@@ -1107,13 +1235,23 @@ async function runConfiguredAuthCheck(
       finish(false, error instanceof Error ? error.message : String(error))
       return
     }
-    const capture = (chunk: Buffer) => { output = (output + chunk.toString()).slice(-4000) }
+    const capture = (chunk: Buffer) => {
+      output = (output + chunk.toString()).slice(-4000)
+    }
     child.stdout?.on('data', capture)
     child.stderr?.on('data', capture)
     child.on('error', (error) => finish(false, error.message))
-    child.on('close', (code) => finish(code === 0, code === 0 ? undefined : output.trim() ||
-      (code === null ? 'Authentication check ended without an exit status.' : `Authentication check exited with code ${code}.`)
-    ))
+    child.on('close', (code) =>
+      finish(
+        code === 0,
+        code === 0
+          ? undefined
+          : output.trim() ||
+              (code === null
+                ? 'Authentication check ended without an exit status.'
+                : `Authentication check exited with code ${code}.`)
+      )
+    )
   })
 }
 
@@ -1123,22 +1261,42 @@ function configuredAuthFailure(
   result: { ok: boolean; detail?: string }
 ): PreflightResult | null {
   if (result.ok) return null
-  const detail = redactSecrets(result.detail ?? 'No diagnostic output.', Object.values(route.env ?? {}))
-    .slice(-500).replace(/\s+/g, ' ').trim()
+  const detail = redactSecrets(
+    result.detail ?? 'No diagnostic output.',
+    Object.values(route.env ?? {})
+  )
+    .slice(-500)
+    .replace(/\s+/g, ' ')
+    .trim()
   const parsed = parseHarnessEnd({
-    exitCode: 1, signal: null, tail: detail,
+    exitCode: 1,
+    signal: null,
+    tail: detail,
     launch: { harness: route.harness, model: route.model },
   })
-  if (parsed.class === 'auth') return {
-    ok: false, code: 'auth-required',
-    message: parsed.evidence, details: { route: routeName, harness: route.harness },
+  if (parsed.class === 'auth') {
+    const signIn = harnessSignInCommand(route.harness)
+    const message =
+      signIn && !parsed.evidence.includes(signIn)
+        ? `${parsed.evidence.replace(/[\s.]+$/, '')}. Run ${signIn}.`
+        : parsed.evidence
+    return {
+      ok: false,
+      code: 'auth-required',
+      message,
+      details: { route: routeName, harness: route.harness },
+    }
   }
-  if (parsed.class === 'model') return {
-    ok: false, code: 'invalid-model',
-    message: parsed.evidence, details: { route: routeName, harness: route.harness, model: route.model },
-  }
+  if (parsed.class === 'model')
+    return {
+      ok: false,
+      code: 'invalid-model',
+      message: parsed.evidence,
+      details: { route: routeName, harness: route.harness, model: route.model },
+    }
   return {
-    ok: false, code: 'auth-check-failed',
+    ok: false,
+    code: 'auth-check-failed',
     message: `Configured authentication check for ${routeName} did not pass: ${detail} No worker was launched.`,
     details: { route: routeName, harness: route.harness },
   }
@@ -1272,7 +1430,11 @@ export async function validateHarnessModel(options: {
   const matches = Boolean(
     availableModels?.some((m) => {
       const lower = m.toLowerCase()
-      return lower === resolvedLower || lower === trimmedLower || lower === effortLower
+      return (
+        lower === resolvedLower ||
+        lower === trimmedLower ||
+        lower === effortLower
+      )
     })
   )
   if (!matches) {
@@ -1298,7 +1460,11 @@ export async function runPreflight(
   const host = options.env ?? hostEnvironmentFromProcess()
   const probes = options.probes ?? {}
   const warnings: string[] = []
-  if (route.runtime !== 't3' && !isValidModelToken(route.model)) {
+  if (
+    route.runtime !== 't3' &&
+    !route.omitModelFlag &&
+    !isValidModelToken(route.model)
+  ) {
     return {
       ok: false,
       code: 'invalid-model',
@@ -1393,11 +1559,20 @@ export async function runPreflight(
   // 3. Usage only ranks permitted candidates.
   let chose: string | undefined
   if (options.usage && usageCandidates?.length) {
-    const eligible = new Map(options.eligibility?.candidates.map((candidate) => [candidate.name, candidate.accountRef]))
+    const eligible = new Map(
+      options.eligibility?.candidates.map((candidate) => [
+        candidate.name,
+        candidate.accountRef,
+      ])
+    )
     const usage = await runUsageStep(
-      { candidates: usageCandidates.map((candidate) => ({
-        ...candidate, accountRef: candidate.accountRef ?? eligible.get(candidate.name) ?? undefined,
-      })) },
+      {
+        candidates: usageCandidates.map((candidate) => ({
+          ...candidate,
+          accountRef:
+            candidate.accountRef ?? eligible.get(candidate.name) ?? undefined,
+        })),
+      },
       options.usage.deps
     )
     route = usage.chosen.route
@@ -1467,11 +1642,7 @@ export async function runPreflight(
     }
   }
 
-  const rootFailure = rootSandboxFailure(
-    route,
-    routeName,
-    options.isRoot
-  )
+  const rootFailure = rootSandboxFailure(route, routeName, options.isRoot)
   if (rootFailure) {
     return {
       ok: false,
@@ -1502,7 +1673,11 @@ export async function runPreflight(
     }
   }
 
-  if (route.access !== 'standard' && options.probeHeadlessLaunch && HARNESS_LAUNCH_PROFILES[route.harness]?.fullAccessFlags.length) {
+  if (
+    route.access !== 'standard' &&
+    options.probeHeadlessLaunch &&
+    HARNESS_LAUNCH_PROFILES[route.harness]?.fullAccessFlags.length
+  ) {
     const refusal = await (probes.probeLaunch ?? probeHeadlessLaunch)(
       route,
       host,
@@ -1522,10 +1697,15 @@ export async function runPreflight(
   // unknown/failed command must not be mistaken for confirmed credentials.
   if (route.authCheck && route.authCheck.length > 0) {
     const installEnv = route.env ?? {}
-    const check = probes.runAuthCheck ?? ((command, env) => runConfiguredAuthCheck(command, host, env))
-    const authResult = await Promise.resolve().then(() => check(route.authCheck!, installEnv)).catch(
-      (error: unknown) => ({ ok: false, detail: error instanceof Error ? error.message : String(error) })
-    )
+    const check =
+      probes.runAuthCheck ??
+      ((command, env) => runConfiguredAuthCheck(command, host, env))
+    const authResult = await Promise.resolve()
+      .then(() => check(route.authCheck!, installEnv))
+      .catch((error: unknown) => ({
+        ok: false,
+        detail: error instanceof Error ? error.message : String(error),
+      }))
     const failure = configuredAuthFailure(route, routeName, authResult)
     if (failure) return failure
   }
@@ -1586,11 +1766,7 @@ export async function runPreflight(
 }
 
 export type InstallMcpToolsStatus =
-  | 'registered'
-  | 'missing'
-  | 'broken'
-  | 'unknown'
-  | 'unsupported'
+  'registered' | 'missing' | 'broken' | 'unknown' | 'unsupported'
 
 export type InstallMcpToolsResult = {
   status: InstallMcpToolsStatus
@@ -1698,6 +1874,20 @@ export async function checkInstallMcpTools(
     files = harnessConfigPaths({ ...host, homeDir: effectiveHome }, harness)
     configDir = files[0] ? dirname(files[0]) : effectiveHome
   }
+  // A profile that names its own config directory is judged only when that directory exists.
+  const namedConfigDir = Boolean(
+    route.env?.CLAUDE_CONFIG_DIR || route.env?.CODEX_HOME
+  )
+  const homeInstall =
+    !namedConfigDir &&
+    files.some((file) => {
+      const resolvedFile = resolve(file)
+      const resolvedHome = resolve(effectiveHome)
+      return (
+        resolvedFile === resolvedHome ||
+        resolvedFile.startsWith(resolvedHome + '/')
+      )
+    })
 
   let sawAnyFile = false
   let brokenPath: string | null = null
@@ -1714,7 +1904,11 @@ export async function checkInstallMcpTools(
         effectiveHome,
       }
     }
-    if (harness === 'claude' && state === 'missing' && claudeTextHas876Mcp(text)) {
+    if (
+      harness === 'claude' &&
+      state === 'missing' &&
+      claudeTextHas876Mcp(text)
+    ) {
       return {
         status: 'registered',
         warning: null,
@@ -1734,7 +1928,8 @@ export async function checkInstallMcpTools(
     }
   }
 
-  const canJudge = hasCustomHome || sawAnyFile || existsSync(configDir)
+  const canJudge =
+    hasCustomHome || sawAnyFile || existsSync(configDir) || homeInstall
   if (!canJudge) {
     return {
       status: 'unknown',
@@ -1770,7 +1965,13 @@ export async function ensureInstallMcpTools(
 ): Promise<InstallMcpToolsResult & { registeredAt?: string }> {
   const checked = await checkInstallMcpTools(route, cwd, host)
   if (checked.status !== 'missing') return checked
-  const target = checked.configPaths.find((path) => basename(path) !== '.mcp.json')
+  const homeRoot = resolve(checked.effectiveHome)
+  const target = checked.configPaths.find((path) => {
+    const resolvedPath = resolve(path)
+    if (basename(resolvedPath) === '.mcp.json') return false
+    if (resolvedPath === resolve(cwd, '.mcp.json')) return false
+    return resolvedPath === homeRoot || resolvedPath.startsWith(homeRoot + '/')
+  })
   if (!target) return checked
   const outcome = await register(route.harness as HarnessId, target).catch(
     (error: unknown) => ({
@@ -1778,13 +1979,18 @@ export async function ensureInstallMcpTools(
       detail: error instanceof Error ? error.message : String(error),
     })
   )
-  if (outcome.action !== 'configured' && outcome.action !== 'already-configured')
+  if (
+    outcome.action !== 'configured' &&
+    outcome.action !== 'already-configured'
+  )
     return {
       ...checked,
       warning: `${checked.warning} Registering it in ${target} failed: ${outcome.detail ?? outcome.action}.`,
     }
   const after = await checkInstallMcpTools(route, cwd, host)
-  return after.status === 'registered' ? { ...after, registeredAt: target } : after
+  return after.status === 'registered'
+    ? { ...after, registeredAt: target }
+    : after
 }
 
 /**
@@ -1813,7 +2019,10 @@ export async function checkLocalInstallBeforeLaunch(options: {
     routeName = options.resolved.routeName
   } else {
     const named = target!
-    if (named.harness && !Object.hasOwn(HARNESS_LAUNCH_PROFILES, named.harness)) {
+    if (
+      named.harness &&
+      !Object.hasOwn(HARNESS_LAUNCH_PROFILES, named.harness)
+    ) {
       return {
         ok: false,
         code: 'harness-unavailable',
@@ -1851,7 +2060,7 @@ export async function checkLocalInstallBeforeLaunch(options: {
       details: { route: routeName, harness: route.harness },
     }
   }
-  if (!isValidModelToken(route.model)) {
+  if (!route.omitModelFlag && !isValidModelToken(route.model)) {
     return {
       ok: false,
       code: 'invalid-model',
@@ -1899,19 +2108,26 @@ export async function checkLocalInstallBeforeLaunch(options: {
         launchProfile.binaries
       )
       if (!binary) {
-        const detail = `binary not found (${launchProfile.binaries.join(', ')})`
         return {
           ok: false,
           code: 'harness-unavailable',
-          message: `${route.harness} is not installed or did not start (${detail}). Install it or choose another route.`,
-          details: { harness: route.harness, detail },
+          message: missingToolMessage(route.harness),
+          details: {
+            harness: route.harness,
+            binaries: launchProfile.binaries,
+            source: launchProfile.source,
+          },
         }
       }
     }
   }
 
   if (options.checkAuth && route.authCheck && route.authCheck.length > 0) {
-    const auth = await runConfiguredAuthCheck(route.authCheck, env, route.env ?? {})
+    const auth = await runConfiguredAuthCheck(
+      route.authCheck,
+      env,
+      route.env ?? {}
+    )
     const failure = configuredAuthFailure(route, routeName, auth)
     if (failure) return failure
   }
