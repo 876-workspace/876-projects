@@ -610,12 +610,15 @@ export async function importPlanningFolder(
 
   let handedOverFrom: Awaited<ReturnType<typeof repository.retrieveRun>> = null
   let planLocked = false
+  // A Run that still pins the Plan outranks the one the folder first created:
+  // an earlier handover unpinned that one.
   const lockedRun =
-    [existingRunBySourceRef, existingRunByPlan].find(
-      (run) => run?.status === 'completed'
-    ) ??
+    (existingRunByPlan?.status === 'completed' ? existingRunByPlan : null) ??
     (existingPlan
       ? await repository.findCompletedRunForPlan(tenantId, existingPlan.id)
+      : null) ??
+    (existingRunBySourceRef?.status === 'completed'
+      ? existingRunBySourceRef
       : null)
   if (existingPlan?.status === 'completed' || lockedRun) {
     // A Run that only planned hands its Plan on to the next Run on the same
@@ -845,6 +848,11 @@ export async function importPlanningFolder(
     title: planFile.title,
     body: stripFileHeaderMetadata(planFile.body),
   }
+
+  // The planning Run delivered nothing: unpin the Plan so the next Run adopts
+  // it. This comes before every write, which a pinning completed Run refuses.
+  if (handedOverFrom && !input.dryRun && existingPlan)
+    await repository.releasePlanFromCompletedRuns(tenantId, existingPlan.id)
 
   let planId: string | null = null
   let planRevisionId: string | null = null
@@ -1168,10 +1176,6 @@ export async function importPlanningFolder(
   })
 
   let runId: string | null = null
-  if (handedOverFrom && !input.dryRun && planId) {
-    // The planning Run delivered nothing: unpin the Plan so the next Run adopts it.
-    await repository.releasePlanFromCompletedRuns(tenantId, planId)
-  }
   if (existingRun) {
     runId = existingRun.id
     // Active Runs follow the latest imported revision of their pinned Plan via

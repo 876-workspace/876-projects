@@ -1,8 +1,9 @@
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { writeInstalls } from './daemon/test-installs.js'
+import { envFileDir } from './runtimes/env-files.js'
 import {
   buildNativeWorkerCommand,
   NativeWorkerAccessError,
@@ -42,7 +43,13 @@ async function build(
       ...(chosen ? { access: chosen } : {}),
       onWarning: (warning) => warnings.push(warning),
     })
-    return { command, warnings }
+    const promptDir = envFileDir(homeDir)
+    const [promptFile] = await readdir(promptDir)
+    return {
+      command,
+      warnings,
+      prompt: await readFile(join(promptDir, promptFile!), 'utf8'),
+    }
   } finally {
     await rm(homeDir, { recursive: true, force: true })
   }
@@ -50,12 +57,14 @@ async function build(
 
 describe('native worker command access', () => {
   it('builds a worker command from the requested account and model with the install’s standard access', async () => {
-    const { command, warnings } = await build('standard')
+    const { command, warnings, prompt } = await build('standard')
     expect(command).toContain('CODEX_HOME=/codex-work')
     expect(command).toContain('--model gpt-test')
     expect(command).toContain('model_reasoning_effort="high"')
     expect(command).not.toContain('--dangerously-bypass-approvals-and-sandbox')
     expect(command).toContain('-u IS_SANDBOX')
+    expect(command).not.toContain('You are a delegated worker')
+    expect(prompt).toContain('You are a delegated worker')
     expect(warnings).toEqual([expect.stringContaining('using standard access')])
   })
 

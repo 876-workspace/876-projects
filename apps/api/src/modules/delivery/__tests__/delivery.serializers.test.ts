@@ -104,13 +104,17 @@ describe('delivery execution serializers (PROJ-258 and status mapping)', () => {
     expect(serialized.runtimeConfiguration).toBeNull()
   })
 
-  it('still rejects unknown keys in runtimeConfiguration other than session-end metadata', () => {
-    expect(() =>
+  it('ignores stored keys it does not know, at any depth, and still rejects bad values', () => {
+    expect(
       extractRuntimeConfiguration({
         ...VALID_RUNTIME_CONFIG,
-        unexpectedKey: 'boom',
+        unexpectedKey: 'kept by an older writer',
+        model: { ...VALID_RUNTIME_CONFIG.model, retired: true },
       })
-    ).toThrow(/Unrecognized key/)
+    ).toEqual(VALID_RUNTIME_CONFIG)
+    expect(() =>
+      extractRuntimeConfiguration({ ...VALID_RUNTIME_CONFIG, options: 'fast' })
+    ).toThrow()
   })
 
   it('normalizes stored British-spelled cancelled execution status to canceled for GET delivery/executions/:id', () => {

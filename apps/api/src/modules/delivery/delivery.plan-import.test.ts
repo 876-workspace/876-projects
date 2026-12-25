@@ -2492,6 +2492,56 @@ describe('delivery.plan-import', () => {
     expect(mocks.repositoryReleasePlan).not.toHaveBeenCalled()
   })
 
+  it('17d. unpins the planning Run before writing, when the next Run adopted the Plan (PROJ-870)', async () => {
+    const planningRun = {
+      id: 'imprun_done',
+      status: 'completed',
+      issueId: 'iss_1',
+      planId: 'plan_done',
+    }
+    const nextRun = {
+      id: 'imprun_next',
+      status: 'implementing',
+      issueId: 'iss_1',
+      planId: 'plan_done',
+      planRevisionId: 'rev_1',
+    }
+    mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+      id: 'plan_done',
+      status: 'draft',
+      updatedAt: 1000n,
+    })
+    mocks.repositoryRetrieveProjectRunBySourceRef.mockResolvedValue(planningRun)
+    mocks.repositoryFindRunByPlan.mockResolvedValue(nextRun)
+    mocks.repositoryFindCompletedRunForPlan.mockResolvedValue(planningRun)
+    mocks.repositoryRetrieveRun.mockResolvedValue(planningRun)
+    mocks.repositoryRunDeliveredWork.mockResolvedValue(false)
+    mocks.repositoryListRunsByIssue.mockResolvedValue([nextRun])
+    mocks.planPhasesListPhases.mockResolvedValue(ok([]))
+    mocks.plansRetrieve.mockResolvedValue(
+      ok({ page: { body: 'Old body', currentRevisionId: 'rev_1' } })
+    )
+    // The Plan repository refuses every write while a completed Run pins it.
+    mocks.plansUpdate.mockImplementation(async () =>
+      mocks.repositoryReleasePlan.mock.calls.length
+        ? ok({ page: { currentRevisionId: 'rev_2' } })
+        : { data: null, error: { code: 'plan/completed' } }
+    )
+    mocks.deliveryUpdateRun.mockResolvedValue(ok(nextRun))
+
+    const result = await importPlanningFolder(orgId, projectId, {
+      folder: 'planned-then-adopted',
+      files: [{ path: 'plan.md', content: '# Adopted plan\n\nNew body.' }],
+    })
+
+    expect(result.error).toBeNull()
+    expect(mocks.deliveryUpdateRun).toHaveBeenCalledWith(
+      orgId,
+      'imprun_next',
+      expect.objectContaining({ planRevisionId: 'rev_2' })
+    )
+  })
+
   it('18. returns plan/completed BEFORE plan or document writes when only the runSourceRef match is completed', async () => {
     mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
       id: 'plan_active_row',

@@ -12,6 +12,7 @@ import { expirePendingAccessRequests } from '../delivery/index.js'
 import { produceChildLostNotice } from '../delivery/delivery.notice-service.js'
 import {
   endClosedRunExecutions,
+  endNeverStartedExecutions,
   endSessionDescendants,
   endOrphanExecutions,
 } from '../delivery/delivery.execution-sweep.js'
@@ -668,6 +669,12 @@ export async function reconcile(
       include: {
         runtimeBinding: true,
         brief: { select: { key: true } },
+        assignedIssue: { select: { identifier: true, creatorActorId: true } },
+        run: {
+          select: {
+            issue: { select: { identifier: true, creatorActorId: true } },
+          },
+        },
         reports: {
           orderBy: [{ sequence: 'desc' }],
           select: {
@@ -941,6 +948,7 @@ export async function reconcileOrphans(
   return [
     ...(await endClosedRunExecutions(tx, tenantId, timestamp)),
     ...(await endOrphanExecutions(tx, tenantId, timestamp, observed)),
+    ...(await endNeverStartedExecutions(tx, tenantId, timestamp, observed)),
   ]
 }
 export { endClosedRunExecutions, endSessionDescendants }

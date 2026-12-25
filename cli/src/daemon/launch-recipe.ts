@@ -15,8 +15,13 @@ import {
   forwardCodexMcpEnv,
   headlessAccessFor,
 } from '../harnesses/command.js'
+import {
+  discardWorkerPrompt,
+  workerPromptInput,
+} from '../harnesses/worker-prompt-input.js'
 import type { DelegationApi } from './delegations.js'
-import { buildWorkerPreamble } from './launch/worker-prompt.js'
+import { delegationReader } from './independent.js'
+import { buildLaunchPreamble } from './launch/worker-prompt.js'
 import { resolveLaunchWithSdk, type LaunchTarget } from './launch-target.js'
 import {
   readDelegationAccess,
@@ -115,7 +120,8 @@ export async function buildLaunchRecipe(input: {
       `Projects could not read execution: ${executionResult.error.message}`
     )
   const execution = executionResult.data
-  if (!execution.briefId || !execution.parentExecutionId)
+  const launcherId = delegationReader(execution, executionId)
+  if (!execution.briefId || !launcherId)
     throw new LaunchRecipeError(
       'invalid-request',
       'Recipe requires a delegated Brief and parent execution.',
@@ -123,11 +129,9 @@ export async function buildLaunchRecipe(input: {
     )
   const [briefResult, recorded, routing, run] = await Promise.all([
     projects.delivery.briefs.retrieve(organizationId, execution.briefId),
-    projects.delivery.delegations.list(
-      organizationId,
-      execution.parentExecutionId,
-      { taskId: executionId }
-    ),
+    projects.delivery.delegations.list(organizationId, launcherId, {
+      taskId: executionId,
+    }),
     projects.agentConfiguration.routing(organizationId),
     projects.delivery.runs.retrieve(organizationId, execution.runId),
   ])
@@ -409,7 +413,7 @@ export async function buildLaunchRecipe(input: {
     : null
   const issued = await api.launch.issueDelegationToken(executionId, {
     ttlSeconds,
-    createdByExecutionId: execution.parentExecutionId,
+    createdByExecutionId: execution.parentExecutionId ?? undefined,
     additionalCapabilities: input.grants,
     capabilities: input.capabilities,
   })
@@ -420,6 +424,7 @@ export async function buildLaunchRecipe(input: {
       'invalid-credentials'
     )
   let envFile: string | undefined
+  let command: string[] | undefined
   try {
     const child = buildChildEnv(
       nonInteractiveGitEnv(process.env),
@@ -438,29 +443,34 @@ export async function buildLaunchRecipe(input: {
       headlessInstallEnv(route)
     )
     if (child.error) throw new Error(child.error)
-    const prompt = buildWorkerPreamble({
+    const prompt = buildLaunchPreamble({
+      role: execution.role,
       brief: briefResult.data,
       cwd,
       continuationNote: execution.continuationNote,
       harness: route.harness,
     })
-    const command = scopedWorkerCommand(
-      forwardCodexMcpEnv(
-        buildDelegatedHarnessCommand(
-          {
-            taskId: execution.taskId ?? executionId,
-            briefId: execution.briefId,
-            harness: route.harness,
-            model: model.omitModelFlag ? undefined : model.rawModelIdentifier,
-            omitModelFlag: model.omitModelFlag,
-            effort: route.effort,
-            access: 'trusted',
-            cwd,
-          },
-          prompt,
-          { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+    command = scopedWorkerCommand(
+      await workerPromptInput(
+        forwardCodexMcpEnv(
+          buildDelegatedHarnessCommand(
+            {
+              taskId: execution.taskId ?? executionId,
+              briefId: execution.briefId,
+              harness: route.harness,
+              model: model.omitModelFlag ? undefined : model.rawModelIdentifier,
+              omitModelFlag: model.omitModelFlag,
+              effort: route.effort,
+              access: 'trusted',
+              cwd,
+            },
+            prompt,
+            { claudeConfigDir: route.env?.CLAUDE_CONFIG_DIR }
+          ),
+          Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
         ),
-        Object.keys(child.env).filter((key) => key.startsWith('PROJECTS_'))
+        route.harness,
+        host.homeDir
       ),
       executionId,
       undefined,
@@ -519,7 +529,7 @@ export async function buildLaunchRecipe(input: {
     })
     const recipe = await projects.delivery.delegations.recipe(
       organizationId,
-      execution.parentExecutionId,
+      launcherId,
       draft
     )
     if (recipe.error)
@@ -529,6 +539,7 @@ export async function buildLaunchRecipe(input: {
     return { ...recipe.data, expiresAt: issued.data.expiresAt }
   } catch (error) {
     if (envFile) await rm(envFile, { force: true }).catch(() => undefined)
+    await discardWorkerPrompt(command)
     await api.launch
       .revokeDelegationToken(issued.data.id)
       .catch(() => undefined)

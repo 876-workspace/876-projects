@@ -362,7 +362,8 @@ export const verifyDelegationTokenBodySchema = z.strictObject({
   token: z.string().trim().min(1).max(500),
 })
 export const refreshDelegationTokenBodySchema = z.strictObject({
-  parentExecutionId: z.string().trim().min(1),
+  /** Omitted for an independent launch, whose token no session created. */
+  parentExecutionId: z.string().trim().min(1).optional(),
   ttlSeconds: z.number().int().min(60).max(86400),
 })
 
@@ -656,6 +657,8 @@ export const completeRunBodySchema = z.strictObject({
   taskResolutions: z.array(finalTaskResolutionSchema).max(100).optional(),
   /** Close tasks left open as canceled and record them as unfinished work. */
   recordOpenTasksUnfinished: z.boolean().optional(),
+  /** Complete although Briefs are unfinished, and record why. */
+  openBriefsReason: z.string().trim().min(1).max(1000).optional(),
   waivers: z.array(finalizationWaiverSchema).max(100).optional(),
   /** Optional behaviour changes drafted by the finishing agent on Run completion. */
   behaviourChanges: z
@@ -1240,7 +1243,10 @@ export const delegationTargetBodySchema = z.strictObject({
 
 export const createDelegationBodySchema = z
   .strictObject({
-    parentExecutionId: requiredText(200),
+    /** The launcher. With `independent` it is recorded, never made the parent. */
+    parentExecutionId: requiredText(200).optional(),
+    /** Launch a top-level orchestrator on a Brief, Issue or Run of its own. */
+    independent: z.boolean().optional(),
     task: z.string().trim().min(1).max(100000).optional(),
     briefId: requiredText(200).optional(),
     title: requiredText(300).optional(),
@@ -1268,6 +1274,25 @@ export const createDelegationBodySchema = z
     message: 'Provide task or briefId when creating a delegation.',
     path: ['task'],
   })
+  // TODO(guidance): refusal for a delegation with no launcher.
+  .refine((data) => data.independent || Boolean(data.parentExecutionId), {
+    message: 'parentExecutionId is required unless independent is true.',
+    path: ['parentExecutionId'],
+  })
+  // TODO(guidance): refusal for an independent launch of another role.
+  .refine(
+    (data) => !data.independent || !data.role || data.role === 'orchestrator',
+    { message: 'An independent launch is an orchestrator.', path: ['role'] }
+  )
+  // TODO(guidance): refusal for an independent launch with no work of its own.
+  .refine(
+    (data) =>
+      !data.independent || Boolean(data.briefId || data.issue || data.runId),
+    {
+      message: 'An independent launch needs a briefId, issue or runId.',
+      path: ['briefId'],
+    }
+  )
 
 export const listDelegationsQuerySchema = z.strictObject({
   taskId: requiredText(200).optional(),

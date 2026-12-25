@@ -10,7 +10,11 @@ import { normalizeLedgerRow } from './usage-ledger.js'
 import { createUsageDependencies, type UsageStepDeps } from './usage-preflight.js'
 import { runPreflight, type RunPreflightOptions } from './preflight.js'
 import { parseHarnessEnd } from './quota-parsers.js'
-import { installRefusalRecord, installScope } from './account-refusal.js'
+import {
+  authRefusalDetail,
+  installRefusalRecord,
+  installScope,
+} from './account-refusal.js'
 import { usageReadingAge } from '@876/projects/usage-ledger'
 import { quotaCheckIn, type FleetStatus } from '@876/projects'
 import { buildFleetContext, formatFleetContext, type FleetContext } from '../fleet-context.js'
@@ -187,7 +191,7 @@ export async function commandUsage(
         // The refusal belongs to this install, so other installs of the account keep launching.
         const install = installScope(await machineId(host.homeDir), harness, (deps.route ?? matching?.[1])?.env, host.homeDir)
         await usage.ledger.recordRoute(installRefusalRecord({ harness, accountRef: resolvedAccountRef, install,
-          detail: parsed.evidence, observedAt: now, observedByExecutionId: null }))
+          detail: await authRefusalDetail(harness, parsed.evidence, host.homeDir), observedAt: now, observedByExecutionId: null }))
       }
     }
     out.log(JSON.stringify(parsed))
