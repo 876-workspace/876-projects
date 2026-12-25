@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798195360,
+  "project": "PROJ",
+  "planId": "wpg_01a2accb8ddb74ed998cfe2dfb743a49",
+  "runId": "imprun_01a2accb93bb735484458b19a616c0d2",
+  "issueId": "iss_01a2acc5b11f72049b862d46e017439a",
+  "issue": "PROJ-1347",
+  "goal": "api-spend-in-the-usage-ring",
+  "goalId": "ms_01a2acc4ce757433902728f7543eebd7",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2accb8ddb74ed998cfe2dfb743a49",
+      "action": "created",
+      "base": {
+        "title": "API spend in the usage ring",
+        "body": "## Summary\n\nPeople who pay API prices see this month's spend, their balance and their own monthly limit in the usage ring, beside subscriptions. The amount comes from the provider where it offers one. Where it does not, Projects uses the cash estimate of the usage it captured, and says so.\n\n## What it builds on\n\n| From | Used for |\n| --- | --- |\n| \"AI usage and cost accounting\", Phases 6 and 8 | Cash per account and day, and how a request was paid |\n| \"One usage report format\", all code phases | Account reports, readers, exact amounts |\n| \"More subscriptions in the usage ring\", Phases 1 and 4 | `accounts connect`, and which accounts count |\n\n## What each provider offers\n\nRead on 2026-12-25. The research file has the links.\n\n| Provider | Spend | Balance | Key it needs |\n| --- | --- | --- | --- |\n| OpenAI | Per day | No | Administrator key of the organization |\n| Anthropic | Per day, in cents | No | Administrator key. A personal Console account cannot make one |\n| OpenRouter | Day, week and month of the key | Yes | The normal key. An organization's credits need a management key |\n| DeepSeek | No | Yes | The normal key |\n| Vercel AI Gateway | Per day, on paid Pro and Enterprise plans | Yes | The normal key |\n| GitHub Copilot | Charged amount of the month | No | Token with the billing permission |\n| Others | Estimate from captured usage | No | None |\n\n## Decisions\n\n- [Reported spend replaces estimated spend](decisions/D01-reported-spend-replaces-estimated-spend.md)\n- [What the ring shows for an API account](decisions/D02-what-the-ring-shows-for-an-api-account.md)\n- [A spend limit belongs to an account and only warns](decisions/D03-a-spend-limit-belongs-to-an-account-and-only-warns.md)\n- [Administrator keys](decisions/D04-administrator-keys.md)\n\n## Phases\n\n| Phase | Name | Issues | Brief |\n| --- | --- | --- | --- |\n| 1 | Spend in the report and in storage | PROJ-1348 | briefs/01-spend-in-the-report-and-in-storage.md |\n| 2 | Provider spend readers | PROJ-1349 | briefs/02-provider-spend-readers.md |\n| 3 | Spend limit of an account | PROJ-1350 | briefs/03-spend-limit-of-an-account.md |\n| 4 | API accounts in the ring and sheet | PROJ-1351 | briefs/04-api-accounts-in-the-ring-and-sheet.md |\n| 5 | Guide for tracking API spend | PROJ-1352 | briefs/05-guide-for-tracking-api-spend.md |\n\nEach phase needs the one before it. Claude Duet writes Phases 1 to 4. The orchestrator writes Phase 5.\n\n## Risks\n\n- **Administrator keys can do more than read costs.** They stay on one machine, and the guide shows the narrowest key that a provider allows.\n- **Providers report late.** Today's spend is often incomplete. The screen shows the time of the figure.\n- **No API account is available for a test here** apart from Vercel. The others are tested on the providers' documented answers.\n- **Money is private.** Every new field passes the rule about who sees money.\n\n## Verification\n\n- Each phase runs the test files its Brief names and the typecheck of the packages it touches.\n- After the release: compare one Vercel account with its dashboard, and one estimated account with its captured usage.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a2acc4ce757433902728f7543eebd7",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2acc5b11f72049b862d46e017439a",
+      "action": "updated"
+    },
+    "briefs/01-spend-in-the-report-and-in-storage.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2accb9d8a77f091ea56930efac4e2",
+      "action": "created",
+      "base": {
+        "title": "Spend in the report and in storage",
+        "objective": "An account has spend per day from two sources, the provider and captured usage, and one function gives the month without counting anything twice.",
+        "body": "## Objective\n\nAn account has spend per day from two sources, the provider and captured usage, and one function gives the month without counting anything twice.\n\n## Scope\n\n- `sdk/src/ai-report/contract.ts` and a new `sdk/src/ai-report/spend.ts`\n- `apps/api/prisma/schema/delivery.prisma` and a migration\n- `apps/api/src/modules/delivery/delivery.account-reports.ts` and a new `delivery.account-spend.ts`\n\nRead every decision first. Check that these exist: `sdk/src/ai-report/contract.ts`, `accounts connect` in the CLI, `UsageDailyTotal` with `cash` and `accountId` in the schema. If one is missing, stop and report which plan is not merged.\n\n## Requirements\n\n### 1. Report\n\n`accountReportSchema` gets:\n\n```ts\nspend: z.strictObject({\n  days: z.array(z.strictObject({\n    day: z.string().regex(/^\\d{4}-\\d{2}-\\d{2}$/),   // UTC\n    currency: z.string().regex(/^[A-Z]{3}$/),\n    amount: decimalText,                            // after discounts, before credits; can be negative\n    final: z.boolean(),\n  })).max(70),\n  /** When the provider last updated its data, if it says so. */\n  refreshedAt: unixSeconds.optional(),\n}).optional()\n```\n\n- `spend` is allowed only with an `ok` read. A day and currency occur once.\n- Days are replaced one by one. A day that is not in the report keeps its value, because reports hold only the latest days.\n- Some providers give only a total for the month. Then `spend.month` is used instead of `days`: `{ month: 'YYYY-MM', currency, amount }`. Exactly one of the two is present.\n\n### 2. Storage\n\n`AccountSpendDay`: tenant, account, day, currency, amount `Decimal(28,12)`, `final`, `refreshedAt`, `observedAt`. The key is tenant, account, day and currency. `AccountSpendMonth` holds the same for a month.\n\nCaptured cash is not copied. Read it from `UsageDailyTotal` by `accountId`.\n\nThe heartbeat rules for older reports, unknown accounts and `unchanged` apply to spend too. A failed read keeps what is stored.\n\n### 3. Month\n\n```ts\nexport type AccountMonth = {\n  month: string                    // YYYY-MM, UTC\n  currency: string\n  amount: Decimal\n  basis: 'reported' | 'estimated' | 'mixed'\n  soFar: boolean                   // the present day is in it\n  captured: Decimal | null         // cash of captured usage in the same days\n  incompleteSessions: number       // from the captured part\n  asOf: number                     // the oldest time among the figures used\n}\nexport function accountMonth(days: {\n  day: string; reported: { amount; final } | null; captured: { amount } | null\n}[], month: string, today: string): AccountMonth\n```\n\nIt follows D01. Test it with this table, in USD:\n\n| Day | Reported | Captured | Used |\n| --- | --- | --- | --- |\n| 1 | 4.00, final | 3.10 | 4.00 |\n| 2 | None | 2.50 | 2.50 |\n| 3 | 0.00, final | None | 0.00 |\n| 4, today | 1.00, not final | 1.80 | 1.80 |\n\nThe month is 8.30, `mixed`, so far, captured 7.40.\n\n- A month total from the provider replaces all days when it is larger than their captured sum or the month has ended. The basis is `reported`.\n- More than one currency gives one `AccountMonth` each. Nothing is converted.\n- Captured cash with unknown funding is not included.\n\n### 4. API\n\nThe account in the fleet and summary answers gets `spend: AccountMonth[] | null` and `lastSevenDays: { day, currency, amount, basis }[]`. `null` means that the viewer may not see money, or that the account has none; `spendRestricted` tells which. The rule is D10 of the plan \"AI usage and cost accounting\": the owner and organization administrators.\n\nLoad it for all accounts of an answer with at most two queries.\n\n## Out of scope\n\nReaders, limits and screens.\n\n## Verification\n\n- The table above, a month that begins and ends, a refund that makes a day negative, two currencies.\n- Database: a day that is corrected, an older report after a newer one, a failed read.\n- Access: owner, administrator, member, another tenant.\n- Typecheck of every package that you touch.\n\n## Deliverables\n\nThe code, the migration, the tests, a changeset, and `plans/api-spend-in-usage-ring/reports/01-spend-in-the-report-and-in-storage.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "sdk/src/ai-report/contract.ts",
+          "sdk/src/ai-report/spend.ts",
+          "apps/api/prisma/schema/delivery.prisma",
+          "apps/api/src/modules/delivery/delivery.account-reports.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-provider-spend-readers.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2accba124727e9da10100df472afc",
+      "action": "created",
+      "base": {
+        "title": "Provider spend readers",
+        "objective": "Projects reads the spend or balance that OpenAI, Anthropic, OpenRouter, DeepSeek, Vercel and GitHub report.",
+        "body": "## Objective\n\nProjects reads the spend or balance that OpenAI, Anthropic, OpenRouter, DeepSeek, Vercel and GitHub report.\n\n## Scope\n\n`cli/src/daemon/ai-readers/`: new `openai-api.ts`, `anthropic-api.ts`, `deepseek.ts`; more in `openrouter.ts`, `vercel.ts`, `github-copilot.ts`. Read D04 and the research file.\n\nAn OpenAI or Anthropic API account is a different account from a ChatGPT or Claude subscription. The provider is the same, and the account's kind is `api`.\n\n## Requirements\n\n### 1. OpenAI\n\n`GET https://api.openai.com/v1/organization/costs?start_time=<unix>&bucket_width=1d&limit=35`, from the first day of the previous month. Follow `next_page` until `has_more` is false, with the same filters.\n\n- Add up `results[].amount.value` per bucket. The value is a JSON number: read its text from the answer before it becomes a float, or round to 12 places and say so in the report.\n- `currency` becomes upper case. An empty `results` is a day with 0. A missing bucket is no value.\n- With `--project <id>` in `connect`, add `project_ids`. The account's name then says that it covers one project.\n- 401 is `key-refused`. 403 is `key-refused` with the note that a normal key cannot read costs.\n\n### 2. Anthropic\n\n`GET https://api.anthropic.com/v1/organizations/analytics/cost` with `starting_at`, `time_bucket_width=1d`, `order_by=time`, and the headers `anthropic-version`, `anthropic-beta: analytics-usage-cost-2026-08-24` and `x-api-key`. Follow `next_page`.\n\n- `cost.amount` is text in **cents**. Divide by 100 by moving the decimal point.\n- It is the cost before credits, so an account that uses granted credits shows spend that was not charged. Say so in the account's note.\n- Days without cost have no row. Every past day up to `data_refreshed_at` without a row is 0.\n- `data_refreshed_at` becomes `refreshedAt`. A day is final when it ended before that time by the margin that the page names; if it names none, use 24 hours.\n- Before the request, `connect` says: \"A personal Claude Console account cannot make this key. Without it, Projects estimates your spend.\"\n\n### 3. OpenRouter\n\n`usage_monthly` from `/api/v1/key` is the month of this key, in UTC. Send it as `spend.month`. `byok_usage_monthly` is what the person's own provider keys used and is not money paid to OpenRouter, so leave it out. The balance stays `total_credits` − `total_usage`, when the key may read it.\n\nWhen several keys of one OpenRouter account are connected, the balance belongs to the account and appears once.\n\n### 4. DeepSeek\n\n`GET https://api.deepseek.com/user/balance`: one balance `credits` per currency from `total_balance`. No spend: it comes from captured usage. `is_available: false` makes no limit. It is shown as \"No credit left\".\n\n### 5. Vercel AI Gateway\n\n- `GET https://ai-gateway.vercel.sh/v1/report?start_date&end_date&group_by=day`. Read the page for the field of the cost. When the plan does not allow the report, remember it for a day, and use captured usage without showing an error.\n- Usage paid by a Token Pass is not spend. Find out from the page whether the report includes it, and leave it out if it can be told apart. If not, use the report only for accounts without a pass.\n\n### 6. GitHub Copilot\n\nSend the sum of `netAmount` of the present month as `spend.month` in USD. The plan's price is not in it.\n\n### 7. All\n\n- Costs change slowly: read them once an hour, and after midnight UTC the last three days again. Balances follow the normal interval. Limits and costs of one account can have different times; keep a time for each.\n- One failed address does not discard the other answers of the reader. The account has the reason of the failed part.\n- A test per reader lists the addresses it called. Nothing else may be called with an administrator key.\n\n## Out of scope\n\nGoogle, Azure, Amazon and xAI billing.\n\n## Verification\n\n- Each reader with the documented answer, two pages, a day without cost, a missing day, a refused key, and a plan without the report.\n- Exact amounts: Anthropic `\"12345.678901\"` cents is 123.45678901 USD; three OpenAI values whose float sum has an error.\n- Typecheck of `cli` and `sdk`.\n\n## Deliverables\n\nThe code, the tests, a changeset, and `plans/api-spend-in-usage-ring/reports/02-provider-spend-readers.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/03-spend-limit-of-an-account.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2accba4db704a9d7c9ddba48ddb83",
+      "action": "created",
+      "base": {
+        "title": "Spend limit of an account",
+        "objective": "The owner of an API account sets a monthly amount and gets a notice when it is nearly used and when it is used up.",
+        "body": "## Objective\n\nThe owner of an API account sets a monthly amount and gets a notice when it is nearly used and when it is used up.\n\n## Scope\n\n- `Account` in `delivery.prisma`, the accounts service and routes, `sdk/src/resources/`\n- `delivery.notice-service.ts`\n- The account's settings in `src/features/fleet/` beside `account-keepalive-settings.tsx`, and `eight76 accounts`\n\nRead D03 first.\n\n## Requirements\n\n- `Account.spendLimitAmount Decimal(18,4)?` and `spendLimitCurrency`. Both or neither. Above 0.\n- `PUT /delivery/accounts/:accountRef/spend-limit` with `{ amount, currency }` or null, in the form of the existing `keep-alive` route. The owner may change it, and an administrator for an account without an owner. Others get the same answer as for the keep-alive setting.\n- Only accounts of the kind `api` can have one. An `install` account whose captured usage has cash can have one too.\n- After new spend arrives for an account, compare its month with the limit, in the same currency only. At 80% and 100% create one notice for the owner, once per month, step and limit. A raised limit allows the steps again.\n- Notice: \"OpenAI API spend reached 80% of your 50 USD limit for December\", with \"estimated\" when the basis is not `reported`. Its link opens the account.\n- Captured spend changes often. Do the check at most once per account and heartbeat, and only when the account has a limit.\n- Form: an amount, the currency from the account's spend, and the text \"Projects tells you when you get close. It never stops your work.\" Removing the limit is one action.\n- `eight76 accounts spend-limit <name> <amount> [--currency USD] | --clear`.\n- No code path that admits or refuses a launch reads this limit. Add no check there.\n\n## Out of scope\n\nLimits per week or project, and limits that a provider enforces.\n\n## Verification\n\n- Service tests: owner, administrator, member; kinds; other currency; each step once; a raised limit; a new month.\n- One component test: a failed save keeps the text that was typed.\n- Typecheck and lint.\n\n## Deliverables\n\nThe code, the migration, the tests, a changeset, and `plans/api-spend-in-usage-ring/reports/03-spend-limit-of-an-account.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "sdk/src/resources/",
+          "src/features/fleet/"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/04-api-accounts-in-the-ring-and-sheet.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2accba8827105b050b35cca115fe6",
+      "action": "created",
+      "base": {
+        "title": "API accounts in the ring and sheet",
+        "objective": "A person who pays API prices opens the usage sheet and sees what they spent this month, how much of their limit is used, and what is left on their balance.",
+        "body": "## Objective\n\nA person who pays API prices opens the usage sheet and sees what they spent this month, how much of their limit is used, and what is left on their balance.\n\n## Scope\n\n- `sdk/src/usage-summary.ts`\n- `src/features/usage/`: ring, sheet, `usage-account-card.tsx`, `usage-account-row.tsx`, and a new `usage-spend-block.tsx`\n- `src/features/fleet/account-card.tsx`; `cli/src/daemon/usage-command.ts`; `mcp/src/usage-tools.ts`\n\nRead D01, D02 and `.agents/rules/frontend/index.md` first.\n\n## UI specification\n\n### Overview\n\nAPI accounts are in the same list as subscriptions and use the same card, meter and text styles.\n\n### Layout of a card\n\n```text\nOpenAI API                                   63%\nWork account\n\n$31.50 of your $50.00 limit      December, so far\n[=================>          ]\n\nLast 7 days  [small columns]          $12.80\nBalance                               $18.20\nReported by OpenAI, 2 hours ago\n```\n\n- Row in the list: name, \"$31.50 this month\", and the share when there is one.\n- Without a limit: the amount in the place of the share, no meter, and for the owner the link \"Set a monthly limit\".\n- The lines for the last seven days and the balance appear only when there is data.\n\n### Ring\n\n| Situation | Ring |\n| --- | --- |\n| At least one counted account has a share | The fullest share, as today |\n| No share, but spend | The amount without an arc: \"$42\", \"$1.2k\", in the neutral colour |\n| Several currencies and no share | An empty ring; the sheet has the amounts |\n| The viewer may not see money | The account does not count |\n\nThe label for screen readers says it in full: \"API spend this month: 42 US dollars, no limit set\".\n\n### Texts\n\n| Situation | Text |\n| --- | --- |\n| Reported | \"Reported by OpenAI, 2 hours ago\" |\n| Estimated | \"Estimated from work in Projects\" with the explanation \"Use outside Projects is not included.\" |\n| Mixed | \"Partly estimated\" with the days that are |\n| Use outside Projects | \"Projects captured $41.00 of it\" |\n| Above the limit | \"$58.00 of your $50.00 limit\", in the negative tone, 116% |\n| DeepSeek without credit | \"No credit left\" |\n| Failed read | The reason and the next step, below the last known amount and its age |\n\n### Sheet\n\nAbove the list, when at least one account has spend: \"API spend this month\", one line per currency. It is the sum of the accounts the person can see. It never includes subscription prices or API-price value.\n\n### Responsive and accessibility\n\nAs the existing cards. The columns have a text with the same numbers. Tone is never the only sign.\n\n## Requirements\n\n- The summary calculates everything. The components only format it.\n- Amounts come from decimal text. Below 1 USD show four decimals, as `formatUsdAmount` does.\n- The browser makes no additional request.\n- \"Open history\" on the card leads to the page of the plan \"AI usage and cost accounting\", with the measure \"Paid\" and the account, if that page exists.\n- `eight76 usage` has a column SPEND when an account has any. `--json` has `spend`.\n- `usage.summary` for agents says for API accounts: \"OpenAI API: 31.50 USD this month (reported), 63% of the limit\". It leaves out what the caller may not see.\n\n## Out of scope\n\nCharts over months, and forecasts.\n\n## Verification\n\n- Summary tests: each row of the ring table; two accounts with one limit; restricted money; above the limit; mixed.\n- Existing ring and sheet tests stay green for people without API accounts, with no difference in the output.\n- Screenshots at 390 and 1440 pixels, light and dark: with a limit, without one, and only a balance, if you can run the app.\n- Typecheck and lint.\n\n## Deliverables\n\nThe code, the tests, a changeset, and `plans/api-spend-in-usage-ring/reports/04-api-accounts-in-the-ring-and-sheet.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [
+          "sdk/src/usage-summary.ts",
+          "src/features/usage/",
+          "src/features/fleet/account-card.tsx",
+          "cli/src/daemon/usage-command.ts",
+          "mcp/src/usage-tools.ts"
+        ],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/05-guide-for-tracking-api-spend.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2accbac24748c853f030819be100b",
+      "action": "created",
+      "base": {
+        "title": "Guide for tracking API spend",
+        "objective": "A person who pays API prices connects their account, sets a limit, and understands where the amount comes from.",
+        "body": "## Objective\n\nA person who pays API prices connects their account, sets a limit, and understands where the amount comes from.\n\n## Scope\n\nOne guide in the documentation of the Projects project in 876 Projects, written by the orchestrator after the release.\n\n## Requirements\n\n- Per provider: the key, the least access it needs, what it can do besides, and the command.\n- For Anthropic: who can make an administrator key, and what happens without one.\n- Reported, estimated and partly estimated, with one example of a day of each.\n- Why the amount differs from the bill: credits, tax, late reports, use outside Projects.\n- The monthly limit of an account beside the usage budget of a project, with one example each.\n- Who can see the amounts.\n\n## Constraints\n\nPublish with the `docs.write` workflow. Say which providers were checked with a real account.\n\n## Verification\n\nCompare one Vercel account with its dashboard. Run `docs.check`.\n\n## Deliverables\n\nThe guide, and `plans/api-spend-in-usage-ring/reports/05-guide-for-tracking-api-spend.md`.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-reported-spend-replaces-estimated-spend.md": {
+      "kind": "decision",
+      "id": "impdec_01a2accbaf717511adee2b7d75e9e905",
+      "action": "created",
+      "base": {
+        "title": "Reported spend replaces estimated spend",
+        "body": "The same request can be in the provider's cost report and in captured usage. Adding both counts it twice.\n\n- For each account and UTC day, the provider's amount is used when there is one, and otherwise the captured cash.\n- A day that the provider has not finished, the present day in most cases, uses the larger of the two and is marked \"so far\".\n- An account's month is the sum of its days. It is `reported` when all past days are, `estimated` when none is, and otherwise `mixed`.\n- One provider account can have several keys, people and tools. Its report covers all of them, also use outside Projects. The screen shows how much of it Projects captured: \"Projects captured 41 of 63 USD\".\n- An account is matched by the account that the key belongs to, and never by its name.\n\nThe bill decides. The estimate fills the days without one.",
+        "consequences": "A day's amount can change when the provider reports it. The history keeps the last value of each source."
+      }
+    },
+    "decisions/D02-what-the-ring-shows-for-an-api-account.md": {
+      "kind": "decision",
+      "id": "impdec_01a2accbb05d759f9a7b85c30a364673",
+      "action": "created",
+      "base": {
+        "title": "What the ring shows for an API account",
+        "body": "The ring shows the used share of a limit. Spend has no share without a limit.\n\n| Account | In the ring |\n| --- | --- |\n| The owner set a monthly limit | Spend ÷ limit |\n| The provider's key has its own limit (OpenRouter) | The fuller of the two |\n| Only a balance | Not counted. The card shows the balance |\n| Neither | Not counted. The card shows the spend |\n\n- A person whose only accounts are without a share sees the month's spend as text in the place of the ring: \"$42\". It has no arc and no warning colour.\n- The ring stays one number: the fullest share of all counted accounts. Shares are never averaged, and spend of several accounts is added only in the sheet and only in one currency.\n\nA made-up limit would make the colour meaningless.",
+        "consequences": "The sheet suggests a limit to owners who have none, once."
+      }
+    },
+    "decisions/D03-a-spend-limit-belongs-to-an-account-and-only-warns.md": {
+      "kind": "decision",
+      "id": "impdec_01a2accbb15b7602a4943ed830be1c95",
+      "action": "created",
+      "base": {
+        "title": "A spend limit belongs to an account and only warns",
+        "body": "`usage.budget` covers an organization, team or project, and measures captured usage. A person with an API account thinks about that account's bill.\n\n- An account has an optional monthly limit: amount and currency. Its owner sets it. For an account without an owner, an organization administrator does.\n- It is compared with the account's spend, which includes use outside Projects when the provider reports it.\n- At 80% and 100% the owner gets a notice, once per month and step.\n- It never refuses or stops work.\n- The month is the UTC calendar month, as in the providers' reports.\n\nThe bill is per account.",
+        "consequences": "Both exist. The budget is about work, and the limit about an account. The guide explains it with one example each."
+      }
+    },
+    "decisions/D04-administrator-keys.md": {
+      "kind": "decision",
+      "id": "impdec_01a2accbb24573d1bd2978c4777eda1c",
+      "action": "created",
+      "base": {
+        "title": "Administrator keys",
+        "body": "OpenAI and Anthropic give costs only to administrator keys. Such a key can also change members and keys.\n\n- The key follows the rule for all keys: a private file on one machine, never sent to the server.\n- `accounts connect` says what the key can do before it asks, and names the narrowest kind the provider offers. For Anthropic Enterprise it is a key with the scope `read:analytics`.\n- The reader calls only the cost addresses. A test checks the list of addresses it can call.\n- The key is never in the environment of a worker or of another tool.\n- Without such a key, the account works with estimates. Nothing asks for the key again.\n\nExact spend is useful but not worth a risk that the person did not choose.",
+        "consequences": "The guide advises against using a machine that other people can use."
+      }
+    },
+    "runbook.md": {
+      "kind": "runbook",
+      "id": "pdoc_01a2accb8f4f7552b8c5cd1ad3b4371d",
+      "action": "unchanged",
+      "base": {
+        "body": "# Runbook\n\n## Roles\n\n- **Claude Duet** writes Phases 1 to 4 in its cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.\n- **The orchestrator** reviews and merges each pull request, updates 876 Projects, releases, and writes Phase 5.\n\n## Needed before the start\n\nAll three other plans; from \"AI usage and cost accounting\" at least Phases 1 to 8.\n\n## Status\n\n| Phase | Branch | Needs | Pull request | Status |\n| --- | --- | --- | --- | --- |\n| 1 | `feature/api-spend-in-usage-ring-01-spend-storage` |  | | After the plans above |\n| 2 | `feature/api-spend-in-usage-ring-02-spend-readers` | 1 | | After Phase 1 |\n| 3 | `feature/api-spend-in-usage-ring-03-spend-limit` | 2 | | After Phase 2 |\n| 4 | `feature/api-spend-in-usage-ring-04-ring-and-sheet` | 3 | | After Phase 3 |\n| 5 | None | Release | | After the release |\n\nEvery pull request goes into `feature/api-spend-in-usage-ring`. Each branch starts from the one before it when that one is not merged yet.\n\n## Review of each phase, by the orchestrator\n\n1. Read the report and the changed files, then the parts with risk: money, access, keys and migrations.\n2. Run the test files of the Brief and the typecheck of the touched packages.\n3. Merge, move the phase's Issues to Done, import the report, and update the table above.\n\n## Release, by the orchestrator\n\nCheck with the other orchestrators who releases the repository.\n\n1. Merge main into the integration branch. Run the full typecheck and the database tests.\n2. Show the owner the screenshots of Phase 4.\n3. Back up the database, apply the migration, deploy the API, merge to main and deploy the web app.\n4. Compare one Vercel account with its dashboard.\n5. Check with a second person's sign-in that they do not see the amounts.\n\n## Resume\n\n1. Read the table above and the open pull requests.\n2. Review the oldest one that is in review.\n3. When Duet stopped, start it again with `duet-prompt.txt`. It continues at the first phase that is not in review.\n"
+      }
+    },
+    "research/01-where-providers-report-api-spend.md": {
+      "kind": "research",
+      "id": "pdoc_01a2accb8ef5758d98e2c5eeaea9d435",
+      "action": "unchanged"
+    },
+    "duet-prompt.txt": {
+      "kind": "other",
+      "id": "pdoc_01a2accb8ea672058f1fc52a848f9ded",
+      "action": "unchanged"
+    }
+  }
+}
