@@ -31,6 +31,12 @@ export function isModalPresentation(presentation: OverlayPresentation) {
   )
 }
 
+/**
+ * The phone's two sheet detents: opens at about 62% of the screen, drags up to
+ * 92%. The account and More sheets use them.
+ */
+export const PHONE_SHEET_DETENTS = [0.62, 0.92] as const
+
 const DEFAULT_DETENTS: Partial<Record<OverlayIntent, readonly number[]>> = {
   inspector: [0.5, 1],
   picker: [1],

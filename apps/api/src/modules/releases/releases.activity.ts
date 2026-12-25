@@ -1,23 +1,7 @@
+import type { ReleaseEventType } from '@876/projects/activity-kinds'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { generateId } from '../../platform/ids.js'
 import type { ProjectActor } from '../projects/project-activity.js'
-
-export const RELEASE_EVENT_TYPES = [
-  'created',
-  'updated',
-  'status_changed',
-  'deleted',
-  'prepared',
-  'deployment_recorded',
-  'unit_created',
-  'unit_updated',
-  'change_entry_created',
-  'deploy_freeze_overridden',
-  'notes_updated',
-  'notes_approved',
-] as const
-
-export type ReleaseEventType = (typeof RELEASE_EVENT_TYPES)[number]
 
 export type ReleaseEvent = {
   type: ReleaseEventType

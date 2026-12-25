@@ -3,6 +3,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({ list: vi.fn() }))
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/settings',
+  useSearchParams: () => new URLSearchParams(),
+}))
+
 vi.mock('@/lib/clients/projects', () => ({
   projects: { projectTemplates: { list: mocks.list } },
 }))

@@ -7,8 +7,6 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
 import { Page, PageHeader, PageTitle } from '@/design-system/layout/page'
-import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../_components/project-tabs.js'
 import { GlossaryView } from '@/features/glossary/glossary-view'
 import { Callout } from '@/design-system/data/callout'
 
@@ -51,8 +49,6 @@ export default async function ProjectGlossaryPage({
   if (termsResult.error || !termsResult.data) {
     return (
       <Page>
-        <ProjectBreadcrumb projectId={projectId} />
-        <ProjectTabs projectId={projectId} />
         <PageHeader>
           <PageTitle>{`${projectResult.data.name} Glossary`}</PageTitle>
         </PageHeader>
@@ -71,8 +67,6 @@ export default async function ProjectGlossaryPage({
 
   return (
     <Page>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <PageHeader>
         <PageTitle>{`${projectResult.data.name} Glossary`}</PageTitle>
       </PageHeader>

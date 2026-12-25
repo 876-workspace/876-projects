@@ -118,7 +118,9 @@ model Run {
   @@index([tenantId, waitExpectedUntil])
   @@index([tenantId, status, updatedAt])
   @@index([tenantId, issueId])
-  @@index([tenantId, projectId])
+  @@index([tenantId, createdAt])
+  @@index([tenantId, updatedAt])
+  @@index([tenantId, projectId, createdAt])
   @@index([tenantId, planId, planRevisionId])
   @@index([tenantId, harnessSessionId])
   @@unique([tenantId, id])
@@ -630,6 +632,7 @@ model Execution {
   @@index([parentExecutionId])
   @@index([tenantId, taskId])
   @@index([tenantId, runId])
+  @@index([tenantId, status])
   @@index([tenantId, briefId])
   @@index([tenantId, briefRevisionId])
   @@index([tenantId, harnessSessionId])
@@ -972,6 +975,7 @@ model UsageObservation {
 
   @@unique([tenantId, source, sourceEventId])
   @@index([tenantId, executionId])
+  @@index([tenantId, runId])
   @@index([tenantId, projectId, observedAt])
   @@map("projects_usage_observations")
 }
@@ -1416,6 +1420,7 @@ model Verification {
   @@index([tenantId, subjectType, subjectId, kind, createdAt])
   @@index([tenantId, briefId])
   @@index([tenantId, executionId])
+  @@index([tenantId, status])
   @@index([tenantId, stepId])
   @@map("projects_verifications")
 }

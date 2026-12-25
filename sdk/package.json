@@ -10,6 +10,12 @@
   },
   "sideEffects": false,
   "exports": {
+    "./activity-kinds": {
+      "projects-source": "./src/activity-kinds.ts",
+      "types": "./dist/activity-kinds.d.ts",
+      "import": "./dist/activity-kinds.js",
+      "default": "./dist/activity-kinds.js"
+    },
     "./customers": {
       "projects-source": "./src/customers.ts",
       "types": "./dist/customers.d.ts",
@@ -177,12 +183,6 @@
       "types": "./dist/document-quality.d.ts",
       "import": "./dist/document-quality.js",
       "default": "./dist/document-quality.js"
-    },
-    "./project-execution": {
-      "projects-source": "./src/project-execution.ts",
-      "types": "./dist/project-execution.d.ts",
-      "import": "./dist/project-execution.js",
-      "default": "./dist/project-execution.js"
     },
     "./project-reads": {
       "projects-source": "./src/project-reads.ts",
@@ -643,6 +643,18 @@
       "types": "./dist/providers.d.ts",
       "import": "./dist/providers.js",
       "default": "./dist/providers.js"
+    },
+    "./views": {
+      "projects-source": "./src/views/index.ts",
+      "types": "./dist/views/index.d.ts",
+      "import": "./dist/views/index.js",
+      "default": "./dist/views/index.js"
+    },
+    "./list-views": {
+      "projects-source": "./src/list-views.ts",
+      "types": "./dist/list-views.d.ts",
+      "import": "./dist/list-views.js",
+      "default": "./dist/list-views.js"
     }
   },
   "scripts": {

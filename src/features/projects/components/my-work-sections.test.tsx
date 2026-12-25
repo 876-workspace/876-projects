@@ -18,6 +18,21 @@ import type { MyWorkResult } from '@/types/issues'
 const SEPTEMBER_20_2026 = Date.UTC(2026, 8, 20) / 1000
 
 const noItems = { items: [], totalCount: 0, hasMore: false }
+const allEmpty: MyWork['sectionStates'] = {
+  assigned: 'empty',
+  teamIssues: 'empty',
+  assignedGoals: 'empty',
+  created: 'empty',
+  agentWork: 'empty',
+  upcomingEvents: 'empty',
+  dueReminders: 'empty',
+  needsYou: 'empty',
+  inProgress: 'empty',
+  delegated: 'empty',
+  due: 'empty',
+  agenda: 'empty',
+  completedToday: 'empty',
+}
 
 function myWork(overrides: Partial<MyWork> = {}): MyWork {
   return {
@@ -28,6 +43,14 @@ function myWork(overrides: Partial<MyWork> = {}): MyWork {
     agentWork: noItems,
     upcomingEvents: [],
     dueReminders: [],
+    scope: 'user',
+    needsYou: { count: 0 },
+    inProgress: noItems,
+    delegated: noItems,
+    due: noItems,
+    agenda: noItems,
+    completedToday: noItems,
+    sectionStates: allEmpty,
     modules: { issues: true, calendar: true },
     sectionErrors: {},
     ...overrides,
@@ -123,7 +146,7 @@ describe('MyWorkAssigned', () => {
     expect(screen.getByText('Showing 50 of 73')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'View all' })).toHaveAttribute(
       'href',
-      '/issues?view=mine'
+      '/issues?view=system%3Amine'
     )
   })
 

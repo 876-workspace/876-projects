@@ -14,7 +14,6 @@ import {
   issueTracesSchema,
   projectActivityUnionSchema,
   projectDocsReadinessSchema,
-  projectPortfolioSchema,
 } from '@876/projects/project-reads'
 
 import { prisma } from '../../../db/index.js'
@@ -255,20 +254,6 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         }
     })
 
-    it('serves the portfolio in the shape the SDK parses', async () => {
-      const data = projectPortfolioSchema.parse(
-        await read('/projects/portfolio')
-      )
-      const own = await prisma.project.findMany({
-        where: { tenantId, archivedAt: null },
-        select: { id: true },
-      })
-      const ids = data.items.map((item) => item.project.id)
-      expect(ids).toContain(projectId)
-      expect(ids).not.toContain(otherProjectId)
-      expect([...ids].sort()).toEqual(own.map((row) => row.id).sort())
-    })
-
     it('serves the activity union in the shape the SDK parses', async () => {
       const data = projectActivityUnionSchema.parse(
         await read(`/projects/${projectId}/activity-union?limit=10`)
@@ -373,19 +358,11 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
       })
       try {
         const headers = { authorization: 'Bearer admin-session-token' }
-        const [portfolioRes, listRes] = await Promise.all([
-          fetch(
-            `${baseUrl}/v1/organizations/${ORG}/projects/portfolio?filters=${encodeURIComponent(JSON.stringify({ v: 1, status: ['all'] }))}`,
-            { headers }
-          ),
-          fetch(`${baseUrl}/v1/organizations/${ORG}/projects`, { headers }),
-        ])
-        expect(portfolioRes.status).toBe(200)
+        const listRes = await fetch(
+          `${baseUrl}/v1/organizations/${ORG}/projects`,
+          { headers }
+        )
         expect(listRes.status).toBe(200)
-        const portfolioBody = (await portfolioRes.json()) as {
-          data: unknown
-          error: unknown
-        }
         const listBody = (await listRes.json()) as {
           data: {
             data: Array<{
@@ -396,19 +373,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
           }
           error: unknown
         }
-        expect(portfolioBody.error).toBeNull()
         expect(listBody.error).toBeNull()
-        const portfolio = projectPortfolioSchema.parse(portfolioBody.data)
-        const leadlessPortfolioItem = portfolio.items.find(
-          (item) => item.project.id === leadlessId
-        )
-        const privatePortfolioItem = portfolio.items.find(
-          (item) => item.project.id === privateLeadlessId
-        )
-        expect(leadlessPortfolioItem).toBeDefined()
-        expect(leadlessPortfolioItem?.project.leadUserId).toBeNull()
-        expect(leadlessPortfolioItem?.memberUserIds).toEqual([])
-        expect(privatePortfolioItem).toBeDefined()
         const leadlessListItem = listBody.data.data.find(
           (item) => item.id === leadlessId
         )

@@ -1,5 +1,6 @@
 'use client'
 
+import { UserAvatar } from '@/components/ui/components/user-avatar'
 import type {
   AttendeeResponse,
   CalendarEntry,
@@ -9,8 +10,16 @@ import type {
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
-import { DEFAULT_CALENDAR_PREFERENCES, type CalendarPreferences } from '@876/projects/preferences'
-import { calendarClockText, calendarDateText, calendarWallSeconds, occurrenceForDisplay } from '@/features/projects/calendar-presentation'
+import {
+  DEFAULT_CALENDAR_PREFERENCES,
+  type CalendarPreferences,
+} from '@876/projects/preferences'
+import {
+  calendarClockText,
+  calendarDateText,
+  calendarWallSeconds,
+  occurrenceForDisplay,
+} from '@/features/projects/calendar-presentation'
 
 import {
   Bell,
@@ -26,14 +35,15 @@ import { Callout } from '@/design-system/data/callout'
 import { FactList, FactRow } from '@/design-system/data/fact-row'
 import { PopoverContent } from '@/design-system/overlays/popover'
 import {
-  Avatar,
-  AvatarFallback,
   AvatarGroup,
   AvatarGroupCount,
 } from '@/design-system/primitives/avatar'
 import { Badge } from '@/design-system/primitives/badge'
 import { Button, buttonVariants } from '@/design-system/primitives/button'
-import { CALENDAR_KIND_TONES, calendarEntryHref } from '@/features/projects/calendar-entries'
+import {
+  CALENDAR_KIND_TONES,
+  calendarEntryHref,
+} from '@/features/projects/calendar-entries'
 import { describeRecurrence } from '@/features/projects/event-input'
 import { formatReminderTiming } from '@/features/projects/reminder-timing'
 import { eventsClient } from '@/lib/client/events'
@@ -45,7 +55,6 @@ import {
   eventKindLabel,
   eventKindTone,
   formatEventSchedule,
-  initialsOf,
   relativeStartLabel,
   summarizeAttendees,
   type EventLinkedRecord,
@@ -115,15 +124,28 @@ export function LinkedRecordChips({
   )
 }
 
-function formatPersonalSchedule(occurrence: ReturnType<typeof occurrenceForDisplay>, settings: CalendarPreferences) {
+function formatPersonalSchedule(
+  occurrence: ReturnType<typeof occurrenceForDisplay>,
+  settings: CalendarPreferences
+) {
   const describe = (instant: number) => {
-    const wall = occurrence.allDay ? instant : calendarWallSeconds(instant, settings.timeZone)
-    const date = calendarDateText(wall, settings, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
-    return occurrence.allDay ? date : `${date} · ${calendarClockText(wall, settings)}`
+    const wall = occurrence.allDay
+      ? instant
+      : calendarWallSeconds(instant, settings.timeZone)
+    const date = calendarDateText(wall, settings, {
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric',
+    })
+    return occurrence.allDay
+      ? date
+      : `${date} · ${calendarClockText(wall, settings)}`
   }
-  const range = occurrence.endsAt != null && occurrence.endsAt > occurrence.startsAt
-    ? `${describe(occurrence.startsAt)} – ${describe(occurrence.endsAt)}`
-    : describe(occurrence.startsAt)
+  const range =
+    occurrence.endsAt != null && occurrence.endsAt > occurrence.startsAt
+      ? `${describe(occurrence.startsAt)} – ${describe(occurrence.endsAt)}`
+      : describe(occurrence.startsAt)
   return occurrence.allDay ? range : `${range} (${settings.timeZone})`
 }
 
@@ -162,7 +184,9 @@ export function CalendarEventPopoverContent({
     null
   )
 
-  const tone = event ? eventKindTone(event.kind) : CALENDAR_KIND_TONES[entry.kind]
+  const tone = event
+    ? eventKindTone(event.kind)
+    : CALENDAR_KIND_TONES[entry.kind]
   const detailHref = calendarEntryHref(entry)
   const editHref = `/calendar/events/${encodeURIComponent(entry.id)}/edit`
 
@@ -178,12 +202,15 @@ export function CalendarEventPopoverContent({
   const attendeeSummary = summarizeAttendees(resolvedAttendees)
   // A recurring block describes this occurrence, not the event series' original start.
   const occurrence = occurrenceForDisplay(entry)
-  const customized = settings && (
-    settings.locale !== DEFAULT_CALENDAR_PREFERENCES.locale ||
-    settings.dateStyle !== 'default' || settings.hourCycle !== '24' ||
-    settings.timeZone !== 'UTC'
-  )
-  const schedule = customized ? formatPersonalSchedule(occurrence, settings) : formatEventSchedule(occurrence)
+  const customized =
+    settings &&
+    (settings.locale !== DEFAULT_CALENDAR_PREFERENCES.locale ||
+      settings.dateStyle !== 'default' ||
+      settings.hourCycle !== '24' ||
+      settings.timeZone !== 'UTC')
+  const schedule = customized
+    ? formatPersonalSchedule(occurrence, settings)
+    : formatEventSchedule(occurrence)
   const timingPill = relativeStartLabel(occurrence, nowSeconds)
   const recurrence = event ? describeRecurrence(event.recurrence) : null
   const linkedRecords = buildEventLinkedRecords({
@@ -297,11 +324,7 @@ export function CalendarEventPopoverContent({
                       attendee.userId,
                       'Unknown'
                     )
-                    return (
-                      <Avatar key={attendee.id} size="sm">
-                        <AvatarFallback>{initialsOf(name)}</AvatarFallback>
-                      </Avatar>
-                    )
+                    return <UserAvatar key={attendee.id} name={name} />
                   })}
                   {resolvedAttendees.length > 4 ? (
                     <AvatarGroupCount>
@@ -412,7 +435,7 @@ export function CalendarEventPopoverContent({
             ) : null}
 
             {hasNotes && event?.description ? (
-              <p className="border-divider bg-panel text-caption text-fg-body line-clamp-3 rounded-control border px-3 py-2 leading-relaxed whitespace-pre-wrap">
+              <p className="border-divider bg-panel text-caption text-fg-body rounded-control line-clamp-3 border px-3 py-2 leading-relaxed whitespace-pre-wrap">
                 {event.description}
               </p>
             ) : null}
@@ -436,7 +459,10 @@ export function CalendarEventPopoverContent({
           resolvedAttendees.length === 0 ? (
             <p className="text-caption text-fg-muted">Nobody invited yet.</p>
           ) : (
-            <ul aria-label="Event attendees" className="divide-divider divide-y">
+            <ul
+              aria-label="Event attendees"
+              className="divide-divider divide-y"
+            >
               {resolvedAttendees.map((attendee) => {
                 const name = personLabel(
                   memberNames,
@@ -449,9 +475,7 @@ export function CalendarEventPopoverContent({
                     className="flex items-center justify-between gap-2 py-2 first:pt-0 last:pb-0"
                   >
                     <span className="flex min-w-0 items-center gap-2">
-                      <Avatar size="sm">
-                        <AvatarFallback>{initialsOf(name)}</AvatarFallback>
-                      </Avatar>
+                      <UserAvatar name={name} />
                       <span className="text-small text-fg truncate">
                         {name}
                       </span>
@@ -482,7 +506,10 @@ export function CalendarEventPopoverContent({
               </Link>
             </div>
           ) : (
-            <ul aria-label="Event reminders" className="divide-divider divide-y">
+            <ul
+              aria-label="Event reminders"
+              className="divide-divider divide-y"
+            >
               {reminders.map((reminder) => (
                 <li
                   key={reminder.id}

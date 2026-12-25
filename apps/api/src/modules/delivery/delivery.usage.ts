@@ -844,6 +844,8 @@ async function aggregateUsage(
     projectId?: string
     projectIds?: string[]
     runId?: string
+    /** Only what was recorded for these Runs themselves. */
+    runIds?: string[]
     issueId?: string
     goalId?: string
   }
@@ -876,6 +878,7 @@ async function aggregateUsage(
         gte: dayStartSeconds(query.since),
         lt: dayStartSeconds(query.until) + 86400n,
       },
+      ...(query.runIds ? { runId: { in: query.runIds } } : {}),
       ...(executionIdFilter
         ? executionIdFilter
         : query.projectIds !== undefined
@@ -999,6 +1002,38 @@ async function aggregateUsage(
   return groups
 }
 
+/** The cost of a group, when it has a price in one currency. */
+function pricedCost(group: UsageGroup) {
+  const [currency, ...others] = group.currencies
+  return currency &&
+    others.length === 0 &&
+    group.reportedCount + group.calculatedCount > 0
+    ? { amount: group.cost.toNumber(), currency }
+    : null
+}
+
+/** Tokens and cost of each Run, over its whole life. */
+export async function usageByRun(tenantId: string, runIds: string[]) {
+  const groups = await aggregateUsage(tenantId, {
+    since: '2000-01-01',
+    until: new Date(nowUnixSeconds() * 1000).toISOString().slice(0, 10),
+    groupBy: 'run',
+    runIds,
+  })
+  return new Map(
+    [...groups].map(([runId, group]) => {
+      const { tokens } = group
+      const total =
+        tokens.inputTokens +
+        tokens.cachedInputTokens +
+        tokens.cacheWriteTokens +
+        tokens.outputTokens +
+        tokens.reasoningTokens
+      return [runId, { tokens: total || null, cost: pricedCost(group) }]
+    })
+  )
+}
+
 export async function usageSummary(
   organizationId: string,
   query: UsageSummaryQuery,
@@ -1081,6 +1116,7 @@ export async function usageSummary(
       const hasPriced = g.reportedCount > 0 || g.calculatedCount > 0
       const singleCurrency =
         g.currencies.size === 1 ? [...g.currencies][0]! : null
+      const cost = pricedCost(g)
       const costBasis: CostBasis =
         !hasPriced || !singleCurrency
           ? 'unknown'
@@ -1092,9 +1128,9 @@ export async function usageSummary(
       return {
         key,
         ...g.tokens,
-        cost: hasPriced && singleCurrency ? g.cost.toNumber() : null,
+        cost: cost?.amount ?? null,
         costBasis,
-        currency: hasPriced && singleCurrency ? singleCurrency : null,
+        currency: cost?.currency ?? null,
         unpricedObservations: g.unpriced,
         cacheHitRate: cacheHitRateOf(
           g.tokens.inputTokens,

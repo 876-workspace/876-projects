@@ -9,8 +9,6 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 
-import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../_components/project-tabs.js'
 import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
@@ -36,8 +34,6 @@ export default async function ProjectUpdatesPage({
 
   return (
     <Page>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <PageTitle>Updates</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <UpdatesTabData

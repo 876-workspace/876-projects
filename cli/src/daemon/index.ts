@@ -176,6 +176,8 @@ export type RunDaemonOptions = {
   /** Preflight probes for managed delegations; tests inject fakes. */
   probes?: DelegationContext['probes']
   usage?: DelegationContext['usage']
+  /** Defaults to the real Rex server; tests inject a fake. */
+  rexClient?: RexClient
   timing?: EngineOptions['timing']
   readMeminfo?: EngineOptions['readMeminfo']
   readPressure?: EngineOptions['readPressure']
@@ -617,7 +619,7 @@ export async function runDaemon(
     return running.admissionContext()
   }
   rex = new RexForwarder({
-    client: new RexClient(),
+    client: options.rexClient ?? new RexClient(),
     outbox,
     machineId: id,
     api: () => api(),

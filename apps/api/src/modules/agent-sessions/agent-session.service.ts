@@ -49,7 +49,12 @@ import {
   releaseLapsed,
 } from '../issue-claims/index.js'
 import { isHandoffSession } from '../delivery/handoff-runtime.js'
-import { TERMINAL_STATES } from '../execution-requests/execution-request.policy.js'
+import { moveLineage } from './agent-session.lineage.js'
+import {
+  NO_TAKEOVER,
+  takeOverIdleSessions,
+  withTakeoverWarning,
+} from './agent-session.takeover.js'
 import { pruneUsageHistoryIfDue } from '../delivery/delivery.usage-history.js'
 import {
   liveObservedExecutionIds,
@@ -1775,6 +1780,21 @@ export async function start(
     tenantId: string
   ) => {
     const timestamp = now()
+    let takeover = NO_TAKEOVER
+    const takeOver = async (
+      successorId: string,
+      runId: string,
+      role: string | null | undefined
+    ) => {
+      if (input.unplanned || normalizeExecutionRole(role) !== 'orchestrator')
+        return
+      takeover = await takeOverIdleSessions(tx, tenantId, {
+        successorId,
+        runId,
+        actorUserId,
+        timestamp,
+      })
+    }
     if (input.nativeRef)
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`native-session:${tenantId}:${input.nativeRef}`}, 0))`
     const existingByRef = input.nativeRef
@@ -1925,6 +1945,13 @@ export async function start(
         input,
         timestamp
       )
+      // Only an arrival: starting again on its own Run takes nothing over.
+      if (moved && (reroot || moved.runId !== previousRunId))
+        await takeOver(
+          existingByRef.id,
+          moved.runId,
+          input.identity?.role ?? existingByRef.role
+        )
       const session = await sessionById(
         tx,
         tenantId,
@@ -1932,7 +1959,7 @@ export async function start(
         existingByRef.id
       )
       return {
-        session,
+        session: withTakeoverWarning(session, takeover),
         url: sessionWebUrl(existingByRef.id),
         workerBrief: workerBrief(
           existingByRef.parentExecutionId ? existingByRef.id : '{sessionId}',
@@ -1987,6 +2014,11 @@ export async function start(
               timestamp,
               createdByUserId,
             }
+          )
+          await takeOver(
+            createdParent.executionId,
+            createdParent.runId,
+            'orchestrator'
           )
           parent = (await repository.retrieveParent(
             tx,
@@ -2175,9 +2207,10 @@ export async function start(
       })
     }
     await attachSessionRuntime(tx, tenantId, id, input, timestamp)
+    if (!parent) await takeOver(id, runId!, input.identity?.role)
     const session = await sessionById(tx, tenantId, organizationId, id)
     return {
-      session,
+      session: withTakeoverWarning(session, takeover),
       url: sessionWebUrl(id),
       workerBrief: workerBrief(
         parent ? id : '{sessionId}',
@@ -2326,58 +2359,6 @@ async function reparent(
   if (depth > (parent.run.delegationMaxDepth ?? 2))
     fail('agent-sessions/depth-exceeded', { param: 'parentId' })
   await moveLineage(tx, tenantId, row, parent.id, depth)
-}
-
-/** Writes a session's new parent and depth, on itself, its claims and its subtree. */
-async function moveLineage(
-  tx: Prisma.TransactionClient,
-  tenantId: string,
-  row: SessionRow,
-  parentId: string | null,
-  depth: number
-) {
-  const delta = depth - row.delegationDepth
-  await tx.execution.update({
-    where: { id: row.id },
-    data: {
-      parentExecutionId: parentId,
-      delegationDepth: depth,
-      launchedByExecutionId: parentId === null ? row.parentExecutionId : null,
-    },
-  })
-  await tx.issueClaim.updateMany({
-    where: { tenantId, executionId: row.id, releasedAt: null },
-    data: { parentExecutionId: parentId },
-  })
-  // The board reads a worker's orchestrator from its open request. A session
-  // with no parent queues under itself.
-  await tx.runDispatchItem.updateMany({
-    where: {
-      tenantId,
-      taskId: row.id,
-      state: { notIn: [...TERMINAL_STATES] },
-    },
-    data: { parentExecutionId: parentId ?? row.id, updatedAt: now() },
-  })
-  if (delta === 0) return
-  let level = [row.id]
-  const moved = new Set(level)
-  while (level.length) {
-    const children: { id: string; delegationDepth: number }[] =
-      await tx.execution.findMany({
-        where: { tenantId, parentExecutionId: { in: level } },
-        select: { id: true, delegationDepth: true },
-      })
-    const next = children.filter((child) => !moved.has(child.id))
-    for (const child of next) {
-      moved.add(child.id)
-      await tx.execution.update({
-        where: { id: child.id },
-        data: { delegationDepth: child.delegationDepth + delta },
-      })
-    }
-    level = next.map((child) => child.id)
-  }
 }
 
 export async function update(
@@ -2731,7 +2712,25 @@ export async function update(
         : { ...row, role: input.identity?.role ?? row.role }
       await replaceTasks(tx, taskRow, input.tasks, timestamp, taskIssues)
     }
-    return sessionById(tx, tenantId, organizationId, id)
+    const arrived =
+      moved &&
+      moved.runId !== previousRunId &&
+      !row.parentExecutionId &&
+      !input.parentId &&
+      normalizeExecutionRole(input.identity?.role ?? row.role) ===
+        'orchestrator'
+    const takeover = arrived
+      ? await takeOverIdleSessions(tx, tenantId, {
+          successorId: id,
+          runId: moved!.runId,
+          actorUserId: options?.actorUserId,
+          timestamp,
+        })
+      : NO_TAKEOVER
+    return withTakeoverWarning(
+      await sessionById(tx, tenantId, organizationId, id),
+      takeover
+    )
   })
 }
 /**

@@ -55,6 +55,7 @@ import { IconTile } from '@/design-system/primitives/icon-tile'
 import { OrgAvatar } from '@/design-system/primitives/org-avatar'
 import { Separator } from '@/design-system/primitives/separator'
 import { TONES, type ToneName } from '@/design-system/primitives/tone'
+import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import tokens from '@/design-system/theme/tokens.json'
 import { cn } from '@/lib/utils'
 
@@ -153,7 +154,9 @@ const TYPE_SAMPLES = [
  * follows the theme toggle, and the token list comes from `tokens.json` so it
  * cannot drift.
  */
-export default function DesignPage() {
+export default async function DesignPage() {
+  await requireProjectsContext()
+
   return (
     <Page>
       <PageHeader actions={<ThemeToggle className="w-auto" />}>

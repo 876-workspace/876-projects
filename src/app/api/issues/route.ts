@@ -9,9 +9,17 @@ import {
 import type { NextRequest } from 'next/server'
 import { z } from 'zod'
 
+import { loadIssueRows } from '@/features/projects/issues/load-issue-rows'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import { projects } from '@/lib/clients/projects'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
+import {
+  authorizeListView,
+  badViewRequest,
+  readIssueScope,
+  readViewListParams,
+  viewFailure,
+} from '@/lib/views/view-api'
 import type { ApiContext } from '@/types/access'
 
 export const runtime = 'nodejs'
@@ -68,6 +76,23 @@ const createIssueSchema = z.strictObject({
     .optional(),
   position: z.number().int().optional(),
 })
+
+/** One page of Issues for a view, within one record when the list names it. */
+export async function GET(request: Request) {
+  const search = new URL(request.url).searchParams
+  const access = await authorizeListView('projects.issues')
+  if (access.response) return access.response
+  const params = readViewListParams(search, access.resource)
+  if (params.error !== undefined) return badViewRequest(params.error)
+  const result = await loadIssueRows(
+    access.orgId,
+    access.actor,
+    params,
+    readIssueScope(search)
+  )
+  if (result.error) return viewFailure(result.error)
+  return apiJson({ data: result.data })
+}
 
 export async function POST(request: NextRequest) {
   const auth: ApiContext = await requireApiAccess({

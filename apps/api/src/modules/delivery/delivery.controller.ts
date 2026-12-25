@@ -569,6 +569,8 @@ export async function getRunActivity(req: Request, res: Response) {
     await eventService.listRunActivity(params.organizationId, params.runId, {
       limit: query.limit,
       ...(query.starting_after ? { startingAfter: query.starting_after } : {}),
+      ...(query.kind ? { kind: query.kind } : {}),
+      ...(query.actor ? { actor: query.actor } : {}),
     }),
     `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/activity`
   )

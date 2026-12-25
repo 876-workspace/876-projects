@@ -27,22 +27,26 @@ const harnessNames: Record<string, string> = {
   // Historical executions remain displayable; this is not an active catalog entry.
   'gemini-cli': 'Gemini CLI (legacy)',
 }
+/** Drawn with the app's plain cloud icon: an unnamed agent has no brand. */
+export const CLOUD_AGENT_ICON_KEY = 'icons/cloud'
+
 /**
- * Agents that run outside a machine 876 can see. They have no mark of their own
- * and use their parent product's. Left out of the selectable harnesses, since
- * 876 cannot launch them.
+ * Agents that run outside a machine 876 can see. Left out of the selectable
+ * harnesses, since 876 cannot launch them.
  */
 const CLOUD_AGENTS: readonly HarnessEntry[] = [
   {
     key: 'claude-duet',
     name: 'Claude Duet',
-    iconKey: 'harnesses/claude-code',
+    iconKey: 'harnesses/claude-duet',
   },
   {
     key: 'codex-cloud',
     name: 'Codex cloud',
     iconKey: 'harnesses/codex-cli',
   },
+  { key: 'grok-bot', name: 'Grok Bot', iconKey: 'harnesses/grok-build' },
+  { key: 'cloud-agent', name: 'Cloud agent', iconKey: CLOUD_AGENT_ICON_KEY },
 ]
 const aliases: Record<string, string> = {
   codex: 'codex-cli',
@@ -69,7 +73,9 @@ export const AI_HARNESSES: readonly HarnessEntry[] = Object.values(
 )
   .filter(
     (asset) =>
-      asset.category === 'harnesses' && asset.iconKey !== 'harnesses/gemini-cli'
+      asset.category === 'harnesses' &&
+      asset.iconKey !== 'harnesses/gemini-cli' &&
+      !CLOUD_AGENTS.some((agent) => asset.iconKey === `harnesses/${agent.key}`)
   )
   .map((asset) => {
     const key = asset.iconKey.slice('harnesses/'.length)

@@ -12,6 +12,7 @@ import {
   ArrowUpTrayIcon,
   ArrowsPointingInIcon,
   AtSymbolIcon,
+  Bars2Icon,
   Bars3BottomLeftIcon,
   Bars3BottomRightIcon,
   Bars3Icon,
@@ -37,6 +38,7 @@ import {
   ClipboardDocumentIcon,
   ClipboardDocumentListIcon,
   CodeBracketIcon,
+  CloudIcon,
   CommandLineIcon,
   ComputerDesktopIcon,
   Cog6ToothIcon,
@@ -109,7 +111,27 @@ import {
   PhotoIcon,
   PlayCircleIcon,
   FunnelIcon,
+  CpuChipIcon,
+  DevicePhoneMobileIcon,
+  DeviceTabletIcon,
+  QuestionMarkCircleIcon,
+  ServerIcon,
+  ArrowDownCircleIcon,
+  ArrowLeftStartOnRectangleIcon,
+  ArrowRightEndOnRectangleIcon,
+  ArrowsRightLeftIcon,
+  ArrowUpCircleIcon,
+  ArrowUturnLeftIcon,
+  BanknotesIcon,
+  CubeIcon,
+  MinusCircleIcon,
+  NoSymbolIcon,
+  PaperAirplaneIcon,
+  ReceiptRefundIcon,
+  Square3Stack3DIcon,
+  UserMinusIcon,
 } from '@heroicons/react/24/outline'
+import { StarIcon as StarOutlineIcon } from '@heroicons/react/24/outline'
 import { StarIcon } from '@heroicons/react/24/solid'
 
 export type IconComponent = React.ForwardRefExoticComponent<
@@ -120,6 +142,22 @@ export type IconComponent = React.ForwardRefExoticComponent<
 >
 
 export {
+  BoltIcon,
+  PencilSquareIcon,
+  ArrowDownCircleIcon,
+  ArrowLeftStartOnRectangleIcon,
+  ArrowRightEndOnRectangleIcon,
+  ArrowsRightLeftIcon,
+  ArrowUpCircleIcon,
+  ArrowUturnLeftIcon,
+  BanknotesIcon,
+  CubeIcon,
+  MinusCircleIcon,
+  NoSymbolIcon,
+  PaperAirplaneIcon,
+  ReceiptRefundIcon,
+  Square3Stack3DIcon,
+  UserMinusIcon,
   ArchiveBoxIcon,
   ArrowLeftIcon,
   ArrowPathIcon,
@@ -222,6 +260,14 @@ export {
 export const PaintBrush = PaintBrushIcon
 
 export const Activity = BoltIcon
+export const Bot = CpuChipIcon
+export const CircleHelp = QuestionMarkCircleIcon
+export const Code = CodeBracketIcon
+export const Link = LinkIcon
+export const MessageSquare = ChatBubbleLeftIcon
+export const Server = ServerIcon
+export const Smartphone = DevicePhoneMobileIcon
+export const Tablet = DeviceTabletIcon
 export const AppWindow = WindowIcon
 export const ArrowDownFromLine = ArrowDownTrayIcon
 export const ArrowLeft = ArrowLeftIcon
@@ -254,6 +300,7 @@ export const Fingerprint = FingerPrintIcon
 export const Flag = FlagIcon
 export const Folder = FolderIcon
 export const FolderPlus = FolderPlusIcon
+export const GripVertical = Bars2Icon
 export const Footprints = MapIcon
 export const GitCommitVertical = CodeBracketIcon
 export const Globe = GlobeAltIcon
@@ -303,9 +350,11 @@ export const StickyNote = ClipboardDocumentIcon
 export const Strikethrough = StrikethroughIcon
 export const Underline = UnderlineIcon
 export const Star = StarIcon
+export const StarOutline = StarOutlineIcon
 export const Sun = SunIcon
 export const SunMoon = SunIcon
 export const Terminal = CommandLineIcon
+export const Cloud = CloudIcon
 export const Trash = TrashIcon
 export const TrendingDown = ArrowTrendingDownIcon
 export const TrendingUp = ArrowTrendingUpIcon

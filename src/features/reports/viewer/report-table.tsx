@@ -134,17 +134,15 @@ export function ReportTable({
       columns={defs}
       data={result.rows}
       groups={grouped ? sections(definition, result, group, summed) : undefined}
-      phoneLayout="scroll"
       showFooter={result.totals.length > 0}
       footerSummary={
         columns[0] && totalText(columns[0], result.totals) === null
           ? 'Total'
           : undefined
       }
-      manualSorting
+      sortingMode="server"
       sorting={sorting}
-      onSortingChange={(updater) => {
-        const next = typeof updater === 'function' ? updater(sorting) : updater
+      onSortingChange={(next) => {
         // Clearing a sort flips it instead: the default would look unchanged.
         const entry = next[0]
           ? next[0]

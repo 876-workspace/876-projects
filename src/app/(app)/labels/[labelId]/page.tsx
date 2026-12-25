@@ -13,15 +13,17 @@ export const metadata = { title: 'Label' }
 
 export default async function LabelDetailPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ labelId: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }) {
   const access = await requireAppAccess({
     module: 'issues',
     permission: 'labels.view',
   })
   const { orgId } = await requireProjectsContext()
-  const { labelId } = await params
+  const [{ labelId }, search] = await Promise.all([params, searchParams])
 
   return (
     <Page>
@@ -34,6 +36,7 @@ export default async function LabelDetailPage({
             kind: 'detail',
             canEdit: canAccess(access, 'labels.create'),
             canDelete: canAccess(access, 'labels.delete'),
+            searchParams: search,
           }}
         />
       </Suspense>

@@ -8,8 +8,6 @@ import {
   sendProjectsResult,
 } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
-import { listPageProjects } from '../docs/index.js'
-import { listPlanProjects } from '../plans/index.js'
 import {
   canReadSharedScope,
   canWriteSharedScope,
@@ -21,12 +19,17 @@ import {
 } from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
 import * as teams from '../teams/index.js'
+import { notificationVisibleInScope } from './notification-scope.js'
+import { ruleReadError } from './rule-access.js'
 import { updateNotificationPreferencesBodySchema } from './notification-preferences.schemas.js'
 import * as preferences from './notification-preferences.service.js'
 import {
   createRuleBodySchema,
   drainBodySchema,
+  inboxListQuerySchema,
   listNotificationsQuerySchema,
+  markNotificationsDoneBodySchema,
+  snoozeNotificationBodySchema,
   notificationParamsSchema,
   organizationParamsSchema,
   previewRuleBodySchema,
@@ -34,6 +37,7 @@ import {
   testRuleBodySchema,
   updateRuleBodySchema,
 } from './automation.schemas.js'
+import * as repository from './automation.repository.js'
 import * as service from './automation.service.js'
 
 const testRuleWithScopeSchema = testRuleBodySchema.extend({
@@ -62,6 +66,17 @@ async function checkRuleProjectAccess(
     sendProjectsError(res, 'projects/automation-rule-not-found')
     return false
   }
+  if (access === 'read') {
+    const error = await ruleReadError(
+      req,
+      res,
+      organizationId,
+      tenant.id,
+      rule.projectId
+    )
+    if (error) sendProjectsResult(res, { data: null, error })
+    return !error
+  }
   const actor = await resolveProjectActor(req, res, tenant.id)
   if (rule.projectId) {
     const checked = await resolveProjectScope(
@@ -73,13 +88,6 @@ async function checkRuleProjectAccess(
     )
     if (checked.error) {
       sendProjectsResult(res, { data: null, error: checked.error })
-      return false
-    }
-    return true
-  }
-  if (access === 'read') {
-    if (!canReadSharedScope(actor)) {
-      sendProjectsError(res, 'projects/automation-rule-not-found')
       return false
     }
     return true
@@ -243,303 +251,144 @@ export async function previewRules(req: Request, res: Response) {
   )
 }
 
-const ORG_WIDE_NOTIFICATION_SUBJECTS = new Set([
-  'daily-review',
-  'daily_review',
-  'initiative',
-  'team',
-  'organization',
-  'tenant',
-  'user',
-])
-
-async function notificationProjectIds(
-  tenantId: string,
-  items: ReadonlyArray<{ subjectType?: string | null; subjectId?: string | null }>
-): Promise<Map<string, string | null>> {
-  const byKey = new Map<string, string | null>()
-  const issueIds: string[] = []
-  const commentIds: string[] = []
-  const discussionIds: string[] = []
-  const discussionPostIds: string[] = []
-  const statusUpdateIds: string[] = []
-  const statusUpdateCommentIds: string[] = []
-  const runIds: string[] = []
-  const executionIds: string[] = []
-  const briefIds: string[] = []
-  const planIds: string[] = []
-  const decisionIds: string[] = []
-  const goalIds: string[] = []
-  const docsPageIds: string[] = []
-  const releaseIds: string[] = []
-  for (const item of items) {
-    if (!item.subjectType || !item.subjectId) continue
-    const key = `${item.subjectType}:${item.subjectId}`
-    switch (item.subjectType) {
-      case 'project':
-        byKey.set(key, item.subjectId)
-        break
-      case 'issue':
-      case 'work-item':
-        issueIds.push(item.subjectId)
-        break
-      case 'comment':
-      case 'issue_comment':
-        commentIds.push(item.subjectId)
-        break
-      case 'discussion':
-        discussionIds.push(item.subjectId)
-        break
-      case 'discussion_post':
-        discussionPostIds.push(item.subjectId)
-        break
-      case 'status_update':
-      case 'status-update':
-        statusUpdateIds.push(item.subjectId)
-        break
-      case 'status_update_comment':
-        statusUpdateCommentIds.push(item.subjectId)
-        break
-      case 'run':
-        runIds.push(item.subjectId)
-        break
-      case 'execution':
-        executionIds.push(item.subjectId)
-        break
-      case 'brief':
-        briefIds.push(item.subjectId)
-        break
-      case 'plan':
-        planIds.push(item.subjectId)
-        break
-      case 'decision':
-        decisionIds.push(item.subjectId)
-        break
-      case 'goal':
-        goalIds.push(item.subjectId)
-        break
-      case 'docs_page':
-      case 'docs-page':
-      case 'doc':
-        docsPageIds.push(item.subjectId)
-        break
-      case 'release':
-        releaseIds.push(item.subjectId)
-        break
-      default:
-        break
-    }
-  }
-  const [
-    issues,
-    comments,
-    discussions,
-    discussionPosts,
-    statusUpdates,
-    statusUpdateComments,
-    runs,
-    executions,
-    briefs,
-    plans,
-    decisions,
-    goals,
-    docsPages,
-    releases,
-  ] = await Promise.all([
-    issueIds.length && prisma.issue?.findMany
-      ? prisma.issue.findMany({
-          where: { tenantId, id: { in: issueIds } },
-          select: { id: true, projectId: true },
-        })
-      : Promise.resolve([]),
-    commentIds.length && prisma.comment?.findMany
-      ? prisma.comment.findMany({
-          where: { tenantId, id: { in: commentIds } },
-          select: { id: true, issue: { select: { projectId: true } } },
-        })
-      : Promise.resolve([]),
-    discussionIds.length && prisma.discussion?.findMany
-      ? prisma.discussion.findMany({
-          where: { tenantId, id: { in: discussionIds } },
-          select: { id: true, projectId: true },
-        })
-      : Promise.resolve([]),
-    discussionPostIds.length && prisma.discussionPost?.findMany
-      ? prisma.discussionPost.findMany({
-          where: { tenantId, id: { in: discussionPostIds } },
-          select: { id: true, discussion: { select: { projectId: true } } },
-        })
-      : Promise.resolve([]),
-    statusUpdateIds.length && prisma.statusUpdate?.findMany
-      ? prisma.statusUpdate.findMany({
-          where: { tenantId, id: { in: statusUpdateIds } },
-          select: { id: true, subjectType: true, subjectId: true },
-        })
-      : Promise.resolve([]),
-    statusUpdateCommentIds.length && prisma.statusUpdateComment?.findMany
-      ? prisma.statusUpdateComment.findMany({
-          where: { tenantId, id: { in: statusUpdateCommentIds } },
-          select: {
-            id: true,
-            update: { select: { subjectType: true, subjectId: true } },
-          },
-        })
-      : Promise.resolve([]),
-    runIds.length && prisma.run?.findMany
-      ? prisma.run.findMany({
-          where: { tenantId, id: { in: runIds } },
-          select: { id: true, projectId: true },
-        })
-      : Promise.resolve([]),
-    executionIds.length && prisma.execution?.findMany
-      ? prisma.execution.findMany({
-          where: { tenantId, id: { in: executionIds } },
-          select: { id: true, run: { select: { projectId: true } } },
-        })
-      : Promise.resolve([]),
-    briefIds.length && prisma.brief?.findMany
-      ? prisma.brief.findMany({
-          where: { tenantId, id: { in: briefIds } },
-          select: {
-            id: true,
-            run: { select: { projectId: true } },
-            phase: { select: { projectId: true } },
-          },
-        })
-      : Promise.resolve([]),
-    listPlanProjects(tenantId, planIds),
-    decisionIds.length && prisma.decision?.findMany
-      ? prisma.decision.findMany({
-          where: { tenantId, id: { in: decisionIds } },
-          select: {
-            id: true,
-            projectId: true,
-            run: { select: { projectId: true } },
-            phase: { select: { projectId: true } },
-          },
-        })
-      : Promise.resolve([]),
-    goalIds.length && prisma.goal?.findMany
-      ? prisma.goal.findMany({
-          where: { tenantId, id: { in: goalIds } },
-          select: { id: true, projectId: true },
-        })
-      : Promise.resolve([]),
-    listPageProjects(tenantId, docsPageIds),
-    releaseIds.length && prisma.release?.findMany
-      ? prisma.release.findMany({
-          where: { tenantId, id: { in: releaseIds } },
-          select: { id: true, projectId: true },
-        })
-      : Promise.resolve([]),
-  ])
-  for (const row of issues) {
-    byKey.set(`issue:${row.id}`, row.projectId)
-    byKey.set(`work-item:${row.id}`, row.projectId)
-  }
-  for (const row of comments) {
-    byKey.set(`comment:${row.id}`, row.issue?.projectId ?? null)
-    byKey.set(`issue_comment:${row.id}`, row.issue?.projectId ?? null)
-  }
-  for (const row of discussions)
-    byKey.set(`discussion:${row.id}`, row.projectId)
-  for (const row of discussionPosts)
-    byKey.set(`discussion_post:${row.id}`, row.discussion?.projectId ?? null)
-  for (const row of statusUpdates) {
-    const pid = row.subjectType === 'project' ? row.subjectId : null
-    byKey.set(`status_update:${row.id}`, pid)
-    byKey.set(`status-update:${row.id}`, pid)
-  }
-  for (const row of statusUpdateComments) {
-    const pid =
-      row.update?.subjectType === 'project' ? row.update.subjectId : null
-    byKey.set(`status_update_comment:${row.id}`, pid)
-  }
-  for (const row of runs) byKey.set(`run:${row.id}`, row.projectId)
-  for (const row of executions)
-    byKey.set(`execution:${row.id}`, row.run?.projectId ?? null)
-  for (const row of briefs)
-    byKey.set(
-      `brief:${row.id}`,
-      row.run?.projectId ?? row.phase?.projectId ?? null
-    )
-  for (const row of plans) byKey.set(`plan:${row.id}`, row.projectId)
-  for (const row of decisions)
-    byKey.set(
-      `decision:${row.id}`,
-      row.projectId ?? row.run?.projectId ?? row.phase?.projectId ?? null
-    )
-  for (const row of goals) byKey.set(`goal:${row.id}`, row.projectId)
-  for (const row of docsPages) {
-    byKey.set(`docs_page:${row.id}`, row.projectId)
-    byKey.set(`docs-page:${row.id}`, row.projectId)
-    byKey.set(`doc:${row.id}`, row.projectId)
-  }
-  for (const row of releases) byKey.set(`release:${row.id}`, row.projectId)
-  return byKey
+/**
+ * How many of the person's notifications are unread, counting only those the
+ * list would show them in this scope.
+ */
+export async function countUnreadNotifications(
+  organizationId: string,
+  userId: string,
+  scope: AccessibleProjectScope | null
+): Promise<number> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return 0
+  if (!scope || scope.unrestricted)
+    return repository.countUnreadNotifications(tenant.id, userId)
+  const unread = await repository.listUnreadNotificationSubjects(
+    tenant.id,
+    userId
+  )
+  const visible = await notificationVisibleInScope(
+    organizationId,
+    scope,
+    unread
+  )
+  return visible.size
 }
 
-async function notificationVisibleInScope(
+/** The caller's own Inbox: a session may only read its own `userId`. */
+function ownInboxUser(res: Response, userId: string): boolean {
+  const sessionUserId = getSessionUserId(res)
+  return !sessionUserId || sessionUserId === userId
+}
+
+function visibilityFor(
   organizationId: string,
-  scope: AccessibleProjectScope | null,
-  items: ReadonlyArray<{ subjectType?: string | null; subjectId?: string | null }>
-): Promise<Set<number>> {
-  const allowed = new Set<number>()
-  if (!scope || scope.unrestricted || items.length === 0) {
-    for (let i = 0; i < items.length; i++) allowed.add(i)
-    return allowed
-  }
-  const tenant = await tenants.resolveTenant(organizationId)
-  if (!tenant) return allowed
-  const projectByKey = await notificationProjectIds(tenant.id, items)
-  items.forEach((item, index) => {
-    if (!item.subjectType || !item.subjectId) {
-      allowed.add(index)
-      return
-    }
-    if (ORG_WIDE_NOTIFICATION_SUBJECTS.has(item.subjectType)) {
-      allowed.add(index)
-      return
-    }
-    const key = `${item.subjectType}:${item.subjectId}`
-    // Fail closed when a project-owned or unknown subject cannot be resolved
-    // (for example a deleted private issue or newly-added subject type).
-    if (!projectByKey.has(key)) {
-      return
-    }
-    const projectId = projectByKey.get(key)
-    if (!projectId || scope.readableIds.has(projectId)) {
-      allowed.add(index)
-    }
-  })
-  return allowed
+  scope: AccessibleProjectScope | null
+) {
+  if (!scope || scope.unrestricted) return undefined
+  return (rows: readonly service.NotificationRowForScope[]) =>
+    notificationVisibleInScope(organizationId, scope, rows)
 }
 
 export async function listNotifications(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
-  const query = listNotificationsQuerySchema.parse(req.query)
-  const sessionUserId = getSessionUserId(res)
-  if (sessionUserId && query.userId !== sessionUserId)
+  const query = inboxListQuerySchema.parse(req.query)
+  if (!ownInboxUser(res, query.userId))
     return sendProjectsError(res, 'projects/forbidden')
   const result = await service.listNotifications(
     params.organizationId,
-    query.userId
+    query.userId,
+    {
+      ...(query.state ? { state: query.state } : {}),
+      ...(query.reason ? { reason: query.reason } : {}),
+      ...(query.cursor ? { cursor: query.cursor } : {}),
+      ...(query.limit ? { limit: query.limit } : {}),
+    },
+    visibilityFor(params.organizationId, getRequestProjectAccessScope(res))
   )
-  if (result.error === null) {
-    const scope = getRequestProjectAccessScope(res)
-    if (scope && !scope.unrestricted) {
-      const visible = await notificationVisibleInScope(
-        params.organizationId,
-        scope,
-        result.data
-      )
-      result.data = result.data.filter((_, index) => visible.has(index))
-    }
-  }
   return sendProjectsList(
     res,
     result,
     `/v1/organizations/${params.organizationId}/notifications`
+  )
+}
+
+export async function getNotificationCounts(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = listNotificationsQuerySchema.parse(req.query)
+  if (!ownInboxUser(res, query.userId))
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await service.notificationCounts(
+      params.organizationId,
+      query.userId,
+      visibilityFor(params.organizationId, getRequestProjectAccessScope(res))
+    )
+  )
+}
+
+async function notificationAction(
+  req: Request,
+  res: Response,
+  act: (input: {
+    organizationId: string
+    userId: string
+    id: string
+  }) => ReturnType<typeof service.setNotificationDone>
+) {
+  const params = notificationParamsSchema.parse(req.params)
+  const query = listNotificationsQuerySchema.parse(req.query)
+  if (!ownInboxUser(res, query.userId))
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await act({
+      organizationId: params.organizationId,
+      userId: query.userId,
+      id: params.id,
+    })
+  )
+}
+
+export function doneNotification(req: Request, res: Response) {
+  return notificationAction(req, res, (input) =>
+    service.setNotificationDone(input.organizationId, input.userId, input.id, true)
+  )
+}
+
+export function undoneNotification(req: Request, res: Response) {
+  return notificationAction(req, res, (input) =>
+    service.setNotificationDone(input.organizationId, input.userId, input.id, false)
+  )
+}
+
+export function snoozeNotification(req: Request, res: Response) {
+  const body = snoozeNotificationBodySchema.parse(req.body)
+  return notificationAction(req, res, (input) =>
+    service.snoozeNotification(
+      input.organizationId,
+      input.userId,
+      input.id,
+      body.until
+    )
+  )
+}
+
+export async function markNotificationsDone(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = listNotificationsQuerySchema.parse(req.query)
+  const body = markNotificationsDoneBodySchema.parse(req.body ?? {})
+  if (!ownInboxUser(res, query.userId))
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await service.markNotificationsDone(
+      params.organizationId,
+      query.userId,
+      body
+    )
   )
 }
 
@@ -565,7 +414,8 @@ export async function readNotification(req: Request, res: Response) {
   }
   const result = await service.readNotification(
     params.organizationId,
-    params.id
+    params.id,
+    getSessionUserId(res) ?? undefined
   )
   return sendProjectsResult(res, result)
 }

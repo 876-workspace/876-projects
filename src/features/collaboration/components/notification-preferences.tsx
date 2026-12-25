@@ -59,6 +59,26 @@ export const NOTIFICATION_KIND_LABELS: Record<
     name: 'Daily review',
     description: 'One daily summary of behaviour changes and open questions.',
   },
+  'agent.needs-input': {
+    name: 'Agent needs input',
+    description: 'An agent you started is waiting for your answer.',
+  },
+  'agent.needs-approval': {
+    name: 'Agent needs approval',
+    description: 'An agent you started is waiting for you to decide.',
+  },
+  'agent.failed': {
+    name: 'Agent run failed',
+    description: 'An agent you started stopped with an error or ran out of quota.',
+  },
+  'agent.stale': {
+    name: 'Agent stopped responding',
+    description: 'An agent you started has gone quiet without finishing.',
+  },
+  'agent.ready-for-review': {
+    name: 'Agent work ready for review',
+    description: 'An agent you started finished and closed the Issue.',
+  },
 }
 
 type State =

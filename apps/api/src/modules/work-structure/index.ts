@@ -14,4 +14,8 @@ export * from './cycles.serializers.js'
 export * as cycles from './cycles.service.js'
 export { listTaskLists } from './task-lists.service.js'
 export { ensureTeamTriageState } from './team-workflow.service.js'
-export { recordTriageEntry, getTriageEntry } from './team-triage.service.js'
+export {
+  recordTriageEntry,
+  getTriageEntry,
+  countTriageByTeam,
+} from './team-triage.service.js'

@@ -4,7 +4,13 @@ import {
 } from '@/lib/personalization/views'
 
 export type ViewPreferenceAction =
-  'favorite' | 'unfavorite' | 'set-default' | 'clear-default' | 'pin' | 'unpin'
+  | 'favorite'
+  | 'unfavorite'
+  | 'set-default'
+  | 'clear-default'
+  | 'pin'
+  | 'unpin'
+  | 'reorder-pins'
 
 const STORAGE_PREFIX = 'projects:view-preference:'
 const EMPTY: ViewPreference = { defaultViewRef: null, favoriteViewRefs: [] }
@@ -41,7 +47,8 @@ export async function fetchViewPreference(
 export async function updateViewPreference(
   resource: string,
   operation: ViewPreferenceAction,
-  viewRef?: string
+  viewRef?: string,
+  viewRefs?: readonly string[]
 ): Promise<ViewPreference> {
   if (!resource.endsWith('.density')) {
     const response = await fetch(
@@ -49,7 +56,11 @@ export async function updateViewPreference(
       {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ operation, ...(viewRef ? { viewRef } : {}) }),
+        body: JSON.stringify({
+          operation,
+          ...(viewRef ? { viewRef } : {}),
+          ...(viewRefs ? { viewRefs } : {}),
+        }),
         cache: 'no-store',
       }
     )

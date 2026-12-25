@@ -1,3 +1,4 @@
+import { issueHref } from '@/features/projects/issues/issue-collection'
 import Link from 'next/link'
 import type { Issue } from '@876/projects/contracts'
 import { formatIssuePriority } from '@876/projects/issue-state'
@@ -23,7 +24,6 @@ export type IssueHeaderProps = {
   /** Inline controls under the header: status, favourite, reminders, agents. */
   controls?: ReactNode
   parentIssue?: Issue | null
-  issuesHref?: string
   canEdit?: boolean
   revision?: number
 }
@@ -37,7 +37,6 @@ export function IssueHeader({
   issue,
   controls,
   parentIssue,
-  issuesHref = '/issues',
   canEdit = false,
   revision = issue.revision,
 }: IssueHeaderProps) {
@@ -59,10 +58,6 @@ export function IssueHeader({
         }
         name={issue.title}
         subtitle={issue.identifier}
-        back={{
-          href: issuesHref,
-          label: issuesHref === '/issues' ? 'Issues' : 'Back',
-        }}
         status={
           issue.state?.name
             ? {
@@ -99,7 +94,7 @@ export function IssueHeader({
           parentIssue ? (
             <Link
               key="parent"
-              href={`${issuesHref}/${encodeURIComponent(parentIssue.identifier)}`}
+              href={issueHref(parentIssue.identifier)}
               className="text-fg-muted max-w-[28ch] truncate hover:underline"
             >
               Parent <span className="font-mono">{parentIssue.identifier}</span>

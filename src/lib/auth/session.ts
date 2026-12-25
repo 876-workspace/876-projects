@@ -7,6 +7,7 @@ import { cache } from 'react'
 import type { Current876Session, Signed876Session } from '@/types/auth'
 
 import { isLocalIdentity } from '@/lib/configuration'
+import { oncePerRequest } from '@/lib/request-scope'
 import { cookieHeaderOf, resolveBrowserSession } from './browser-session.js'
 import { getLocalSession, LOCAL_SESSION_COOKIE } from './local-session.js'
 
@@ -31,34 +32,28 @@ export async function getAuthSession(options?: {
   return getCachedSession(options?.ensureSignedIn)
 }
 
+/** The session this request carries, or null; read once per request. */
+const readSession = oncePerRequest(
+  async (): Promise<Current876Session | null> => {
+    const cookieStore = await cookies()
+
+    if (isLocalIdentity()) {
+      const localCookie = cookieStore.get(LOCAL_SESSION_COOKIE)
+      return localCookie?.value ? resolveLocalSession(localCookie.value) : null
+    }
+
+    // Hosted identity: the API's identity provider verifies the session.
+    return resolveBrowserSession(cookieHeaderOf(cookieStore.getAll()))
+  }
+)
+
 const getCachedSession = cache(async function getCachedSession(
   ensureSignedIn?: boolean
 ): Promise<Current876Session> {
-  const cookieStore = await cookies()
-
-  if (isLocalIdentity()) {
-    const localCookie = cookieStore.get(LOCAL_SESSION_COOKIE)
-    if (!localCookie?.value) {
-      if (ensureSignedIn) redirect('/login')
-      return { user: null }
-    }
-    const local = await resolveLocalSession(localCookie.value)
-    if (!local) {
-      if (ensureSignedIn) redirect('/login')
-      return { user: null }
-    }
-    return local
-  }
-
-  // Hosted identity: the API's identity provider verifies the session.
-  const session = await resolveBrowserSession(
-    cookieHeaderOf(cookieStore.getAll())
-  )
-  if (!session) {
-    if (ensureSignedIn) redirect('/login')
-    return { user: null }
-  }
-  return session
+  const session = await readSession()
+  if (session) return session
+  if (ensureSignedIn) redirect('/login')
+  return { user: null }
 })
 
 export function isSignedSession(

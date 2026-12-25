@@ -22,6 +22,13 @@ const batch = {
   ],
 }
 
+const timing = {
+  name: 'frame-visible',
+  value: 420,
+  launch: 'browser',
+  worker: 'warm',
+}
+
 function post(body: unknown) {
   return POST(
     new Request('http://localhost/api/vitals', {
@@ -64,6 +71,7 @@ describe('POST /api/vitals', () => {
     expect(JSON.parse(info.mock.calls[0][0] as string)).toEqual({
       type: 'web-vitals',
       ...batch,
+      timings: [],
     })
 
     // AFTER
@@ -87,6 +95,38 @@ describe('POST /api/vitals', () => {
     expect(unknownMetric.status).toBe(400)
     expect(extraField.status).toBe(400)
     expect(realPath.status).toBe(400)
+    expect(info).not.toHaveBeenCalled()
+
+    // AFTER
+  })
+
+  it('logs the timings of a batch without vitals', async () => {
+    // ARRANGE
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    const timings = [timing]
+
+    // ACT
+    const response = await post({ ...batch, metrics: [], timings })
+
+    // ASSERT
+    expect(response.status).toBe(202)
+    expect(await response.json()).toMatchObject({ data: { accepted: 1 } })
+    expect(JSON.parse(info.mock.calls[0][0] as string).timings).toEqual(timings)
+
+    // AFTER
+  })
+
+  it('drops a batch of more than 20 timings', async () => {
+    // ARRANGE
+    const info = vi.spyOn(console, 'info').mockImplementation(() => {})
+    const timings = Array.from({ length: 21 }, () => timing)
+
+    // ACT
+    const response = await post({ ...batch, timings })
+
+    // ASSERT
+    expect(response.status).toBe(202)
+    expect(await response.json()).toMatchObject({ data: { accepted: 0 } })
     expect(info).not.toHaveBeenCalled()
 
     // AFTER

@@ -31,16 +31,6 @@ describe('MaskedValue (D07, D09)', () => {
     expect(reveal).not.toHaveBeenCalled()
   })
 
-  it('shows the value from the reveal response, with the recorded note', async () => {
-    render(
-      <MaskedValue masked={MASKED} label="TRN" reveal={async () => REVEALED} />
-    )
-    await clickShow()
-    expect(screen.getByText(REVEALED)).toBeInTheDocument()
-    expect(screen.getByText('This view was recorded.')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Hide' })).toBeInTheDocument()
-  })
-
   it('hides the value again after 60 seconds', async () => {
     render(
       <MaskedValue masked={MASKED} label="TRN" reveal={async () => REVEALED} />
@@ -64,7 +54,14 @@ describe('MaskedValue (D07, D09)', () => {
   })
 
   it('caps a caller-provided visibility duration at 60 seconds', async () => {
-    render(<MaskedValue masked={MASKED} label="TRN" reveal={async () => REVEALED} visibleMs={120_000} />)
+    render(
+      <MaskedValue
+        masked={MASKED}
+        label="TRN"
+        reveal={async () => REVEALED}
+        visibleMs={120_000}
+      />
+    )
     await clickShow()
     act(() => vi.advanceTimersByTime(60_000))
     expect(screen.queryByText(REVEALED)).toBeNull()

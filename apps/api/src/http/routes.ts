@@ -30,8 +30,10 @@ import {
 import { createIssueIntakeRouter } from '../modules/issue-intake/index.js'
 import { createWorkspaceAnnouncementsRouter } from '../modules/workspace-announcements/index.js'
 import { createModuleStateRouter } from '../modules/module-state/index.js'
+import { createAppFrameRouter } from '../modules/app-frame/index.js'
 import { createGuidanceRouter } from '../modules/guidance/index.js'
 import { createPreferencesRouter } from '../modules/preferences/index.js'
+import { createListViewsRouter } from '../modules/list-views/index.js'
 import { createReviewsRouter } from '../modules/reviews/index.js'
 import { createExternalWorkItemsRouter } from '../modules/external-work-items/index.js'
 
@@ -98,7 +100,10 @@ import {
   createIntegrationRouter,
 } from '../modules/integration/index.js'
 import { createMetricsInternalRouter } from '../modules/metrics/index.js'
-import { createWebhooksInternalRouter } from '../modules/webhooks/index.js'
+import {
+  createWebhooksInternalRouter,
+  createWebhooksRouter,
+} from '../modules/webhooks/index.js'
 import { createWorkflowsRouter } from '../modules/workflows/workflows.routes.js'
 import { createActivityRouter } from '../modules/collaboration/activity.routes.js'
 import { createReactionsRouter } from '../modules/reactions/reactions.routes.js'
@@ -150,12 +155,16 @@ import {
 import { createPortalRouter } from '../modules/portal/portal.routes.js'
 import { requireContactPortalAccess } from '../modules/portal/portal-auth.js'
 import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
+import { createDashboardLayoutsRouter } from '../modules/dashboard-layouts/index.js'
 import {
   createPlatformStatisticsRouter,
   createStatisticsRouter,
 } from '../modules/statistics/index.js'
 import { createSuggestionsRouter } from '../modules/suggestions/index.js'
-import { createTeamsRouter } from '../modules/teams/index.js'
+import {
+  createTeamsRouter,
+  createWorkspaceUsersRouter,
+} from '../modules/teams/index.js'
 import { createLinearCompatRouter } from '../modules/linear-compat/index.js'
 import type { TeamEntitlementResolver } from '@876/projects/providers'
 import { createDocsTeamspacesRouter } from '../modules/docs/docs.teamspaces.routes.js'
@@ -192,15 +201,24 @@ export function buildRoutes(
     createTeamsRouter(options.teamEntitlements)
   )
   router.use(
+    '/v1/organizations/:organizationId/workspace-users',
+    createWorkspaceUsersRouter()
+  )
+  router.use(
     '/v1/organizations/:organizationId/docs/teamspaces',
     createDocsTeamspacesRouter(options.teamEntitlements)
   )
   router.use('/v1/organizations/:organizationId', createModuleStateRouter())
+  router.use('/v1/organizations/:organizationId', createAppFrameRouter())
   router.use('/v1/organizations/:organizationId/issue-intake', createIssueIntakeRouter())
   router.use('/v1/organizations/:organizationId/announcements', createWorkspaceAnnouncementsRouter())
   router.use(createReconciliationRouter())
   router.use('/v1/organizations/:organizationId', createGuidanceRouter())
   router.use('/v1/organizations/:organizationId', createPreferencesRouter())
+  router.use(
+    '/v1/organizations/:organizationId',
+    createDashboardLayoutsRouter()
+  )
   router.use('/v1/organizations/:organizationId', createReviewsRouter())
   router.use(
     '/v1/organizations/:organizationId',
@@ -217,7 +235,6 @@ export function buildRoutes(
   router.use(createGitHubWebhookRouter())
   router.use('/v1/organizations/:organizationId', createCodeRouter())
   router.use('/v1/tenants', createTenantsRouter())
-  // Mounted first so `/portfolio` is not captured by `/:projectId`.
   router.use(
     '/v1/organizations/:organizationId/projects',
     createProjectReadsRouter()
@@ -281,6 +298,7 @@ export function buildRoutes(
   )
   router.use('/v1/organizations/:organizationId', createTemplatesRouter())
   router.use('/v1/organizations/:organizationId', createAutomationRouter())
+  router.use('/v1/organizations/:organizationId', createWebhooksRouter())
   router.use('/v1/organizations/:organizationId', createWorkflowsRouter())
   router.use(
     '/v1/organizations/:organizationId/followers',
@@ -345,6 +363,10 @@ export function buildRoutes(
   router.use(
     '/v1/organizations/:organizationId/views',
     createSavedViewsRouter()
+  )
+  router.use(
+    '/v1/organizations/:organizationId/list-views',
+    createListViewsRouter()
   )
   router.use(
     '/v1/organizations/:organizationId/projects/:projectId/software-entities',

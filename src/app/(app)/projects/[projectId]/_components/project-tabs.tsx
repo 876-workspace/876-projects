@@ -17,10 +17,11 @@ import {
   projectScopeModules,
 } from '@/lib/custom-modules/module-access'
 import { serviceWithRoleKeys } from '@/lib/custom-modules/service-with-roles'
+import type { RouteTabItem } from '@/design-system/data/route-tabs'
 import {
-  RouteTabs,
-  type RouteTabItem,
-} from '@/design-system/data/route-tabs'
+  RecordSectionTabs,
+  type RecordSectionIcon,
+} from '@/features/records/record-section-tabs'
 
 export type ProjectModuleTab = { key: string; pluralName: string }
 
@@ -84,7 +85,13 @@ export function buildProjectTabs(
       : []),
     { label: 'Clients', href: `${base}/clients`, overflow: true },
     ...(options.contactPortal && !hostedTabHrefs.has(`${base}/x/client-portal`)
-      ? [{ label: 'Client Portal', href: `${base}/x/client-portal`, overflow: true }]
+      ? [
+          {
+            label: 'Client Portal',
+            href: `${base}/x/client-portal`,
+            overflow: true,
+          },
+        ]
       : []),
     ...(options.customers
       ? [
@@ -107,6 +114,44 @@ export function buildProjectTabs(
     ...(options.extensions ?? []),
     { label: 'Settings', href: `${base}/settings`, overflow: true },
   ]
+}
+
+/** The icon of each tab, by the part of its path under the project. */
+const TAB_ICONS: Readonly<Record<string, RecordSectionIcon>> = {
+  '': 'overview',
+  issues: 'work',
+  plans: 'plans',
+  context: 'context',
+  runs: 'runs',
+  decisions: 'decisions',
+  verification: 'verification',
+  software: 'software',
+  docs: 'docs',
+  glossary: 'glossary',
+  updates: 'activity',
+  releases: 'files',
+  posts: 'discussion',
+  activity: 'activity',
+  gantt: 'plans',
+  time: 'time',
+  clients: 'clients',
+  x: 'customers',
+  finance: 'finance',
+  code: 'code',
+  settings: 'settings',
+}
+
+function sectionTab(projectId: string, tab: RouteTabItem) {
+  const base = `/projects/${encodeURIComponent(projectId)}`
+  const section = tab.href.startsWith(base)
+    ? (tab.href.slice(base.length + 1).split(/[/?]/)[0] ?? '')
+    : 'x'
+  return {
+    label: String(tab.label),
+    href: tab.href,
+    exact: tab.exact,
+    icon: TAB_ICONS[section] ?? ('module' as const),
+  }
 }
 
 /**
@@ -133,7 +178,8 @@ export async function ProjectTabs({
         )
       : []
   return (
-    <RouteTabs
+    <RecordSectionTabs
+      label="Project sections"
       tabs={buildProjectTabs(projectId, modules, {
         delivery,
         customers:
@@ -148,7 +194,7 @@ export async function ProjectTabs({
         extensions,
         hostedPages: hostedSlots.pages,
         hostedProjectTabs: hostedSlots.projectTabs,
-      })}
+      }).map((tab) => sectionTab(projectId, tab))}
     />
   )
 }

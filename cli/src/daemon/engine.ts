@@ -510,6 +510,11 @@ export class Engine {
     string,
     { size: number; mtimeMs: number; unchangedPolls: number }
   >()
+  /** Run log stat snapshots used to sample activity between polls. */
+  private readonly lastActivityStat = new Map<
+    string,
+    { size: number; mtimeMs: number }
+  >()
   private readonly pollingQuota = new Map<string, number>()
   private lastOrphanReconcileAt = 0
   /** Entries whose run log has shown a JSON harness event; a truncated tail never resets it. */
@@ -1060,7 +1065,10 @@ export class Engine {
           )
         }, ms)
       )
-    every(timing.pollMs, () => this.poll())
+    every(timing.pollMs, async () => {
+      await this.sampleLogActivity()
+      await this.poll()
+    })
     every(timing.scanMs, () => this.scan())
     every(timing.heartbeatMs, () =>
       queueHeartbeats(
@@ -1266,6 +1274,7 @@ export class Engine {
     this.lastActivityAt.clear()
     this.lastModelSuccessAt.clear()
     this.lastLogStat.clear()
+    this.lastActivityStat.clear()
     this.pollingQuota.clear()
     for (const runner of this.taps.values()) {
       void runner.close({ endClass: 'killed', at: this.now() })
@@ -1875,6 +1884,7 @@ export class Engine {
     this.lastActivityAt.delete(entry.id)
     this.lastModelSuccessAt.delete(entry.id)
     this.lastLogStat.delete(entry.id)
+    this.lastActivityStat.delete(entry.id)
     this.endedRemoteDeps.delete(executionId)
     this.queuedReason.delete(entry.id)
     this.queuedAdmission.delete(entry.id)
@@ -3263,6 +3273,44 @@ export class Engine {
     }
   }
 
+  /**
+   * Records activity from run-log growth. A process-table scan can make one
+   * poll outlast a short inactivity limit, so the poll timer samples the log
+   * without waiting for the poll itself.
+   */
+  private async sampleLogActivity() {
+    if (this.stopped) return
+    const now = this.now()
+    for (const entry of this.entries()) {
+      if (
+        !entry.managed ||
+        !entry.executionId ||
+        !entry.pid ||
+        !this.isCurrentRunning(entry) ||
+        this.liveEvidence.has(entry.id) ||
+        this.intents.has(entry.id)
+      )
+        continue
+      const info = await stat(
+        runLogPath(this.options.paths.runs, entry.executionId)
+      ).catch(() => null)
+      if (!info) continue
+      const previous = this.lastActivityStat.get(entry.id)
+      if (
+        previous !== undefined &&
+        previous.size === info.size &&
+        previous.mtimeMs === info.mtimeMs
+      )
+        continue
+      if (previous !== undefined || info.size > 0)
+        this.recordActivity(entry.id, now)
+      this.lastActivityStat.set(entry.id, {
+        size: info.size,
+        mtimeMs: info.mtimeMs,
+      })
+    }
+  }
+
   private activityOf(entry: Entry): number {
     return (
       this.lastActivityAt.get(entry.id) ?? entry.spawnedAt ?? entry.registeredAt
@@ -4424,6 +4472,7 @@ export class Engine {
     this.lastActivityAt.delete(entry.id)
     this.lastModelSuccessAt.delete(entry.id)
     this.lastLogStat.delete(entry.id)
+    this.lastActivityStat.delete(entry.id)
     this.pollingQuota.delete(entry.id)
     this.pollingSession.delete(entry.id)
     this.modelRecorded.delete(entry.id)

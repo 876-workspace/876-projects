@@ -9,6 +9,9 @@ import {
   docsTeamAuthorization,
   organizationDocsTeamAuthorization,
 } from '../docs/docs-team-authorization.js'
+import { routeResourceList } from '../list-views/resource-list.js'
+import { attachOrganizationProjectScope } from '../software/project-access.js'
+import { reviewList } from './review-view.js'
 import { actorFromRequest } from '../software/knowledge.actor.js'
 import {
   notifyDailyReviewForOrganization,
@@ -72,6 +75,19 @@ export function createDailyReviewRouter(): Router {
     }),
     organizationDocsTeamAuthorization(),
   ]
+
+  routeResourceList(
+    router,
+    '/behaviour-changes',
+    [
+      requireInternalKeyOrSession({
+        module: 'documentation',
+        permission: 'projects.view',
+      }),
+      attachOrganizationProjectScope(),
+    ],
+    reviewList
+  )
 
   const actorWithScope = (req: Request, res: Response) => {
     const readable = (res.locals as Record<string, unknown>)[

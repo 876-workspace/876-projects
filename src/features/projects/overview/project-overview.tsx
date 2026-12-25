@@ -1,5 +1,9 @@
 'use client'
 
+import { fromOverviewEvent } from '@/features/activity/activity-sources'
+import { RecentActivity } from '@/features/activity/recent-activity'
+import { toActivityEntries } from '@/features/activity/to-activity-entry'
+import { defaultLayout, type LayoutTile } from '@876/projects/contracts'
 import type {
   Label,
   Project,
@@ -14,25 +18,20 @@ import type {
 import Link from 'next/link'
 import { useState, type ReactNode } from 'react'
 
-import type { PageAction } from '@/design-system/adaptive/actions/types'
-import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
+import { RecoverableSection } from '@/design-system/layout/recoverable-section'
+import {
+  LayoutGrid,
+  type LayoutEditorOptions,
+} from '@/features/layouts/layout-grid'
 import type { ActivityAgentIdentity } from '@/features/projects/activity-agent'
-import { projectStatusTone } from '@/features/projects/status-tones'
-import { ProjectMark } from '@/features/projects/project-mark'
-import { formatProjectStatus } from '@/features/projects/status-badges'
 
-import { ActivityList } from './activity-list.js'
 import { HealthBadge } from './health-badge.js'
 import {
   HeadlineGrid,
   metricCount,
   type ProjectMetrics,
 } from './headline-grid.js'
-import {
-  formatPrecisionDate,
-  projectIssuesHref,
-  sinceLastUpdate,
-} from './overview-model.js'
+import { projectIssuesHref, sinceLastUpdate } from './overview-model.js'
 import {
   DeliveryRow,
   ProgressTile,
@@ -41,7 +40,6 @@ import {
 } from './progress-panel.js'
 import {
   ConflictAndErrors,
-  ProjectNameEditor,
   ProjectProperties,
   SummaryEditor,
 } from './project-properties.js'
@@ -94,14 +92,12 @@ export type ProjectOverviewProps = {
   metrics?: ProjectMetrics
   /** Ready Issues that unblock the most work. */
   nextIssues?: NextIssuesState
-  /** The record's header actions, built on the server after its checks. */
-  actions?: readonly PageAction[]
-  /** Inline controls under the header (Follow), and client islands. */
-  controls?: ReactNode
-  /** Section tabs shown directly beneath the project header. */
-  tabs?: ReactNode
   /** Linked initiatives shown beneath the section tabs. */
   initiatives?: ReactNode
+  /** The viewer's tiles in order; the built-in layout when left out. */
+  layout?: { tiles: readonly LayoutTile[]; editor?: LayoutEditorOptions }
+  /** Insight tiles in the layout, drawn on the server, by `slotKey`. */
+  insightSlots?: Record<string, ReactNode>
 }
 
 type Health = 'on-track' | 'at-risk' | 'off-track'
@@ -232,6 +228,20 @@ function ActiveWorkPanel({
   )
 }
 
+/** Each section behind its own boundary, so one failure leaves the rest. */
+function boundedSections(
+  sections: Record<string, [name: string, content: ReactNode]>
+): Record<string, ReactNode> {
+  return Object.fromEntries(
+    Object.entries(sections).map(([key, [name, content]]) => [
+      key,
+      <RecoverableSection key={key} title={`${name} could not be loaded`}>
+        {content}
+      </RecoverableSection>,
+    ])
+  )
+}
+
 export function ProjectOverview(props: ProjectOverviewProps) {
   const { project, canEdit, memberLabels, now } = props
   const mutation = useProjectMutation(project)
@@ -240,10 +250,139 @@ export function ProjectOverview(props: ProjectOverviewProps) {
   const [composerHealth, setComposerHealth] = useState<Health | null>(null)
   const latest = props.updates[0] ?? null
   const latestAt = latest ? (latest.publishedAt ?? latest.createdAt) : null
-  const leadName = project.leadUserId
-    ? (memberLabels[project.leadUserId] ?? 'Unknown member')
-    : 'No lead'
   const settingsHref = `/projects/${encodeURIComponent(project.id)}/settings`
+  const tiles = props.layout?.tiles ?? defaultLayout('project-overview')
+  // Health changes open the composer, which the Updates tile holds.
+  const hasUpdates = tiles.some((tile) => tile.insightKey === 'project-updates')
+  const sections: Record<string, [name: string, content: ReactNode]> = {
+    'project-progress': [
+      'Progress',
+      <ProgressTile
+        key="progress"
+        progress={props.progress}
+        open={drilldown.open}
+      />,
+    ],
+    'project-numbers': [
+      'Headline numbers',
+      <HeadlineGrid
+        key="numbers"
+        projectId={project.id}
+        metrics={props.metrics}
+        now={now}
+      />,
+    ],
+    'project-scope-chart': [
+      'Scope over time',
+      props.history ? (
+        <ScopeChartTile
+          key="scope"
+          history={props.history}
+          project={project}
+          now={now}
+        />
+      ) : (
+        <InsightTile
+          key="scope"
+          title="Scope over time"
+          state={{ kind: 'unavailable', reason: 'Not available' }}
+        />
+      ),
+    ],
+    'project-attention': [
+      'Needs attention',
+      <AttentionPanel
+        key="attention"
+        project={project}
+        progress={props.progress}
+        latest={latest}
+        metrics={props.metrics}
+        now={now}
+      />,
+    ],
+    'project-next-issues': [
+      'Unblocks the most work',
+      props.nextIssues ? (
+        <NextIssuesTile key="next" state={props.nextIssues} />
+      ) : (
+        <></>
+      ),
+    ],
+    'project-active-work': [
+      'Active work',
+      <ActiveWorkPanel
+        key="active"
+        projectId={project.id}
+        issues={props.activeIssues}
+        now={now}
+      />,
+    ],
+    'project-delivery': [
+      'Delivery',
+      <DeliveryRow
+        key="delivery"
+        progress={props.progress}
+        open={drilldown.open}
+      />,
+    ],
+    'project-updates': [
+      'Updates',
+      <div key="updates" className="flex min-w-0 flex-col gap-2">
+        <UpdatesPanel
+          projectId={project.id}
+          canEdit={canEdit}
+          updates={props.updates}
+          drafts={props.drafts}
+          memberLabels={memberLabels}
+          now={now}
+          composerHealth={composerHealth}
+          composerOpen={composerOpen}
+          onComposerChange={(open) => {
+            setComposerOpen(open)
+            if (!open) setComposerHealth(null)
+          }}
+          limit={3}
+        />
+        <p className="text-caption">
+          <Link
+            className="text-info underline"
+            href={`/projects/${encodeURIComponent(project.id)}/updates`}
+          >
+            All updates
+          </Link>
+        </p>
+      </div>,
+    ],
+    'project-resources': [
+      'Resources',
+      <ResourcesPanel
+        key="resources"
+        projectId={project.id}
+        pins={props.pins}
+        canEdit={canEdit}
+      />,
+    ],
+    'project-readiness': [
+      'Readiness',
+      <ReadinessPanel
+        key="readiness"
+        project={project}
+        progress={props.progress}
+        canEdit={canEdit}
+      />,
+    ],
+    'project-activity': [
+      'Activity',
+      <RecentActivity
+        key="activity"
+        href={`/projects/${encodeURIComponent(project.id)}/activity`}
+        entries={toActivityEntries(
+          props.recentActivity.map(fromOverviewEvent),
+          { people: memberLabels, agents: props.agentActors }
+        )}
+      />,
+    ],
+  }
   const propertyProps = {
     project,
     canEdit,
@@ -257,45 +396,14 @@ export function ProjectOverview(props: ProjectOverviewProps) {
   }
 
   return (
-    <RecordDetail.Root className="flex min-w-0 flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex min-w-0 flex-col gap-3">
-        <RecordDetail.Header
-          media={
-            <ProjectMark name={project.name} identity={project.identity} />
-          }
-          title={
-            <ProjectNameEditor
-              project={project}
-              canEdit={canEdit}
-              mutation={mutation}
-            />
-          }
-          name={project.name}
-          subtitle={project.key}
-          back={{ href: '/projects', label: 'Projects' }}
-          status={{
-            label: formatProjectStatus(project.status),
-            tone: projectStatusTone(project.status),
-          }}
-          meta={[
-            project.key,
-            `Lead: ${leadName}`,
-            `Target: ${formatPrecisionDate(project.targetDate, project.targetDatePrecision)}`,
-          ]}
-          actions={props.actions}
-        />
-        {props.controls ? (
-          <div className="flex flex-wrap items-center gap-2">
-            {props.controls}
-          </div>
-        ) : null}
         <SummaryEditor
           key={`${mutation.generation}:${project.revision}`}
           project={project}
           canEdit={canEdit}
           mutation={mutation}
         />
-        {props.tabs}
         {props.initiatives}
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <HealthBadge
@@ -303,7 +411,7 @@ export function ProjectOverview(props: ProjectOverviewProps) {
             latestPublishedAt={latestAt}
             now={now}
           />
-          {canEdit ? (
+          {canEdit && hasUpdates ? (
             <label className="text-caption flex items-center gap-2">
               Health
               <NativeSelect
@@ -350,81 +458,14 @@ export function ProjectOverview(props: ProjectOverviewProps) {
         </div>
       </div>
 
-      <div className="grid min-w-0 gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <div className="flex min-w-0 flex-col gap-6">
-          <ProgressTile progress={props.progress} open={drilldown.open} />
-          <HeadlineGrid
-            projectId={project.id}
-            metrics={props.metrics}
-            now={now}
-          />
-          {props.history ? (
-            <ScopeChartTile
-              history={props.history}
-              project={project}
-              now={now}
-            />
-          ) : null}
-          <AttentionPanel
-            project={project}
-            progress={props.progress}
-            latest={latest}
-            metrics={props.metrics}
-            now={now}
-          />
-          {props.nextIssues ? (
-            <NextIssuesTile state={props.nextIssues} />
-          ) : null}
-          <ActiveWorkPanel
-            projectId={project.id}
-            issues={props.activeIssues}
-            now={now}
-          />
-          <DeliveryRow progress={props.progress} open={drilldown.open} />
-          <UpdatesPanel
-            projectId={project.id}
-            canEdit={canEdit}
-            updates={props.updates}
-            drafts={props.drafts}
-            memberLabels={memberLabels}
-            now={now}
-            composerHealth={composerHealth}
-            composerOpen={composerOpen}
-            onComposerChange={(open) => {
-              setComposerOpen(open)
-              if (!open) setComposerHealth(null)
-            }}
-            limit={3}
-          />
-          <p className="text-caption -mt-4">
-            <Link
-              className="text-info underline"
-              href={`/projects/${encodeURIComponent(project.id)}/updates`}
-            >
-              All updates
-            </Link>
-          </p>
-        </div>
-        <div className="flex min-w-0 flex-col gap-6">
-          <ResourcesPanel
-            projectId={project.id}
-            pins={props.pins}
-            canEdit={canEdit}
-          />
-          <ReadinessPanel
-            project={project}
-            progress={props.progress}
-            canEdit={canEdit}
-          />
-          <ActivityList
-            events={props.recentActivity}
-            memberLabels={memberLabels}
-            agentActors={props.agentActors}
-            now={now}
-          />
-        </div>
-      </div>
+      <LayoutGrid
+        surface="project-overview"
+        tiles={tiles}
+        editor={props.layout?.editor}
+        exitHref={`/projects/${encodeURIComponent(project.id)}`}
+        slots={{ ...boundedSections(sections), ...props.insightSlots }}
+      />
       {drilldown.dialog}
-    </RecordDetail.Root>
+    </div>
   )
 }

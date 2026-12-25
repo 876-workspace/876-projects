@@ -1,3 +1,4 @@
+import { parseActivityParams } from '@/features/activity/activity-params'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
@@ -16,7 +17,7 @@ export async function IssueRoutePage({
 }: {
   params: Promise<{ issueRef: string }>
   section: IssuePageSection
-  searchParams?: Promise<{ cursor?: string; collection?: string | string[] }>
+  searchParams?: Promise<Record<string, string | string[] | undefined>>
 }) {
   const access = await requireAppAccess({
     module: 'issues',
@@ -32,11 +33,6 @@ export async function IssueRoutePage({
       orgId={orgId}
       userId={userId}
       canEdit={canAccess(access, 'issues.edit')}
-      canTrackTime={
-        canAccessModule(access, 'time-tracking') &&
-        canAccess(access, 'projects.view') &&
-        canAccess(access, 'projects.edit')
-      }
       canCreateFromSelection={
         canAccess(access, 'issues.create') && canAccess(access, 'issues.edit')
       }
@@ -48,8 +44,7 @@ export async function IssueRoutePage({
       }
       issueRef={issueRef}
       section={section}
-      activityCursor={query?.cursor}
-      collection={typeof query?.collection === 'string' ? query.collection : undefined}
+      activity={parseActivityParams(query ?? {})}
     />
   )
 }

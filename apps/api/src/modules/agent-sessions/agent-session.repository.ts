@@ -218,6 +218,7 @@ const openSessionSelect = {
   runId: true,
   parentExecutionId: true,
   briefId: true,
+  role: true,
   sessionStage: true,
   identitySources: true,
   run: {
@@ -1104,8 +1105,13 @@ export async function startLookups(
  * The stored facts that say whose each Execution is, and the account it runs
  * on. A session row has no owner of its own.
  */
-export function listOwnershipFacts(tenantId: string, ids: readonly string[]) {
-  return prisma.execution.findMany({
+export function listOwnershipFacts(
+  tenantId: string,
+  ids: readonly string[],
+  /** A transaction, to read what it has written. */
+  db: Pick<Prisma.TransactionClient, 'execution'> = prisma
+) {
+  return db.execution.findMany({
     where: { tenantId, id: { in: [...ids] } },
     select: {
       id: true,

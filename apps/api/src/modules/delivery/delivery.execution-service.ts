@@ -49,6 +49,7 @@ import {
   nullableToDbUnixSeconds,
   toDbUnixSeconds,
 } from '../../platform/timestamps.js'
+import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import { closeRunsOfEndedSessionsSafely } from './delivery.run-auto-close.js'
 import { recordClientUsage } from './delivery.usage.js'
@@ -1241,6 +1242,8 @@ export async function updateExecution(
     await plans.recordEndCheckpointSafely(tenantId, [row.id])
     await closeRunsOfEndedSessionsSafely(tenantId, [row.id])
   }
+  if (existing.status !== row.status)
+    await reconcileAgentNotifications(tenantId, row.runId)
   return { data: serializeExecution(row), error: null }
 }
 

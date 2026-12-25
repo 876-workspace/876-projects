@@ -74,6 +74,9 @@ export async function reconcileSignedMerge(
       await closeRunsForIssuesSafely(organizationId, applied.doneIssueIds)
     }
   }
+  // A cloud agent's work can ship without the agent ever saying so.
+  const { settleHandoffsSafely } = await import('../work-handoffs/index.js')
+  await settleHandoffsSafely({ tenantId, pullRequestUrl: expectedUrl })
   // Explicitly linked Runs drive post-merge Docs reconciliation. Links
   // without a Run stay link-only; deduplication keeps one Docs call per Run.
   const runIds = [

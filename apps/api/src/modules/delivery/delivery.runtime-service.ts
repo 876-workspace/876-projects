@@ -6,6 +6,7 @@ import {
 import { getError } from '../../http/errors.js'
 import { tenantFieldError } from '../../http/result.js'
 import { attributeExecutionRuntime } from '../ai-catalog/index.js'
+import { reconcileAgentNotifications } from './delivery.agent-notifications.js'
 import * as repository from './delivery.repository.js'
 import { resolveEnabledTenant, type ServiceResult } from './delivery.service.js'
 import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
@@ -627,8 +628,11 @@ export async function updateDelegationRuntime(
     return { data: { updated: false }, error: null }
   // A late observation is not a new execution end: don't re-run end
   // checkpoints or notify a parent again using the caller's end classification.
-  if (result.kind === 'late-exit')
+  if (result.kind === 'late-exit') {
+    // It can still correct the Execution, so the Inbox follows. Retries dedupe.
+    await reconcileAgentNotifications(tenant.data.id, execution.runId)
     return { data: { updated: true }, error: null }
+  }
   if (execution.parentExecutionId) {
     const execContext =
       (await repository.retrieveExecutionWithContext(
@@ -714,6 +718,7 @@ export async function updateDelegationRuntime(
     const { closeRunsOfEndedSessionsSafely } =
       await import('./delivery.run-auto-close.js')
     await closeRunsOfEndedSessionsSafely(tenant.data.id, [executionId])
+    await reconcileAgentNotifications(tenant.data.id, execution.runId)
   }
   return { data: { updated: true }, error: null }
 }

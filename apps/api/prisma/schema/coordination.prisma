@@ -97,3 +97,24 @@ model SavedView {
   @@index([tenantId, ownerUserId], map: "projects_saved_views_owner_idx")
   @@map("projects_saved_views")
 }
+
+/// A saved list view: the record shape of 876 Views. Reports and dashboards
+/// stay in projects_saved_views.
+model ProjectsListView {
+  id          String  @id
+  tenantId    String  @map("tenant_id")
+  resourceKey String  @map("resource_key")
+  projectId   String? @map("project_id")
+  ownerUserId String  @map("owner_user_id")
+  name        String
+  description String  @default("")
+  definition  Json
+  visibility  String  @default("private") // private|organization
+  revision    Int     @default(1)
+  createdAt   BigInt  @map("created_at")
+  updatedAt   BigInt  @map("updated_at")
+
+  @@index([tenantId, resourceKey, projectId])
+  @@index([tenantId, ownerUserId])
+  @@map("projects_list_views")
+}

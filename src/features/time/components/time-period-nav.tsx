@@ -1,6 +1,10 @@
 import Link from 'next/link'
-import { timePeriodHref } from './time-links.js'
-import { formatTimePeriod, shiftTimePeriod } from './time-period.js'
+
+import {
+  formatTimePeriod,
+  shiftTimePeriod,
+  timeWeekHref,
+} from './time-period.js'
 import type { TimePeriod } from '@/types/time'
 import { buttonVariants } from '@/design-system/primitives/button'
 
@@ -18,8 +22,8 @@ export function TimePeriodNav({
   return (
     <nav aria-label="Time period" className="flex flex-wrap items-center gap-3">
       <Link
-        href={timePeriodHref(shiftTimePeriod(period, -1))}
-        className={buttonVariants({ variant: 'secondary' })}
+        href={timeWeekHref(shiftTimePeriod(period, -1))}
+        className={buttonVariants({ variant: 'outline', size: 'sm' })}
       >
         Previous
       </Link>
@@ -30,14 +34,14 @@ export function TimePeriodNav({
         {formatTimePeriod(period)}
       </span>
       <Link
-        href={timePeriodHref(shiftTimePeriod(period, 1))}
-        className={buttonVariants({ variant: 'secondary' })}
+        href={timeWeekHref(shiftTimePeriod(period, 1))}
+        className={buttonVariants({ variant: 'outline', size: 'sm' })}
       >
         Next
       </Link>
       {onCurrentPeriod ? null : (
         <Link
-          href={timePeriodHref(current)}
+          href={timeWeekHref(current)}
           className="focus-visible:outline-info text-small rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
         >
           This week

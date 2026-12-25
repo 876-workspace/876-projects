@@ -162,12 +162,19 @@ export function GlobalTimer() {
         setOpen(next)
       }}
     >
-      <PopoverTrigger render={<Button variant="outline" size="sm" />}>
-        {longRunning
-          ? 'Timer running for 4+ hours'
-          : timer
-            ? 'Timer running'
-            : 'Time tracker'}
+      {/* The label cuts off rather than run under a phone's top bar. */}
+      <PopoverTrigger
+        render={
+          <Button variant="outline" size="sm" className="min-w-0 shrink" />
+        }
+      >
+        <span className="truncate">
+          {longRunning
+            ? 'Timer running for 4+ hours'
+            : timer
+              ? 'Timer running'
+              : 'Time tracker'}
+        </span>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-3">
         {error ? <p role="alert">{error}</p> : null}

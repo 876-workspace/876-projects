@@ -1,4 +1,7 @@
-import { automationDateOffsetSchema } from '@876/projects/contracts'
+import {
+  automationDateOffsetSchema,
+  NOTIFICATION_REASONS,
+} from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { layoutConditionSchema } from '../layouts/layouts.schemas.js'
@@ -206,6 +209,25 @@ export const testRuleBodySchema = z.strictObject({
 
 export const listNotificationsQuerySchema = z.strictObject({
   userId: z.string().trim().min(1),
+})
+
+export const inboxListQuerySchema = z.strictObject({
+  userId: z.string().trim().min(1),
+  state: z.enum(['inbox', 'done', 'snoozed']).optional(),
+  reason: z.enum(NOTIFICATION_REASONS).optional(),
+  cursor: z.string().trim().min(1).optional(),
+  limit: z.coerce.number().int().min(1).max(100).optional(),
+})
+
+export const snoozeNotificationBodySchema = z.strictObject({
+  /** Unix seconds; the item is hidden until then. */
+  until: z.number().int().positive(),
+})
+
+export const markNotificationsDoneBodySchema = z.strictObject({
+  reason: z.enum(NOTIFICATION_REASONS).optional(),
+  kind: z.string().trim().min(1).max(100).optional(),
+  groupKey: z.string().trim().min(1).max(300).optional(),
 })
 
 export const drainBodySchema = z.strictObject({

@@ -10,12 +10,12 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 import { GoalDetailData } from './_components/goal-detail-data.js'
-import { Page, PageBack } from '@/design-system/layout/page'
+import { Page } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 
 type Props = {
   params: Promise<{ goalId: string }>
-  searchParams: Promise<{ issue?: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
 export async function generateMetadata({
@@ -32,15 +32,20 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
     permission: 'projects.view',
   })
   const { orgId } = await requireProjectsContext()
-  const [{ goalId }, { issue }] = await Promise.all([params, searchParams])
+  const [{ goalId }, search] = await Promise.all([params, searchParams])
 
   return (
     <Page>
-      <PageBack href="/goals" label="Goals" />
       <RecoverableSection title="Milestone history could not be loaded">
         <Suspense fallback={<Skeleton className="h-4 w-40" />}>
-          <MilestoneProvenance orgId={orgId} goalId={goalId}
-            canPromote={canAccess(access, 'projects.edit') && canAccess(access, 'projects.create')} />
+          <MilestoneProvenance
+            orgId={orgId}
+            goalId={goalId}
+            canPromote={
+              canAccess(access, 'projects.edit') &&
+              canAccess(access, 'projects.create')
+            }
+          />
         </Suspense>
       </RecoverableSection>
       <RecoverableSection title="Goal overview could not be loaded">
@@ -48,10 +53,9 @@ export default async function GoalDetailPage({ params, searchParams }: Props) {
           <GoalDetailData
             orgId={orgId}
             goalId={goalId}
-            issueRef={issue}
+            searchParams={search}
             currentUserId={access.subject.userId}
             canEdit={canAccess(access, 'projects.edit')}
-            canCreate={canAccess(access, 'projects.create')}
           />
         </Suspense>
       </RecoverableSection>

@@ -536,10 +536,13 @@ export function LiveWorkers({
   onSelect?: (id: string) => void
 }) {
   const grouped = groupRows(executions, now)
-  const { active, ended } = splitEnded(
+  const split = splitEnded(
     [...grouped.live, ...grouped.queued, ...grouped.attention, ...grouped.done],
     grouped.statuses
   )
+  // By status, then each row's own workers straight after it.
+  const active = executionTree(split.active).map((row) => row.execution)
+  const ended = executionTree(split.ended).map((row) => row.execution)
   if (!active.length && !ended.length) return null
   const summary = countsSummary(grouped.counts)
   return (
