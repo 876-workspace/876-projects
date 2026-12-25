@@ -1,5 +1,7 @@
 import { Router } from 'express'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
+import { viewOr } from '../list-views/resource-list.js'
+import { teamList } from './team-view.js'
 import * as controller from './teams.controller.js'
 import * as retention from '../issues/issue-retention.controller.js'
 import * as autoClose from '../issues/issue-auto-close.controller.js'
@@ -27,7 +29,9 @@ export function createTeamsRouter(
   )
   router.use(controller.resolveTeamContext)
   router.get('/manageable', controller.listManageable)
-  router.get('/', controller.list)
+  router.get('/', viewOr(teamList.list, controller.list))
+  router.get('/counts', teamList.counts)
+  router.get('/view-fields', teamList.viewFields)
   router.post('/', controller.create(resolveEntitlements))
   router.get('/ownerless', controller.ownerless)
   router.get('/:teamId', controller.retrieve)

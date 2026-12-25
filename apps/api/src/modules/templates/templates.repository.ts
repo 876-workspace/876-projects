@@ -511,8 +511,8 @@ export async function instantiateInTransaction(
         createdAt: input.now,
         updatedAt: input.now,
       }
-      // The Issues list reads list views; the other lists still read these.
-      if (view.subjectType === 'issue') {
+      // These lists read list views; the others still read the older table.
+      if (['issue', 'project', 'initiative'].includes(view.subjectType)) {
         const converted = convertSavedView(row)
         if (!converted.data) continue
         await tx.projectsListView.create({

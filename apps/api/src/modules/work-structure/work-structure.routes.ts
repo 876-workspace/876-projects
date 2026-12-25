@@ -19,16 +19,16 @@ import {
   canEditTeamIssue,
   canReadTeamIssue,
 } from '../teams/index.js'
+import { viewOr } from '../list-views/resource-list.js'
 import * as tenants from '../tenants/index.js'
+import { cycleList } from './cycle-view.js'
 import * as cycles from './cycles.controller.js'
 import * as cyclesRepository from './cycles.repository.js'
 import * as goalDetails from './goal-details.controller.js'
 import * as goalPlanning from './goal-planning.controller.js'
-import {
-  goalCountsController,
-  goalViewFieldsController,
-  listOrganizationGoalsController,
-} from './goal-list.controller.js'
+import { listOrganizationGoalsController } from './goal-list.controller.js'
+import { goalList } from './goal-view.js'
+import { taskListList } from './task-list-view.js'
 import * as taskLists from './task-lists.controller.js'
 import * as taskListsRepository from './task-lists.repository.js'
 import * as controller from './work-structure.controller.js'
@@ -225,19 +225,19 @@ export function createWorkStructureRouter(): Router {
     controller.listGoals
   )
   router.get(
-    '/goals/counts',
+    '/goals/all/counts',
     [requireInternalKey, requireModules('goals'), orgScope],
-    goalCountsController
+    goalList.counts
   )
   router.get(
-    '/goals/view-fields',
+    '/goals/all/view-fields',
     [requireInternalKey, requireModules('goals'), orgScope],
-    goalViewFieldsController
+    goalList.viewFields
   )
   router.get(
     '/goals/all',
     [requireInternalKey, requireModules('goals'), orgScope],
-    listOrganizationGoalsController
+    viewOr(goalList.list, listOrganizationGoalsController)
   )
   router.post(
     '/goals',
@@ -430,6 +430,16 @@ export function createWorkStructureRouter(): Router {
     [requireInternalKey, requireModules('projects'), requireProjectAccessByMethod],
     taskLists.workBreakdown
   )
+  for (const [path, handler] of [
+    ['/task-lists', taskListList.list],
+    ['/task-lists/counts', taskListList.counts],
+    ['/task-lists/view-fields', taskListList.viewFields],
+  ] as const)
+    router.get(
+      path,
+      [requireInternalKey, requireModules('projects'), orgScope],
+      handler
+    )
   router.get(
     '/task-lists/:id',
     [requireInternalKey, requireModules('projects'), guardTaskList],
@@ -464,7 +474,17 @@ export function createWorkStructureRouter(): Router {
   router.get(
     '/cycles',
     [requireInternalKey, requireModules('cycles'), orgScope],
-    cycles.listCycles
+    viewOr(cycleList.list, cycles.listCycles)
+  )
+  router.get(
+    '/cycles/counts',
+    [requireInternalKey, requireModules('cycles'), orgScope],
+    cycleList.counts
+  )
+  router.get(
+    '/cycles/view-fields',
+    [requireInternalKey, requireModules('cycles'), orgScope],
+    cycleList.viewFields
   )
   router.post(
     '/cycles',

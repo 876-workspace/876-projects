@@ -5,6 +5,8 @@ import {
   attachOrganizationProjectScope,
   requireProjectAccess,
 } from '../software/project-access.js'
+import { viewOr } from '../list-views/resource-list.js'
+import { initiativeList } from './initiative-view.js'
 import * as controller from './initiatives.controller.js'
 
 const view = requireInternalKeyOrSession({
@@ -19,18 +21,23 @@ const edit = requireInternalKeyOrSession({
 /** Mounted at /v1/organizations/:organizationId/initiatives. */
 export function createInitiativesRouter(): Router {
   const router = Router({ mergeParams: true })
-  router.get('/', view, attachOrganizationProjectScope(), controller.list)
+  router.get(
+    '/',
+    view,
+    attachOrganizationProjectScope(),
+    viewOr(initiativeList.list, controller.list)
+  )
   router.get(
     '/counts',
     view,
     attachOrganizationProjectScope(),
-    controller.counts
+    initiativeList.counts
   )
   router.get(
     '/view-fields',
     view,
     attachOrganizationProjectScope(),
-    controller.viewFields
+    initiativeList.viewFields
   )
   router.post('/', edit, controller.create)
   router.get(

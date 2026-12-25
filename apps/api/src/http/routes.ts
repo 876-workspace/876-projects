@@ -218,7 +218,6 @@ export function buildRoutes(
   router.use(createGitHubWebhookRouter())
   router.use('/v1/organizations/:organizationId', createCodeRouter())
   router.use('/v1/tenants', createTenantsRouter())
-  // Mounted first so `/portfolio` is not captured by `/:projectId`.
   router.use(
     '/v1/organizations/:organizationId/projects',
     createProjectReadsRouter()

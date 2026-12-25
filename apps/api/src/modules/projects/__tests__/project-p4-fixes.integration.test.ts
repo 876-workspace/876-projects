@@ -13,7 +13,6 @@ import * as software from '../../software/software.service.js'
 import * as tenants from '../../tenants/index.js'
 import { listProjectActivityUnion } from '../project-activity.js'
 import { getProjectDocsReadiness } from '../project-docs.service.js'
-import { listPortfolioProjects } from '../project-portfolio.service.js'
 import {
   getProjectProgress,
   getProjectProgressDrilldown,
@@ -197,21 +196,22 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
 
     describe('saved views', () => {
       it('appends new views and renumbers neighbours on reorder', async () => {
-        const viewer = { userId: 'usr_sv', permissions: ['projects.edit'] }
+        const viewer = {
+          userId: 'usr_sv',
+          permissions: ['projects.edit'],
+          readablePlanProject: async () => projectId,
+        }
         const ids: string[] = []
         for (const name of ['one', 'two', 'three']) {
           const created = await saved.createView(
             org,
             {
-              subjectType: 'issue',
+              subjectType: 'plan',
               scopeType: 'project',
               scopeId: projectId,
               name,
-              visibility: 'shared',
-              filters: {
-                v: 1,
-                root: { kind: 'group', op: 'and', children: [] },
-              },
+              visibility: 'personal',
+              filters: { v: 1 },
               display: {},
             } as never,
             viewer
@@ -224,7 +224,7 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
             await saved.listViews(
               org,
               {
-                subjectType: 'issue',
+                subjectType: 'plan',
                 scopeType: 'project',
                 scopeId: projectId,
               } as never,
@@ -448,77 +448,6 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         const rollup = (await getProjectRunsRollup(tenantId, project)).data!
         expect(rollup.truncated).toBe(true)
         expect(rollup.active).toHaveLength(200)
-      })
-    })
-
-    describe('portfolio', () => {
-      it('finds a matching Project beyond the first 250 candidates and hides private Teams', async () => {
-        const base = 5000
-        // 260 inactive Projects ahead of one with an active Run.
-        await prisma.project.createMany({
-          data: Array.from({ length: 260 }, (_, i) => ({
-            id: generateId('project'),
-            tenantId,
-            name: `PF${i}`,
-            key: `PF${i}`,
-            slug: `pf${i}`,
-            position: base + i,
-            createdAt: BigInt(now),
-            updatedAt: BigInt(now),
-          })),
-        })
-        const target = await newProject(tenantId, 'PFTARGET', base + 300)
-        const issue = await newIssue(target)
-        await newRun(target, issue, 'implementing', 1)
-        const result = await listPortfolioProjects(org, {
-          activeRun: true,
-          q: 'PF',
-        })
-        expect(result.error).toBeNull()
-        expect(result.data!.items.map((i) => i.project.key)).toEqual([
-          'PFTARGET',
-        ])
-        expect(result.data!.truncated).toBe(false)
-        expect(result.data!.nextCursor).toBeNull()
-
-        // Without a roll-up filter the page is full and says so.
-        const unfiltered = await listPortfolioProjects(org, { q: 'PF' })
-        expect(unfiltered.data!.items).toHaveLength(250)
-        expect(unfiltered.data!.truncated).toBe(true)
-        const next = await listPortfolioProjects(
-          org,
-          { q: 'PF' },
-          { cursor: unfiltered.data!.nextCursor! }
-        )
-        expect(next.data!.items.length).toBeGreaterThan(0)
-        expect(next.data!.truncated).toBe(false)
-
-        const privateTeam = generateId('team')
-        await prisma.team.create({
-          data: {
-            id: privateTeam,
-            tenantId,
-            name: 'Secret',
-            key: 'SEC',
-            slug: 'sec',
-            accessMode: 'private',
-            createdAt: BigInt(now),
-            updatedAt: BigInt(now),
-          },
-        })
-        await prisma.projectTeam.create({
-          data: {
-            id: generateId('projectTeam'),
-            tenantId,
-            projectId: target,
-            teamId: privateTeam,
-            createdAt: BigInt(now),
-          },
-        })
-        const filtered = await listPortfolioProjects(org, {
-          teamId: [privateTeam],
-        })
-        expect(filtered.data!.items).toEqual([])
       })
     })
 

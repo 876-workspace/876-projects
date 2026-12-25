@@ -17,7 +17,6 @@ const mocks = vi.hoisted(() => ({
   effectiveModules: vi.fn(),
   resolveTenant: vi.fn(),
   resolveProject: vi.fn(),
-  listPortfolioProjects: vi.fn(),
   listProjectActivityUnion: vi.fn(),
   getProjectDocsReadiness: vi.fn(),
   getDocsPageProvenanceResult: vi.fn(),
@@ -55,9 +54,6 @@ vi.mock('../../tenants/index.js', async (importOriginal) => ({
 vi.mock('../projects.service.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../projects.service.js')>()),
   resolveProject: mocks.resolveProject,
-}))
-vi.mock('../project-portfolio.service.js', () => ({
-  listPortfolioProjects: mocks.listPortfolioProjects,
 }))
 vi.mock('../project-activity.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../project-activity.js')>()),
@@ -148,22 +144,6 @@ const session = { authorization: `Bearer ${TOKEN}` }
 const service = { 'x-876-service-token': INTERNAL_KEY }
 
 const routes = [
-  {
-    name: 'portfolio',
-    path: `${BASE}/projects/portfolio?filters=${encodeURIComponent('{"v":1,"status":["active"]}')}&cursor=250`,
-    module: 'projects',
-    permission: 'projects.view',
-    service: mocks.listPortfolioProjects,
-    payload: {
-      items: [],
-      availableTeams: [],
-      availableCustomers: [],
-      appliedFilters: { v: 1, status: ['active'] },
-      truncated: false,
-      nextCursor: null,
-    },
-    object: 'projects.project-portfolio',
-  },
   {
     name: 'activity union',
     path: `${BASE}/projects/PRJ/activity-union?limit=10&cursor=5:evt`,
@@ -322,42 +302,9 @@ describe.each(routes)('GET $name', (route) => {
 })
 
 describe('scope enforcement', () => {
-  it('portfolio rejects malformed and invalid filters', async () => {
-    allowSession(['projects.view'], ['projects'])
-    const malformed = await get(
-      `${BASE}/projects/portfolio?filters=not-json`,
-      session
-    )
-    expect(malformed.status).toBe(400)
-    const invalid = await get(
-      `${BASE}/projects/portfolio?filters=${encodeURIComponent('{"bogus":1}')}`,
-      session
-    )
-    expect(invalid.status).toBe(400)
-    expect(mocks.listPortfolioProjects).not.toHaveBeenCalled()
-  })
-
-  it('portfolio passes filters and cursor to the service', async () => {
-    allowSession(['projects.view'], ['projects'])
-    await get(routes[0].path, session)
-    expect(mocks.listPortfolioProjects).toHaveBeenCalledWith(
-      ORG,
-      { v: 1, status: ['active'] },
-      {
-        cursor: '250',
-        actor: expect.objectContaining({
-          kind: 'person',
-          userId: USER,
-          executionId: null,
-          delegatedProjectId: null,
-        }),
-      }
-    )
-  })
-
   it('activity union is scoped to the resolved tenant and Project and keeps paging', async () => {
     allowSession(['projects.view'], ['projects'])
-    await get(routes[1].path, session)
+    await get(routes[0].path, session)
     expect(mocks.resolveProject).toHaveBeenCalledWith('ten_1', 'PRJ')
     expect(mocks.listProjectActivityUnion).toHaveBeenCalledWith(
       'ten_1',
@@ -394,7 +341,7 @@ describe('scope enforcement', () => {
 
   it('issue traces apply the Issue Team authorization', async () => {
     allowSession(['issues.view'], ['issues'])
-    const response = await get(routes[4].path, session, false)
+    const response = await get(routes[3].path, session, false)
     expect(response.status).toBe(404)
     expect(response.json.error?.code).toBe('projects/issue-not-found')
     expect(mocks.getIssueTracesForOrganization).not.toHaveBeenCalled()
@@ -402,7 +349,7 @@ describe('scope enforcement', () => {
 
   it('issue traces pass the organization and Issue reference to the service', async () => {
     allowSession(['issues.view'], ['issues'])
-    await get(routes[4].path, session)
+    await get(routes[3].path, session)
     expect(mocks.getIssueTracesForOrganization).toHaveBeenCalledWith(
       ORG,
       'CONSOLE-2'

@@ -1,7 +1,4 @@
-import type {
-  ResourceCounts,
-  ResourceViewFields,
-} from '@876/projects/list-views'
+import type { ProjectListRow } from '@876/projects/contracts'
 import type { ProjectProgress } from '@876/projects/project-progress'
 import { projectViews, type ViewGroup } from '@876/projects/views'
 
@@ -12,58 +9,20 @@ import type {
   PrismaWhere,
   ViewFieldBuilder,
   ViewFieldMap,
-  ViewSortMap,
 } from '../../platform/views/compile.js'
 import {
+  archivedCondition,
+  dateColumn,
   listCondition,
   ownColumn,
+  searchColumns,
 } from '../../platform/views/list-condition.js'
-import {
-  filterConditions,
-  type ListViewParams,
-} from '../../platform/views/resolve-list-query.js'
+import { filterConditions } from '../../platform/views/resolve-list-query.js'
 import { openBlockedProjectIssuesWhere } from '../issues/issue-filter-query.js'
-import { resolveResourceView, type ListViewer } from '../list-views/index.js'
-import * as tenants from '../tenants/index.js'
-import type { KnowledgeActor } from '../software/knowledge.actor.js'
-import { getError, type ProjectsError } from '../../http/errors.js'
-import {
-  listCounts,
-  viewFields,
-  type ListCountsParams,
-} from '../../platform/views/list-counts.js'
+import { resourceListHandlers } from '../list-views/resource-list.js'
+import { getRequestProjectAccessScope } from '../software/project-access.js'
+import { projectListRows } from './project-list-rows.js'
 import { getProjectProgressMany } from './project-progress.service.js'
-import { buildWhereClause } from './projects.repository.js'
-
-/** The older list fields, which may not be combined with a view. */
-const LEGACY_PROJECT_PARAMS = [
-  'status',
-  'visibility',
-  'lead',
-  'memberUserId',
-] as const
-
-export const PROJECT_GROUP_COLUMNS = {
-  status: 'status',
-  health: 'health',
-  lead: 'leadUserId',
-  customer: 'customerId',
-}
-
-export const projectSortMap: ViewSortMap = {
-  // The manual order, with newest first among Projects that share a position.
-  position: (direction) => [{ position: direction }, { createdAt: 'desc' }],
-  name: 'name',
-  targetDate: 'targetDate',
-  createdAt: 'createdAt',
-}
-
-const date = (path: string, nullable: boolean) => ({
-  path,
-  type: 'date' as const,
-  dateStorage: 'unix-seconds' as const,
-  nullable,
-})
 
 const DONE_STATUSES = ['completed', 'canceled']
 
@@ -125,7 +84,7 @@ const memberCondition: ViewFieldBuilder = ({ operator, value }) => {
  * The fields a Project view filters by. Roll-ups that a query cannot express
  * are read first, and only when the filter asks about them.
  */
-export async function projectFieldMap(
+async function projectFieldMap(
   tenantId: string,
   filter: ViewGroup | undefined,
   now = nowUnixSeconds()
@@ -203,8 +162,8 @@ export async function projectFieldMap(
     team: teamCondition(tenantId),
     member: memberCondition,
     customer: listCondition(ownColumn, 'customerId', true),
-    targetDate: date('targetDate', true),
-    createdAt: date('createdAt', false),
+    targetDate: dateColumn('targetDate', true),
+    createdAt: dateColumn('createdAt'),
     updatedWithinDays: ({ value }) => ({
       id: { in: updatedSince.get(value as number) ?? [] },
     }),
@@ -212,129 +171,48 @@ export async function projectFieldMap(
     blocked: ({ value }) => ({
       issues: value === false ? { none: blockedIssue } : { some: blockedIssue },
     }),
+    archived: archivedCondition,
     ...rollups,
   }
 }
 
-export function resolveProjectView(
-  organizationId: string,
-  tenantId: string,
-  query: Record<string, unknown> & ListViewParams,
-  viewer: ListViewer
-) {
-  return resolveResourceView({
-    organizationId,
-    tenantId,
-    resource: projectViews,
-    sortMap: projectSortMap,
-    fieldMap: (filter) => projectFieldMap(tenantId, filter),
-    query,
-    legacy: LEGACY_PROJECT_PARAMS,
-    viewer,
-  })
-}
-
-/** What narrows a Project list apart from its view. */
-export type ProjectScope = {
-  q?: string
-  includeArchived?: boolean
-  excludeIds?: string[]
-}
-
-export function projectViewWhere(
-  tenantId: string,
-  scope: ProjectScope,
-  viewWhere: PrismaWhere
-): Prisma.ProjectWhereInput {
-  return {
-    AND: [
-      buildWhereClause(tenantId, scope),
-      viewWhere as Prisma.ProjectWhereInput,
-    ],
-  }
-}
-
-type Result<T> = { data: T; error: null } | { data: null; error: ProjectsError }
-
-async function scopeFor(
-  organizationId: string,
-  actor: KnowledgeActor | undefined
-) {
-  const tenant = await tenants.resolveTenant(organizationId)
-  if (!tenant) return null
-  const excludeIds = actor
-    ? await (
-        await import('../software/project-access.js')
-      ).hiddenProjectIds(tenant.id, actor)
-    : []
-  return { tenantId: tenant.id, excludeIds }
-}
-
-export async function projectCounts(
-  organizationId: string,
-  query: ListCountsParams & { q?: string },
-  viewer: ListViewer,
-  actor?: KnowledgeActor
-): Promise<Result<ResourceCounts>> {
-  const scope = await scopeFor(organizationId, actor)
-  if (!scope)
-    return { data: null, error: getError('projects/tenant-not-found') }
-
-  return listCounts({
-    resource: projectViews,
-    params: query,
-    groupColumns: PROJECT_GROUP_COLUMNS,
-    resolve: async (params) => {
-      const view = await resolveProjectView(
-        organizationId,
-        scope.tenantId,
-        {
-          ...params,
-          view: params.view ?? `system:${projectViews.defaultView}`,
-        },
-        viewer
-      )
-      if (view.error !== null) return view
-      return {
-        data: projectViewWhere(
-          scope.tenantId,
-          { q: query.q, excludeIds: scope.excludeIds },
-          view.data!.where
-        ) as PrismaWhere,
-        error: null,
-      }
-    },
-    countAll: (wheres) =>
-      Promise.all(wheres.map((where) => prisma.project.count({ where }))),
-    countBy: async (column, where) => {
-      const rows = (await prisma.project.groupBy({
-        by: [column as 'status'],
-        where,
-        _count: { _all: true },
-      })) as unknown as Array<
-        Record<string, unknown> & { _count: { _all: number } }
-      >
-      return rows.map((row) => ({ value: row[column], count: row._count._all }))
-    },
-  })
-}
-
-export async function projectViewFields(
-  organizationId: string,
-  actor?: KnowledgeActor
-): Promise<Result<ResourceViewFields>> {
-  const scope = await scopeFor(organizationId, actor)
-  if (!scope)
-    return { data: null, error: getError('projects/tenant-not-found') }
-  const teams = await prisma.team.findMany({
-    where: { tenantId: scope.tenantId, accessMode: 'open', retiredAt: null },
-    orderBy: { name: 'asc' },
-    select: { id: true, name: true },
-  })
-  return {
-    data: viewFields(projectViews, {
-      team: teams.map((team) => ({ value: team.id, label: team.name })),
-    }),
-    error: null,
-  }
-}
+/** Projects of the organization that the caller may open. */
+export const projectList = resourceListHandlers<object, ProjectListRow>({
+  resource: projectViews,
+  archives: true,
+  model: () => prisma.project,
+  async where({ tenantId, res }, { q }) {
+    const access = getRequestProjectAccessScope(res)
+    return {
+      data: {
+        AND: [
+          { tenantId },
+          access && !access.unrestricted
+            ? { id: { in: [...access.readableIds] } }
+            : {},
+          searchColumns(q, 'name', 'key', 'description'),
+        ],
+      },
+      error: null,
+    }
+  },
+  fieldMap: ({ tenantId }, filter) => projectFieldMap(tenantId, filter),
+  sortMap: {
+    // The manual order, newest first among Projects that share a position.
+    position: (direction) => [{ position: direction }, { createdAt: 'desc' }],
+    name: 'name',
+    targetDate: 'targetDate',
+    createdAt: 'createdAt',
+  },
+  groups: { status: 'status', health: 'health', lead: 'leadUserId' },
+  async options({ tenantId }) {
+    // Only open Teams, as the team filter matches no other.
+    const teams = await prisma.team.findMany({
+      where: { tenantId, accessMode: 'open', retiredAt: null },
+      orderBy: { name: 'asc' },
+      select: { id: true, name: true },
+    })
+    return { team: teams.map(({ id, name }) => ({ value: id, label: name })) }
+  },
+  items: ({ tenantId }, ids) => projectListRows(tenantId, ids),
+})

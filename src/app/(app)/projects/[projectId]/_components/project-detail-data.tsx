@@ -6,7 +6,6 @@ import { isIssueActiveWork } from '@876/projects/issue-state'
 import { SubscribeButton } from '@/features/collaboration/components/subscribe-button'
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { ProjectCustomFieldsPanel } from '@/features/projects/components/project-custom-fields-panel'
-import { WorkBreakdownData } from '@/features/projects/components/work-breakdown-data'
 import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { loadNextIssues } from '@/features/projects/load-next-issues'
@@ -226,9 +225,6 @@ export async function ProjectDetailData({
         fields={projectFieldsResult.data?.data ?? []}
         values={project.customFields ?? []}
       />
-      <Suspense fallback={<SectionSkeleton />}>
-        <WorkBreakdownData orgId={orgId} projectId={projectId} />
-      </Suspense>
       <Suspense fallback={<SectionSkeleton />}>
         <AttachmentsData
           orgId={orgId}

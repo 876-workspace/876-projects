@@ -1,18 +1,16 @@
 import { describe, expect, it } from 'vitest'
 
+import { LIST_VIEW_PATHS } from '../list-views.js'
 import { RESOURCE_VIEWS } from './resources/index.js'
 import { validateDefinition } from './registry.js'
 
 describe('list view resources', () => {
   const resources = Object.values(RESOURCE_VIEWS)
 
-  it('covers the four lists this API stores views for', () => {
-    expect(resources.map((resource) => resource.resource).sort()).toEqual([
-      'projects.goals',
-      'projects.initiatives',
-      'projects.issues',
-      'projects.projects',
-    ])
+  it('covers every list this API stores views for', () => {
+    expect(Object.keys(RESOURCE_VIEWS).sort()).toEqual(
+      Object.keys(LIST_VIEW_PATHS).sort()
+    )
   })
 
   it('has valid standard views with a default among them', () => {

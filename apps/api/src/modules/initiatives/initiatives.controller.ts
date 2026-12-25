@@ -6,8 +6,6 @@ import {
   sendProjectsResult,
 } from '../../http/result.js'
 import { getSessionUserId } from '../../http/session-auth.js'
-import { listViewerFrom } from '../list-views/index.js'
-import { initiativeCounts, initiativeViewFields } from './initiative-view.js'
 import type { ProjectActor } from '../projects/project-activity.js'
 import {
   actorFromRequest,
@@ -23,7 +21,6 @@ import {
   attachProjectBodySchema,
   createInitiativeBodySchema,
   createInitiativeProjectBodySchema,
-  initiativeCountsQuerySchema,
   initiativeLabelsBodySchema,
   initiativeParamsSchema,
   initiativeProjectParamsSchema,
@@ -82,31 +79,8 @@ export async function list(req: Request, res: Response) {
   const query = listInitiativesQuerySchema.parse(req.query)
   return sendProjectsList(
     res,
-    await service.list(params.organizationId, query, listViewerFrom(req, res)),
+    await service.list(params.organizationId, query),
     base(params.organizationId)
-  )
-}
-
-export async function counts(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await initiativeCounts(
-      params.organizationId,
-      initiativeCountsQuerySchema.parse(req.query),
-      listViewerFrom(req, res)
-    )
-  )
-}
-
-export async function viewFields(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await initiativeViewFields(
-      params.organizationId,
-      await readableTeamIdsFor(actorFromRequest(req, res))
-    )
   )
 }
 

@@ -3,6 +3,7 @@ import 'server-only'
 import { apiJson } from '@876/projects/shared/core/api'
 import type {
   IssueListScope,
+  ListScope,
   ListView,
   ListViewResourceKey,
   ResourceViewCountsParams,
@@ -21,6 +22,7 @@ import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import type { ViewListParams } from '@/lib/client/list-views'
 import { projects } from '@/lib/clients/projects'
+import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
 import { isListViewResource, listAccess } from './list-access'
 
@@ -28,6 +30,8 @@ import { isListViewResource, listAccess } from './list-access'
 export type ListViewActor = {
   actorUserId: string
   actorPermissions: readonly string[]
+  /** Set for the Teams list, which shows what this membership may see. */
+  actorMembershipId?: string
 }
 
 /**
@@ -46,6 +50,21 @@ export async function listViewActor(
         ? ['projects.edit']
         : [],
   }
+}
+
+/** `listViewActor` for reading one list's rows, counts and fields. */
+export async function listRowsActor(
+  resource: ListViewResourceKey,
+  orgId: string,
+  userId: string
+): Promise<ListViewActor> {
+  const [actor, actorMembershipId] = await Promise.all([
+    listViewActor(orgId, userId),
+    resource === 'projects.teams'
+      ? resolveTeamActorMembershipId(orgId, userId)
+      : null,
+  ])
+  return actorMembershipId ? { ...actor, actorMembershipId } : actor
 }
 
 type Authorized =
@@ -69,7 +88,7 @@ export async function authorizeListView(
     response: null,
     resource,
     orgId: auth.orgId,
-    actor: await listViewActor(auth.orgId, auth.userId),
+    actor: await listRowsActor(resource, auth.orgId, auth.userId),
   }
 }
 
@@ -148,14 +167,21 @@ export function readViewListParams(
   }
 }
 
+const readScope = <Key extends string>(
+  search: URLSearchParams,
+  keys: readonly Key[]
+): Partial<Record<Key, string>> =>
+  Object.fromEntries(
+    keys.flatMap((key) => (search.get(key) ? [[key, search.get(key)]] : []))
+  ) as Partial<Record<Key, string>>
+
 /** The one record whose Issues a list shows, such as a project or a cycle. */
-export function readIssueScope(search: URLSearchParams): IssueListScope {
-  return Object.fromEntries(
-    (['project', 'team', 'goalId', 'cycleId', 'label'] as const).flatMap(
-      (key) => (search.get(key) ? [[key, search.get(key)]] : [])
-    )
-  )
-}
+export const readIssueScope = (search: URLSearchParams): IssueListScope =>
+  readScope(search, ['project', 'team', 'goalId', 'cycleId', 'label'])
+
+/** The project or team another list is kept inside. */
+export const readListScope = (search: URLSearchParams): ListScope =>
+  readScope(search, ['project', 'team'])
 
 /** `readViewParams` for the counts of a list's views or groups. */
 export function readViewCountsParams(
@@ -171,9 +197,10 @@ export function readViewCountsParams(
     q: search.get('q')?.trim() || undefined,
     group: search.get('group') ?? undefined,
     views,
-    ...(resourceKey === 'projects.issues'
-      ? { scope: readIssueScope(search) }
-      : {}),
+    scope:
+      resourceKey === 'projects.issues'
+        ? readIssueScope(search)
+        : readListScope(search),
   }
 }
 

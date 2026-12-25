@@ -1,6 +1,5 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
-import { projectViewFilterSchema } from '@876/projects/contracts'
 
 import { getError, type ProjectsError } from '../../http/errors.js'
 import { sendProjectsResult } from '../../http/result.js'
@@ -15,7 +14,6 @@ import {
   getDocsPageProvenanceResult,
   getProjectDocsReadiness,
 } from './project-docs.service.js'
-import { listPortfolioProjects } from './project-portfolio.service.js'
 import {
   organizationParamsSchema,
   projectParamsSchema,
@@ -23,11 +21,6 @@ import {
 import { resolveProject } from './projects.service.js'
 
 type Result<T> = { data: T; error: null } | { data: null; error: ProjectsError }
-
-const portfolioQuerySchema = z.strictObject({
-  filters: z.string().max(10_000).optional(),
-  cursor: z.string().min(1).max(500).optional(),
-})
 
 const activityUnionQuerySchema = z.strictObject({
   limit: z.coerce.number().int().min(1).max(100).optional(),
@@ -76,44 +69,6 @@ function withObject<T extends object, O extends string>(
         data: null,
         error: result.error ?? getError('projects/project-not-found'),
       }
-}
-
-export async function portfolio(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  const query = portfolioQuerySchema.parse(req.query)
-  let rawFilters: unknown
-  if (query.filters) {
-    try {
-      rawFilters = JSON.parse(query.filters)
-    } catch {
-      return sendProjectsResult(res, {
-        data: null,
-        error: getError('projects/invalid-request', {
-          param: 'filters',
-          description: 'filters must be valid JSON.',
-        }),
-      })
-    }
-  }
-  const filters = projectViewFilterSchema.partial().safeParse(rawFilters ?? {})
-  if (!filters.success)
-    return sendProjectsResult(res, {
-      data: null,
-      error: getError('projects/invalid-request', {
-        param: 'filters',
-        description: `Invalid project portfolio filters: ${filters.error.issues[0]?.message ?? 'invalid'}`,
-      }),
-    })
-  return sendProjectsResult(
-    res,
-    withObject(
-      await listPortfolioProjects(params.organizationId, filters.data, {
-        cursor: query.cursor,
-        actor: actorFromRequest(req, res),
-      }),
-      'projects.project-portfolio'
-    )
-  )
 }
 
 export async function activityUnion(req: Request, res: Response) {

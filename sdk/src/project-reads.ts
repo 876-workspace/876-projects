@@ -1,51 +1,11 @@
 import { z } from 'zod'
 import { DOCS_READINESS_STATES } from './docs-readiness.js'
 
-import { projectViewFilterSchema } from './coordination.js'
-import { projectProgressSchema } from './project-progress.js'
-import { projectSchema } from './types.js'
-
 /**
  * Contracts for the read-only Project views the web app renders from the
- * Projects API: portfolio, activity union, docs readiness, docs page
+ * Projects API: activity union, docs readiness, docs page
  * provenance and Issue traces.
  */
-
-export const portfolioProjectItemSchema = z.object({
-  project: projectSchema,
-  teams: z.array(
-    z.object({
-      teamId: z.string(),
-      key: z.string(),
-      name: z.string(),
-      role: z.enum(['lead', 'contributor']),
-    })
-  ),
-  memberUserIds: z.array(z.string()),
-  progress: projectProgressSchema,
-  blockedIssueCount: z.number().int(),
-  lastUpdateAt: z.number().nullable(),
-})
-export type PortfolioProjectItem = z.infer<typeof portfolioProjectItemSchema>
-
-export const projectPortfolioSchema = z.object({
-  object: z.literal('projects.project-portfolio'),
-  items: z.array(portfolioProjectItemSchema),
-  availableTeams: z.array(
-    z.object({ id: z.string(), key: z.string(), name: z.string() })
-  ),
-  availableCustomers: z.array(z.string()),
-  appliedFilters: projectViewFilterSchema,
-  truncated: z.boolean(),
-  nextCursor: z.string().nullable(),
-})
-export type ProjectPortfolio = z.infer<typeof projectPortfolioSchema>
-
-export const projectPortfolioQuerySchema = z.object({
-  filters: projectViewFilterSchema.partial().optional(),
-  cursor: z.string().min(1).max(500).optional(),
-})
-export type ProjectPortfolioQuery = z.infer<typeof projectPortfolioQuerySchema>
 
 export const projectActivityActorKindSchema = z.enum([
   'human',

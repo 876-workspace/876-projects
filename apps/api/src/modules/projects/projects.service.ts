@@ -32,8 +32,6 @@ import {
 import { retireProjectLogo } from '../record-attachments/index.js'
 import type { ProjectLead } from './project-lead.js'
 import * as repository from './projects.repository.js'
-import type { ListViewer } from '../list-views/index.js'
-import { projectViewWhere, resolveProjectView } from './project-view.js'
 import type {
   CreateProjectBody,
   ListProjectsQuery,
@@ -321,7 +319,7 @@ export async function projectExists(
   return (await repository.retrieve(tenantId, projectId)) !== null
 }
 
-async function cadenceStatesFor(
+export async function cadenceStatesFor(
   tenantId: string,
   rows: readonly {
     id: string
@@ -337,13 +335,7 @@ async function cadenceStatesFor(
 export async function list(
   organizationId: string,
   query: ListProjectsQuery,
-  actor?: KnowledgeActor,
-  /** Who reads saved views; without one, only shared views resolve. */
-  viewer: ListViewer = {
-    userId: null,
-    permissions: [],
-    readableProjectIds: null,
-  }
+  actor?: KnowledgeActor
 ): Promise<ServiceResult<PaginatedProjects>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error !== null) return { data: null, error: resolved.error }
@@ -383,44 +375,10 @@ export async function list(
     endingBefore: query.ending_before,
   }
 
-  const view = await resolveProjectView(
-    organizationId,
-    tenant.id,
-    query,
-    viewer
-  )
-  if (view.error !== null) return { data: null, error: view.error }
-
-  let pagedRows
-  let hasMore
-  let totalCount
-  if (view.data) {
-    const page = await repository.pageOfViewProjects(
-      projectViewWhere(
-        tenant.id,
-        {
-          q: query.q,
-          includeArchived,
-          ...(excludeIds ? { excludeIds } : {}),
-        },
-        view.data.where
-      ),
-      view.data.orderBy,
-      {
-        startingAfter: query.starting_after,
-        endingBefore: query.ending_before,
-        limit,
-      }
-    )
-    pagedRows = page.rows
-    hasMore = page.hasMore
-    totalCount = page.totalCount
-  } else {
-    const rows = await repository.list(tenant.id, options)
-    hasMore = rows.length > limit
-    pagedRows = hasMore ? rows.slice(0, limit) : rows
-    totalCount = await repository.count(tenant.id, filterOptions)
-  }
+  const rows = await repository.list(tenant.id, options)
+  const hasMore = rows.length > limit
+  const pagedRows = hasMore ? rows.slice(0, limit) : rows
+  const totalCount = await repository.count(tenant.id, filterOptions)
 
   const valuesByProject = await attachCustomFields(tenant.id, pagedRows)
   const cadence = await cadenceStatesFor(tenant.id, pagedRows)

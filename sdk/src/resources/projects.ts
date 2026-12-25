@@ -23,9 +23,7 @@ import {
   docsPageProvenanceSchema,
   projectActivityUnionSchema,
   projectDocsReadinessSchema,
-  projectPortfolioSchema,
   type ProjectActivityUnionQuery,
-  type ProjectPortfolioQuery,
 } from '../project-reads.js'
 import type { Runtime } from '../runtime.js'
 import {
@@ -294,24 +292,6 @@ export function createProjectsResource(runtime: Runtime) {
           signal: options.signal,
         },
         projectOverviewSchema
-      )
-    },
-    portfolio(
-      organizationId: string,
-      query: ProjectPortfolioQuery & RequestOptions = {}
-    ) {
-      const search = new URLSearchParams()
-      if (query.filters) search.set('filters', JSON.stringify(query.filters))
-      if (query.cursor) search.set('cursor', query.cursor)
-      const qs = search.toString()
-      return request(
-        runtime,
-        {
-          method: 'GET',
-          path: `${root(organizationId)}/portfolio${qs ? `?${qs}` : ''}`,
-          signal: query.signal,
-        },
-        projectPortfolioSchema
       )
     },
     activityUnion(

@@ -1,19 +1,13 @@
 import type { Request, Response } from 'express'
 import { z } from 'zod'
 
-import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
-import { listViewerFrom } from '../list-views/index.js'
-import {
-  actorFromRequest,
-  getRequestProjectAccessScope,
-  readableTeamIdsFor,
-} from '../software/project-access.js'
+import { sendProjectsList } from '../../http/result.js'
+import { getRequestProjectAccessScope } from '../software/project-access.js'
 import {
   organizationParamsSchema,
   goalStatusSchema,
 } from './work-structure.schemas.js'
 import { listOrganizationGoals } from './goal-list.service.js'
-import { goalCounts, goalViewFields } from './goal-view.js'
 
 const querySchema = z.strictObject({
   status: goalStatusSchema.optional(),
@@ -23,21 +17,6 @@ const querySchema = z.strictObject({
   after: z.string().trim().min(1).max(160).optional(),
   teamId: z.string().trim().min(1).optional(),
   ownerUserId: z.string().trim().min(1).optional(),
-  view: z.string().trim().min(1).optional(),
-  filter: z.string().min(1).optional(),
-  sort: z.string().trim().min(1).optional(),
-  starting_after: z.string().trim().min(1).max(160).optional(),
-  ending_before: z.string().trim().min(1).max(160).optional(),
-})
-
-const countsSchema = z.strictObject({
-  view: z.string().trim().min(1).optional(),
-  filter: z.string().min(1).optional(),
-  views: z.string().trim().min(1).optional(),
-  group: z.string().trim().min(1).optional(),
-  q: z.string().trim().min(1).max(200).optional(),
-  projectId: z.string().trim().min(1).optional(),
-  teamId: z.string().trim().min(1).optional(),
 })
 
 function readableProjects(res: Response) {
@@ -47,44 +26,17 @@ function readableProjects(res: Response) {
     : {}
 }
 
-export async function goalCountsController(req: Request, res: Response) {
-  const { organizationId } = organizationParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await goalCounts(
-      organizationId,
-      { ...countsSchema.parse(req.query), ...readableProjects(res) },
-      listViewerFrom(req, res)
-    )
-  )
-}
-
-export async function goalViewFieldsController(req: Request, res: Response) {
-  const { organizationId } = organizationParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await goalViewFields(
-      organizationId,
-      await readableTeamIdsFor(actorFromRequest(req, res))
-    )
-  )
-}
-
 export async function listOrganizationGoalsController(
   req: Request,
   res: Response
 ) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
   const query = querySchema.parse(req.query)
-  const result = await listOrganizationGoals(
-    organizationId,
-    {
-      ...query,
-      ...(query.after && query.limit === undefined ? { limit: 25 } : {}),
-      ...readableProjects(res),
-    },
-    listViewerFrom(req, res)
-  )
+  const result = await listOrganizationGoals(organizationId, {
+    ...query,
+    ...(query.after && query.limit === undefined ? { limit: 25 } : {}),
+    ...readableProjects(res),
+  })
 
   return sendProjectsList(
     res,

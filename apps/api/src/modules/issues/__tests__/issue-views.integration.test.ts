@@ -2,14 +2,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { encodeFilterParam, type ViewCondition } from '@876/projects/views'
 
 import { prisma } from '../../../db/index.js'
-import * as initiatives from '../../initiatives/initiatives.service.js'
 import * as listViews from '../../list-views/list-views.service.js'
 import type { ListViewer } from '../../list-views/list-views.access.js'
-import * as projects from '../../projects/projects.service.js'
 import * as tenants from '../../tenants/index.js'
-import { initiativeViewFields } from '../../initiatives/initiative-view.js'
-import { listOrganizationGoals } from '../../work-structure/goal-list.service.js'
-import { goalViewFields } from '../../work-structure/goal-view.js'
 import { viewOptions } from '../../list-views/view-options.service.js'
 import { counts } from '../issue-view-reads.js'
 import { readIssueNeighbours } from '../issue-neighbours.js'
@@ -379,127 +374,6 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       expect(wide.data!.data.map((option) => option.value).sort()).toEqual(
         [projectId, hiddenProjectId].sort()
       )
-    })
-
-    it('names only the Teams the caller may read', async () => {
-      for (const name of ['Open', 'Secret'])
-        await prisma.team.create({
-          data: {
-            id: `tem_views_${name}`,
-            tenantId,
-            name,
-            key: `VW${name.slice(0, 1)}`,
-            slug: `views-${name.toLowerCase()}`,
-            createdAt: 1,
-            updatedAt: 1,
-          },
-        })
-      const readable = ['tem_views_Open']
-      const goals = await goalViewFields(org, readable)
-      const initiative = await initiativeViewFields(org, readable)
-      for (const [result, field] of [
-        [goals, 'team'],
-        [initiative, 'leadTeam'],
-      ] as const)
-        expect(
-          result.data!.data.find((item) => item.id === field)!.options
-        ).toEqual([{ value: 'tem_views_Open', label: 'Open' }])
-    })
-
-    it('runs Project, Goal and Initiative views with empty sort values', async () => {
-      for (const [index, targetDate] of [null, 100, 200].entries()) {
-        await addProject(tenantId, `VIEWP${index}`, targetDate)
-        await prisma.goal.create({
-          data: {
-            id: `ms_views_${index}`,
-            tenantId,
-            projectId,
-            key: `G${index}`,
-            name: `Goal ${index}`,
-            targetDate,
-            createdAt: index,
-            updatedAt: index,
-          },
-        })
-        await prisma.initiative.create({
-          data: {
-            id: `ini_views_${index}`,
-            tenantId,
-            name: `Initiative ${index}`,
-            slug: `initiative-${index}`,
-            targetDate,
-            createdAt: index,
-            updatedAt: index,
-          },
-        })
-      }
-      const query = { view: 'system:all', sort: 'targetDate', limit: 2 }
-      const after = (id: string | undefined) =>
-        id ? { ...query, starting_after: id } : query
-
-      const projectIds = await walk(async (id) => {
-        const result = await projects.list(org, after(id))
-        expect(result.error).toBeNull()
-        return result.data!
-      })
-      // Onboarding makes a Project of its own, so count what the tenant has.
-      const total = await prisma.project.count({ where: { tenantId } })
-      expect(new Set(projectIds).size).toBe(total)
-      expect(projectIds).toHaveLength(total)
-
-      const goalIds = await walk(async (id) => {
-        const result = await listOrganizationGoals(org, after(id))
-        expect(result.error).toBeNull()
-        return result.data!
-      })
-      expect([...goalIds].sort()).toEqual([
-        'ms_views_0',
-        'ms_views_1',
-        'ms_views_2',
-      ])
-
-      const initiativeIds = await walk(async (id) => {
-        const result = await initiatives.list(org, {
-          ...after(id),
-          view: 'system:all',
-        })
-        expect(result.error).toBeNull()
-        return result.data!
-      })
-      expect([...initiativeIds].sort()).toEqual([
-        'ini_views_0',
-        'ini_views_1',
-        'ini_views_2',
-      ])
-
-      const rollups = await projects.list(org, {
-        view: 'system:all',
-        filter: where(
-          { field: 'blocked', operator: 'is', value: false },
-          { field: 'activeRun', operator: 'is', value: false },
-          { field: 'overdue', operator: 'is', value: false },
-          { field: 'member', operator: 'has-none', value: ['nobody'] }
-        ),
-      })
-      expect(rollups.error).toBeNull()
-      // The two Projects whose target date has passed are left out.
-      expect(rollups.data!.totalCount).toBe(total - 2)
-
-      const recent = await projects.list(org, {
-        view: 'system:all',
-        filter: where({
-          field: 'updatedWithinDays',
-          operator: 'equals',
-          value: 7,
-        }),
-      })
-      expect(recent.data!.totalCount).toBe(0)
-
-      const unlabelled = await initiatives.list(org, {
-        view: 'system:all',
-        filter: where({ field: 'label', operator: 'is-empty' }),
-      })
-      expect(unlabelled.data!.totalCount).toBe(3)
     })
   }
 )

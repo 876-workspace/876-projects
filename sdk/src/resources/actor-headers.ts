@@ -6,18 +6,24 @@ import type { ActorRequestOptions } from '../types.js'
  */
 export interface ListViewRequestOptions extends ActorRequestOptions {
   actorPermissions?: readonly string[]
+  /** The person's organization membership; the Teams list needs it. */
+  actorMembershipId?: string
 }
 
 export function actorHeaders({
   actorUserId,
   actorPermissions,
+  actorMembershipId,
 }: ListViewRequestOptions) {
-  if (!actorUserId && !actorPermissions) return {}
+  if (!actorUserId && !actorPermissions && !actorMembershipId) return {}
   return {
     headers: {
       ...(actorUserId ? { 'x-actor-user-id': actorUserId } : {}),
       ...(actorPermissions
         ? { 'x-actor-permissions': actorPermissions.join(',') }
+        : {}),
+      ...(actorMembershipId
+        ? { 'x-actor-membership-id': actorMembershipId }
         : {}),
     },
   }

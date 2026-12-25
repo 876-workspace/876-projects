@@ -91,13 +91,14 @@ export type ListViewApi = {
 }
 
 /**
- * Connects one list to the server. `rowsPath` answers its rows; `scope` adds
- * a fixed parent, such as the project whose issues are listed.
+ * Connects one list to the server. `scope` adds a fixed parent, such as the
+ * project whose issues are listed; `rowsPath` is for a list whose rows need
+ * more than the API's own.
  */
 export function createListViewApi(
   resource: ListViewResourceKey,
-  rowsPath: string,
-  scope: Record<string, string> = {}
+  scope: Record<string, string> = {},
+  rowsPath = `${ROOT}/rows`
 ): ListViewApi {
   return {
     list: (params, init) =>
@@ -109,6 +110,7 @@ export function createListViewApi(
           starting_after: params.startingAfter,
           ending_before: params.endingBefore,
           ...scope,
+          resource,
         }),
         init
       ),

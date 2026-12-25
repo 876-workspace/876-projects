@@ -17,6 +17,7 @@ export default defineConfig({
     include: [
       'src/modules/projects/__tests__/*.integration.test.ts',
       'src/modules/imports/__tests__/*.integration.test.ts',
+      'src/modules/list-views/__tests__/*.integration.test.ts',
       'src/modules/coordination/__tests__/draft-context.integration.test.ts',
       'src/db/__tests__/*.integration.test.ts',
     ],

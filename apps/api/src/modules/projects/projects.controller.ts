@@ -9,8 +9,6 @@ import {
 } from '../../http/result.js'
 import { PROJECT_LOGO_CSP } from '@876/projects/project-identity'
 import { getSessionUserId } from '../../http/session-auth.js'
-import { listViewerFrom } from '../list-views/index.js'
-import { projectCounts, projectViewFields } from './project-view.js'
 import {
   actorFromRequest,
   evaluateProjectAccess,
@@ -30,7 +28,6 @@ import {
   addMemberBodySchema,
   createProjectBodySchema,
   listProjectsQuerySchema,
-  projectCountsQuerySchema,
   memberParamsSchema,
   organizationParamsSchema,
   progressDrilldownQuerySchema,
@@ -103,34 +100,12 @@ export async function list(req: Request, res: Response) {
   const result = await service.list(
     params.organizationId,
     query,
-    actorFromRequest(req, res),
-    listViewerFrom(req, res)
+    actorFromRequest(req, res)
   )
   return sendProjectsList(
     res,
     result,
     `/v1/organizations/${params.organizationId}/projects`
-  )
-}
-
-export async function counts(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await projectCounts(
-      params.organizationId,
-      projectCountsQuerySchema.parse(req.query),
-      listViewerFrom(req, res),
-      actorFromRequest(req, res)
-    )
-  )
-}
-
-export async function viewFields(req: Request, res: Response) {
-  const params = organizationParamsSchema.parse(req.params)
-  return sendProjectsResult(
-    res,
-    await projectViewFields(params.organizationId, actorFromRequest(req, res))
   )
 }
 
