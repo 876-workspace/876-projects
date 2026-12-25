@@ -10,7 +10,8 @@ import * as tenants from '../../tenants/index.js'
 import { initiativeViewFields } from '../../initiatives/initiative-view.js'
 import { listOrganizationGoals } from '../../work-structure/goal-list.service.js'
 import { goalViewFields } from '../../work-structure/goal-view.js'
-import { counts, fields } from '../issue-view-reads.js'
+import { viewOptions } from '../../list-views/view-options.service.js'
+import { counts } from '../issue-view-reads.js'
 import * as service from '../issues.service.js'
 
 const org = 'org_issue_views_integration_test'
@@ -293,11 +294,20 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
         const data = grouped.data!.data as Array<{ count: number }>
         expect(data.reduce((sum, row) => sum + row.count, 0)).toBe(6)
       }
-      const options = await fields(org, { readableProjectIds: [projectId] })
-      const project = options.data!.data.find((field) => field.id === 'project')
-      expect(project!.options).toEqual([
-        { value: projectId, label: 'Project VIEWA' },
-      ])
+      const all = { projectIds: null, teamIds: undefined }
+      const mine = { ...all, projectIds: new Set([projectId]) }
+      const own = [{ value: projectId, label: 'Project VIEWA' }]
+      const search = { record: 'project' as const, q: 'project view' }
+      const found = await viewOptions(org, search, mine)
+      expect(found.data!.data).toEqual(own)
+      // Naming IDs keeps the caller's scope and never crosses tenants.
+      const ids = [projectId, hiddenProjectId, foreignProjectId]
+      const named = await viewOptions(org, { record: 'project', ids }, mine)
+      expect(named.data!.data).toEqual(own)
+      const wide = await viewOptions(org, { record: 'project', ids }, all)
+      expect(wide.data!.data.map((option) => option.value).sort()).toEqual(
+        [projectId, hiddenProjectId].sort()
+      )
     })
 
     it('names only the Teams the caller may read', async () => {
@@ -314,10 +324,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
           },
         })
       const readable = ['tem_views_Open']
-      const goals = await goalViewFields(org, {
-        projectIds: undefined,
-        teamIds: readable,
-      })
+      const goals = await goalViewFields(org, readable)
       const initiative = await initiativeViewFields(org, readable)
       for (const [result, field] of [
         [goals, 'team'],

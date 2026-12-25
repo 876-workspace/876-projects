@@ -1,12 +1,13 @@
 'use client'
 
-import { useCallback } from 'react'
+import { useCallback, useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import {
   useViewPreferences,
   type ViewPreferenceAction,
 } from '@/lib/personalization/react'
+import type { ViewPreferenceHost } from '@/components/ui/components/use-view-heading'
 import type { ViewPreference } from '@/lib/personalization/views'
 import {
   fetchViewPreference,
@@ -40,3 +41,25 @@ export function useViewPreference(
     onExternalChange,
   })
 }
+
+/** How a view menu outside a resource view reads and saves preferences. */
+export function useViewPreferenceHost(): ViewPreferenceHost {
+  const router = useRouter()
+  const refresh = useCallback(() => router.refresh(), [router])
+  return useMemo(
+    () => ({
+      savePreference: updateViewPreference,
+      loadPreference: loadViewPreference,
+      onPreferenceError: () => toast.error('Could not save view preference'),
+      onPreferenceSaved: (operation) => {
+        if (operation === 'set-default' || operation === 'clear-default')
+          refresh()
+      },
+      onPreferenceExternalChange: refresh,
+    }),
+    [refresh]
+  )
+}
+
+const loadViewPreference = (resource: string) =>
+  fetchViewPreference(resource, new AbortController().signal)

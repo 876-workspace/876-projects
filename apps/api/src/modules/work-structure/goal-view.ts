@@ -160,44 +160,23 @@ export async function goalCounts(
 
 export async function goalViewFields(
   organizationId: string,
-  readable: {
-    projectIds: readonly string[] | undefined
-    teamIds: readonly string[] | undefined
-  }
+  /** The Teams the caller may read, or undefined for all of them. */
+  readableTeamIds: readonly string[] | undefined
 ): Promise<Result<ResourceViewFields>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
     return { data: null, error: getError('projects/tenant-not-found') }
-  const tenantId = tenant.id
-  const select = { id: true, name: true }
-  const orderBy = { name: 'asc' as const }
-  const [projects, teams] = await Promise.all([
-    prisma.project.findMany({
-      where: {
-        tenantId,
-        archivedAt: null,
-        ...(readable.projectIds
-          ? { id: { in: [...readable.projectIds] } }
-          : {}),
-      },
-      orderBy,
-      select,
-    }),
-    prisma.team.findMany({
-      where: {
-        tenantId,
-        ...(readable.teamIds ? { id: { in: [...readable.teamIds] } } : {}),
-      },
-      orderBy,
-      select,
-    }),
-  ])
-  const named = (rows: Array<{ id: string; name: string }>) =>
-    rows.map((row) => ({ value: row.id, label: row.name }))
+  const teams = await prisma.team.findMany({
+    where: {
+      tenantId: tenant.id,
+      ...(readableTeamIds ? { id: { in: [...readableTeamIds] } } : {}),
+    },
+    orderBy: { name: 'asc' },
+    select: { id: true, name: true },
+  })
   return {
     data: viewFields(goalViews, {
-      project: named(projects),
-      team: named(teams),
+      team: teams.map((team) => ({ value: team.id, label: team.name })),
     }),
     error: null,
   }

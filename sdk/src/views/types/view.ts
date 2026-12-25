@@ -583,6 +583,10 @@ export interface ResourceViewFieldOption {
   label: string
 }
 
+/** What a relation field points at, so its values can be searched and named. */
+export type ViewRecordKind =
+  'person' | 'customer' | 'project' | 'goal' | 'cycle' | 'release' | 'issue'
+
 /** A filterable or displayable field declared by a resource. */
 export interface ResourceViewField {
   id: string
@@ -593,6 +597,8 @@ export interface ResourceViewField {
   group: string
   groupable?: boolean
   operators?: readonly ViewOperator[]
+  /** Set on relation fields whose values are searched for, not listed. */
+  record?: ViewRecordKind
 }
 
 /** A column declared by a resource. */
@@ -698,11 +704,19 @@ export interface ViewUrlState {
   group?: string | null
   density?: ViewDensity
   wrapText?: boolean
+  layout?: ViewLayout
 }
 
 /** Query parameter names that carry view state. */
 export type ViewUrlParam =
-  'view' | 'filter' | 'sort' | 'columns' | 'group' | 'density' | 'wrapText'
+  | 'view'
+  | 'filter'
+  | 'sort'
+  | 'columns'
+  | 'group'
+  | 'density'
+  | 'wrapText'
+  | 'layout'
 
 /** Machine-readable URL decode error codes. */
 export type ViewUrlDecodeErrorCode =

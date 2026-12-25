@@ -19,6 +19,7 @@ export function createListViewsRouter(): Router {
   )
   router.get('/', controller.list)
   router.post('/', controller.create)
+  router.get('/options', controller.options)
   router.get('/:viewId', controller.retrieve)
   router.patch('/:viewId', controller.update)
   router.post('/:viewId/duplicate', controller.duplicate)

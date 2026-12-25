@@ -4,7 +4,11 @@ import {
   INITIATIVE_STATUSES,
 } from '../../initiatives.js'
 import { defineResourceViews } from '../registry.js'
-import type { ResourceViewField, ViewCondition } from '../schemas.js'
+import type {
+  ResourceViewField,
+  ViewCondition,
+  ViewRecordKind,
+} from '../schemas.js'
 import { LIST_VIEW_CAPABILITIES, standardView } from './standard-view.js'
 
 const title = (value: string) =>
@@ -24,12 +28,17 @@ const choice = (
   group: 'Initiative',
 })
 
-const relation = (id: string, label: string): ResourceViewField => ({
+const relation = (
+  id: string,
+  label: string,
+  record?: ViewRecordKind
+): ResourceViewField => ({
   id,
   label,
   type: 'relation',
   filterable: true,
   group: 'People and teams',
+  ...(record ? { record } : {}),
 })
 
 const view = (
@@ -60,7 +69,7 @@ export const initiativeViews = defineResourceViews({
     choice('status', 'Status', INITIATIVE_STATUSES),
     choice('health', 'Health', INITIATIVE_HEALTHS),
     choice('priority', 'Priority', INITIATIVE_PRIORITIES),
-    relation('owner', 'Owner'),
+    relation('owner', 'Owner', 'person'),
     relation('leadTeam', 'Lead team'),
     relation('label', 'Label'),
     {

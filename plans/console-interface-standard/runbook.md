@@ -13,7 +13,7 @@ Since 2026-12-25 00:50 UTC the orchestrator of PROJ-1271 (low-friction agent lau
 | 1 Colours, sidebar and table look | PROJ-1295 | Orchestrator | None | Merged |
 | 2 Adaptive layer sync | PROJ-1296 | Claude Duet | 1 | In review |
 | 3 List view contract and API | PROJ-750 | Claude Duet | None | In review |
-| 4 View heading and filters | PROJ-861 | Claude Duet | 2, 3 | Not started |
+| 4 View heading and filters | PROJ-861 | Claude Duet | 2, 3 | In review |
 | 5 Table controls | PROJ-1297 | Claude Duet | 2, 3 | Not started |
 | 6 Issue lists | PROJ-753 | Claude Duet | 4, 5 | Not started |
 | 7 Planning lists | PROJ-1298 | Claude Duet | 6 | Not started |

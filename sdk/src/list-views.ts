@@ -154,6 +154,33 @@ export const resourceViewFieldsSchema = z.object({
 })
 export type ResourceViewFields = z.infer<typeof resourceViewFieldsSchema>
 
+/** Record kinds whose names the API searches for a relation filter. */
+export const VIEW_OPTION_RECORDS = [
+  'project',
+  'goal',
+  'cycle',
+  'release',
+] as const
+export const viewOptionRecordSchema = z.enum(VIEW_OPTION_RECORDS)
+export type ViewOptionRecord = z.infer<typeof viewOptionRecordSchema>
+
+/** One search of the values a relation filter can take. */
+export interface ViewOptionsParams {
+  record: ViewOptionRecord
+  q?: string
+  /** `next_cursor` of the page before. */
+  cursor?: string
+  /** Names these records instead of searching. */
+  ids?: readonly string[]
+}
+
+export const viewOptionsSchema = z.object({
+  object: z.literal('view_options'),
+  data: z.array(z.object({ value: z.string(), label: z.string() })),
+  next_cursor: z.string().nullable(),
+})
+export type ViewOptions = z.infer<typeof viewOptionsSchema>
+
 /** Query string parts for `view`, `filter` and `sort`, as the API reads them. */
 export function encodeResourceViewQuery(
   params: ResourceViewListParams

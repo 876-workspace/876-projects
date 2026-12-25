@@ -1,0 +1,21 @@
+import type { ListViewResourceKey } from '@876/projects/list-views'
+
+type ListAccess = { module: string; permission: string }
+
+/** Who may open each list that runs on views; the same rule as its page. */
+const LIST_ACCESS: Readonly<Record<ListViewResourceKey, ListAccess>> = {
+  'projects.issues': { module: 'issues', permission: 'issues.view' },
+  'projects.projects': { module: 'projects', permission: 'projects.view' },
+  'projects.goals': { module: 'goals', permission: 'projects.view' },
+  'projects.initiatives': { module: 'projects', permission: 'projects.view' },
+}
+
+export function isListViewResource(
+  value: string | null | undefined
+): value is ListViewResourceKey {
+  return Boolean(value && Object.hasOwn(LIST_ACCESS, value))
+}
+
+export function listAccess(resource: ListViewResourceKey): ListAccess {
+  return LIST_ACCESS[resource]
+}

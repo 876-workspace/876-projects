@@ -5,10 +5,12 @@ import {
   listViewSchema,
   resourceCountsSchema,
   resourceViewFieldsSchema,
+  viewOptionsSchema,
   type CreateListView,
   type ListViewResourceKey,
   type ResourceViewCountsParams,
   type UpdateListView,
+  type ViewOptionsParams,
 } from '../list-views.js'
 import { request } from '../request.js'
 import type { Runtime } from '../runtime.js'
@@ -183,6 +185,28 @@ export function createListViewsResource(runtime: Runtime) {
           ...actorHeaders(options),
         },
         resourceCountsSchema
+      )
+    },
+    /** Searches the records a relation filter can name. */
+    options(
+      organizationId: string,
+      params: ViewOptionsParams,
+      options: ListViewRequestOptions = {}
+    ) {
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: withQuery(`${root(organizationId)}/options`, {
+            record: params.record,
+            q: params.q || undefined,
+            cursor: params.cursor,
+            ids: params.ids?.length ? params.ids.join(',') : undefined,
+          }),
+          signal: options.signal,
+          ...actorHeaders(options),
+        },
+        viewOptionsSchema
       )
     },
     /** The fields a list can be filtered on, with this organization's options. */

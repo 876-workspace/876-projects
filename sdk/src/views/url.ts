@@ -3,6 +3,7 @@ import {
   fieldIdSchema,
   viewColumnsSchema,
   viewGroupSchema,
+  viewLayoutSchema,
   viewRefSchema,
   viewSortSchema,
   type ResourceViewsDefinition,
@@ -26,6 +27,7 @@ export const VIEW_URL_PARAMS = [
   'group',
   'density',
   'wrapText',
+  'layout',
 ] as const satisfies readonly ViewUrlParam[]
 
 /** Longest accepted encoded `filter` value, in characters. */
@@ -103,6 +105,7 @@ export function encodeViewState(
   if (state.group !== undefined) params.group = state.group ?? ''
   if (state.density) params.density = state.density
   if (state.wrapText !== undefined) params.wrapText = String(state.wrapText)
+  if (state.layout) params.layout = state.layout
 
   return params
 }
@@ -356,6 +359,14 @@ export function decodeViewState(
         'Invalid wrap setting.',
         wrapText
       )
+  }
+  const layout = readParam(input, 'layout')
+  if (layout) {
+    const parsed = viewLayoutSchema.safeParse(layout)
+    if (parsed.success && (!resource || resource.layoutSet.has(parsed.data)))
+      state.layout = parsed.data
+    else
+      fail('layout', 'views/invalid-display-param', 'Invalid layout.', layout)
   }
   return errors.length > 0 ? { state: null, errors } : { state, errors }
 }

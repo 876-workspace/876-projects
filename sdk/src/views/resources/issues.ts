@@ -1,12 +1,17 @@
 import { ISSUE_PRIORITIES, WORK_KINDS } from '../../types.js'
 import { defineResourceViews } from '../registry.js'
-import type { ResourceViewField, ViewCondition } from '../schemas.js'
+import type {
+  ResourceViewField,
+  ViewCondition,
+  ViewRecordKind,
+} from '../schemas.js'
 import { LIST_VIEW_CAPABILITIES, standardView } from './standard-view.js'
 
 const relation = (
   id: string,
   label: string,
-  groupable = true
+  groupable = true,
+  record?: ViewRecordKind
 ): ResourceViewField => ({
   id,
   label,
@@ -14,6 +19,7 @@ const relation = (
   filterable: true,
   groupable,
   group: 'Issue',
+  ...(record ? { record } : {}),
 })
 
 const date = (id: string, label: string): ResourceViewField => ({
@@ -95,15 +101,15 @@ export const issueViews = defineResourceViews({
       groupable: true,
       group: 'Issue',
     },
-    relation('assignee', 'Assignee'),
-    relation('creator', 'Creator', false),
-    relation('project', 'Project'),
+    relation('assignee', 'Assignee', true, 'person'),
+    relation('creator', 'Creator', false, 'person'),
+    relation('project', 'Project', true, 'project'),
     relation('team', 'Team'),
-    relation('goal', 'Goal'),
-    relation('cycle', 'Cycle'),
-    relation('release', 'Release'),
+    relation('goal', 'Goal', true, 'goal'),
+    relation('cycle', 'Cycle', true, 'cycle'),
+    relation('release', 'Release', true, 'release'),
     relation('label', 'Label', false),
-    relation('parent', 'Parent', false),
+    relation('parent', 'Parent', false, 'issue'),
     {
       id: 'estimate',
       label: 'Estimate',

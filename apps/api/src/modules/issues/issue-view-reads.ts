@@ -120,7 +120,10 @@ function byKey(rows: Array<{ key: string; name: string }>) {
   return [...options].map(([value, label]) => ({ value, label }))
 }
 
-/** The Issue fields a view may filter by, with this organization's values. */
+/**
+ * The Issue fields a view may filter by, with this organization's values.
+ * Projects, goals, cycles and releases are searched instead (view options).
+ */
 export async function fields(
   organizationId: string,
   scope: IssueReadScope
@@ -130,86 +133,44 @@ export async function fields(
     return { data: null, error: getError('projects/tenant-not-found') }
   const tenantId = tenant.id
 
-  const projects = scope.readableProjectIds
-    ? { in: [...scope.readableProjectIds] }
-    : undefined
   const teams = scope.readableTeamIds
     ? { in: [...scope.readableTeamIds] }
     : undefined
-  const inProjects = projects ? { projectId: projects } : {}
   const select = { id: true, name: true }
   const orderBy = { name: 'asc' as const }
 
-  const [states, types, project, team, goal, cycle, release, label] =
-    await Promise.all([
-      prisma.workflowState.findMany({
-        where: {
-          tenantId,
-          archivedAt: null,
-          ...(teams ? { OR: [{ teamId: null }, { teamId: teams }] } : {}),
-        },
-        orderBy: { position: 'asc' },
-        select: { key: true, name: true },
-      }),
-      prisma.workItemType.findMany({
-        where: { tenantId, archivedAt: null },
-        orderBy,
-        select: { key: true, name: true },
-      }),
-      prisma.project.findMany({
-        where: {
-          tenantId,
-          archivedAt: null,
-          ...(projects ? { id: projects } : {}),
-        },
-        orderBy,
-        select,
-      }),
-      prisma.team.findMany({
-        where: { tenantId, ...(teams ? { id: teams } : {}) },
-        orderBy,
-        select,
-      }),
-      prisma.goal.findMany({
-        where: { tenantId, deletedAt: null, ...inProjects },
-        orderBy,
-        select,
-      }),
-      prisma.cycle.findMany({
-        where: {
-          tenantId,
-          deletedAt: null,
-          ...(projects
-            ? { OR: [{ projectId: null }, { projectId: projects }] }
-            : {}),
-          ...(teams
-            ? { AND: [{ OR: [{ teamId: null }, { teamId: teams }] }] }
-            : {}),
-        },
-        orderBy,
-        select,
-      }),
-      prisma.release.findMany({
-        where: { tenantId, ...inProjects },
-        orderBy,
-        select,
-      }),
-      prisma.label.findMany({
-        where: { tenantId, archivedAt: null },
-        orderBy,
-        select,
-      }),
-    ])
+  const [states, types, team, label] = await Promise.all([
+    prisma.workflowState.findMany({
+      where: {
+        tenantId,
+        archivedAt: null,
+        ...(teams ? { OR: [{ teamId: null }, { teamId: teams }] } : {}),
+      },
+      orderBy: { position: 'asc' },
+      select: { key: true, name: true },
+    }),
+    prisma.workItemType.findMany({
+      where: { tenantId, archivedAt: null },
+      orderBy,
+      select: { key: true, name: true },
+    }),
+    prisma.team.findMany({
+      where: { tenantId, ...(teams ? { id: teams } : {}) },
+      orderBy,
+      select,
+    }),
+    prisma.label.findMany({
+      where: { tenantId, archivedAt: null },
+      orderBy,
+      select,
+    }),
+  ])
 
   return {
     data: viewFields(issueViews, {
       status: byKey(states),
       type: byKey(types),
-      project: named(project),
       team: named(team),
-      goal: named(goal),
-      cycle: named(cycle),
-      release: named(release),
       label: named(label),
     }),
     error: null,

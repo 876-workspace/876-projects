@@ -1,17 +1,22 @@
 import { PROJECT_HEALTHS, PROJECT_STATUSES } from '../../types.js'
 import { defineResourceViews } from '../registry.js'
-import type { ResourceViewField } from '../schemas.js'
+import type { ResourceViewField, ViewRecordKind } from '../schemas.js'
 import { LIST_VIEW_CAPABILITIES, standardView } from './standard-view.js'
 
 const title = (value: string) =>
   value.charAt(0).toUpperCase() + value.slice(1).replaceAll('-', ' ')
 
-const relation = (id: string, label: string): ResourceViewField => ({
+const relation = (
+  id: string,
+  label: string,
+  record?: ViewRecordKind
+): ResourceViewField => ({
   id,
   label,
   type: 'relation',
   filterable: true,
   group: 'People and teams',
+  ...(record ? { record } : {}),
 })
 
 const flag = (id: string, label: string): ResourceViewField => ({
@@ -64,10 +69,10 @@ export const projectViews = defineResourceViews({
       groupable: true,
       group: 'Project',
     },
-    relation('lead', 'Lead'),
+    relation('lead', 'Lead', 'person'),
     relation('team', 'Team'),
-    relation('member', 'Member'),
-    relation('customer', 'Customer'),
+    relation('member', 'Member', 'person'),
+    relation('customer', 'Customer', 'customer'),
     {
       id: 'targetDate',
       label: 'Target date',

@@ -1,14 +1,19 @@
 import { defineResourceViews } from '../registry.js'
-import type { ResourceViewField } from '../schemas.js'
+import type { ResourceViewField, ViewRecordKind } from '../schemas.js'
 import { LIST_VIEW_CAPABILITIES, standardView } from './standard-view.js'
 
-const relation = (id: string, label: string): ResourceViewField => ({
+const relation = (
+  id: string,
+  label: string,
+  record?: ViewRecordKind
+): ResourceViewField => ({
   id,
   label,
   type: 'relation',
   filterable: true,
   groupable: true,
   group: 'Goal',
+  ...(record ? { record } : {}),
 })
 
 const statusView = (
@@ -49,9 +54,9 @@ export const goalViews = defineResourceViews({
       groupable: true,
       group: 'Goal',
     },
-    relation('project', 'Project'),
+    relation('project', 'Project', 'project'),
     relation('team', 'Team'),
-    relation('owner', 'Owner'),
+    relation('owner', 'Owner', 'person'),
     {
       id: 'targetDate',
       label: 'Target date',

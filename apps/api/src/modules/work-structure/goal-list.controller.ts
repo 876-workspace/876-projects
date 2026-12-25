@@ -63,10 +63,10 @@ export async function goalViewFieldsController(req: Request, res: Response) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
   return sendProjectsResult(
     res,
-    await goalViewFields(organizationId, {
-      projectIds: readableProjects(res).readableProjectIds,
-      teamIds: await readableTeamIdsFor(actorFromRequest(req, res)),
-    })
+    await goalViewFields(
+      organizationId,
+      await readableTeamIdsFor(actorFromRequest(req, res))
+    )
   )
 }
 

@@ -18,11 +18,19 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       ['plan', empty],
     ] as const
 
-    beforeAll(async () => {
-      await prisma.tenant.deleteMany({ where: { organizationId: org } })
+    // Views have no link to the tenant row, so they are removed by ID.
+    const clear = async () => {
+      const copied = { where: { id: { startsWith: 'view_copy_' } } }
+      await prisma.savedView.deleteMany(copied)
+      await prisma.projectsListView.deleteMany(copied)
       await prisma.preferenceValue.deleteMany({
         where: { organizationId: org },
       })
+      await prisma.tenant.deleteMany({ where: { organizationId: org } })
+    }
+
+    beforeAll(async () => {
+      await clear()
       const tenant = await tenants.ensure(org, { onboarding: true })
       tenantId = tenant.data!.id
       for (const [subjectType, filters] of rows)
@@ -59,12 +67,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       })
     })
 
-    afterAll(async () => {
-      await prisma.preferenceValue.deleteMany({
-        where: { organizationId: org },
-      })
-      await prisma.tenant.deleteMany({ where: { organizationId: org } })
-    })
+    afterAll(clear)
 
     const run = (apply: boolean) =>
       copyListViews({ apply, tenantId, organizationId: org })
