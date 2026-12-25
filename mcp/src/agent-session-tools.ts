@@ -1181,6 +1181,7 @@ export function registerAgentSessionTools(
             const brief =
               (result.data as unknown as { workerBrief?: string })
                 .workerBrief ?? ''
+            const notices = session.warnings?.map((w) => w.message) ?? []
             return toolSuccess(
               [
                 `session: ${session.id}`,
@@ -1193,9 +1194,14 @@ export function registerAgentSessionTools(
                   ? brief
                   : 'To give another agent work, use the delegate.start workflow or launch it with the Brief id in its prompt.',
                 ...(identityWarning ? [identityWarning] : []),
+                ...notices,
                 `next: keep using your own todo tool; send plan progress with projects_session update`,
               ].join('\n'),
-              { ...result.data, sessionId: session.id }
+              {
+                ...result.data,
+                sessionId: session.id,
+                ...(notices.length ? { notices } : {}),
+              }
             )
           }
           return nativeId

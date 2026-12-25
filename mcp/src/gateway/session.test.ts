@@ -309,7 +309,7 @@ describe('projects_session', () => {
     const op = g.registry.get('session.start')!
     const handler = vi.spyOn(op, 'handler').mockResolvedValue({
       content: [{ type: 'text', text: 'session: ses_1' }],
-      structuredContent: { sessionId: 'ses_1' },
+      structuredContent: { sessionId: 'ses_1', notices: ['Took over 1.'] },
     })
     const result = await g.client.callTool({
       name: 'projects_session',
@@ -336,7 +336,11 @@ describe('projects_session', () => {
       ],
     })
     expect(textOf(result).split('\n')[0]).toBe('session.start: Gateway work')
-    expect(result.structuredContent).toEqual({ sessionId: 'ses_1' })
+    // The short answer keeps what the start took over.
+    expect(result.structuredContent).toEqual({
+      sessionId: 'ses_1',
+      notices: ['Took over 1.'],
+    })
     expect(textOf(result)).not.toContain('Accounts')
     const detail = await g.client.callTool({
       name: 'projects_session',

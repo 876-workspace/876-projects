@@ -35,7 +35,10 @@ import type { MyWorkResult } from '@/types/issues'
 
 import { useLiveAgents, type AgentsSeed } from './live-agents.js'
 import { AgentSessionRow } from '@/features/agents/agents-page'
-import { isLiveSession } from '@/features/agents/presence/adapter'
+import {
+  groupSessionsByRun,
+  isLiveSession,
+} from '@/features/agents/presence/adapter'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Section, SectionHeader } from '@/components/patterns/section'
 import {
@@ -335,8 +338,9 @@ export function AgentsSection({
   projects: HomeDashboardProjectSummary[]
 }) {
   const agents = useLiveAgents(seed)
-  const liveAgents = agents.data.filter((session) =>
-    isLiveSession(session, agents.now)
+  const liveAgents = groupSessionsByRun(
+    agents.data.filter((session) => isLiveSession(session, agents.now)),
+    agents.now
   )
   return (
     <Section>
