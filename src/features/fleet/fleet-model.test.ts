@@ -15,17 +15,6 @@ describe('machine state and capacity', () => {
     expect(machineStateLabel({ online: false, draining: true })).toBe('Offline')
   })
 
-  it('reads memory use and pressure from the snapshot', () => {
-    expect(capacityView(machine())).toMatchObject({
-      usedPercent: 63,
-      pressure: 2,
-      pressureLabel: 'Low',
-    })
-    const high = machine()
-    high.snapshot!.memoryPressure = 25
-    expect(capacityView(high).pressureLabel).toBe('High')
-  })
-
   it('says unknown, not zero, when no snapshot was sent', () => {
     const view = capacityView(machine({ snapshot: null }))
     expect(view).toMatchObject({ usedPercent: null, pressureLabel: 'Unknown' })

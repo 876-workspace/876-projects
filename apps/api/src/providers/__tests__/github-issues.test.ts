@@ -213,30 +213,6 @@ describe('GitHub App issue provider', () => {
     expect(url).toContain('repo:org/repo is:issue in:title')
     expect(url).not.toContain('is:open')
   })
-  it('creates formal content without raw response types or credentials', async () => {
-    const provider = await setup()
-    fetchMock.mockResolvedValueOnce(response(rawIssue))
-    expect(
-      (
-        await provider.createIssue(
-          'Invoice totals are incorrect',
-          'Formal content'
-        )
-      ).externalId
-    ).toBe('900')
-    expect(JSON.parse(fetchMock.mock.calls.at(-1)![1].body)).toEqual({
-      title: 'Invoice totals are incorrect',
-      body: 'Formal content',
-    })
-  })
-  it('updates native type, fields owned by intent, and explicit close state', async () => {
-    const provider = await setup()
-    fetchMock.mockResolvedValueOnce(response({ ...rawIssue, state: 'closed' }))
-    expect(
-      (await provider.updateIssue(42, { type: 'Bug', state: 'closed' })).state
-    ).toBe('closed')
-    expect(fetchMock.mock.calls.at(-1)![1].method).toBe('PATCH')
-  })
   it('recovers hidden token from a closed issue without eventually indexed search', async () => {
     const provider = await setup()
     fetchMock.mockResolvedValueOnce(

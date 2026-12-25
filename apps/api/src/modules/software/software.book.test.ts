@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { providers, setProvidersForTest } from '../../providers/index.js'
+import { completeProjectAccessPrisma } from '../../test/project-access-prisma.js'
+
 const mocks = vi.hoisted(() => ({
   resolveTenant: vi.fn(),
   resolveProject: vi.fn(),
@@ -73,6 +76,29 @@ function entityRow(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(mocks.prisma, {
+    organizationForTenant: (tenantId) =>
+      tenantId === 'ten_a' ? 'org_a' : tenantId === 'ten_b' ? 'org_b' : null,
+  })
+  setProvidersForTest({
+    identity: {
+      ...providers.identity,
+      loadCoreTeamPeople: async (organizationId: string) =>
+        organizationId === 'org_a'
+          ? [
+              {
+                userId: 'usr_1',
+                membershipId: 'mem_1',
+                organizationRole: 'member',
+                memberType: 'member',
+                status: 'active',
+                projectsAccess: true,
+                permissions: ['projects.view', 'docs.maintain'],
+              },
+            ]
+          : [],
+    },
+  })
   mocks.resolveTenant.mockImplementation(async (org: string) =>
     org === 'org_a'
       ? { id: 'ten_a', organizationId: 'org_a' }
@@ -84,7 +110,11 @@ beforeEach(() => {
   mocks.resolveProject.mockImplementation(
     async (tenantId: string, ref: string) =>
       tenantId === 'ten_a' && (ref === 'prj_a' || ref === 'prj_private')
-        ? { id: ref, key: ref.toUpperCase() }
+        ? {
+            id: ref,
+            key: ref.toUpperCase(),
+            visibility: ref === 'prj_private' ? 'private' : 'organization',
+          }
         : null
   )
   mocks.prisma.project.findFirst.mockImplementation(

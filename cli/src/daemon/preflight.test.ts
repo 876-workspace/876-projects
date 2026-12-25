@@ -487,6 +487,44 @@ describe('runPreflight', () => {
     }
   })
 
+  it('starts a named tool with no model on the tool default', async () => {
+    // Regression: PROJ-1243 — `eight76 delegate --harness grok` with no --model
+    // must not be refused as Invalid model "" .
+    const route: InstallRoute = {
+      harness: 'grok',
+      model: '',
+      effort: 'high',
+      omitModelFlag: true,
+    }
+    const result = await runPreflight({
+      route,
+      cwd: tempDir,
+      env: host,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        listModels: async () => ['grok-4'],
+        probeMcp: async () => null,
+      },
+    })
+    expect(result.ok).toBe(true)
+    expect(result.code).toBeUndefined()
+
+    const usageOnly = await runPreflight({
+      route,
+      cwd: tempDir,
+      env: host,
+      usageOnly: true,
+      probes: {
+        probeVersion: async () => '1.0.0',
+        listModels: async () => {
+          throw new Error('model check ran')
+        },
+        probeMcp: async () => null,
+      },
+    })
+    expect(usageOnly.ok).toBe(true)
+  })
+
   it('fails with mcp-unavailable when probeProjectsMcp reports failure', async () => {
     const profile: InstallRoute = {
       harness: 'claude',

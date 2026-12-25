@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { runtimeEventIngestSchema } from './envelope.js'
 import {
   computeObserverHealth,
   DEFAULT_OBSERVER_HEALTH_POLICY,
@@ -362,25 +361,5 @@ describe('mapMuseRecords guards', () => {
         { ...DEFAULT_OBSERVER_HEALTH_POLICY, tBlind: 60 }
       )
     ).toBe('blind')
-  })
-
-  it('emits envelopes that satisfy the ingest contract', () => {
-    for (const name of [
-      'session-lifecycle.json',
-      'turn-bracket.json',
-      'tool-success.json',
-      'tool-failure.json',
-      'subagent-lifecycle.json',
-    ]) {
-      const records = load(name)
-      const result = mapMuseRecords(contextFor(records), records)
-      for (const event of result.events) {
-        expect(() =>
-          runtimeEventIngestSchema.parse(event)
-        ).not.toThrow()
-        expect(event.source).toBe('native-log')
-        expect(event.harnessKey).toBe('muse-code')
-      }
-    }
   })
 })

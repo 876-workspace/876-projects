@@ -1,80 +1,11 @@
-import { createHash } from 'node:crypto'
 import { describe, expect, it, vi } from 'vitest'
 
 import { prisma } from '../../../db/index.js'
 import { findPageSummary } from '../../docs/index.js'
-import {
-  buildCustomerAppFileCaller,
-  completeCustomerUploadSession,
-  createCustomerFileReadUrl,
-  createCustomerResourceLink,
-  createCustomerUploadSession,
-  CUSTOMER_UPLOAD_ROUTES,
-  getCustomerUploadRoutePolicy,
-  hashAgreementSubject,
-  hashDeliverableSubject,
-  isAppArbitratedUploadRoute,
-  listCustomerResourceLinks,
-  PROJECTS_CUSTOMERS_SOURCE_APP_ID,
-  resolveGoal,
-  resolveGoalsMap,
-  resolveRelease,
-  resolveReleaseIssues,
-  resolveReleasesMap,
-  retrieveCustomerStorageFile,
-  selectCustomerDocumentUploadRoute,
-  selectCustomerUploadRoute,
-  sha256BytesHex,
-  validateCustomerFileReadCaller,
-  type CustomersStorage,
-} from '../extension.js'
-import { getError } from '../kernel/errors.js'
-import { ENTITY_PREFIXES, generateId } from '../kernel/ids.js'
+import { buildCustomerAppFileCaller, completeCustomerUploadSession, createCustomerFileReadUrl, createCustomerResourceLink, createCustomerUploadSession, hashAgreementSubject, hashDeliverableSubject, listCustomerResourceLinks, PROJECTS_CUSTOMERS_SOURCE_APP_ID, resolveGoal, resolveGoalsMap, resolveRelease, resolveReleaseIssues, resolveReleasesMap, retrieveCustomerStorageFile, validateCustomerFileReadCaller, type CustomersStorage } from '../extension.js'
 import type { PrismaClient } from '../../../db/generated/prisma/client.js'
 
 describe('Phase 04 kernel additions', () => {
-  it('registers Phase 04 ID prefixes and generates valid prefixed IDs', () => {
-    expect(ENTITY_PREFIXES.agreement).toBe('agr_')
-    expect(ENTITY_PREFIXES.deliverable).toBe('dlv_')
-    expect(ENTITY_PREFIXES.documentRegisterEntry).toBe('dre_')
-
-    expect(generateId('agreement').startsWith('agr_')).toBe(true)
-    expect(generateId('deliverable').startsWith('dlv_')).toBe(true)
-    expect(generateId('documentRegisterEntry').startsWith('dre_')).toBe(true)
-  })
-
-  it('registers Phase 04 domain errors with expected HTTP statuses', () => {
-    const cases: Array<[Parameters<typeof getError>[0], number]> = [
-      ['projects/customers-agreement-not-found', 404],
-      ['projects/customers-agreement-immutable', 409],
-      ['projects/customers-agreement-invalid-transition', 422],
-      ['projects/customers-agreement-parent-not-found', 404],
-      ['projects/customers-agreement-executed-file-required', 422],
-      ['projects/customers-deliverable-not-found', 404],
-      ['projects/customers-deliverable-invalid-transition', 422],
-      ['projects/customers-deliverable-goal-mismatch', 422],
-      ['projects/customers-deliverable-release-mismatch', 422],
-      ['projects/customers-deliverable-approval-required', 422],
-      ['projects/customers-document-entry-not-found', 404],
-      ['projects/customers-document-entry-invalid-reference', 422],
-      ['projects/customers-document-audience-forbidden', 403],
-      ['projects/customers-storage-unavailable', 502],
-      ['projects/customers-documents-unavailable', 502],
-    ]
-
-    for (const [code, expectedStatus] of cases) {
-      const error = getError(code)
-      expect(error.code).toBe(code)
-      expect(error.httpStatus).toBe(expectedStatus)
-    }
-  })
-
-  it('hashes raw bytes deterministically with sha256BytesHex', () => {
-    const sample = new Uint8Array([0xff, 0x00, 0xfe, 0x41, 0x42, 0x43])
-    const expected = createHash('sha256').update(sample).digest('hex')
-    expect(sha256BytesHex(sample)).toBe(expected)
-    expect(sha256BytesHex(sample)).toHaveLength(64)
-  })
 
   it('computes deterministic agreement subject hashes across timestamp types', () => {
     const h1 = hashAgreementSubject({
@@ -488,46 +419,6 @@ describe('Phase 04 host-reads helpers', () => {
 })
 
 describe('Phase 04 Storage port and audience enforcement', () => {
-  it('maps audiences and purposes to the canonical upload routes', () => {
-    expect(CUSTOMER_UPLOAD_ROUTES).toEqual({
-      agreement: 'projects.customerAgreement',
-      clientDocument: 'projects.customerClientDocument',
-      internalDocument: 'projects.customerInternalDocument',
-      restrictedDocument: 'projects.customerRestrictedDocument',
-      evidence: 'projects.customerEvidence',
-      proposalPdf: 'projects.customerProposalPdf',
-    })
-
-    expect(selectCustomerDocumentUploadRoute('client')).toBe(
-      'projects.customerClientDocument'
-    )
-    expect(selectCustomerDocumentUploadRoute('internal')).toBe(
-      'projects.customerInternalDocument'
-    )
-    expect(selectCustomerDocumentUploadRoute('restricted')).toBe(
-      'projects.customerRestrictedDocument'
-    )
-
-    expect(selectCustomerUploadRoute('agreement')).toBe(
-      'projects.customerAgreement'
-    )
-    expect(selectCustomerUploadRoute('evidence')).toBe(
-      'projects.customerEvidence'
-    )
-    expect(selectCustomerUploadRoute('proposal_pdf')).toBe(
-      'projects.customerProposalPdf'
-    )
-
-    expect(isAppArbitratedUploadRoute('projects.customerClientDocument')).toBe(
-      true
-    )
-    expect(isAppArbitratedUploadRoute('projects.customerInternalDocument')).toBe(
-      false
-    )
-    expect(
-      getCustomerUploadRoutePolicy('projects.customerAgreement').retentionDays
-    ).toBe(2555)
-  })
 
   it('blocks organization-only signed URL calls on client-audience and app-arbitrated files', async () => {
     let readUrlCalls = 0

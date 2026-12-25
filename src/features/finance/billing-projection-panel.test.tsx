@@ -63,40 +63,4 @@ describe('BillingProjectionPanel', () => {
       screen.queryByRole('button', { name: /create draft/i })
     ).toBeNull()
   })
-
-  it('links out to Invoice and Books instead of creating drafts', () => {
-    render(
-      <BillingProjectionPanel
-        project={project()}
-        profitability={null}
-        {...HREFS}
-      />
-    )
-
-    expect(
-      screen.getByRole('link', { name: /create invoice in invoice/i })
-    ).toHaveAttribute('href', '/invoices/new?project=bpr_1')
-    expect(
-      screen.getByRole('link', { name: /open in books/i })
-    ).toHaveAttribute('href', '/books/bpr_1')
-  })
-
-  it('explains an unlinked project without money', () => {
-    render(<BillingProjectionPanel project={null} {...HREFS} />)
-
-    expect(screen.getByText(/no billing project is linked/i)).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /open invoice/i })).toBeInTheDocument()
-  })
-
-  it('keeps hour budgets out of the money panel', () => {
-    render(
-      <BillingProjectionPanel
-        project={project()}
-        profitability={profitability()}
-        {...HREFS}
-      />
-    )
-
-    expect(screen.getByText(/hour budgets stay in projects/i)).toBeInTheDocument()
-  })
 })

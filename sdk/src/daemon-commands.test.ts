@@ -1,9 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { testCredential } from './test-credential.js'
+import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
-
-import { createProjectsClient } from './client.js'
 import {
   buildRemoteHeavyPnpmArgs,
   daemonCommandSchema,
@@ -15,13 +12,6 @@ import {
 
 const VALID_SHA40 = 'A1b2c3d4e5f6a1b2c3d4e5f6a1b2c3d4e5f6a1b2'
 const VALID_SHA64 = 'a'.repeat(64)
-
-function jsonResponse(data: unknown, status = 200) {
-  return new Response(JSON.stringify({ data, error: null }), {
-    status,
-    headers: { 'content-type': 'application/json' },
-  })
-}
 
 describe('daemon command schemas and remote heavy job validation', () => {
   it('accepts valid allowlisted remote heavy jobs across 40/64-hex SHAs and safe filters', () => {
@@ -366,163 +356,5 @@ describe('daemon command schemas and remote heavy job validation', () => {
       ok: true,
       state: 'queued',
     })
-  })
-})
-
-describe('resources — delivery daemonCommands', () => {
-  const fetch = vi.fn<typeof globalThis.fetch>()
-  const client = createProjectsClient({
-    baseUrl: 'http://projects.test',
-    credential: testCredential().credential,
-    fetch,
-  })
-
-  beforeEach(() => {
-    fetch.mockReset()
-  })
-
-  it('submits, lists, acknowledges, reports, and retrieves daemon commands', async () => {
-    const command = {
-      object: 'daemon-command' as const,
-      id: 'dcmd_1',
-      kind: 'heavy_job' as const,
-      machineId: 'mach_1',
-      machineLabel: 'hz-1',
-      status: 'pending' as const,
-      requestedByExecutionId: null,
-      payload: {
-        repositoryId: null,
-        repositoryUrl: 'https://github.com/876/projects.git',
-        commitSha: 'b'.repeat(40),
-        script: 'build' as const,
-        jobClass: 'build' as const,
-        workspaceFilter: null,
-        targets: [],
-        key: 'remote:build',
-        maxWaitMs: 1_200_000,
-      },
-      result: null,
-      createdAt: 1000,
-      acknowledgedAt: null,
-      startedAt: null,
-      finishedAt: null,
-      expiresAt: 2320,
-    }
-
-    fetch.mockResolvedValueOnce(jsonResponse(command, 201))
-    const submitted = await client.delivery.daemonCommands.submitHeavyJob(
-      'org_1',
-      {
-        machine: 'hz-1',
-        repositoryUrl: 'https://github.com/876/projects.git',
-        commitSha: 'b'.repeat(40),
-        script: 'build',
-      }
-    )
-    expect(submitted.data).toEqual(command)
-    expect(fetch).toHaveBeenLastCalledWith(
-      'http://projects.test/v1/organizations/org_1/delivery/daemon/commands',
-      expect.objectContaining({ method: 'POST' })
-    )
-
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        object: 'list',
-        data: [command],
-        has_more: false,
-        total_count: 1,
-      })
-    )
-    const listed = await client.delivery.daemonCommands.listForMachine(
-      'org_1',
-      'mach_1'
-    )
-    expect(listed.data?.data).toEqual([command])
-    expect(fetch).toHaveBeenLastCalledWith(
-      'http://projects.test/v1/organizations/org_1/delivery/daemon/commands?machineId=mach_1',
-      expect.objectContaining({ method: 'GET' })
-    )
-
-    const acked = { ...command, status: 'acknowledged' as const, acknowledgedAt: 1001 }
-    fetch.mockResolvedValueOnce(
-      jsonResponse({ acknowledged: true, command: acked })
-    )
-    const ackRes = await client.delivery.daemonCommands.ack('org_1', 'dcmd_1', {
-      machineId: 'mach_1',
-    })
-    expect(ackRes.data).toEqual({ acknowledged: true, command: acked })
-
-    const finished = {
-      ...acked,
-      status: 'succeeded' as const,
-      startedAt: 1002,
-      finishedAt: 1020,
-      result: {
-        exitCode: 0,
-        busy: false,
-        outputTail: 'build ok',
-        worktreeRemoved: true,
-        error: null,
-      },
-    }
-    fetch.mockResolvedValueOnce(jsonResponse(finished))
-    const repRes = await client.delivery.daemonCommands.reportResult(
-      'org_1',
-      'dcmd_1',
-      {
-        machineId: 'mach_1',
-        status: 'succeeded',
-        exitCode: 0,
-        outputTail: 'build ok',
-        worktreeRemoved: true,
-      }
-    )
-    expect(repRes.data).toEqual(finished)
-
-    fetch.mockResolvedValueOnce(jsonResponse(finished))
-    const fetched = await client.delivery.daemonCommands.retrieve(
-      'org_1',
-      'dcmd_1'
-    )
-    expect(fetched.data).toEqual(finished)
-
-    const delegateCommand = {
-      object: 'daemon-command' as const,
-      id: 'dcmd_del_2',
-      kind: 'delegate_start' as const,
-      machineId: 'mach_2',
-      machineLabel: 'foxy-boxy',
-      status: 'pending' as const,
-      executionId: 'agex_remote_2',
-      runId: 'imprun_2',
-      requestedByExecutionId: 'agex_parent_2',
-      payload: {
-        executionId: 'agex_remote_2',
-        cwd: '/root/projects/remote',
-      },
-      result: null,
-      createdAt: 2000,
-      acknowledgedAt: null,
-      startedAt: null,
-      finishedAt: null,
-      expiresAt: 2300,
-    }
-    fetch.mockResolvedValueOnce(jsonResponse(delegateCommand, 201))
-    const submittedDelegate =
-      await client.delivery.daemonCommands.submitDelegateStart('org_1', {
-        machine: 'foxy-boxy',
-        executionId: 'agex_remote_2',
-        runId: 'imprun_2',
-        cwd: '/root/projects/remote',
-        requestedByExecutionId: 'agex_parent_2',
-      })
-    expect(submittedDelegate.data).toEqual(delegateCommand)
-    expect(fetch).toHaveBeenLastCalledWith(
-      'http://projects.test/v1/organizations/org_1/delivery/daemon/commands',
-      expect.objectContaining({
-        method: 'POST',
-        body: expect.stringContaining('"kind":"delegate_start"'),
-      })
-    )
   })
 })

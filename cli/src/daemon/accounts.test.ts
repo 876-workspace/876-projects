@@ -1382,13 +1382,32 @@ describe('installRouteOf', () => {
     ['/root/agy3-home', '/root/agy3-home'],
   ])('runs agy mapped to %s with HOME %s', (configDir, home) => {
     expect(
-      installRouteOf({
-        id: 'agy',
-        harness: 'agy',
-        accountKey: 'agy',
-        configDir,
-        confidence: 'low',
-      }).env
+      installRouteOf(
+        {
+          id: 'agy',
+          harness: 'agy',
+          accountKey: 'agy',
+          configDir,
+          confidence: 'low',
+        },
+        '/root'
+      ).env
     ).toEqual({ HOME: home })
+  })
+
+  it('expands a saved tilde config dir before putting it in the environment', () => {
+    // Regression: PROJ-1243 — a saved "~/.grok" must not be passed through unexpanded.
+    expect(
+      installRouteOf(
+        {
+          id: 'grok',
+          harness: 'grok',
+          accountKey: 'grok',
+          configDir: '~/.grok',
+          confidence: 'low',
+        },
+        '/home/owner'
+      ).env
+    ).toEqual({ GROK_HOME: '/home/owner/.grok' })
   })
 })

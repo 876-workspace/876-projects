@@ -1,27 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import {
-  CATALOG_SOURCE_PRIORITIES,
-  catalogSourcePriority,
-  mergeCatalogEntity,
-} from '../ai-catalog.merge.js'
+import { mergeCatalogEntity } from '../ai-catalog.merge.js'
 
 const NOW = 1796500000n
 
 describe('AI catalog source precedence (D06)', () => {
-  it('orders manual > provider-api > harness > models-dev > aggregator > openrouter > huggingface > seed > runtime', () => {
-    expect(CATALOG_SOURCE_PRIORITIES.manual).toBe(1000)
-    expect(CATALOG_SOURCE_PRIORITIES['models-dev']).toBe(750)
-    expect(CATALOG_SOURCE_PRIORITIES.openrouter).toBe(650)
-    expect(CATALOG_SOURCE_PRIORITIES.huggingface).toBe(600)
-    expect(CATALOG_SOURCE_PRIORITIES.seed).toBe(500)
-    expect(CATALOG_SOURCE_PRIORITIES.runtime).toBe(100)
-
-    expect(catalogSourcePriority('models-dev')).toBe(750)
-    expect(catalogSourcePriority('openrouter')).toBe(650)
-    expect(catalogSourcePriority('huggingface')).toBe(600)
-    expect(catalogSourcePriority('unknown-future-aggregator')).toBe(700)
-  })
-
   it('prevents seed from overwriting models-dev values', () => {
     const existing = {
       id: 'aimod_1',

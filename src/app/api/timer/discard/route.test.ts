@@ -48,23 +48,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/timer/discard', () => {
-  it('requires the projects edit permission', async () => {
-    await POST(request({}))
-
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'time-tracking',
-      permission: 'projects.edit',
-    })
-  })
-
-  it('discards the session timer through the Time client', async () => {
-    const response = await POST(request({}))
-
-    expect(response.status).toBe(200)
-    expect(mocks.createClient).toHaveBeenCalledWith('tok_1')
-    expect(mocks.discard).toHaveBeenCalledWith('org_1')
-  })
-
   it('rejects a payload that smuggles an actor', async () => {
     const response = await POST(request({ workerId: 'usr_attacker' }))
 

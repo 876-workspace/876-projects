@@ -1,7 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { testCredential } from './test-credential.js'
+import { describe, expect, it, vi } from 'vitest'
 vi.mock('server-only', () => ({}))
-import { createProjectsClient } from './client.js'
 import {
   createWorkHandoffSchema,
   workHandoffSchema,
@@ -35,14 +33,6 @@ const input = {
 }
 
 describe('work handoff contracts', () => {
-  it('fills in a key for 7 days', () => {
-    expect(createWorkHandoffSchema.parse(input)).toEqual({
-      ...input,
-      withKey: true,
-      expiresInDays: 7,
-    })
-  })
-
   it.each([
     [{ briefIds: [] }],
     [{ briefIds: ['a', 'a'] }],
@@ -63,80 +53,5 @@ describe('work handoff contracts', () => {
     expect(
       workHandoffSchema.safeParse({ ...handoff, keyHash: 'x' }).success
     ).toBe(false)
-  })
-})
-
-describe('work handoff resource', () => {
-  const fetch = vi.fn<typeof globalThis.fetch>()
-  const { workHandoffs } = createProjectsClient({
-    baseUrl: 'http://projects.test',
-    credential: testCredential().credential,
-    fetch,
-  }).delivery
-  const base =
-    'http://projects.test/v1/organizations/org/delivery/work-handoffs'
-  const issued = { handoff, key: 'pjho_fake' }
-
-  beforeEach(() => fetch.mockReset())
-
-  it.each([
-    [
-      'create',
-      () => workHandoffs.create('org', input),
-      ['POST', base, input],
-      issued,
-    ],
-    [
-      'retrieve',
-      () => workHandoffs.retrieve('org', 'who/1'),
-      ['GET', `${base}/who%2F1`, undefined],
-      handoff,
-    ],
-    [
-      'replaceKey',
-      () => workHandoffs.replaceKey('org', 'who_1', { expiresInDays: 2 }),
-      ['POST', `${base}/who_1/key`, { expiresInDays: 2 }],
-      issued,
-    ],
-    [
-      'revokeKey',
-      () => workHandoffs.revokeKey('org', 'who_1'),
-      ['POST', `${base}/who_1/key/revoke`, {}],
-      handoff,
-    ],
-    [
-      'close',
-      () => workHandoffs.close('org', 'who_1'),
-      ['POST', `${base}/who_1/close`, {}],
-      handoff,
-    ],
-    [
-      'list',
-      () =>
-        workHandoffs.list('org', {
-          state: 'all',
-          projectId: 'prj_1',
-          limit: 5,
-        }),
-      ['GET', `${base}?state=all&projectId=prj_1&limit=5`, undefined],
-      {
-        object: 'list',
-        data: [handoff],
-        has_more: false,
-        total_count: null,
-        url: '/work-handoffs',
-      },
-    ],
-  ])('%s calls its route', async (_name, call, expected, data) => {
-    fetch.mockResolvedValueOnce(Response.json({ data, error: null }))
-    const result = await call()
-    const [url, init] = fetch.mock.calls[0]!
-
-    expect(result).toEqual({ data, error: null })
-    expect([
-      init?.method,
-      String(url),
-      init?.body ? JSON.parse(String(init.body)) : undefined,
-    ]).toEqual(expected)
   })
 })

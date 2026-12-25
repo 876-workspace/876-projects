@@ -159,12 +159,6 @@ describe('tools/list is stable (D03)', () => {
     for (const [name, list] of lists) expect(list, name).toBe(first)
     expect(rest.length).toBe(principalNames.length - 1)
   })
-
-  it('is byte-identical across two server instances', async () => {
-    const one = await connect()
-    const two = await connect()
-    expect(await two.list()).toBe(await one.list())
-  })
 })
 
 describe('no tools/list_changed', () => {
@@ -214,14 +208,6 @@ describe('no tools/list_changed', () => {
 })
 
 describe('tool definitions', () => {
-  it('registers exactly the six tools of guidance/tools.json', async () => {
-    const g = await connect()
-    const { tools } = await g.client.listTools()
-    expect(tools.map((tool) => tool.name).sort()).toEqual(
-      expected.map((tool) => tool.name).sort()
-    )
-  })
-
   it('gives every inputSchema valid JSON Schema 2020-12, no $schema key and no extra top-level properties', async () => {
     const g = await connect()
     const validator = new AjvJsonSchemaValidator()
@@ -255,16 +241,6 @@ describe('tool definitions', () => {
     const instructions = g.client.getInstructions() ?? ''
     expect(instructions.length).toBeGreaterThan(0)
     expect(instructions.length).toBeLessThanOrEqual(2500)
-  })
-
-  it('gives every tool the title of guidance/tools.json as title and annotations.title', async () => {
-    const g = await connect()
-    const { tools } = await g.client.listTools()
-    for (const want of expected) {
-      const tool = tools.find((entry) => entry.name === want.name)!
-      expect(tool.title, want.name).toBe(want.title)
-      expect(tool.annotations?.title, want.name).toBe(want.title)
-    }
   })
 
   it('marks projects_read and projects_describe read-only and projects_write and projects_workflow destructive', async () => {

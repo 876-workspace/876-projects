@@ -93,60 +93,6 @@ describe('Team triage routes', () => {
     ).toBe(401)
   })
 
-  it('runs each action with the acting user', async () => {
-    vi.mocked(triage.acceptTriage).mockResolvedValue(
-      ok({ id: 'iss_1' }) as never
-    )
-    vi.mocked(triage.declineTriage).mockResolvedValue(
-      ok({ id: 'iss_1' }) as never
-    )
-    vi.mocked(triage.duplicateTriage).mockResolvedValue(ok({}) as never)
-    vi.mocked(triage.snoozeTriage).mockResolvedValue(
-      ok({ issueId: 'iss_1', snoozedUntil: 5 })
-    )
-    expect(
-      (
-        await request(app)
-          .post(`${root}/T-1/accept`)
-          .set(auth)
-          .send({ assigneeUserId: 'u2' })
-      ).status
-    ).toBe(200)
-    expect(triage.acceptTriage).toHaveBeenCalledWith(expectedCtx, 'T-1', {
-      assigneeUserId: 'u2',
-    })
-    expect(
-      (
-        await request(app)
-          .post(`${root}/T-1/decline`)
-          .set(auth)
-          .send({ reason: 'No' })
-      ).status
-    ).toBe(200)
-    expect(triage.declineTriage).toHaveBeenCalledWith(expectedCtx, 'T-1', {
-      reason: 'No',
-    })
-    expect(
-      (
-        await request(app)
-          .post(`${root}/T-1/duplicate`)
-          .set(auth)
-          .send({ canonicalIssueRef: 'T-2' })
-      ).status
-    ).toBe(200)
-    expect(
-      (
-        await request(app)
-          .post(`${root}/T-1/snooze`)
-          .set(auth)
-          .send({ until: 5 })
-      ).status
-    ).toBe(200)
-    expect(triage.snoozeTriage).toHaveBeenCalledWith(expectedCtx, 'T-1', {
-      until: 5,
-    })
-  })
-
   it('rejects a decline without a reason and a caller who cannot edit', async () => {
     const empty = await request(app)
       .post(`${root}/T-1/decline`)

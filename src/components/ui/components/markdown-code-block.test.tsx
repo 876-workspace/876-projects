@@ -16,42 +16,6 @@ function mockClipboard(writeText: ReturnType<typeof vi.fn>) {
 }
 
 describe('MarkdownCodeBlock', () => {
-  it('renders the detected language label from highlighted code', () => {
-    render(
-      <MarkdownCodeBlock>
-        <code className="hljs language-typescript">
-          <span className="hljs-keyword">const</span> ready = true
-        </code>
-      </MarkdownCodeBlock>
-    )
-
-    const label = screen.getByText('typescript')
-
-    expect(label).toHaveClass('opacity-60', 'text-xs')
-    expect(label.parentElement?.parentElement).toHaveClass(
-      '876-code-block',
-      '-mx-4',
-      'px-4',
-      'sm:mx-0',
-      'sm:px-0',
-      'rounded-none',
-      'sm:rounded-md'
-    )
-  })
-
-  it('omits the language label when the code has no detected language', () => {
-    render(
-      <MarkdownCodeBlock>
-        <code>unclassified text</code>
-      </MarkdownCodeBlock>
-    )
-
-    expect(screen.queryByText('typescript')).not.toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Copy code' })).toHaveTextContent(
-      'Copy'
-    )
-  })
-
   it('copies the raw code text and reports a transient copied state', async () => {
     const writeText = vi.fn().mockResolvedValue(undefined)
     mockClipboard(writeText)

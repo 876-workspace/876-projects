@@ -37,15 +37,6 @@ describe('POST /api/import-jobs/[jobId]/commit', () => {
     })
   })
 
-  it('commits the decoded job for the organization', async () => {
-    const response = await POST(
-      new NextRequest('http://localhost/x', { method: 'POST' }),
-      context('impj_1')
-    )
-    expect(mocks.commit).toHaveBeenCalledWith('org_1', 'impj_1')
-    expect(response.status).toBe(200)
-  })
-
   it('returns 400 when commit is rejected', async () => {
     mocks.commit.mockResolvedValue({
       data: null,

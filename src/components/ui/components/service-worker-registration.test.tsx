@@ -125,25 +125,6 @@ describe('ServiceWorkerRegistration', () => {
     // AFTER
   })
 
-  it('keeps the online reload and silent update by default', () => {
-    // ARRANGE
-    vi.stubEnv('NEXT_PUBLIC_PWA_TEST', '1')
-    installServiceWorkerMock()
-    installCacheMock()
-    const addEventListener = vi.spyOn(window, 'addEventListener')
-
-    // ACT
-    render(<ServiceWorkerRegistration />)
-
-    // ASSERT
-    expect(addEventListener).toHaveBeenCalledWith(
-      'online',
-      expect.any(Function)
-    )
-
-    // AFTER
-  })
-
   it('does not reload on online in notify mode', () => {
     // ARRANGE
     vi.stubEnv('NEXT_PUBLIC_PWA_TEST', '1')

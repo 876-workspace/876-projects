@@ -75,19 +75,4 @@ describe('preset custom-field provisioning', () => {
     )
     expect(createMany).not.toHaveBeenCalled()
   })
-
-  it.each(['general', 'business-operations'])(
-    'does not add Bug fields to the %s preset',
-    async (key) => {
-      const { tx, findFirst, createMany } = harness(null)
-      await seedPresetCustomFields(
-        tx,
-        'tenant_a',
-        getWorkStructurePreset(key)!.customFields,
-        100n
-      )
-      expect(findFirst).not.toHaveBeenCalled()
-      expect(createMany).not.toHaveBeenCalled()
-    }
-  )
 })

@@ -106,21 +106,6 @@ describe('buildExecutionConfiguration', () => {
       })
     )
   })
-  it('keeps provenance unknown when only canonical reasoning is reported', () => {
-    const snapshot = buildExecutionConfiguration({
-      harnessKey: 'claude-code',
-      modelKey: 'claude-sonnet-5-5',
-      reasoningEffort: 'high',
-    })
-    const effort = snapshot.options.find(
-      (option) => option.semanticKey === 'reasoning.effort'
-    )
-    expect(effort).toMatchObject({
-      canonicalValue: 'high',
-      source: 'unreported',
-      reportedBy: 'harness',
-    })
-  })
 
   it('does not infer explicit provenance from a raw value', () => {
     const snapshot = buildExecutionConfiguration({

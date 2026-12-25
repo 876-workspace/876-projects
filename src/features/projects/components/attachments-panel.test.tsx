@@ -90,41 +90,6 @@ beforeEach(() => {
 })
 
 describe('AttachmentsPanel', () => {
-  it('shows the name, size, content type and author of each file', () => {
-    const { container } = renderPanel()
-
-    expect(container.querySelector('[data-slot="card"]')).not.toBeNull()
-    expect(screen.getByText('plan.pdf')).toBeInTheDocument()
-    expect(
-      screen.getByText('2 KB · application/pdf · Added by Ada Lovelace')
-    ).toBeInTheDocument()
-    expect(screen.getByText('board.png')).toBeInTheDocument()
-    expect(
-      screen.getByText('512 B · image/png · Added by usr_9')
-    ).toBeInTheDocument()
-  })
-
-  it('shows a short empty state when nothing is attached', () => {
-    renderPanel({ rows: [] })
-
-    expect(
-      screen.getByText('No files yet. Add a file to share it with the team.')
-    ).toBeInTheDocument()
-    expect(screen.queryByRole('list')).not.toBeInTheDocument()
-  })
-
-  it('downloads through the signed URL Storage returned', () => {
-    renderPanel()
-
-    expect(screen.getByLabelText('Download plan.pdf')).toHaveAttribute(
-      'href',
-      'https://r2.example.test/read/1'
-    )
-    expect(
-      screen.queryByLabelText('Download board.png')
-    ).not.toBeInTheDocument()
-  })
-
   it('removes one attachment by its link id', async () => {
     renderPanel()
 

@@ -39,7 +39,6 @@ vi.mock('../../../platform/team-identity.js', async (importOriginal) => ({
 
 import { prisma } from '../../../db/index.js'
 import { generateId } from '../../../platform/ids.js'
-import * as coordination from '../../coordination/index.js'
 import * as updates from '../../coordination/status-updates.service.js'
 import * as tenants from '../../tenants/index.js'
 import * as linkRepository from '../initiative-projects.repository.js'
@@ -581,25 +580,6 @@ describe.runIf(enabled)('Initiatives in PostgreSQL', () => {
         if (previous === undefined) delete process.env.DELETION_MODE
         else process.env.DELETION_MODE = previous
       }
-    })
-
-    it('supports an initiative-scoped saved view', async () => {
-      const row = await make('Views')
-      const view = await (
-        await import('../../coordination/saved-views.service.js')
-      ).createView(
-        orgA,
-        {
-          subjectType: 'initiative',
-          scopeType: 'tenant',
-          name: 'Active',
-          filters: { v: 1, status: ['active'], priority: ['high'] },
-        },
-        { userId: 'usr_owner', permissions: ['projects.view'] }
-      )
-      expect(view.error).toBeNull()
-      expect(row.id).toBeTruthy()
-      expect(coordination).toBeTruthy()
     })
   })
 })

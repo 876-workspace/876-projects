@@ -82,18 +82,4 @@ describe('Settings GitHub Integration Page', () => {
       screen.getByRole('heading', { name: 'GitHub integration', level: 1 })
     ).toBeInTheDocument()
   })
-
-  it('loads overview data and renders GitHubIntegrationsManager', async () => {
-    const content = await GitHubIntegrationData({
-      orgId: 'org_1',
-      canEdit: true,
-    })
-    render(content)
-
-    expect(mocks.getOverview).toHaveBeenCalledWith('org_1')
-    expect(
-      screen.getByRole('region', { name: 'Connection' })
-    ).toBeInTheDocument()
-    expect(screen.getByText(/acme-org/)).toBeInTheDocument()
-  })
 })

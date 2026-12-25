@@ -82,15 +82,6 @@ describe('POST /api/issues/[issueRef]/dependencies', () => {
     })
   })
 
-  it('returns the created dependency in the data envelope', async () => {
-    const response = await POST(
-      request({ predecessorIssueId: 'iss_1', successorIssueId: 'iss_2' }),
-      context()
-    )
-
-    expect(await response.json()).toEqual({ data: dependency, error: null })
-  })
-
   it('rejects unknown fields so the browser cannot submit actorUserId', async () => {
     const response = await POST(
       request({

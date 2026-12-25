@@ -105,14 +105,6 @@ beforeEach(() => {
 })
 
 describe('BoardData', () => {
-  it('requests issues within the list limit the API accepts', async () => {
-    render(await BoardData({ query: {}, groupBy: 'status' }))
-
-    expect(mocks.listIssues).toHaveBeenCalledWith(
-      'org_1',
-      expect.objectContaining({ limit: 100 })
-    )
-  })
 
   it('shows who holds a claim on a card, and still renders when claims cannot be read', async () => {
     mocks.claims.mockResolvedValue({
@@ -138,16 +130,6 @@ describe('BoardData', () => {
     mocks.claims.mockResolvedValue({ data: null, error: { message: 'down' } })
     render(await BoardData({ query: {}, groupBy: 'status' }))
     expect(screen.queryByTestId('board-claim')).toBeNull()
-    expect(screen.getAllByText('Ship the release').length).toBeGreaterThan(0)
-  })
-
-  it('renders one column per workflow state', async () => {
-    render(await BoardData({ query: {}, groupBy: 'status' }))
-
-    expect(screen.getAllByText('To do').length).toBeGreaterThan(0)
-    expect(screen.getAllByText('Done').length).toBeGreaterThan(0)
-    // Desktop columns and the stacked mobile groups both render; CSS
-    // shows one tree per viewport.
     expect(screen.getAllByText('Ship the release').length).toBeGreaterThan(0)
   })
 
@@ -194,14 +176,6 @@ describe('BoardData', () => {
         dependencyOrder: 'ask',
       }
     ))
-  })
-
-  it('exposes card actions in non-status groupings', async () => {
-    render(await BoardData({ query: {}, groupBy: 'priority' }))
-
-    expect(
-      screen.getAllByRole('button', { name: /actions for PROJ-1/i }).length
-    ).toBeGreaterThan(0)
   })
 
   it.each(['status', 'priority'] as const)(

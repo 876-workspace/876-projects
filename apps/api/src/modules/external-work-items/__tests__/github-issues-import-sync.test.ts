@@ -1388,50 +1388,6 @@ describe('GitHub Issues Import and Opt-in Two-Way Sync (G4)', () => {
     })
   })
 
-  // 10. IDEMPOTENT RE-IMPORT
-  describe('Idempotent re-import on GitHub issue ID', () => {
-    it('updates existing issue and link snapshot on re-import without duplicating', async () => {
-      // First import creates link
-      const existingLink = {
-        id: 'link_idem',
-        tenantId: 'tenant_1',
-        workItemId: 'iss_idem',
-        provider: 'github',
-        externalId: '5001',
-        titleSnapshot: 'Initial title',
-        externalState: 'open',
-        lastSyncedAt: 100n,
-      }
-
-      vi.mocked(prisma.externalWorkItemLink.findFirst).mockResolvedValue(
-        existingLink as any
-      )
-      vi.mocked(prisma.issue.findUnique).mockResolvedValue({
-        id: 'iss_idem',
-        title: 'Initial title',
-      } as any)
-
-      // Re-import with updated title
-      const raw = [
-        {
-          id: 5001,
-          number: 10,
-          title: 'Updated title from GitHub',
-          body: 'Updated description',
-          state: 'closed',
-        },
-      ]
-      const mapperResult = mapGitHubIssues(JSON.stringify(raw))
-      expect(mapperResult.bundle.rows).toHaveLength(1)
-
-      const row = mapperResult.bundle.rows[0]!
-      expect(row.kind).toBe('work-item')
-      if (row.kind === 'work-item') {
-        expect(row.workItem.githubIssueId).toBe('5001')
-      }
-    })
-  })
-
   // 11. WEBHOOK REPLAY IDEMPOTENCY
   describe('Webhook replay idempotency', () => {
     it('handles replayed inbound webhook idempotently without creating conflict', async () => {

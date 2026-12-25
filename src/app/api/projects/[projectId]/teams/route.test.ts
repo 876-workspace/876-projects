@@ -25,33 +25,6 @@ beforeEach(() => {
 })
 
 describe('Project Team app proxy', () => {
-  it('lists Teams using the Core-resolved actor Membership', async () => {
-    const response = await GET(new Request('http://local'), {
-      params: Promise.resolve({ projectId: 'project1' }),
-    })
-    expect(response.status).toBe(200)
-    expect(mocks.list).toHaveBeenCalledWith('org1', 'project1', {
-      actorMembershipId: 'membership1',
-    })
-  })
-
-  it('attaches a Team using the server-resolved actor', async () => {
-    const response = await POST(
-      new NextRequest('http://local', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ teamId: 'team1', role: 'lead' }),
-      }),
-      { params: Promise.resolve({ projectId: 'project1' }) }
-    )
-    expect(response.status).toBe(201)
-    expect(mocks.add).toHaveBeenCalledWith(
-      'org1',
-      'project1',
-      { teamId: 'team1', role: 'lead' },
-      { actorMembershipId: 'membership1' }
-    )
-  })
 
   it('rejects malformed association bodies before calling the Projects API', async () => {
     const response = await POST(

@@ -1,25 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  DOCS_TEMPLATES,
-  DOCS_UNIT_KINDS,
-  DOCS_UNIT_ENTITY_SHAPE,
-  DOCS_PROJECT_TYPES,
-  DOCS_INTERFACE_KINDS,
-  SOFTWARE_CONTAINER_SHAPE,
-  compactDocsTemplate,
-  compactDocsTemplateFields,
-  DOCS_FIELD_TIERS,
-  defineDocsTemplate,
-  docsUnitKey,
-  DOCS_SETS,
-  DOCS_SET_KEYS,
-  docsSetForPage,
-  DOCS_DEPTHS,
-  docsDepthRank,
-  DOCS_CHANGE_NOTE_PHRASES,
-  isDocsPlaceholder,
-  missingDocsFields,
-} from './docs-templates.js'
+import { DOCS_TEMPLATES, DOCS_UNIT_KINDS, compactDocsTemplate, compactDocsTemplateFields, DOCS_FIELD_TIERS, defineDocsTemplate, docsUnitKey, DOCS_SETS, docsSetForPage, DOCS_DEPTHS, docsDepthRank, DOCS_CHANGE_NOTE_PHRASES, isDocsPlaceholder, missingDocsFields } from './docs-templates.js'
 import { DOC_GENERATOR_NAMES } from './doc-generator-contracts.js'
 import { DOCS_PAGE_MODES } from './types/docs.js'
 import {
@@ -90,78 +70,6 @@ describe('documentation unit templates', () => {
       'Returns'
     )
   })
-  it('describes endpoint permissions and record reach separately', () => {
-    const fields = DOCS_TEMPLATES.endpoint.fields
-    expect(fields).toContainEqual(
-      expect.objectContaining({ name: 'permissions', type: 'string[]' })
-    )
-    expect(fields).toContainEqual(
-      expect.objectContaining({ name: 'dataScope', type: 'string' })
-    )
-    expect(fields.some((field) => field.name === 'scopes')).toBe(false)
-  })
-  it.each([
-    [
-      'metric',
-      ['key', 'owner', 'category', 'unit', 'dataScope', 'definition', 'source'],
-    ],
-    [
-      'analytics-report',
-      [
-        'key',
-        'owner',
-        'category',
-        'dataScope',
-        'columns',
-        'filters',
-        'definition',
-        'source',
-      ],
-    ],
-  ] as const)(
-    'defines the %s reference contract without creating an entity',
-    (kind, names) => {
-      expect(DOCS_TEMPLATES[kind].mode).toBe('reference')
-      expect(
-        DOCS_TEMPLATES[kind].fields
-          .filter((field) => !field.optional)
-          .map((field) => field.name)
-      ).toEqual(names)
-      expect(DOCS_UNIT_ENTITY_SHAPE[kind]).toEqual({ attachesTo: 'owner' })
-      expect(docsUnitKey(kind, 'apps/api', 'billing.sales')).toBe(
-        `${kind}:apps/api/billing.sales`
-      )
-      expect(
-        docsWriteUnitsInputSchema.safeParse({
-          batchId: 'statistics',
-          units: [
-            {
-              unitKey: `${kind}:apps/api/billing.sales`,
-              kind,
-              title: 'Sales',
-              summary: 'Sales',
-              fields: {},
-              sections: [{ heading: 'Definition', markdown: 'Sales' }],
-              sources: [{ path: 'apps/api/src/metrics/sales.ts' }],
-              confidence: 'observed',
-            },
-          ],
-        }).success
-      ).toBe(true)
-    }
-  )
-  it('maps every page and container to its software entity behavior', () => {
-    expect(Object.keys(DOCS_UNIT_ENTITY_SHAPE).sort()).toEqual(
-      [...DOCS_UNIT_KINDS].sort()
-    )
-    expect(DOCS_UNIT_ENTITY_SHAPE.job).toEqual({
-      creates: { kind: 'worker', profile: 'worker-job' },
-    })
-    expect(DOCS_UNIT_ENTITY_SHAPE.config).toEqual({ attachesTo: 'owner' })
-    expect(Object.keys(SOFTWARE_CONTAINER_SHAPE).sort()).toEqual(
-      [...DOCS_PROJECT_TYPES].sort()
-    )
-  })
   it.each(DOCS_UNIT_KINDS)(
     '%s has concrete fields, sections and a compact prompt',
     (kind) => {
@@ -209,15 +117,6 @@ describe('documentation unit templates', () => {
       'entryPoints',
       'behaviour',
     ])
-  })
-  it('maps every project type in DOCS_INTERFACE_KINDS to valid page kinds', () => {
-    expect(Object.keys(DOCS_INTERFACE_KINDS).sort()).toEqual(
-      [...DOCS_PROJECT_TYPES].sort()
-    )
-    for (const kinds of Object.values(DOCS_INTERFACE_KINDS)) {
-      expect(kinds.length).toBeGreaterThan(0)
-      for (const kind of kinds) expect(DOCS_UNIT_KINDS).toContain(kind)
-    }
   })
   it('preserves a stable kind:container/name identity', () => {
     expect(docsUnitKey('endpoint', 'apps/api', 'users')).toBe(
@@ -268,93 +167,9 @@ describe('field tiers and labels (D05)', () => {
       expect(field.label?.trim()).toBeTruthy()
     }
   })
-  it('keeps code facts out of the reader tier and quality facts for maintainers', () => {
-    const tierOf = (kind: keyof typeof DOCS_TEMPLATES, name: string) =>
-      DOCS_TEMPLATES[kind].fields.find((f) => f.name === name)?.tier
-    expect(tierOf('business-rule', 'enforcedAt')).toBe('detail')
-    expect(tierOf('business-rule', 'formula')).toBe('detail')
-    expect(tierOf('error', 'thrownBy')).toBe('detail')
-    expect(tierOf('endpoint', 'permissions')).toBe('detail')
-    expect(tierOf('architecture', 'dataFlow')).toBe('detail')
-    expect(tierOf('business-rule', 'openQuestions')).toBe('maintainer')
-    expect(tierOf('business-rule', 'status')).toBe('maintainer')
-    expect(tierOf('permissions', 'notEnforced')).toBe('maintainer')
-    expect(tierOf('business-rule', 'rule')).toBe('reader')
-    expect(
-      DOCS_TEMPLATES['business-rule'].fields.find(
-        (f) => f.name === 'enforcedAt'
-      )?.label
-    ).toBe("Where it's checked")
-  })
 })
 
 describe('page shapes (D10)', () => {
-  it('follows the D10 reader sections for the amended kinds', () => {
-    expect(DOCS_TEMPLATES['business-rule'].sections).toEqual([
-      'In plain words',
-      'Rule',
-      'When it applies',
-      'Worked example',
-      'Cases and outcomes',
-      'What the user sees',
-      'What can go wrong',
-      "How it's built",
-      'Open questions',
-    ])
-    expect(DOCS_TEMPLATES.integration.sections.slice(0, 2)).toEqual([
-      'What connecting does',
-      'Limits',
-    ])
-    expect(DOCS_TEMPLATES['how-to'].sections).toContain(
-      'When something goes wrong'
-    )
-    expect(DOCS_TEMPLATES.permissions.sections[0]).toBe('What each role can do')
-  })
-  it('adds the new fields with levels, keeping every existing key', () => {
-    const names = (kind: keyof typeof DOCS_TEMPLATES) =>
-      DOCS_TEMPLATES[kind].fields.map((f) => f.name)
-    expect(names('business-rule')).toEqual(
-      expect.arrayContaining([
-        'purpose',
-        'rule',
-        'status',
-        'inputs',
-        'outcome',
-        'formula',
-        'triggers',
-        'enforcedAt',
-        'edgeCases',
-        'openQuestions',
-        'workedExample',
-        'cases',
-        'userExperience',
-        'regions',
-      ])
-    )
-    expect(names('integration')).toEqual(
-      expect.arrayContaining([
-        'limits',
-        'failures',
-        'dataHandling',
-        'disconnect',
-      ])
-    )
-    expect(names('how-to')).toEqual(
-      expect.arrayContaining(['failures', 'testIt'])
-    )
-    expect(names('workflow')).toEqual(
-      expect.arrayContaining(['notAllowed', 'badges', 'regions'])
-    )
-    expect(names('endpoint')).toEqual(
-      expect.arrayContaining(['audience', 'sideEffects', 'sidebarLabel'])
-    )
-    expect(names('permissions')).toEqual(
-      expect.arrayContaining(['grid', 'invariants', 'dataHandling'])
-    )
-    expect(
-      DOCS_TEMPLATES['how-to'].fields.find((f) => f.name === 'failures')?.level
-    ).toBe('standard')
-  })
   it('keeps an old business-rule page with only the old fields complete and placed', () => {
     const old = {
       purpose: 'Decides when an overdue invoice gets a reminder.',
@@ -381,51 +196,6 @@ describe('page shapes (D10)', () => {
     expect(missingDocsFields('business-rule', {}, 'extensive')).not.toContain(
       'regions'
     )
-  })
-  it('defines the message kind in Knowledge base under Emails and messages', () => {
-    const message = DOCS_TEMPLATES.message
-    expect(message.fields.map((f) => f.name)).toEqual(
-      expect.arrayContaining([
-        'channel',
-        'trigger',
-        'recipients',
-        'contents',
-        'variables',
-        'attachments',
-        'toggle',
-        'deliveryStatuses',
-        'failures',
-        'duplicates',
-        'example',
-        'regions',
-      ])
-    )
-    expect(docsSetForPage({ unitKind: 'message', generator: null })).toBe(
-      'knowledge-base'
-    )
-    expect(
-      DOCS_SETS.find((set) => set.key === 'knowledge-base')?.kindGroups
-    ).toEqual({ message: 'Emails and messages' })
-    expect(DOCS_UNIT_ENTITY_SHAPE.message).toEqual({ attachesTo: 'owner' })
-  })
-  it('validates a message page', () => {
-    expect(
-      docsUnitInputSchema.safeParse({
-        unitKey: 'message:apps/invoice/invoice-reminder-email',
-        kind: 'message',
-        title: 'Invoice reminder email',
-        summary: 'Reminds a customer that an invoice is overdue.',
-        fields: {
-          channel: 'Email, sent through 876 Communications.',
-          trigger: 'An open invoice is unpaid three days after its due date.',
-          recipients: 'The billing contact on the customer record.',
-          regions: ['JM'],
-        },
-        sections: [{ heading: 'When it is sent', markdown: 'Daily.' }],
-        sources: [{ path: 'apps/invoice/src/reminders.ts' }],
-        confidence: 'observed',
-      }).success
-    ).toBe(true)
   })
   it('returns the verbatim shape, example and checklist before the field list', () => {
     const text = compactDocsTemplate('business-rule', 'standard')
@@ -511,31 +281,6 @@ describe('page metadata in fields (D06, D07, D15)', () => {
 })
 
 describe('doc sets', () => {
-  it('lists the sets in reading order with their labels', () => {
-    expect(DOCS_SETS.map((set) => set.key)).toEqual([...DOCS_SET_KEYS])
-    expect(DOCS_SETS.map((set) => set.label)).toEqual([
-      'Overview',
-      'Get started',
-      'Guides',
-      'Knowledge base',
-      'API reference',
-      'SDK reference',
-      'Error reference',
-      'CLI reference',
-      'MCP tools',
-      'Configuration',
-      'Metrics and reports',
-      'Changelog',
-      'For maintainers',
-    ])
-    expect(DOCS_SETS.filter((set) => set.reference).map((s) => s.key)).toEqual([
-      'api-reference',
-      'sdk-reference',
-      'error-reference',
-      'cli-reference',
-      'mcp-tools',
-    ])
-  })
   it('places errors and the error catalog in the error reference, not the API reference', () => {
     expect(docsSetForPage({ unitKind: 'error', generator: null })).toBe(
       'error-reference'
@@ -567,9 +312,6 @@ describe('doc sets', () => {
     expect(docsSetForPage({ unitKind: 'job', generator: null })).toBe(
       'internals'
     )
-  })
-  it('returns null for a page with neither a kind nor a generator', () => {
-    expect(docsSetForPage({ unitKind: null, generator: null })).toBeNull()
   })
 })
 

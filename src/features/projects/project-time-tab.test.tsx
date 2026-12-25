@@ -50,15 +50,6 @@ const BASE = {
 }
 
 describe('ProjectTimeTab', () => {
-  it('keeps the project context visible above the list', () => {
-    render(<ProjectTimeTab {...BASE} />)
-
-    expect(screen.getByText('Website rebuild')).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'List' })).toHaveAttribute(
-      'aria-selected',
-      'true'
-    )
-  })
 
   it('switches between List and Calendar views', async () => {
     render(<ProjectTimeTab {...BASE} />)

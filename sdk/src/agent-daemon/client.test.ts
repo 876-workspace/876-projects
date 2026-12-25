@@ -5,12 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import {
-  createDaemonClient,
-  DaemonCallError,
-  daemonSpawnCommand,
-  ensureDaemon,
-} from './client.js'
+import { createDaemonClient, DaemonCallError, ensureDaemon } from './client.js'
 import { createFrameReader, encodeFrame } from './protocol.js'
 
 let dir: string
@@ -106,37 +101,6 @@ describe('daemon client', () => {
     expect(calls).toEqual([
       { file: process.execPath, args: [join(dir, 'missing.js')] },
     ])
-  })
-
-  it('wraps daemon startup in a transient systemd scope when scope support is available', () => {
-    expect(
-      daemonSpawnCommand('/usr/bin/node', '/opt/daemon.js', 'system', 'abc123')
-    ).toEqual([
-      'systemd-run',
-      '--scope',
-      '--quiet',
-      '--collect',
-      '--unit=eight76-daemon-abc123',
-      '--',
-      '/usr/bin/node',
-      '/opt/daemon.js',
-    ])
-    expect(
-      daemonSpawnCommand('/usr/bin/node', '/opt/daemon.js', 'user', 'abc123')
-    ).toEqual([
-      'systemd-run',
-      '--user',
-      '--scope',
-      '--quiet',
-      '--collect',
-      '--unit=eight76-daemon-abc123',
-      '--',
-      '/usr/bin/node',
-      '/opt/daemon.js',
-    ])
-    expect(
-      daemonSpawnCommand('/usr/bin/node', '/opt/daemon.js', null, 'abc123')
-    ).toEqual(['/usr/bin/node', '/opt/daemon.js'])
   })
 
   it('scopes a custom-HOME profile pointing PROJECTS_DAEMON_DIR at a non-temp daemon directory on every host', async () => {

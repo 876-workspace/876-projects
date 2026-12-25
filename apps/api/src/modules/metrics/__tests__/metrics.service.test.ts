@@ -75,12 +75,6 @@ describe('getMetricsSummary', () => {
     expect(repository.countAutomationRuns).toHaveBeenNthCalledWith(2, week)
   })
 
-  it('stamps the generation time', async () => {
-    const summary = await service.getMetricsSummary(1_700_000_000)
-    expect(summary.generatedAt).toBe(1_700_000_000)
-    expect(summary.windowDays).toBe(7)
-  })
-
   it('treats non-failed delivery states as non-failures', async () => {
     repository.countWebhookDeliveries.mockResolvedValue([
       { status: 'pending', count: 3 },

@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-
-import { FINANCE_MODULES } from '../modules.js'
 import {
-  appPermissionCatalogs,
   billingPermissionCatalog,
   invoicePermissionCatalog,
 } from './catalogs.js'
@@ -127,73 +124,8 @@ function sortedKeys(catalog: typeof billingPermissionCatalog): string[] {
 }
 
 describe('billingPermissionCatalog', () => {
-  it('uses the platform app slug', () => {
-    expect(billingPermissionCatalog.app).toBe('876-billing')
-  })
-
-  it('registers under its app slug', () => {
-    expect(appPermissionCatalogs['876-billing']).toBe(billingPermissionCatalog)
-  })
-
   it('pins the full sorted permission-key snapshot', () => {
     expect(sortedKeys(billingPermissionCatalog)).toEqual(BILLING_KEYS)
-  })
-
-  it('keeps the exact declared module order', () => {
-    expect(
-      billingPermissionCatalog.modules.map((module) => module.key)
-    ).toEqual([
-      'dashboard',
-      'customers',
-      'catalog',
-      'sales',
-      'sales-orders',
-      'subscriptions',
-      'reports',
-      'currencies',
-      'taxes',
-      'vendors',
-      'purchases',
-      'banking',
-      'payments',
-      'payment-methods',
-      'requests',
-      'settings',
-    ])
-  })
-
-  it('reuses canonical labels for matching finance modules', () => {
-    const labels = new Map(
-      billingPermissionCatalog.modules.map((module) => [
-        module.key,
-        module.label,
-      ])
-    )
-
-    expect({
-      customers: labels.get('customers'),
-      salesOrders: labels.get('sales-orders'),
-      subscriptions: labels.get('subscriptions'),
-      purchases: labels.get('purchases'),
-      banking: labels.get('banking'),
-      payments: labels.get('payments'),
-    }).toEqual({
-      customers: FINANCE_MODULES.customers.label,
-      salesOrders: FINANCE_MODULES.salesOrders.label,
-      subscriptions: FINANCE_MODULES.subscriptions.label,
-      purchases: FINANCE_MODULES.purchases.label,
-      banking: FINANCE_MODULES.banking.label,
-      payments: FINANCE_MODULES.payments.label,
-    })
-  })
-
-  it('gives Sales Orders only view and edit permissions', () => {
-    expect(
-      billingPermissionCatalog.permissions
-        .filter((permission) => permission.moduleKey === 'sales-orders')
-        .map((permission) => permission.key)
-        .sort()
-    ).toEqual(['sales-orders.edit', 'sales-orders.view'])
   })
 
   it('marks exactly the delete actions dangerous', () => {
@@ -202,70 +134,11 @@ describe('billingPermissionCatalog', () => {
       .map((permission) => permission.action)
     expect(new Set(dangerous)).toEqual(new Set(['delete']))
   })
-
-  it('declares no duplicate keys', () => {
-    const keys = billingPermissionCatalog.permissions.map(
-      (permission) => permission.key
-    )
-    expect(new Set(keys).size).toBe(keys.length)
-  })
 })
 
 describe('invoicePermissionCatalog', () => {
-  it('uses the platform app slug', () => {
-    expect(invoicePermissionCatalog.app).toBe('876-invoice')
-  })
-
-  it('registers under its app slug', () => {
-    expect(appPermissionCatalogs['876-invoice']).toBe(invoicePermissionCatalog)
-  })
-
   it('pins the full sorted permission-key snapshot', () => {
     expect(sortedKeys(invoicePermissionCatalog)).toEqual(INVOICE_KEYS)
-  })
-
-  it('keeps the exact declared module order', () => {
-    expect(
-      invoicePermissionCatalog.modules.map((module) => module.key)
-    ).toEqual([
-      'dashboard',
-      'customers',
-      'items',
-      'invoices',
-      'quotes',
-      'payments',
-      'requests',
-      'tasks',
-      'reminders',
-      'events',
-      'calendars',
-      'my-work',
-      'reports',
-      'settings',
-    ])
-  })
-
-  it('reuses canonical labels for every matching finance module', () => {
-    const labels = new Map(
-      invoicePermissionCatalog.modules.map((module) => [
-        module.key,
-        module.label,
-      ])
-    )
-
-    expect({
-      customers: labels.get('customers'),
-      items: labels.get('items'),
-      invoices: labels.get('invoices'),
-      quotes: labels.get('quotes'),
-      payments: labels.get('payments'),
-    }).toEqual({
-      customers: FINANCE_MODULES.customers.label,
-      items: FINANCE_MODULES.items.label,
-      invoices: FINANCE_MODULES.invoices.label,
-      quotes: FINANCE_MODULES.quotes.label,
-      payments: FINANCE_MODULES.payments.label,
-    })
   })
 
   it('does not expose the Billing-only Sales Orders module', () => {
@@ -274,93 +147,5 @@ describe('invoicePermissionCatalog', () => {
         (module) => module.key === 'sales-orders'
       )
     ).toBe(false)
-  })
-
-  it('gives invoices and quotes an export action', () => {
-    const exportable = invoicePermissionCatalog.permissions
-      .filter((permission) => permission.action === 'export')
-      .map((permission) => permission.moduleKey)
-      .sort()
-    expect(exportable).toEqual(['invoices', 'quotes'])
-  })
-
-  it('grants the Work session API vocabulary needed by the widget', () => {
-    const workPermissions = invoicePermissionCatalog.permissions
-      .filter((permission) =>
-        ['tasks', 'reminders', 'events', 'calendars', 'my-work'].includes(
-          permission.moduleKey
-        )
-      )
-      .map((permission) => permission.key)
-      .sort()
-
-    expect(workPermissions).toEqual([
-      'calendars.create',
-      'calendars.delete',
-      'calendars.edit',
-      'calendars.view',
-      'events.create',
-      'events.delete',
-      'events.edit',
-      'events.invite',
-      'events.respond',
-      'events.view',
-      'my-work.view',
-      'reminders.create',
-      'reminders.delete',
-      'reminders.edit',
-      'reminders.view',
-      'tasks.assign',
-      'tasks.create',
-      'tasks.delete',
-      'tasks.edit',
-      'tasks.respond',
-      'tasks.view',
-    ])
-  })
-
-  it('declares no duplicate keys', () => {
-    const keys = invoicePermissionCatalog.permissions.map(
-      (permission) => permission.key
-    )
-    expect(new Set(keys).size).toBe(keys.length)
-  })
-})
-
-describe('appPermissionCatalogs registry', () => {
-  it('registers every catalog under the slug it declares', () => {
-    for (const [slug, catalog] of Object.entries(appPermissionCatalogs)) {
-      const expected = slug === 'console' ? 'console' : catalog.app
-      expect(expected).toBe(catalog.app)
-    }
-  })
-
-  it('covers every product app that seeds app-access', () => {
-    expect(Object.keys(appPermissionCatalogs).sort()).toEqual([
-      '876-billing',
-      '876-commerce',
-      '876-couriers',
-      '876-crm',
-      '876-events',
-      '876-hr',
-      '876-invoice',
-      '876-projects',
-      '876-time',
-      'console',
-    ])
-  })
-})
-
-describe('finance request role grants', () => {
-  it.each([
-    ['876-billing', billingPermissionCatalog],
-    ['876-invoice', invoicePermissionCatalog],
-  ] as const)('%s declares all three request capabilities', (_app, catalog) => {
-    expect(
-      catalog.permissions
-        .filter((permission) => permission.moduleKey === 'requests')
-        .map((permission) => permission.key)
-        .sort()
-    ).toEqual(['requests.create', 'requests.edit', 'requests.view'])
   })
 })

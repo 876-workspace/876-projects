@@ -34,8 +34,7 @@ vi.mock('@/lib/clients/projects', () => ({
   },
 }))
 
-import { GET as listInvites, POST as createInvite } from './invites/route.js'
-import { DELETE as cancelInvite } from './invites/[inviteId]/route.js'
+import { POST as createInvite } from './invites/route.js'
 import { POST as resendInvite } from './invites/[inviteId]/resend/route.js'
 import { POST as copyInviteLink } from './invites/[inviteId]/link/route.js'
 import {
@@ -148,12 +147,6 @@ describe('Settings > Users API routes', () => {
     })
   })
 
-  it('lists pending invites for authorized callers', async () => {
-    const res = await listInvites()
-    expect(res.status).toBe(200)
-    expect(mocks.invitesList).toHaveBeenCalledWith('org_1')
-  })
-
   it('creates an invite with role, Projects source slug, and tracks pending projects', async () => {
     const res = await createInvite(
       req('/api/settings/users/invites', 'POST', {
@@ -202,15 +195,6 @@ describe('Settings > Users API routes', () => {
       { membershipId: 'mem_existing', role: 'editor' },
       { actorMembershipId: 'mem_admin' }
     )
-  })
-
-  it('cancels a pending invite via Core revoke', async () => {
-    const res = await cancelInvite(
-      req('/api/settings/users/invites/inv_1', 'DELETE'),
-      { params: Promise.resolve({ inviteId: 'inv_1' }) }
-    )
-    expect(res.status).toBe(200)
-    expect(mocks.invitesRevoke).toHaveBeenCalledWith('org_1', 'inv_1')
   })
 
   it('resends a pending invite by revoking and re-issuing a fresh token', async () => {

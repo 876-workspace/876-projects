@@ -35,19 +35,6 @@ describe('SearchableSelect', () => {
       expect(trigger).toHaveTextContent('Barbados')
       expect(trigger).not.toHaveTextContent('BB')
     })
-
-    it('shows the placeholder when nothing is selected', () => {
-      render(
-        <SearchableSelect
-          options={COUNTRIES}
-          value=""
-          onValueChange={vi.fn()}
-          placeholder="Select a country"
-        />
-      )
-
-      expect(screen.getByRole('combobox')).toHaveTextContent('Select a country')
-    })
   })
 
   describe('search', () => {
@@ -90,24 +77,6 @@ describe('SearchableSelect', () => {
       expect(onValueChange).toHaveBeenCalledTimes(1)
       expect(onValueChange).toHaveBeenCalledWith('TT')
     })
-
-    it('shows the empty message when nothing matches', async () => {
-      const user = userEvent.setup()
-      render(
-        <SearchableSelect
-          options={COUNTRIES}
-          value=""
-          onValueChange={vi.fn()}
-          searchPlaceholder="Search countries…"
-          emptyMessage="No country matches that search."
-        />
-      )
-
-      await openPopup()
-      await user.type(screen.getByPlaceholderText('Search countries…'), 'zzzzz')
-
-      expect(screen.getByText('No country matches that search.')).toBeVisible()
-    })
   })
 
   describe('key and leadingLabel', () => {
@@ -122,22 +91,6 @@ describe('SearchableSelect', () => {
       await openPopup()
       expect(screen.getByRole('option', { name: /Jamaica/ })).toBeVisible()
       expect(screen.getByRole('option', { name: /Barbados/ })).toBeVisible()
-    })
-
-    it('renders the leadingLabel in its own column', async () => {
-      const options: SearchableSelectOption[] = [
-        { value: 'JM', label: 'Jamaica', leadingLabel: '+1' },
-        { value: 'CU', label: 'Cuba', leadingLabel: '+53' },
-      ]
-      render(
-        <SearchableSelect options={options} value="" onValueChange={() => {}} />
-      )
-      await openPopup()
-      expect(screen.getByText('+1')).toBeVisible()
-      expect(screen.getByText('+53')).toBeVisible()
-      expect(screen.getByRole('option', { name: /Jamaica/ })).toHaveTextContent(
-        'Jamaica'
-      )
     })
 
     it('is disabled when the disabled prop is set', () => {

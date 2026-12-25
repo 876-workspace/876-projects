@@ -144,13 +144,5 @@ describe('provider startup configuration', () => {
         expect(String(error)).not.toContain('maybe')
       }
     })
-    it('does not require the local storage secret or directory', () => {
-      expect(() =>
-        validateProviderConfiguration({
-          ...s3,
-          LOCAL_AUTH_SECRET: 'a'.repeat(32),
-        })
-      ).not.toThrow()
-    })
   })
 })

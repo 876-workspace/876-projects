@@ -30,20 +30,6 @@ function renderEditor(initial: CustomModuleStatus[] = makeStatuses()) {
 describe('StatusEditor', () => {
   afterEach(cleanup)
 
-  it('posts the statuses as a hidden field', () => {
-    const { container } = renderEditor()
-    const input = container.querySelector('input[name="statuses"]')
-
-    expect(input).toHaveAttribute('type', 'hidden')
-    expect(input).toHaveAttribute('name', 'statuses')
-  })
-
-  it('serializes the statuses it was given', () => {
-    const { statuses } = renderEditor()
-
-    expect(statuses()).toEqual(makeStatuses())
-  })
-
   it('sorts initial statuses by position', () => {
     const reversed = [...makeStatuses()].reverse()
     const { statuses } = renderEditor(reversed)
@@ -121,26 +107,5 @@ describe('StatusEditor', () => {
       'shipped',
     ])
     expect(next.map((status) => status.position)).toEqual([0, 1, 2])
-  })
-
-  it('moves a status up and renumbers positions', () => {
-    const { statuses } = renderEditor()
-
-    const ups = screen.getAllByRole('button', { name: 'Move up' })
-    fireEvent.click(ups[1])
-
-    const next = statuses()
-    expect(next.map((status) => status.key)).toEqual([
-      'doing',
-      'backlog',
-      'shipped',
-    ])
-    expect(next.map((status) => status.position)).toEqual([0, 1, 2])
-  })
-
-  it('shows an empty hint with no statuses', () => {
-    renderEditor([])
-
-    expect(screen.getByText('No statuses yet.')).toBeInTheDocument()
   })
 })

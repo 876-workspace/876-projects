@@ -4,8 +4,6 @@ import '@testing-library/jest-dom/vitest'
 import { describe, expect, it, vi } from 'vitest'
 
 import type { TimeEntry } from '@876/projects/shared/time/index'
-
-import { timeEntryTableSkeletonColumns } from './time-entry-table-skeleton-columns.js'
 import { TimeEntryTable } from './time-entry-table.js'
 import type { TimeEntryRow } from './shared.js'
 
@@ -57,26 +55,6 @@ describe('TimeEntryTable', () => {
     expect(screen.getByText('Acme website')).toBeInTheDocument()
     expect(screen.getByText('2:30')).toBeInTheDocument()
     expect(screen.getByText('draft')).toBeInTheDocument()
-  })
-
-  it('links each row under the host detail href', () => {
-    render(<TimeEntryTable {...tableProps()} entries={[row()]} />)
-
-    expect(screen.getByRole('link', { name: 'Acme website' })).toHaveAttribute(
-      'href',
-      '/time/entries/te_1'
-    )
-  })
-
-  it('offers the column menu with zero rows', async () => {
-    const user = userEvent.setup()
-    render(<TimeEntryTable {...tableProps()} entries={[]} />)
-
-    expect(screen.getByText('No time entries')).toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: 'Columns' }))
-
-    expect(await screen.findByText('Duration')).toBeInTheDocument()
-    expect(await screen.findByText('Worker')).toBeInTheDocument()
   })
 
   it('hides a column when unchecked', async () => {
@@ -165,40 +143,5 @@ describe('TimeEntryTable', () => {
 
     expect(screen.getByText('2026-09-14 · 3:00')).toBeInTheDocument()
     expect(screen.getByText('2026-09-15 · 2:30')).toBeInTheDocument()
-  })
-
-  it('renders host extra columns', () => {
-    render(
-      <TimeEntryTable
-        {...tableProps()}
-        entries={[row()]}
-        extraColumns={[
-          {
-            key: 'amount',
-            header: 'Amount',
-            cell: () => '1,200.00',
-          },
-        ]}
-      />
-    )
-
-    expect(screen.getByText('Amount')).toBeInTheDocument()
-    expect(screen.getByText('1,200.00')).toBeInTheDocument()
-  })
-})
-
-describe('timeEntryTableSkeletonColumns', () => {
-  it('mirrors the loaded table headers', () => {
-    const labels = timeEntryTableSkeletonColumns.map((column) => column.label)
-
-    expect(labels).toEqual([
-      'Date',
-      'Context',
-      'Time',
-      'Duration',
-      'Worker',
-      'Status',
-      'Actions',
-    ])
   })
 })

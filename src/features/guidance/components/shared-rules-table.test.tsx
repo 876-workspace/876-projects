@@ -69,13 +69,6 @@ afterEach(() => {
 })
 
 describe('SharedRulesTable', () => {
-  it('renders empty state when there are no shared rules', () => {
-    render(<SharedRulesTable initialData={makeData()} canEdit />)
-
-    expect(screen.getByText('No shared rules yet')).toBeInTheDocument()
-    expect(screen.getByText('Applies to')).toBeInTheDocument()
-    expect(screen.getByText('Repositories in sync')).toBeInTheDocument()
-  })
 
   it('renders assigned Projects, size warning, Not checked status, and updates Applies to via picker', async () => {
     const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(

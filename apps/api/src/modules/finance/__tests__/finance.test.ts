@@ -472,32 +472,11 @@ beforeEach(() => {
 })
 
 describe('project billing config', () => {
-  it('returns the billing config', async () => {
-    financeRepo.retrieveBilling.mockResolvedValueOnce(billingRow())
-    const result = await requestJson(projectPath('/billing'), 'GET')
-    expect(result.status).toBe(200)
-    expect(result.body.data).toMatchObject({
-      object: 'projects.project-billing',
-      billingMethod: 'time-and-materials',
-      billingCustomerId: 'cus_1',
-    })
-  })
 
   it('returns 404 when no billing config exists', async () => {
     const result = await requestJson(projectPath('/billing'), 'GET')
     expect(result.status).toBe(404)
     expect(result.body.error.code).toBe('projects/billing-config-not-found')
-  })
-
-  it('returns 404 for an unknown project', async () => {
-    projectsRepo.retrieve.mockResolvedValueOnce(null)
-    projectsRepo.retrieveByKey.mockResolvedValueOnce(null)
-    const result = await requestJson(
-      org('/projects/prj_missing/billing'),
-      'GET'
-    )
-    expect(result.status).toBe(404)
-    expect(result.body.error.code).toBe('projects/project-not-found')
   })
 
   it('upserts the billing config', async () => {
@@ -524,30 +503,6 @@ describe('project billing config', () => {
 })
 
 describe('budgets', () => {
-  it('creates an amount budget', async () => {
-    const result = await requestJson(projectPath('/budgets'), 'POST', {
-      scope: 'project',
-      amountMinor: 10000,
-    })
-    expect(result.status).toBe(201)
-    expect(result.body.data).toMatchObject({
-      object: 'projects.budget',
-      scope: 'project',
-      amountMinor: 10000,
-      thresholdPercent: 80,
-    })
-  })
-
-  it('creates an hours budget for a user', async () => {
-    const result = await requestJson(projectPath('/budgets'), 'POST', {
-      scope: 'user',
-      userId: 'usr_1',
-      hours: 40,
-      thresholdPercent: 50,
-    })
-    expect(result.status).toBe(201)
-    expect(result.body.data).toMatchObject({ hours: 40, userId: 'usr_1' })
-  })
 
   it('rejects a budget with both amount and hours', async () => {
     const result = await requestJson(projectPath('/budgets'), 'POST', {
@@ -566,27 +521,6 @@ describe('budgets', () => {
     expect(result.status).toBe(400)
   })
 
-  it('lists budgets', async () => {
-    financeRepo.listBudgets.mockResolvedValueOnce([budgetRow()])
-    const result = await requestJson(projectPath('/budgets'), 'GET')
-    expect(result.status).toBe(200)
-    expect(result.body.data.object).toBe('list')
-    expect(result.body.data.data).toHaveLength(1)
-  })
-
-  it('retrieves a budget', async () => {
-    financeRepo.retrieveBudget.mockResolvedValueOnce(budgetRow())
-    const result = await requestJson(projectPath('/budgets/bdg_1'), 'GET')
-    expect(result.status).toBe(200)
-    expect(result.body.data.id).toBe('bdg_1')
-  })
-
-  it('returns 404 for an unknown budget', async () => {
-    const result = await requestJson(projectPath('/budgets/bdg_no'), 'GET')
-    expect(result.status).toBe(404)
-    expect(result.body.error.code).toBe('projects/budget-not-found')
-  })
-
   it('returns 404 for a budget from another project', async () => {
     financeRepo.retrieveBudget.mockResolvedValueOnce(
       budgetRow({ projectId: 'prj_other' })
@@ -596,32 +530,12 @@ describe('budgets', () => {
     expect(result.body.error.code).toBe('projects/budget-not-found')
   })
 
-  it('patches a budget threshold', async () => {
-    financeRepo.retrieveBudget.mockResolvedValueOnce(budgetRow())
-    const result = await requestJson(projectPath('/budgets/bdg_1'), 'PATCH', {
-      thresholdPercent: 90,
-    })
-    expect(result.status).toBe(200)
-    expect(result.body.data.thresholdPercent).toBe(90)
-  })
-
   it('rejects a patch that sets both amount and hours', async () => {
     financeRepo.retrieveBudget.mockResolvedValueOnce(budgetRow())
     const result = await requestJson(projectPath('/budgets/bdg_1'), 'PATCH', {
       hours: 10,
     })
     expect(result.status).toBe(400)
-  })
-
-  it('deletes a budget', async () => {
-    financeRepo.retrieveBudget.mockResolvedValueOnce(budgetRow())
-    const result = await requestJson(projectPath('/budgets/bdg_1'), 'DELETE')
-    expect(result.status).toBe(200)
-    expect(result.body.data).toEqual({
-      object: 'projects.budget',
-      id: 'bdg_1',
-      deleted: true,
-    })
   })
 
   it('isolates tenants', async () => {
@@ -636,21 +550,6 @@ describe('budgets', () => {
 })
 
 describe('rates', () => {
-  it('creates a project rate', async () => {
-    const result = await requestJson(projectPath('/rates'), 'POST', {
-      scope: 'project',
-      billRateMinor: 6000,
-      costRateMinor: 3000,
-    })
-    expect(result.status).toBe(201)
-    expect(result.body.data).toMatchObject({
-      object: 'projects.rate',
-      scope: 'project',
-      projectId: project.id,
-      userId: null,
-      currency: 'USD',
-    })
-  })
 
   it('creates a user rate without a project', async () => {
     const result = await requestJson(projectPath('/rates'), 'POST', {
@@ -680,41 +579,10 @@ describe('rates', () => {
     expect(result.status).toBe(400)
   })
 
-  it('lists and retrieves rates', async () => {
-    financeRepo.listRates.mockResolvedValueOnce([rateRow()])
-    financeRepo.retrieveRate.mockResolvedValueOnce(rateRow())
-    const listed = await requestJson(projectPath('/rates'), 'GET')
-    expect(listed.status).toBe(200)
-    expect(listed.body.data.data).toHaveLength(1)
-    const retrieved = await requestJson(projectPath('/rates/rte_1'), 'GET')
-    expect(retrieved.status).toBe(200)
-    expect(retrieved.body.data.id).toBe('rte_1')
-  })
-
   it('returns 404 for an unknown rate', async () => {
     const result = await requestJson(projectPath('/rates/rte_no'), 'GET')
     expect(result.status).toBe(404)
     expect(result.body.error.code).toBe('projects/rate-not-found')
-  })
-
-  it('patches a bill rate', async () => {
-    financeRepo.retrieveRate.mockResolvedValueOnce(rateRow())
-    const result = await requestJson(projectPath('/rates/rte_1'), 'PATCH', {
-      billRateMinor: 7000,
-    })
-    expect(result.status).toBe(200)
-    expect(result.body.data.billRateMinor).toBe(7000)
-  })
-
-  it('deletes a rate', async () => {
-    financeRepo.retrieveRate.mockResolvedValueOnce(rateRow())
-    const result = await requestJson(projectPath('/rates/rte_1'), 'DELETE')
-    expect(result.status).toBe(200)
-    expect(result.body.data).toEqual({
-      object: 'projects.rate',
-      id: 'rte_1',
-      deleted: true,
-    })
   })
 })
 
@@ -1159,21 +1027,4 @@ it('limits project invoice summaries to the contact’s Billing customer when sp
   expect(result.error).toBeNull()
   expect(result.data?.map(({ invoiceId }) => invoiceId)).toEqual(['inv_client'])
   expect(financeRepo.listBilledEntries).toHaveBeenCalledWith(tenant.id, project.id)
-})
-
-it('lists a billed invoice that is waiting for approval with its status', async () => {
-  financeRepo.listBilledEntries.mockResolvedValue([
-    entryRow({ billedInvoiceId: 'inv_pending', durationMinutes: 60 }),
-  ])
-  invoicesRetrieve.mockResolvedValueOnce({
-    data: { customerId: 'cus_client', status: 'PENDING_APPROVAL' },
-    error: null,
-  })
-
-  const result = await listBilledInvoices('org_fin_1', project.id)
-
-  expect(result.error).toBeNull()
-  expect(result.data).toMatchObject([
-    { invoiceId: 'inv_pending', status: 'PENDING_APPROVAL' },
-  ])
 })

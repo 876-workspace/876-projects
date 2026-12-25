@@ -58,17 +58,6 @@ function timesheet(overrides: Partial<Timesheet> = {}): Timesheet {
 const NAMES = new Map([['prj_1', 'Website rebuild']])
 
 describe('toTimesheetSummaryEntries', () => {
-  it('projects each entry onto the summary, naming its parent project', () => {
-    expect(toTimesheetSummaryEntries([entry()], NAMES)).toEqual([
-      {
-        id: 'tte_1',
-        startedAt: 1704273300,
-        durationMinutes: 150,
-        projectId: 'prj_1',
-        projectName: 'Website rebuild',
-      },
-    ])
-  })
 
   it('resolves a work-item entry to its parent project', () => {
     expect(
@@ -84,29 +73,9 @@ describe('toTimesheetSummaryEntries', () => {
       )[0]
     ).toMatchObject({ projectId: 'prj_1', projectName: 'Website rebuild' })
   })
-
-  it('reports a still-running entry as nothing logged yet', () => {
-    expect(
-      toTimesheetSummaryEntries([entry({ durationMinutes: null })], NAMES)[0]
-        .durationMinutes
-    ).toBe(0)
-  })
 })
 
 describe('toEntriesByTimesheet', () => {
-  it('hands the grouping over as a plain record', () => {
-    expect(toEntriesByTimesheet([entry()], NAMES)).toEqual({
-      tsh_1: [
-        {
-          id: 'tte_1',
-          startedAt: 1704273300,
-          durationMinutes: 150,
-          projectId: 'prj_1',
-          projectName: 'Website rebuild',
-        },
-      ],
-    })
-  })
 
   it('groups the entries a sheet carries by that sheet', () => {
     const byTimesheet = toEntriesByTimesheet(

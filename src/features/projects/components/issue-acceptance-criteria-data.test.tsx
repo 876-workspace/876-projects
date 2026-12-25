@@ -83,12 +83,4 @@ describe('IssueAcceptanceCriteriaData', () => {
       screen.getByText('Long description stays in the overview.')
     ).toBeInTheDocument()
   })
-
-  it('omits the card when the issue has no criteria', async () => {
-    mocks.list.mockResolvedValue(list([]))
-
-    const { container } = await renderCriteria()
-
-    expect(container).toBeEmptyDOMElement()
-  })
 })

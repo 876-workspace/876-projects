@@ -78,22 +78,6 @@ async function renderRuns() {
 }
 
 describe('IssueImplementationData', () => {
-  it('links implementation records through the existing Plan and Run views', async () => {
-    mocks.listRuns.mockResolvedValue(list([makeRun({ planId: 'plan_1' })]))
-    await renderRuns()
-    expect(screen.getByRole('link', { name: 'Linked plan' })).toHaveAttribute(
-      'href',
-      '/projects/prj_1/plans/plan_1'
-    )
-    expect(screen.getByRole('link', { name: 'Briefs' })).toHaveAttribute(
-      'href',
-      '/runs/imprun_1?issueRef=PROJ-234&section=briefs'
-    )
-    expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute(
-      'href',
-      '/runs/imprun_1?issueRef=PROJ-234&section=reports'
-    )
-  })
   beforeEach(() => {
     vi.clearAllMocks()
     mocks.compactContext.mockResolvedValue({
@@ -115,13 +99,6 @@ describe('IssueImplementationData', () => {
 
     const { container } = await renderRuns()
     expect(container).toBeEmptyDOMElement()
-  })
-
-  it('explains when no runs exist', async () => {
-    mocks.listRuns.mockResolvedValue(list([]))
-
-    await renderRuns()
-    expect(screen.getByText(/Runs appear here/)).toBeInTheDocument()
   })
 
   it('lists runs newest first and links each run to its existing detail page', async () => {

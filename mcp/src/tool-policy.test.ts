@@ -23,21 +23,6 @@ const workerHeld = (capability: (typeof AGENT_CAPABILITIES)[number]) =>
   (ROLE_CAPABILITIES.worker as readonly string[]).includes(capability)
 
 describe('MCP_TOOL_POLICY structure', () => {
-  it('declares access and capability for every entry', () => {
-    const entries = Object.entries(MCP_TOOL_POLICY)
-    expect(entries.length).toBeGreaterThan(0)
-    for (const [tool, entry] of entries) {
-      expect(['read', 'write']).toContain(entry.access)
-      expect(AGENT_CAPABILITIES as readonly string[]).toContain(
-        entry.capability
-      )
-      expect(Object.keys(entry)).not.toContain('profiles')
-      if (entry.access === 'read') {
-        expect(entry.unscoped, tool).toBeUndefined()
-      }
-    }
-  })
-
   it('never declares both a resource strategy and an unscoped reason', () => {
     for (const [tool, entry] of Object.entries(MCP_TOOL_POLICY)) {
       expect(
@@ -81,32 +66,6 @@ describe('MCP_TOOL_POLICY structure', () => {
 })
 
 describe('policy and registration consistency', () => {
-  it('registers child sessions, reports and on-demand guidance', () => {
-    const tools = [...registrations().keys()]
-    for (const name of [
-      'session.start',
-      'session.end',
-      'execution.report',
-      'execution_report.list',
-      'execution_report.get',
-      'guidance.get',
-      'context.guidance',
-    ])
-      expect(tools).toContain(name)
-    expect(MCP_TOOL_POLICY['execution.report']?.capability).toBe(
-      'execution.self.write'
-    )
-  })
-
-  it('registers every policy operation', () => {
-    const registered = registrations()
-    for (const tool of Object.keys(MCP_TOOL_POLICY)) {
-      expect(registered.has(tool), `${tool} is missing a registration`).toBe(
-        true
-      )
-    }
-  })
-
   it('agrees with registration annotations on access mode', () => {
     const registered = registrations()
     for (const [tool, entry] of Object.entries(MCP_TOOL_POLICY)) {

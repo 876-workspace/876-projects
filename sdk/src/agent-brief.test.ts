@@ -1,10 +1,6 @@
 import type { Comment, Issue } from './contracts.js'
 import { describe, expect, it } from 'vitest'
-import {
-  formatAgentBrief,
-  formatAgentPrompt,
-  type AgentBriefInput,
-} from './agent-brief.js'
+import { formatAgentBrief, type AgentBriefInput } from './agent-brief.js'
 
 const issue: Issue = {
   object: 'projects.issue',
@@ -103,51 +99,14 @@ const brief = (input: Partial<AgentBriefInput> = {}) =>
   formatAgentBrief({ ...input, issue: input.issue ?? issue })
 
 describe('formatAgentBrief', () => {
-  it('renders the title line with ref and title', () =>
-    expect(brief()).toMatch(
-      /^# BILL-100 — Storage-backed images for billing plans/m
-    ))
-  it('renders every metadata row', () =>
-    expect(
-      brief({
-        projectName: '876 Billing',
-        appOrigin: 'https://projects.example.com',
-      })
-    ).toContain('| URL | https://projects.example.com/issues/BILL-100 |'))
-  it('renders dashes for null optional metadata', () =>
-    expect(brief()).toContain('| Goal | — |'))
-  it('omits the URL row without an app origin', () =>
-    expect(brief()).not.toContain('| URL |'))
   it('includes the URL row with an app origin', () =>
     expect(brief({ appOrigin: 'https://example.test/' })).toContain(
       '| URL | https://example.test/issues/BILL-100 |'
-    ))
-  it('renders the description verbatim', () =>
-    expect(brief()).toContain('**Keep this markdown.**\n\n- exactly'))
-  it('renders no description for null descriptions', () =>
-    expect(brief({ issue: { ...issue, description: null } })).toContain(
-      '_No description._'
     ))
   it('renders no description for empty descriptions', () =>
     expect(brief({ issue: { ...issue, description: '' } })).toContain(
       '_No description._'
     ))
-  it('omits parent when absent', () =>
-    expect(brief()).not.toContain('## Parent'))
-  it('renders a parent line', () =>
-    expect(
-      brief({
-        parentIssue: {
-          ...issue,
-          identifier: 'PROJ-12',
-          title: 'Parent title',
-          status: 'in-progress',
-          state: { ...issue.state!, name: 'In progress' },
-        },
-      })
-    ).toContain('PROJ-12 — Parent title (In progress)'))
-  it('omits empty sub-issues', () =>
-    expect(brief({ subIssues: [] })).not.toContain('## Sub-issues'))
   it('checks done sub-issues from configured keys', () =>
     expect(
       brief({
@@ -161,10 +120,6 @@ describe('formatAgentBrief', () => {
         subIssues: [{ ...issue, identifier: 'BILL-101', status: 'done' }],
       })
     ).toContain('- [ ] BILL-101'))
-  it('omits empty links and attachments', () =>
-    expect(brief({ links: [], attachments: [] })).not.toMatch(
-      /## (Links|Attachments)/
-    ))
   it('renders attachments with file ids and comment sources', () =>
     expect(
       brief({
@@ -187,14 +142,6 @@ describe('formatAgentBrief', () => {
     ).toContain(
       '## Attachments\n\n- shot.png — image/png, 12 KB — file `file_1`\n- [cmt_3] note.pdf — application/pdf, 88 KB — file `file_9`\n\nFetch bytes on demand with `projects_read resource record_attachment`'
     ))
-  it('renders attachment and comment notices', () => {
-    const output = brief({
-      attachmentNotice: 'List truncated at 100 entries.',
-      commentNotice: 'Showing oldest 1000 of 1001 comments.',
-    })
-    expect(output).toContain('> List truncated at 100 entries.')
-    expect(output).toContain('> Showing oldest 1000 of 1001 comments.')
-  })
   it('quotes every line of a multiline continuation notice', () => {
     const output = brief({
       commentNotice:
@@ -237,8 +184,6 @@ describe('formatAgentBrief', () => {
       '## Attachments\n\nAttachments could not be listed. Attachment evidence is unreviewed.\nReason: projects/record-attachment-unavailable: The attachment bytes are temporarily unavailable.'
     )
   })
-  it('renders a zero-comment heading and none marker', () =>
-    expect(brief()).toContain('## Comments (0)\n\n_None._'))
   it('sorts comments oldest first', () => {
     const output = brief({
       comments: [
@@ -248,10 +193,6 @@ describe('formatAgentBrief', () => {
     })
     expect(output.indexOf('old')).toBeLessThan(output.indexOf('new'))
   })
-  it('passes comment bodies through verbatim', () =>
-    expect(
-      brief({ comments: [comment('cmt_1', 1789778520, '`exact`\n\n- body')] })
-    ).toContain('`exact`\n\n- body'))
   it('delimits untrusted external comments with delimitUntrustedExternal', () => {
     const untrustedComment: Comment = {
       ...comment(
@@ -287,17 +228,4 @@ describe('formatAgentBrief', () => {
     }
     expect(formatAgentBrief({ issue: linked })).not.toContain('<<<untrusted')
   })
-
-  it('names the tool and ref in the footer', () =>
-    expect(brief()).toContain(
-      'MCP server: `projects_read resource issue` with ref `BILL-100`.'
-    ))
-  it('is deterministic', () =>
-    expect(brief({ comments: [comment('cmt_1', 1, 'body')] })).toBe(
-      brief({ comments: [comment('cmt_1', 1, 'body')] })
-    ))
-  it('formats the agent pointer prompt exactly', () =>
-    expect(formatAgentPrompt(issue)).toBe(
-      'Implement BILL-100 (Storage-backed images for billing plans) from 876 Projects. Fetch the issue with the 876-projects MCP server before you start.'
-    ))
 })

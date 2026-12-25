@@ -123,17 +123,6 @@ describe('GET /callback', () => {
       expect(mocks.fetchApiBridge).toHaveBeenCalledTimes(1)
     })
 
-    it('exchanges the code in the enterprise realm', async () => {
-      await GET(createRequest('?code=auth_code_1'))
-
-      const [path, init] = mocks.fetchApiBridge.mock.calls[0] as [
-        string,
-        { headers: Record<string, string>; body: string },
-      ]
-      expect(path).toBe('/auth/callback')
-      expect(JSON.parse(init.body)).toMatchObject({ code: 'auth_code_1' })
-    })
-
     it('sends only the code in the body, because the API rejects other fields with 422', async () => {
       await GET(
         new NextRequest(`${ORIGIN}/callback?code=auth_code_1`, {

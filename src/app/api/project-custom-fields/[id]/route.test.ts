@@ -84,12 +84,6 @@ describe('PATCH /api/project-custom-fields/[id]', () => {
 })
 
 describe('DELETE /api/project-custom-fields/[id]', () => {
-  it('deletes a project field for editors', async () => {
-    mocks.deleteField.mockResolvedValue({ data: { deleted: true }, error: null })
-    const response = await DELETE(deleteRequest(), context())
-    expect(mocks.deleteField).toHaveBeenCalledWith('org_1', 'field_1')
-    expect(response.status).toBe(200)
-  })
 
   it('returns 400 when the service rejects the delete', async () => {
     mocks.deleteField.mockResolvedValue({

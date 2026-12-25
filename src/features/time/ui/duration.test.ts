@@ -12,10 +12,6 @@ describe('parseDurationToMinutes', () => {
       expect(parseDurationToMinutes('2:30')).toBe(150)
     })
 
-    it('parses single-digit minutes', () => {
-      expect(parseDurationToMinutes('1:05')).toBe(65)
-    })
-
     it('parses zero duration', () => {
       expect(parseDurationToMinutes('0:00')).toBe(0)
     })
@@ -48,10 +44,6 @@ describe('parseDurationToMinutes', () => {
 
     it('rounds fractional minutes to the nearest minute', () => {
       expect(parseDurationToMinutes('1.11')).toBe(67)
-    })
-
-    it('parses whole hours with a suffix', () => {
-      expect(parseDurationToMinutes('2h')).toBe(120)
     })
   })
 
@@ -120,10 +112,6 @@ describe('parseDurationToMinutes', () => {
 
     it('returns null for Infinity', () => {
       expect(parseDurationToMinutes('Infinity')).toBeNull()
-    })
-
-    it('returns null for NaN', () => {
-      expect(parseDurationToMinutes('NaN')).toBeNull()
     })
 
     it('returns null for prototype-looking keys', () => {

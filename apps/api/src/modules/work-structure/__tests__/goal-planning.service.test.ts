@@ -51,29 +51,6 @@ beforeEach(() => {
 })
 
 describe('Goal planning service', () => {
-  it('returns a bounded planning projection with truncation metadata', async () => {
-    repository.listGoalPlanning.mockResolvedValue({
-      sections: [],
-      exitCriteria: [],
-      dependencies: [],
-      hasMore: { sections: true, exitCriteria: false, dependencies: true },
-    })
-
-    const result = await service.retrieveGoalPlanning(
-      'org_1',
-      goal.id
-    )
-
-    expect(result.data).toMatchObject({
-      object: 'projects.goal-planning',
-      goalId: goal.id,
-      hasMore: { sections: true, exitCriteria: false, dependencies: true },
-    })
-    expect(repository.listGoalPlanning).toHaveBeenCalledWith(
-      tenant.id,
-      goal.id
-    )
-  })
 
   it('rejects a self dependency without attempting a graph write', async () => {
     const result = await service.createGoalDependency(

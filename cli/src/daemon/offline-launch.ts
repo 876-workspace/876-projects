@@ -22,7 +22,8 @@ import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './root-sandbox.js'
 import { findBinary } from '../harnesses/shared.js'
 import { launchHarnessId } from '../harness.js'
 import { resolveCheckedLaunchModel } from '../model-catalog.js'
-import { ACCOUNT_CONFIG_VARIABLES, readAccountsForLaunch } from './accounts.js'
+import { installConfigEnv, readAccountsForLaunch } from './accounts.js'
+import { launchModel } from '../model-token.js'
 import {
   mapResolvedLaunch,
   resolveLaunchTarget,
@@ -110,10 +111,7 @@ export async function launchOffline(
     for (const instance of Object.values(accounts.instances)) {
       const harness = launchHarnessId(instance.harness)
       if (!harness) continue
-      const variable = ACCOUNT_CONFIG_VARIABLES[harness]
-      const installEnv = { ...instance.env }
-      if (variable && instance.configDir && !installEnv[variable])
-        installEnv[variable] = instance.configDir
+      const installEnv = installConfigEnv(harness, instance, env.homeDir)
       const models = await resolveHarnessModels(
         harness,
         instance.accountKey,
@@ -195,6 +193,7 @@ export async function launchOffline(
         accounts,
         localModels,
         availableHarnesses,
+        homeDir: env.homeDir,
       })
     )
     for (const warning of resolved.warnings) warn(`Warning: ${warning}`)
@@ -385,6 +384,7 @@ export async function launchOffline(
           inheritEnv: false,
         })
     const launched = attached ?? spawned!
+    const recorded = launchModel(route).record
     const pidStartTime =
       launched.startTime === undefined
         ? await processStartTime(launched.pid)
@@ -402,14 +402,14 @@ export async function launchOffline(
             : {}),
           target: {
             harness: route.harness,
-            model: route.model,
+            ...(recorded ? { model: recorded } : {}),
             ...(route.account ? { account: route.account } : {}),
             ...(route.effort ? { effort: route.effort } : {}),
           },
         },
         parent,
         harness: route.harness,
-        model: route.model,
+        model: recorded ?? '',
         effort: route.effort ?? null,
         ...(route.account ? { account: route.account } : {}),
         cwd,

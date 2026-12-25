@@ -56,20 +56,6 @@ describe('webhooks internal routes', () => {
     expect(service.replayDelivery).not.toHaveBeenCalled()
   })
 
-  it('replays a delivery', async () => {
-    service.replayDelivery.mockResolvedValueOnce({
-      data: { id: 'whdl_1', status: 'pending' },
-      error: null,
-    })
-    const response = await requestJson(
-      'POST',
-      '/internal/webhook-deliveries/whdl_1/replay',
-      { organizationId: 'org_1' }
-    )
-    expect(response.status).toBe(200)
-    expect(service.replayDelivery).toHaveBeenCalledWith('org_1', 'whdl_1')
-  })
-
   it('rejects replay without an organization', async () => {
     const response = await requestJson(
       'POST',

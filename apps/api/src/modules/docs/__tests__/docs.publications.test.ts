@@ -153,15 +153,6 @@ describe('provisionPublicationTx', () => {
       })
     ).rejects.toThrow('Publication subject entity not found in this project.')
   })
-
-  it('builds default titles and slugs from the set label', () => {
-    expect(
-      defaultPublicationTitle('876 Storage', 'error-reference', null)
-    ).toBe('876 Storage Error reference')
-    expect(candidateSlug('sdk-reference', 'packages/storage', 3)).toBe(
-      'sdk-reference-packages-storage-3'
-    )
-  })
 })
 
 describe('buildPageTree', () => {

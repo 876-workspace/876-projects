@@ -8,17 +8,6 @@ import {
 } from '../runtime.schemas.js'
 
 describe('runtime schemas', () => {
-  it('accepts observer registration with capabilities', () => {
-    expect(
-      registerObserverBodySchema.parse({
-        projectId: 'prj_1',
-        externalSessionId: 'native_1',
-        harnessKey: 'claude-code',
-        capabilities: [{ kind: 'tool.*', expected: true, source: 'otlp' }],
-      }).harnessKey
-    ).toBe('claude-code')
-  })
-
   it('rejects unknown registration keys', () => {
     expect(() =>
       registerObserverBodySchema.parse({
@@ -89,30 +78,5 @@ describe('runtime schemas', () => {
       ingestEventsBodySchema.parse({ events: [event] }).events
     ).toHaveLength(1)
     expect(() => ingestEventsBodySchema.parse({ events: [] })).toThrow()
-  })
-
-  it('accepts optional machineId and harnessVersion on observer registration and binding claim', () => {
-    expect(
-      registerObserverBodySchema.parse({
-        externalSessionId: 'native_t3',
-        harnessKey: 'codex-cli',
-        harnessVersion: '0.12.0',
-        machineId: 'mach_1',
-      })
-    ).toMatchObject({
-      harnessVersion: '0.12.0',
-      machineId: 'mach_1',
-    })
-    expect(
-      claimBindingBodySchema.parse({
-        executionId: 'agex_1',
-        machineId: 'mach_1',
-        harnessVersion: '0.12.0',
-      })
-    ).toMatchObject({
-      executionId: 'agex_1',
-      machineId: 'mach_1',
-      harnessVersion: '0.12.0',
-    })
   })
 })

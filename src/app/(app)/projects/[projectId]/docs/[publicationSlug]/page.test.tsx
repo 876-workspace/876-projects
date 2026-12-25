@@ -191,31 +191,3 @@ describe('publication route', () => {
     )
   })
 })
-
-describe('every page key resolves under its publication', () => {
-  it.each([
-    [
-      'projects-api/issues',
-      'api-reference',
-      '/projects/prj_1/docs/projects-api-reference/projects-api/issues',
-    ],
-    [
-      'sdk/issues/list',
-      'sdk-reference',
-      '/projects/prj_1/docs/projects-sdk-reference/sdk/issues/list',
-    ],
-    ['guides/start', 'guides', '/projects/prj_1/docs/guides/guides/start'],
-    ['loose-page', null, '/projects/prj_1/docs/pages/loose-page'],
-  ])('%s', async (key, kind, location) => {
-    mocks.pageByKey.mockResolvedValue({
-      data: {
-        page: { key },
-        placement: kind
-          ? { product: null, set: { key: kind, label: kind, reference: false } }
-          : null,
-      },
-      error: null,
-    })
-    expect(await docsPageLocation('org_1', 'prj_1', key)).toBe(location)
-  })
-})

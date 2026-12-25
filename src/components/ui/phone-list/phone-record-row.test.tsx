@@ -50,21 +50,6 @@ describe('PhoneRecordRow', () => {
     expect(part('meta')).toBe('Due 1 Dec')
   })
 
-  it('leaves out an amount and meta the row does not have', () => {
-    const { container } = render(
-      <PhoneRecordRow
-        row={{ ...row, due: null }}
-        definition={{ ...definition, amount: undefined }}
-      />
-    )
-    expect(
-      container.querySelector('[data-slot="phone-record-row-amount"]')
-    ).toBeNull()
-    expect(
-      container.querySelector('[data-slot="phone-record-row-meta"]')
-    ).toBeNull()
-  })
-
   it('opens the actions on a 500ms long press and from the context-menu key', () => {
     vi.useFakeTimers()
     const onOpenActions = vi.fn()

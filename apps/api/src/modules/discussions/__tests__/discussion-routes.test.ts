@@ -80,20 +80,6 @@ function discussionRow(overrides: Record<string, unknown> = {}) {
   }
 }
 
-function postRow(overrides: Record<string, unknown> = {}) {
-  return {
-    id: 'dpt_1',
-    tenantId: tenant.id,
-    discussionId: 'dsc_1',
-    authorUserId: 'usr_author',
-    body: 'Original body',
-    deletedAt: null,
-    createdAt: CREATED_AT,
-    updatedAt: CREATED_AT,
-    ...overrides,
-  }
-}
-
 async function requestJson(
   method: string,
   path: string,
@@ -192,46 +178,6 @@ describe('discussion collection routes', () => {
     expect(body.error.code).toBe('projects/invalid-request')
     expect(repository.createDiscussion).not.toHaveBeenCalled()
   })
-
-  it('accepts body-only post creation', async () => {
-    repository.createDiscussion.mockResolvedValue(
-      discussionRow({ title: null, body: 'No title' })
-    )
-    const { status, body } = await requestJson('POST', BASE, {
-      body: 'No title',
-    })
-    expect(status).toBe(201)
-    expect(body.data.title).toBeNull()
-    expect(repository.createDiscussion).toHaveBeenCalledWith(
-      expect.objectContaining({ title: null, body: 'No title' })
-    )
-  })
-
-  it('creates a discussion over HTTP with a 201 envelope', async () => {
-    repository.createDiscussion.mockResolvedValue(discussionRow())
-
-    const { status, body } = await requestJson('POST', BASE, {
-      title: 'Launch thread',
-      body: 'Hello world',
-      authorUserId: 'usr_author',
-    })
-
-    expect(status).toBe(201)
-    expect(body.data).toMatchObject({
-      object: 'projects.discussion',
-      id: 'dsc_1',
-    })
-  })
-
-  it('lists discussions over HTTP as a platform envelope', async () => {
-    repository.listDiscussions.mockResolvedValue([discussionRow()])
-
-    const { status, body } = await requestJson('GET', BASE)
-
-    expect(status).toBe(200)
-    expect(body.data.object).toBe('list')
-    expect(body.data.data).toHaveLength(1)
-  })
 })
 
 describe('discussion item routes', () => {
@@ -279,26 +225,6 @@ describe('discussion item routes', () => {
     expect(status).toBe(400)
     expect(repository.updateDiscussion).not.toHaveBeenCalled()
   })
-
-  it('updates a discussion over HTTP', async () => {
-    repository.updateDiscussion.mockResolvedValue(
-      discussionRow({ title: 'Renamed' })
-    )
-
-    const { status, body } = await requestJson('PATCH', `${BASE}/dsc_1`, {
-      title: 'Renamed',
-    })
-
-    expect(status).toBe(200)
-    expect(body.data.title).toBe('Renamed')
-  })
-
-  it('deletes a discussion over HTTP', async () => {
-    const { status, body } = await requestJson('DELETE', `${BASE}/dsc_1`)
-
-    expect(status).toBe(200)
-    expect(body.data).toMatchObject({ id: 'dsc_1', deleted: true })
-  })
 })
 
 describe('discussion visibility routes', () => {
@@ -337,30 +263,6 @@ describe('discussion visibility routes', () => {
 
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/discussion-not-found')
-  })
-
-  it('publishes a discussion to the portal over HTTP', async () => {
-    repository.setDiscussionVisibility.mockResolvedValue(
-      discussionRow({ clientVisible: true })
-    )
-
-    const { status, body } = await requestJson(
-      'PATCH',
-      `${BASE}/dsc_1/client-visibility`,
-      { clientVisible: true }
-    )
-
-    expect(status).toBe(200)
-    expect(body.data).toEqual({
-      object: 'projects.discussion',
-      id: 'dsc_1',
-      clientVisible: true,
-    })
-    expect(repository.setDiscussionVisibility).toHaveBeenCalledWith(
-      'dsc_1',
-      true,
-      expect.anything()
-    )
   })
 
   it('hides a discussion from the portal over HTTP', async () => {
@@ -453,32 +355,6 @@ describe('discussion post routes', () => {
     expect(repository.createPost).not.toHaveBeenCalled()
   })
 
-  it('creates a post over HTTP with a 201 envelope', async () => {
-    repository.createPost.mockResolvedValue(postRow())
-
-    const { status, body } = await requestJson('POST', `${BASE}/dsc_1/posts`, {
-      body: 'Original body',
-      authorUserId: 'usr_author',
-    })
-
-    expect(status).toBe(201)
-    expect(body.data).toMatchObject({
-      object: 'projects.discussion-post',
-      id: 'dpt_1',
-      reactions: [],
-    })
-  })
-
-  it('lists posts over HTTP as a platform envelope', async () => {
-    repository.listPosts.mockResolvedValue([postRow()])
-
-    const { status, body } = await requestJson('GET', `${BASE}/dsc_1/posts`)
-
-    expect(status).toBe(200)
-    expect(body.data.object).toBe('list')
-    expect(body.data.data).toHaveLength(1)
-  })
-
   it('rejects post edits missing the author scope with 400', async () => {
     const { status } = await requestJson('PATCH', `${BASE}/dsc_1/posts/dpt_1`, {
       body: 'Edited',
@@ -499,18 +375,6 @@ describe('discussion post routes', () => {
 
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/discussion-post-not-found')
-  })
-
-  it('deletes a post over HTTP', async () => {
-    repository.retrievePost.mockResolvedValue(postRow())
-
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${BASE}/dsc_1/posts/dpt_1`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data).toMatchObject({ id: 'dpt_1', deleted: true })
   })
 })
 

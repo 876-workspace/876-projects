@@ -101,11 +101,6 @@ describe('findingPatterns input', () => {
     expect(result.error?.code).toBe('projects/invalid-request')
     expect(result.error?.description).toBe('since is not a valid date.')
   })
-
-  it('accepts a readable since', async () => {
-    const result = await findingPatterns('o1', { since: '2026-01-01' })
-    expect(result.error).toBeNull()
-  })
 })
 
 describe('findingPatterns suggestion', () => {

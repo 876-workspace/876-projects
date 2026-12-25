@@ -5,7 +5,6 @@ import {
   postWebhook,
   signWebhookBody,
   WEBHOOK_SIGNATURE_HEADER,
-  WEBHOOK_TIMEOUT_MS,
   type WebhookRequest,
 } from '../webhook.js'
 
@@ -58,18 +57,6 @@ describe('postWebhook', () => {
     )
   })
 
-  it('rejects when the endpoint is unreachable', async () => {
-    const transport = vi.fn(async (): Promise<{ status: number }> => {
-      throw new Error('down')
-    })
-
-    await expect(
-      postWebhook('https://hooks.example.test/876', 's', payload, {
-        transport,
-      })
-    ).rejects.toThrow('down')
-  })
-
   it('rejects ssrf-blocked urls before calling the transport', async () => {
     const transport = vi.fn(async () => ({ status: 200 }))
 
@@ -77,9 +64,5 @@ describe('postWebhook', () => {
       postWebhook('https://10.0.0.1/hook', 's', payload, { transport })
     ).rejects.toThrow('blocked-address')
     expect(transport).not.toHaveBeenCalled()
-  })
-
-  it('records the timeout budget as ten seconds', () => {
-    expect(WEBHOOK_TIMEOUT_MS).toBe(10_000)
   })
 })

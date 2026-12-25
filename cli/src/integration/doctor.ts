@@ -161,7 +161,8 @@ export async function runDoctor(
     checks.push({
       name: 'mcp organization',
       ok: false,
-      detail: 'PROJECTS_ORGANIZATION_ID differs from the active saved credentials. Remove the stale environment override or sign in to the intended organization.',
+      detail:
+        'PROJECTS_ORGANIZATION_ID differs from the active saved credentials. Remove the stale environment override or sign in to the intended organization.',
     })
   }
   const savedKey = file?.legacy?.apiKey
@@ -284,7 +285,7 @@ export async function runDoctor(
     }
     if (instance.runtime === 't3') continue
     const problem = rootSandboxFailure(
-      installRouteOf(instance),
+      installRouteOf(instance, env.homeDir),
       id,
       options?.isRoot
     )

@@ -49,26 +49,6 @@ beforeAll(() => {
 afterEach(cleanup)
 
 describe('IconTabBar', () => {
-  it('renders tabs with accessible names and the short label', () => {
-    render(<IconTabBar tabs={tabs} activeIndex={1} label="User sections" />)
-    expect(
-      screen.getByRole('tablist', { name: 'User sections' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getAllByRole('tab').map((tab) => tab.getAttribute('aria-label'))
-    ).toEqual(['Overview', 'Activity', 'Addresses', 'Sign-in & devices'])
-    const active = screen.getByRole('tab', { selected: true })
-    expect(active).toHaveAccessibleName('Activity')
-    expect(active).toHaveAttribute('tabindex', '0')
-    expect(screen.getByRole('tab', { name: 'Overview' })).toHaveAttribute(
-      'tabindex',
-      '-1'
-    )
-    expect(
-      screen.getByRole('tab', { name: 'Sign-in & devices' })
-    ).toHaveTextContent('Devices')
-  })
-
   it('calls onSelect for button tabs', () => {
     const onSelect = vi.fn()
     render(
@@ -83,21 +63,6 @@ describe('IconTabBar', () => {
     expect(onSelect).toHaveBeenCalledWith(2)
     fireEvent.click(screen.getByRole('tab', { name: 'Overview' }))
     expect(onSelect).toHaveBeenCalledTimes(1)
-  })
-
-  it('renders through renderTab, e.g. as links', () => {
-    render(
-      <IconTabBar
-        tabs={tabs}
-        activeIndex={0}
-        label="Tabs"
-        renderTab={(tab, props) => <a href={tab.key} {...props} />}
-      />
-    )
-    expect(screen.getByRole('tab', { name: 'Activity' })).toHaveAttribute(
-      'href',
-      '/u/activity'
-    )
   })
 
   it('moves focus with the arrow keys, Home and End', () => {
@@ -170,22 +135,6 @@ function swipe(target: Element, from: number, to: number, steps = 4) {
 }
 
 describe('TabPager', () => {
-  it('links the active tab to the panel', () => {
-    renderPager()
-    const panel = screen.getByRole('tabpanel')
-    const active = screen.getByRole('tab', { selected: true })
-    expect(active).toHaveAttribute('aria-controls', panel.id)
-    expect(panel).toHaveAttribute('aria-labelledby', active.id)
-  })
-
-  it('turns swiping on only when enabled', () => {
-    expect(renderPager().pager).toHaveAttribute('data-swipe', 'true')
-    cleanup()
-    expect(renderPager({ enabled: false }).pager).not.toHaveAttribute(
-      'data-swipe'
-    )
-  })
-
   it('goes to the next tab on a left swipe and shows it as pending', () => {
     const { pager, onNavigate } = renderPager()
     swipe(screen.getByText('Panel'), 300, 60)

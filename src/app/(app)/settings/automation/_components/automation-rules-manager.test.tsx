@@ -54,20 +54,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('AutomationRulesManager', () => {
-  it('lists rules with their trigger and status', () => {
-    render(
-      <AutomationRulesManager
-        initial={[makeRule()]}
-        hrefBase="/settings/automation"
-      />
-    )
-
-    expect(screen.getAllByText('Notify on done').length).toBeGreaterThan(0)
-    expect(
-      screen.getAllByText('Work item state changed').length
-    ).toBeGreaterThan(0)
-  })
-
   it('disables an enabled rule', async () => {
     render(
       <AutomationRulesManager

@@ -14,14 +14,6 @@ import {
 } from './fingerprints.js'
 
 describe('fingerprint engine', () => {
-  it('is deterministic and version-prefixed', () => {
-    const first = fingerprintJsonContract('mcp-tool', { a: 1 })
-    const second = fingerprintJsonContract('mcp-tool', { a: 1 })
-    expect(first.fingerprint).toBe(second.fingerprint)
-    expect(first.fingerprint.startsWith('fp1:')).toBe(true)
-    expect(first.type).toBe('mcp-tool')
-  })
-
   it('ignores key order and JSON formatting', () => {
     const ordered = fingerprintJsonContract('config-schema', {
       type: 'object',

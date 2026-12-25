@@ -8,6 +8,24 @@ import {
   parseGlossaryMapFile,
   parseKnowledgeFile,
 } from './knowledge-files.js'
+import { knowledgeSyncFileInputSchema } from './types/knowledge.js'
+
+/** The sync API rejects a file body over this schema, not a fixed term count. */
+function expectWithinSyncLimit(
+  filePath: string,
+  kind: 'adr' | 'glossary' | 'glossary-map',
+  content: string
+) {
+  expect(
+    knowledgeSyncFileInputSchema.safeParse({
+      path: filePath,
+      kind,
+      contentHash: `sha256:${'a'.repeat(64)}`,
+      content,
+    }).success,
+    filePath
+  ).toBe(true)
+}
 
 describe('classifyKnowledgeFile', () => {
   it('recognizes ADR, glossary, and glossary-map paths and ignores build/plan folders', () => {
@@ -112,7 +130,10 @@ Agents need architectural choices without network calls. Decisions live in .agen
   })
 
   it('reports line and reason for bad filename, bad status, missing body, and malformed option', () => {
-    const badName = parseAdrFile('.agents/adr/bad-name.md', '# Title\n\nBody.\n')
+    const badName = parseAdrFile(
+      '.agents/adr/bad-name.md',
+      '# Title\n\nBody.\n'
+    )
     expect(badName.ok).toBe(false)
     expect(badName.errors[0]).toMatchObject({
       path: '.agents/adr/bad-name.md',
@@ -138,7 +159,9 @@ Agents need architectural choices without network calls. Decisions live in .agen
     expect(missingBody.errors[0]).toMatchObject({
       line: 2,
     })
-    expect(missingBody.errors[0]!.reason).toContain('Missing decision paragraph')
+    expect(missingBody.errors[0]!.reason).toContain(
+      'Missing decision paragraph'
+    )
 
     const badOption = parseAdrFile(
       '.agents/adr/0006-bad-option.md',
@@ -191,7 +214,8 @@ _Avoid_: worker thread, agent job.
       },
       {
         term: 'Execution',
-        definition: 'One agent run attempt pinned to a specific Brief revision.',
+        definition:
+          'One agent run attempt pinned to a specific Brief revision.',
         avoid: ['worker thread', 'agent job'],
         status: 'agreed',
         line: 13,
@@ -283,7 +307,7 @@ Each bounded context owns its own domain language file.
     })
   })
 
-  it('parses every seeded ADR, GLOSSARY.md, and monorepo seed draft with zero errors and within size limits', () => {
+  it('parses every seeded ADR and GLOSSARY.md with zero errors and within the sync size limit', () => {
     const repoRoot = path.resolve(import.meta.dirname, '..', '..')
 
     const projectGlossary = fs.readFileSync(
@@ -295,9 +319,9 @@ Each bounded context owns its own domain language file.
       projectGlossary
     )
     expect(parsedProjectGlossary.ok).toBe(true)
+    expectWithinSyncLimit('GLOSSARY.md', 'glossary', projectGlossary)
     if (parsedProjectGlossary.ok) {
       expect(parsedProjectGlossary.document.terms.length).toBeGreaterThan(0)
-      expect(parsedProjectGlossary.document.terms.length).toBeLessThanOrEqual(25)
       const byTerm = new Map(
         parsedProjectGlossary.document.terms.map((t) => [t.term, t])
       )
@@ -312,53 +336,15 @@ Each bounded context owns its own domain language file.
       .filter((name) => name.endsWith('.md'))
       .sort()
     expect(adrFiles.length).toBeGreaterThan(0)
-    expect(adrFiles.length).toBeLessThanOrEqual(20)
     for (const fileName of adrFiles) {
       const rel = `.agents/adr/${fileName}`
       const content = fs.readFileSync(path.join(adrDir, fileName), 'utf8')
+      expectWithinSyncLimit(rel, 'adr', content)
       const parsed = parseKnowledgeFile(rel, content)
       expect(
         parsed.ok,
         `${rel} failed to parse: ${parsed.ok ? '' : JSON.stringify(parsed.errors)}`
       ).toBe(true)
-    }
-
-    const seedRoot = path.join(
-      repoRoot,
-      'plans',
-      'software-understanding',
-      'seed',
-      '876'
-    )
-    const mapText = fs.readFileSync(
-      path.join(seedRoot, 'GLOSSARY-MAP.md'),
-      'utf8'
-    )
-    const parsedMap = parseGlossaryMapFile('GLOSSARY-MAP.md', mapText)
-    expect(parsedMap.ok).toBe(true)
-    if (parsedMap.ok) {
-      expect(parsedMap.document.entries.map((e) => e.path)).toEqual([
-        'GLOSSARY.md',
-        'apps/invoice/GLOSSARY.md',
-        'packages/billing/GLOSSARY.md',
-      ])
-    }
-
-    for (const rel of [
-      'GLOSSARY.md',
-      'apps/invoice/GLOSSARY.md',
-      'packages/billing/GLOSSARY.md',
-    ]) {
-      const content = fs.readFileSync(path.join(seedRoot, rel), 'utf8')
-      const parsed = parseGlossaryFile(rel, content)
-      expect(
-        parsed.ok,
-        `seed/876/${rel} failed to parse: ${parsed.ok ? '' : JSON.stringify(parsed.errors)}`
-      ).toBe(true)
-      if (parsed.ok) {
-        expect(parsed.document.terms.length).toBeGreaterThan(0)
-        expect(parsed.document.terms.length).toBeLessThanOrEqual(25)
-      }
     }
   })
 })

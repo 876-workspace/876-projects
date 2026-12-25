@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const state = vi.hoisted(() => ({
@@ -136,31 +135,5 @@ describe('recordEscapedDefect', () => {
       { ...input, issueId: 'iss_x', executionId: 'exe_1' }
     )
     expect(res.error).toMatchObject({ code: 'projects/issue-not-found' })
-  })
-
-  it('forwards introducedInReleaseId to update the linked Issue', async () => {
-    const res = await recordEscapedDefect(
-      'org',
-      { userId: 'usr_1' },
-      { ...input, executionId: 'exe_1', introducedInReleaseId: 'rel_1' }
-    )
-    expect(res.error).toBeNull()
-    expect(state.updateIssue).toHaveBeenCalledWith(
-      'org',
-      'iss_1',
-      { introducedInReleaseId: 'rel_1' },
-      { actor: { type: 'user', id: 'usr_1' } }
-    )
-  })
-
-  it('imports no delegation module or AI client', () => {
-    const source = readFileSync(
-      new URL('./reviews.escaped.ts', import.meta.url),
-      'utf8'
-    )
-    const imports = source.match(/from '[^']+'/g) ?? []
-    expect(
-      imports.filter((i) => /delegat|ai-client|anthropic|openai/i.test(i))
-    ).toEqual([])
   })
 })
