@@ -45,7 +45,7 @@ export function SidebarDemo() {
         <SidebarProvider
           key={String(open)}
           defaultOpen={open}
-          className="h-[560px] min-h-0 w-auto overflow-hidden"
+          className="h-svh min-h-0 w-auto overflow-hidden"
         >
           <Sidebar
             navigation={NAVIGATION}

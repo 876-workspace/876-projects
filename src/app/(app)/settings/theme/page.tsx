@@ -83,7 +83,7 @@ export default async function ThemeSettings({
           <Input
             name="accent"
             type="color"
-            defaultValue={theme.mode === 'custom' ? theme.accent : '#255cea'}
+            defaultValue={theme.mode === 'custom' ? theme.accent : '#4f46e5'}
             disabled={!stored?.data}
           />
         </label>
