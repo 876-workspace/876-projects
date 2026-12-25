@@ -18,6 +18,7 @@ import {
 } from '@/lib/auth/access-context'
 import { resolveCreateActions } from '@/lib/auth/create-actions'
 import { getProjectsContextResult } from '@/lib/auth/context'
+import { requireSubscription } from '@/lib/auth/require-projects-context'
 import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
 import { getFeatures } from '@/lib/features'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
@@ -44,13 +45,9 @@ export async function SignedInFrame({ children }: { children: ReactNode }) {
   if (result.status === 'unavailable') redirect('/unavailable')
   if (result.status === 'no-organization') redirect('/onboarding')
 
-  const { accessStatus, orgName, role, organizations, orgId, orgSlug, userId } =
+  requireSubscription(result.context)
+  const { orgName, role, organizations, orgId, orgSlug, userId } =
     result.context
-  if (accessStatus === 'blocked') redirect('/no-access')
-  if (accessStatus !== 'active' && accessStatus !== 'trialing') {
-    if (role === 'super-admin' || role === 'admin') redirect('/onboarding')
-    redirect('/no-access')
-  }
 
   const access = await resolveAccessContext(userId, orgId)
   const session = await getAuthSession()
