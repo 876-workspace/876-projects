@@ -51,6 +51,10 @@ const redirect = vi.hoisted(() =>
 
 vi.mock('next/cache', () => ({ revalidatePath }))
 vi.mock('next/navigation', () => ({ redirect }))
+// These tests call components as plain functions, and the slot reads a context.
+vi.mock('@/design-system/adaptive/page-header/section-row-slot', () => ({
+  SectionRowSlot: () => null,
+}))
 
 const ok = <T>(data: T): Promise<Result<T>> => Promise.resolve({ data, error: null })
 const err = (code: string, message: string): Promise<Result<never>> =>
