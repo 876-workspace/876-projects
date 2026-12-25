@@ -933,7 +933,9 @@ export async function upsertHarnessModelBinding(data: {
       impliedOptions: data.impliedOptions ?? {},
     },
     update: {
-      modelKey: data.modelKey,
+      // Retarget only a row that was read and allowed to move. A row created
+      // since the read keeps its model, and the check below reports it.
+      ...(existing ? { modelKey: data.modelKey } : {}),
       displayName: data.displayName,
       status: data.status,
       optionDescriptors: data.optionDescriptors ?? [],
@@ -1034,7 +1036,8 @@ export async function upsertModelAliasRecord(data: {
     },
     create: { ...data, tenantId, ...identity },
     update: {
-      modelKey: merged.data.modelKey,
+      // As for harness models: never move a row this call did not read.
+      ...(existing ? { modelKey: merged.data.modelKey } : {}),
       sourceKey: merged.data.sourceKey,
       lastSeenAt: data.lastSeenAt,
     },
