@@ -63,13 +63,6 @@ export function PhoneTopBar({
   const titleVisible =
     config.title === 'after-scroll' && collapsed.collapsed && Boolean(title)
 
-  // A root list has no back button: its actions float over the title row.
-  const reserve = !reservesTopBarRow(config)
-    ? 'none'
-    : back
-      ? 'bar'
-      : 'float'
-
   return (
     <>
       <div
@@ -77,7 +70,7 @@ export function PhoneTopBar({
         data-slot="topbar-space"
         data-console-ds=""
         data-topbar={name}
-        data-reserve={reserve}
+        data-reserve={reservesTopBarRow(config) ? 'bar' : 'none'}
         className="ds-topbar-space"
       />
       {config.title === 'none' ? null : (
@@ -153,9 +146,14 @@ function TopBarActions({
 
   let primaryButton: React.ReactNode = null
   if (primary) {
-    const icon = primary.icon
-      ? React.cloneElement(primary.icon, { className: 'size-5', 'aria-hidden': true })
-      : <Plus className="size-5" aria-hidden="true" />
+    const icon = primary.icon ? (
+      React.cloneElement(primary.icon, {
+        className: 'size-5',
+        'aria-hidden': true,
+      })
+    ) : (
+      <Plus className="size-5" aria-hidden="true" />
+    )
     primaryButton =
       primary.kind === 'link' && !primary.disabled ? (
         <Link

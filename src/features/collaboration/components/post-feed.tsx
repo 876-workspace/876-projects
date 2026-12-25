@@ -647,7 +647,7 @@ export function PostThread({
         </Button>
       ) : null}
       {error ? <p role="alert">{error}</p> : null}
-      <div className="bg-background border-line sticky bottom-[calc(var(--projects-mobile-fab-bottom)+0.5rem)] mt-4 border-t py-3 sm:bottom-0">
+      <div className="bg-background border-line compact:bottom-(--console-dock-clearance) sticky bottom-0 mt-4 border-t py-3">
         {root.locked ? (
           <p role="status" className="text-fg-muted text-sm">
             Replies are turned off for this post.

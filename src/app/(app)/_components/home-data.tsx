@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { Suspense } from 'react'
 import { completedScopeSchema } from '@876/projects/contracts'
 
+import { Pencil } from '@/components/ui/icons'
 import { DashboardData } from '@/features/insights/dashboard-data'
 import { loadHomeDashboard } from '@/features/insights/load'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
@@ -100,6 +101,7 @@ export async function HomeData({
               {
                 id: 'home.customize',
                 label: 'Customize',
+                icon: <Pencil aria-hidden />,
                 kind: 'link',
                 href: '/?customize=1',
                 placement: 'overflow',

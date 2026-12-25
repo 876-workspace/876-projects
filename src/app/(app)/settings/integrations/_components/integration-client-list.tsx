@@ -10,6 +10,7 @@ import { CompleteList } from '@/features/lists/complete-list'
 import { RecordName } from '@/features/lists/list-cells'
 import { ListRowMenu, phoneRowActions } from '@/features/lists/list-row-menu'
 import type { ListRowAction } from '@/features/lists/list-types'
+import { useConfirm } from '@/features/lists/use-confirm'
 import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
 import type { ListLoadError } from '@/design-system/adaptive/resource-list/types'
 import { Callout } from '@/design-system/data/callout'
@@ -24,7 +25,10 @@ const statusOf = ({ revokedAt }: IntegrationClient) =>
   revokedAt === null ? 'Active' : 'Revoked'
 
 const Status = ({ client }: { client: IntegrationClient }) => (
-  <Badge variant="dot" tone={client.revokedAt === null ? 'positive' : 'neutral'}>
+  <Badge
+    variant="dot"
+    tone={client.revokedAt === null ? 'positive' : 'neutral'}
+  >
     {statusOf(client)}
   </Badge>
 )
@@ -55,7 +59,11 @@ const SEARCH = {
 const HEADER = {
   title: <PageTitle>Integrations</PageTitle>,
   actions: [
-    newAction('settings.integrations', '/settings/integrations/new', 'New client'),
+    newAction(
+      'settings.integrations',
+      '/settings/integrations/new',
+      'New client'
+    ),
   ],
 }
 
@@ -70,6 +78,7 @@ export function ProjectsIntegrationClientList({
   const router = useRouter()
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [error, setError] = useState<ClientAppError | null>(null)
+  const { ask, dialog } = useConfirm()
 
   const { columns, phoneRow } = useMemo(() => {
     async function revoke(clientId: string) {
@@ -93,7 +102,14 @@ export function ProjectsIntegrationClientList({
               label: 'Revoke',
               destructive: true,
               disabled: pendingId === row.id,
-              onSelect: () => void revoke(row.id),
+              onSelect: () =>
+                ask({
+                  title: `Revoke ${row.name}?`,
+                  description:
+                    'It stops working straight away. This can’t be undone.',
+                  submitLabel: 'Revoke',
+                  run: () => void revoke(row.id),
+                }),
             },
           ]
         : []
@@ -146,7 +162,7 @@ export function ProjectsIntegrationClientList({
         actions: (row: IntegrationClient) => phoneRowActions(actionsOf(row)),
       },
     }
-  }, [pendingId, router])
+  }, [ask, pendingId, router])
 
   return (
     <CompleteList
@@ -172,6 +188,7 @@ export function ProjectsIntegrationClientList({
           {error.message}
         </Callout>
       ) : null}
+      {dialog}
     </CompleteList>
   )
 }

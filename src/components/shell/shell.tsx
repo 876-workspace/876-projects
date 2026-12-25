@@ -4,7 +4,6 @@ import { readInteractionPreferences } from '@/lib/personalization/interaction-pr
 import { readPersonalTheme } from '@/lib/personalization/personal-theme'
 import { PersonalThemeBridge } from './personal-theme-bridge.js'
 import { Suspense, type ReactNode } from 'react'
-import { cn } from '@/lib/utils'
 import { cookies } from 'next/headers'
 
 import type { AppSwitcherApp } from '@/components/ui/components/app-switcher'
@@ -199,28 +198,27 @@ export async function Shell({
                         inspector. */}
                     <DockHost>
                       <AppShellMain>
+                        {/* Medium and expanded only: on phones the ring and
+                            the timer sit in the top bar's actions capsule. */}
                         {canTrackTime || showUsageRing ? (
-                          <div
-                            className={cn(
-                              'ds-float-strip',
-                              !canTrackTime && 'compact:hidden'
-                            )}
-                            data-timer={canTrackTime ? '' : undefined}
-                          >
-                            <div className="ds-float-strip-inner">
-                              {showUsageRing ? (
-                                <RegularOnly>
+                          <RegularOnly>
+                            <div
+                              className="ds-float-strip compact:hidden"
+                              data-timer={canTrackTime ? '' : undefined}
+                            >
+                              <div className="ds-float-strip-inner">
+                                {showUsageRing ? (
                                   <UsageControl
                                     key={viewerKey}
                                     viewer={viewer}
                                   />
-                                </RegularOnly>
-                              ) : null}
-                              {canTrackTime ? (
-                                <GlobalTimer key={viewerKey} />
-                              ) : null}
+                                ) : null}
+                                {canTrackTime ? (
+                                  <GlobalTimer key={`timer:${viewerKey}`} />
+                                ) : null}
+                              </div>
                             </div>
-                          </div>
+                          </RegularOnly>
                         ) : null}
                         {/* The phone shell: the top bar and its in-flow
                             reserve, the dock and More. */}
@@ -235,6 +233,13 @@ export async function Shell({
                             showUsageRing ? (
                               <CompactOnly>
                                 <UsageControl key={viewerKey} viewer={viewer} />
+                              </CompactOnly>
+                            ) : null
+                          }
+                          timer={
+                            canTrackTime ? (
+                              <CompactOnly>
+                                <GlobalTimer key={`timer:${viewerKey}`} />
                               </CompactOnly>
                             ) : null
                           }

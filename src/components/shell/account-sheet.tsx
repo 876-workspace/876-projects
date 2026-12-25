@@ -14,6 +14,7 @@ import { clearLastUsageSummaries } from '@/features/usage/last-usage-summary'
 import { request } from '@/lib/client/request'
 
 import { Overlay } from '@/design-system/adaptive/overlay/overlay'
+import { clearListRestore } from '@/design-system/adaptive/resource-list/use-list-restore'
 import {
   GroupedList,
   GroupedListRow,
@@ -51,6 +52,7 @@ function useAccountActions(currentOrgId: string | undefined) {
     try {
       await request<unknown>('/api/auth/logout', { method: 'POST' })
       clearLastUsageSummaries()
+      clearListRestore()
       window.location.assign('/login')
     } finally {
       setPending(false)
@@ -70,6 +72,7 @@ function useAccountActions(currentOrgId: string | undefined) {
         console.error('[projects.switch_org.failed]', result.error)
         return
       }
+      clearListRestore()
       window.location.assign('/')
     } finally {
       setSwitchingOrgId(null)

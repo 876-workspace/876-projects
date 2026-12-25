@@ -342,6 +342,15 @@ describe('PhoneShell', () => {
     expect(screen.queryByTestId('usage')).toBeNull()
   })
 
+  it('keeps the timer in the top bar on records, where an Issue opens it', () => {
+    renderShell('/issues/PROJ-1', {
+      timer: <span data-testid="timer">timer</span>,
+    })
+    expect(
+      screen.getByTestId('timer').closest('[data-slot="topbar-status"]')
+    ).not.toBeNull()
+  })
+
   it('shows the account rows and sign out in More', async () => {
     renderShell('/', { chrome: CHROME })
     const { more } = await openMore()

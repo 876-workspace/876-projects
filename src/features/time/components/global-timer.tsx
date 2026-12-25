@@ -1,9 +1,12 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 
+import { Clock } from '@/components/ui/icons'
+import { Overlay } from '@/design-system/adaptive/overlay/overlay'
+import { useIsCompact } from '@/design-system/adaptive/environment/use-size-class'
 import { Button } from '@/design-system/primitives/button'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import {
@@ -25,6 +28,8 @@ const LONG_RUNNING_SECONDS = 4 * 60 * 60
 
 export function GlobalTimer() {
   const router = useRouter()
+  const compact = useIsCompact()
+  const anchor = useRef<HTMLButtonElement>(null)
   const [open, setOpen] = useState(false)
   const [timer, setTimer] = useState<TimerState>(undefined)
   const [options, setOptions] = useState<TimeEntryProjectOption[] | null>(null)
@@ -148,93 +153,132 @@ export function GlobalTimer() {
     }
   }
 
+  function change(next: boolean) {
+    if (pending) return
+    setError(null)
+    setIssueTarget(null)
+    if (next) {
+      setOptions(null)
+      setReloading(true)
+    }
+    setOpen(next)
+  }
+
+  const label = longRunning
+    ? 'Timer running for 4+ hours'
+    : timer
+      ? 'Timer running'
+      : 'Time tracker'
+  const panel = (
+    <>
+      {error ? <p role="alert">{error}</p> : null}
+      {reloading || timer === undefined || (timer === null && !options) ? (
+        !error ? (
+          <p role="status">Loading timer…</p>
+        ) : null
+      ) : timer ? (
+        <fieldset disabled={pending}>
+          <TimerControl
+            variant="bar"
+            timer={timer}
+            onStart={() => undefined}
+            onStop={() => void mutate('stop')}
+            onDiscard={() => void mutate('discard')}
+          />
+        </fieldset>
+      ) : options?.length ? (
+        <fieldset disabled={pending} className="space-y-2">
+          <label className="block text-sm" htmlFor="global-timer-project">
+            Project
+          </label>
+          <NativeSelect
+            id="global-timer-project"
+            value={selectedProject}
+            onChange={(event) => {
+              setIssueTarget(null)
+              setProject(event.target.value)
+            }}
+          >
+            {!selectedProject ? (
+              <option value="">Choose a project</option>
+            ) : null}
+            {options.map(({ id, name }) => (
+              <option key={id} value={id}>
+                {name}
+              </option>
+            ))}
+          </NativeSelect>
+          {issueTarget ? (
+            <p className="text-sm">Issue: {issueTarget.issueIdentifier}</p>
+          ) : null}
+          <Button
+            size="sm"
+            disabled={!selectedProject}
+            onClick={() => void mutate('start')}
+          >
+            Start timer
+          </Button>
+          <p className="text-sm">Log a duration ending now</p>
+          <div className="flex flex-wrap gap-1">
+            {([15, 30, 60] as const).map((minutes) => (
+              <Button
+                key={minutes}
+                size="sm"
+                variant="outline"
+                disabled={!selectedProject}
+                onClick={() => void mutate(minutes)}
+              >
+                Log {minutes} min
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+      ) : (
+        <p>No projects available for time tracking.</p>
+      )}
+    </>
+  )
+
+  // On a phone this is one item of the top bar's capsule, there only while a
+  // timer runs, and it opens a sheet. More and an Issue open the same sheet.
+  if (compact)
+    return (
+      <>
+        {timer ? (
+          <button
+            ref={anchor}
+            type="button"
+            aria-label={label}
+            aria-haspopup="dialog"
+            aria-expanded={open}
+            data-slot="topbar-timer"
+            data-long={longRunning ? '' : undefined}
+            className="ds-topbar-button ds-topbar-timer"
+            onClick={() => change(true)}
+          >
+            <Clock aria-hidden="true" className="size-5" />
+          </button>
+        ) : null}
+        <Overlay
+          id="time.tracker"
+          intent="picker"
+          title="Time tracker"
+          open={open}
+          onOpenChange={change}
+          anchor={anchor}
+        >
+          <div className="space-y-3">{panel}</div>
+        </Overlay>
+      </>
+    )
+
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (pending) return
-        setError(null)
-        setIssueTarget(null)
-        if (next) {
-          setOptions(null)
-          setReloading(true)
-        }
-        setOpen(next)
-      }}
-    >
+    <Popover open={open} onOpenChange={change}>
       <PopoverTrigger render={<Button variant="outline" size="sm" />}>
-        {longRunning
-          ? 'Timer running for 4+ hours'
-          : timer
-            ? 'Timer running'
-            : 'Time tracker'}
+        {label}
       </PopoverTrigger>
       <PopoverContent align="end" className="w-72 space-y-3">
-        {error ? <p role="alert">{error}</p> : null}
-        {reloading || timer === undefined || (timer === null && !options) ? (
-          !error ? (
-            <p role="status">Loading timer…</p>
-          ) : null
-        ) : timer ? (
-          <fieldset disabled={pending}>
-            <TimerControl
-              variant="bar"
-              timer={timer}
-              onStart={() => undefined}
-              onStop={() => void mutate('stop')}
-              onDiscard={() => void mutate('discard')}
-            />
-          </fieldset>
-        ) : options?.length ? (
-          <fieldset disabled={pending} className="space-y-2">
-            <label className="block text-sm" htmlFor="global-timer-project">
-              Project
-            </label>
-            <NativeSelect
-              id="global-timer-project"
-              value={selectedProject}
-              onChange={(event) => {
-                setIssueTarget(null)
-                setProject(event.target.value)
-              }}
-            >
-              {!selectedProject ? (
-                <option value="">Choose a project</option>
-              ) : null}
-              {options.map(({ id, name }) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
-              ))}
-            </NativeSelect>
-            {issueTarget ? (
-              <p className="text-sm">Issue: {issueTarget.issueIdentifier}</p>
-            ) : null}
-            <Button
-              size="sm"
-              disabled={!selectedProject}
-              onClick={() => void mutate('start')}
-            >
-              Start timer
-            </Button>
-            <p className="text-sm">Log a duration ending now</p>
-            <div className="flex flex-wrap gap-1">
-              {([15, 30, 60] as const).map((minutes) => (
-                <Button
-                  key={minutes}
-                  size="sm"
-                  variant="outline"
-                  disabled={!selectedProject}
-                  onClick={() => void mutate(minutes)}
-                >
-                  Log {minutes} min
-                </Button>
-              ))}
-            </div>
-          </fieldset>
-        ) : (
-          <p>No projects available for time tracking.</p>
-        )}
+        {panel}
       </PopoverContent>
     </Popover>
   )

@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Pencil } from '@/components/ui/icons'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 import { isIssueActiveWork } from '@876/projects/issue-state'
@@ -283,6 +284,7 @@ export async function ProjectDetailData({
                   kind: 'link' as const,
                   href: `${projectHref}?customize=1`,
                   label: 'Customize',
+                  icon: <Pencil aria-hidden />,
                   placement: 'overflow' as const,
                 },
               ]),
