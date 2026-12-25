@@ -1,4 +1,5 @@
 import { scopesOverlap } from '@876/projects/path-claims'
+import { agentSessionState, type RuntimeStatus } from '@876/projects/contracts'
 import type {
   AcknowledgeExecutionRequest,
   ClaimExecutionRequest,
@@ -1741,21 +1742,67 @@ export async function executionBoard(
       startedAt: true,
       lastHeartbeatAt: true,
       issue: { select: { identifier: true, creatorActorId: true } },
+      execution: {
+        select: {
+          startedAt: true,
+          createdAt: true,
+          lastServerActivityAt: true,
+          run: { select: { status: true } },
+          runtimeBinding: {
+            select: {
+              runtimeStatus: true,
+              heartbeatAt: true,
+              runtimeUpdatedAt: true,
+              authority: true,
+            },
+          },
+        },
+      },
     },
     orderBy: [{ startedAt: 'asc' }, { id: 'asc' }],
   })
-  const claims: ExecutionBoardClaim[] = liveClaims.map((claim) => ({
-    issueIdentifier:
-      (claim.issue as { creatorActorId?: string | null }).creatorActorId ===
-      UNPLANNED_ACTOR_ID
-        ? null
-        : claim.issue.identifier,
-    executionId: claim.executionId,
-    ownerUserId: claim.ownerUserId,
-    ownerName: claim.ownerName,
-    claimedAt: Number(claim.startedAt),
-    expiresAt: null,
-  }))
+  const iso = (value: bigint | null) =>
+    value === null ? null : new Date(Number(value) * 1000).toISOString()
+  const claims: ExecutionBoardClaim[] = liveClaims.map((claim) => {
+    const execution = claim.execution
+    const binding = execution.runtimeBinding
+    const heartbeat = binding?.heartbeatAt ?? binding?.runtimeUpdatedAt ?? null
+    const effectiveHeartbeat =
+      binding &&
+      binding.authority !== 'projects' &&
+      ['starting', 'connected', 'running'].includes(binding.runtimeStatus)
+        ? latestOf(heartbeat, execution.lastServerActivityAt)
+        : heartbeat
+    const state = TERMINAL_RUN_STATUSES.includes(execution.run.status)
+      ? 'ended'
+      : agentSessionState(
+          {
+            endedAt: null,
+            startedAt: iso(execution.startedAt ?? execution.createdAt)!,
+            lastActivityAt: iso(execution.lastServerActivityAt),
+            process: binding
+              ? {
+                  status: binding.runtimeStatus as RuntimeStatus,
+                  heartbeatAt: iso(effectiveHeartbeat),
+                }
+              : null,
+          },
+          now * 1000
+        )
+    return {
+      issueIdentifier:
+        claim.issue.creatorActorId === UNPLANNED_ACTOR_ID
+          ? null
+          : claim.issue.identifier,
+      executionId: claim.executionId,
+      ownerUserId: claim.ownerUserId,
+      ownerName: claim.ownerName,
+      state: state === 'active' ? 'running' : state,
+      ageSeconds: Math.max(0, now - Number(claim.startedAt)),
+      claimedAt: Number(claim.startedAt),
+      expiresAt: null,
+    }
+  })
   const nameByUser = new Map<string, string>()
   const ownerByExecution = new Map<
     string,

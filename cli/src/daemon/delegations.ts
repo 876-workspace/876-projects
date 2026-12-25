@@ -121,6 +121,10 @@ import {
   guardWorkerPrompt,
   loadLaunchBrief,
 } from './launch/worker-prompt.js'
+import {
+  discardWorkerPrompt,
+  workerPromptInput,
+} from '../harnesses/worker-prompt-input.js'
 import { buildWorkerEnv, forwardInjectedEnv } from './launch/worker-env.js'
 import { prepareWorkspace } from './launch/workspace.js'
 import {
@@ -1026,7 +1030,11 @@ export async function startDelegation(
       const memoryMaxMb =
         options.workerMemoryMaxMb ??
         (await machineConfig(options.homeDir)).workerMemoryMaxMb
-      const workerCommand = forwardInjectedEnv(command, injection)
+      const workerCommand = await workerPromptInput(
+        forwardInjectedEnv(command, injection),
+        route.harness,
+        options.homeDir
+      )
       const worker = memoryMaxMb
         ? scopedWorkerCommand(workerCommand, executionId, undefined, {
             memoryMaxMb,
@@ -1175,14 +1183,20 @@ export async function startDelegation(
   }
 
   let launched
+  let workerCommand: string[] | undefined
   try {
+    workerCommand = await workerPromptInput(
+      forwardInjectedEnv(command, injection),
+      route.harness,
+      options.homeDir
+    )
     launched = await engine.launch(
       {
         runId: execution.runId,
         executionId,
         parentExecutionId: execution.parentExecutionId ?? undefined,
         briefId: brief.id,
-        command: forwardInjectedEnv(command, injection),
+        command: workerCommand,
         env: childEnv.env,
         cwd,
         maxRuntimeMs,
@@ -1208,6 +1222,7 @@ export async function startDelegation(
       launchRuntime
     )
   } catch (error) {
+    await discardWorkerPrompt(workerCommand)
     await settleDelegation(engine, api, executionId, options.observerTokens)
     throw error
   }

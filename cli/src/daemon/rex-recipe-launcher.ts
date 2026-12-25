@@ -2,6 +2,7 @@ import { readFile, unlink } from 'node:fs/promises'
 
 import type { ProjectsClient } from '@876/projects'
 
+import { discardWorkerPrompt } from '../harnesses/worker-prompt-input.js'
 import { machineId } from './machine.js'
 import { RexClient } from '../runtimes/rex-client.js'
 import { RexLaunchError, runInRex } from '../runtimes/rex-runner.js'
@@ -92,6 +93,9 @@ export async function startRexRecipe(
       },
       input.client ?? new RexClient()
     )
+  } catch (error) {
+    await discardWorkerPrompt(command)
+    throw error
   } finally {
     if (input.envFile) await unlink(input.envFile).catch(() => undefined)
   }

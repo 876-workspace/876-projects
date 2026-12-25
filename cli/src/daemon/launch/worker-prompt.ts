@@ -86,6 +86,7 @@ export function buildWorkerPreamble({
           `This continues earlier work on the same Brief: ${continuationNote} Continue from the existing changes; do not start over.`,
         ]
       : []),
+    'Before reporting implementation work in a pnpm workspace, run eight76 check --changed from your worktree as your main check, plus any checks required by the Brief. Report the exact commands and observed results.',
     'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.',
     'If 876 refuses a call or its tools are unavailable, do the work anyway, note the 876 problem in your report, and end your reply with a report: what changed, each check as command, result, and observed or not run, and what is left.',
     ...(briefBody

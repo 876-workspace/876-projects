@@ -41,6 +41,7 @@ import type {
   ExecutionReport,
 } from '@876/projects'
 
+import { discardWorkerPrompt } from '../harnesses/worker-prompt-input.js'
 import { catalogHarnessKey } from '../harness.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
 
@@ -3883,6 +3884,7 @@ export class Engine {
       patch: { phase: 'exited', exit: record },
     })
     if (wasQueued) await this.removeQueuedEnv(entry.id)
+    await discardWorkerPrompt(entry.launch?.command)
     this.notifyAdmission(entry)
     if (this.stopped) return
     void this.admitQueued()
