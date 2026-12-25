@@ -176,6 +176,7 @@ export const MCP_TOOL_POLICY: Record<string, McpToolPolicyEntry> = {
   'docs_reference.get': read('documentation.read'),
   'docs_error.list': read('documentation.read'),
   'docs_error.get': read('documentation.read'),
+  'docs_page.get': read('documentation.read'),
   'docs_page.search': read('documentation.read'),
   'docs_coverage.get': read('documentation.read'),
   'docs.write': {

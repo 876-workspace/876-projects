@@ -147,11 +147,13 @@ import {
   operatorActorBodySchema,
   updateStepBodySchema,
   listChecksQuerySchema,
+  listRunsQuerySchema,
   cleanupReceiptParamsSchema,
   upsertCleanupReceiptBodySchema,
   runFinalizeBodySchema,
 } from './delivery.schemas.js'
 import * as service from './delivery.service.js'
+import { listOrganizationRuns as listOrganizationRunsService } from './delivery.run-list.js'
 import { finalizeRun as finalizeRunService } from './delivery.run-finalize.js'
 import { isAgentCaller } from './delivery.decision-approval.js'
 import { prisma } from '../../db/index.js'
@@ -336,6 +338,22 @@ export async function listRuns(req: Request, res: Response) {
           error: null,
         },
     `/v1/organizations/${params.organizationId}/delivery/issues/${params.issueRef}/runs`
+  )
+}
+
+/** Runs of every project the caller may read. */
+export async function listOrganizationRuns(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const scope = getRequestProjectAccessScope(res)
+  return sendProjectsList(
+    res,
+    await listOrganizationRunsService(
+      params.organizationId,
+      listRunsQuerySchema.parse(req.query),
+      // A missing scope reads nothing.
+      scope?.unrestricted ? undefined : [...(scope?.readableIds ?? [])]
+    ),
+    `/v1/organizations/${params.organizationId}/delivery/runs`
   )
 }
 

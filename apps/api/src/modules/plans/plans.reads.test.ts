@@ -24,6 +24,7 @@ vi.mock('../../db/index.js', () => ({
 import {
   findPlanByRefInProject,
   listPlanPhaseSummaries,
+  listPlans,
 } from './plans.reads.js'
 
 describe('plans.reads project and phase query helpers', () => {
@@ -74,5 +75,21 @@ describe('plans.reads project and phase query helpers', () => {
       orderBy: [{ number: 'asc' }, { position: 'asc' }],
       select: { id: true, number: true, title: true, status: true },
     })
+  })
+
+  it('listPlans filters by the folder of an imported Plan within tenant and project', async () => {
+    prismaMock.plan.findMany.mockResolvedValue([])
+
+    await listPlans('prjten_1', 'prj_1', { limit: 10, folder: 'short-reads' })
+
+    expect(prismaMock.plan.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({
+          tenantId: 'prjten_1',
+          projectId: 'prj_1',
+          sourceRef: 'plan:short-reads',
+        }),
+      })
+    )
   })
 })
