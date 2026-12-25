@@ -200,13 +200,6 @@ export const SETTINGS_GROUPS: SettingsNavGroup[] = [
         requires: { module: 'custom-data', permission: 'settings.view' },
       },
       {
-        label: 'Dashboard',
-        icon: 'templates',
-        availability: 'available',
-        href: '/settings/dashboard',
-        requires: { permission: 'settings.edit' },
-      },
-      {
         label: 'Templates',
         icon: 'templates',
         availability: 'available',

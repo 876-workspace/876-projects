@@ -183,7 +183,7 @@ export function RecentlyCompletedCard({
       : undefined
 
   return (
-    <Section className="lg:col-span-5">
+    <Section>
       <SectionHeader
         title="Recently completed"
         action={

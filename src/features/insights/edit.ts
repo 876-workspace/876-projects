@@ -59,46 +59,54 @@ export function addTile(
   ]
 }
 
-export const removeTile = (
-  tiles: readonly DashboardTile[],
+export const removeTile = <T extends DashboardTile>(
+  tiles: readonly T[],
   id: string
-): DashboardTile[] => tiles.filter((tile) => tile.id !== id)
+): T[] => tiles.filter((tile) => tile.id !== id)
 
-/** Moves a tile one place up (-1) or down (1); the ends stay put. */
-export function moveTile(
-  tiles: readonly DashboardTile[],
+/** Moves a tile to a position; out of range positions stop at the ends. */
+export function moveTileTo<T extends DashboardTile>(
+  tiles: readonly T[],
   id: string,
-  step: -1 | 1
-): DashboardTile[] {
+  position: number
+): T[] {
   const next = [...tiles]
   const from = next.findIndex((tile) => tile.id === id)
-  const to = from + step
-  if (from < 0 || to < 0 || to >= next.length) return next
-  ;[next[from], next[to]] = [next[to]!, next[from]!]
+  if (from < 0) return next
+  const [moved] = next.splice(from, 1)
+  next.splice(Math.max(0, Math.min(position, next.length)), 0, moved!)
   return next
 }
 
-const change = (
-  tiles: readonly DashboardTile[],
+/** Moves a tile one place up (-1) or down (1); the ends stay put. */
+export const moveTile = <T extends DashboardTile>(
+  tiles: readonly T[],
+  id: string,
+  step: -1 | 1
+): T[] =>
+  moveTileTo(tiles, id, tiles.findIndex((tile) => tile.id === id) + step)
+
+const change = <T extends DashboardTile>(
+  tiles: readonly T[],
   id: string,
   part: Partial<DashboardTile>
-): DashboardTile[] =>
+): T[] =>
   tiles.map((tile) => (tile.id === id ? { ...tile, ...part } : tile))
 
-export const resizeTile = (
-  tiles: readonly DashboardTile[],
+export const resizeTile = <T extends DashboardTile>(
+  tiles: readonly T[],
   id: string,
   size: InsightSize
 ) => change(tiles, id, { size })
 
-export const setTileScope = (
-  tiles: readonly DashboardTile[],
+export const setTileScope = <T extends DashboardTile>(
+  tiles: readonly T[],
   id: string,
   scope: DashboardScope
 ) => change(tiles, id, { scope })
 
-export const setTilePeriod = (
-  tiles: readonly DashboardTile[],
+export const setTilePeriod = <T extends DashboardTile>(
+  tiles: readonly T[],
   id: string,
   period: InsightPeriod
 ) => change(tiles, id, { period })

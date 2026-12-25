@@ -6,7 +6,6 @@ import type {
   CustomModuleLink,
   CustomModuleStatus,
   CustomRecord,
-  DashboardWidget,
 } from '@876/projects/contracts'
 
 import { request } from './request.js'
@@ -226,49 +225,6 @@ export const customModuleLinksClient = {
   remove(moduleId: string, recordId: string, linkId: string) {
     return request<{ object: string; id: string; deleted: true }>(
       `${modulePath(moduleId)}/records/${encodeURIComponent(recordId)}/links/${encodeURIComponent(linkId)}`,
-      { method: 'DELETE' }
-    )
-  },
-}
-
-export const dashboardWidgetsClient = {
-  list() {
-    return request<ListResponse<DashboardWidget>>('/api/dashboard-widgets')
-  },
-  create(params: {
-    kind: 'record-count' | 'status-breakdown' | 'recent-records'
-    moduleId: string
-    userId?: string | null
-    config?: Record<string, unknown>
-    position?: number
-  }) {
-    return request<DashboardWidget>('/api/dashboard-widgets', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(params),
-    })
-  },
-  update(
-    widgetId: string,
-    params: {
-      kind?: 'record-count' | 'status-breakdown' | 'recent-records'
-      userId?: string | null
-      config?: Record<string, unknown>
-      position?: number
-    }
-  ) {
-    return request<DashboardWidget>(
-      `/api/dashboard-widgets/${encodeURIComponent(widgetId)}`,
-      {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify(params),
-      }
-    )
-  },
-  remove(widgetId: string) {
-    return request<{ object: string; id: string; deleted: true }>(
-      `/api/dashboard-widgets/${encodeURIComponent(widgetId)}`,
       { method: 'DELETE' }
     )
   },

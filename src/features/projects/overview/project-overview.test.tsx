@@ -41,6 +41,7 @@ vi.mock('./project-client.js', () => ({
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
+  useParams: () => ({ projectId: 'prj_1' }),
 }))
 vi.mock('@/components/ui/components/sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
@@ -508,6 +509,21 @@ describe('progress', () => {
       await screen.findByRole('link', { name: 'ALP-1 Fix it' })
     ).toHaveAttribute('href', '/issues/ALP-1')
     expect(mocks.drilldown).toHaveBeenCalledWith('prj_1', 'work', 'completed')
+  })
+})
+
+describe('tiles', () => {
+  it('keeps the other tiles when one fails', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderOverview({ activeIssues: null as never })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Active work could not be loaded'
+    )
+    expect(
+      screen.getByRole('region', { name: 'Needs attention' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('meter', { name: 'Completed' })).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 })
 
