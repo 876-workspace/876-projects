@@ -52,6 +52,14 @@ beforeEach(async () => {
     maxWorkers: 3,
     commit: '1f880227',
     api: () => api,
+    rexClient: {
+      version: async () => ({ rex_version: '0.0.0', api_revision: 0 }),
+      server: async () => ({
+        rex_version: '0.0.0',
+        api_revision: 0,
+        instance_id: 'test',
+      }),
+    } as never,
     timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
     readPressure: async () => 'some avg10=0.00',
