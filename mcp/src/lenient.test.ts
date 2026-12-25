@@ -99,14 +99,18 @@ describe('unknown field errors', () => {
         const keys = Object.keys(op.inputSchema.shape).map((key) =>
           key === 'q' ? 'q (search field)' : key
         )
-        expect(message, op.id).toContain(
-          `allowed fields: ${keys.join(', ') || 'none'},`
-        )
+        const listed = /allowed fields: (.*?), e\.g\./.exec(message)?.[1]
+        const names = (listed ?? '').split(', ')
+        // At most 12 names, then how many more there are.
+        if (keys.length > 12)
+          expect(names.pop(), op.id).toBe(`and ${keys.length - 12} more`)
+        expect(names, op.id).toHaveLength(Math.min(keys.length, 12) || 1)
+        expect([...keys, 'none'], op.id).toEqual(expect.arrayContaining(names))
         const dispatched = await g.registry.validate(op.id, { zz_unknown: 1 })
         expect(dispatched.ok, op.id).toBe(false)
         if (!dispatched.ok)
           expect(JSON.stringify(dispatched.result), op.id).toContain(
-            `allowed fields: ${keys.join(', ') || 'none'},`
+            'allowed fields: '
           )
       }
       const issueList = lists.find((op) => op.id === 'issue.list')

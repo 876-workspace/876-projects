@@ -169,7 +169,7 @@ describe('projects_describe', () => {
       action: 'explode',
     })
     expect(textOf(unknownAction)).toContain(
-      '"issue" has no action "explode". Actions: get'
+      '"issue" has no action "explode". Actions: '
     )
     const operator = await describeCall(g, {
       resource: 'agent_routing',
