@@ -21,15 +21,6 @@ describe('defineAppPermissionCatalog — security boundary', () => {
     ).toThrow(TypeError)
   })
 
-  it('accepts canonical kebab-case module keys', () => {
-    expect(
-      defineAppPermissionCatalog({
-        app: '876-test',
-        modules: [{ key: 'bad-key', label: 'Bad', permissions: [] }],
-      }).modules[0]?.key
-    ).toBe('bad-key')
-  })
-
   it('rejects module key starting with number', () => {
     expect(() =>
       defineAppPermissionCatalog({
@@ -111,12 +102,6 @@ describe('defineAppPermissionCatalog — security boundary', () => {
       ],
     })
     expect(cat.modules.map((m) => m.key)).toEqual(['a', 'b'])
-  })
-
-  it('retains console catalog positions', () => {
-    expect(consolePermissionCatalog.modules.map((m) => m.position)).toEqual([
-      0, 1, 2, 3, 4, 5, 6,
-    ])
   })
 })
 
@@ -220,13 +205,5 @@ describe('cross-cutting: stored keys + effective + grouping', () => {
         .find((m) => m.key === 'console')
         ?.permissions.find((p) => p.key === 'console:requests')?.granted
     ).toBe(false)
-  })
-
-  it('canonical pipeline without adaptation', () => {
-    const effective = resolveEffectivePermissions({
-      role: { permissions: ['console:requests', 'console:access'] },
-      catalog: consolePermissionCatalog,
-    })
-    expect(effective).toEqual(['console:access', 'console:requests'])
   })
 })

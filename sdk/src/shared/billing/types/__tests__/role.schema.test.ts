@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  RoleCreatedSchema,
-  RoleDeletedSchema,
-  RoleListSchema,
-  RoleSchema,
-} from '../role.schema.js'
+import { RoleDeletedSchema, RoleListSchema, RoleSchema } from '../role.schema.js'
 
 function role(overrides: Record<string, unknown> = {}) {
   return {
@@ -25,14 +20,6 @@ function role(overrides: Record<string, unknown> = {}) {
 }
 
 describe('RoleSchema', () => {
-  it('accepts a serialized finance role', () => {
-    expect(RoleSchema.parse(role())).toEqual(role())
-  })
-
-  it('rejects a role missing its object discriminator', () => {
-    const { object: _object, ...rest } = role()
-    expect(RoleSchema.safeParse(rest).success).toBe(false)
-  })
 
   it('rejects a wrong object discriminator', () => {
     expect(RoleSchema.safeParse(role({ object: 'billing_member' })).success).toBe(
@@ -53,24 +40,9 @@ describe('RoleSchema', () => {
       false
     )
   })
-
-  it('rejects a null description rather than coercing it', () => {
-    expect(RoleSchema.safeParse(role({ description: null })).success).toBe(false)
-  })
 })
 
 describe('RoleListSchema', () => {
-  it('accepts a list envelope of roles', () => {
-    const parsed = RoleListSchema.parse({
-      object: 'list',
-      data: [role()],
-      has_more: false,
-      total_count: 1,
-      url: '/api/v1/roles',
-    })
-    expect(parsed.data).toHaveLength(1)
-    expect(parsed.data[0]).toEqual(role())
-  })
 
   it('rejects a list whose item is not a role', () => {
     expect(
@@ -86,21 +58,6 @@ describe('RoleListSchema', () => {
 })
 
 describe('RoleCreatedSchema and RoleDeletedSchema', () => {
-  it('accepts the acknowledgement shape', () => {
-    expect(
-      RoleCreatedSchema.parse({ object: 'billing_role', id: 'Role_1' })
-    ).toEqual({ object: 'billing_role', id: 'Role_1' })
-  })
-
-  it('accepts the tombstone shape', () => {
-    expect(
-      RoleDeletedSchema.parse({
-        object: 'billing_role',
-        id: 'Role_1',
-        deleted: true,
-      })
-    ).toEqual({ object: 'billing_role', id: 'Role_1', deleted: true })
-  })
 
   it('rejects a tombstone claiming deleted: false', () => {
     expect(

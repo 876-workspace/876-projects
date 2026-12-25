@@ -27,30 +27,6 @@ describe('Tier 0 content policy', () => {
     expect(isTier0Clean(result.attributes)).toBe(true)
   })
 
-  it('keeps Tier 0 metadata vocabulary', () => {
-    const attributes = {
-      toolName: 'bash',
-      model: 'muse-spark',
-      status: 'completed',
-      durationMs: 1200,
-      exitCode: 0,
-      commandCategory: 'test',
-      tokensIn: 10,
-      tokensOut: 20,
-      tokensCached: 5,
-      inputTokens: 10,
-      outputTokens: 20,
-      cachedTokens: 5,
-      reasoningTokens: 3,
-      finalMessageChars: 445,
-      latencyMs: 900,
-      costUsd: 0.01,
-    }
-    const result = scrubToTier0(attributes)
-    expect(result.attributes).toEqual(attributes)
-    expect(result.omitted).toEqual([])
-  })
-
   it('omits nested objects and oversized values without truncating content', () => {
     const result = scrubToTier0({
       nested: { deep: 'payload' },

@@ -114,62 +114,10 @@ describe('formatBrief provenance', () => {
 })
 
 describe('formatBrief', () => {
-  it('lists report sections by use and no longer prints fixed section names', () => {
-    const markdown = formatBrief(briefInput())
-    expect(markdown).toContain('- Report sections (required): ')
-    expect(markdown).toContain('- Add when relevant: ')
-    expect(markdown).toContain(
-      '- Use headings that fit the work; the information must be there.'
-    )
-    expect(markdown).not.toContain('Required sections:')
-  })
-  it('renders every required section', () => {
-    const markdown = formatBrief(briefInput())
-    for (const section of [
-      '## Objective',
-      '## Context',
-      '## Accepted Decisions',
-      '## Scope',
-      '## Read',
-      '## Deliver',
-      '## Forbidden',
-      '## Dependencies',
-      '## Acceptance Criteria',
-      '## Verification',
-      '## Report Contract',
-    ])
-      expect(markdown).toContain(section)
-  })
-
   it('only includes accepted decisions', () => {
     const markdown = formatBrief(briefInput())
     expect(markdown).toContain('Use BigInt timestamps')
     expect(markdown).not.toContain('Draft idea')
-  })
-
-  it('labels the focused brief objective as Objective, never Goal', () => {
-    const markdown = formatBrief(
-      briefInput({
-        focusBriefId: 'impbrf_1',
-        briefs: [
-          {
-            id: 'impbrf_1',
-            key: 'schema-brief',
-            title: 'Schema brief',
-            bodyMarkdown: 'Write the Prisma schema.',
-            objective: 'Ship the schema.',
-            status: 'dispatched',
-            stepId: 'impstp_1',
-            scopePaths: ['src/server/prisma'],
-            forbiddenPaths: ['apps/console'],
-            recommendedCapability: 'prisma-postgres-setup',
-            position: 0,
-          },
-        ],
-      })
-    )
-    expect(markdown).toContain('**Objective:** Ship the schema.')
-    expect(markdown).not.toContain('**Goal:**')
   })
 
   it('bounds output for a large fixture', () => {

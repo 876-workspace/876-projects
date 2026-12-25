@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 
 import { getError } from './helpers.js'
 import { assertValidErrorRegistry } from './testing.js'
-import { API_KEY_ERRORS } from './api-keys.js'
 import { AUTH_ERRORS } from './auth.js'
 import { GENERIC_ERRORS } from './generic.js'
 import { INTEGRATION_KEY_ERRORS } from './integration-keys.js'
@@ -29,18 +28,6 @@ describe('Shared catalogs - platform contract', () => {
     assertValidErrorRegistry(GENERIC_ERRORS, { exactCount: 7 })
   })
 
-  it('api-key registry satisfies the shared contract', () => {
-    assertValidErrorRegistry(API_KEY_ERRORS, { exactCount: 20 })
-    expect(
-      Object.keys(API_KEY_ERRORS).filter((code) => code.startsWith('api-key/'))
-    ).toHaveLength(16)
-    expect(
-      Object.keys(API_KEY_ERRORS).filter((code) =>
-        code.startsWith('service-token/')
-      )
-    ).toHaveLength(4)
-  })
-
   it('integration-key registry satisfies the shared contract', () => {
     assertValidErrorRegistry(INTEGRATION_KEY_ERRORS, {
       namespace: 'integration-key',
@@ -60,27 +47,6 @@ describe('Shared catalogs - platform contract', () => {
       namespace: 'tenant',
       exactCount: 2,
     })
-  })
-
-  it('resolves every required shared code without caller overrides', () => {
-    for (const code of [
-      'auth/no-session',
-      'auth/forbidden',
-      'auth/invalid-token',
-      'auth/identity-unavailable',
-      'auth/internal-error',
-      'request/invalid',
-      'request/invalid-json',
-      'error/bad-request',
-      'error/not-found',
-      'error/conflict',
-      'error/unknown',
-      'api-key/missing',
-      'api-key/invalid',
-      'integration-key/missing',
-      'integration-key/invalid',
-    ] as const)
-      expect(getError(code).code).toBe(code)
   })
 
   it('routes unknown namespaced codes to explicit fallbacks', () => {

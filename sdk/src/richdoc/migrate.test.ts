@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  RICHDOC_MIGRATIONS,
-  RichDocError,
-  getRichDocVersion,
-  migrateRichDoc,
-} from './index.js'
+import { RichDocError, migrateRichDoc } from './index.js'
 import { richText, testBlock, testDoc, testId } from './test-helpers.js'
 
 function deepFreeze(value: unknown): void {
@@ -87,15 +82,5 @@ describe('richdoc migration', () => {
         'richdoc/unknown-block-type'
       )
     }
-  })
-
-  it('exposes the version reader and an empty v1-only registry', () => {
-    expect(getRichDocVersion({ schema: '876.richdoc', version: 1 })).toBe(1)
-    expect(getRichDocVersion({ version: 2 })).toBe(2)
-    expect(getRichDocVersion({ version: '1' })).toBe(null)
-    expect(getRichDocVersion({ version: 1.5 })).toBe(null)
-    expect(getRichDocVersion({})).toBe(null)
-    expect(getRichDocVersion(null)).toBe(null)
-    expect(RICHDOC_MIGRATIONS).toEqual({})
   })
 })

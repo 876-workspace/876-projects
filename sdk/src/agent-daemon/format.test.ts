@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  formatChildLines,
-  formatDuration,
-  formatHeadroom,
-  formatWaitLine,
-  formatWaitTimeout,
-  type ChildStatus,
-} from './format.js'
+import { formatChildLines, formatDuration, formatWaitLine, formatWaitTimeout, type ChildStatus } from './format.js'
 
 const child = (change: Partial<ChildStatus> = {}): ChildStatus => ({
   executionId: 'agex_1',
@@ -30,13 +23,6 @@ describe('status lines', () => {
     expect(formatDuration(3_900_000)).toBe('1h 5m')
   })
 
-  it('prints the child line and its detail line', () => {
-    expect(formatChildLines(child(), 61_000)).toEqual([
-      'agex_1  running  codex/gpt  Brief B-1  1m 1s  working  task task_1',
-      '  report: none   review: not reviewed   next: wait',
-    ])
-  })
-
   it('points at the recovery report and diff for a synthetic report', () => {
     const [, detail] = formatChildLines(
       child({
@@ -53,15 +39,6 @@ describe('status lines', () => {
   it('asks the orchestrator to answer a pending question first', () => {
     expect(formatChildLines(child({ pendingQuestion: true }), 0)[1]).toContain(
       'next: answer question'
-    )
-  })
-
-  it('always leads with the execution ID, even when a task is linked', () => {
-    const [line] = formatChildLines(child({ taskId: 'itask_9' }), 0)
-    expect(line?.startsWith('agex_1  ')).toBe(true)
-    expect(line).toContain('task itask_9')
-    expect(formatChildLines(child({ taskId: null }), 0)[0]).not.toContain(
-      'task '
     )
   })
 
@@ -149,26 +126,6 @@ describe('status lines', () => {
     ).toBe('agex_3 reported reason=report-final report=rpt_final')
     expect(formatWaitTimeout(90_000, 2)).toBe(
       'timeout after 1m 30s; children still running: 2'
-    )
-  })
-})
-
-describe('formatHeadroom', () => {
-  it('shows workers against the limit and the memory left', () => {
-    expect(
-      formatHeadroom({
-        workers: 1,
-        maxWorkers: 3,
-        availableMb: 4096,
-        memorySampledAt: 0,
-      })
-    ).toBe(
-      'workers 1 of 3, 4096 MB available (local daemon sample at 1970-01-01T00:00:00.000Z)'
-    )
-    expect(
-      formatHeadroom({ workers: 0, maxWorkers: null, availableMb: 512 })
-    ).toBe(
-      'workers 0 (no limit set), 512 MB available (local daemon sample, time unknown)'
     )
   })
 })

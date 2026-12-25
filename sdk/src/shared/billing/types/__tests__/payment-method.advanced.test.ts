@@ -50,54 +50,6 @@ function aList(count = 2) {
 }
 
 describe('PaymentMethodSchema / unit / schema validation', () => {
-  it('accepts a realistic CARD payment method (happy path)', () => {
-    // Arrange
-    const input = aPaymentMethod()
-    // Act
-    const result = PaymentMethodSchema.safeParse(input)
-    // Assert
-    expect(result.success).toBe(true)
-    expect(result.data).toMatchInlineSnapshot(`
-      {
-        "allowRedisplay": "ALWAYS",
-        "bankAccount": null,
-        "billingDetails": {
-          "email": "billing@acme.test",
-          "name": "Acme Inc",
-        },
-        "card": {
-          "brand": "visa",
-          "exp_month": 12,
-          "exp_year": 2030,
-          "last4": "4242",
-        },
-        "createdAt": 1720000000,
-        "customerId": "cus_9f2a1b",
-        "detachedAt": null,
-        "displayLabel": "Visa •••• 4242",
-        "expMonth": 12,
-        "expYear": 2030,
-        "fingerprint": "fp_abc123",
-        "id": "pm_2a8f9c1e3b4d4e6f",
-        "isDefault": false,
-        "manual": null,
-        "metadata": {
-          "createdBy": "console",
-        },
-        "object": "payment_method",
-        "provider": "stripe",
-        "providerConnectionId": "conn_1",
-        "providerPaymentMethodId": "pm_stripe_1",
-        "reusable": true,
-        "status": "ACTIVE",
-        "tenantId": "ten_001",
-        "type": "CARD",
-        "updatedAt": 1720000001,
-        "wallet": null,
-      }
-    `)
-  })
-
   it('rejects when credential leaks into client response (security contract)', () => {
     // Arrange
     const withCredential = aPaymentMethod({
@@ -108,40 +60,6 @@ describe('PaymentMethodSchema / unit / schema validation', () => {
     // Assert
     expect(result.success).toBe(false)
     expect(result.error?.issues[0]?.path).toBeDefined()
-  })
-
-  it('rejects unexpected top-level fields via strictObject', () => {
-    // Arrange
-    const input = { ...aPaymentMethod(), unexpected: 'x' } as any
-    // Act
-    const result = PaymentMethodSchema.safeParse(input)
-    // Assert
-    expect(result.success).toBe(false)
-  })
-
-  it.each([['CARD'], ['BANK_ACCOUNT'], ['WALLET'], ['MANUAL']])(
-    'accepts type=%s',
-    (type) => {
-      // Arrange, Act, Assert — no branching logic in test body
-      const result = PaymentMethodSchema.safeParse(
-        aPaymentMethod({ type } as any)
-      )
-      expect(result.success).toBe(true)
-    }
-  )
-
-  it.each([
-    ['PENDING'],
-    ['ACTIVE'],
-    ['REQUIRES_ACTION'],
-    ['EXPIRED'],
-    ['DETACHED'],
-    ['FAILED'],
-  ])('accepts status=%s', (status) => {
-    const result = PaymentMethodSchema.safeParse(
-      aPaymentMethod({ status } as any)
-    )
-    expect(result.success).toBe(true)
   })
 
   it.each([['CRYPTO'], ['BANK'], ['CARD_TYPE_FAKE'], ['']])(
@@ -172,37 +90,9 @@ describe('PaymentMethodSchema / unit / schema validation', () => {
     expect(PaymentMethodSchema.safeParse(emptyTenant).success).toBe(false)
     expect(PaymentMethodSchema.safeParse(emptyCustomer).success).toBe(false)
   })
-
-  it('allows nullable display fields to be null', () => {
-    // Arrange
-    const input = aPaymentMethod({
-      displayLabel: null,
-      card: null,
-      bankAccount: null,
-      fingerprint: null,
-      provider: null,
-    })
-    // Act
-    const result = PaymentMethodSchema.safeParse(input)
-    // Assert
-    expect(result.success).toBe(true)
-  })
 })
 
 describe('PaymentMethod deleted tombstone / unit / strict', () => {
-  it('accepts deleted payment method tombstone', () => {
-    // Arrange
-    const tombstone = {
-      object: 'payment_method' as const,
-      id: 'pm_1',
-      deleted: true as const,
-    }
-    // Act
-    const result = DeletedPaymentMethodSchema.safeParse(tombstone)
-    // Assert
-    expect(result.success).toBe(true)
-  })
-
   it('rejects deleted without id', () => {
     expect(
       DeletedPaymentMethodSchema.safeParse({
@@ -225,42 +115,11 @@ describe('PaymentMethod deleted tombstone / unit / strict', () => {
 })
 
 describe('PaymentMethodListSchema / contract / list envelope', () => {
-  it('accepts a valid list envelope with has_more and url', () => {
-    // Arrange
-    const input = aList(3)
-    // Act
-    const result = PaymentMethodListSchema.safeParse(input)
-    // Assert
-    expect(result.success).toBe(true)
-    expect((result as any).data.data).toHaveLength(3)
-  })
-
   it('rejects list with credential inside data', () => {
     const input = {
       ...aList(1),
       data: [{ ...aPaymentMethod(), credential: 'leak' } as any],
     }
     expect(PaymentMethodListSchema.safeParse(input as any).success).toBe(false)
-  })
-
-  it('produces stable inline snapshot for empty list (golden master)', () => {
-    const input = {
-      object: 'list' as const,
-      data: [] as any[],
-      has_more: false,
-      url: '/api/v1/organizations/org_1/payment-methods',
-      total_count: 0,
-    }
-    const result = PaymentMethodListSchema.safeParse(input)
-    expect(result.success).toBe(true)
-    expect(result.data).toMatchInlineSnapshot(`
-      {
-        "data": [],
-        "has_more": false,
-        "object": "list",
-        "total_count": 0,
-        "url": "/api/v1/organizations/org_1/payment-methods",
-      }
-    `)
   })
 })

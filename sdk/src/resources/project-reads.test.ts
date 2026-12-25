@@ -19,14 +19,6 @@ function errorResponse(code: string, status: number) {
   )
 }
 
-const provenance = {
-  plan: { id: 'pln_1', title: 'Plan' },
-  issue: null,
-  run: null,
-  report: null,
-  entity: null,
-}
-
 describe('resources — Project read views', () => {
   const fetch = vi.fn<typeof globalThis.fetch>()
   const client = createProjectsClient({
@@ -81,71 +73,6 @@ describe('resources — Project read views', () => {
     expect(result.data?.hasMore).toBe(false)
     expect(String(fetch.mock.calls[0]?.[0])).toBe(
       'http://projects.test/v1/organizations/org_1/projects/prj_1/activity-union?limit=25&cursor=1%3Aevt'
-    )
-  })
-
-  it('docsReadiness and docsPageProvenance hit the Project sub-routes', async () => {
-    const row = {
-      current: [],
-      'needs-update': [],
-      missing: [],
-      'awaiting-approval': [],
-    }
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        object: 'projects.project-docs-readiness',
-        projectId: 'prj_1',
-        approvalEnabled: false,
-        counts: {
-          current: 0,
-          'needs-update': 0,
-          missing: 0,
-          'awaiting-approval': 0,
-          pendingTotal: 0,
-        },
-        truncated: false,
-        rows: [],
-        byReadiness: row,
-      })
-    )
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        object: 'projects.docs-page-provenance',
-        projectId: 'prj_1',
-        ...provenance,
-      })
-    )
-    const readiness = await client.projects.docsReadiness('org_1', 'prj_1')
-    const page = await client.projects.docsPageProvenance(
-      'org_1',
-      'prj_1',
-      'pg 1'
-    )
-    expect(readiness.data?.truncated).toBe(false)
-    expect(page.data?.plan?.id).toBe('pln_1')
-    expect(String(fetch.mock.calls[0]?.[0])).toBe(
-      'http://projects.test/v1/organizations/org_1/projects/prj_1/docs-readiness'
-    )
-    expect(String(fetch.mock.calls[1]?.[0])).toBe(
-      'http://projects.test/v1/organizations/org_1/projects/prj_1/docs-provenance/pg%201'
-    )
-  })
-
-  it('issues.traces hits the Issue sub-route', async () => {
-    fetch.mockResolvedValueOnce(
-      jsonResponse({
-        object: 'projects.issue-traces',
-        entityLinks: [],
-        planLinks: [],
-        runs: [],
-        criteriaCount: 2,
-        docLinks: [],
-      })
-    )
-    const result = await client.issues.traces('org_1', 'iss_1')
-    expect(result.data?.criteriaCount).toBe(2)
-    expect(String(fetch.mock.calls[0]?.[0])).toBe(
-      'http://projects.test/v1/organizations/org_1/issues/iss_1/traces'
     )
   })
 

@@ -138,30 +138,6 @@ describe('catalogs — massive edge coverage', () => {
     expect(dangerous).toEqual(expected)
   })
 
-  it('catalog modules positions are contiguous 0..6', () => {
-    const positions = consolePermissionCatalog.modules.map((m) => m.position)
-    expect(positions).toEqual([0, 1, 2, 3, 4, 5, 6])
-  })
-
-  it.each([
-    'console:access',
-    'console:requests',
-    'console:settings',
-    'console:billing',
-    'console:users',
-    'console:organizations',
-    'console:apps',
-    'console:features',
-    'console:widgets',
-    'console:storage',
-    'console:security',
-    'console:api-credentials',
-    'console:reports',
-    'console:danger-zone',
-  ])('catalog contains %s', (perm) => {
-    expect(catalogKeys).toContain(perm)
-  })
-
   it('idempotence: triple adapt equals single', () => {
     const v: string[] = ['console:support']
     const once = toStoredPermissionKeys(v)

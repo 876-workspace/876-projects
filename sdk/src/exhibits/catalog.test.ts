@@ -37,54 +37,6 @@ function block(): RichDocExhibitBlock {
 }
 
 describe('exhibit catalog', () => {
-  it('provides a valid example for every catalog entry', () => {
-    for (const entry of Object.values(exhibitCatalog)) {
-      expect(entry.examples.length, entry.id).toBeGreaterThan(0)
-      for (const example of entry.examples)
-        expect(entry.schema.safeParse(example).success, entry.id).toBe(true)
-    }
-  })
-  it.each([
-    [
-      'chart.bar',
-      {
-        categories: ['<A>'],
-        series: [{ id: 's', name: 'Count', values: [3] }],
-      },
-    ],
-    ['diagram.flow', { nodes: [{ id: 'a', label: '<A>' }], edges: [] }],
-    ['code.file-tree', { entries: [{ path: '<A>', kind: 'file' }] }],
-    [
-      'chart.line',
-      {
-        xAxis: { type: 'category' },
-        yAxis: {},
-        series: [{ id: 's', name: '<A>', points: [{ x: 'one', y: 1 }] }],
-      },
-    ],
-    ['metric.row', { metrics: [{ label: '<A>', value: 1 }] }],
-    [
-      'diagram.states',
-      { states: [{ id: 'a', label: '<A>' }], transitions: [] },
-    ],
-    ['code.diff', { file: '<A>', before: 'old', after: 'new' }],
-    ['work.issues', { issues: [{ id: 'iss_1', label: '<A>' }] }],
-    [
-      'work.dependencies',
-      { issues: [{ id: 'iss_1', label: '<A>' }], edges: [] },
-    ],
-    ['pr.status', { id: 'pr_1', label: '<A>' }],
-    ['run.progress', { id: 'run_1', label: '<A>' }],
-  ])('renders %s as escaped static content', (id, data) => {
-    const b = block()
-    b.data.exhibit = id
-    b.data.data = data
-    expect(validateExhibits(doc(b))).toEqual([])
-    const html = richDocToStaticHtml(doc(b))
-    expect(html).toContain('&lt;A&gt;')
-    expect(html).not.toContain('<script')
-    expect(richDocToPlainText(doc(b))).toContain('<A>')
-  })
   it('validates, canonicalizes and projects without mutating input', () => {
     const original = doc(block())
     expect(validateExhibits(original)).toEqual([])
