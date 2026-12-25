@@ -144,7 +144,8 @@
   --console-insight-fg: #ffffff;
 
   /* elevation */
-  --console-shadow-card: 0 1px 2px rgb(30 41 90 / 0.05), 0 4px 14px rgb(30 41 90 / 0.05);
+  --console-shadow-card:
+    0 1px 2px rgb(30 41 90 / 0.05), 0 4px 14px rgb(30 41 90 / 0.05);
   --console-shadow-control: 0 1px 2px rgb(16 24 40 / 0.07);
   --console-shadow-raised:
     0 1px 2px rgb(16 24 40 / 0.05), 0 8px 24px rgb(16 24 40 / 0.08);
@@ -285,18 +286,31 @@
   --console-topbar-title-pad: 16px;
   --console-topbar-divider-h: 20px;
   --console-topbar-rise: 4px;
-  --console-topbar-reserve: calc( var(--console-safe-top) + var(--console-topbar-h) + var(--console-topbar-title-gap) );
-  --console-topbar-reserve-none: calc( var(--console-safe-top) + var(--console-topbar-title-gap) );
+  --console-topbar-reserve: calc(
+    var(--console-safe-top) + var(--console-topbar-h) +
+      var(--console-topbar-title-gap)
+  );
+  --console-topbar-reserve-none: calc(
+    var(--console-safe-top) + var(--console-topbar-title-gap)
+  );
   --console-status-ring: 28px;
   --console-status-ring-stroke: 3px;
-  --console-chrome-surface: color-mix( in oklab, var(--console-raised) 82%, transparent );
+  --console-chrome-surface: color-mix(
+    in oklab,
+    var(--console-raised) 82%,
+    transparent
+  );
   --console-chrome-surface-lite: var(--console-raised);
   --console-chrome-blur: 20px;
   --console-touch-target: 44px;
   --console-control-h-touch: 44px;
   --console-row-h-touch: 56px;
   --console-overlay-surface: var(--console-raised);
-  --console-overlay-surface-translucent: color-mix( in oklab, var(--console-raised) 82%, transparent );
+  --console-overlay-surface-translucent: color-mix(
+    in oklab,
+    var(--console-raised) 82%,
+    transparent
+  );
   --console-overlay-blur: 20px;
   --console-overlay-header-h: 56px;
   --console-overlay-gutter: 16px;
@@ -333,10 +347,13 @@
   --console-more-label-size: 17px;
   --console-more-drawer-width: 85%;
   --console-more-drawer-max: 360px;
+
+  /* layout: resource lists (D12). Gutter of phone rows and the icon tile of list states. */
   --console-list-gutter: 16px;
-  --console-list-pill-h: 36px;
   --console-state-icon: 40px;
-  --console-topbar-bottom: calc(var(--console-safe-top) + var(--console-topbar-h));
+  --console-topbar-bottom: calc(
+    var(--console-safe-top) + var(--console-topbar-h)
+  );
   --console-record-media: 64px;
   --console-record-hero-gap: 12px;
   --console-record-quick: 56px;

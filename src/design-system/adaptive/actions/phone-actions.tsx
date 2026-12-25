@@ -11,11 +11,22 @@ export type PhoneActionsEntry = {
   status?: React.ReactNode
 }
 
+/**
+ * Compares actions by their data. Icons and other React nodes are compared by
+ * type and key only: a rendered element holds its owner fibre, which is
+ * circular, so it cannot be serialized.
+ */
+const actionsKey = (actions: readonly PageAction[]) =>
+  JSON.stringify(actions, (_key, value: unknown) =>
+    React.isValidElement(value)
+      ? `<${typeof value.type === 'string' ? value.type : ((value.type as { displayName?: string; name?: string }).displayName ?? (value.type as { name?: string }).name ?? 'element')}:${value.key ?? ''}>`
+      : value
+  )
+
 const slot = createChromeSlot<PhoneActionsEntry>(
   'PhoneActions',
   (a, b) =>
-    a.status === b.status &&
-    JSON.stringify(a.actions) === JSON.stringify(b.actions)
+    a.status === b.status && actionsKey(a.actions) === actionsKey(b.actions)
 )
 
 /**

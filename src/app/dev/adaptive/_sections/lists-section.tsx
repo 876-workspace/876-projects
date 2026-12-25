@@ -1,5 +1,6 @@
 'use client'
 
+import { Card } from '@/design-system/data/card'
 import { CycleList } from '@/features/projects/components/cycle-list'
 import {
   CycleListTable,
@@ -72,11 +73,13 @@ export function ListsSection({ resource }: { resource?: string }) {
           rows={empty ? [] : CYCLES}
           resetKey={empty ? 'empty' : 'all'}
           desktop={
-            <CycleListTable
-              rows={empty ? [] : CYCLES}
-              foldProject={false}
-              foldStatus={false}
-            />
+            <Card className="px-card">
+              <CycleListTable
+                rows={empty ? [] : CYCLES}
+                foldProject={false}
+                foldStatus={false}
+              />
+            </Card>
           }
         />
       </div>

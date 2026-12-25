@@ -17,6 +17,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/design-system/forms/select'
+import { ListFooter } from '@/design-system/layout/list-footer'
+import { useIsCompact } from '@/design-system/adaptive/environment/use-size-class'
 
 // Type-only re-export — erased at compile time, so it does not trip the
 // client-reference restriction that applies to `resolveDataTableLimit` (a value).
@@ -42,6 +44,8 @@ export type DataTablePaginationProps = {
   previousLabel?: string
   nextLabel?: string
   ariaLabel?: string
+  /** Show the "N records" caption. A list that states its count in its header turns it off. */
+  showCount?: boolean
   className?: string
 }
 
@@ -68,9 +72,11 @@ export function DataTablePagination({
   previousLabel = 'Previous',
   nextLabel = 'Next',
   ariaLabel = 'Pagination',
+  showCount = true,
   className,
 }: DataTablePaginationProps) {
   const router = useRouter()
+  const compact = useIsCompact()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
@@ -89,10 +95,7 @@ export function DataTablePagination({
     ? Boolean(nextHref)
     : hasMore && Boolean(lastId)
 
-  if (
-    hidden ||
-    (!explicitMode && count === 0 && !hasBefore && !hasMore)
-  )
+  if (hidden || (!explicitMode && count === 0 && !hasBefore && !hasMore))
     return null
 
   function hrefFor(params: Record<string, string | undefined>): string {
@@ -162,24 +165,27 @@ export function DataTablePagination({
   const recordCount = `${count} ${count === 1 ? 'record' : 'records'}`
   // One page of results needs no paging buttons on a phone.
   const singlePage = !canGoPrevious && !canGoNext
+  if (!showCount && compact && singlePage) return null
 
   return (
-    <nav
+    <ListFooter
+      role="navigation"
       aria-label={ariaLabel}
-      data-console-ds
       className={cn('flex items-center justify-between gap-3', className)}
     >
       <div className="flex items-center gap-4">
-        <p className="text-small text-fg-muted">
-          {countLabel ?? (
-            <>
-              <span className="max-md:hidden">Showing </span>
-              {recordCount}
-            </>
-          )}
-        </p>
-        {!explicitMode ? (
-          <div className="flex items-center gap-2 max-md:hidden">
+        {showCount ? (
+          <p className="text-small text-fg-muted">
+            {countLabel ?? (
+              <>
+                {compact ? null : <span>Showing </span>}
+                {recordCount}
+              </>
+            )}
+          </p>
+        ) : null}
+        {explicitMode || compact ? null : (
+          <div className="flex items-center gap-2">
             <span className="text-small text-fg-muted">Rows per page</span>
             <Select value={String(limit)} onValueChange={handleLimitChange}>
               <SelectTrigger size="sm" className="text-small w-20">
@@ -194,13 +200,15 @@ export function DataTablePagination({
               </SelectContent>
             </Select>
           </div>
-        ) : null}
+        )}
       </div>
 
-      <div className={cn('flex gap-2', singlePage && 'max-md:hidden')}>
-        {previous}
-        {next}
-      </div>
-    </nav>
+      {compact && singlePage ? null : (
+        <div className="flex gap-2">
+          {previous}
+          {next}
+        </div>
+      )}
+    </ListFooter>
   )
 }

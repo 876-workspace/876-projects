@@ -32,11 +32,16 @@ import { TOP_BAR_CONFIGS } from '@/design-system/adaptive/shell/top-bar-config'
 import type { CreateAction } from '@/lib/auth/create-actions'
 import { cn } from '@/lib/utils'
 
-import { AccountSheet, getInitials } from './account-sheet.js'
+import {
+  getInitials,
+  MoreAccountRows,
+  MoreSignOutRow,
+} from './account-sheet.js'
 import { isActiveProjectsPath } from './nav-active.js'
 import { NavIcon } from './nav-icons.js'
 import { PhoneSearch } from './phone-search.js'
 import { useShellChrome } from './shell-chrome.js'
+import { ThemeToggle } from './theme-toggle.js'
 
 /** Maximum primary destinations in the dock before More. */
 const MAX_PRIMARY_TABS = 4
@@ -237,7 +242,7 @@ function ShellTopBarDefaults({
 /**
  * The Projects phone shell on the adaptive layer (plan D08, Console D05, D08,
  * D13): the one top bar, the dock with Search beside it, and More as a sheet
- * with the account row. It renders at the top of the page column, before the
+ * with the account rows. It renders at the top of the page column, before the
  * page, so the top bar's reserve sits in the page flow; everything else is
  * fixed. Compact only.
  */
@@ -272,7 +277,6 @@ export function PhoneShell({
   const pathname = usePathname() ?? '/'
   const chrome = useShellChrome()
   const [moreOpen, setMoreOpen] = useState(false)
-  const [accountOpen, setAccountOpen] = useState(false)
 
   const notificationCount = chrome?.notificationCount ?? 0
   const triageCount = chrome?.triageCount ?? null
@@ -354,27 +358,29 @@ export function PhoneShell({
                 }
               : null
           }
-          onAccount={() => setAccountOpen(true)}
+          appearance={
+            chrome?.uiFeatures.themeSwitcher ? (
+              <li className="p-2">
+                <ThemeToggle showIcons={false} />
+              </li>
+            ) : null
+          }
+          accountRows={
+            chrome ? (
+              <MoreAccountRows
+                currentOrg={chrome.currentOrg}
+                orgs={chrome.orgs}
+                apps={chrome.apps}
+                showOrgSwitcher={chrome.uiFeatures.orgSwitcher}
+                showAppSwitcher={chrome.uiFeatures.appSwitcher}
+                onNavigate={() => setMoreOpen(false)}
+              />
+            ) : null
+          }
+          signOut={chrome ? <MoreSignOutRow /> : null}
           onNavigate={() => setMoreOpen(false)}
         />
       </MoreOverlay>
-
-      {chrome ? (
-        <AccountSheet
-          user={chrome.user}
-          userRole={chrome.userRole}
-          currentOrg={chrome.currentOrg}
-          orgs={chrome.orgs}
-          apps={chrome.apps}
-          showThemeSwitcher={chrome.uiFeatures.themeSwitcher}
-          showOrgSwitcher={chrome.uiFeatures.orgSwitcher}
-          showAppSwitcher={chrome.uiFeatures.appSwitcher}
-          notificationCount={notificationCount}
-          open={accountOpen}
-          onOpenChange={setAccountOpen}
-          onNavigate={() => setMoreOpen(false)}
-        />
-      ) : null}
     </>
   )
 }

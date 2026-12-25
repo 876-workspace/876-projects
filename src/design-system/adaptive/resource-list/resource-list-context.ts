@@ -2,18 +2,10 @@
 
 import * as React from 'react'
 
-import type { PageAction } from '../actions/types'
 import type { ResourceListCopy, ResourceListFooterInfo } from './types'
 
 export type ResourceListContextValue = {
-  /** The list's resource key, such as `console.users`. */
-  resource: string
   copy: ResourceListCopy
-  /** The header's secondary actions on compact: the Display sheet shows them. */
-  secondary: readonly PageAction[]
-  setSecondary: (actions: readonly PageAction[]) => void
-  displayOpen: boolean
-  setDisplayOpen: (open: boolean) => void
   footer: ResourceListFooterInfo | null
   setFooter: (footer: ResourceListFooterInfo | null) => void
 }
@@ -31,14 +23,6 @@ export function useResourceList(): ResourceListContextValue {
   if (!list) throw new Error('ResourceList parts need a ResourceList.Root.')
   return list
 }
-
-/**
- * `pills` inside `ResourceList.Controls` on compact: the saved-views bar
- * draws the Filter and Display pills instead of its filter chips.
- */
-export const ListControlsModeContext = React.createContext<'chips' | 'pills'>(
-  'chips'
-)
 
 /**
  * Publishes what the footer shows from the body that is mounted; cleared

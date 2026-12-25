@@ -6,7 +6,7 @@ import { ChevronRight } from '@/components/ui/icons'
 
 /**
  * Inset grouped lists, as in iOS Settings (D05): rounded groups on the card
- * surface, rows 52 tall on a phone and 48 on desktop (`--console-list-row`),
+ * surface (borderless and 22px round with `tone="sheet"`), rows 52 tall on a phone and 48 on desktop (`--console-list-row`),
  * separators inset to the text, a muted value on the right, a chevron for
  * drill-in, inline switches, and a destructive action centred alone.
  *
@@ -21,11 +21,23 @@ import { ChevronRight } from '@/components/ui/icons'
  * </GroupedList>
  * ```
  */
-function GroupedList({ className, ...props }: ComponentProps<'div'>) {
+function GroupedList({
+  tone = 'page',
+  className,
+  ...props
+}: ComponentProps<'div'> & {
+  /**
+   * `page` (default): cards on the page, with a hairline border. `sheet`:
+   * borderless cards 22px round, titles at 17px regular, for a bottom sheet
+   * whose surface the cards sit on.
+   */
+  tone?: 'page' | 'sheet'
+}) {
   return (
     <div
       data-console-ds=""
       data-slot="grouped-list"
+      data-tone={tone}
       className={cn('flex flex-col gap-6', className)}
       {...props}
     />
@@ -52,15 +64,9 @@ function GroupedListSection({
       className={cn('flex flex-col gap-1.5', className)}
       {...props}
     >
-      {label ? (
-        <h2 className="text-small text-fg-muted px-4 font-medium">{label}</h2>
-      ) : null}
-      <ul className="ds-grouped bg-panel border-line rounded-card overflow-hidden border">
-        {children}
-      </ul>
-      {footer ? (
-        <p className="text-small text-fg-muted px-4">{footer}</p>
-      ) : null}
+      {label ? <h2 className="ds-grouped-label">{label}</h2> : null}
+      <ul className="ds-grouped">{children}</ul>
+      {footer ? <p className="ds-grouped-footer">{footer}</p> : null}
     </section>
   )
 }
@@ -119,7 +125,7 @@ function GroupedListRow({
   const showChevron = chevron ?? (Boolean(href) && !destructive)
 
   const body = destructive ? (
-    <span className="text-body text-bad-fg flex-1 text-center font-medium">
+    <span className="ds-grouped-title text-bad-fg flex-1 text-center">
       {title}
     </span>
   ) : (
@@ -129,15 +135,13 @@ function GroupedListRow({
         data-slot="grouped-list-text"
         className="ds-grouped-text flex min-w-0 flex-1 flex-col"
       >
-        <span className="text-body text-fg font-medium break-words">
-          {title}
-        </span>
+        <span className="ds-grouped-title text-fg break-words">{title}</span>
         {description ? (
           <span className="text-small text-fg-muted">{description}</span>
         ) : null}
       </span>
       {value !== undefined && value !== null ? (
-        <span className="text-body text-fg-muted shrink-0 text-right">
+        <span className="ds-grouped-value text-fg-muted shrink-0 text-right">
           {value}
         </span>
       ) : null}

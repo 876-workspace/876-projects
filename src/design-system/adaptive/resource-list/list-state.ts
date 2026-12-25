@@ -20,7 +20,10 @@ export function chooseListState({
   online?: boolean
 }): ListStateKind | null {
   if (error) {
-    if (!online) return 'offline'
+    // A cancelled request (a newer search replaced it) is not a failure.
+    if (error.code === 'request/cancelled') return null
+    // The transport's own verdict counts as much as the browser's flag.
+    if (!online || error.code === 'network/offline') return 'offline'
     if (error.code && ACCESS_CODE.test(error.code)) return 'access'
     return 'error'
   }
