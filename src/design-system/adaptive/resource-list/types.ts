@@ -25,7 +25,13 @@ export type ResourceListCopy = {
   section: string
   /** Plural noun for the phone footer, "All 42 users loaded". */
   noun: string
-  empty: { title: string; description?: string; action?: StateAction }
+  empty: {
+    title: string
+    description?: string
+    action?: StateAction
+    /** When the default view leaves records out; "No <view heading>" if unset. */
+    narrowedTitle?: string
+  }
   noResults?: { title?: string; description?: string }
   error?: { title?: string }
 }

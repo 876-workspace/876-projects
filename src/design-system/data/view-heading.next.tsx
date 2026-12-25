@@ -127,7 +127,7 @@ export function ViewHeading({
       : undefined
   const trigger = (
     <>
-      {visible}
+      <span className="truncate">{visible}</span>
       <ChevronDown
         aria-hidden="true"
         className={cn(
@@ -141,7 +141,7 @@ export function ViewHeading({
     'aria-label': `${visible}, change view`,
     'data-slot': 'view-heading-trigger',
     className: cn(
-      'group text-title text-fg hover:text-fg/80 inline-flex items-center gap-1 rounded-lg text-left max-md:min-h-11',
+      'group text-title text-fg hover:text-fg/80 inline-flex max-w-full items-center gap-1 rounded-lg text-left max-md:min-h-11',
       focusRing
     ),
   }

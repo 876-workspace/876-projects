@@ -170,14 +170,19 @@ export async function Shell({
                   createActions={createActions}
                   quickCreateEnabled={canCreateIssue}
                   favorites={
+                    // Keyed: the sidebar places these beside siblings of its
+                    // own, and React asks for keys on server-made elements.
                     canReadIssues ? (
-                      <Suspense fallback={null}>
+                      <Suspense key="favorites" fallback={null}>
                         <IssueFavoritesSidebar orgId={orgId} userId={userId} />
                       </Suspense>
                     ) : undefined
                   }
                   headerActions={
-                    <HostedExtensions location="workspace-header-actions" />
+                    <HostedExtensions
+                      key="header-actions"
+                      location="workspace-header-actions"
+                    />
                   }
                 />
               </AppShellSidebarArea>
@@ -197,6 +202,25 @@ export async function Shell({
                         inspector. */}
                     <DockHost>
                       <AppShellMain>
+                        {/* The phone shell: the top bar and its in-flow
+                            reserve, the dock and More. */}
+                        <PhoneShell
+                          navigation={navigation}
+                          settingsEntries={settingsEntries}
+                          createActions={createActions}
+                          globalAdd={uiFeatures.globalAdd}
+                          quickCreateEnabled={canCreateIssue}
+                          showSearch={uiFeatures.searchBar}
+                          status={
+                            showUsageRing ? (
+                              <CompactOnly>
+                                <UsageControl key={viewerKey} viewer={viewer} />
+                              </CompactOnly>
+                            ) : null
+                          }
+                        />
+                        {/* After the phone shell, so on a phone it starts
+                            below the top bar's reserve. */}
                         {canTrackTime || showUsageRing ? (
                           <div
                             className={cn(
@@ -220,23 +244,6 @@ export async function Shell({
                             </div>
                           </div>
                         ) : null}
-                        {/* The phone shell: the top bar and its in-flow
-                            reserve, the dock and More. */}
-                        <PhoneShell
-                          navigation={navigation}
-                          settingsEntries={settingsEntries}
-                          createActions={createActions}
-                          globalAdd={uiFeatures.globalAdd}
-                          quickCreateEnabled={canCreateIssue}
-                          showSearch={uiFeatures.searchBar}
-                          status={
-                            showUsageRing ? (
-                              <CompactOnly>
-                                <UsageControl key={viewerKey} viewer={viewer} />
-                              </CompactOnly>
-                            ) : null
-                          }
-                        />
                         <OfflineBanner />
                         {children}
                       </AppShellMain>

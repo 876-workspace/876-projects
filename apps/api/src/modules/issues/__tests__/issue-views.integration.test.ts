@@ -268,7 +268,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
       expect(inCycle.data!.totalCount).toBe(3)
       const counted = await counts(
         org,
-        { views: 'all', cycleId: cycle },
+        { views: 'system:all', cycleId: cycle },
         {},
         viewer('user_a')
       )
@@ -337,7 +337,7 @@ describe.runIf(process.env.PROJECTS_ISSUES_DB_TESTS === '1')(
     it('counts the standard views and each group value', async () => {
       const byView = await counts(
         org,
-        { views: 'active,all,completed' },
+        { views: 'system:active,system:all,system:completed' },
         {},
         viewer('user_owner')
       )

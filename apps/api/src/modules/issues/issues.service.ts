@@ -3595,6 +3595,31 @@ export function restoreIssue(
   return setArchived(organizationId, issueRef, false, context)
 }
 
+/**
+ * Events as people read them. A cycle change records an id, so it also carries
+ * the cycle's name, or null once the cycle is gone.
+ */
+async function namedEvents(
+  tenantId: string,
+  rows: Parameters<typeof serializeIssueEvent>[0][]
+): Promise<SerializedIssueEvent[]> {
+  const events = rows.map(serializeIssueEvent)
+  const cycleOf = (event: SerializedIssueEvent) =>
+    event.type === 'cycle-changed' ? event.toValue : null
+  const ids = [...new Set(events.flatMap((event) => cycleOf(event) ?? []))]
+  if (ids.length === 0) return events
+  const names = await repository.cycleNames(tenantId, ids)
+  return events.map((event) => {
+    const id = cycleOf(event)
+    return id
+      ? {
+          ...event,
+          metadata: { ...event.metadata, cycleName: names.get(id) ?? null },
+        }
+      : event
+  })
+}
+
 export async function listIssueActivity(
   organizationId: string,
   issueRef: string,
@@ -3612,7 +3637,7 @@ export async function listIssueActivity(
   })
   return {
     data: {
-      items: rows.slice(0, limit).map(serializeIssueEvent),
+      items: await namedEvents(resolved.tenant.id, rows.slice(0, limit)),
       hasMore: rows.length > limit,
     },
     error: null,

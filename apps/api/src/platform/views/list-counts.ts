@@ -22,8 +22,8 @@ export type ListCountsParams = {
 type Result<T> = { data: T; error: null } | { data: null; error: ProjectsError }
 
 /**
- * Counts for a list's standard views in one batch, or per group value for one
- * view. `resolve` applies the same conditions and scope as the list itself.
+ * Counts for a list's views in one batch, or per group value for one view.
+ * `resolve` applies the same conditions and scope as the list itself.
  */
 export async function listCounts(input: {
   resource: ResourceViewsDefinition
@@ -70,14 +70,14 @@ export async function listCounts(input: {
     }
   }
 
-  const ids = (
+  // `views` holds references, like `view`, so saved views count too.
+  const refs = (
     params.views
       ? params.views.split(',').filter(Boolean)
-      : resource.systemViews.map((view) => view.id)
+      : resource.systemViews.map((view) => `system:${view.id}`)
   ).slice(0, LIST_VIEW_COUNTS_MAX_VIEWS)
 
   const wheres: PrismaWhere[] = []
-  const refs = ids.map((id) => `system:${id}`)
   for (const ref of refs) {
     const where = await input.resolve({ view: ref, filter: params.filter })
     if (where.error !== null) return where

@@ -60,6 +60,12 @@ function lag(event: IssueEvent): string {
   return ` with ${Number.isInteger(days) ? `${days} ${days === 1 ? 'day' : 'days'}` : `${minutes} minutes`} lag`
 }
 
+/** The API names the cycle; without a name it has been deleted. */
+function cycleName(event: IssueEvent): string {
+  const name = event.metadata?.cycleName
+  return typeof name === 'string' ? name : 'a deleted cycle'
+}
+
 export function issueEventText(event: IssueEvent): string {
   const to = event.toValue ? readable(event.toValue) : null
   const from = event.fromValue ? readable(event.fromValue) : null
@@ -77,7 +83,7 @@ export function issueEventText(event: IssueEvent): string {
     case 'issue.team_changed': return `changed team${to ? ` to ${to}` : ''}`
     case 'goal-changed': return `changed goal${to ? ` to ${to}` : ''}`
     case 'task-list-changed': return `changed task list${to ? ` to ${to}` : ''}`
-    case 'cycle-changed': return `changed cycle${to ? ` to ${to}` : ''}`
+    case 'cycle-changed': return `changed cycle${to ? ` to ${cycleName(event)}` : ''}`
     case 'labeled': return `added label${to ? ` ${to}` : ''}`
     case 'unlabeled': return `removed label${from ? ` ${from}` : ''}`
     case 'properties-changed': return 'changed issue properties'

@@ -191,7 +191,7 @@ export function createListViewsResource(runtime: Runtime) {
         createListSchema<ZodType<ListRows[Key]>>(LIST_ROW_SCHEMAS[resource])
       )
     },
-    /** Counts for a list's standard views, or per group value. */
+    /** Counts for a list's views, or per group value. */
     counts(
       organizationId: string,
       resource: ListViewResourceKey,

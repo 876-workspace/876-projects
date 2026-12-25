@@ -3,12 +3,17 @@
 import * as React from 'react'
 import { useSearchParams } from 'next/navigation'
 import { MAX_PINNED_VIEWS } from '@876/projects/preferences'
-import type { ResourceViewField } from '@876/projects/views'
+import {
+  parseViewRef,
+  resolveSystemView,
+  type ResourceViewField,
+} from '@876/projects/views'
 
 import { useIsCompact } from '@/design-system/adaptive/environment/use-size-class'
 import { useOptionalResourceList } from '@/design-system/adaptive/resource-list/resource-list-context'
 import { Button } from '@/design-system/primitives/button'
 import { ViewHeading } from '@/design-system/data/view-heading.next'
+import { describeFilterTree } from '@/components/ui/views/filter-utils'
 import { ResourceViewContext } from '@/components/ui/views/resource-view-context'
 import type { ResourceViewController } from '@/components/ui/views/use-resource-view'
 import { FilterPanel } from './filter-panel'
@@ -95,6 +100,26 @@ export function ResourceViewHeading({
   )
 }
 
+/** What the selected standard view filters by, in the summary line's words. */
+function standardViewConditions(
+  view: Pick<ResourceViewController, 'resource' | 'activeViewRef'>,
+  fieldsById: Readonly<Record<string, ResourceViewField>>
+) {
+  const ref = parseViewRef(view.activeViewRef)
+  const standard =
+    ref?.kind === 'system'
+      ? resolveSystemView(view.resource, ref.id)
+      : undefined
+  const filter = standard?.definition.filter
+  if (!standard || !filter?.conditions.length) return undefined
+  return {
+    view: standard.label,
+    conditions: filter.conditions.map((node) =>
+      describeFilterTree({ logic: 'and', conditions: [node] }, fieldsById)
+    ),
+  }
+}
+
 /** Pinned tabs, applied filters, the filter builder and the delete dialog. */
 export function ResourceViewSubbar() {
   const view = useResourceViewContext()
@@ -159,6 +184,7 @@ export function ResourceViewSubbar() {
         conditionOnly
         fields={fields}
         filter={view.filterDraft}
+        viewConditions={standardViewConditions(view, fieldsById)}
         focusRow={view.filterPanelRow}
         onApply={(next) => {
           view.setFilter(next)
@@ -181,6 +207,33 @@ export function ResourceViewSubbar() {
 export function ViewNeedsRepair() {
   const view = useResourceViewContext()
   const active = view.activeSavedView
+  // The link is at fault, not the view: opening the view alone mends it.
+  if (view.urlErrors.length)
+    return (
+      <div
+        role="alert"
+        className="px-card flex flex-col items-start gap-2 py-8"
+      >
+        <p className="font-medium">
+          {view.urlErrors.some(({ param }) => param === 'filter')
+            ? 'This filter is not valid'
+            : 'This link is not valid'}
+        </p>
+        <p className="text-fg-muted text-sm">
+          Nothing is listed until it is removed from the address.
+        </p>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={view.discardChanges}
+        >
+          {view.urlErrors.some(({ param }) => param === 'filter')
+            ? 'Clear filter'
+            : 'Open the view'}
+        </Button>
+      </div>
+    )
   return (
     <div role="alert" className="px-card flex flex-col items-start gap-2 py-8">
       <p className="font-medium">This view needs repair</p>

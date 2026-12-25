@@ -46,6 +46,8 @@ const definition: ListDefinition<VerificationListRow> = {
       title: 'Nothing to verify yet',
       description:
         'Acceptance criteria of issues and the checks of their runs show here.',
+      // The view's heading is "Waiting", which does not read after "No".
+      narrowedTitle: 'No verification waiting',
     },
     noResults: { title: 'No criteria or checks match' },
     error: { title: 'Verification could not be loaded' },

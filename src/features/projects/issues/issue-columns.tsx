@@ -74,7 +74,7 @@ export function IssueTitle({ issue, href }: { issue: Issue; href: string }) {
         workKind={issue.workKind}
         className="mt-0.5 mr-0 shrink-0"
       />
-      <span className="min-w-0 flex-1">
+      <span className="-m-0.5 min-w-0 flex-1 overflow-hidden p-0.5 text-ellipsis">
         <Link href={href} className={`text-fg ${LINK}`}>
           {issue.title}
         </Link>

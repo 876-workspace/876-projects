@@ -694,6 +694,18 @@ export async function listEvents(
   return rows as unknown as IssueEventRow[]
 }
 
+/** The names of the cycles that still exist, by id. */
+export async function cycleNames(
+  tenantId: string,
+  ids: readonly string[]
+): Promise<Map<string, string>> {
+  const rows = await prisma.cycle.findMany({
+    where: { tenantId, id: { in: [...ids] }, deletedAt: null },
+    select: { id: true, name: true },
+  })
+  return new Map(rows.map((row) => [row.id, row.name]))
+}
+
 export async function deleteIssueWithActivity(
   tenantId: string,
   id: string,

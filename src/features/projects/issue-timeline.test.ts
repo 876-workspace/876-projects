@@ -1,6 +1,6 @@
 import type { Comment, IssueEvent } from '@876/projects/contracts'
 import { describe, expect, it } from 'vitest'
-import { buildIssueTimeline, issueEventActor, issueEventGroupText } from './issue-timeline.js'
+import { buildIssueTimeline, issueEventActor, issueEventGroupText, issueEventText } from './issue-timeline.js'
 
 const event = (type: string, createdAt = 100, extra: Partial<IssueEvent> = {}): IssueEvent => ({
   object: 'projects.issue-event', id: `${type}-${createdAt}`, issueId: 'iss_1',
@@ -36,6 +36,17 @@ describe('buildIssueTimeline', () => {
 })
 
 describe('issue event wording and attribution', () => {
+  it('names a cycle change by the cycle, never by its id', () => {
+    const changed = (cycleName: string | null) =>
+      issueEventText(
+        event('cycle-changed', 100, {
+          toValue: 'cyc_01a2',
+          metadata: { cycleName },
+        })
+      )
+    expect(changed('Sprint 4-b')).toBe('changed cycle to Sprint 4-b')
+    expect(changed(null)).toBe('changed cycle to a deleted cycle')
+  })
 
   it('never calls an agent System and resolves execution identity', () => {
     expect(issueEventActor(event('created', 100, { actorType: 'agent', actorId: 'agex_1' }), {}, { agex_1: 'Codex · CLI' })).toBe('Agent · Codex · CLI')

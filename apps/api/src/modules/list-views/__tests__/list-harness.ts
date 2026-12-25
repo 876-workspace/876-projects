@@ -104,7 +104,7 @@ export function listHarness(prefix: string, scopeOf: (list: ListKey) => Query) {
     const path = LIST_VIEW_PATHS[list]
     const counts = await get('admin', `${path}/counts`, {
       ...scopeOf(list),
-      views: systemViews.map((view) => view.id).join(','),
+      views: systemViews.map((view) => `system:${view.id}`).join(','),
     })
     expect(counts.status, JSON.stringify(counts.body)).toBe(200)
     const counted = counts.body.data.data as { view: string; count: number }[]

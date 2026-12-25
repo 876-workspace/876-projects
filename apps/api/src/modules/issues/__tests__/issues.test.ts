@@ -170,6 +170,7 @@ const {
       getBranchFormat: vi.fn(async () => '{identifier}-{slug}'),
       retrieveByRef: vi.fn(),
       listEvents: vi.fn(),
+      cycleNames: vi.fn(async () => new Map<string, string>()),
       deleteIssueWithActivity: vi.fn(),
       softDelete: vi.fn(),
       hardDelete: vi.fn(),
@@ -2411,6 +2412,28 @@ describe('issues module', () => {
       tenant.id,
       mockIssueRow.id
     )
+  })
+
+  it('names the cycle of a cycle change, or null once it is gone', async () => {
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    repository.listEvents.mockResolvedValue(
+      ['cyc_kept', 'cyc_gone'].map((toValue) => ({
+        ...mockIssueEventRow,
+        type: 'cycle-changed',
+        toValue,
+      }))
+    )
+    repository.cycleNames.mockResolvedValue(new Map([['cyc_kept', 'Sprint 4']]))
+
+    const result = await service.listIssueActivity(
+      'org_test_1',
+      mockIssueRow.id
+    )
+
+    expect(result.data?.items.map((event) => event.metadata)).toEqual([
+      { cycleName: 'Sprint 4' },
+      { cycleName: null },
+    ])
   })
 
   it('GET /v1/organizations/:organizationId/issues returns platform list envelope', async () => {
