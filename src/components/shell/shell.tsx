@@ -16,7 +16,7 @@ import {
   AppShellMain,
   AppShellSidebarArea,
 } from '@/design-system/layout/app-shell'
-import { CONSOLE_SIDEBAR_COOKIE } from '@/design-system/layout/sidebar-cookie'
+import { savedSidebarOpen } from '@/design-system/layout/sidebar-cookie'
 import { IssueFavoritesSidebar } from '@/features/projects/components/issue-favorites-data'
 import { QuickCreateIssueHost } from '@/features/projects/components/quick-create-issue'
 import type { CreateAction } from '@/lib/auth/create-actions'
@@ -84,12 +84,7 @@ export async function Shell({
   canTrackTime?: boolean
   canReadIssues?: boolean
 }) {
-  const cookieStore = await cookies()
-  const sidebarCookie =
-    cookieStore.get(CONSOLE_SIDEBAR_COOKIE) ?? cookieStore.get('sidebar_state')
-  const defaultSidebarOpen = sidebarCookie
-    ? sidebarCookie.value === 'true'
-    : true
+  const defaultSidebarOpen = savedSidebarOpen(await cookies())
 
   const viewer = { orgId, userId }
   const viewerKey = JSON.stringify([orgId, userId])

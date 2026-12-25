@@ -11,6 +11,7 @@ import {
 import type { OrgSwitcherOrg } from '@/components/ui/components/org-switcher'
 import type { SidebarUserMenuUser } from '@/components/ui/components/sidebar-user-menu'
 import { clearLastUsageSummaries } from '@/features/usage/last-usage-summary'
+import { forgetPageBackground } from '@/components/ui/lib/page-background'
 import { request } from '@/lib/client/request'
 
 import { Overlay } from '@/design-system/adaptive/overlay/overlay'
@@ -87,6 +88,7 @@ export function AccountSheet({
     try {
       await request<unknown>('/api/auth/logout', { method: 'POST' })
       clearLastUsageSummaries()
+      forgetPageBackground()
       window.location.assign('/login')
     } finally {
       setPending(false)
