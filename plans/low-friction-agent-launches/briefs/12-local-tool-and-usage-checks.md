@@ -9,6 +9,7 @@
 - `cli/src/api-version.ts`, `cli/src/local-tools-paths.ts`, `cli/src/integration/doctor.ts`, `mcp/src/doctor.ts`
 - `cli/src/daemon/usage-collector.ts`, `usage-readers.ts`, `quota-parsers.ts`, `usage-reader-state.ts`, `usage-snapshot.ts`
 - `sdk/src/` types of usage readings, `src/features/usage/`
+- `sdk/src/ai-catalog/seed/harness-models.ts` and the bundled model data
 - The tests beside these files
 
 Read `../plan.md` first.
@@ -40,6 +41,15 @@ Read `../plan.md` first.
 - `not-reported` clears a stored window whose reset time has passed. A window that has not ended stays, marked with its age.
 - An account in this state counts as unknown for launches: it is neither preferred nor refused.
 - Apply the same rule to every reader: a figure from a window that has ended is never shown as current.
+
+### 3. A Grok model that the bundled data lacks
+
+`sdk/src/ai-catalog/seed/harness-models.ts` lists `grok-4.7-build-fast` for Grok Build. The bundled models.dev data does not have it, so `apps/api/src/modules/ai-catalog/__tests__/seed-bindings.test.ts` fails on main. Skip this part when main already has the repair.
+
+- The tool offers this model, as its own model list shows, so the entry stays.
+- Refresh the bundled data when models.dev has the model. Otherwise mark the entry as a model that only the tool offers, in the way `cursorBinding` or `junieAliasBinding` does for such models. Do not invent a price or a limit.
+- Check with a test that a catalog sync accepts the entry.
+- Do not weaken the failing test.
 
 ## Constraints
 

@@ -46,7 +46,7 @@ Claude Duet writes Phases 1 to 12 in the cloud, from this folder alone. It has n
 | 9 | Handover to another account | PROJ-1261 | briefs/09-handover-to-another-account.md |
 | 10 | Batch runs | PROJ-1264 | briefs/10-batch-runs.md |
 | 11 | Plan import, finalize and test expectations | PROJ-1212, PROJ-1202, PROJ-1141, PROJ-1270 | briefs/11-plan-import-finalize-and-test-expectations.md |
-| 12 | Local tool and usage checks | PROJ-1236, PROJ-1241 | briefs/12-local-tool-and-usage-checks.md |
+| 12 | Local tool and usage checks | PROJ-1236, PROJ-1241, PROJ-1284 | briefs/12-local-tool-and-usage-checks.md |
 | 13 | Agent types and launch guide | PROJ-1278 | briefs/13-agent-types-and-launch-guide.md |
 
 Phase 5 needs Phase 1. Phases 6, 7 and 8 need Phase 5. Phase 9 needs Phases 7 and 8. Phase 10 needs Phase 6. Phases 2, 3, 4, 11 and 12 need nothing else.
