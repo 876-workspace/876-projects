@@ -40,6 +40,8 @@ export type PresenceExecution = {
   /** Raw harness key as recorded, for a retry on the same or another model. */
   harnessKey?: string | null
   modelKey?: string | null
+  /** False when the AI catalog has no such model. */
+  inCatalog?: boolean
   rawModelIdentifier?: string | null
   modelName: string | null
   /** Model/provider brand mark; the main avatar. */

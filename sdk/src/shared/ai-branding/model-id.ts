@@ -44,7 +44,25 @@ const VENDOR_ALIASES: Record<string, string> = {
   moonshotai: 'moonshot',
   mistralai: 'mistral',
   'z-ai': 'zai',
+  'zai-org': 'zai',
+  zhipu: 'zai',
+  zhipuai: 'zai',
   qwen: 'qwen',
+}
+
+/** Organisation keys the catalog sources use for the same developer. */
+const DEVELOPER_ALIASES: Record<string, string> = {
+  bytedance: 'bytedance-seed',
+  elorian: 'elorian-labs',
+  'ibm-granite': 'ibm',
+  qwen: 'alibaba',
+}
+
+/** One key per vendor, whichever spelling a gateway or catalog source uses. */
+export function normalizeVendorKey(key: string): string {
+  const lower = key.toLowerCase()
+  const vendor = VENDOR_ALIASES[lower] ?? lower
+  return DEVELOPER_ALIASES[vendor] ?? vendor
 }
 
 const titlePart = (part: string) =>

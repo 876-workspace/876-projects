@@ -161,6 +161,7 @@
       "src/shared/ai-branding/index.ts",
       "src/shared/ai-branding/manifest.ts",
       "src/shared/ai-branding/model-id.ts",
+      "src/shared/ai-branding/model-lookup.ts",
       "src/shared/ai-branding/resolver.ts",
       "src/shared/ai-branding/types.ts",
       "src/shared/billing/lib/documents/types.ts",

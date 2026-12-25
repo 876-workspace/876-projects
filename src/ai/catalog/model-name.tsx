@@ -78,7 +78,7 @@ export function ModelName({
         data-slot="model-name"
         data-unknown="true"
         className={cn(
-          'inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle',
+          'inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle',
           className
         )}
       >
@@ -96,7 +96,7 @@ export function ModelName({
               render={
                 <span
                   tabIndex={0}
-                  className="inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle"
+                  className="inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle"
                 />
               }
             >
@@ -113,11 +113,11 @@ export function ModelName({
             <TooltipContent>
               {rawIdentifier && rawIdentifier !== displayName ? (
                 <span className="flex flex-col gap-0.5">
-                  <span>Unknown model</span>
+                  <span>Not in the AI catalog</span>
                   <code className="font-mono text-[11px]">{rawIdentifier}</code>
                 </span>
               ) : (
-                'Unknown model'
+                'Not in the AI catalog'
               )}
             </TooltipContent>
           </Tooltip>
@@ -133,7 +133,7 @@ export function ModelName({
     <span
       data-slot="model-name"
       className={cn(
-        'inline-flex min-w-0 max-w-full items-center gap-1.5 align-middle',
+        'inline-flex max-w-full min-w-0 items-center gap-1.5 align-middle',
         className
       )}
     >
@@ -146,7 +146,7 @@ export function ModelName({
         fallbackName={displayName}
         fallbackIconKey={resolvedIconKey}
         href={href}
-        className="focus-visible:outline-info inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+        className="focus-visible:outline-info inline-flex max-w-full min-w-0 items-center gap-1.5 rounded-sm underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
       >
         {resolvedIconKey && !afterIcon ? (
           <AiBrandIcon

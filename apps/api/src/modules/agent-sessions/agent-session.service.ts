@@ -40,6 +40,8 @@ import {
   isTerminalExecutionStatus,
   reconcileExpiredDelegateCommands,
 } from '../delivery/index.js'
+import { findShownModel } from '../ai-catalog/ai-catalog.lookup.js'
+import { listModelIdentities } from '../ai-catalog/ai-catalog.repository.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
 import { setIssueGoalIfMissing } from '../issues/issues.service.js'
 import {
@@ -703,6 +705,42 @@ async function nameLaunchers(
   }
 }
 
+/**
+ * Puts the catalog model on each session's identity beside the reported id,
+ * which stays as it is. The key stored at launch wins while it still shows.
+ */
+async function nameModels(
+  tx: Prisma.TransactionClient,
+  tree: AgentSession[],
+  rows: SessionRow[]
+) {
+  const named = flatten(tree).filter((session) => session.identity.model.value)
+  if (!named.length) return
+  let models: Awaited<ReturnType<typeof listModelIdentities>>
+  try {
+    models = await listModelIdentities(tx)
+  } catch (error) {
+    // Without the catalog the sessions show their reported ids.
+    log.warn({ err: error }, 'agent_session_model_lookup_failed')
+    return
+  }
+  const recorded = new Map(rows.map((row) => [row.id, row]))
+  for (const session of named) {
+    const value = session.identity.model.value!
+    const row = recorded.get(session.id)
+    const stored =
+      row && value === (row.rawModelIdentifier ?? row.modelKey)
+        ? row.canonicalModelKey
+        : null
+    const model =
+      models.find((candidate) => candidate.key === stored) ??
+      findShownModel(value, models)
+    session.identity.catalogModel = model
+      ? { key: model.key, name: model.name }
+      : null
+  }
+}
+
 /** What a tree shows beyond its rows, already read by the caller. */
 type LoadedTreeInputs = Omit<treeRepository.SessionDetails, 'rows'> & {
   milestones: ReturnType<typeof deriveRunMilestones>
@@ -947,6 +985,7 @@ async function treesOf(
     at: chosen.at,
   })
   await nameLaunchers(tx, tenantId, tree, rows)
+  await nameModels(tx, tree, rows)
   const numbers = briefAttemptNumbers(chosen.attempts)
   for (const session of flatten(tree))
     session.attempt = numbers.get(session.id) ?? null

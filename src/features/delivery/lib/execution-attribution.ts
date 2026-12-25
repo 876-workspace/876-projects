@@ -30,6 +30,7 @@ export function resolveExecutionAttribution(
     Partial<
       Pick<
         Execution,
+        | 'canonicalModelKey'
         | 'gatewayProviderKey'
         | 'reasoningEffort'
         | 'rawReasoningEffort'
@@ -73,10 +74,14 @@ export function resolveExecutionAttribution(
   const cleanedRaw = rawModelIdentifier
     ? cleanRawModelIdentifier(rawModelIdentifier)
     : undefined
+  // The API's catalog match names a prefixed id that is not itself a key.
+  const canonicalKey = execution.canonicalModelKey
   const modelName =
-    rawModelIdentifier && !rawIsCatalogKey
-      ? cleanedRaw
-      : (catalogName ?? cleanedRaw ?? execution.modelKey)
+    canonicalKey && execution.modelName
+      ? execution.modelName
+      : rawModelIdentifier && !rawIsCatalogKey
+        ? cleanedRaw
+        : (catalogName ?? cleanedRaw ?? execution.modelKey)
   const identity = resolveAiIdentity({
     harness: execution.harnessKey,
     model: modelName,
@@ -91,7 +96,7 @@ export function resolveExecutionAttribution(
 
   return {
     model: {
-      key: execution.modelKey,
+      key: canonicalKey ?? execution.modelKey,
       name: identity.model.name,
       iconKey:
         execution.modelIconKey ??
