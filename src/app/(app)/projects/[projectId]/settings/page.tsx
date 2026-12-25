@@ -151,7 +151,9 @@ async function ProjectPreferencesSection({
         returnTo={`/projects/${projectId}/settings`}
       />
       <AgentTypesSection
-        resolved={valsResult.data.find((value) => value.key === AGENT_TYPES_KEY)}
+        resolved={valsResult.data.find(
+          (value) => value.key === AGENT_TYPES_KEY
+        )}
         scope={scope}
         canEdit={canEdit}
         returnTo={`/projects/${projectId}/settings`}

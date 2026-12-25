@@ -172,10 +172,17 @@ describe('eight76 delegate places the launch by its role', () => {
   })
 
   it('refuses an unknown type with the list of types', async () => {
-    const { code, result } = await delegate('--task', 'Run it', '--type', 'tester')
+    const { code, result } = await delegate(
+      '--task',
+      'Run it',
+      '--type',
+      'tester'
+    )
 
     expect(code).not.toBe(0)
-    expect(result.error).toContain('Unknown agent type "tester". Types: orchestrator,')
+    expect(result.error).toContain(
+      'Unknown agent type "tester". Types: orchestrator,'
+    )
     expect(create).not.toHaveBeenCalled()
   })
 

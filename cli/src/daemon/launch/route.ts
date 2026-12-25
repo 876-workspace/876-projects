@@ -59,7 +59,8 @@ async function handleMissingPackages(
       return {
         ok: false,
         code: 'workspace-not-installed',
-        message: `Packages could not be installed, so the ${packages.typeName} was not started. ${installed.error ?? ''}`.trim(),
+        message:
+          `Packages could not be installed, so the ${packages.typeName} was not started. ${installed.error ?? ''}`.trim(),
         details: { cwd: packages.cwd },
       }
     return recheck()

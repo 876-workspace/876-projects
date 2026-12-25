@@ -153,11 +153,36 @@ describe('buildLaunchPreamble', () => {
   ]
 
   it.each([
-    ['reviewer', 'You are a delegated reviewer', 'Do not change any file.', false],
-    ['verifier', 'You are a delegated verifier', 'Do not change any file.', false],
-    ['researcher', 'You are a delegated researcher', 'Do not change any file.', false],
-    ['planner', 'You are a delegated planner', 'Change only files under plans/.', false],
-    ['documenter', 'You are a delegated writer', 'Change only documentation and 876 records.', false],
+    [
+      'reviewer',
+      'You are a delegated reviewer',
+      'Do not change any file.',
+      false,
+    ],
+    [
+      'verifier',
+      'You are a delegated verifier',
+      'Do not change any file.',
+      false,
+    ],
+    [
+      'researcher',
+      'You are a delegated researcher',
+      'Do not change any file.',
+      false,
+    ],
+    [
+      'planner',
+      'You are a delegated planner',
+      'Change only files under plans/.',
+      false,
+    ],
+    [
+      'documenter',
+      'You are a delegated writer',
+      'Change only documentation and 876 records.',
+      false,
+    ],
     ['implementer', 'You are a delegated worker', 'Do not commit, push', true],
   ] as const)(
     'gives a %s its own lines once and the shared lines once',
@@ -168,12 +193,14 @@ describe('buildLaunchPreamble', () => {
         cwd: '/w',
       }).split('\n')
       expect(lines[0]).toMatch(new RegExp(`^${opening} for 876 Projects`))
-      expect(lines.find((line) => line.startsWith('Work in /w.'))).toContain(bound)
+      expect(lines.find((line) => line.startsWith('Work in /w.'))).toContain(
+        bound
+      )
       for (const line of shared)
         expect(lines.filter((entry) => entry === line)).toHaveLength(1)
-      expect(lines.some((line) => line.includes('eight76 check --changed'))).toBe(
-        check
-      )
+      expect(
+        lines.some((line) => line.includes('eight76 check --changed'))
+      ).toBe(check)
       expect(lines.some((line) => line.includes('You may commit'))).toBe(false)
     }
   )
@@ -191,7 +218,9 @@ describe('buildLaunchPreamble', () => {
     })
     if (!('type' in resolved)) throw new Error(resolved.error)
     const text = buildLaunchPreamble({ type: resolved.type, brief, cwd: '/w' })
-    expect(text).toContain('You are a delegated security reviewer for 876 Projects')
+    expect(text).toContain(
+      'You are a delegated security reviewer for 876 Projects'
+    )
     expect(text).toContain('Check every input for injection.')
     expect(text).toContain('Do not change any file.')
   })

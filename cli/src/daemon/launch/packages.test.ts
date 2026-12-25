@@ -28,7 +28,11 @@ describe('packageStep', () => {
     'needs %s, setting %s, flag %s: %s',
     (needsPackages, setting, flag, step) => {
       expect(
-        packageStep({ needsPackages, setting, ...(flag !== undefined ? { flag } : {}) })
+        packageStep({
+          needsPackages,
+          setting,
+          ...(flag !== undefined ? { flag } : {}),
+        })
       ).toBe(step)
     }
   )
@@ -44,7 +48,10 @@ describe('packageInstallCommand', () => {
   })
 
   it('reads the packageManager field before the lockfile', async () => {
-    await writeFile(join(dir, 'package.json'), JSON.stringify({ packageManager: 'yarn@4.1.0' }))
+    await writeFile(
+      join(dir, 'package.json'),
+      JSON.stringify({ packageManager: 'yarn@4.1.0' })
+    )
     await writeFile(join(dir, 'pnpm-lock.yaml'), '')
     expect(packageInstallCommand(dir)).toEqual({
       ok: true,
@@ -65,7 +72,8 @@ describe('packageInstallCommand', () => {
     await writeFile(join(dir, 'package.json'), '{}')
     const result = packageInstallCommand(dir)
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.error).toContain('no packageManager field and no lockfile')
+    if (!result.ok)
+      expect(result.error).toContain('no packageManager field and no lockfile')
   })
 })
 

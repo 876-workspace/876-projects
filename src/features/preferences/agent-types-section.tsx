@@ -272,7 +272,9 @@ function AgentTypeForm({
             key: key.trim().toLowerCase(),
             name: name.trim(),
             base,
-            ...(AGENT_TYPES[base].commits && !commits ? { commits: false } : {}),
+            ...(AGENT_TYPES[base].commits && !commits
+              ? { commits: false }
+              : {}),
             ...(edits !== AGENT_TYPES[base].edits ? { edits } : {}),
           },
         }

@@ -1833,11 +1833,7 @@ async function commandDelegateInner(
         1
       )
     }
-    if (
-      grants ||
-      orchestratorType ||
-      process.env.PROJECTS_DELEGATION_TOKEN
-    ) {
+    if (grants || orchestratorType || process.env.PROJECTS_DELEGATION_TOKEN) {
       return failDelegate(
         out,
         json,
@@ -1946,12 +1942,7 @@ async function commandDelegateInner(
     authority = await withPhaseDeadline(
       'verifying the launcher credential',
       () =>
-        resolveLaunchCapabilities(
-          api,
-          claimedParent,
-          orchestratorType,
-          grants
-        )
+        resolveLaunchCapabilities(api, claimedParent, orchestratorType, grants)
     )
     if (authority.error) {
       return failDelegate(out, json, authority.error, 1)

@@ -98,7 +98,9 @@ export function buildLaunchPreamble({
     ...type.instructions,
     ...(type.extraInstructions ? [type.extraInstructions] : []),
     SHARED_AGENT_LINES.todo,
-    ...(type.edits === 'all' && !orchestrator ? [SHARED_AGENT_LINES.check] : []),
+    ...(type.edits === 'all' && !orchestrator
+      ? [SHARED_AGENT_LINES.check]
+      : []),
     SHARED_AGENT_LINES.report,
     SHARED_AGENT_LINES.refusal,
     ...(briefBody

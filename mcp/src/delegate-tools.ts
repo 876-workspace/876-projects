@@ -436,7 +436,7 @@ export function registerDelegateTools(
           .optional()
           // TODO(guidance): Parameter description for the orchestrator type on delegate.start.
           .describe(
-            'The agent type: implementer, researcher, reviewer, verifier, planner, documenter (or writer), or a custom type of the organization. Without it the Brief\'s kind decides, and a task is an implementer. orchestrator launches one of its own at the top level, and needs brief or issue.'
+            "The agent type: implementer, researcher, reviewer, verifier, planner, documenter (or writer), or a custom type of the organization. Without it the Brief's kind decides, and a task is an implementer. orchestrator launches one of its own at the top level, and needs brief or issue."
           ),
         target: z
           .object({

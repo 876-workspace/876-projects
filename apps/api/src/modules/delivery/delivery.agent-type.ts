@@ -18,7 +18,11 @@ export const AGENT_TYPES_PREFERENCE_KEY = 'delegation.agentTypes'
 export async function resolveDelegationType(
   organizationId: string,
   projectId: string | undefined,
-  requested: { name?: string | null; briefKind?: string | null; independent: boolean }
+  requested: {
+    name?: string | null
+    briefKind?: string | null
+    independent: boolean
+  }
 ): Promise<ServiceResult<AgentTypeDefinition>> {
   const name = requested.independent
     ? 'orchestrator'

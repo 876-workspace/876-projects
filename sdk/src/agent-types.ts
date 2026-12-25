@@ -182,9 +182,14 @@ const editsWithin = (value: AgentTypeEdits, base: AgentTypeEdits) =>
 
 const customTypeKey = z
   .string()
-  .regex(/^[a-z][a-z0-9-]{1,39}$/, 'a lowercase key such as "security-reviewer"')
+  .regex(
+    /^[a-z][a-z0-9-]{1,39}$/,
+    'a lowercase key such as "security-reviewer"'
+  )
   .refine(
-    (key) => !(AGENT_TYPE_KEYS as readonly string[]).includes(key) && !TYPE_ALIASES[key],
+    (key) =>
+      !(AGENT_TYPE_KEYS as readonly string[]).includes(key) &&
+      !TYPE_ALIASES[key],
     'a key no built-in type uses'
   )
 
@@ -269,7 +274,9 @@ export function resolveAgentType(
       type: {
         ...base,
         needsPackages: changed.needsPackages ?? base.needsPackages,
-        ...(changed.instructions ? { extraInstructions: changed.instructions } : {}),
+        ...(changed.instructions
+          ? { extraInstructions: changed.instructions }
+          : {}),
         ...(changed.route ? { route: changed.route } : {}),
       },
     }
@@ -278,7 +285,9 @@ export function resolveAgentType(
   if (custom) {
     const base = AGENT_TYPES[custom.base]
     const edits =
-      custom.edits && editsWithin(custom.edits, base.edits) ? custom.edits : base.edits
+      custom.edits && editsWithin(custom.edits, base.edits)
+        ? custom.edits
+        : base.edits
     return {
       type: {
         ...base,
@@ -287,13 +296,19 @@ export function resolveAgentType(
         commits: base.commits && custom.commits !== false,
         edits,
         needsPackages: custom.needsPackages ?? base.needsPackages,
-        calledAs: base.authority === 'orchestrator' ? `the ${custom.name.toLowerCase()}` : `a delegated ${custom.name.toLowerCase()}`,
-        bounds: edits === 'none' && base.edits !== 'none' ? NO_CHANGES : base.bounds,
+        calledAs:
+          base.authority === 'orchestrator'
+            ? `the ${custom.name.toLowerCase()}`
+            : `a delegated ${custom.name.toLowerCase()}`,
+        bounds:
+          edits === 'none' && base.edits !== 'none' ? NO_CHANGES : base.bounds,
         instructions:
           base.commits && custom.commits === false
             ? [NO_COMMIT_ORCHESTRATOR]
             : base.instructions,
-        ...(custom.instructions ? { extraInstructions: custom.instructions } : {}),
+        ...(custom.instructions
+          ? { extraInstructions: custom.instructions }
+          : {}),
         ...(custom.route ? { route: custom.route } : {}),
       },
     }
@@ -309,7 +324,9 @@ export function resolveAgentType(
 }
 
 /** The type of a launch that names none: its Brief's kind decides, else an implementer. */
-export function agentTypeForBriefKind(kind: string | null | undefined): AgentTypeKey {
+export function agentTypeForBriefKind(
+  kind: string | null | undefined
+): AgentTypeKey {
   switch (kind) {
     case 'review':
       return 'reviewer'
@@ -329,15 +346,20 @@ export function agentTypeForBriefKind(kind: string | null | undefined): AgentTyp
 /** What a type may do, in a few words, for the settings list and the launch line. */
 export function describeAgentType(type: AgentTypeDefinition): string {
   const edits = EDITS_WORDS[type.edits]
-  return [type.commits ? 'commits and pushes' : 'does not commit', edits, type.needsPackages ? 'needs packages' : null]
+  return [
+    type.commits ? 'commits and pushes' : 'does not commit',
+    edits,
+    type.needsPackages ? 'needs packages' : null,
+  ]
     .filter(Boolean)
     .join(', ')
 }
 
 /** The launch route a type's `route` names: `harness:model`, or a model on any harness. */
-export function agentTypeRoute(
-  route: string
-): { harness?: string; model: string } {
+export function agentTypeRoute(route: string): {
+  harness?: string
+  model: string
+} {
   const at = route.indexOf(':')
   return at > 0
     ? { harness: route.slice(0, at).trim(), model: route.slice(at + 1).trim() }

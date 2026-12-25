@@ -455,7 +455,7 @@ export async function startT3Delegation(
   const granted = await resolveLaunchCapabilities(
     { projects, organizationId },
     options.execution.parentExecutionId ?? executionId,
-    options.execution.role === 'orchestrator',
+    options.agentType.authority === 'orchestrator',
     options.grants ?? options.capabilities ?? []
   )
   if (granted.error)

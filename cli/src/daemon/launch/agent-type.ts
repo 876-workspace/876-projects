@@ -52,7 +52,10 @@ export function launchAgentType(
   types?: AgentTypesPreference | null
 ): AgentTypeDefinition {
   const stored = execution.runtimeConfiguration?.agentType
-  const resolved = resolveAgentType(stored?.key ?? execution.role ?? 'implementer', types)
+  const resolved = resolveAgentType(
+    stored?.key ?? execution.role ?? 'implementer',
+    types
+  )
   if ('type' in resolved) return resolved.type
   const base = resolveAgentType(execution.role ?? 'implementer', types)
   const type = 'type' in base ? base.type : AGENT_TYPES.implementer
@@ -91,7 +94,8 @@ export async function requestedAgentType(
   organizationId: string,
   name: string | undefined
 ): Promise<
-  { ok: true; type: AgentTypeDefinition; named: boolean } | { ok: false; error: string }
+  | { ok: true; type: AgentTypeDefinition; named: boolean }
+  | { ok: false; error: string }
 > {
   if (!name) return { ok: true, type: AGENT_TYPES.implementer, named: false }
   const builtIn = resolveAgentType(name)

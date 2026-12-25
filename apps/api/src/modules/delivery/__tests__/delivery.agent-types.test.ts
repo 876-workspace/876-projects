@@ -90,10 +90,20 @@ const request = {
 const worker = {
   role: 'worker' as const,
   executionId: 'exec_launcher',
+  runId: 'run_launcher',
 }
 const custom = [
-  { key: 'release-lead', name: 'Release lead', base: 'orchestrator' as const, commits: false },
-  { key: 'security-reviewer', name: 'Security reviewer', base: 'reviewer' as const },
+  {
+    key: 'release-lead',
+    name: 'Release lead',
+    base: 'orchestrator' as const,
+    commits: false,
+  },
+  {
+    key: 'security-reviewer',
+    name: 'Security reviewer',
+    base: 'reviewer' as const,
+  },
 ]
 
 let afterCreate: ((tx: unknown) => Promise<void>) | undefined
@@ -113,10 +123,11 @@ beforeEach(() => {
     scopePaths: [],
   })
   repository.countOpenChildren.mockResolvedValue(0)
-  resolveForProject.mockImplementation(async (_org: string, _project: string, keys: string[]) =>
-    keys.includes('delegation.agentTypes')
-      ? [{ key: 'delegation.agentTypes', value: { custom } }]
-      : []
+  resolveForProject.mockImplementation(
+    async (_org: string, _project: string, keys: string[]) =>
+      keys.includes('delegation.agentTypes')
+        ? [{ key: 'delegation.agentTypes', value: { custom } }]
+        : []
   )
   shared.resolveRun.mockImplementation(async (_tenant: string, id: string) =>
     run(id)
@@ -154,7 +165,9 @@ describe('createDelegation resolves the agent type', () => {
     expect(result.error).toBeNull()
     expect(created().execution).toMatchObject({
       role: stored,
-      runtimeConfiguration: { agentType: { key: role === 'writer' ? 'documenter' : role, name } },
+      runtimeConfiguration: {
+        agentType: { key: role === 'writer' ? 'documenter' : role, name },
+      },
     })
   })
 
@@ -173,12 +186,17 @@ describe('createDelegation resolves the agent type', () => {
 
     expect(created().execution).toMatchObject({
       role: 'reviewer',
-      runtimeConfiguration: { agentType: { key: 'reviewer', name: 'Reviewer' } },
+      runtimeConfiguration: {
+        agentType: { key: 'reviewer', name: 'Reviewer' },
+      },
     })
   })
 
   it('refuses an unknown type with the list of types', async () => {
-    const result = await createDelegation('org_1', { ...request, role: 'tester' })
+    const result = await createDelegation('org_1', {
+      ...request,
+      role: 'tester',
+    })
 
     expect(result.error).toMatchObject({ code: 'projects/invalid-request' })
     expect(JSON.stringify(result.error)).toContain(
@@ -214,7 +232,14 @@ describe('a preference never gives a worker orchestrator authority', () => {
   it('has no setting that names an authority or widens a base', () => {
     expect(
       agentTypesPreferenceSchema.safeParse({
-        custom: [{ key: 'boss', name: 'Boss', base: 'implementer', authority: 'orchestrator' }],
+        custom: [
+          {
+            key: 'boss',
+            name: 'Boss',
+            base: 'implementer',
+            authority: 'orchestrator',
+          },
+        ],
       }).success
     ).toBe(false)
     expect(
@@ -224,7 +249,9 @@ describe('a preference never gives a worker orchestrator authority', () => {
     ).toBe(false)
     expect(
       agentTypesPreferenceSchema.safeParse({
-        custom: [{ key: 'pusher', name: 'Pusher', base: 'implementer', commits: true }],
+        custom: [
+          { key: 'pusher', name: 'Pusher', base: 'implementer', commits: true },
+        ],
       }).success
     ).toBe(false)
   })

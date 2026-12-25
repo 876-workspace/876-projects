@@ -406,7 +406,15 @@ describe('commandRun', () => {
   it('refuses an unknown type with the list of types and creates nothing', async () => {
     const { run, create, lines } = setup()
     expect(
-      await run(...acct('claude2'), '--name', 'x', '--type', 'tester', '--', 'Do it')
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'x',
+        '--type',
+        'tester',
+        '--',
+        'Do it'
+      )
     ).toBe(2)
     expect(lines).toEqual([
       'Unknown agent type "tester". Types: orchestrator, implementer, reviewer, verifier, researcher, planner, documenter, writer.',
@@ -420,17 +428,34 @@ describe('commandRun', () => {
         {
           key: 'delegation.agentTypes',
           value: {
-            custom: [{ key: 'security-reviewer', name: 'Security reviewer', base: 'reviewer' }],
+            custom: [
+              {
+                key: 'security-reviewer',
+                name: 'Security reviewer',
+                base: 'reviewer',
+              },
+            ],
           },
         },
       ],
     })
     expect(
-      await run(...acct('claude2'), '--name', 'x', '--type', 'security-reviewer', '--', 'Check it')
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'x',
+        '--type',
+        'security-reviewer',
+        '--',
+        'Check it'
+      )
     ).toBe(0)
     expect(create).toHaveBeenCalledWith(
       'org_1',
-      expect.objectContaining({ role: 'security-reviewer', parentExecutionId: 'exe_parent' }),
+      expect.objectContaining({
+        role: 'security-reviewer',
+        parentExecutionId: 'exe_parent',
+      }),
       expect.anything()
     )
   })

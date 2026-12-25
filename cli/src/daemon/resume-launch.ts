@@ -133,7 +133,9 @@ export async function buildFreshLaunch(input: {
     buildLaunchPreamble({
       type: {
         ...launchAgentType({ role: session.identity.role }),
-        ...(session.identity.typeName ? { name: session.identity.typeName } : {}),
+        ...(session.identity.typeName
+          ? { name: session.identity.typeName }
+          : {}),
       },
       brief,
       cwd,

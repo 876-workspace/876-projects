@@ -127,6 +127,9 @@ describe('shownType', () => {
 
   it('names a role outside the table as before', () => {
     expect(shownType({ role: 'qa-lead' })).toBe('Qa lead')
+  })
+})
+
 describe('shownHarness', () => {
   it.each([
     [{ harnessName: 'Codex' }, 'Codex'],

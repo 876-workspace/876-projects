@@ -752,7 +752,9 @@ export async function startDelegation(
       endReasonFor('workspace-not-installed')
     )
   if (useIsolatedWorktree && packages.step === 'skip')
-    warnings.push('Started without packages: the new worktree has none installed.')
+    warnings.push(
+      'Started without packages: the new worktree has none installed.'
+    )
   const workspace = await prepareWorkspace({
     executionId,
     cwd,

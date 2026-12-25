@@ -13,7 +13,15 @@ import {
 
 describe('agent type definitions', () => {
   it.each([
-    ['orchestrator', 'Orchestrator', true, 'all', false, 'none', 'orchestrator'],
+    [
+      'orchestrator',
+      'Orchestrator',
+      true,
+      'all',
+      false,
+      'none',
+      'orchestrator',
+    ],
     ['implementer', 'Implementer', false, 'all', true, 'caller', 'worker'],
     ['reviewer', 'Reviewer', false, 'none', false, 'caller', 'worker'],
     ['verifier', 'Verifier', false, 'none', true, 'caller', 'worker'],
@@ -62,7 +70,11 @@ describe('agent type definitions', () => {
   it('adds the changes of a built-in type without changing its rights', () => {
     const resolved = resolveAgentType('reviewer', {
       types: {
-        reviewer: { instructions: 'Check the tests too.', route: 'codex:gpt-6', needsPackages: true },
+        reviewer: {
+          instructions: 'Check the tests too.',
+          route: 'codex:gpt-6',
+          needsPackages: true,
+        },
       },
     })
     expect(resolved).toEqual({
@@ -78,7 +90,13 @@ describe('agent type definitions', () => {
   it('builds a custom type from its base and narrows it', () => {
     const resolved = resolveAgentType('release-lead', {
       custom: [
-        { key: 'release-lead', name: 'Release lead', base: 'orchestrator', commits: false, edits: 'none' },
+        {
+          key: 'release-lead',
+          name: 'Release lead',
+          base: 'orchestrator',
+          commits: false,
+          edits: 'none',
+        },
       ],
     })
     if (!('type' in resolved)) throw new Error(resolved.error)
@@ -92,14 +110,28 @@ describe('agent type definitions', () => {
       parent: 'none',
     })
     expect(resolved.type.instructions.join(' ')).not.toContain('You may commit')
-    expect(describeAgentType(resolved.type)).toBe('does not commit, does not edit files')
+    expect(describeAgentType(resolved.type)).toBe(
+      'does not commit, does not edit files'
+    )
   })
 
   it.each([
-    [{ key: 'pusher', name: 'Pusher', base: 'reviewer', commits: true }, 'Reviewer may not commit'],
-    [{ key: 'editor', name: 'Editor', base: 'reviewer', edits: 'all' }, 'Editor may not edit more than Reviewer'],
-    [{ key: 'coder', name: 'Coder', base: 'planner', edits: 'all' }, 'Coder may not edit more than Planner'],
-    [{ key: 'writer', name: 'Writer two', base: 'documenter' }, 'no built-in type uses'],
+    [
+      { key: 'pusher', name: 'Pusher', base: 'reviewer', commits: true },
+      'Reviewer may not commit',
+    ],
+    [
+      { key: 'editor', name: 'Editor', base: 'reviewer', edits: 'all' },
+      'Editor may not edit more than Reviewer',
+    ],
+    [
+      { key: 'coder', name: 'Coder', base: 'planner', edits: 'all' },
+      'Coder may not edit more than Planner',
+    ],
+    [
+      { key: 'writer', name: 'Writer two', base: 'documenter' },
+      'no built-in type uses',
+    ],
   ])('refuses a custom type that widens its base: %j', (custom, message) => {
     const parsed = agentTypesPreferenceSchema.safeParse({ custom: [custom] })
     expect(parsed.success).toBe(false)
@@ -115,7 +147,10 @@ describe('agent type definitions', () => {
   })
 
   it('reads a route as harness and model, or a model alone', () => {
-    expect(agentTypeRoute('codex:gpt-6')).toEqual({ harness: 'codex', model: 'gpt-6' })
+    expect(agentTypeRoute('codex:gpt-6')).toEqual({
+      harness: 'codex',
+      model: 'gpt-6',
+    })
     expect(agentTypeRoute('gpt-6')).toEqual({ model: 'gpt-6' })
   })
 })

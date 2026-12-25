@@ -29,7 +29,10 @@ export function packageStep(input: {
 export type InstallCommand = { command: string; args: string[] }
 
 const LOCKFILES: readonly [string, InstallCommand][] = [
-  ['pnpm-lock.yaml', { command: 'pnpm', args: ['install', '--frozen-lockfile'] }],
+  [
+    'pnpm-lock.yaml',
+    { command: 'pnpm', args: ['install', '--frozen-lockfile'] },
+  ],
   ['package-lock.json', { command: 'npm', args: ['ci'] }],
   ['yarn.lock', { command: 'yarn', args: ['install', '--frozen-lockfile'] }],
   ['bun.lock', { command: 'bun', args: ['install', '--frozen-lockfile'] }],

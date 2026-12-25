@@ -1,4 +1,10 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { ResolvedPreference } from '@876/projects'
 import { AgentTypesSection, withTypeChange } from './agent-types-section.js'
@@ -22,7 +28,13 @@ describe('AgentTypesSection', () => {
     render(
       <AgentTypesSection
         resolved={stored({
-          custom: [{ key: 'security-reviewer', name: 'Security reviewer', base: 'reviewer' }],
+          custom: [
+            {
+              key: 'security-reviewer',
+              name: 'Security reviewer',
+              base: 'reviewer',
+            },
+          ],
         })}
         scope={scope}
         canEdit={false}
@@ -30,7 +42,9 @@ describe('AgentTypesSection', () => {
       />
     )
     const items = screen.getAllByRole('listitem')
-    expect(items.map((item) => within(item).getByText(/^[A-Z]/).textContent)).toEqual([
+    expect(
+      items.map((item) => within(item).getByText(/^[A-Z]/).textContent)
+    ).toEqual([
       'Orchestrator',
       'Implementer',
       'Reviewer',
@@ -41,7 +55,9 @@ describe('AgentTypesSection', () => {
       'Security reviewer',
     ])
     expect(screen.getByText('commits and pushes, edits files')).toBeTruthy()
-    expect(screen.getByText('security-reviewer, based on Reviewer')).toBeTruthy()
+    expect(
+      screen.getByText('security-reviewer, based on Reviewer')
+    ).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Add type' })).toBeNull()
   })
@@ -60,13 +76,18 @@ describe('AgentTypesSection', () => {
       target: { value: 'Check the tests too.' },
     })
     const form = screen.getByRole('button', { name: 'Save' }).closest('form')!
-    expect(form.getAttribute('action')).toBe('/api/preferences/delegation.agentTypes')
-    const value = (form.querySelector('input[name="value"]') as HTMLInputElement).value
+    expect(form.getAttribute('action')).toBe(
+      '/api/preferences/delegation.agentTypes'
+    )
+    const value = (
+      form.querySelector('input[name="value"]') as HTMLInputElement
+    ).value
     expect(JSON.parse(value)).toEqual({
       types: { reviewer: { instructions: 'Check the tests too.' } },
     })
     expect(
-      (form.querySelector('input[name="expectedRevision"]') as HTMLInputElement).value
+      (form.querySelector('input[name="expectedRevision"]') as HTMLInputElement)
+        .value
     ).toBe('3')
   })
 })
@@ -80,11 +101,20 @@ describe('withTypeChange', () => {
         instructions: '',
         route: '',
         needsPackages: false,
-        custom: { key: 'security-reviewer', name: 'Security reviewer', base: 'reviewer' },
+        custom: {
+          key: 'security-reviewer',
+          name: 'Security reviewer',
+          base: 'reviewer',
+        },
       }
     )
     expect(added.custom).toEqual([
-      { key: 'security-reviewer', name: 'Security reviewer', base: 'reviewer', needsPackages: false },
+      {
+        key: 'security-reviewer',
+        name: 'Security reviewer',
+        base: 'reviewer',
+        needsPackages: false,
+      },
     ])
     const cleared = withTypeChange(
       added,
