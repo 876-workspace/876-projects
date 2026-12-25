@@ -1656,6 +1656,9 @@ Without Projects access, return report for orchestrator to save, then:
     expect(
       (await service.list('org')).data?.sessions[0]?.children?.[0]?.id
     ).toBe('child')
+    const [listed] = (await service.list('org')).data!.sessions
+    expect(listed).not.toHaveProperty('runSteps')
+    expect(listed?.children?.[0]).not.toHaveProperty('runSteps')
     expect(
       (await service.list('org', { state: 'ended' })).data?.sessions.map(
         (row) => row.id

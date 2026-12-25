@@ -1121,6 +1121,46 @@ describe('bundled role defaults', () => {
     }
   })
 
+  it('answers session.live with the running rows as compact text', async () => {
+    const s = await setup()
+    const agent = {
+      executionId: 'agex_orch',
+      role: 'orchestrator' as const,
+      issueKey: 'PROJ-1',
+      title: 'Orchestrate',
+      harness: 'claude-code',
+      model: 'claude-opus-5-5',
+      effort: 'high',
+      state: 'active' as const,
+      startedAt: '2026-12-20T15:00:00.000Z',
+      lastHeartbeatAt: null,
+      userId: 'usr_me',
+      userName: null,
+      machineId: 'mach_hz',
+      workers: [],
+    }
+    const live = vi.spyOn(s.operator.agentSessions, 'live').mockResolvedValue({
+      data: { object: 'list', data: [agent] },
+      error: null,
+    })
+    try {
+      const res = await callOperation(s.registry, 'session.live', {
+        team: true,
+        machine: 'mach_hz',
+      })
+      expect(live).toHaveBeenCalledWith(config.organizationId, {
+        scope: 'team',
+        machine: 'mach_hz',
+      })
+      expect((res.content[0] as { text: string }).text).toBe(
+        'orchestrator agex_orch active PROJ-1 [claude-code, claude-opus-5-5, high, on mach_hz]'
+      )
+      expect(res.structuredContent).toEqual({ agents: [agent] })
+    } finally {
+      await s.close()
+    }
+  })
+
   it('lists orchestrators with their workers nested under them in the text output', async () => {
     const s = await setup()
     const identity = (harness: string, model: string, role: string | null) => ({

@@ -15,6 +15,7 @@ export const TOOL_FEATURES: Readonly<Record<string, keyof AgentFeatures>> = {
   'session.update': 'liveSessions',
   'session.end': 'liveSessions',
   'session.list': 'liveSessions',
+  'session.live': 'liveSessions',
   'goal.get': 'goals',
   'goal.list': 'goals',
   'goal.create': 'goals',

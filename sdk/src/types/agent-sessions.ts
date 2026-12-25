@@ -83,6 +83,7 @@ export interface AgentSession {
     reason: string
     status: string
   }[]
+  /** On a single-session read. A session list leaves it out. */
   runSteps?: RunStep[]
   milestones?: RunMilestone[]
   /** This Execution's own attempts: 1, then one more per restart of its process. */
@@ -150,6 +151,8 @@ export interface AgentSession {
     pidStartTime?: string | null
     /** Runtime attempt for this Execution; restarts increment it without a new Execution. */
     attemptNumber?: number
+    /** The account the runtime ran on. Only the live view's read fills it. */
+    account?: string | null
     previousRuntimeBindingId?: string | null
     restartReason?: string | null
     /** Daemon-written facts such as `resume` and `transcriptPath`. */

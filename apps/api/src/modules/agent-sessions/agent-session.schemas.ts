@@ -183,6 +183,10 @@ export const listSchema = object({
   harness: z.string().min(1).transform(harnessCatalogKey).optional(),
   limit: z.coerce.number().int().min(1).optional(),
 })
+export const liveSchema = object({
+  scope: enumValue('scope', ['mine', 'team']).optional(),
+  machine: z.string().trim().min(1).max(200).optional(),
+})
 /** `view=status` answers the session's state alone. */
 export const retrieveSchema = z.object({
   view: z.enum(['status']).optional(),
