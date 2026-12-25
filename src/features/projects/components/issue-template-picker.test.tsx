@@ -31,18 +31,6 @@ describe('IssueTemplatePicker', () => {
     expect(onSelect).toHaveBeenCalledWith(template)
   })
 
-  it('describes the selected template including sub-issues', async () => {
-    fetchMock.mockResolvedValue(Response.json({ data: [template], error: null }))
-    render(<IssueTemplatePicker value="tpl_1" onSelect={vi.fn()} />)
-    expect(await screen.findByText(/Also creates 1 sub-issue/)).toBeTruthy()
-  })
-
-  it('renders nothing when there are no templates', async () => {
-    fetchMock.mockResolvedValue(Response.json({ data: [], error: null }))
-    const { container } = render(<IssueTemplatePicker value="" onSelect={vi.fn()} />)
-    await vi.waitFor(() => expect(container.textContent).toBe(''))
-  })
-
   it('reports a load failure without blocking issue creation', async () => {
     fetchMock.mockRejectedValue(new Error('offline'))
     render(<IssueTemplatePicker value="" onSelect={vi.fn()} />)

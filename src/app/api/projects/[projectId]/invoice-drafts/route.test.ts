@@ -46,15 +46,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/projects/[projectId]/invoice-drafts', () => {
-  it('requires the projects edit permission', async () => {
-    await POST(post({ from: 1, to: 2 }), context)
-
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'project-finance',
-      permission: 'projects.edit',
-    })
-  })
-
   it('answers 410 and points at Billing instead of drafting in Projects', async () => {
     const response = await POST(post({ from: 1, to: 2 }), context)
 

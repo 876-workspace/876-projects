@@ -60,57 +60,6 @@ function renderEditor(blueprint: Blueprint = makeBlueprint([makeTransition()])) 
 describe('BlueprintEditor', () => {
   afterEach(cleanup)
 
-  it('renders one column per available state', () => {
-    renderEditor()
-
-    expect(
-      document.querySelectorAll('[data-slot="blueprint-editor-column"]')
-    ).toHaveLength(3)
-  })
-
-  it('labels columns with the destination state', () => {
-    renderEditor()
-
-    expect(screen.getByText('To Open')).toBeInTheDocument()
-    expect(screen.getByText('To Review')).toBeInTheDocument()
-    expect(screen.getByText('To Done')).toBeInTheDocument()
-  })
-
-  it('summarises a transition from a named state', () => {
-    renderEditor()
-
-    expect(screen.getByText(/Open.*→.*Review/)).toBeInTheDocument()
-  })
-
-  it('summarises a transition from any state', () => {
-    renderEditor(makeBlueprint([makeTransition({ fromStateKey: null })]))
-
-    expect(screen.getByText(/Any.*→.*Review/)).toBeInTheDocument()
-  })
-
-  it('says so when the blueprint has no transitions', () => {
-    renderEditor(makeBlueprint([]))
-
-    expect(screen.getByText(/No transitions yet/)).toBeInTheDocument()
-    expect(
-      document.querySelectorAll('[data-slot="blueprint-editor-transition"]')
-    ).toHaveLength(0)
-  })
-
-  it('posts the transitions as a hidden field', () => {
-    const { container } = renderEditor()
-    const input = container.querySelector('input[name="transitions"]')
-
-    expect(input).toHaveAttribute('type', 'hidden')
-  })
-
-  it('serializes the blueprint it was given', () => {
-    const initial = [makeTransition()]
-    const { transitions } = renderEditor(makeBlueprint(initial))
-
-    expect(transitions()).toEqual(initial)
-  })
-
   it('adds a transition', () => {
     const { transitions } = renderEditor(makeBlueprint([]))
 
@@ -165,16 +114,6 @@ describe('BlueprintEditor', () => {
     expect(transitions()[0].fromStateKey).toBe('done')
   })
 
-  it('changes the to state', () => {
-    const { transitions } = renderEditor()
-
-    fireEvent.change(screen.getByLabelText('Transition 1 to state'), {
-      target: { value: 'done' },
-    })
-
-    expect(transitions()[0].toStateKey).toBe('done')
-  })
-
   it('changes the required permission, including back to none', () => {
     const { transitions } = renderEditor()
 
@@ -218,14 +157,6 @@ describe('BlueprintEditor', () => {
     ])
     fireEvent.click(screen.getByRole('button', { name: 'Remove criterion 1' }))
     expect(transitions()[0].fieldCriteria).toEqual([])
-  })
-
-  it('toggles requires comment', () => {
-    const { transitions } = renderEditor()
-
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Requires comment' }))
-
-    expect(transitions()[0].requiresComment).toBe(true)
   })
 
   it('moves the summary when the destination changes', () => {

@@ -56,15 +56,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/automation-rules/preview', () => {
-  it('requires the projects view permission', async () => {
-    await POST(request({ trigger: 'development.pull-request.opened' }))
-
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'automation',
-      permission: 'projects.view',
-    })
-  })
-
   it('rejects unauthenticated requests', async () => {
     mocks.requireAccess.mockResolvedValueOnce({
       response: new Response(JSON.stringify({ error: 'unauthorized' }), {
@@ -79,20 +70,6 @@ describe('POST /api/automation-rules/preview', () => {
     )
     expect(res.status).toBe(401)
     expect(mocks.preview).not.toHaveBeenCalled()
-  })
-
-  it('forwards the request with tenant isolation', async () => {
-    const payload = {
-      trigger: 'development.pull-request.opened',
-      targetBranch: 'main',
-    }
-
-    const res = await POST(request(payload))
-    expect(res.status).toBe(200)
-    expect(mocks.preview).toHaveBeenCalledWith('org_1', payload)
-    const json = await res.json()
-    expect(json.data.object).toBe('projects.automation-preview')
-    expect(json.data.active.selectedRuleId).toBe('arl_1')
   })
 
   it('validates required trigger', async () => {

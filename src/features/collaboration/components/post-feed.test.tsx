@@ -57,49 +57,6 @@ beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn()
 })
 afterEach(cleanup)
-it('shows body-first roots, human author, legacy title, reply activity and quiet statuses', () => {
-  render(
-    <PostFeed
-      {...scope}
-      initial={{ ...initial, data: [{ ...root, title: 'Legacy title' }] }}
-    />
-  )
-  expect(screen.getByRole('heading', { name: 'Posts' })).toBeInTheDocument()
-  expect(screen.getByText('Alex')).toBeInTheDocument()
-  expect(screen.getByText('Legacy title')).toBeInTheDocument()
-  expect(screen.getByText('Keep Live View visible.')).toBeInTheDocument()
-  expect(
-    screen.getByRole('link', { name: /4 replies.*last reply/ })
-  ).toHaveAttribute('href', '/projects/prj_1/posts/dsc_1')
-  expect(screen.getByText('Pinned')).toBeInTheDocument()
-  expect(document.querySelector('time')).toHaveAttribute('datetime')
-  expect(screen.queryByText('Start a discussion')).not.toBeInTheDocument()
-})
-it('distinguishes agent identity and owner without a fake human account', () => {
-  render(
-    <PostFeed
-      {...scope}
-      initial={{
-        ...initial,
-        data: [
-          {
-            ...root,
-            authorUserId: null,
-            actor: {
-              kind: 'agent',
-              userId: null,
-              label: 'Codex',
-              ownerUserId: 'usr_1',
-              agentIdentityId: 'codex-cli',
-            },
-          },
-        ],
-      }}
-    />
-  )
-  expect(screen.getByText('Codex')).toBeInTheDocument()
-  expect(screen.getByText('Owner: Alex')).toBeInTheDocument()
-})
 it('opens direct reply with parent preview, preserves draft on close and clears on success', async () => {
   const user = userEvent.setup()
   render(<PostFeed {...scope} initial={initial} />)

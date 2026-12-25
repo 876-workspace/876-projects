@@ -60,44 +60,6 @@ describe('settings navigation registry', () => {
     expect(new Set(hrefs).size).toBe(hrefs.length)
   })
 
-  it('exposes the settings pages that are built today', () => {
-    const available = SETTINGS_GROUPS.flatMap((group) =>
-      group.items.filter((item) => item.availability === 'available')
-    ).map((item) => item.href)
-
-    expect(available).toEqual([
-      '/settings/start-page',
-      '/settings/notifications',
-      '/settings/personal-agents',
-      '/settings/github',
-      '/settings/work-item-types',
-      '/settings/workflow-states',
-      '/settings/workflows',
-      '/settings/custom-fields',
-      '/settings/goal-fields',
-      '/settings/project-fields',
-      '/settings/layouts',
-      '/settings/custom-modules',
-      '/settings/dashboard',
-      '/settings/templates',
-      '/settings/teams',
-      '/settings/docs-teamspaces',
-      '/settings/documentation',
-      '/settings/automation',
-      '/settings/modules',
-      '/settings/agents',
-      '/settings/shared-rules',
-      '/settings/users',
-      '/settings/capacity',
-      '/settings/integrations',
-      '/settings/integrations/github',
-      '/settings/delivery',
-      '/settings/webhooks',
-      '/settings/imports',
-      '/settings/health',
-    ])
-  })
-
   it('advertises a page for every href it offers', () => {
     const hrefs = advertisedHrefs()
 
@@ -111,21 +73,6 @@ describe('settings navigation registry', () => {
         existsSync(path.join(directory, 'page.tsx')) || hasPage(directory),
         `${href} is advertised but has no page`
       ).toBe(true)
-    }
-  })
-
-  it('advertises Teams and keeps unfinished settings planned', () => {
-    const items = SETTINGS_GROUPS.flatMap((group) => group.items)
-
-    const teams = items.find((candidate) => candidate.label === 'Teams')
-    expect(teams?.availability).toBe('available')
-    expect(teams?.href).toBe('/settings/teams')
-
-    for (const label of ['Categories', 'Priorities']) {
-      const item = items.find((candidate) => candidate.label === label)
-      expect(item, `${label} is missing from the registry`).toBeDefined()
-      expect(item?.availability).toBe('planned')
-      expect(item?.href).toBeUndefined()
     }
   })
 

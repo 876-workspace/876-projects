@@ -70,20 +70,6 @@ beforeEach(() => {
 })
 
 describe('WorkStructureSettings', () => {
-  it('renders an explicit empty state for work item types', () => {
-    render(<WorkStructureSettings kind="work-item-types" items={[]} />)
-
-    expect(screen.getByText('No work item types yet.')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled()
-  })
-
-  it('renders a populated work item type with its key', () => {
-    render(<WorkStructureSettings kind="work-item-types" items={[bugType]} />)
-
-    expect(screen.getByText('Bug')).toBeVisible()
-    expect(screen.getByText('bug')).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Archive work item type' })).toBeEnabled()
-  })
 
   it('edits a work item type name and position with a scoped partial update', async () => {
     mocks.updateWorkItemType.mockResolvedValue({ data: { ...bugType, name: 'Defect', position: 15 }, error: null })

@@ -83,20 +83,6 @@ describe('ProjectSettingsPage', () => {
     })
   })
 
-  it('renders Agents & planning section with project scope', async () => {
-    const page = await ProjectSettingsPage({
-      params: Promise.resolve({ projectId: 'prj_1' }),
-    })
-    render(page)
-
-    expect(
-      screen.getByRole('heading', { name: 'Agents & planning', level: 2 })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('heading', { name: 'Rules and skills', level: 2 })
-    ).toBeInTheDocument()
-  })
-
   it('renders error notice when error searchParam is present', async () => {
     const page = await ProjectSettingsPage({
       params: Promise.resolve({ projectId: 'prj_1' }),

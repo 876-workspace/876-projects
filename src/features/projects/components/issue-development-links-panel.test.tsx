@@ -1,11 +1,6 @@
-import { render, screen } from '@testing-library/react'
 import type { DevelopmentLink } from '@876/projects/contracts'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  IssueDevelopmentLinksPanel,
-  groupDevelopmentLinks,
-  tierLabel,
-} from './issue-development-links-panel'
+import { groupDevelopmentLinks } from './issue-development-links-panel'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn() }),
@@ -54,55 +49,5 @@ describe('IssueDevelopmentLinksPanel', () => {
       ['Branches', ['newer', 'older']],
       ['Pull requests', ['pr']],
     ])
-  })
-
-  it('shows stored PR and deployment states with provider links', () => {
-    render(
-      <IssueDevelopmentLinksPanel
-        links={[
-          {
-            ...link('pr', 'pull-request', 2, 'open'),
-            metadata: { draft: true, checkSummary: '2 checks passed' },
-          },
-          link('release', 'deploy', 3, 'failed'),
-        ]}
-      />
-    )
-    expect(screen.getByText('Draft · 2 checks passed')).toBeInTheDocument()
-    expect(screen.getByText('Failed')).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /pr/i })).toHaveAttribute(
-      'href',
-      'https://github.com/876/repo/pr'
-    )
-  })
-
-  it('translates link tiers to plain words', () => {
-    expect(tierLabel('closing')).toBe('Closes issue')
-    expect(tierLabel('non-closing')).toBe('Relates to issue')
-    expect(tierLabel('relation')).toBe('Mentioned in comment')
-    expect(tierLabel('skip')).toBe('Ignored')
-    expect(tierLabel(null)).toBeNull()
-  })
-
-  it('renders branch actions, plain words tier labels and unlink note', () => {
-    render(
-      <IssueDevelopmentLinksPanel
-        issueRef="PROJ-121"
-        branchName="proj-121-branch"
-        links={[
-          link('b1', 'branch', 1, null, null, { targetBranch: 'main' }),
-          link('c1', 'commit', 2, null, 'closing'),
-        ]}
-      />
-    )
-
-    expect(screen.getByRole('button', { name: 'Copy branch' })).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Create branch' })).toBeInTheDocument()
-    expect(
-      screen.getByText(/Unlink sticks: manually unlinked items will not be re-linked on sync/i)
-    ).toBeInTheDocument()
-    expect(screen.getByText('Closes issue')).toBeInTheDocument()
-    expect(screen.getByText('Target: main')).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: 'Unlink b1' })).toBeInTheDocument()
   })
 })

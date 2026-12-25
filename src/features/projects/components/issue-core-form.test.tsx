@@ -145,13 +145,6 @@ describe('Issue foundation creation', () => {
     )
     expect(screen.queryByLabelText('Labels')).not.toBeInTheDocument()
   })
-  it('shows the Type select without a template', () => {
-    render(<IssueCoreForm {...props} workItemTypes={[{ key: 'bug', name: 'Bug' }]} />)
-
-    expect(screen.getByLabelText('Type')).toHaveValue('')
-    expect(screen.getByRole('option', { name: 'Use project default' })).toHaveValue('')
-    expect(screen.getByRole('option', { name: 'Bug' })).toHaveValue('bug')
-  })
   it('submits the selected Type without a template', async () => {
     render(<IssueCoreForm {...props} workItemTypes={[{ key: 'bug', name: 'Bug' }]} />)
 

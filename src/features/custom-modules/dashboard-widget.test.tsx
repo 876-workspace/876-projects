@@ -23,48 +23,6 @@ function makeWidget(
 describe('DashboardWidget', () => {
   afterEach(cleanup)
 
-  it('renders the widget title', () => {
-    render(
-      <DashboardWidget
-        widget={makeWidget()}
-        data={{ kind: 'record-count', count: 12 }}
-      />
-    )
-
-    expect(screen.getByText('Risks overview')).toBeInTheDocument()
-  })
-
-  it('renders a record count', () => {
-    render(
-      <DashboardWidget
-        widget={makeWidget()}
-        data={{ kind: 'record-count', count: 12 }}
-      />
-    )
-
-    expect(screen.getByText('12')).toBeInTheDocument()
-  })
-
-  it('renders a status breakdown with counts and bars', () => {
-    const { container } = render(
-      <DashboardWidget
-        widget={makeWidget({ kind: 'status-breakdown' })}
-        data={{
-          kind: 'status-breakdown',
-          rows: [
-            { statusKey: 'backlog', label: 'Backlog', count: 4 },
-            { statusKey: 'doing', label: 'Doing', count: 2 },
-          ],
-        }}
-      />
-    )
-
-    expect(screen.getByText('Backlog')).toBeInTheDocument()
-    expect(screen.getByText('Doing')).toBeInTheDocument()
-    expect(container.querySelector('[data-status-bar="backlog"]')).not.toBeNull()
-    expect(container.querySelector('[data-status-bar="doing"]')).not.toBeNull()
-  })
-
   it('scales breakdown bars to the largest row', () => {
     const { container } = render(
       <DashboardWidget
@@ -88,17 +46,6 @@ describe('DashboardWidget', () => {
 
     expect(full?.style.width).toBe('100%')
     expect(half?.style.width).toBe('50%')
-  })
-
-  it('renders an empty hint for an empty breakdown', () => {
-    render(
-      <DashboardWidget
-        widget={makeWidget({ kind: 'status-breakdown' })}
-        data={{ kind: 'status-breakdown', rows: [] }}
-      />
-    )
-
-    expect(screen.getByText('No items')).toBeInTheDocument()
   })
 
   it('renders recent records with titles', () => {

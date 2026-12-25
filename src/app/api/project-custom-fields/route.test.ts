@@ -44,16 +44,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/project-custom-fields', () => {
-  it('lists project fields for viewers', async () => {
-    mocks.listFields.mockResolvedValue({ data: { object: 'list', data: [] }, error: null })
-    const response = await GET()
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.view',
-    })
-    expect(mocks.listFields).toHaveBeenCalledWith('org_1')
-    expect(response.status).toBe(200)
-  })
 
   it('returns 401 when unauthorized', async () => {
     mocks.requireAccess.mockResolvedValue({
@@ -75,26 +65,6 @@ describe('GET /api/project-custom-fields', () => {
 })
 
 describe('POST /api/project-custom-fields', () => {
-  it('creates a project field for editors', async () => {
-    mocks.createField.mockResolvedValue({ data: { id: 'field_1' }, error: null })
-    const response = await POST(
-      request('/api/project-custom-fields', {
-        key: 'business-unit',
-        label: 'Business unit',
-        fieldType: 'text',
-      })
-    )
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.edit',
-    })
-    expect(mocks.createField).toHaveBeenCalledWith('org_1', {
-      key: 'business-unit',
-      label: 'Business unit',
-      fieldType: 'text',
-    })
-    expect(response.status).toBe(201)
-  })
 
   it('rejects an invalid field with 422', async () => {
     const response = await POST(

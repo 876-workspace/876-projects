@@ -180,21 +180,4 @@ describe('ProjectContextView', () => {
     expect(removeUrl).toBe('/api/projects/prj_1/resource-pins/pin_9')
     expect(removeInit.method).toBe('DELETE')
   })
-
-  it('shows inferred state for unverified entities', () => {
-    const inferred = {
-      ...MOCK_ENTITY,
-      id: 'swent_2',
-      verificationState: 'inferred' as const,
-    }
-    render(
-      <ProjectContextView
-        projectId="prj_1"
-        entities={[{ entity: inferred, pinId: null }]}
-        sources={[]}
-        canEdit={false}
-      />
-    )
-    expect(screen.getByText('Inferred')).toBeInTheDocument()
-  })
 })

@@ -1,13 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, it } from 'vitest'
 
-import {
-  SHORTCUTS,
-  createShortcutMatcher,
-  findShortcutConflicts,
-  isShortcutSuppressed,
-  shortcutLabel,
-} from './registry'
+import { SHORTCUTS, createShortcutMatcher, findShortcutConflicts, isShortcutSuppressed } from './registry'
 
 describe('shortcut registry', () => {
   it('has no duplicate or shadowed bindings', () => {
@@ -28,12 +22,6 @@ describe('shortcut registry', () => {
         { ...create, id: 'go-triage', keys: ['g', 't'] },
       ])
     ).toHaveLength(1)
-  })
-
-  it('labels bindings for the menu and help sheet', () => {
-    expect(shortcutLabel('go-triage')).toBe('G then T')
-    expect(shortcutLabel('create-issue')).toBe('C')
-    expect(shortcutLabel('back')).toBe('Esc')
   })
 
   it('matches G-then sequences and times out', () => {

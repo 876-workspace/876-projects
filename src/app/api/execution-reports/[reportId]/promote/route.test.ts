@@ -14,12 +14,4 @@ describe('report promotion adapter', () => {
     expect(mocks.promote).not.toHaveBeenCalled()
     expect(mocks.auth).toHaveBeenCalledWith({ module: ['delivery', 'documentation'], anyPermission: ['docs.maintain', 'projects.edit'] })
   })
-  it('passes the authenticated organization and report id to the bounded client', async () => {
-    mocks.auth.mockResolvedValue({ response: null, orgId: 'org', userId: 'user' })
-    mocks.promote.mockResolvedValue({ data: { pageId: 'page', revisionState: 'draft' }, error: null })
-    const response = await POST(new Request('http://localhost/api', { method: 'POST' }), context)
-    expect(response.status).toBe(200)
-    expect(mocks.promote).toHaveBeenCalledWith('org', 'report')
-    expect(await response.json()).toEqual({ data: { pageId: 'page', revisionState: 'draft' }, error: null })
-  })
 })

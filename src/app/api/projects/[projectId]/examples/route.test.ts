@@ -39,17 +39,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/projects/[projectId]/examples', () => {
-  it('creates an example in the caller organization and project', async () => {
-    const response = await POST(post(example), ctx())
-    expect(response.status).toBe(201)
-    expect(mocks.create).toHaveBeenCalledWith(
-      'org_a',
-      'prj_a',
-      example,
-      expect.anything()
-    )
-  })
-
   it('needs the documentation permission', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 403 }),

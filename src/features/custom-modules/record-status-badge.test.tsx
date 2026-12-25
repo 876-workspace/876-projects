@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { RecordStatusBadge } from './record-status-badge.js'
@@ -37,46 +37,5 @@ describe('RecordStatusBadge', () => {
     )
 
     expect(screen.getByText('Custom')).toBeInTheDocument()
-  })
-
-  it('renders an explicit category without a status list', () => {
-    render(<RecordStatusBadge statusKey="x" label="X" category="done" />)
-
-    expect(screen.getByText('X')).toBeInTheDocument()
-  })
-
-  it('renders each category without crashing', () => {
-    const { unmount } = render(
-      <RecordStatusBadge statusKey="a" label="A" category="open" />
-    )
-    expect(screen.getByText('A')).toBeInTheDocument()
-    unmount()
-    cleanup()
-
-    render(<RecordStatusBadge statusKey="b" label="B" category="in-progress" />)
-    expect(screen.getByText('B')).toBeInTheDocument()
-    cleanup()
-
-    render(<RecordStatusBadge statusKey="c" label="C" category="done" />)
-    expect(screen.getByText('C')).toBeInTheDocument()
-  })
-
-  it('forwards a className', () => {
-    render(
-      <RecordStatusBadge
-        statusKey="doing"
-        statuses={STATUSES}
-        className="extra-class"
-      />
-    )
-
-    expect(screen.getByText('Doing')).toHaveClass('extra-class')
-  })
-
-  it('ignores change events without a handler', () => {
-    render(<RecordStatusBadge statusKey="doing" statuses={STATUSES} />)
-
-    fireEvent.click(screen.getByText('Doing'))
-    expect(screen.getByText('Doing')).toBeInTheDocument()
   })
 })

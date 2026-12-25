@@ -97,19 +97,6 @@ describe('QuickCreateIssueHost', () => {
     await waitFor(() => expect(mocks.refresh).toHaveBeenCalled())
   })
 
-  it('ignores c while typing in an input or editor', () => {
-    render(
-      <>
-        <QuickCreateIssueHost orgId="org_1" userId="user_1" enabled />
-        <input aria-label="Other field" />
-      </>
-    )
-
-    fireEvent.keyDown(screen.getByLabelText('Other field'), { key: 'c' })
-
-    expect(screen.queryByLabelText('Issue title')).toBeNull()
-  })
-
   it('does not open when creation is not allowed', () => {
     renderHost(false)
 

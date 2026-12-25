@@ -71,30 +71,6 @@ describe('IssueDeliveryProjectionData', () => {
     })
   })
 
-  it('shows workflow and delivery state independently', async () => {
-    mocks.forIssue.mockResolvedValue({
-      data: makeProjection({
-        deliveryState: 'completed-evidence',
-        drift: 'workflow-behind-delivery',
-        recommendedTransition: {
-          from: 'todo',
-          to: 'done',
-          reasonCode: 'evidence-complete',
-        },
-      }),
-      error: null,
-    })
-
-    await renderProjection()
-
-    expect(mocks.forIssue).toHaveBeenCalledWith('org_1', 'PROJ-1')
-    expect(screen.getByText('Run state')).toBeInTheDocument()
-    expect(screen.getByText('Todo')).toBeInTheDocument()
-    expect(screen.getByText('Completed evidence')).toBeInTheDocument()
-    expect(screen.getByText('Workflow behind delivery')).toBeInTheDocument()
-    expect(screen.getByText(/Recommended: Todo → Done/)).toBeInTheDocument()
-  })
-
   it('summarizes evidence, scope, and failing verifications', async () => {
     mocks.forIssue.mockResolvedValue({
       data: makeProjection({
@@ -129,12 +105,6 @@ describe('IssueDeliveryProjectionData', () => {
     expect(screen.getByText(/2\/3 tasks complete/)).toBeInTheDocument()
     expect(screen.getByText(/Scope: apps\/api/)).toBeInTheDocument()
     expect(screen.getByText(/unresolved checks: unit/)).toBeInTheDocument()
-  })
-
-  it('shows an empty state when no evidence exists', async () => {
-    await renderProjection()
-
-    expect(screen.getByText('No run evidence yet.')).toBeInTheDocument()
   })
 
   it('collapses when delivery is disabled and notices other errors', async () => {

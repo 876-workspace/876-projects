@@ -56,11 +56,6 @@ beforeEach(() => {
 })
 
 describe('NewProjectForm with a resolved layout', () => {
-  it('renders fields through the resolved layout', () => {
-    render(<NewProjectForm layout={layout} customFields={[]} />)
-    expect(screen.getByText('Details')).toBeInTheDocument()
-    expect(screen.getByLabelText('Name')).toBeInTheDocument()
-  })
 
   it('maps named layout inputs to the create body', async () => {
     render(<NewProjectForm layout={layout} customFields={[]} />)

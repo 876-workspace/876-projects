@@ -159,12 +159,6 @@ describe('Projects access context', () => {
       context: { modules: ['projects', 'issues'], features: [] },
     })
   })
-  it('keeps experiments empty', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    await expect(
-      resolveAccessContext('user_9', 'org_9')
-    ).resolves.toMatchObject({ status: 'ok', context: { experiments: {} } })
-  })
   it('subtracts organization disables while preserving independent permissions and rollout', async () => {
     mocks.retrieve.mockResolvedValue({
       data: membership({

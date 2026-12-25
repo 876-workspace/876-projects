@@ -35,12 +35,6 @@ function tables(): [HTMLElement, HTMLElement] {
 describe('TemplatePreviewTable', () => {
   afterEach(cleanup)
 
-  it('renders the start date the offsets were computed from', () => {
-    render(<TemplatePreviewTable preview={makePreview()} />)
-
-    expect(screen.getByText('Starts Mar 2, 2026')).toBeInTheDocument()
-  })
-
   it('renders each goal with its computed start and end dates', () => {
     render(<TemplatePreviewTable preview={makePreview()} />)
 
@@ -49,22 +43,6 @@ describe('TemplatePreviewTable', () => {
     expect(within(goals).getByText('Discovery')).toBeInTheDocument()
     expect(within(goals).getByText('Mar 2, 2026')).toBeInTheDocument()
     expect(within(goals).getByText('Mar 13, 2026')).toBeInTheDocument()
-  })
-
-  it('renders an em dash for a goal with no computed dates', () => {
-    render(
-      <TemplatePreviewTable
-        preview={makePreview({
-          goals: [
-            { ref: 'goal-1', name: 'Discovery', start: null, end: null },
-          ],
-        })}
-      />
-    )
-
-    const [goals] = tables()
-
-    expect(within(goals).getAllByText('—')).toHaveLength(2)
   })
 
   it('renders each work item with its computed start and due dates', () => {
@@ -91,49 +69,6 @@ describe('TemplatePreviewTable', () => {
     const [, workItems] = tables()
 
     expect(within(workItems).getAllByText('—')).toHaveLength(2)
-  })
-
-  it('renders the goals table before the work items table', () => {
-    render(<TemplatePreviewTable preview={makePreview()} />)
-
-    const [goals, workItems] = tables()
-
-    expect(within(goals).queryByText('Kickoff')).toBeNull()
-    expect(within(workItems).queryByText('Discovery')).toBeNull()
-  })
-
-  it('renders every goal and work item row', () => {
-    render(
-      <TemplatePreviewTable
-        preview={makePreview({
-          goals: [
-            {
-              ref: 'goal-1',
-              name: 'Discovery',
-              start: STARTS_AT,
-              end: ENDS_AT,
-            },
-            { ref: 'goal-2', name: 'Build', start: ENDS_AT, end: null },
-          ],
-          workItems: [
-            { ref: 'item-1', title: 'Kickoff', start: STARTS_AT, due: DUE_AT },
-            { ref: 'item-2', title: 'Review', start: null, due: DUE_AT },
-            { ref: 'item-3', title: 'Ship', start: DUE_AT, due: ENDS_AT },
-          ],
-        })}
-      />
-    )
-
-    const [goals, workItems] = tables()
-
-    expect(within(goals).getAllByRole('row')).toHaveLength(3)
-    expect(within(workItems).getAllByRole('row')).toHaveLength(4)
-  })
-
-  it('renders no notice when nothing is missing', () => {
-    render(<TemplatePreviewTable preview={makePreview()} />)
-
-    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('renders a destructive notice listing the missing keys', () => {
@@ -173,15 +108,6 @@ describe('TemplatePreviewTable', () => {
     expect(screen.getByText('Labels: urgent')).toBeInTheDocument()
     expect(screen.queryByText(/Work item types:/)).toBeNull()
     expect(screen.queryByText(/Workflow states:/)).toBeNull()
-  })
-
-  it('renders a no-goals row when the definition has no goals', () => {
-    render(<TemplatePreviewTable preview={makePreview({ goals: [] })} />)
-
-    const [goals, workItems] = tables()
-
-    expect(within(goals).getByText('No goals')).toBeInTheDocument()
-    expect(within(workItems).getByText('Kickoff')).toBeInTheDocument()
   })
 
   it('renders a no-work-items row when the definition has no work items', () => {

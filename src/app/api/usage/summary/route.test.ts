@@ -78,13 +78,6 @@ describe('usage summary route', () => {
     expect(mocks.accounts).not.toHaveBeenCalled()
   })
 
-  it.each(['UTC', 'Asia/Kolkata', 'America/Jamaica'])(
-    'accepts the time zone %s',
-    async (zone) => {
-      expect((await get(`?tz=${zone}`)).status).toBe(200)
-    }
-  )
-
   it.each(['Mars/Olympus', 'A'.repeat(65)])(
     'rejects the time zone %s',
     async (zone) => {

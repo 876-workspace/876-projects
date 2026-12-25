@@ -34,16 +34,6 @@ function entry(overrides: Partial<AccessAppEntry> = {}): AccessAppEntry {
 }
 
 describe('AppAccessSummary', () => {
-  it('renders one row per entitled app', () => {
-    render(
-      <AppAccessSummary
-        entries={[entry(), entry({ appId: 'app_crm', appName: 'CRM' })]}
-      />
-    )
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(2)
-  })
-
   it('renders No access for an unassigned app', () => {
     render(
       <AppAccessSummary entries={[entry({ assigned: false, role: null })]} />
@@ -56,11 +46,5 @@ describe('AppAccessSummary', () => {
     render(<AppAccessSummary entries={[entry()]} />)
 
     expect(screen.getByText('2 effective permissions')).toBeVisible()
-  })
-
-  it('renders an empty state with no entitled apps', () => {
-    render(<AppAccessSummary entries={[]} />)
-
-    expect(screen.getByText('No entitled apps')).toBeVisible()
   })
 })

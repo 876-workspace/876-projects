@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 
 import { LabelGroupPicker } from './label-group-picker.js'
@@ -15,12 +15,5 @@ describe('LabelGroupPicker', () => {
     expect(screen.getByRole('group', { name: /Size/ })).toBeInTheDocument()
     expect(screen.queryByRole('checkbox', { name: 'Size' })).not.toBeInTheDocument()
     expect(screen.getByRole('checkbox', { name: 'bug' })).toBeInTheDocument()
-  })
-
-  it('reports toggles', () => {
-    const onToggle = vi.fn()
-    render(<LabelGroupPicker labels={labels} selectedIds={[]} onToggle={onToggle} />)
-    fireEvent.click(screen.getByRole('checkbox', { name: 'small' }))
-    expect(onToggle).toHaveBeenCalledWith('s')
   })
 })

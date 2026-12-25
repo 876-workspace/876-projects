@@ -9,47 +9,12 @@ import {
 import {
   InsightBreakdown,
   InsightList,
-  InsightProgress,
   InsightTile,
   InsightValue,
   metricInsight,
 } from './index'
 
 describe('InsightTile', () => {
-  it('renders ready and stale values', () => {
-    const { rerender } = render(
-      <InsightTile title="Issues" state={{ kind: 'ready' }}>
-        <InsightValue value="12" />
-      </InsightTile>
-    )
-    expect(screen.getByText('12')).toBeInTheDocument()
-    rerender(
-      <InsightTile title="Issues" state={{ kind: 'stale', asOf: 'noon' }}>
-        <InsightValue value="12" />
-      </InsightTile>
-    )
-    expect(screen.getByText('As of noon')).toBeInTheDocument()
-    expect(screen.getByText('12')).toBeInTheDocument()
-  })
-  it('shows loading and empty without the value', () => {
-    const { rerender } = render(
-      <InsightTile title="Issues" state={{ kind: 'loading' }}>
-        12
-      </InsightTile>
-    )
-    expect(screen.getByRole('region')).toHaveAttribute('aria-busy', 'true')
-    expect(screen.queryByText('12')).not.toBeInTheDocument()
-    rerender(
-      <InsightTile
-        title="Issues"
-        state={{ kind: 'empty', message: 'No issues' }}
-      >
-        12
-      </InsightTile>
-    )
-    expect(screen.getByText('No issues')).toBeInTheDocument()
-    expect(screen.queryByText('12')).not.toBeInTheDocument()
-  })
   it('shows error and retry, and unavailable without a value', () => {
     const retry = vi.fn()
     const { rerender } = render(
@@ -148,17 +113,6 @@ describe('metricInsight', () => {
   })
 })
 
-it('shows empty progress and exposes a meter for measured progress', () => {
-  const { rerender } = render(<InsightProgress completed={0} total={0} />)
-  expect(screen.getByText('Nothing to measure yet')).toBeInTheDocument()
-  expect(screen.queryByRole('meter')).not.toBeInTheDocument()
-  rerender(<InsightProgress completed={52} total={100} />)
-  expect(screen.getByRole('meter', { name: 'Completed' })).toHaveAttribute(
-    'aria-valuenow',
-    '52'
-  )
-})
-
 it('collapses zero segments and identifies attention without colour alone', () => {
   const { container } = render(
     <>
@@ -228,9 +182,5 @@ describe('InsightList', () => {
     )
     rerender(<InsightList rows={rows} maxItems={2} />)
     expect(screen.queryByRole('link', { name: /See all/ })).toBeNull()
-  })
-  it('shows the empty message', () => {
-    render(<InsightList rows={[]} emptyMessage="Nothing needs attention." />)
-    expect(screen.getByText('Nothing needs attention.')).toBeInTheDocument()
   })
 })

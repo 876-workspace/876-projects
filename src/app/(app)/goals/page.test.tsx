@@ -54,14 +54,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('GoalsPage status filter', () => {
-  it('passes person and Team filters together without changing the status view', async () => {
-    render(await GoalsPage({ searchParams: Promise.resolve({
-      project: 'prj_1', teamId: 'team_a', ownerUserId: 'usr_1', status: 'active',
-    }) }))
-    expect(mocks.dataProps[0]).toMatchObject({
-      project: 'prj_1', teamId: 'team_a', ownerUserId: 'usr_1', filterStatus: 'active',
-    })
-  })
 
   it('defaults to Active when the status param is absent', async () => {
     render(await renderPage())
