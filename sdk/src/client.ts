@@ -76,6 +76,7 @@ import { createReactionsResource } from './resources/reactions.js'
 import { createNotificationsResource } from './resources/notifications.js'
 import { createWorkflowStatesResource } from './resources/workflow-states.js'
 import { createHomeDashboardResource } from './resources/home-dashboard.js'
+import { createDashboardLayoutsResource } from './resources/dashboard-layouts.js'
 import { createMetricsResource } from './resources/metrics.js'
 import { createSuggestionsResource } from './resources/suggestions.js'
 import { createWorkflowsResource } from './resources/workflows.js'
@@ -139,6 +140,7 @@ function createBaseProjectsClientMiddle(runtime: Runtime) {
     workItemTypes: createWorkItemTypesResource(runtime),
     workflowStates: createWorkflowStatesResource(runtime),
     homeDashboard: createHomeDashboardResource(runtime),
+    dashboardLayouts: createDashboardLayoutsResource(runtime),
     metrics: createMetricsResource(runtime),
     suggestions: createSuggestionsResource(runtime),
     workflows: createWorkflowsResource(runtime),

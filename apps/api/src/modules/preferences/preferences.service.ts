@@ -439,3 +439,37 @@ export async function applyProfile(
 
   return { applied, skipped }
 }
+
+/**
+ * Values another module owns and authorizes itself, such as dashboard layouts.
+ * Their keys are not preference definitions, so the preference routes cannot
+ * read or write them. Writes keep the same audit trail.
+ */
+export function listStored(
+  organizationId: string,
+  key: string,
+  options: { excludeUserIdsOtherThan?: string | null } = {}
+) {
+  return repository.listValues(organizationId, [key], options)
+}
+
+type StoredIdentity = {
+  organizationId: string
+  key: string
+  scopeType: 'organization' | 'user'
+  scopeId: string
+  actorUserId: string | null
+}
+
+export async function writeStored(input: StoredIdentity & { value: unknown }) {
+  await repository.upsertValue({
+    ...input,
+    locked: false,
+    updatedBy: input.actorUserId,
+    actorAppId: null,
+  })
+}
+
+export async function removeStored(input: StoredIdentity) {
+  await repository.removeValue({ ...input, actorAppId: null })
+}

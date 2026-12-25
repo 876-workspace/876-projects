@@ -84,7 +84,7 @@ export function parseRoleKeysHeader(
     .filter((part) => part.length > 0)
 }
 
-function hasModuleAccess(
+export function hasModuleAccess(
   restrictedToRoleKeys: string[],
   callerRoleKeys: string[]
 ): boolean {
