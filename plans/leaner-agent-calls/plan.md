@@ -60,7 +60,7 @@ Claude Code showed the data, and not the text, to the agent for successful calls
 | 3 | Context without repeats | PROJ-1358 | briefs/03-context-without-repeats.md | Yes, with a full review |
 | 4 | Fleet changes at every check | PROJ-1372 | briefs/04-fleet-changes-at-every-check.md | No |
 | 5 | Short reads | PROJ-1359, PROJ-1360, PROJ-1362 | briefs/05-short-reads.md | Yes |
-| 6 | Errors that show the call that works | PROJ-1364, PROJ-1361 | briefs/06-errors-that-show-the-call-that-works.md | Yes |
+| 6 | Corrected calls in error answers | PROJ-1364, PROJ-1361 | briefs/06-errors-that-show-the-call-that-works.md | Yes |
 | 7 | Commit hook without node on the path | PROJ-1363 | briefs/07-commit-hook-without-node-on-the-path.md | Yes |
 | 8 | Runs across an organization | PROJ-1367 | briefs/08-runs-across-an-organization.md | Yes, with a careful review of access |
 | 9 | Steps in one call | PROJ-1366 | briefs/09-steps-in-one-call.md | No |
