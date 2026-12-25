@@ -1,3 +1,4 @@
+import { launchAgentType } from './launch/agent-type.js'
 import { parseNativeRef } from '@876/projects/agent-lineage'
 
 import type { AgentSession, Brief } from '@876/projects'
@@ -130,7 +131,10 @@ export async function buildFreshLaunch(input: {
       timeoutMs: undefined,
     },
     buildLaunchPreamble({
-      role: session.identity.role,
+      type: {
+        ...launchAgentType({ role: session.identity.role }),
+        ...(session.identity.typeName ? { name: session.identity.typeName } : {}),
+      },
       brief,
       cwd,
       includeBriefBody: false,

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
+import { AGENT_TYPES, resolveAgentType } from '@876/projects/agent-types'
+
 import { buildLaunchPreamble } from './worker-prompt.js'
 
 describe('buildLaunchPreamble', () => {
@@ -15,7 +17,7 @@ describe('buildLaunchPreamble', () => {
   it('matches guidance/runtime-text.md §2 without a continuation note', () => {
     expect(
       buildLaunchPreamble({
-        role: 'implementer',
+        type: AGENT_TYPES.implementer,
         brief,
         cwd: '/path/to/project',
       })
@@ -35,7 +37,7 @@ describe('buildLaunchPreamble', () => {
   it('gives an orchestrator its rights and no worker limits', () => {
     expect(
       buildLaunchPreamble({
-        role: 'orchestrator',
+        type: AGENT_TYPES.orchestrator,
         brief,
         cwd: '/path/to/project',
       })
@@ -54,7 +56,7 @@ describe('buildLaunchPreamble', () => {
 
   it('shows the launch instructions after the Brief', () => {
     const text = buildLaunchPreamble({
-      role: 'orchestrator',
+      type: AGENT_TYPES.orchestrator,
       brief: { ...brief, bodyMarkdown: '# Brief body' },
       cwd: '/w',
       includeBriefBody: true,
@@ -72,7 +74,7 @@ describe('buildLaunchPreamble', () => {
 
   it('fills empty fields', () => {
     const text = buildLaunchPreamble({
-      role: 'implementer',
+      type: AGENT_TYPES.implementer,
       brief: { ...brief, objective: null, scopePaths: [], forbiddenPaths: [] },
       cwd: '/w',
     })
@@ -84,7 +86,7 @@ describe('buildLaunchPreamble', () => {
 
   it('inserts the Codex goal line only for codex with goal allow and a non-empty objective', () => {
     const withGoal = buildLaunchPreamble({
-      role: 'implementer',
+      type: AGENT_TYPES.implementer,
       brief: { ...brief, objective: '  Improve \n  parser   performance  ' },
       cwd: '/w',
       harness: 'codex',
@@ -99,7 +101,7 @@ describe('buildLaunchPreamble', () => {
 
     expect(
       buildLaunchPreamble({
-        role: 'implementer',
+        type: AGENT_TYPES.implementer,
         brief,
         cwd: '/w',
         harness: 'codex',
@@ -109,7 +111,7 @@ describe('buildLaunchPreamble', () => {
 
     expect(
       buildLaunchPreamble({
-        role: 'implementer',
+        type: AGENT_TYPES.implementer,
         brief,
         cwd: '/w',
         harness: 'claude',
@@ -119,7 +121,7 @@ describe('buildLaunchPreamble', () => {
 
     expect(
       buildLaunchPreamble({
-        role: 'implementer',
+        type: AGENT_TYPES.implementer,
         brief: { ...brief, objective: '   ' },
         cwd: '/w',
         harness: 'codex',
@@ -130,7 +132,7 @@ describe('buildLaunchPreamble', () => {
 
   it('tells delegated workers in preamble to keep working and note the problem when 876 refuses a call', () => {
     const preamble = buildLaunchPreamble({
-      role: 'implementer',
+      type: AGENT_TYPES.implementer,
       brief: {
         key: 'PRJ-181',
         title: 'Do work',
@@ -143,5 +145,54 @@ describe('buildLaunchPreamble', () => {
     })
     expect(preamble).toMatch(/refus/i)
     expect(preamble).toMatch(/report/i)
+  })
+
+  const shared = [
+    "Keep your plan in your harness's native todo tool (TodoWrite, update_plan, update_steps, write_todos or todowrite) as you go; hooks sync it to 876.",
+    'Before you stop for any reason, call the execution.report workflow (status final, or partial naming the blocker), then projects_session end.',
+  ]
+
+  it.each([
+    ['reviewer', 'You are a delegated reviewer', 'Do not change any file.', false],
+    ['verifier', 'You are a delegated verifier', 'Do not change any file.', false],
+    ['researcher', 'You are a delegated researcher', 'Do not change any file.', false],
+    ['planner', 'You are a delegated planner', 'Change only files under plans/.', false],
+    ['documenter', 'You are a delegated writer', 'Change only documentation and 876 records.', false],
+    ['implementer', 'You are a delegated worker', 'Do not commit, push', true],
+  ] as const)(
+    'gives a %s its own lines once and the shared lines once',
+    (key, opening, bound, check) => {
+      const lines = buildLaunchPreamble({
+        type: AGENT_TYPES[key],
+        brief,
+        cwd: '/w',
+      }).split('\n')
+      expect(lines[0]).toMatch(new RegExp(`^${opening} for 876 Projects`))
+      expect(lines.find((line) => line.startsWith('Work in /w.'))).toContain(bound)
+      for (const line of shared)
+        expect(lines.filter((entry) => entry === line)).toHaveLength(1)
+      expect(lines.some((line) => line.includes('eight76 check --changed'))).toBe(
+        check
+      )
+      expect(lines.some((line) => line.includes('You may commit'))).toBe(false)
+    }
+  )
+
+  it('adds the extra instructions of a type and names a custom type', () => {
+    const resolved = resolveAgentType('security-reviewer', {
+      custom: [
+        {
+          key: 'security-reviewer',
+          name: 'Security reviewer',
+          base: 'reviewer',
+          instructions: 'Check every input for injection.',
+        },
+      ],
+    })
+    if (!('type' in resolved)) throw new Error(resolved.error)
+    const text = buildLaunchPreamble({ type: resolved.type, brief, cwd: '/w' })
+    expect(text).toContain('You are a delegated security reviewer for 876 Projects')
+    expect(text).toContain('Check every input for injection.')
+    expect(text).toContain('Do not change any file.')
   })
 })

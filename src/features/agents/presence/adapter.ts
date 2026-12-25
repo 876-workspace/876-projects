@@ -260,6 +260,7 @@ export function toPresenceExecution(
     // Orchestrator notes are free text; they are kept on the session but not shown.
     summary: summarizeWork(session.report?.summary, session.summary),
     role: session.identity.role,
+    typeName: session.identity.typeName,
     outcome: session.outcome,
     endReason: session.endReason ?? null,
     changedPathCount: session.changedPaths?.length ?? 0,

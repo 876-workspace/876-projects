@@ -9,7 +9,7 @@ import {
   AgentRow,
   agentAccentStyle,
   CurrentTaskLine,
-  meaningfulRole,
+  shownType,
   rowName,
 } from './agent-row'
 import { faceStatusText, faceTime, quotaResetLabel } from './row-face'
@@ -157,7 +157,7 @@ function rowDetailLines(
   status: RowStatus,
   tick: number
 ): string[] {
-  const role = meaningfulRole(execution.role)
+  const type = shownType(execution)
   return [
     status.kind === 'working' && status.stale
       ? staleLabel(tick - (execution.activity?.at ?? execution.lastActivityAt))
@@ -165,7 +165,7 @@ function rowDetailLines(
     status.reason,
     status.hint,
     execution.summary?.trim() || null,
-    role ? `Role: ${role}` : null,
+    type ? `Role: ${type}` : null,
     execution.assignment?.task
       ? `Task: ${execution.assignment.task.title}`
       : null,

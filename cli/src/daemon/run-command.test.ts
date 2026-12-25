@@ -85,9 +85,14 @@ function setup(
     killTmux?: RunDeps['killTmux']
     token?: string | null
     brief?: Record<string, unknown> | null
+    preferences?: { key: string; value: unknown }[]
   } = {}
 ) {
   const lines: string[] = []
+  const preferencesList = vi.fn().mockResolvedValue({
+    data: options.preferences ?? [],
+    error: null,
+  })
   const create = vi.fn().mockResolvedValue(
     options.created ?? {
       data: { executionId: 'exe_child', runId: 'run_1' },
@@ -144,6 +149,7 @@ function setup(
           delegation: { runtimeUpdate, verify },
           briefs: { retrieve: briefRetrieve },
         },
+        preferences: { list: preferencesList },
       },
       launch: { issueDelegationToken },
     } as unknown as DelegationApi,
@@ -322,7 +328,7 @@ describe('commandRun', () => {
       ...acct('claude2'),
       '--name',
       'granted',
-      '--role',
+      '--type',
       'reviewer',
       '--grant',
       'issue.update, goal.manage',
@@ -347,6 +353,74 @@ describe('commandRun', () => {
         grants: ['issue.update', 'goal.manage'],
       },
       120_000
+    )
+  })
+
+  it.each([
+    ['orchestrator', true],
+    ['implementer', false],
+    ['reviewer', false],
+    ['verifier', false],
+    ['researcher', false],
+    ['planner', false],
+    ['documenter', false],
+    ['writer', false],
+  ] as const)(
+    'launches a %s by its definition: independent %s',
+    async (type, independent) => {
+      const { run, create } = setup()
+      const code = await run(
+        ...acct('claude2'),
+        '--name',
+        'typed',
+        '--type',
+        type,
+        '--brief',
+        'brf_1'
+      )
+      expect(code).toBe(0)
+      expect(create).toHaveBeenCalledWith(
+        'org_1',
+        expect.objectContaining({
+          role: type,
+          ...(independent
+            ? { independent: true }
+            : { parentExecutionId: 'exe_parent' }),
+        }),
+        expect.anything()
+      )
+    }
+  )
+
+  it('refuses an unknown type with the list of types and creates nothing', async () => {
+    const { run, create, lines } = setup()
+    expect(
+      await run(...acct('claude2'), '--name', 'x', '--type', 'tester', '--', 'Do it')
+    ).toBe(2)
+    expect(lines).toEqual([
+      'Unknown agent type "tester". Types: orchestrator, implementer, reviewer, verifier, researcher, planner, documenter, writer.',
+    ])
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('launches a custom type of the organization under its caller', async () => {
+    const { run, create } = setup({
+      preferences: [
+        {
+          key: 'delegation.agentTypes',
+          value: {
+            custom: [{ key: 'security-reviewer', name: 'Security reviewer', base: 'reviewer' }],
+          },
+        },
+      ],
+    })
+    expect(
+      await run(...acct('claude2'), '--name', 'x', '--type', 'security-reviewer', '--', 'Check it')
+    ).toBe(0)
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({ role: 'security-reviewer', parentExecutionId: 'exe_parent' }),
+      expect.anything()
     )
   })
 
@@ -1441,7 +1515,7 @@ describe('eight76 run places an orchestrator by its role', () => {
         'own',
         '--brief',
         'impbrf_1',
-        '--role',
+        '--type',
         'orchestrator'
       )
     ).toBe(0)
@@ -1475,7 +1549,7 @@ describe('eight76 run places an orchestrator by its role', () => {
         'own',
         '--brief',
         'impbrf_1',
-        '--role',
+        '--type',
         'orchestrator'
       )
     ).toBe(0)
@@ -1494,7 +1568,7 @@ describe('eight76 run places an orchestrator by its role', () => {
         'nested',
         '--brief',
         'impbrf_1',
-        '--role',
+        '--type',
         'orchestrator',
         '--parent',
         'exe_other'
@@ -1515,7 +1589,7 @@ describe('eight76 run places an orchestrator by its role', () => {
         ...acct('claude2'),
         '--name',
         'o',
-        '--role',
+        '--type',
         'orchestrator',
         '--',
         'Do it'

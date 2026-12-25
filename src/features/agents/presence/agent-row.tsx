@@ -1,3 +1,4 @@
+import { AGENT_TYPES, type AgentTypeKey } from '@876/projects/agent-types'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
 import { Terminal } from '@/components/ui/icons'
@@ -74,6 +75,26 @@ function capitalizeRole(role: string): string {
   return `${words[0]?.toLocaleUpperCase()}${words.slice(1)}`
 }
 
+/**
+ * The agent type's name where the role was shown: the name stored at launch
+ * ("Writer", a custom type's own name), or the role itself. A built-in type
+ * every worker shares stays hidden, as its role did; a custom one shows.
+ */
+export function shownType(
+  execution: Pick<PresenceExecution, 'role' | 'typeName'>
+): string | null {
+  const builtIn = execution.role
+    ? AGENT_TYPES[execution.role as AgentTypeKey]?.name
+    : undefined
+  const custom =
+    execution.typeName && execution.typeName !== builtIn
+      ? execution.typeName
+      : null
+  if (custom) return custom
+  const role = meaningfulRole(execution.role)
+  return role ? (builtIn ?? capitalizeRole(role)) : null
+}
+
 /** A queued worker has no harness yet; saying "Unknown harness" is noise. */
 export const shownHarness = (
   execution: Pick<PresenceExecution, 'queued' | 'harnessName'>
@@ -91,12 +112,11 @@ export function agentChipLabel(
     : execution.live
       ? 'Live'
       : `Last active ${formatCompactRelativeTime(execution.lastActivityAt, now)}`
-  const role = meaningfulRole(execution.role)
   return [
     execution.title,
     execution.modelName,
     shownHarness(execution),
-    role ? capitalizeRole(role) : null,
+    shownType(execution),
     execution.reasoning,
     state,
   ]
@@ -212,9 +232,10 @@ export function AgentIdentity({
   solo?: boolean
 }) {
   const harness = shownHarness(execution)
-  const role = meaningfulRole(execution.role)
   const badgeRole =
-    role && role.trim().toLowerCase() !== 'orchestrator' ? role : null
+    execution.role?.trim().toLowerCase() !== 'orchestrator'
+      ? shownType(execution)
+      : null
   return (
     <div
       data-testid="agent-identity"
@@ -277,10 +298,10 @@ export function AgentIdentity({
             </span>
             <span
               data-testid="agent-role"
-              title={capitalizeRole(badgeRole)}
+              title={badgeRole}
               className="bg-filled text-fg-muted inline-flex h-5 shrink-0 items-center rounded-full px-2 text-[11px] font-medium"
             >
-              {capitalizeRole(badgeRole)}
+              {badgeRole}
             </span>
           </div>
         )}

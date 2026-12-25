@@ -22,6 +22,7 @@ const session = {
     model: { value: 'claude-sonnet-5-5', source: 'reported' },
     reasoningEffort: { value: null, source: null },
     role: null,
+    typeName: null,
   },
   runtime: null,
   startedAt: '2026-12-20T10:00:00Z',

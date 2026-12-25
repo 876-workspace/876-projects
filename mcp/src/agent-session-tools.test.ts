@@ -1036,6 +1036,7 @@ describe('bundled role defaults', () => {
         model: { value: 'gpt-5', source: 'observed' },
         reasoningEffort: { value: 'high', source: 'observed' },
         role: 'implementer',
+        typeName: null,
       },
       assignment: {
         task: { id: `tsk_${i}`, title: 'Do work' },

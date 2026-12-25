@@ -1,3 +1,4 @@
+import type { AgentTypeDefinition } from '@876/projects/agent-types'
 import { isProjectsApiUnavailable, type AgentSession } from '@876/projects'
 
 import type { DelegationApi } from './delegations.js'
@@ -48,7 +49,7 @@ const PARENT_HINT =
  * live orchestrator on its Issue. Nothing is ever created to be a parent.
  */
 export async function placeLaunch(input: {
-  role?: string | null
+  type: Pick<AgentTypeDefinition, 'name' | 'parent'>
   parent?: string
   callerId?: string | null
   brief?: string
@@ -58,13 +59,12 @@ export async function placeLaunch(input: {
 }): Promise<LaunchPlacement> {
   if (input.parent)
     return { kind: 'parent', parentExecutionId: input.parent, source: 'flag' }
-  if (input.role === 'orchestrator') {
+  if (input.type.parent === 'none') {
     // Its own work gives it its own Run, so finalizing the launcher's cannot touch it.
     if (!input.brief && !input.issue)
       return {
         kind: 'refused',
-        message:
-          'An orchestrator needs --brief <id> or --issue <key> to stand on its own. To launch it under a session, pass --parent <id>.',
+        message: `${/^[aeiou]/i.test(input.type.name) ? 'An' : 'A'} ${input.type.name.toLowerCase()} needs --brief <id> or --issue <key> to stand on its own. To launch it under a session, pass --parent <id>.`,
       }
     return { kind: 'independent', launchedBy: input.callerId ?? null }
   }

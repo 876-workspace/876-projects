@@ -95,6 +95,7 @@ describe('heavy command over the daemon socket', () => {
       model: { value: null, source: null },
       reasoningEffort: { value: null, source: null },
       role: 'implementer',
+      typeName: null,
     }
     const session = vi.fn<DaemonApi['session']>()
       .mockResolvedValueOnce({ identity } as AgentSessionStatus)

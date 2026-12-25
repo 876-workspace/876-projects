@@ -78,6 +78,7 @@ const identitySchema: z.ZodType<AgentSessionIdentity> = z
     model: field.default(emptyIdentityField),
     reasoningEffort: field.default(emptyIdentityField),
     role: z.string().nullable().default(null),
+    typeName: z.string().nullable().default(null),
   })
   .loose()
 
@@ -318,6 +319,7 @@ const sessionSchema: z.ZodType<AgentSession> = z.lazy(() =>
         model: emptyIdentityField(),
         reasoningEffort: emptyIdentityField(),
         role: null,
+        typeName: null,
       })),
       assignment: tolerantOptional(assignmentSchema),
       runtime: tolerantOptional(runtimeBindingSchema.nullable()),

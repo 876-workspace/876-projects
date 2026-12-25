@@ -11,9 +11,19 @@ import {
 } from '@876/projects'
 import { ROLE_CAPABILITIES } from '@876/projects/agent-authority'
 import {
+  daemonPaths,
   type DelegationStartResult,
   type LaunchTapParams,
 } from '@876/projects/agent-daemon'
+import { agentTypeRoute } from '@876/projects/agent-types'
+import {
+  AGENT_TYPE_PREFERENCE_KEYS,
+  launchAgentType,
+  readOnlyLaunch,
+  typePreferences,
+  type TypePreferences,
+} from './launch/agent-type.js'
+import { packageStep } from './launch/packages.js'
 import {
   AGENT_FEATURES,
   effectiveFeature,
@@ -133,6 +143,7 @@ import {
   recheckWorkspaceInstall,
   resolveLaunchRoute,
   runLaunchPreflight,
+  type LaunchPackages,
 } from './launch/route.js'
 import {
   activeDelegations,
@@ -255,6 +266,7 @@ const FEATURE_KEYS = [
 
 const PREFERENCE_KEYS = [
   ...DELEGATION_RULE_KEYS,
+  ...AGENT_TYPE_PREFERENCE_KEYS,
   ...FEATURE_KEYS.flatMap((key) => [
     featurePolicyKey(key),
     featurePersonalKey(key),
@@ -274,6 +286,7 @@ export async function fetchDelegationPreferences(
   allowedFeatures: string[]
   projectId: string | null
   runCreator: string | null
+  typeSettings: TypePreferences
 }> {
   let raw: readonly { key: string; value: unknown }[] | undefined
   let projectId: string | null = null
@@ -320,6 +333,7 @@ export async function fetchDelegationPreferences(
     allowedFeatures,
     projectId,
     runCreator,
+    typeSettings: typePreferences(raw),
   }
 }
 
@@ -490,7 +504,7 @@ export async function startDelegation(
   }
   const hasExplicitTarget = Boolean(target.harness || target.model)
   const routing = await projects.agentConfiguration.routing(organizationId)
-  const { rules, goal, allowedFeatures, projectId, runCreator } =
+  const { rules, goal, allowedFeatures, projectId, runCreator, typeSettings } =
     await fetchDelegationPreferences(
       projects,
       organizationId,
@@ -498,11 +512,25 @@ export async function startDelegation(
       PREFERENCE_KEYS,
       api.userId
     )
+  // One definition decides the instructions, rights and checks (Decision 1).
+  const agentType = launchAgentType(execution, typeSettings.types)
+  const packages: LaunchPackages = {
+    cwd,
+    step: packageStep({
+      needsPackages: agentType.needsPackages,
+      setting: typeSettings.packageInstall,
+      ...(options.install !== undefined ? { flag: options.install } : {}),
+    }),
+    typeName: agentType.name,
+    lockDir: daemonPaths(options.homeDir, options.env).dir,
+    executionId,
+  }
 
   const routed = await resolveLaunchRoute(host, projects, organizationId, {
     // An effort alone still routes by role, at that effort.
     target: hasExplicitTarget || target.effort ? target : undefined,
-    role: execution.role ?? undefined,
+    role: agentType.base,
+    ...(agentType.route ? { typeRoute: agentTypeRoute(agentType.route) } : {}),
     policy: routing.data?.policy,
     rules,
     briefSize: parseBriefSize(brief.size),
@@ -656,10 +684,7 @@ export async function startDelegation(
     now,
     probes: options.probes,
   }
-  const preflight = await runLaunchPreflight(preflightOptions, {
-    cwd,
-    allowed: options.install,
-  })
+  const preflight = await runLaunchPreflight(preflightOptions, packages)
   if (!preflight.ok)
     return await failStartup(
       {
@@ -694,9 +719,10 @@ export async function startDelegation(
       cwd,
       env: host,
       probes: options.probes,
-      install: options.install,
+      packages,
     })
-    if (installCheck)
+    if (installCheck?.ok) warnings.push(installCheck.warning!)
+    else if (installCheck)
       return await failStartup(
         {
           ok: false,
@@ -709,10 +735,25 @@ export async function startDelegation(
         endReasonFor(installCheck.code)
       )
   }
+  // A new worktree has no packages: the package step decides as for any folder.
+  if (useIsolatedWorktree && packages.step === 'ask')
+    return await failStartup(
+      {
+        ok: false,
+        executionId,
+        route: routeName,
+        code: 'workspace-not-installed',
+        error: `The ${agentType.name} needs packages and its new worktree has none. Launch again with --install.`,
+      },
+      endReasonFor('workspace-not-installed')
+    )
+  if (useIsolatedWorktree && packages.step === 'skip')
+    warnings.push('Started without packages: the new worktree has none installed.')
   const workspace = await prepareWorkspace({
     executionId,
     cwd,
     isolated: useIsolatedWorktree,
+    installDeps: packages.step === 'install',
     worktreeSetup: options.worktreeSetup,
     otherCwds: [...activeDelegations(engine)]
       .filter(([id]) => id !== executionId)
@@ -777,12 +818,13 @@ export async function startDelegation(
       brief,
       execution: {
         runId: execution.runId,
-        role: execution.role,
+        role: agentType.base,
         parentExecutionId: execution.parentExecutionId,
         continuationNote: execution.continuationNote,
         assignedIssueId: execution.assignedIssueId,
       },
       route,
+      agentType,
       routeName,
       initiatingUser: runCreator ?? api.userId ?? null,
       candidates: eligibleCandidates,
@@ -858,6 +900,8 @@ export async function startDelegation(
       ? undefined
       : headlessAccessWarning(route.harness)
   if (accessWarning) warnings.push(accessWarning)
+  const readOnly = readOnlyLaunch(agentType, route.harness)
+  if (readOnly.warning) warnings.push(readOnly.warning)
 
   const spec: DelegationSpec = {
     taskId: execution.taskId ?? executionId,
@@ -868,14 +912,15 @@ export async function startDelegation(
       : (target.model ?? recordedModel ?? undefined),
     ...(route.omitModelFlag ? { omitModelFlag: true } : {}),
     effort: target.effort ?? route.effort,
-    role: execution.role ?? undefined,
+    role: agentType.base,
     access,
+    ...(readOnly.readOnly ? { readOnly: true } : {}),
     cwd,
     timeoutMs: maxRuntimeMs,
   }
   const prompt = guardPrompt(
     buildLaunchPreamble({
-      role: execution.role,
+      type: agentType,
       brief,
       cwd,
       continuationNote: execution.continuationNote,

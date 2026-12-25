@@ -90,6 +90,9 @@ describe('eight76 delegate places the launch by its role', () => {
           delegations: { create },
           delegation: { runtimeUpdate: vi.fn(), verify: vi.fn() },
         },
+        preferences: {
+          list: vi.fn().mockResolvedValue({ data: [], error: null }),
+        },
       },
     })
     recipeMock.buildLaunchRecipe.mockResolvedValue({
@@ -133,7 +136,7 @@ describe('eight76 delegate places the launch by its role', () => {
     const { code, result } = await delegate(
       '--task',
       'Run it',
-      '--role',
+      '--type',
       'orchestrator'
     )
 
@@ -146,13 +149,43 @@ describe('eight76 delegate places the launch by its role', () => {
     expect(result.launchedBy).toEqual({ id: 'agex_caller' })
   })
 
+  it.each([
+    ['orchestrator', true],
+    ['implementer', false],
+    ['reviewer', false],
+    ['verifier', false],
+    ['researcher', false],
+    ['planner', false],
+    ['documenter', false],
+    ['writer', false],
+  ] as const)('launches a %s by its definition', async (type, independent) => {
+    const { code } = await delegate('--task', 'Run it', '--type', type)
+
+    expect(code).toBe(0)
+    expect(create.mock.calls[0]![1]).toMatchObject({
+      role: type,
+      parentExecutionId: 'agex_caller',
+      ...(independent ? { independent: true } : {}),
+    })
+    if (!independent)
+      expect(create.mock.calls[0]![1]).not.toHaveProperty('independent')
+  })
+
+  it('refuses an unknown type with the list of types', async () => {
+    const { code, result } = await delegate('--task', 'Run it', '--type', 'tester')
+
+    expect(code).not.toBe(0)
+    expect(result.error).toContain('Unknown agent type "tester". Types: orchestrator,')
+    expect(create).not.toHaveBeenCalled()
+  })
+
   it('starts an orchestrator with no caller at the top level', async () => {
     vi.stubEnv('PROJECTS_PARENT_SESSION', undefined)
 
     const { code, result } = await delegate(
       '--task',
       'Run it',
-      '--role',
+      '--type',
       'orchestrator'
     )
 
@@ -165,7 +198,7 @@ describe('eight76 delegate places the launch by its role', () => {
   it.each([
     [
       'an orchestrator with --parent',
-      ['--role', 'orchestrator', '--parent', 'agex_p'],
+      ['--type', 'orchestrator', '--parent', 'agex_p'],
       'agex_p',
     ],
     ['a worker with --parent', ['--parent', 'agex_p'], 'agex_p'],

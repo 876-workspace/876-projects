@@ -24,11 +24,15 @@ import {
   type HarnessLaunchProfile,
 } from '@876/projects/ai-catalog/seed'
 import {
-  delegationRoleSchema,
+  agentTypeNameSchema,
   isProjectsApiUnavailable,
-  type DelegationRole,
   type DelegationStatus,
 } from '@876/projects'
+import { agentTypeForBriefKind } from '@876/projects/agent-types'
+import {
+  builtInAgentType,
+  requestedAgentType,
+} from './launch/agent-type.js'
 
 import type { HostEnvironment } from '../env.js'
 import {
@@ -82,7 +86,7 @@ import { prepareIsolatedWorktree } from './worktree.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--type <type>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -97,7 +101,8 @@ export type RunArgs = {
   worktree?: boolean
   brief?: string
   issue?: string
-  role?: DelegationRole
+  /** The agent type name; the API resolves it. */
+  type?: string
   grants?: string[]
   allowOpenDecisions?: boolean
   /** Share an Issue another Run has claimed. */
@@ -137,7 +142,7 @@ const VALUE_FLAGS = [
   '--cwd',
   '--brief',
   '--issue',
-  '--role',
+  '--type',
   '--grant',
   '--report',
   '--parent',
@@ -194,8 +199,8 @@ export function parseRunArgs(
     values['--access'] !== 'trusted'
   )
     return { error: '--access takes standard or trusted.' }
-  const role = delegationRoleSchema.optional().safeParse(values['--role'])
-  if (!role.success) return { error: 'Invalid --role.' }
+  const type = agentTypeNameSchema.optional().safeParse(values['--type'])
+  if (!type.success) return { error: 'Invalid --type.' }
   const grants = values['--grant']
     ?.split(',')
     .map((capability) => capability.trim())
@@ -223,7 +228,7 @@ export function parseRunArgs(
     ...(worktree ? { worktree: true } : {}),
     ...(values['--brief'] ? { brief: values['--brief'] } : {}),
     ...(values['--issue']?.trim() ? { issue: values['--issue'].trim() } : {}),
-    ...(role.data ? { role: role.data } : {}),
+    ...(type.data ? { type: type.data } : {}),
     ...(grants ? { grants } : {}),
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
     ...(join ? { join: true } : {}),
@@ -544,8 +549,16 @@ async function resolveAttachPrompt(
         : []),
     ].join('\n')
   }
+  const launchType = await requestedAgentType(
+    api.projects,
+    api.organizationId,
+    args.type
+  )
   const preamble = buildLaunchPreamble({
-    role: args.role,
+    type:
+      launchType.ok && launchType.named
+        ? launchType.type
+        : builtInAgentType(agentTypeForBriefKind(brief.kind)),
     brief: {
       id: brief.id,
       key: brief.key,
@@ -1106,6 +1119,15 @@ export async function commandRun(
     if (args.json) (out.error ?? console.error)(message)
     else out.log(message)
   }
+  const launchType = await requestedAgentType(
+    api.projects,
+    api.organizationId,
+    args.type
+  )
+  if (!launchType.ok) {
+    logError(out, args.json, undefined, launchType.error)
+    return 2
+  }
   if (selectedProfile?.warning) note(`Warning: ${selectedProfile.warning}`)
   let harness: string | undefined = args.harness
   let model: string | undefined = args.model
@@ -1173,14 +1195,14 @@ export async function commandRun(
         }
       : { task: args.prompt || 'Interactive session' }),
     ...(args.allowOpenDecisions ? { allowOpenDecisions: true } : {}),
-    ...(args.role ? { role: args.role } : {}),
+    ...(args.type ? { role: args.type } : {}),
     target,
   }
   const id = newOfflineExecutionId()
   const offline = async (outage: string) => {
     if (
       args.grants ||
-      args.role === 'orchestrator' ||
+      launchType.type.authority === 'orchestrator' ||
       process.env.PROJECTS_DELEGATION_TOKEN
     ) {
       logError(
@@ -1265,7 +1287,7 @@ export async function commandRun(
     }
   }
   const placement = await placeLaunch({
-    role: args.role,
+    type: launchType.type,
     parent: args.parent,
     callerId,
     brief: args.brief,
@@ -1296,7 +1318,7 @@ export async function commandRun(
     ? await resolveLaunchCapabilities(
         api,
         parentExecutionId,
-        args.role === 'orchestrator',
+        launchType.type.authority === 'orchestrator',
         args.grants
       )
     : {}

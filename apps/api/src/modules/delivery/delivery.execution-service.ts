@@ -1167,7 +1167,11 @@ export async function updateExecution(
             modelFamily: reattribution.modelFamily,
             modelDeveloperOrgKey: reattribution.modelDeveloperOrgKey,
             harnessOrgKey: reattribution.harnessOrgKey,
-            runtimeConfiguration: reattribution.runtimeConfiguration,
+            // The agent type is kept as it was at launch.
+            runtimeConfiguration: keepAgentType(
+              reattribution.runtimeConfiguration,
+              existing.runtimeConfiguration
+            ),
           }
         : {}),
       ...executionLifecycleTimestamps(
@@ -2258,4 +2262,11 @@ export async function joinBriefAttempt(
     },
     error: null,
   }
+}
+
+/** A new runtime configuration that keeps the agent type stored at launch. */
+function keepAgentType<T>(next: T, previous: unknown): T {
+  const agentType = (previous as { agentType?: unknown } | null)?.agentType
+  if (!agentType || !next || typeof next !== 'object') return next
+  return { ...next, agentType } as T
 }

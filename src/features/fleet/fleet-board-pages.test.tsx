@@ -480,6 +480,7 @@ describe('Queue page', () => {
               model: { value: 'gpt-6.2-sol', source: 'observed' },
               reasoningEffort: { value: null, source: null },
               role: 'worker',
+              typeName: null,
             },
             runtime: {
               provider: 'local',

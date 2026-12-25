@@ -60,6 +60,8 @@ export interface AgentSessionIdentity {
   model: AgentIdentityField
   reasoningEffort: AgentIdentityField
   role: string | null
+  /** The agent type's name as stored at launch, such as "Writer"; null for an unknown role. */
+  typeName: string | null
 }
 export interface AgentSessionTask {
   id: string

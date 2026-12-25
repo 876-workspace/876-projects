@@ -1,3 +1,5 @@
+import type { AgentTypeDefinition } from '@876/projects/agent-types'
+import { readOnlyLaunch } from './daemon/launch/agent-type.js'
 import { BRIEF_ENV, PARENT_SESSION_ENV } from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
@@ -48,8 +50,8 @@ export type NativeWorkerCommandInput = {
   brief: WorkerPreambleParams['brief']
   cwd: string
   continuationNote?: string | null
-  /** The launch's role; decides the instructions. */
-  role?: string | null
+  /** The launch's agent type; decides the instructions. */
+  type: AgentTypeDefinition
   parentExecutionId: string
   taskId: string
   /** What the caller asked for. */
@@ -122,9 +124,12 @@ export async function buildNativeWorkerCommand(
         route.rawModelIdentifier === route.model ? route.effort : undefined,
       access:
         access === 'standard' ? 'standard' : headlessAccessFor(route.harness),
+      ...(readOnlyLaunch(input.type, route.harness).readOnly
+        ? { readOnly: true }
+        : {}),
     },
     buildLaunchPreamble({
-      role: input.role,
+      type: input.type,
       brief: input.brief,
       cwd: input.cwd,
       continuationNote: input.continuationNote,

@@ -1,17 +1,20 @@
 import { z } from 'zod'
+import { AGENT_TYPE_KEYS } from './agent-types.js'
 import { dataLevelSchema } from './execution-policy.js'
 import { createListSchema } from './list-schema.js'
 
-export const DELEGATION_ROLES = [
-  'orchestrator',
-  'implementer',
-  'researcher',
-  'reviewer',
-  'verifier',
-  'planner',
-  'documenter',
-] as const
+/** The stored roles are the agent type keys (Decision 1). */
+export const DELEGATION_ROLES = AGENT_TYPE_KEYS
 export const delegationRoleSchema = z.enum(DELEGATION_ROLES)
+/**
+ * A launch's agent type: a built-in key, `writer`, or a custom type of the
+ * organization or project. The API resolves it and stores the base key.
+ */
+export const agentTypeNameSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z][a-z0-9-]{1,39}$/, 'an agent type such as implementer')
 export type DelegationRole = z.infer<typeof delegationRoleSchema>
 
 export const DELEGATION_STATUSES = [
@@ -54,7 +57,8 @@ export const createDelegationInputSchema = z
     task: z.string().trim().min(1).max(100000).optional(),
     briefId: z.string().trim().min(1).optional(),
     title: z.string().trim().min(1).max(300).optional(),
-    role: delegationRoleSchema.optional(),
+    /** The agent type; the field keeps its stored name. */
+    role: agentTypeNameSchema.optional(),
     runId: z.string().trim().min(1).optional(),
     issue: z.string().trim().min(1).max(200).optional(),
     scopePaths: z.array(z.string().trim().min(1).max(500)).max(200).optional(),

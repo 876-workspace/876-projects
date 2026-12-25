@@ -165,7 +165,7 @@ describe('MCP delegate tools', () => {
     try {
       const result = await callOperation(registry, 'delegate.start', {
         task: 'Build the delegate tools for MCP.',
-        role: 'implementer',
+        type: 'implementer',
       })
 
       expect(result.isError).toBeFalsy()
@@ -405,7 +405,7 @@ describe('MCP delegate tools', () => {
 
     const result = await callOperation(registry, 'delegate.start', {
       brief: 'impbrf_blocked',
-      role: 'implementer',
+      type: 'implementer',
       allowOpenDecisions: true,
     })
 
@@ -454,7 +454,7 @@ describe('MCP delegate tools', () => {
 
     await callOperation(registry, 'delegate.start', {
       brief: 'impbrf_own',
-      role: 'orchestrator',
+      type: 'orchestrator',
     })
 
     expect(createSpy.mock.calls[0]![1]).toMatchObject({
@@ -463,6 +463,82 @@ describe('MCP delegate tools', () => {
       role: 'orchestrator',
       independent: true,
     })
+  })
+
+  it.each([
+    ['orchestrator', 'impbrf_own', true],
+    ['implementer', undefined, false],
+    ['reviewer', undefined, false],
+    ['verifier', undefined, false],
+    ['researcher', undefined, false],
+    ['planner', undefined, false],
+    ['documenter', undefined, false],
+    ['writer', undefined, false],
+  ] as const)('starts a %s by its definition', async (type, brief, independent) => {
+    const { client: operator } = createClient()
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+    const createSpy = vi
+      .spyOn(operator.delivery.delegations, 'create')
+      .mockResolvedValue({
+        data: null,
+        error: { code: 'projects/forbidden', message: 'no' },
+      } as never)
+    vi.spyOn(operator.preferences, 'list').mockResolvedValue({
+      data: [],
+      error: null,
+    } as never)
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    await callOperation(registry, 'delegate.start', {
+      ...(brief ? { brief } : { task: 'Do the work.' }),
+      type,
+    })
+
+    expect(createSpy.mock.calls[0]![1]).toMatchObject({
+      parentExecutionId: 'agex_parent_123',
+      role: type,
+    })
+    if (independent)
+      expect(createSpy.mock.calls[0]![1]).toMatchObject({ independent: true })
+    else expect(createSpy.mock.calls[0]![1]).not.toHaveProperty('independent')
+  })
+
+  it('refuses an unknown type with the list of types', async () => {
+    const { client: operator } = createClient()
+    process.env.PROJECTS_CALLER_EXECUTION_ID = 'agex_parent_123'
+    const createSpy = vi.spyOn(operator.delivery.delegations, 'create')
+    vi.spyOn(operator.preferences, 'list').mockResolvedValue({
+      data: [],
+      error: null,
+    } as never)
+    vi.spyOn(operator.delivery.executions, 'retrieve').mockResolvedValue({
+      data: { status: 'running' },
+      error: null,
+    } as never)
+    const { registry } = buildProjectsMcpServerWithRegistry(
+      config,
+      operator,
+      undefined,
+      { getDaemonClient: async () => mockDaemon }
+    )
+
+    const result = await callOperation(registry, 'delegate.start', {
+      task: 'Do the work.',
+      type: 'tester',
+    })
+
+    expect(result.isError).toBe(true)
+    expect(JSON.stringify(result.content)).toContain('Unknown agent type')
+    expect(createSpy).not.toHaveBeenCalled()
   })
 
   it('returns the same recipe when the daemon is unreachable', async () => {
