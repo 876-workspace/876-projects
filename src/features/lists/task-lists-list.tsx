@@ -4,7 +4,6 @@ import { useMemo } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import type { TaskListRow } from '@876/projects/contracts'
-import { encodeFilterParam } from '@876/projects/views'
 
 import type { PageAction } from '@/design-system/adaptive/actions/types'
 import { useResourceViewContext } from '@/design-system/views'
@@ -12,6 +11,7 @@ import { formatDate } from '@/features/projects/format-date'
 import type { StatusTone } from '@/features/projects/status-tones'
 import { taskListsClient } from '@/lib/client'
 import { personLabel } from '@/lib/people/display'
+import { relatedRowsHref } from '@/lib/views/related-rows-href'
 import type { ServedRows } from '@/lib/views/view-list-request'
 
 import {
@@ -28,13 +28,11 @@ import type { ListDefinition, ListPage, ListRowAction } from './list-types'
 
 /** The Issues of one task list, in the project's own Issues list. */
 const issuesHref = ({ id, projectId }: TaskListRow) =>
-  `/projects/${encodeURIComponent(projectId)}/issues?${new URLSearchParams({
-    view: 'system:all',
-    filter: encodeFilterParam({
-      logic: 'and',
-      conditions: [{ field: 'taskList', operator: 'has-any', value: [id] }],
-    }),
-  })}`
+  relatedRowsHref(
+    `/projects/${encodeURIComponent(projectId)}/issues`,
+    'taskList',
+    id
+  )
 
 /** As the list's views tell them apart; an archived list says so first. */
 function statusOf({ archivedAt, progress }: TaskListRow): {

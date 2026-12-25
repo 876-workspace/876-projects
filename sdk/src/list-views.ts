@@ -7,6 +7,10 @@ import {
   type ViewGroup,
   type ViewSort,
 } from './views/schemas.js'
+import {
+  moduleKeyOf,
+  type ModuleResourceKey,
+} from './views/resources/custom-modules.js'
 import { encodeFilterParam, encodeSortParam } from './views/url.js'
 
 export const LIST_VIEW_NAME_MAX = 80
@@ -103,8 +107,30 @@ export const LIST_VIEW_PATHS = {
   'projects.reviews': 'behaviour-changes',
   'projects.verification': 'delivery/verifications',
   'projects.ai-models': 'delivery/ai-models',
+  'projects.customers': 'x/customers/customers',
+  'projects.engagements': 'x/customers/engagements',
+  'projects.client-requests': 'x/customers/requests',
+  'projects.approvals': 'x/customers/approvals',
+  'projects.agreements': 'x/customers/agreements',
+  'projects.customer-documents': 'x/customers/document-register',
+  'projects.renewals': 'x/customers/renewals',
+  'projects.time-entries': 'time-entries',
+  'projects.timesheets': 'timesheets',
+  'projects.triage': 'triage',
+  'projects.captures': 'captures',
+  'projects.notifications': 'notifications',
 } as const
-export type ListViewResourceKey = keyof typeof LIST_VIEW_PATHS
+/** A list with its own page, or the records of one custom module. */
+export type ListViewResourceKey =
+  keyof typeof LIST_VIEW_PATHS | ModuleResourceKey
+
+/** Where the API serves a list, under its organization. */
+export function listViewPath(resource: ListViewResourceKey): string {
+  const moduleKey = moduleKeyOf(resource)
+  return moduleKey === null
+    ? LIST_VIEW_PATHS[resource as keyof typeof LIST_VIEW_PATHS]
+    : `custom-module-records/${encodeURIComponent(moduleKey)}`
+}
 
 /** Parameters shared by every list that runs a view on the server. */
 export interface ResourceViewListParams {

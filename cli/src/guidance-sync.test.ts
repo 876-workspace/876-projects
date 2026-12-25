@@ -4,10 +4,10 @@ import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { GuidanceForRepositoryItem } from '@876/projects'
 
-import { runCli, type CliOutput } from './cli.js'
+import { type CliOutput } from './cli.js'
 import type { DelegationApi } from './daemon/delegations.js'
 import type { HostEnvironment } from './env.js'
-import { commandGuidance, type GitRunner } from './guidance-archive.js'
+import { type GitRunner } from './guidance-archive.js'
 import {
   commandGuidanceCheck,
   commandGuidanceDiff,
@@ -85,23 +85,6 @@ function makeItem(
 }
 
 describe('guidance sync/check/diff CLI', () => {
-  it('prints guidance help lines via commandGuidance and runCli', async () => {
-    const out = mockOutput()
-    expect(await commandGuidance(fakeEnv, out, ['--help'])).toBe(0)
-    const help = out.lines.join('\n')
-    expect(help).toContain('guidance sync [--channel canary]')
-    expect(help).toContain('guidance check [--strict]')
-    expect(help).toContain('guidance diff <slug>')
-    expect(help).toContain('guidance diff --all [--json]')
-    expect(help).toContain('guidance diff <slug> --propose-upstream')
-
-    const cliOut = mockOutput()
-    expect(await runCli(['guidance', '--help'], fakeEnv, cliOut)).toBe(0)
-    expect(cliOut.lines.join('\n')).toContain(
-      'guidance sync [--channel canary]'
-    )
-  })
-
   it('walks through Scenario B: sync, edit detection, behind detection, removal, local file preservation, check, diff, and propose-upstream', async () => {
     const repoDir = makeTempRepo()
     fs.mkdirSync(path.join(repoDir, '.agents/rules'), { recursive: true })

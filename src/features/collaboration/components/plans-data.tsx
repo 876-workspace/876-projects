@@ -54,7 +54,7 @@ function targetHref(link: DocumentLink) {
   if (link.targetType === 'goal') return `/goals/${id}`
   if (link.targetType === 'project') return `/projects/${id}`
   if (link.targetType === 'run') return `/runs/${id}`
-  if (link.targetType === 'capture') return '/inbox?status=promoted'
+  if (link.targetType === 'capture') return '/inbox?view=system%3Apromoted'
   return null
 }
 

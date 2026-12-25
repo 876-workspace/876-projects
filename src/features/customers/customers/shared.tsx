@@ -5,15 +5,6 @@ import type {
   EngagementDto,
 } from '@876/projects/customers'
 import {
-  agreementsRegisterHref,
-  documentRegisterHref,
-  approvalsCentreHref,
-  customersOrgHref,
-  engagementsListHref,
-  renewalsHref,
-  requestsInboxHref,
-} from '../data/hrefs.js'
-import {
   BILLING_BASES,
   ENGAGEMENT_PROJECT_ROLES,
   ENGAGEMENT_TYPES,
@@ -45,97 +36,6 @@ export const DESTRUCTIVE_BUTTON_CLASS =
 
 export const INPUT_CLASS =
   'rounded border bg-background px-2.5 py-1.5 text-sm text-foreground'
-
-export function CustomersSubnav({
-  active,
-}: {
-  active:
-    | 'customers'
-    | 'engagements'
-    | 'requests'
-    | 'approvals'
-    | 'agreements'
-    | 'documents'
-    | 'renewals'
-}): ReactNode {
-  return (
-    <nav
-      aria-label="Customers navigation"
-      data-testid="customers-subnav"
-      className="flex flex-wrap items-center gap-2 border-b pb-3 text-sm"
-    >
-      <a
-        href={customersOrgHref()}
-        className={
-          active === 'customers'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Customers
-      </a>
-      <a
-        href={engagementsListHref()}
-        className={
-          active === 'engagements'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Engagements
-      </a>
-      <a
-        href={requestsInboxHref()}
-        className={
-          active === 'requests'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Requests
-      </a>
-      <a
-        href={approvalsCentreHref()}
-        className={
-          active === 'approvals'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Approvals
-      </a>
-      <a
-        href={agreementsRegisterHref()}
-        aria-current={active === 'agreements' ? 'page' : undefined}
-        className={
-          active === 'agreements'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Agreements
-      </a>
-      <a
-        href={documentRegisterHref()}
-        aria-current={active === 'documents' ? 'page' : undefined}
-        className="text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5"
-      >
-        Documents
-      </a>
-      <a
-        href={renewalsHref()}
-        aria-current={active === 'renewals' ? 'page' : undefined}
-        className={
-          active === 'renewals'
-            ? 'bg-muted text-foreground rounded px-3 py-1.5 font-medium'
-            : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground rounded px-3 py-1.5'
-        }
-      >
-        Renewals
-      </a>
-    </nav>
-  )
-}
 
 export function EngagementStatusBadge({
   status,

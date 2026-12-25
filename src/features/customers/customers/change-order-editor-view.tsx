@@ -10,7 +10,6 @@ import type {
 } from '@876/projects/customers'
 import {
   approvalsCentreHref,
-  changeOrderDetailHref,
   engagementDetailHref,
   requestDetailHref,
 } from '../data/hrefs.js'
@@ -25,10 +24,10 @@ import {
   isEditableChangeOrderStatus,
   isEstimatableChangeOrderStatus,
 } from './constants.js'
+import { CustomersTabs } from './customers-tabs.js'
 import {
   ApprovalDecisionBadge,
   ChangeOrderStatusBadge,
-  CustomersSubnav,
   DelegationAuthorizationBadge,
   type FormAction,
   INPUT_CLASS,
@@ -109,7 +108,7 @@ export function ChangeOrderEditorView({
 
   return (
     <div className="space-y-6" data-testid="change-order-editor-view">
-      <CustomersSubnav active="engagements" />
+      <CustomersTabs />
 
       <div className="flex flex-wrap items-start justify-between gap-3 border-b pb-3">
         <div>
@@ -759,10 +758,10 @@ export function ChangeOrderEditorView({
               Approvals ({approvals.length})
             </h3>
             <a
-              href={`${approvalsCentreHref()}?engagementId=${encodeURIComponent(changeOrder.engagementId)}`}
+              href={approvalsCentreHref()}
               className="text-primary text-xs hover:underline"
             >
-              Open Approval Centre →
+              All approvals
             </a>
           </div>
 

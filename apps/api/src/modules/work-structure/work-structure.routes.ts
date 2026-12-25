@@ -2,6 +2,7 @@ import { requireModules } from '../../http/module-access.js'
 import { Router, type NextFunction, type Request, type RequestHandler, type Response } from 'express'
 
 import { requireInternalKey } from '../../http/internal-auth.js'
+import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import { sendProjectsError, sendProjectsResult } from '../../http/result.js'
 import {
   attachOrganizationProjectScope,
@@ -19,7 +20,7 @@ import {
   canEditTeamIssue,
   canReadTeamIssue,
 } from '../teams/index.js'
-import { viewOr } from '../list-views/resource-list.js'
+import { routeResourceList, viewOr } from '../list-views/resource-list.js'
 import * as tenants from '../tenants/index.js'
 import { cycleList } from './cycle-view.js'
 import * as cycles from './cycles.controller.js'
@@ -31,6 +32,7 @@ import { goalList } from './goal-view.js'
 import { taskListList } from './task-list-view.js'
 import * as taskLists from './task-lists.controller.js'
 import * as taskListsRepository from './task-lists.repository.js'
+import { triageList } from './triage-list.js'
 import * as controller from './work-structure.controller.js'
 import * as workStructureRepository from './work-structure.repository.js'
 
@@ -469,6 +471,20 @@ export function createWorkStructureRouter(): Router {
     '/task-lists/:id/issues',
     [requireInternalKey, requireModules('projects'), guardTaskList],
     taskLists.moveIssues
+  )
+
+  routeResourceList(
+    router,
+    '/triage',
+    [
+      // The guard of the Teams, whose inboxes this list joins.
+      requireInternalKeyOrSession({
+        module: 'projects',
+        permission: 'projects.view',
+      }),
+      orgScope,
+    ],
+    triageList
   )
 
   router.get(

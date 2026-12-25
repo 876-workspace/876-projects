@@ -24,6 +24,20 @@ const inInbox = (
   },
 })
 
+/** Issues that wait in the triage of some Teams right now. */
+export const openTriageIssues = (
+  tenantId: string,
+  teamIds: string[],
+  now: bigint
+): Prisma.IssueWhereInput => ({
+  tenantId,
+  teamId: { in: teamIds },
+  deletedAt: null,
+  archivedAt: null,
+  workflowState: { category: 'triage' },
+  triage: { is: { resolvedAt: null, ...visibleNow(now) } },
+})
+
 export function getTeamTriageConfig(tenantId: string, teamId: string) {
   return prisma.team.findFirst({
     where: { tenantId, id: teamId },

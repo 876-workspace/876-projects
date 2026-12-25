@@ -4,6 +4,8 @@ import { Router } from 'express'
 import { requireInternalKey } from '../../http/internal-auth.js'
 import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import { attachOrganizationProjectScope } from '../software/project-access.js'
+import { routeResourceList } from '../list-views/resource-list.js'
+import { notificationList } from './notification-list.js'
 import * as controller from './automation.controller.js'
 
 export function createAutomationRouter(): Router {
@@ -50,13 +52,17 @@ export function createAutomationRouter(): Router {
     [requireInternalKey, requireModules('automation'), orgScope],
     controller.previewRules
   )
-  router.get(
+  routeResourceList(
+    router,
     '/notifications',
-    requireInternalKeyOrSession({
-      module: 'projects',
-      permission: 'projects.view',
-    }),
-    attachOrganizationProjectScope(),
+    [
+      requireInternalKeyOrSession({
+        module: 'projects',
+        permission: 'projects.view',
+      }),
+      attachOrganizationProjectScope(),
+    ],
+    notificationList,
     controller.listNotifications
   )
   router.post(

@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
+import type { TimeTotals } from '@876/projects/contracts'
 import { buildCollectionQuery } from '@876/projects/views'
 
 import type { PhoneListPageResult } from '@/components/ui/phone-list'
@@ -15,6 +16,8 @@ import {
   type ServedRows,
 } from './view-list-request'
 
+type Page<Row> = { data: Row[]; has_more: boolean; totals?: TimeTotals }
+
 /**
  * The phone's twin of `useProjectsViewList`: the same request, 30 rows at a
  * time after the last row shown. The cursor is the phone list's own state, not
@@ -23,7 +26,7 @@ import {
  */
 export function useViewPhoneLoader<Row extends { id: string }>(
   api: ListViewApi,
-  served?: ServedRows<{ data: Row[]; has_more: boolean }>
+  served?: ServedRows<Page<Row>>
 ) {
   const view = useResourceViewContext()
   const q = useSearchParams().get('q')?.trim() || undefined
@@ -40,6 +43,9 @@ export function useViewPhoneLoader<Row extends { id: string }>(
   if (source.served !== served)
     setSource({ served, version: source.version + 1 })
 
+  // Every page of one query has the same totals.
+  const [totals, setTotals] = useState<TimeTotals>()
+
   const load = useCallback(
     async (
       cursor: string | undefined,
@@ -48,7 +54,7 @@ export function useViewPhoneLoader<Row extends { id: string }>(
       const result =
         !cursor && first
           ? await first
-          : await api.list<{ data: Row[]; has_more: boolean }>(
+          : await api.list<Page<Row>>(
               {
                 ...JSON.parse(query),
                 ...(cursor ? { startingAfter: cursor } : {}),
@@ -61,6 +67,7 @@ export function useViewPhoneLoader<Row extends { id: string }>(
         return { data: null, error: { message, code } }
       }
       markLoaded()
+      if (!cursor) setTotals(result.data.totals)
       return {
         data: { data: result.data.data, has_more: result.data.has_more },
         error: null,
@@ -71,6 +78,7 @@ export function useViewPhoneLoader<Row extends { id: string }>(
 
   return {
     load,
+    totals,
     resetKey: query,
     refreshKey: `${source.version}:${view.refreshVersion}`,
     filtered: view.isFiltered,

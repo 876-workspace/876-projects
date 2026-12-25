@@ -31,6 +31,10 @@ export async function GET(request: Request) {
   )
   if (result.error) return viewFailure(result.error)
   return apiJson({
-    data: { data: result.data.data, has_more: result.data.has_more },
+    data: {
+      data: result.data.data,
+      has_more: result.data.has_more,
+      totals: result.data.totals,
+    },
   })
 }

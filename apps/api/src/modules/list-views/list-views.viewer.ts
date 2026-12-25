@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express'
 
 import { viewerFrom } from '../coordination/coordination.controller.js'
+import { attestedRoleKeys } from '../custom-modules/module-access.js'
 import { getRequestProjectAccessScope } from '../software/project-access.js'
 import type { ListViewer } from './list-views.access.js'
 
@@ -13,5 +14,6 @@ export function listViewerFrom(req: Request, res: Response): ListViewer {
   return {
     ...viewerFrom(req, res),
     readableProjectIds: scope && !scope.unrestricted ? scope.readableIds : null,
+    roleKeys: attestedRoleKeys(req, res),
   }
 }

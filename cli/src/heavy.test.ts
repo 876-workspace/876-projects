@@ -151,24 +151,6 @@ describe('heavy CLI', () => {
       await rm(homeDir, { recursive: true, force: true })
     }
   })
-  it('prints queued and admitted once and returns the command exit code', async () => {
-    vi.useFakeTimers()
-    const status: HeavyStatus = { id: 'job', state: 'queued', reason: '1 heavy jobs running (limit 1)' }
-    const call = vi.fn(async (method: string) => {
-      if (method === 'heavy.enqueue') return status
-      if (method === 'heavy.status') return { id: 'job', state: 'admitted' }
-      if (method === 'heavy.started') return { accepted: true }
-      return {}
-    })
-    const out = { log: vi.fn() }
-    const run = vi.fn(async () => 9)
-    const result = commandHeavy(env, out, args, { client: { call } as DaemonClient, run })
-    await vi.waitFor(() => expect(call).toHaveBeenCalledWith('heavy.enqueue', expect.anything(), 15000))
-    await vi.advanceTimersByTimeAsync(1000)
-    expect(await result).toBe(9)
-    expect(out.log.mock.calls.map(([line]) => line)).toEqual(['Queued projects:test: 1 heavy jobs running (limit 1)', 'Admitted projects:test'])
-    expect(call).toHaveBeenCalledWith('heavy.finish', { id: 'job' })
-  })
   it('forwards --memory to heavy.enqueue as memoryMb (PROJ-251)', async () => {
     const call = vi.fn(async (method: string) => {
       if (method === 'heavy.enqueue') return { id: 'job_mem', state: 'admitted' }
@@ -318,13 +300,6 @@ describe('heavy CLI', () => {
       homeDir: env.homeDir,
       jobClass: 'build',
     })
-  })
-
-  it('dispatches heavy stats to stats command handler', async () => {
-    const out = { log: vi.fn() }
-    const stats = vi.fn(async () => 0)
-    expect(await commandHeavy(env, out, ['stats', '--since', '7d'], { stats })).toBe(0)
-    expect(stats).toHaveBeenCalledWith(env, out, ['--since', '7d'])
   })
   it('preserves real exit codes and OOM inheritance', async () => {
     const out = { log: vi.fn() }

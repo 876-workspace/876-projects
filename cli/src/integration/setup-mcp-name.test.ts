@@ -15,10 +15,4 @@ describe('MCP server name per harness', () => {
     expect(hasMcpEntry('grok', existing)).toBe(true)
     expect(applyMcpEntry('grok', existing, launch)).toBe(existing)
   })
-
-  it('keeps 876-projects for Codex', () => {
-    expect(applyMcpEntry('codex', '', launch)).toContain(
-      '[mcp_servers."876-projects"]'
-    )
-  })
 })

@@ -7,6 +7,12 @@ import { scopeIdSchema, type ListRequest } from './resource-list.js'
 export type ProjectScopeQuery = { project?: string }
 export const PROJECT_SCOPE = { project: scopeIdSchema }
 
+/** The Projects the caller may read, or null when they may read every one. */
+export function readableProjects({ res }: ListRequest): string[] | null {
+  const access = getRequestProjectAccessScope(res)
+  return access && !access.unrestricted ? [...access.readableIds] : null
+}
+
 type ProjectMatch = { projectId?: string | { in: string[] } }
 
 /**
@@ -15,21 +21,20 @@ type ProjectMatch = { projectId?: string | { in: string[] } }
  * Project refuses a request that names none.
  */
 export async function projectMatch(
-  { tenantId, res }: ListRequest,
+  request: ListRequest,
   { project: ref }: ProjectScopeQuery,
   { required = false } = {}
 ): Promise<ServiceResult<ProjectMatch>> {
-  const access = getRequestProjectAccessScope(res)
-  const limited = access && !access.unrestricted ? access.readableIds : null
+  const limited = readableProjects(request)
   if (!ref && !required)
     return {
-      data: limited ? { projectId: { in: [...limited] } } : {},
+      data: limited ? { projectId: { in: limited } } : {},
       error: null,
     }
   // Read when a request asks for it: Projects reach back into the lists.
   const { resolveProject } = await import('../projects/index.js')
-  const project = ref ? await resolveProject(tenantId, ref) : null
-  return project && (!limited || limited.has(project.id))
+  const project = ref ? await resolveProject(request.tenantId, ref) : null
+  return project && (!limited || limited.includes(project.id))
     ? { data: { projectId: project.id }, error: null }
     : { data: null, error: getError('projects/project-not-found') }
 }

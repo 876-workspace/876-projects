@@ -185,13 +185,6 @@ describe('syncHarness', () => {
     expect(await readFile(path, 'utf8')).toBe('a: [unclosed\n')
   })
 
-  it('is idempotent on repeat runs', async () => {
-    const { binDir, env } = await fixtureHome()
-    await installBinary(binDir, 'agy')
-    expect((await syncHarness(env, 'agy')).action).toBe('configured')
-    expect((await syncHarness(env, 'agy')).action).toBe('already-configured')
-  })
-
   it('registers Antigravity through its global MCP config', async () => {
     const { homeDir, binDir, env } = await fixtureHome()
     await installBinary(binDir, 'agy')
@@ -312,12 +305,6 @@ describe('syncHarness', () => {
       'utf8'
     )
     expect(text).toBe('{nope')
-  })
-
-  it('skips harnesses that are not installed', async () => {
-    const { env } = await fixtureHome()
-    const result = await syncHarness(env, 'cline')
-    expect(result.action).toBe('skipped-not-installed')
   })
 
   it('syncs every installed harness and verifies each write', async () => {

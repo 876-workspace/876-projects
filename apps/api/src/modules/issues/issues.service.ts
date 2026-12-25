@@ -457,6 +457,7 @@ function anonymousViewer(
     userId: null,
     permissions: [],
     readableProjectIds: readableProjectIds ? new Set(readableProjectIds) : null,
+    roleKeys: [],
   }
 }
 
