@@ -100,6 +100,16 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
 
     beforeAll(async () => {
       await syncBootstrapAiCatalog({ apply: true })
+      // The seed records no developer for a model; the catalogue sync does, and
+      // developer-targeted guides match on it.
+      for (const [key, developerOrgKey] of [
+        ['gemini-3.8-flash', 'google'],
+        ['claude-opus-5-5', 'anthropic'],
+      ] as const)
+        await prisma.aiModel.update({
+          where: { key },
+          data: { developerOrgKey },
+        })
 
       setServiceAuthenticatorForTests(
         createFakeServiceAuthenticator({
@@ -232,7 +242,8 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
           updatedAt: at,
         },
       })
-    })
+      // A full catalogue sync: slow on a loaded machine.
+    }, 60_000)
 
     afterAll(async () => {
       setProvidersForTest()
