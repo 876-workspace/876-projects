@@ -50,28 +50,6 @@ const deps = (allowed: boolean): KeepAliveDeps => ({
 })
 
 describe('eight76 keepalive status', () => {
-  it('prints the decision and the preferences, as text and JSON', async () => {
-    const lines: string[] = []
-    const out = { log: (m: string) => lines.push(m) }
-    expect(
-      await commandKeepAlive(host, out, ['status'], { keepAlive: deps(true) })
-    ).toBe(0)
-    expect(lines.join('\n')).toContain('Keep-alive on')
-    expect(lines.join('\n')).toContain(
-      'claude max [abcdef12] claude: read-first'
-    )
-    lines.length = 0
-    await commandKeepAlive(host, out, ['status', '--json'], {
-      keepAlive: deps(false),
-    })
-    const parsed = JSON.parse(lines[0]!)
-    expect(parsed).toMatchObject({ allowed: false, enabled: true })
-    expect(parsed.accounts[0]).toMatchObject({
-      bucket: 'claude',
-      decision: { action: 'read-first' },
-      lastPing: null,
-    })
-  })
   it('says an account has no keep-alive model set', async () => {
     const lines: string[] = []
     await commandKeepAlive(

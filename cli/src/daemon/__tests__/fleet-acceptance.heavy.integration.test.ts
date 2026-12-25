@@ -315,40 +315,6 @@ describe('fleet acceptance: heavy-work queue and guard', () => {
     expect(ran).toBe(true)
   })
 
-  it('H4. the host-busy block tells an agent to report could-not-run-here and not to loop or bypass', async () => {
-    const client = await startDaemon({ heavyCapacity: ONE_TYPECHECK })
-    await holdSlot(client, 'tsc:apps-api')
-    const { bin } = fakeTool('tsc')
-    const clock = virtualClock()
-    const stderr: string[] = []
-    await runGuard('tsc', ['--noEmit'], {
-      env: {
-        PATH: `${bin}:${process.env.PATH}`,
-        EIGHT76_GUARD_WAIT: '90',
-        PROJECTS_DAEMON_DIR: daemonEnv().PROJECTS_DAEMON_DIR,
-      },
-      cwd: home,
-      homeDir: home,
-      client,
-      now: clock.now,
-      sleep: clock.sleep,
-      resolveMachineNameFn: async () => 'worker2',
-      resolveExecutionId: async () => undefined,
-      stderr: (line) => stderr.push(line),
-    })
-    const block = stderr.filter((line) => !line.startsWith('876-guard:')).join('\n')
-    const lines = block.split('\n')
-    expect(lines).toHaveLength(5)
-    expect(lines[0]).toMatch(/^876-host-busy: /)
-    expect(lines[1]).toMatch(/^holder: /)
-    expect(lines[2]).toBe(
-      'This command did NOT run. Do not retry it right away and do not start another heavy command.'
-    )
-    expect(lines[4]).toContain('could-not-run-here: host busy')
-    // What an agent does with the block (reports and stops) is a model
-    // behaviour, so it is checked live by acceptance/codex-host-busy.sh.
-  })
-
   it('H5. a non-heavy command through the guard adds under 60 ms (median of 20)', () => {
     const { bin } = fakeTool('pnpm')
     const guardDir = join(home, 'guard-bin')

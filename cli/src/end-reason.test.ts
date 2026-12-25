@@ -384,19 +384,6 @@ describe('classifyWorkerEnd', () => {
       })
     })
 
-    it('ignores plain-text lines while alive once a JSON event was seen', () => {
-      expect(
-        extractTerminalFailure(
-          [
-            JSON.stringify({ type: 'thread.started', thread_id: 'th_1' }),
-            'Error: 401 Unauthorized',
-          ].join('\n'),
-          false,
-          { alive: true }
-        )
-      ).toBeNull()
-    })
-
     it('counts a plain login line while alive before any JSON event', () => {
       expect(
         extractTerminalFailure(

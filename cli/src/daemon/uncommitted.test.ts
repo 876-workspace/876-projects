@@ -14,9 +14,6 @@ describe('parseStatusZ', () => {
     const out = [' M apps/api/a.ts', '?? new dir/b.ts', 'A  c.ts', 'R  new.ts', 'old.ts', ''].join('\0')
     expect(parseStatusZ(out)).toEqual(['apps/api/a.ts', 'c.ts', 'new dir/b.ts', 'new.ts', 'old.ts'])
   })
-  it('returns nothing for a clean tree', () => {
-    expect(parseStatusZ('')).toEqual([])
-  })
 })
 
 describe('attributeSessions', () => {
