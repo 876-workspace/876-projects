@@ -472,10 +472,6 @@ export class Engine {
   private readonly seenDescendantPids = new Map<string, Set<number>>()
   /** Per entry, processes whose environ was read without finding the Execution id. */
   private readonly envChecked = new Map<string, Set<string>>()
-  /** One shared process-table read so poll, scan and cancel do not walk /proc at once. */
-  private processTableRead: Promise<ProcessTable> | null = null
-  /** Resolves once a stop has signaled the leader, before the /proc member sweep. */
-  private readonly leaderSignals = new Map<string, Promise<void>>()
   /** Entries whose process tree is being stopped (SIGTERM sent; SIGKILL at deadline). */
   private readonly stoppingEntries = new Map<
     string,
@@ -547,8 +543,6 @@ export class Engine {
   private readonly spawning = new Set<string>()
   /** Queued entries currently being evaluated by `admitEntry`. */
   private readonly admittingEntries = new Set<string>()
-  /** The admission pass in progress for an entry, so a launch can wait for it. */
-  private readonly admissionInFlight = new Map<string, Promise<void>>()
   /** Queued entries that requested a re-check while `admitEntry` was in flight. */
   private readonly admitEntryAgain = new Set<string>()
   private polling = false
@@ -619,19 +613,11 @@ export class Engine {
     const state = this.stoppingEntries.get(entryId)
     if (state?.timer) clearTimeout(state.timer)
     this.stoppingEntries.delete(entryId)
-    this.leaderSignals.delete(entryId)
   }
 
   private readProcessTable(): Promise<ProcessTable> {
     if (this.options.processTable) return this.options.processTable()
-    if (this.processTableRead) return this.processTableRead
-    const read = (
-      process.platform === 'linux' ? readProcfs() : readPs()
-    ).finally(() => {
-      this.processTableRead = null
-    })
-    this.processTableRead = read
-    return read
+    return process.platform === 'linux' ? readProcfs() : readPs()
   }
 
   private isAgyWorker(entry: Entry): boolean {
@@ -968,52 +954,11 @@ export class Engine {
       }
       this.stoppingEntries.set(entry.id, state)
     }
-    // The group signal only needs this pid's start time. Waiting for a full
-    // /proc walk here loses the client's 2s cancel timeout on a busy machine.
-    const signaled =
-      this.leaderSignals.get(entry.id) ?? this.signalLeaderNow(entry, state)
-    this.leaderSignals.set(entry.id, signaled)
-    await signaled
-    if (!this.isCurrentRunning(entry)) return
     const table = await this.readProcessTable()
     if (!this.isCurrentRunning(entry)) return
     const members = await this.liveMembers(entry, table, true)
     if (!this.isCurrentRunning(entry)) return
     await this.stopTick(entry, members, this.now(), table)
-  }
-
-  /** SIGTERM or SIGKILL the leader's group once its start time still matches. */
-  private async signalLeaderNow(
-    entry: Entry,
-    state: {
-      deadline: number
-      signaled: Set<string>
-      killed: Set<string>
-    }
-  ) {
-    if (!entry.pid || !this.isCurrentRunning(entry)) return
-    const escalate = this.now() >= state.deadline
-    const sig: NodeJS.Signals = escalate ? 'SIGKILL' : 'SIGTERM'
-    const sent = escalate ? state.killed : state.signaled
-    const groupKey = `group:${entry.pid}`
-    if (sent.has(groupKey)) return
-    const verifyStart = this.options.verifyProcessStartTime ?? processStartTime
-    const start = await verifyStart(entry.pid).catch(() => null)
-    if (!this.isCurrentRunning(entry) || sent.has(groupKey)) return
-    if (entry.startTime !== null && start !== null && start !== entry.startTime)
-      return
-    sent.add(groupKey)
-    const send = this.options.signalProcess ?? process.kill
-    if (entry.managed) {
-      try {
-        send(-entry.pid, sig)
-      } catch {
-        if (await isProcessAlive(entry.pid, entry.startTime))
-          this.signalMember(entry.pid, sig)
-      }
-    } else if (await isProcessAlive(entry.pid, entry.startTime)) {
-      this.signalMember(entry.pid, sig)
-    }
   }
 
   private activeExecutionOwner(executionId: string, excludeId: string) {
@@ -1302,7 +1247,6 @@ export class Engine {
       if (state.timer) clearTimeout(state.timer)
     }
     this.stoppingEntries.clear()
-    this.leaderSignals.clear()
     this.pendingExits.clear()
     this.leftoverStopped.clear()
     this.trackedDescendants.clear()
@@ -2514,28 +2458,11 @@ export class Engine {
   ) {
     if (this.stopped || this.options.machine?.isDraining) return
     if (entry.phase !== 'queued' || !entry.launch) return
-    const inFlight = this.admissionInFlight.get(entry.id)
-    if (inFlight) {
-      // A timer pass can own this entry while launch() is still deciding.
-      // Wait for that pass, then run once more if it asked for a re-check,
-      // so the caller sees running or a real hold instead of a bare queue.
+    if (this.spawning.has(entry.id)) return
+    if (this.admittingEntries.has(entry.id)) {
       this.admitEntryAgain.add(entry.id)
-      await inFlight
-      if (
-        entry.phase === 'queued' &&
-        entry.launch &&
-        !this.spawning.has(entry.id) &&
-        this.admitEntryAgain.delete(entry.id)
-      )
-        await this.admitEntry(entry, prefetchedRemote, round)
       return
     }
-    if (this.spawning.has(entry.id)) return
-    let resolveInFlight = () => {}
-    const run = new Promise<void>((resolve) => {
-      resolveInFlight = resolve
-    })
-    this.admissionInFlight.set(entry.id, run)
     this.admittingEntries.add(entry.id)
     try {
       let usePrefetched = prefetchedRemote
@@ -2724,8 +2651,7 @@ export class Engine {
       )
     } finally {
       this.admittingEntries.delete(entry.id)
-      this.admissionInFlight.delete(entry.id)
-      resolveInFlight()
+      this.admitEntryAgain.delete(entry.id)
     }
   }
 
@@ -3212,13 +3138,7 @@ export class Engine {
       return true
     }
     this.intents.set(entry.id, { cause: 'cancelled', detail: reason ?? null })
-    const stop = this.beginStop(entry)
-    // Handled before the wait: a stop that fails meanwhile must not go unhandled.
-    void stop.catch((error) => {
-      this.options.log(`stop failed for ${entry.id}: ${String(error)}`)
-    })
-    // Answer once the leader is signaled. The member sweep keeps running.
-    await (this.leaderSignals.get(entry.id) ?? stop)
+    await this.beginStop(entry)
     return true
   }
 

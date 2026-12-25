@@ -380,6 +380,7 @@ describe('offline eight76 launches', () => {
 
   it('does not start a delegate when Projects is unreachable, so named predecessors are never checked locally', async () => {
     apiState = 'offline'
+    vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
     const code = await cli(
       'delegate',
       '--task',
@@ -403,8 +404,7 @@ describe('offline eight76 launches', () => {
     expect(JSON.parse(lines[0]!)).toEqual({
       ok: false,
       kind: 'recipe-failed',
-      error:
-        'Error [network/offline]: No internet connection. Check your connection and try again.',
+      error: 'No internet connection. Check your connection and try again.',
     })
     expect(await readdir(state).catch(() => [])).not.toContain('runs')
   })
@@ -423,7 +423,10 @@ describe('offline eight76 launches', () => {
       )
     ).toBe(0)
     const { localExecutionId: id, logFile, pid } = JSON.parse(lines[0]!)
-    expect(errors[0]).toContain('402 payment/quota')
+    // The model is checked before the outage notice, and the unreachable
+    // catalog cannot confirm it, so that warning is printed first.
+    expect(errors[0]).toContain('is not in the AI catalog')
+    expect(errors[1]).toContain('402 payment/quota')
     await vi.waitFor(async () =>
       expect(await isProcessAlive(pid, null)).toBe(false)
     )
