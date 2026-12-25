@@ -6,6 +6,7 @@ import type { IssueOrder } from './issues.schemas.js'
 import { issueLabelTermWhere } from './label-term-where.js'
 import { DEFAULT_BRANCH_FORMAT } from '@876/projects/branch-name'
 import type { IssueFilter } from '@876/projects/contracts'
+import type { ViewSort } from '@876/projects/views'
 import { generateId } from '../../platform/ids.js'
 import { prisma } from '../../db/index.js'
 import { liveClaimWhere } from '../issue-claims/issue-claim.reads.js'
@@ -47,6 +48,10 @@ export function findTriageState(tenantId: string, teamId: string) {
 
 export type ListIssuesOptions = {
   filter?: IssueFilter
+  /** Conditions of a list view, already compiled. */
+  viewWhere?: Record<string, unknown>
+  /** A view sort no named order can page, ranked here instead. */
+  rankedSort?: ViewSort
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   team?: string
@@ -81,6 +86,7 @@ export type ListIssuesOptions = {
 
 export type CountIssuesOptions = {
   filter?: IssueFilter
+  viewWhere?: Record<string, unknown>
   github?: 'linked' | 'not-linked' | 'open' | 'closed'
   project?: string
   team?: string
@@ -291,6 +297,7 @@ export function buildWhereClause(
   tenantId: string,
   options: {
     filter?: IssueFilter
+    viewWhere?: Record<string, unknown>
     github?: 'linked' | 'not-linked' | 'open' | 'closed'
     project?: string
     team?: string
@@ -440,6 +447,7 @@ export function buildWhereClause(
   }
   if (options.filter)
     andConditions.push(issueFilterToPrismaWhere(tenantId, options.filter))
+  if (options.viewWhere) andConditions.push(options.viewWhere)
   if (andConditions.length > 0) where.AND = andConditions
   return where
 }
@@ -459,6 +467,23 @@ function getOrderBy(order: IssueOrder, backwards = false) {
   }
 }
 
+/** What a listed Issue carries besides its own columns. */
+const ISSUE_LIST_INCLUDE = {
+  externalWorkItems: {
+    select: {
+      provider: true,
+      repositoryName: true,
+      externalNumber: true,
+      externalType: true,
+      externalState: true,
+      url: true,
+    },
+  },
+  project: {
+    select: { key: true },
+  },
+} as const
+
 const PRIORITY_ORDER: Record<string, number> = {
   urgent: 1,
   high: 2,
@@ -467,11 +492,80 @@ const PRIORITY_ORDER: Record<string, number> = {
   none: 5,
 }
 
+type RankedIssue = {
+  id: string
+  priority: string
+  position: number
+  createdAt: bigint
+  updatedAt: bigint
+  completedAt: bigint | null
+}
+
+function rankValue(row: RankedIssue, field: string) {
+  if (field === 'priority') return PRIORITY_ORDER[row.priority] ?? 6
+  return row[field as 'position' | 'createdAt' | 'updatedAt' | 'completedAt']
+}
+
+/** Orders by each sort rule, empty values last, then by ID so ties are stable. */
+export function compareIssues(sort: ViewSort) {
+  return (a: RankedIssue, b: RankedIssue) => {
+    for (const { field, direction } of sort) {
+      const left = rankValue(a, field)
+      const right = rankValue(b, field)
+      if (left === right) continue
+      if (left === null) return 1
+      if (right === null) return -1
+      return (left < right ? -1 : 1) * (direction === 'asc' ? 1 : -1)
+    }
+    return a.id < b.id ? -1 : a.id > b.id ? 1 : 0
+  }
+}
+
+/**
+ * One page of a sort the database cannot page by cursor, such as priority
+ * rank. Every matching row's sort columns are read, ordered and then sliced.
+ */
+async function listRanked(
+  where: Record<string, unknown>,
+  options: ListIssuesOptions,
+  sort: ViewSort
+): Promise<IssueRow[]> {
+  const ranked = (
+    await prisma.issue.findMany({
+      where,
+      select: {
+        id: true,
+        priority: true,
+        position: true,
+        createdAt: true,
+        updatedAt: true,
+        completedAt: true,
+      },
+    })
+  ).sort(compareIssues(sort))
+
+  const cursorId = options.startingAfter ?? options.endingBefore
+  const at = cursorId ? ranked.findIndex((row) => row.id === cursorId) : -1
+  if (cursorId && at < 0) return []
+
+  const backwards = !options.startingAfter && Boolean(options.endingBefore)
+  const page = backwards
+    ? ranked.slice(Math.max(at - options.limit - 1, 0), at)
+    : ranked.slice(at + 1, at + options.limit + 2)
+  const order = new Map(page.map((row, index) => [row.id, index]))
+  const rows = (await prisma.issue.findMany({
+    where: { AND: [where, { id: { in: page.map((row) => row.id) } }] },
+    include: ISSUE_LIST_INCLUDE,
+  })) as unknown as IssueRow[]
+  return rows.sort((a, b) => order.get(a.id)! - order.get(b.id)!)
+}
+
 export async function list(
   tenantId: string,
   options: ListIssuesOptions
 ): Promise<IssueRow[]> {
   let where = buildWhereClause(tenantId, options)
+  if (options.rankedSort) return listRanked(where, options, options.rankedSort)
   const cursorId = options.startingAfter ?? options.endingBefore
   const completedOrder = options.order === 'completed'
   const backwards = !options.startingAfter && Boolean(options.endingBefore)
@@ -502,21 +596,7 @@ export async function list(
         ? -(options.limit + 1)
         : options.limit + 1,
     orderBy: getOrderBy(options.order, backwards),
-    include: {
-      externalWorkItems: {
-        select: {
-          provider: true,
-          repositoryName: true,
-          externalNumber: true,
-          externalType: true,
-          externalState: true,
-          url: true,
-        },
-      },
-      project: {
-        select: { key: true },
-      },
-    },
+    include: ISSUE_LIST_INCLUDE,
   })
 
   const issueRows = rows as unknown as IssueRow[]

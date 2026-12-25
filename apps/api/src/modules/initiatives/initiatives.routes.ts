@@ -19,7 +19,14 @@ const edit = requireInternalKeyOrSession({
 /** Mounted at /v1/organizations/:organizationId/initiatives. */
 export function createInitiativesRouter(): Router {
   const router = Router({ mergeParams: true })
-  router.get('/', view, controller.list)
+  router.get('/', view, attachOrganizationProjectScope(), controller.list)
+  router.get(
+    '/counts',
+    view,
+    attachOrganizationProjectScope(),
+    controller.counts
+  )
+  router.get('/view-fields', view, controller.viewFields)
   router.post('/', edit, controller.create)
   router.get(
     '/rollups',

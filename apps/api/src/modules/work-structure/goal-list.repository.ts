@@ -1,5 +1,10 @@
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import {
+  inIdOrder,
+  pageOfIds,
+  type IdPageRequest,
+} from '../../platform/views/id-page.js'
 
 export type GoalCollectionQuery = {
   status?: 'open' | 'completed' | 'canceled'
@@ -10,6 +15,26 @@ export type GoalCollectionQuery = {
   readableProjectIds?: readonly string[]
   limit?: number
   after?: string
+}
+
+/** One page of a view's Goals, in the view's own order. */
+export async function pageOfViewGoals(
+  where: Prisma.GoalWhereInput,
+  orderBy: Prisma.GoalOrderByWithRelationInput[],
+  page: IdPageRequest
+) {
+  const ids = (
+    await prisma.goal.findMany({ where, orderBy, select: { id: true } })
+  ).map((row) => row.id)
+  const slice = pageOfIds(ids, page)
+  const rows = await prisma.goal.findMany({
+    where: { AND: [where, { id: { in: slice.ids } }] },
+  })
+  return {
+    rows: inIdOrder(rows, slice.ids),
+    hasMore: slice.hasMore,
+    totalCount: ids.length,
+  }
 }
 
 export async function listOrganizationGoals(

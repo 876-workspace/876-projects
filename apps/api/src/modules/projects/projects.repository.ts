@@ -1,4 +1,9 @@
 import { prisma } from '../../db/index.js'
+import {
+  inIdOrder,
+  pageOfIds,
+  type IdPageRequest,
+} from '../../platform/views/id-page.js'
 import type { ProjectMemberRow, ProjectRow } from './projects.serializers.js'
 import {
   storedProjectIdentitySchema,
@@ -99,6 +104,27 @@ export async function list(
   })
 
   return rows as ProjectRow[]
+}
+
+/** One page of a view's Projects, in the view's own order. */
+export async function pageOfViewProjects(
+  where: Prisma.ProjectWhereInput,
+  orderBy: Prisma.ProjectOrderByWithRelationInput[],
+  page: IdPageRequest
+): Promise<{ rows: ProjectRow[]; hasMore: boolean; totalCount: number }> {
+  const ids = (
+    await prisma.project.findMany({ where, orderBy, select: { id: true } })
+  ).map((row) => row.id)
+  const slice = pageOfIds(ids, page)
+  const rows = await prisma.project.findMany({
+    where: { AND: [where, { id: { in: slice.ids } }] },
+    include: { _count: { select: { members: true } } },
+  })
+  return {
+    rows: inIdOrder(rows, slice.ids) as ProjectRow[],
+    hasMore: slice.hasMore,
+    totalCount: ids.length,
+  }
 }
 
 export async function count(

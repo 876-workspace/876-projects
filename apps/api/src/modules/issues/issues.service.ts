@@ -1,4 +1,7 @@
 import { createHash } from 'node:crypto'
+import type { ListViewer } from '../list-views/index.js'
+import { namedIssueOrder } from './issue-view-fields.js'
+import { issueViewParams, resolveIssueView } from './issue-view-query.js'
 import { worsensDependencyDates } from './issue-dependency-dates.js'
 import {
   dependencyOrderTransition,
@@ -472,6 +475,17 @@ export function issueFilterTranslationError(
   }
 }
 
+/** A caller with no identity, limited to the projects the request may read. */
+function anonymousViewer(
+  readableProjectIds: readonly string[] | undefined
+): ListViewer {
+  return {
+    userId: null,
+    permissions: [],
+    readableProjectIds: readableProjectIds ? new Set(readableProjectIds) : null,
+  }
+}
+
 export async function list(
   organizationId: string,
   query: ListIssuesQuery,
@@ -482,16 +496,27 @@ export async function list(
     readableProjectIds?: readonly string[]
     allowUnassignedWorkspace?: boolean
     requireTeam?: boolean
-  } = {}
+  } = {},
+  /** Who reads saved views; without one, only shared views resolve. */
+  viewer: ListViewer = anonymousViewer(idScope.readableProjectIds)
 ): Promise<ServiceResult<PaginatedIssues>> {
   const tenantResolution = await resolveTenant(organizationId)
   if (tenantResolution.error !== null)
     return { data: null, error: tenantResolution.error }
   const tenant = tenantResolution.tenant
 
+  const view = await resolveIssueView({
+    organizationId,
+    tenantId: tenant.id,
+    query,
+    viewer,
+  })
+  if (view.error !== null) return { data: null, error: view.error }
+  const { legacyFilter } = issueViewParams(query)
+
   const filter =
-    query.filter === undefined ? undefined : parseIssueFilterJson(query.filter)
-  if (query.filter !== undefined && filter === null)
+    legacyFilter === undefined ? undefined : parseIssueFilterJson(legacyFilter)
+  if (legacyFilter !== undefined && filter === null)
     return { data: null, error: getError('projects/invalid-issue-filter') }
   if (filter) {
     const translationError = issueFilterTranslationError(tenant.id, filter)
@@ -499,7 +524,18 @@ export async function list(
   }
 
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
-  const order = query.order ?? 'updated'
+  const named = view.data ? namedIssueOrder(view.data.sort) : undefined
+  // Created and updated page by their ID tie-break, and closed by its own
+  // cursor. Every other view sort is ranked so no row repeats or goes missing.
+  const ranked =
+    view.data && !['updated', 'created', 'completed'].includes(named ?? '')
+      ? view.data.sort
+      : undefined
+  const order = view.data
+    ? ranked
+      ? 'updated'
+      : named!
+    : (query.order ?? 'updated')
   const includeDeleted = query.include_deleted === 'true'
 
   const status = query.status
@@ -553,7 +589,11 @@ export async function list(
     q: query.q,
     updatedSince: query.updated_since,
     includeDeleted,
-    includeArchived: query.include_archived === 'true',
+    includeArchived:
+      query.include_archived === 'true' ||
+      (view.data?.includesArchived ?? false),
+    ...(view.data ? { viewWhere: view.data.where } : {}),
+    ...(ranked ? { rankedSort: ranked } : {}),
     creator: query.creator,
     ...(query.claimed !== undefined
       ? { claimed: query.claimed === 'true' }
@@ -568,8 +608,9 @@ export async function list(
 
   const rows = await repository.list(tenant.id, options)
   const hasMore = rows.length > limit
+  // A view page read backwards keeps the rows nearest its cursor.
   const takeNewerPage =
-    order === 'completed' &&
+    (order === 'completed' || view.data !== null) &&
     !query.starting_after &&
     Boolean(query.ending_before)
   const pagedRows = hasMore
@@ -603,7 +644,8 @@ export async function list(
     q: query.q,
     updatedSince: query.updated_since,
     includeDeleted,
-    includeArchived: query.include_archived === 'true',
+    includeArchived: options.includeArchived,
+    ...(view.data ? { viewWhere: view.data.where } : {}),
     creator: query.creator,
     ...(query.claimed !== undefined
       ? { claimed: query.claimed === 'true' }

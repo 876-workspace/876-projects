@@ -1,0 +1,116 @@
+import { defineResourceViews } from '../registry.js'
+import type { ResourceViewField } from '../schemas.js'
+import { LIST_VIEW_CAPABILITIES, standardView } from './standard-view.js'
+
+const relation = (id: string, label: string): ResourceViewField => ({
+  id,
+  label,
+  type: 'relation',
+  filterable: true,
+  groupable: true,
+  group: 'Goal',
+})
+
+const statusView = (
+  id: string,
+  label: string,
+  status: string,
+  description: string
+) =>
+  standardView({
+    id,
+    label,
+    headingLabel: label,
+    description,
+    conditions: [{ field: 'status', operator: 'is-any-of', value: [status] }],
+  })
+
+export const goalViews = defineResourceViews({
+  resource: 'projects.goals',
+  label: 'Goals',
+  fields: [
+    {
+      id: 'name',
+      label: 'Name',
+      type: 'text',
+      filterable: true,
+      group: 'Goal',
+    },
+    {
+      id: 'status',
+      label: 'Status',
+      type: 'enum',
+      options: [
+        { value: 'open', label: 'Open' },
+        { value: 'completed', label: 'Completed' },
+        { value: 'canceled', label: 'Canceled' },
+      ],
+      filterable: true,
+      groupable: true,
+      group: 'Goal',
+    },
+    relation('project', 'Project'),
+    relation('team', 'Team'),
+    relation('owner', 'Owner'),
+    {
+      id: 'targetDate',
+      label: 'Target date',
+      type: 'date',
+      filterable: true,
+      group: 'Dates',
+    },
+    {
+      id: 'createdAt',
+      label: 'Created',
+      type: 'date',
+      filterable: true,
+      group: 'Dates',
+    },
+  ],
+  columns: [
+    {
+      id: 'goal',
+      label: 'Goal',
+      field: 'name',
+      defaultVisible: true,
+      hideable: false,
+    },
+    { id: 'project', label: 'Project', field: 'project', defaultVisible: true },
+    { id: 'status', label: 'Status', field: 'status', defaultVisible: false },
+    { id: 'owner', label: 'Owner', field: 'owner', defaultVisible: true },
+    { id: 'team', label: 'Team', field: 'team', defaultVisible: true },
+    {
+      id: 'targetDate',
+      label: 'Target date',
+      field: 'targetDate',
+      defaultVisible: true,
+    },
+    { id: 'progress', label: 'Progress', defaultVisible: true },
+  ],
+  sortable: ['createdAt', 'name', 'targetDate'],
+  defaultSort: [{ field: 'createdAt', direction: 'desc' }],
+  layouts: ['table'],
+  systemViews: [
+    statusView('active', 'Active goals', 'open', 'Goals that are still open.'),
+    statusView(
+      'completed',
+      'Completed goals',
+      'completed',
+      'Goals that are done.'
+    ),
+    statusView(
+      'canceled',
+      'Canceled goals',
+      'canceled',
+      'Goals that were canceled.'
+    ),
+    standardView({
+      id: 'all',
+      label: 'All goals',
+      headingLabel: 'All goals',
+      description: 'Every goal you can see.',
+    }),
+  ],
+  defaultView: 'active',
+  capabilities: LIST_VIEW_CAPABILITIES,
+})

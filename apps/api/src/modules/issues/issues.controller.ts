@@ -8,6 +8,9 @@ import {
 } from '../../http/result.js'
 import { getSessionPrincipal, getSessionUserId } from '../../http/session-auth.js'
 import { loadCoreTeamPeople } from '../../platform/team-identity.js'
+import * as viewReads from './issue-view-reads.js'
+import { viewerFrom } from '../coordination/coordination.controller.js'
+import type { ListViewer } from '../list-views/index.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
 import type { IssueMutationContext } from './issues.service.js'
 import {
@@ -18,6 +21,7 @@ import {
   issueVisibilityBodySchema,
   issueActorSchema,
   listIssuesQuerySchema,
+  issueCountsQuerySchema,
   organizationParamsSchema,
   reorderIssueBodySchema,
   updateIssueBodySchema,
@@ -29,6 +33,19 @@ import {
   type IssueTeamAccessContext,
   type IssueTeamIdentity,
 } from './issue-team-authorization.js'
+
+function issueListViewer(
+  req: Request,
+  res: Response,
+  scope: IssueTeamAccessContext | undefined
+): ListViewer {
+  return {
+    ...viewerFrom(req, res),
+    readableProjectIds: scope?.readableProjectIds
+      ? new Set(scope.readableProjectIds)
+      : null,
+  }
+}
 
 async function readIssueCollection(req: Request, res: Response, listQuery: unknown = req.query) {
   const { organizationId } = organizationParamsSchema.parse(req.params)
@@ -52,7 +69,8 @@ async function readIssueCollection(req: Request, res: Response, listQuery: unkno
             ? { requireTeam: scope.requireTeam }
             : {}),
         }
-      : {}
+      : {},
+    issueListViewer(req, res, scope)
   )
   return { organizationId, result }
 }
@@ -60,6 +78,32 @@ async function readIssueCollection(req: Request, res: Response, listQuery: unkno
 export async function list(req: Request, res: Response) {
   const { organizationId, result } = await readIssueCollection(req, res)
   return sendProjectsList(res, result, `/v1/organizations/${organizationId}/issues`)
+}
+
+const issueAccess = (res: Response) =>
+  (res.locals as Record<string, unknown>).issueTeamAccess as
+    IssueTeamAccessContext | undefined
+
+export async function counts(req: Request, res: Response) {
+  const { organizationId } = organizationParamsSchema.parse(req.params)
+  const scope = issueAccess(res)
+  return sendProjectsResult(
+    res,
+    await viewReads.counts(
+      organizationId,
+      issueCountsQuerySchema.parse(req.query),
+      scope ?? {},
+      issueListViewer(req, res, scope)
+    )
+  )
+}
+
+export async function viewFields(req: Request, res: Response) {
+  const { organizationId } = organizationParamsSchema.parse(req.params)
+  return sendProjectsResult(
+    res,
+    await viewReads.fields(organizationId, issueAccess(res) ?? {})
+  )
 }
 
 export async function neighbours(req: Request, res: Response) {

@@ -551,7 +551,7 @@ function booleanWhere(
   }
 }
 
-function conditionToWhere(
+export function issueConditionWhere(
   tenantId: string,
   condition: IssueFilterCondition
 ): Where {
@@ -608,7 +608,7 @@ function groupToWhere(tenantId: string, group: IssueFilter['root']): Where {
   const children = group.children.map((child) =>
     child.kind === 'group'
       ? groupToWhere(tenantId, child)
-      : conditionToWhere(tenantId, child)
+      : issueConditionWhere(tenantId, child)
   )
   if (children.length === 0) return {}
   if (group.op === 'and') return { AND: children }

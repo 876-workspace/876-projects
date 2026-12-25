@@ -67,6 +67,7 @@ import { createActivityResource } from './resources/activity.js'
 import { createClientGrantsResource } from './resources/client-grants.js'
 import { createDiscussionsResource } from './resources/discussions.js'
 import { createResourcePinsResource } from './resources/resource-pins.js'
+import { createListViewsResource } from './resources/list-views.js'
 import { createSavedViewsResource } from './resources/saved-views.js'
 import { createInitiativesResource } from './resources/initiatives.js'
 import { createStatusUpdatesResource } from './resources/status-updates.js'
@@ -151,6 +152,7 @@ function createBaseProjectsClientMiddle(runtime: Runtime) {
     statusUpdates: createStatusUpdatesResource(runtime),
     resourcePins: createResourcePinsResource(runtime),
     savedViews: createSavedViewsResource(runtime),
+    listViews: createListViewsResource(runtime),
     plans: createPlansResource(runtime),
     planArtifacts: createPlanArtifactsResource(runtime),
     recordAttachments: createRecordAttachmentsResource(runtime),
