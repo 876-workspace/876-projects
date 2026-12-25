@@ -2344,17 +2344,13 @@ export class Engine {
     }[] = []
     for (const entry of queued) {
       const launch = entry.launch
-      if (
-        !entry.executionId ||
-        !launch?.runId ||
-        !entry.parentExecutionId ||
-        !entry.briefId
-      )
-        continue
+      if (!entry.executionId || !launch?.runId || !entry.briefId) continue
       launches.push({
         key: entry.executionId,
         runId: launch.runId,
-        parentExecutionId: entry.parentExecutionId,
+        // An independent launch has no parent and queues under itself, so it
+        // still takes a slot on the server's board.
+        parentExecutionId: entry.parentExecutionId ?? entry.executionId,
         briefId: entry.briefId,
         memoryMb: launch.minMemoryMb,
         after: [...launch.after],
@@ -4529,15 +4525,16 @@ export class Engine {
       this.entries().find((entry) => entry.nativeRef === params.parentNativeRef)
         ?.executionId ??
       undefined
-    const local = this.entries()
-      .filter((entry) => parentId && entry.parentExecutionId === parentId)
-      .map((entry) => this.summary(entry))
-    const known = new Set(local.map((child) => child.executionId))
     const remote = parentId
       ? ((await this.options.api()?.wholeSession(parentId))?.children ?? []).filter(
           (child) => child.parentId === undefined || child.parentId === parentId
         )
       : []
+    if (parentId) await this.followReparented(parentId, remote)
+    const local = this.entries()
+      .filter((entry) => parentId && entry.parentExecutionId === parentId)
+      .map((entry) => this.summary(entry))
+    const known = new Set(local.map((child) => child.executionId))
     for (const child of remote)
       if (!known.has(child.id))
         local.push({
@@ -4554,6 +4551,37 @@ export class Engine {
           reportId: child.report?.id ?? null,
         })
     return local
+  }
+
+  /**
+   * `eight76 reparent` moves a session on the server. An open entry the server
+   * no longer lists under this parent takes the parent the server has now.
+   */
+  private async followReparented(
+    parentId: string,
+    listed: readonly { id: string }[]
+  ) {
+    const ids = new Set(listed.map((child) => child.id))
+    for (const entry of this.entries()) {
+      if (
+        entry.parentExecutionId !== parentId ||
+        entry.phase === 'finalized' ||
+        !entry.executionId ||
+        ids.has(entry.executionId)
+      )
+        continue
+      const current = await this.options
+        .api()
+        ?.session(entry.executionId)
+        .catch(() => null)
+      if (current?.id !== entry.executionId || current.parentId === parentId)
+        continue
+      await this.record({
+        type: 'watch.registered',
+        id: entry.id,
+        patch: { parentExecutionId: current.parentId },
+      })
+    }
   }
 
   private eventOf(entry: Entry): DaemonEvent {

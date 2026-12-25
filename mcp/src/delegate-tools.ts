@@ -439,10 +439,12 @@ export function registerDelegateTools(
             'verifier',
             'planner',
             'documenter',
+            'orchestrator',
           ])
-          .default('implementer')
+          .optional()
+          // TODO(guidance): Parameter description for the orchestrator role on delegate.start.
           .describe(
-            'implementer (default), researcher, reviewer, verifier, planner or documenter. Selects the routing order.'
+            'implementer (default), researcher, reviewer, verifier, planner or documenter. Selects the routing order. orchestrator launches one of its own at the top level, and needs brief or issue.'
           ),
         target: z
           .object({
@@ -614,7 +616,9 @@ export function registerDelegateTools(
           task: input.task,
           briefId: input.brief,
           title: input.title,
-          role: input.role as DelegationRole | undefined,
+          role: (input.role ?? 'implementer') as DelegationRole,
+          // An orchestrator stands on its own; this session only launched it.
+          ...(input.role === 'orchestrator' ? { independent: true } : {}),
           issue: input.issue,
           scopePaths: input.scopePaths,
           forbiddenPaths: input.forbiddenPaths,
