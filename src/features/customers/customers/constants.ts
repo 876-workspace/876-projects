@@ -139,23 +139,6 @@ export function formatEngagementStatus(status: string): string {
   return STATUS_LABELS[status as EngagementStatus] ?? status
 }
 
-export const CUSTOMER_STATUS_VIEWS = [
-  { value: 'active', label: 'Active customers' },
-  { value: 'archived', label: 'Archived customers' },
-  { value: 'all', label: 'All customers' },
-] as const
-
-export const ENGAGEMENT_STATUS_VIEWS = [
-  { value: 'active', label: 'Active engagements' },
-  ...ENGAGEMENT_STATUSES.filter((status) => status !== 'active').map(
-    (status) => ({
-      value: status,
-      label: STATUS_LABELS[status],
-    })
-  ),
-  { value: 'all', label: 'All engagements' },
-] as const
-
 export function formatEngagementType(type: string): string {
   return TYPE_LABELS[type as EngagementType] ?? type
 }
@@ -432,14 +415,6 @@ const SCOPE_CHANGE_KIND_LABELS: Record<ScopeChangeKind, string> = {
   removed: 'Removed',
 }
 
-const APPROVAL_SUBJECT_TYPE_LABELS: Record<ApprovalSubjectType, string> = {
-  scope_baseline: 'Scope baseline',
-  change_order: 'Change order',
-  deliverable: 'Deliverable',
-  handover: 'Handover',
-  agreement: 'Agreement',
-}
-
 const APPROVAL_KIND_LABELS: Record<ApprovalKind, string> = {
   internal: 'Internal',
   client: 'Client',
@@ -479,13 +454,6 @@ export function formatChangeOrderStatus(status: string): string {
 
 export function formatScopeChangeKind(kind: string): string {
   return SCOPE_CHANGE_KIND_LABELS[kind as ScopeChangeKind] ?? kind
-}
-
-export function formatApprovalSubjectType(subjectType: string): string {
-  return (
-    APPROVAL_SUBJECT_TYPE_LABELS[subjectType as ApprovalSubjectType] ??
-    subjectType
-  )
 }
 
 export function formatApprovalKind(kind: string): string {

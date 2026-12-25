@@ -68,6 +68,7 @@ it('reads views as the signed-in person and names their owners', async () => {
     projectId: undefined,
     actorUserId: 'user_1',
     actorPermissions: [],
+    actorRoleKeys: ['projects.view'],
   })
   expect((await response.json()).data[0].ownerName).toBe('Kemar')
 })
@@ -138,7 +139,11 @@ it('keeps rows inside the record the list belongs to', async () => {
     'org_1',
     'projects.cycles',
     expect.objectContaining({ view: 'system:all', scope: { team: 'tem_1' } }),
-    { actorUserId: 'user_1', actorPermissions: [] }
+    {
+      actorUserId: 'user_1',
+      actorPermissions: [],
+      actorRoleKeys: ['projects.view'],
+    }
   )
   expect((await response.json()).data.data).toEqual([{ id: 'cyc_1' }])
 })

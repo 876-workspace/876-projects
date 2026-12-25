@@ -36,10 +36,10 @@ import {
   getAllowedTransitions,
   parseAiTriageAssessment,
 } from './constants.js'
+import { CustomersTabs } from './customers-tabs.js'
 import {
   ApprovalDecisionBadge,
   ChangeOrderStatusBadge,
-  CustomersSubnav,
   DESTRUCTIVE_BUTTON_CLASS,
   EngagementStatusBadge,
   type FormAction,
@@ -92,7 +92,7 @@ export function EngagementDetailView({
 
   return (
     <div className="space-y-6" data-testid="engagement-detail-view">
-      <CustomersSubnav active="engagements" />
+      <CustomersTabs />
 
       {deliverablesContent}
 

@@ -49,6 +49,7 @@ function issueListViewer(
     readableProjectIds: scope?.readableProjectIds
       ? new Set(scope.readableProjectIds)
       : null,
+    roleKeys: [],
   }
 }
 

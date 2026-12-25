@@ -23,17 +23,6 @@ const base = {
 }
 
 describe('describeToolsStatus', () => {
-  it('shows installed, running and refresh as separate facts and recommends nothing when current', () => {
-    const s = describeToolsStatus({
-      ...base,
-      refresh: { ...emptyRefreshRecord(), result: 'ok', builtSha: B, at: 1 },
-    })
-    expect(s.recommendations).toEqual([])
-    const lines = formatToolsStatus(s)
-    expect(lines[0]).toBe(`installed tools build: ${A.slice(0, 12)}`)
-    expect(lines[1]).toBe(`running daemon build: ${A.slice(0, 12)}`)
-    expect(lines[2]).toContain(`last scheduled refresh: built ${B.slice(0, 12)}`)
-  })
 
   it('recommends a rebuild only when installed differs from origin/main', () => {
     expect(

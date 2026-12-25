@@ -42,16 +42,6 @@ export function unixSecondsToDateOnly(value: number): string {
   return new Date(value * 1000).toISOString().slice(0, 10)
 }
 
-export function timePeriodToDateRange(period: { from: number; to: number }): {
-  from: string
-  to: string
-} {
-  return {
-    from: unixSecondsToDateOnly(period.from),
-    to: unixSecondsToDateOnly(period.to),
-  }
-}
-
 export function createTimeSessionClient(
   accessToken?: string,
   requestId?: string

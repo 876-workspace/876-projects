@@ -27,8 +27,3 @@ export type TimerState = {
   startedAt: number | null
   label: string
 }
-
-export type TimeEntryLookups = {
-  projectNames: ReadonlyMap<string, string>
-  issueTitles: ReadonlyMap<string, string>
-}

@@ -1,7 +1,10 @@
 import type { TimeEntry } from '@876/projects/shared/time/index'
 
-import { timeEntryProjectId } from './time-entry-rows.js'
 import type { TimerState } from '@/types/time'
+
+/** An Issue's entry names its project as the parent. */
+const projectIdOf = ({ parentContextId, contextId }: TimeEntry) =>
+  parentContextId ?? contextId ?? ''
 
 export const IDLE_TIMER_LABEL = 'No timer running'
 
@@ -14,7 +17,7 @@ export function toTimerState(
   projectNames: ReadonlyMap<string, string>
 ): TimerState {
   if (!entry) return { running: false, startedAt: null, label: IDLE_TIMER_LABEL }
-  const projectId = timeEntryProjectId(entry)
+  const projectId = projectIdOf(entry)
   return {
     running: true,
     startedAt: entry.startedAt,
