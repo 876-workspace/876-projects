@@ -66,19 +66,17 @@ it.each(['INV', 'INVOICE'])(
       },
       error: null,
     })
-    const lookup = vi
-      .spyOn(g.operator.projects, 'retrieve')
-      .mockResolvedValue(
-        project === 'INV'
-          ? { data: mockProject, error: null }
-          : {
-              data: null,
-              error: {
-                code: 'projects/project-not-found',
-                message: 'Project not found',
-              },
-            }
-      )
+    const lookup = vi.spyOn(g.operator.projects, 'retrieve').mockResolvedValue(
+      project === 'INV'
+        ? { data: mockProject, error: null }
+        : {
+            data: null,
+            error: {
+              code: 'projects/project-not-found',
+              message: 'Project not found',
+            },
+          }
+    )
     const result = await g.client.callTool({
       name: 'projects_read',
       arguments: {
@@ -971,9 +969,11 @@ describe('unknown names in fields', () => {
     const result = await read(issue, ['dueDate', 'titel', 'issue.title'])
     expect(result.structuredContent).toEqual({
       issue: { dueDate: null, title: 'Title' },
-      unknownFields: [{ name: 'titel' }],
+      unknownFields: [{ name: 'titel', closest: 'title' }],
     })
-    expect(textOf(result).split('\n').at(-1)).toBe('Unknown fields: titel')
+    expect(textOf(result).split('\n').at(-1)).toBe(
+      'Unknown fields: titel (closest: title)'
+    )
   })
 
   it('is an error when every name is unknown', async () => {
