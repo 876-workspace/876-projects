@@ -415,14 +415,6 @@ const SCOPE_CHANGE_KIND_LABELS: Record<ScopeChangeKind, string> = {
   removed: 'Removed',
 }
 
-const APPROVAL_SUBJECT_TYPE_LABELS: Record<ApprovalSubjectType, string> = {
-  scope_baseline: 'Scope baseline',
-  change_order: 'Change order',
-  deliverable: 'Deliverable',
-  handover: 'Handover',
-  agreement: 'Agreement',
-}
-
 const APPROVAL_KIND_LABELS: Record<ApprovalKind, string> = {
   internal: 'Internal',
   client: 'Client',
@@ -462,13 +454,6 @@ export function formatChangeOrderStatus(status: string): string {
 
 export function formatScopeChangeKind(kind: string): string {
   return SCOPE_CHANGE_KIND_LABELS[kind as ScopeChangeKind] ?? kind
-}
-
-export function formatApprovalSubjectType(subjectType: string): string {
-  return (
-    APPROVAL_SUBJECT_TYPE_LABELS[subjectType as ApprovalSubjectType] ??
-    subjectType
-  )
 }
 
 export function formatApprovalKind(kind: string): string {

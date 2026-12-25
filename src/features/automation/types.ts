@@ -86,18 +86,6 @@ type AutomationRun = {
   finishedAt: number | null
 }
 
-type ProjectNotification = {
-  href?: string
-  object: 'projects.notification'
-  id: string
-  subjectType: string
-  subjectId: string
-  title: string
-  body: string | null
-  read: boolean
-  createdAt: number
-}
-
 export type {
   Transition,
   Blueprint,
@@ -107,5 +95,4 @@ export type {
   AutomationCondition,
   AutomationRule,
   AutomationRun,
-  ProjectNotification,
 }

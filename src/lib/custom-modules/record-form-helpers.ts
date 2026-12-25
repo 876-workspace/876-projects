@@ -281,7 +281,7 @@ export function toUiModule(
   }
 }
 
-/** Service records rendered through `RecordList` and `RecordSummary`. */
+/** Service records as the record page shows them. */
 export function toUiRecord(record: ServiceRecord): {
   object: 'projects.custom-module-record'
   id: string
