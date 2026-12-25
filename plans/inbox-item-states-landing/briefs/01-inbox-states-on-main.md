@@ -6,6 +6,10 @@ Issue: PROJ-876 · Report: `plans/inbox-item-states-landing/reports/01-inbox-sta
 
 The change in pull request #453 (`origin/feat/inbox-item-states-and-agent-kinds`) works on current `main`.
 
+## Base
+
+This worktree is on the release branch `chore/projects-release-merge`, which holds `main` and everything that ships with this change. Read "`main`" below as this worktree before the merge. More files can conflict than the table lists: keep the behaviour of both sides, and name each one in the report. `delivery.runtime-service.ts` now also closes finished Runs when a session ends; keep that call.
+
 ## Requirements
 
 - [ ] Run `git merge --no-commit --no-ff origin/feat/inbox-item-states-and-agent-kinds`.
@@ -35,7 +39,7 @@ The change in pull request #453 (`origin/feat/inbox-item-states-and-agent-kinds`
 
 - Follow `AGENTS.md`. Change nothing the requirements don't name.
 - Don't commit, push or start other agents. Leave the merge uncommitted.
-- Port 5432 on this machine is a live database. Never connect to it, and never run a migration against any database.
+- Port 5432 on this machine is a live database. Never connect to it. Try the migration only on a new database of your own on 127.0.0.1:55438.
 - If a requirement can't be met as written, stop that part and say why in the report.
 
 ## Deliverables
