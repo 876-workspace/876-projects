@@ -23,7 +23,6 @@ import {
   getProjectProgressDrilldown,
   getProjectProgressHistory,
 } from './project-progress.service.js'
-import { projectRunsRollupQuerySchema } from '@876/projects/project-execution'
 import {
   addMemberBodySchema,
   createProjectBodySchema,
@@ -38,8 +37,6 @@ import {
   projectLogoParamsSchema,
   updateProjectWithLogoBodySchema,
 } from './projects.schemas.js'
-import { getProjectRunsRollup } from './project-runs.service.js'
-import { getProjectVerificationRollup } from './project-verification.service.js'
 import * as service from './projects.service.js'
 import { projectIdentityBackfillInputSchema } from '@876/projects/project-identity'
 
@@ -259,61 +256,6 @@ export async function overview(req: Request, res: Response) {
   return sendProjectsResult(
     res,
     await getProjectOverview(params.organizationId, owner.project.id)
-  )
-}
-
-export async function runsRollup(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  const query = projectRunsRollupQuerySchema.parse(req.query)
-  const owner = await ownedProject(
-    req,
-    res,
-    params.organizationId,
-    params.projectId
-  )
-  if (owner.error)
-    return sendProjectsResult(res, { data: null, error: owner.error })
-  const result = await getProjectRunsRollup(owner.tenantId, owner.project.id, {
-    teamId: query.team,
-    issueId: query.issue,
-    agent: query.agent,
-  })
-  return sendProjectsResult(
-    res,
-    result.data
-      ? {
-          data: { object: 'projects.project-runs' as const, ...result.data },
-          error: null,
-        }
-      : { data: null, error: result.error }
-  )
-}
-
-export async function verificationRollup(req: Request, res: Response) {
-  const params = projectParamsSchema.parse(req.params)
-  const owner = await ownedProject(
-    req,
-    res,
-    params.organizationId,
-    params.projectId
-  )
-  if (owner.error)
-    return sendProjectsResult(res, { data: null, error: owner.error })
-  const result = await getProjectVerificationRollup(
-    owner.tenantId,
-    owner.project.id
-  )
-  return sendProjectsResult(
-    res,
-    result.data
-      ? {
-          data: {
-            object: 'projects.project-verification' as const,
-            ...result.data,
-          },
-          error: null,
-        }
-      : { data: null, error: result.error }
   )
 }
 

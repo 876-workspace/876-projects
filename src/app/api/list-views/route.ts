@@ -13,7 +13,10 @@ import {
 
 export async function GET(request: Request) {
   const search = new URL(request.url).searchParams
-  const access = await authorizeListView(search.get('resource'))
+  const access = await authorizeListView(
+    search.get('resource'),
+    search.get('projectId')
+  )
   if (access.response) return access.response
   const result = await projects.listViews.list(access.orgId, {
     resource: access.resource,
@@ -31,7 +34,10 @@ export async function POST(request: Request) {
     await request.json().catch(() => null)
   )
   if (!input.success) return badViewRequest('Invalid view.')
-  const access = await authorizeListView(input.data.resource)
+  const access = await authorizeListView(
+    input.data.resource,
+    input.data.projectId
+  )
   if (access.response) return access.response
   const result = await projects.listViews.create(
     access.orgId,

@@ -70,3 +70,17 @@ export const searchColumns = (
         })),
       }
     : {}
+
+/** How many rows match each value of a derived field, for a grouped view. */
+export const derivedCounts =
+  (
+    conditions: Readonly<Record<string, PrismaWhere>>,
+    count: (where: PrismaWhere) => Promise<number>
+  ) =>
+  (where: PrismaWhere) =>
+    Promise.all(
+      Object.entries(conditions).map(async ([value, condition]) => ({
+        value,
+        count: await count({ AND: [where, condition] }),
+      }))
+    )

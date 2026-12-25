@@ -35,7 +35,10 @@ const querySchema = z.object({
 /** Searches the records a relation filter can name, or names given ones. */
 export async function GET(request: Request) {
   const search = new URL(request.url).searchParams
-  const access = await authorizeListView(search.get('resource'))
+  const access = await authorizeListView(
+    search.get('resource'),
+    search.get('project')
+  )
   if (access.response) return access.response
   const query = querySchema.safeParse(Object.fromEntries(search))
   if (!query.success) return badViewRequest('Invalid search.')

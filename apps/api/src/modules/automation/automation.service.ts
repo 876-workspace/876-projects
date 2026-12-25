@@ -656,8 +656,8 @@ export async function listNotifications(
         return {
           ...notification,
           href: row.subjectId
-            ? `/review?date=${encodeURIComponent(row.subjectId)}`
-            : '/review',
+            ? `/review/daily?date=${encodeURIComponent(row.subjectId)}`
+            : '/review/daily',
         }
       }
       const post = row.subjectId ? byId.get(row.subjectId) : undefined

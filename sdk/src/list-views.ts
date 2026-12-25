@@ -95,6 +95,14 @@ export const LIST_VIEW_PATHS = {
   'projects.teams': 'teams',
   'projects.task-lists': 'task-lists',
   'projects.updates': 'status-update-feed',
+  'projects.runs': 'delivery/runs',
+  'projects.plans': 'delivery/plans',
+  'projects.execution-reports': 'delivery/reports',
+  'projects.decisions': 'delivery/decisions',
+  'projects.releases': 'releases',
+  'projects.reviews': 'behaviour-changes',
+  'projects.verification': 'delivery/verifications',
+  'projects.ai-models': 'delivery/ai-models',
 } as const
 export type ListViewResourceKey = keyof typeof LIST_VIEW_PATHS
 
@@ -126,6 +134,8 @@ export interface ResourceViewPageParams extends ResourceViewListParams {
   limit?: number
   startingAfter?: string
   endingBefore?: string
+  /** Reads these rows again as they are now, whatever the view asks for. */
+  ids?: readonly string[]
   scope?: ListScope
 }
 

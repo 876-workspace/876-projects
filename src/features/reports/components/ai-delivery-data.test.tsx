@@ -1,3 +1,4 @@
+import { encodeFilterParam, type ViewCondition } from '@876/projects/views'
 import { render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -244,6 +245,11 @@ describe('AiDeliveryData', () => {
   })
 })
 
+const reportsWhere = (...conditions: ViewCondition[]) =>
+  `/reports/runs?${new URLSearchParams({
+    filter: encodeFilterParam({ logic: 'and', conditions }),
+  })}`
+
 it('links provider and route usage to supported report filters and preserves unknown attribution', async () => {
   const row = (key: string, label: string) =>
     answer([{ ...MODEL_ROW, key, label }])
@@ -253,11 +259,11 @@ it('links provider and route usage to supported report filters and preserves unk
   await renderAnalytics()
   expect(screen.getByRole('link', { name: 'OpenAI' })).toHaveAttribute(
     'href',
-    '/reports/runs?modelProviderKey=openai'
+    reportsWhere({ field: 'provider', operator: 'has-any', value: ['openai'] })
   )
   expect(screen.getByRole('link', { name: 'Direct' })).toHaveAttribute(
     'href',
-    '/reports/runs?routeKey=direct'
+    reportsWhere({ field: 'route', operator: 'has-any', value: ['direct'] })
   )
   expect(
     screen.queryByRole('link', { name: 'Unknown' })
@@ -289,7 +295,10 @@ it('preserves project scope in CSV and report-history links', async () => {
   )
   expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute(
     'href',
-    '/reports/runs?modelKey=model-a&projectId=prj_1'
+    reportsWhere(
+      { field: 'model', operator: 'has-any', value: ['model-a'] },
+      { field: 'project', operator: 'has-any', value: ['prj_1'] }
+    )
   )
   expect(
     screen.getByRole('link', { name: 'Export usage by model CSV' })

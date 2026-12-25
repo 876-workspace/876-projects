@@ -144,7 +144,8 @@ export function serializePlanRevisionRecord(
 
 export { serializePlanPageSummary } from './plan-serializers.js'
 
-const PLAN_LIST_KINDS = new Set([
+/** The stored kinds that are plans; the rest are documents of a plan. */
+export const PLAN_LIST_KINDS: ReadonlySet<string> = new Set([
   'issue-plan',
   'exploration',
   'project',

@@ -509,9 +509,11 @@ describe('Queue page', () => {
     expect(screen.getByText(/Week \d+ · UTC/)).toBeInTheDocument()
 
     // Switch Load table By machine -> By account
-    expect(screen.getAllByTestId('load-machine-row')).toHaveLength(1)
+    const loadRows = (name: string) =>
+      within(screen.getByRole('table', { name })).getAllByRole('row').slice(1)
+    expect(loadRows('Load by machine')).toHaveLength(1)
     fireEvent.click(screen.getByRole('button', { name: 'By account' }))
-    const accountRows = screen.getAllByTestId('load-account-row')
+    const accountRows = loadRows('Load by account')
     expect(accountRows).toHaveLength(1)
     expect(accountRows[0]).toHaveTextContent('codex-main')
     expect(accountRows[0]).toHaveTextContent('55%')

@@ -120,24 +120,6 @@ export function createProjectsRouter(): Router {
     controller.retrieveLogo
   )
   router.get(
-    '/:projectId/runs',
-    requireInternalKeyOrSession({
-      module: 'delivery',
-      permission: 'projects.view',
-    }),
-    requireProjectAccess('read'),
-    controller.runsRollup
-  )
-  router.get(
-    '/:projectId/verification',
-    requireInternalKeyOrSession({
-      module: 'delivery',
-      permission: 'projects.view',
-    }),
-    requireProjectAccess('read'),
-    controller.verificationRollup
-  )
-  router.get(
     '/:projectId/progress',
     requireInternalKeyOrSession({
       module: 'projects',

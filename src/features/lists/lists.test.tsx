@@ -25,21 +25,35 @@ vi.mock(
   'next/navigation',
   async () => (await import('@/test/navigation')).navigationModule
 )
+const markChangeReviewed = vi.hoisted(() => vi.fn())
+const reviewDecision = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/client', () => ({
   taskListsClient: taskLists,
   labelsClient: { update: vi.fn() },
+  client: { dailyReview: { markChangeReviewed } },
+}))
+vi.mock('@/lib/client/delivery', () => ({
+  deliveryClient: { reviewDecision },
 }))
 
+import { AiModelsList } from './ai-models-list'
 import { CyclesList } from './cycles-list'
+import { DecisionsList } from './decisions-list'
 import { GoalsList } from './goals-list'
 import { InitiativesList } from './initiatives-list'
 import { LabelsList } from './labels-list'
 import { ListViewScope } from './list-context'
 import { LIST_ROWS } from './list-fixtures'
+import { PlansList } from './plans-list'
 import { ProjectsList } from './projects-list'
+import { ReleasesList } from './releases-list'
+import { ReportsList } from './reports-list'
+import { ReviewsList } from './reviews-list'
+import { RunsList } from './runs-list'
 import { TaskListsList } from './task-lists-list'
 import { TeamsList } from './teams-list'
 import { UpdatesList } from './updates-list'
+import { VerificationList } from './verification-list'
 
 const unread = { key: null, rows: null } as const
 const LISTS: { [Key in keyof ListRows]: () => ReactElement } = {
@@ -62,11 +76,25 @@ const LISTS: { [Key in keyof ListRows]: () => ReactElement } = {
     />
   ),
   'projects.updates': () => <UpdatesList served={unread} />,
+  'projects.runs': () => <RunsList served={unread} />,
+  'projects.plans': () => <PlansList served={unread} actions={[]} />,
+  'projects.execution-reports': () => <ReportsList served={unread} />,
+  'projects.decisions': () => (
+    <DecisionsList projectId="prj_1" served={unread} mayReview />
+  ),
+  'projects.releases': () => <ReleasesList served={unread} />,
+  'projects.reviews': () => (
+    <ReviewsList served={unread} basePath="/review" canMaintain />
+  ),
+  'projects.verification': () => <VerificationList served={unread} />,
+  'projects.ai-models': () => <AiModelsList served={unread} />,
 }
 const KEYS = Object.keys(LISTS) as (keyof ListRows)[]
 
 const requests: URL[] = []
 let rows: unknown[] | null
+/** What the open rows answer when they are read again. */
+let newer: unknown[] | null
 
 function setWidth(width: number) {
   Object.defineProperty(window, 'innerWidth', {
@@ -79,13 +107,18 @@ beforeEach(() => {
   vi.clearAllMocks()
   requests.length = 0
   rows = null
+  newer = null
   vi.stubGlobal('fetch', async (input: string) => {
     const url = new URL(input, 'https://p.test')
     requests.push(url)
     const resource = url.searchParams.get('resource') as keyof ListRows
     const data =
       url.pathname === '/api/list-views/rows'
-        ? { data: rows ?? [LIST_ROWS[resource]], has_more: false }
+        ? {
+            data: (url.searchParams.has('ids') ? newer : null) ??
+              rows ?? [LIST_ROWS[resource]],
+            has_more: false,
+          }
         : url.pathname === '/api/list-views/fields'
           ? { object: 'view_fields', data: [] }
           : url.pathname === '/api/list-views/counts'
@@ -137,15 +170,19 @@ const rowRequests = () =>
   requests.filter(({ pathname }) => pathname === '/api/list-views/rows')
 const nameOf = (resource: keyof ListRows) => {
   const row = LIST_ROWS[resource]
-  return 'subjectName' in row ? row.subjectName : row.name
+  if ('subjectName' in row) return row.subjectName
+  if ('model' in row) return row.model.name
+  if ('version' in row) return row.version
+  if ('title' in row) return row.title
+  return 'risk' in row ? row.summary : row.name
 }
 /** No visible text names a record by its ID. */
 const expectNoIds = () =>
   expect(document.body.textContent).not.toMatch(
-    /\b(usr|prj|tem|gol|ini|cyc|lbl|tsl|upd)_/
+    /\b(usr|prj|tem|gol|ini|cyc|lbl|tsl|upd|run|pln|rep|exe|dec|rel|rlu|bhc|ent|ver|iss|aim)_/
   )
 
-describe('planning lists', () => {
+describe('lists on views', () => {
   it.each(KEYS)('%s draws every column its views can show', async (key) => {
     const { columns } = RESOURCE_VIEWS[key]!
     show(key, { query: `?columns=${columns.map(({ id }) => id).join(',')}` })
@@ -155,8 +192,9 @@ describe('planning lists', () => {
     ).toBeGreaterThan(0)
     for (const { label } of columns)
       expect(
-        within(table).getByRole('columnheader', { name: new RegExp(label) })
-      ).toBeInTheDocument()
+        within(table).getAllByRole('columnheader', { name: new RegExp(label) })
+          .length
+      ).toBeGreaterThan(0)
     expectNoIds()
   })
 
@@ -231,6 +269,74 @@ describe('planning lists', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Row actions' }))
     expect(await screen.findByText('Archive')).toBeInTheDocument()
     expect(screen.queryByText('Move up')).not.toBeInTheDocument()
+  })
+
+  it('keeps open runs current without moving a row or closing a menu', async () => {
+    const run = LIST_ROWS['projects.runs']
+    const other = { ...run, id: 'run_2', title: 'Finished', status: 'failed' }
+    rows = [run, other]
+    const user = userEvent.setup()
+    show('projects.runs')
+    const table = await screen.findByRole('table')
+    await user.click(
+      within(table).getByRole('button', { name: 'Status column menu' })
+    )
+    const menu = await screen.findByRole('menu')
+
+    newer = [{ ...run, title: 'Renamed while it ran', status: 'completed' }]
+    fireEvent.focus(window)
+    expect(await within(table).findByText('Completed')).toBeInTheDocument()
+    const [, first, second] = within(table).getAllByRole('row', {
+      hidden: true,
+    })
+    expect(first).toHaveTextContent('Renamed while it ran')
+    expect(second).toHaveTextContent('Finished')
+    expect(menu).toBeInTheDocument()
+
+    // Only the run that was still open was read again.
+    const read = rowRequests().filter(({ searchParams }) =>
+      searchParams.has('ids')
+    )
+    expect(new Set(read.map((url) => url.searchParams.get('ids')))).toEqual(
+      new Set(['run_1'])
+    )
+  })
+
+  it('accepts a decision with a note and leaves Git decisions alone', async () => {
+    reviewDecision.mockResolvedValue({ data: {}, error: null })
+    const decision = LIST_ROWS['projects.decisions']
+    rows = [
+      decision,
+      { ...decision, id: 'dec_2', title: 'In Git', provenance: 'git' },
+    ]
+    const user = userEvent.setup()
+    show('projects.decisions')
+    const menus = await screen.findAllByRole('button', { name: 'Row actions' })
+    expect(menus).toHaveLength(1)
+    await user.click(menus[0]!)
+    await user.click(await screen.findByText('Review decision'))
+    await user.type(await screen.findByLabelText('Note (optional)'), 'Agreed')
+    await user.click(screen.getByRole('button', { name: 'Accept' }))
+    expect(reviewDecision).toHaveBeenCalledWith('dec_1', {
+      status: 'accepted',
+      note: 'Agreed',
+    })
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled())
+  })
+
+  it('marks the selected changes as reviewed, and only those still open', async () => {
+    markChangeReviewed.mockResolvedValue({ data: {}, error: null })
+    const change = LIST_ROWS['projects.reviews']
+    rows = [change, { ...change, id: 'bhc_2', reviewedAt: 1_767_225_600 }]
+    const user = userEvent.setup()
+    show('projects.reviews')
+    await user.click(
+      await screen.findByRole('checkbox', { name: /select all/i })
+    )
+    const bar = await screen.findByRole('toolbar', { name: 'Selected rows' })
+    await user.click(within(bar).getByRole('button', { name: 'Mark reviewed' }))
+    await waitFor(() => expect(router.refresh).toHaveBeenCalled())
+    expect(markChangeReviewed.mock.calls).toEqual([['prj_1', 'bhc_1']])
   })
 
   it('tells an empty list from a filter that matches nothing', async () => {

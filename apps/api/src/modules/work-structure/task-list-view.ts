@@ -2,22 +2,22 @@ import type { TaskListRow } from '@876/projects/contracts'
 import { taskListViews } from '@876/projects/views'
 
 import { prisma } from '../../db/index.js'
-import { getError } from '../../http/errors.js'
 import type { PrismaWhere } from '../../platform/views/compile.js'
 import {
   archivedCondition,
   dateColumn,
   derivedCondition,
+  derivedCounts,
   listCondition,
   ownColumn,
   searchColumns,
 } from '../../platform/views/list-condition.js'
 import {
-  resourceListHandlers,
-  scopeIdSchema,
-} from '../list-views/resource-list.js'
-import { resolveProject } from '../projects/index.js'
-import { getRequestProjectAccessScope } from '../software/project-access.js'
+  PROJECT_SCOPE,
+  projectMatch,
+  type ProjectScopeQuery,
+} from '../list-views/project-scope.js'
+import { resourceListHandlers } from '../list-views/resource-list.js'
 import { serializeTaskList } from './task-lists.serializers.js'
 import { workProgressBy } from './work-progress.js'
 
@@ -48,26 +48,21 @@ const STATUSES = { open: { NOT: COMPLETED }, completed: COMPLETED }
 
 /** The task lists of one Project; the request must name it. */
 export const taskListList = resourceListHandlers<
-  { project?: string },
+  ProjectScopeQuery,
   TaskListRow
 >({
   resource: taskListViews,
-  scope: { project: scopeIdSchema },
+  scope: PROJECT_SCOPE,
   archives: true,
   model: () => prisma.taskList,
-  async where({ tenantId, res }, { project: ref, q }) {
-    const project = ref ? await resolveProject(tenantId, ref) : null
-    const access = getRequestProjectAccessScope(res)
-    if (
-      !project ||
-      (access && !access.unrestricted && !access.readableIds.has(project.id))
-    )
-      return { data: null, error: getError('projects/project-not-found') }
+  async where(request, query) {
+    const project = await projectMatch(request, query, { required: true })
+    if (project.error !== null) return project
     return {
       data: {
         AND: [
-          { tenantId, projectId: project.id, deletedAt: null },
-          searchColumns(q, 'name', 'description'),
+          { tenantId: request.tenantId, ...project.data, deletedAt: null },
+          searchColumns(query.q, 'name', 'description'),
         ],
       },
       error: null,
@@ -91,15 +86,9 @@ export const taskListList = resourceListHandlers<
   groups: {
     goal: 'goalId',
     owner: 'ownerUserId',
-    status: (where) =>
-      Promise.all(
-        Object.entries(STATUSES).map(async ([value, condition]) => ({
-          value,
-          count: await prisma.taskList.count({
-            where: { AND: [where, condition] },
-          }),
-        }))
-      ),
+    status: derivedCounts(STATUSES, (where) =>
+      prisma.taskList.count({ where })
+    ),
   },
   async items({ tenantId }, ids) {
     const [rows, progress] = await Promise.all([

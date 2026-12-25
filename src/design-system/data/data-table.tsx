@@ -169,31 +169,12 @@ interface DataTableProps<TData extends RowData> {
   showFooter?: boolean
   /** Leading summary text, such as "21 runs on this page". */
   footerSummary?: React.ReactNode
-  /** Summary metrics under a guessed phone list. */
-  phoneFooterMetrics?: React.ReactNode
-
-  /**
-   * The dense spreadsheet look with its row numbers. Only Runs uses it, until
-   * Phase 8.
-   */
-  variant?: 'default' | 'grid'
-  numberedRows?: boolean
 }
 
 const EMPTY_SELECTION: RowSelectionState = {}
-const EDGE_COLUMNS = new Set(['select', 'rowNumber'])
 /** Presses on these inside a row are theirs, not the row's. */
 const INTERACTIVE =
   'a,button,input,select,textarea,label,summary,[role="button"],[role="menuitem"],[role="checkbox"]'
-
-const GRID = {
-  row: 'bg-panel hover:bg-hover data-[state=selected]:bg-accent-soft transition-colors',
-  cell: 'border-divider text-small text-fg h-10 border-r border-b px-2.5 align-middle whitespace-nowrap last:border-r-0',
-  head: 'border-line bg-panel text-caption text-fg-muted h-9 border-r border-b px-2.5 font-medium whitespace-nowrap last:border-r-0',
-  header: 'bg-panel sticky top-0 z-10 shadow-[0_1px_0_0_var(--console-border)]',
-  footer:
-    'bg-panel sticky bottom-0 z-10 shadow-[0_-1px_0_0_var(--console-border)]',
-}
 
 const metaOf = (column: { columnDef: { meta?: unknown } }) =>
   column.columnDef.meta as DataTableColumnMeta | undefined
@@ -275,22 +256,6 @@ const SELECTION_COLUMN = {
   ),
 }
 
-const ROW_NUMBER_COLUMN = {
-  id: 'rowNumber',
-  enableSorting: false,
-  enableHiding: false,
-  size: 42,
-  meta: {
-    headerClassName: 'w-10 px-2 text-right',
-    cellClassName: 'w-10 px-2 text-right text-caption text-fg-faint',
-  } satisfies DataTableColumnMeta,
-  header: () => (
-    <span aria-label="Row number" className="text-fg-faint font-mono">
-      #
-    </span>
-  ),
-}
-
 /**
  * The one table for lists of records. Give it columns and rows; a list that
  * runs on a view adds `viewTableProps(view, …)`, which brings the column menus,
@@ -321,7 +286,7 @@ function DataTable<TData extends RowData>({
   columnVisibility,
   columnControls,
   tableSettings,
-  density: densityProp = 'comfortable',
+  density = 'comfortable',
   wrapText = false,
   groups,
   collapsedGroups,
@@ -333,12 +298,7 @@ function DataTable<TData extends RowData>({
   onRowSelectionStateChange,
   showFooter = false,
   footerSummary,
-  phoneFooterMetrics,
-  variant = 'default',
-  numberedRows = false,
 }: DataTableProps<TData>) {
-  const isGrid = variant === 'grid'
-  const density = isGrid ? 'compact' : densityProp
   const compact = useIsCompact()
   const selectable = enableRowSelection || Boolean(bulkActions?.length)
 
@@ -367,17 +327,16 @@ function DataTable<TData extends RowData>({
     const placed = order.flatMap(
       (id) => columns.find((column) => column.id === id) ?? []
     )
-    const own = [
-      ...(selectable ? [SELECTION_COLUMN] : []),
-      ...(numberedRows ? [ROW_NUMBER_COLUMN] : []),
-    ] as unknown as LegacyColumnDef<TData, unknown>[]
+    const own = (selectable
+      ? [SELECTION_COLUMN]
+      : []) as unknown as LegacyColumnDef<TData, unknown>[]
     return [
       ...own,
       ...placed,
       // Columns the view does not know, such as a row menu, come last.
       ...columns.filter((column) => !placed.includes(column)),
     ]
-  }, [selectable, numberedRows, columns, columnControls])
+  }, [selectable, columns, columnControls])
 
   const table = useLegacyTable<TData>({
     data: tableData,
@@ -412,18 +371,12 @@ function DataTable<TData extends RowData>({
       (row) => groupOf.get(row.original as TData) === group.key
     ),
   }))
-  // Numbers run on across sections, in the order the rows show.
-  const rowNumbers = new Map(
-    (sections ? sections.flatMap((section) => section.rows) : rows).map(
-      (row, index) => [row.id, index + 1]
-    )
-  )
   const isEmpty = rows.length === 0 && Boolean(emptyState)
 
   const widths = useColumnWidths(
     table
       .getVisibleLeafColumns()
-      .filter((column) => !EDGE_COLUMNS.has(column.id))
+      .filter((column) => column.id !== 'select')
       .map((column) => ({ id: column.id, size: column.columnDef.size })),
     columnControls,
     { selectable, settings: Boolean(tableSettings) }
@@ -444,7 +397,7 @@ function DataTable<TData extends RowData>({
     style: React.CSSProperties
   } {
     const { size } = column.columnDef
-    if (!sized || EDGE_COLUMNS.has(column.id)) {
+    if (!sized || column.id === 'select') {
       const pinned = Boolean(sized && columnControls?.pinned.length)
       return {
         pinned,
@@ -473,7 +426,6 @@ function DataTable<TData extends RowData>({
           key={cell.id}
           data-pinned={pinned || undefined}
           className={cn(
-            isGrid && GRID.cell,
             sized && !wrapText && 'overflow-hidden text-ellipsis',
             wrapText && 'py-2 break-words whitespace-normal',
             meta?.align === 'right' && 'text-right tabular-nums',
@@ -481,13 +433,7 @@ function DataTable<TData extends RowData>({
           )}
           style={style}
         >
-          {cell.column.id === 'rowNumber' ? (
-            <span className="text-caption text-fg-faint font-mono tabular-nums">
-              {rowNumbers.get(row.id)}
-            </span>
-          ) : (
-            flexRender(cell.column.columnDef.cell, cell.getContext())
-          )}
+          {flexRender(cell.column.columnDef.cell, cell.getContext())}
         </TableCell>
       )
     })
@@ -501,7 +447,6 @@ function DataTable<TData extends RowData>({
     const shared = {
       className: cn(
         'group/row',
-        isGrid && GRID.row,
         open && 'cursor-pointer',
         typeof rowClassName === 'function'
           ? rowClassName(original)
@@ -602,7 +547,6 @@ function DataTable<TData extends RowData>({
                 'group/table-column',
                 pressable && 'cursor-pointer select-none',
                 movable && 'relative',
-                isGrid && GRID.head,
                 meta?.align === 'right' && 'text-right',
                 meta?.headerClassName
               )}
@@ -685,17 +629,12 @@ function DataTable<TData extends RowData>({
       for (const { column } of headers) {
         if (column.columnDef.footer) break
         span += 1
-        if (!EDGE_COLUMNS.has(column.id)) break
+        if (column.id !== 'select') break
       }
-    const cellClass = cn(
-      'text-caption text-fg-muted h-9 px-2.5 font-medium whitespace-nowrap tabular-nums',
-      isGrid && 'border-line bg-panel border-t border-r last:border-r-0'
-    )
+    const cellClass =
+      'text-caption text-fg-muted h-9 px-2.5 font-medium whitespace-nowrap tabular-nums'
     return (
-      <TableFooter
-        data-slot="data-table-footer"
-        className={cn(isGrid && GRID.footer)}
-      >
+      <TableFooter data-slot="data-table-footer">
         <TableRow>
           {span > 0 ? (
             <TableCell
@@ -738,9 +677,7 @@ function DataTable<TData extends RowData>({
       {caption ? (
         <TableCaption className="sr-only">{caption}</TableCaption>
       ) : null}
-      <TableHeader className={cn(isGrid && GRID.header)}>
-        {renderHead()}
-      </TableHeader>
+      <TableHeader>{renderHead()}</TableHeader>
       <TableBody>
         {isEmpty ? (
           <TableRow>
@@ -823,17 +760,12 @@ function DataTable<TData extends RowData>({
           {rows.map(renderInferredPhoneRow)}
         </ul>
       )}
-      {showFooter && (footerSummary || phoneFooterMetrics) ? (
+      {showFooter && footerSummary ? (
         <div
           data-slot="data-table-phone-footer"
           className="border-divider text-caption text-fg-muted flex flex-wrap items-center justify-between gap-2 border-t px-3.5 py-2 tabular-nums"
         >
-          {footerSummary ? <span>{footerSummary}</span> : null}
-          {phoneFooterMetrics ? (
-            <div className="flex flex-wrap items-center gap-3">
-              {phoneFooterMetrics}
-            </div>
-          ) : null}
+          {footerSummary}
         </div>
       ) : null}
     </div>
@@ -857,34 +789,15 @@ function DataTable<TData extends RowData>({
               : 'max-md:hidden'
           }
         >
-          {isGrid ? (
-            <div
-              data-console-ds
-              data-slot="data-grid-container"
-              className="relative max-h-[min(72vh,48rem)] overflow-auto"
-            >
-              <table
-                data-slot="data-grid-table"
-                data-density={density}
-                className={cn(
-                  'w-full caption-bottom border-separate border-spacing-0 tabular-nums',
-                  className
-                )}
-              >
-                {tableContent}
-              </table>
-            </div>
-          ) : (
-            <Table
-              className={cn(sized && 'table-fixed', className)}
-              // Column widths are shares of the card, not of the window.
-              containerClassName={cn(widths && '@container')}
-              density={density}
-              style={sized ? { minWidth: sized.tableWidth } : undefined}
-            >
-              {tableContent}
-            </Table>
-          )}
+          <Table
+            className={cn(sized && 'table-fixed', className)}
+            // Column widths are shares of the card, not of the window.
+            containerClassName={cn(widths && '@container')}
+            density={density}
+            style={sized ? { minWidth: sized.tableWidth } : undefined}
+          >
+            {tableContent}
+          </Table>
         </div>
         {phoneRow || phoneLayout === 'scroll' ? null : inferredPhoneList}
       </>
