@@ -77,6 +77,9 @@ import {
   executionRecordExternalSchema,
   handleWorkHandoffCreate,
   handleWorkHandoffGet,
+  handleWorkHandoffIdentify,
+  workHandoffIdentifyOutputSchema,
+  workHandoffIdentifySchema,
   handleWorkHandoffList,
   handleWorkHandoffUpdate,
   workHandoffCreateSchema,
@@ -1963,6 +1966,21 @@ export function registerProjectTools(
     },
     withToolErrorBoundary((args) =>
       handleWorkHandoffUpdate(client, config, args)
+    )
+  )
+
+  server.registerTool(
+    'work_handoff.identify',
+    {
+      // TODO(guidance): describe naming the agent, model and Issue of an outside pull request.
+      description:
+        'Set the agent, model and Issue of a pull request from an outside agent.',
+      inputSchema: workHandoffIdentifySchema,
+      outputSchema: workHandoffIdentifyOutputSchema,
+      annotations: UPDATE_ANNOTATIONS,
+    },
+    withToolErrorBoundary((args) =>
+      handleWorkHandoffIdentify(client, config, args)
     )
   )
 

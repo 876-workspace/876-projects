@@ -1,7 +1,9 @@
-import type {
-  WorkHandoff,
-  WorkHandoffItem,
-  WorkHandoffItemStatus,
+import {
+  outsidePullRequestWaitsForReview,
+  type OutsidePullRequest,
+  type WorkHandoff,
+  type WorkHandoffItem,
+  type WorkHandoffItemStatus,
 } from '@876/projects/contracts'
 import type { StatusTone } from '@/features/projects/status-tones'
 
@@ -119,5 +121,40 @@ export function filterHandoffs(
       (filters.createdByUserId === null ||
         (handoff.createdByUserId ?? filters.createdByUserId) ===
           filters.createdByUserId)
+  )
+}
+
+/** What an outside pull request needs, when it needs something. */
+export function outsidePullRequestStatus(
+  pullRequest: OutsidePullRequest
+): HandoffStatus | null {
+  if (pullRequest.draft) return { text: 'Draft', tone: 'neutral' }
+  if (pullRequest.checksState === 'FAILING')
+    return { text: 'Checks failing', tone: 'negative' }
+  return outsidePullRequestWaitsForReview(pullRequest)
+    ? { text: 'Needs review', tone: 'info' }
+    : null
+}
+
+/**
+ * The outside pull requests that get a row of their own. One held by a handoff
+ * on the page is shown there; all of them are open, so none is history.
+ */
+export function outsideRows(
+  pullRequests: readonly OutsidePullRequest[],
+  filters: Pick<HandoffFilters, 'state' | 'harness'>,
+  handoffs: readonly WorkHandoff[]
+): OutsidePullRequest[] {
+  if (filters.state === 'ended') return []
+  const harness = filters.harness.trim().toLowerCase()
+  const held = new Set(
+    handoffs
+      .filter((handoff) => handoff.status === 'open')
+      .map((handoff) => handoff.id)
+  )
+  return pullRequests.filter(
+    (pullRequest) =>
+      (!harness || pullRequest.agent === harness) &&
+      !(pullRequest.handoffId && held.has(pullRequest.handoffId))
   )
 }

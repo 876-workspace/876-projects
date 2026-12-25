@@ -20,6 +20,7 @@ model Repository {
   githubConnection     GitHubRepositoryConnection?
   codePullRequests     CodePullRequest[]
   pendingReleaseMerges RepositoryReleaseMerge[]
+  branchAgentMarks     CodeBranchAgentMark[]
   harnessSessions      HarnessSession[]
   softwareBindings     SoftwareBinding[]
   changes              RepositoryChange[]

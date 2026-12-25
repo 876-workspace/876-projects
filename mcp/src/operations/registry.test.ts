@@ -268,6 +268,7 @@ describe('operation registry', () => {
         'webhook_endpoint.update',
         'work_handoff.create',
         'work_handoff.get',
+        'work_handoff.identify',
         'work_handoff.list',
         'work_handoff.update',
         'work_item_type.archive',

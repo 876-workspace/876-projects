@@ -276,7 +276,8 @@ export function buildProjectsMcpServerWithRegistry(
     touchActivity,
     () => fleetReader.quota(),
     (caller) => fleetReader.digest(caller),
-    () => fleetReader.context()
+    () => fleetReader.context(),
+    (projectId) => fleetReader.outsidePullRequests(projectId)
   )
 
   return { server, registry }
