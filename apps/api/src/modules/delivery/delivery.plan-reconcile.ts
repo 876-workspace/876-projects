@@ -24,6 +24,7 @@ import {
 } from './delivery.lifecycle.js'
 import { mirrorPlanPhasesToRunSteps } from './delivery.plan-import.js'
 import * as planService from './delivery.plan-service.js'
+import { closeRunsForIssuesSafely } from './delivery.run-auto-close.js'
 import * as repository from './delivery.repository.js'
 import * as deliveryService from './delivery.service.js'
 import {
@@ -1935,6 +1936,8 @@ export async function reconcileProjectPlans(
         target,
         { type: 'system', id: 'plan-reconcile' }
       )
+      if (advanced?.moved && target === 'done')
+        await closeRunsForIssuesSafely(organizationId, [issue.id])
       if (advanced?.moved) {
         simIssueCategory.set(
           issue.id,

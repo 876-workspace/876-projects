@@ -287,7 +287,8 @@ export async function recordMachineHeartbeat(
   body: MachineHeartbeat,
   now: bigint
 ) {
-  return prisma.$transaction(async (tx) => {
+  const ended: string[] = []
+  const heartbeat = await prisma.$transaction(async (tx) => {
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${tenantId}:${machineId}`}, 0))`
     const where = { tenantId_id: { tenantId, id: machineId } }
     // A machine row holds large reports: read only those this body repeats.
@@ -460,11 +461,19 @@ export async function recordMachineHeartbeat(
     // Include this heartbeat's observations in the tenant-wide cleanup cycle.
     if (await mayEndExecutions(tx, tenantId, now)) {
       await endClosedRunExecutions(tx, tenantId, now)
-      await endNeverStartedExecutions(tx, tenantId, now)
-      await endOrphanExecutions(tx, tenantId, now)
+      ended.push(
+        ...(await endNeverStartedExecutions(tx, tenantId, now)),
+        ...(await endOrphanExecutions(tx, tenantId, now))
+      )
     }
     return updated
   })
+  if (ended.length) {
+    const { closeRunsOfEndedSessionsSafely } =
+      await import('./delivery.run-auto-close.js')
+    await closeRunsOfEndedSessionsSafely(tenantId, ended)
+  }
+  return heartbeat
 }
 
 export function setMachineDraining(

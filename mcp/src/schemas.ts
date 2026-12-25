@@ -2869,7 +2869,7 @@ export const runsCompleteSchema = z
       .trim()
       .min(1)
       .describe(
-        'The admitted root Execution requesting atomic Run finalization. The server terminalizes it with the Run.'
+        'Your own Execution. As the Run’s admitted root it is terminalized with the Run. An orchestrator off the Run, of the same person or of an organization admin, may complete a Run whose sessions have all ended and is left running.'
       ),
   })
   .strict()
