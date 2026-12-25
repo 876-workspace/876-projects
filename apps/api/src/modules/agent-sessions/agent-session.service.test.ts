@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   milestones: vi.fn(async () => new Map()),
   attempts: vi.fn(async () => new Map()),
   telemetryLost: vi.fn(() => new Set<string>()),
+  runtimeInputs: vi.fn(() => new Map()),
 }))
 vi.mock('../delivery/index.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../delivery/index.js')>()
@@ -127,7 +128,7 @@ vi.mock('./agent-session.tree-repository.js', () => {
       reports: await mocks.reports(tx, tenantId, ids),
       accessRequests: await mocks.accessRequests(tx, tenantId, ids),
       stageEvents: await mocks.stageEvents(tx, tenantId, ids),
-      runtimeInputs: new Map(),
+      runtimeInputs: mocks.runtimeInputs(),
     }),
   }
 })
@@ -150,7 +151,7 @@ const retrieve = async (organizationId: string, id: string) => {
   const { data, error } = await service.retrieve(organizationId, id)
   return { data: data?.session ?? null, error }
 }
-import type { SessionRow } from './agent-session.mapper.js'
+import type { RuntimeInputs, SessionRow } from './agent-session.mapper.js'
 import { mapSession, sessionTree } from './agent-session.mapper.js'
 const timestamp = 1792800000n
 function row(id = 'root', extra: Record<string, unknown> = {}): SessionRow {
@@ -245,13 +246,23 @@ it('exposes assignment titles and resolved runtime details for a delegated sessi
 })
 it('tracks progress independently of server activity with a five minute threshold', () => {
   const now = Number(timestamp) * 1000 + 300_000
+  const observed = (lastRuntimeEventAt: bigint) => ({
+    projection: {
+      lastRuntimeEventAt,
+    } as NonNullable<RuntimeInputs['projection']>,
+    items: [],
+    events: [],
+  })
+  const quiet = row('root', { lastServerActivityAt: timestamp + 300n })
   expect(
-    mapSession(
-      row('root', { lastServerActivityAt: timestamp + 300n }),
-      'root',
-      now
-    ).progressStatus
+    mapSession(quiet, 'root', now, null, [], null, observed(timestamp))
+      .progressStatus
   ).toBe('no_progress')
+  expect(
+    mapSession(quiet, 'root', now, null, [], null, observed(timestamp + 60n))
+      .progressStatus
+  ).toBe('reported')
+  expect(mapSession(quiet, 'root', now).progressStatus).toBe('unknown')
   expect(
     mapSession(
       row('root', { lastSessionUpdateAt: timestamp + 1n }),
@@ -825,6 +836,18 @@ describe('agent sessions', () => {
     expect(ended.data?.progressStatus).toBe('unknown')
   })
   it('reports no progress for a live execution with stale plan activity and unknown once idle', async () => {
+    mocks.runtimeInputs.mockReturnValueOnce(
+      new Map([
+        [
+          'root',
+          {
+            projection: { lastRuntimeEventAt: timestamp - 600n },
+            items: [],
+            events: [],
+          },
+        ],
+      ])
+    )
     rows.push(
       row('root', {
         startedAt: timestamp - 600n,
@@ -1688,7 +1711,7 @@ Without Projects access, return report for orchestrator to save, then:
       row('stale', {
         parentExecutionId: 'orchestrator',
         delegationDepth: 1,
-        runtimeBinding: binding('running', timestamp - 181n),
+        runtimeBinding: binding('running', timestamp - 661n),
       })
     )
     mocks.listOpenForMetrics.mockResolvedValue(rows)

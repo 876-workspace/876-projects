@@ -5,9 +5,12 @@ import { basename, join } from 'node:path'
 import { promisify } from 'node:util'
 import {
   harnessFromEnv,
+  harnessRefKey,
+  matchHarnessProcess,
   type HarnessKey,
   type ProcessIO,
 } from '@876/projects/agent-lineage'
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import type { SessionState } from '@876/projects/agent-session-state'
 import type { ClientInfo } from './work-session.js'
 
@@ -53,36 +56,13 @@ export type DiscoverClientIdentityOptions = {
   io?: ProcessIO
 }
 
-export function harnessKey(name: string): string {
-  const key = name
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-  for (const [pattern, harness] of [
-    ['claude', 'claude-code'],
-    ['codex', 'codex'],
-    ['opencode', 'opencode'],
-    ['cursor', 'cursor'],
-    ['cline', 'cline'],
-    ['kilo', 'kilo-code'],
-    ['agy', 'antigravity'],
-    ['antigravity', 'antigravity'],
-    ['windsurf', 'windsurf'],
-    ['zed', 'zed'],
-    ['vscode', 'vscode'],
-    ['muse', 'muse'],
-  ])
-    if (key.includes(pattern!)) return harness!
-  return key
-}
-
 /** Map a client-provided harness name, returning undefined when empty or unknown. */
 export function normalizeObservedHarness(
   name: string | undefined
 ): string | undefined {
   const trimmed = name?.trim()
   if (!trimmed) return undefined
-  const key = harnessKey(trimmed)
+  const key = harnessCatalogKey(trimmed)
   return !key || key === 'unknown' ? undefined : key
 }
 
@@ -101,65 +81,6 @@ function stripQuotes(value: string): string {
     return trimmed.slice(1, -1).trim()
   }
   return trimmed
-}
-
-function toPidHarnessKey(harness: string | undefined): HarnessKey | undefined {
-  if (!harness) return undefined
-  const mapped = harness === 'antigravity' ? 'agy' : harness
-  if (
-    mapped === 'claude-code' ||
-    mapped === 'codex' ||
-    mapped === 'cursor' ||
-    mapped === 'opencode' ||
-    mapped === 'agy' ||
-    mapped === 'gemini'
-  ) {
-    return mapped
-  }
-  return undefined
-}
-
-function toApiHarness(key: HarnessKey): string {
-  return key === 'agy' ? 'antigravity' : key
-}
-
-function matchHarnessProcess(comm: string, args: string[]): HarnessKey | null {
-  const lower = comm.trim().toLowerCase()
-  const arg0 = basename(args[0] ?? '').toLowerCase()
-  const script = `${args[0] ?? ''} ${args[1] ?? ''}`.toLowerCase()
-  if (
-    /^claude(?:\.exe)?$/.test(lower) ||
-    /^claude(?:\.exe)?$/.test(arg0) ||
-    script.includes('@anthropic-ai/claude-code') ||
-    script.includes('/claude-code/')
-  ) {
-    return 'claude-code'
-  }
-  if (
-    /^codex(?:\.exe)?$/.test(lower) ||
-    /^codex(?:\.exe)?$/.test(arg0) ||
-    script.includes('@openai/codex')
-  ) {
-    return 'codex'
-  }
-  if (/^cursor(?:\.exe)?$/.test(lower) || /^cursor(?:\.exe)?$/.test(arg0))
-    return 'cursor'
-  if (/^opencode(?:\.exe)?$/.test(lower) || /^opencode(?:\.exe)?$/.test(arg0))
-    return 'opencode'
-  if (
-    /^(?:agy|antigravity)(?:\.exe)?$/.test(lower) ||
-    /^(?:agy|antigravity)(?:\.exe)?$/.test(arg0)
-  ) {
-    return 'agy'
-  }
-  if (
-    /^gemini(?:\.exe)?$/.test(lower) ||
-    /^gemini(?:\.exe)?$/.test(arg0) ||
-    script.includes('gemini-cli')
-  ) {
-    return 'gemini'
-  }
-  return null
 }
 
 /** Extract `--model` / `-m`, `--effort`, and `-c` config overrides from process argv. */
@@ -291,7 +212,7 @@ export async function findHarnessAncestor(
   targetHarness?: string,
   io: ProcessIO = defaultProcessIO
 ): Promise<AncestorMatch | null> {
-  const filterKey = toPidHarnessKey(targetHarness)
+  const filterKey = targetHarness ? harnessRefKey(targetHarness) : undefined
   let pid = startPid
   const seen = new Set<number>()
   for (let depth = 0; depth < 20 && pid > 1 && !seen.has(pid); depth += 1) {
@@ -303,7 +224,7 @@ export async function findHarnessAncestor(
       return {
         pid,
         harnessKey: matched,
-        harness: toApiHarness(matched),
+        harness: harnessCatalogKey(matched),
         ...parseCmdlineFlags(node.args),
       }
     }
@@ -331,7 +252,10 @@ function effortFromEnv(env: NodeJS.ProcessEnv): string | undefined {
   )
 }
 
-async function readTailUtf8(path: string, maxBytes = 256 * 1024): Promise<string> {
+async function readTailUtf8(
+  path: string,
+  maxBytes = 256 * 1024
+): Promise<string> {
   const handle = await open(path, 'r')
   try {
     const info = await handle.stat()
@@ -376,10 +300,7 @@ export async function readClaudeTranscriptModel(
             message?: { role?: unknown; model?: unknown }
           }
           if (parsed.isSidechain === true) continue
-          if (
-            typeof parsed.type === 'string' &&
-            parsed.type !== 'assistant'
-          )
+          if (typeof parsed.type === 'string' && parsed.type !== 'assistant')
             continue
           if (
             typeof parsed.message?.role === 'string' &&
@@ -482,7 +403,8 @@ export async function discoverClientIdentity(
       ? (normalizeObservedHarness(options.binding.harness) ??
         options.binding.harness)
       : undefined
-  const envHarness = harnessFromEnv(env)
+  const envRef = harnessFromEnv(env)
+  const envHarness = envRef ? harnessCatalogKey(envRef) : undefined
   const knownHarness = observedHarness ?? stateHarness ?? envHarness
   const ancestor = await findHarnessAncestor(
     options.startPid ?? process.pid,
@@ -491,6 +413,8 @@ export async function discoverClientIdentity(
   )
 
   const harness = knownHarness ?? ancestor?.harness
+  // Local configs are found by the tool, whatever name it was given.
+  const tool = harness ? harnessRefKey(harness) : undefined
   const harnessVersion =
     observedVersion ??
     (options.binding?.version ? nonEmpty(options.binding.version) : undefined)
@@ -500,13 +424,13 @@ export async function discoverClientIdentity(
   type PartialModelEffort = { model?: string; reasoningEffort?: string }
   const emptyIdentity: PartialModelEffort = {}
   const [transcriptModel, claudeSettings, codexConfig] = await Promise.all([
-    harness === 'claude-code' && options.nativeId
+    tool === 'claude-code' && options.nativeId
       ? readClaudeTranscriptModel(claudeDir, options.nativeId)
       : Promise.resolve(undefined),
-    harness === 'claude-code'
+    tool === 'claude-code'
       ? readClaudeSettingsIdentity(claudeDir)
       : Promise.resolve(emptyIdentity),
-    harness === 'codex'
+    tool === 'codex'
       ? readCodexConfigIdentity(codexDir)
       : Promise.resolve(emptyIdentity),
   ])
@@ -518,9 +442,9 @@ export async function discoverClientIdentity(
     ancestor?.model ??
     modelFromEnv(env) ??
     nonEmpty(options.binding?.model) ??
-    (harness === 'claude-code'
+    (tool === 'claude-code'
       ? claudeSettings.model
-      : harness === 'codex'
+      : tool === 'codex'
         ? codexConfig.model
         : undefined)
 
@@ -529,9 +453,9 @@ export async function discoverClientIdentity(
     ancestor?.reasoningEffort ??
     effortFromEnv(env) ??
     nonEmpty(options.binding?.effort) ??
-    (harness === 'claude-code'
+    (tool === 'claude-code'
       ? claudeSettings.reasoningEffort
-      : harness === 'codex'
+      : tool === 'codex'
         ? codexConfig.reasoningEffort
         : undefined)
 

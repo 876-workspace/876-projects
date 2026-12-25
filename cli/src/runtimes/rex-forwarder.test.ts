@@ -949,6 +949,7 @@ describe('Rex forwarder', () => {
       },
       flushText: async () => {},
       close: async () => {},
+      forgetObserver: () => {},
       nativeSessionId: 'thread_1',
     })
     const release = deferred<void>()

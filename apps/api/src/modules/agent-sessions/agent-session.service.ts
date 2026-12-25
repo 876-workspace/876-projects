@@ -1,3 +1,4 @@
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type {
@@ -1564,6 +1565,37 @@ async function onStandingIssue(
   )
 }
 
+/**
+ * A session moved to another project takes its open runtime bindings and
+ * their observers along; the observer remembers the old project so that
+ * events sent before the move are still accepted.
+ */
+async function moveRuntimeProject(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionId: string,
+  fromProjectId: string,
+  toProjectId: string
+) {
+  if (fromProjectId === toProjectId) return
+  const bindings = await tx.runtimeSessionBinding.findMany({
+    where: { tenantId, executionId, endedAt: null },
+    select: { observerInstanceId: true },
+  })
+  if (!bindings.length) return
+  await tx.runtimeSessionBinding.updateMany({
+    where: { tenantId, executionId, endedAt: null },
+    data: { projectId: toProjectId },
+  })
+  await tx.runtimeObserverInstance.updateMany({
+    where: {
+      tenantId,
+      id: { in: [...new Set(bindings.map((row) => row.observerInstanceId))] },
+    },
+    data: { projectId: toProjectId, movedFromProjectId: fromProjectId },
+  })
+}
+
 /** Moves ad-hoc session tasks and attempts created on the old Run/Issue to the new Run/Issue. */
 async function moveSessionTasks(
   tx: Prisma.TransactionClient,
@@ -1813,6 +1845,14 @@ export async function start(
           ...identityPatch(input.identity, existingByRef),
         },
       })
+      if (moved)
+        await moveRuntimeProject(
+          tx,
+          tenantId,
+          existingByRef.id,
+          existingByRef.run.projectId,
+          moved.projectId
+        )
       if (moved && moved.issueId !== previousIssueId) {
         await moveSessionTasks(
           tx,
@@ -1928,9 +1968,9 @@ export async function start(
             return fail('agent-sessions/project-required', {
               param: 'projectKey',
             })
-          const refHarness = input.parent.nativeRef
-            .slice(0, input.parent.nativeRef.indexOf(':'))
-            .toLowerCase()
+          const refHarness = harnessCatalogKey(
+            input.parent.nativeRef.slice(0, input.parent.nativeRef.indexOf(':'))
+          )
           const createdParent = await createRootSessionFromContext(
             tx,
             tenantId,
@@ -2588,6 +2628,13 @@ export async function update(
       },
     })
     if (moved) {
+      await moveRuntimeProject(
+        tx,
+        tenantId,
+        id,
+        row.run.projectId,
+        moved.projectId
+      )
       await moveSessionTasks(
         tx,
         row,

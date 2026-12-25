@@ -14,10 +14,10 @@ Claude Duet: the Briefs of Phases 1 to 12 are as they were first written. Phases
 
 | Phase | Branch | Pull request | Status |
 | --- | --- | --- | --- |
-| 1 | `feature/low-friction-agent-launches-01-independent-orchestrators` | 595 | In review |
-| 2 | `feature/low-friction-agent-launches-02-harness-and-activity` | | Ready |
-| 3 | `feature/low-friction-agent-launches-03-unavailable-876` | 601 | In review |
-| 4 | `feature/low-friction-agent-launches-04-record-calls` | 604 | In review |
+| 1 | `feature/low-friction-agent-launches-01-independent-orchestrators` | 595 | Merged |
+| 2 | `feature/low-friction-agent-launches-02-harness-and-activity` | 599 | Merged |
+| 3 | `feature/low-friction-agent-launches-03-unavailable-876` | 601 | Merged |
+| 4 | `feature/low-friction-agent-launches-04-record-calls` | 604 | Merged |
 | 5 | `feature/low-friction-agent-launches-05-agent-types` | | After Phase 1 |
 | 6 | `feature/low-friction-agent-launches-06-launch-check` | | After Phase 5 |
 | 7 | `feature/low-friction-agent-launches-07-end-states` | | After Phase 5 |
@@ -27,12 +27,13 @@ Claude Duet: the Briefs of Phases 1 to 12 are as they were first written. Phases
 | 11 | `feature/low-friction-agent-launches-11-plan-import-and-finalize` | | Ready |
 | 12 | `feature/low-friction-agent-launches-12-local-checks` | | Ready |
 | 13 | None | | After the release |
-| 14 | `feature/low-friction-agent-launches-14-context-and-reports` | | Ready |
-| 15 | `feature/low-friction-agent-launches-15-launch-answers` | | Ready |
-| 16 | `feature/low-friction-agent-launches-16-moved-sessions` | | After Phase 1 |
-| 17 | `feature/low-friction-agent-launches-17-old-fixes` | | Ready |
-| 18 | `feature/low-friction-agent-launches-18-mcp-operations` | | Ready |
-| 19 | `feature/low-friction-agent-launches-19-run-states` | | Ready |
+| 14 | `feature/low-friction-agent-launches-14-context-and-reports` | with Phase 20 | Merged |
+| 15 | `feature/low-friction-agent-launches-15-launch-answers` | with Phase 20 | Merged |
+| 16 | `feature/low-friction-agent-launches-16-moved-sessions` | with Phase 20 | Merged |
+| 17 | `feature/low-friction-agent-launches-17-old-fixes` | 597 | Merged |
+| 18 | `feature/low-friction-agent-launches-18-mcp-operations` | 593 | Merged |
+| 19 | `feature/low-friction-agent-launches-19-run-states` | 598 | Merged |
+| 20 | `feature/low-friction-agent-launches-20-local-phases` | | In review |
 
 Every pull request goes into `feature/low-friction-agent-launches`.
 

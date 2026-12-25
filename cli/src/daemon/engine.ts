@@ -41,8 +41,8 @@ import type {
   ExecutionReport,
 } from '@876/projects'
 
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import { discardWorkerPrompt } from '../harnesses/worker-prompt-input.js'
-import { catalogHarnessKey } from '../harness.js'
 import type { HookEvent, HookHarness } from '../integration/hook-normalize.js'
 
 import {
@@ -2299,7 +2299,13 @@ export class Engine {
     for (const worker of this.options.externalBoardWorkers?.() ?? []) {
       if (known.has(worker.key)) continue
       known.add(worker.key)
-      live.push(worker)
+      // The board's schema is strict: send only its fields, never the
+      // runtime's own entry, which carries more.
+      live.push({
+        key: worker.key,
+        pid: worker.pid ?? null,
+        startTime: worker.startTime ?? null,
+      })
     }
     return {
       capacity: {
@@ -2875,7 +2881,7 @@ export class Engine {
             pidStartTime: child.startTime,
             machineId: this.options.machineId,
             ...(launch.harness
-              ? { harness: catalogHarnessKey(launch.harness) }
+              ? { harness: harnessCatalogKey(launch.harness) }
               : {}),
             ...(launch.account ? { account: launch.account } : {}),
             ...(launch.accountRef ? { accountRef: launch.accountRef } : {}),
@@ -4436,6 +4442,19 @@ export class Engine {
   }
 
   /** Records report IDs returned by the durable report outbox. */
+  /**
+   * The API refused a session's events because its observer stopped. While the
+   * process lives, the tap registers a new observer for the events that follow.
+   */
+  onObserverGone(executionId: string, observerId: string): void {
+    const entry = this.byExecution(executionId)
+    if (!entry || this.observers.get(entry.id) !== observerId) return
+    this.observers.delete(entry.id)
+    if (!this.isCurrentRunning(entry)) return
+    this.launchTapRuntime.get(entry.id)?.forgetObserver?.()
+    this.taps.get(entry.id)?.forgetObserver()
+  }
+
   async onDelivered(op: QueuedOp, result: Extract<Delivery, { ok: true }>) {
     if (op.kind !== 'report' || !result.reportId) return
     const entry = this.byExecution(op.executionId)

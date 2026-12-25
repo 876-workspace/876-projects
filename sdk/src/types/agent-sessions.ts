@@ -27,8 +27,10 @@ export type AgentSessionOutcome = (typeof AGENT_SESSION_OUTCOMES)[number]
 export type AgentSessionState = 'active' | 'idle' | 'stalled' | 'ended'
 export const AGENT_SESSION_ACTIVE_MS = 2 * 60_000
 export const AGENT_SESSION_IDLE_MS = 15 * 60_000
-export const AGENT_PROCESS_STALE_MS = 180_000
-export const AGENT_PROCESS_LOST_MS = 600_000
+/** How often the daemon refreshes a running process's heartbeat. */
+export const AGENT_PROCESS_HEARTBEAT_MS = 5 * 60_000
+/** A process heartbeat goes stale after two missed beats plus one minute. */
+export const AGENT_PROCESS_STALE_MS = 2 * AGENT_PROCESS_HEARTBEAT_MS + 60_000
 export const RUNTIME_STATUSES = [
   'pending',
   'starting',
@@ -235,7 +237,8 @@ export interface AgentSessionRuntime {
     category: string | null
     startedAt: string
   } | null
-  filesTouched: { count: number; recent: string[] }
+  /** `count` is null when no observer reports this session's tool. */
+  filesTouched: { count: number | null; recent: string[] }
   tokens: { in: number; out: number; cached: number } | null
   lastActivityAt: string | null
   waiting: {

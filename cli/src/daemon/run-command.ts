@@ -31,11 +31,8 @@ import {
 } from '@876/projects'
 
 import type { HostEnvironment } from '../env.js'
-import {
-  catalogHarnessKey,
-  launchHarnessId,
-  type HarnessId,
-} from '../harness.js'
+import { type HarnessId } from '../harness.js'
+import { harnessCatalogKey, launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { findBinary } from '../harnesses/shared.js'
 import { forwardCodexMcpEnv } from '../harnesses/command.js'
 import {
@@ -952,13 +949,13 @@ async function runAttached(
       pid: launched.pid,
       pidStartTime: startTime,
       ...(account ? { account } : {}),
-      harness: catalogHarnessKey(target.harness),
+      harness: harnessCatalogKey(target.harness),
       model: recorded,
       ...(recorded
         ? {
             launchSelection: {
               source: 'run-attach' as const,
-              harness: catalogHarnessKey(target.harness),
+              harness: harnessCatalogKey(target.harness),
               model: recorded,
               ...(target.route.effort ? { effort: target.route.effort } : {}),
               ...(target.route.account &&

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { unfinishedChildren, agentSessionState, isActiveAgentSession, isFailedLaunch, AGENT_SESSION_ACTIVE_MS, AGENT_SESSION_IDLE_MS, AGENT_PROCESS_STALE_MS, AGENT_PROCESS_LOST_MS, RUNTIME_STATUSES, RUNTIME_AUTHORITIES, type AgentSession } from './agent-sessions.js'
+import { unfinishedChildren, agentSessionState, isActiveAgentSession, isFailedLaunch, AGENT_SESSION_ACTIVE_MS, AGENT_SESSION_IDLE_MS, AGENT_PROCESS_STALE_MS, RUNTIME_STATUSES, RUNTIME_AUTHORITIES, type AgentSession } from './agent-sessions.js'
 
 it.each(['command-not-accepted', 'startup-failed'] as const)('recognizes %s as a failed launch', (reason) => {
   expect(isFailedLaunch({
@@ -94,8 +94,7 @@ describe('agentSessionState', () => {
     const start = Date.parse(startedAt)
     const base = { startedAt, lastActivityAt: null, endedAt: null }
 
-    expect(AGENT_PROCESS_STALE_MS).toBe(180_000)
-    expect(AGENT_PROCESS_LOST_MS).toBe(600_000)
+    expect(AGENT_PROCESS_STALE_MS).toBe(660_000)
     expect(RUNTIME_STATUSES).toContain('lost')
     expect(RUNTIME_AUTHORITIES).toContain('observed')
 
@@ -124,7 +123,21 @@ describe('agentSessionState', () => {
       ).toBe('active')
     }
 
-    // Once heartbeat is >= AGENT_PROCESS_STALE_MS (180s) old, falls back to lastActivityAt age rule (stalled after 15m)
+    // A managed worker between two heartbeats, with one beat missed, is not stalled
+    expect(
+      agentSessionState(
+        {
+          ...base,
+          process: {
+            status: 'running',
+            heartbeatAt: new Date(twentyMinLater - 10 * 60_000).toISOString(),
+          },
+        },
+        twentyMinLater
+      )
+    ).toBe('idle')
+
+    // Once heartbeat is >= AGENT_PROCESS_STALE_MS (11 min) old, falls back to lastActivityAt age rule (stalled after 15m)
     const staleHb = new Date(
       twentyMinLater - AGENT_PROCESS_STALE_MS
     ).toISOString()

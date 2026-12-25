@@ -74,13 +74,20 @@ function capitalizeRole(role: string): string {
   return `${words[0]?.toLocaleUpperCase()}${words.slice(1)}`
 }
 
-/** A queued worker has no harness yet; saying "Unknown harness" is noise. */
+/**
+ * A queued worker has no harness yet; saying "Unknown harness" is noise. A
+ * launch that failed before a tool was chosen did not start.
+ */
 export const shownHarness = (
-  execution: Pick<PresenceExecution, 'queued' | 'harnessName'>
+  execution: Pick<PresenceExecution, 'queued' | 'launchFailed' | 'harnessName'>
 ) =>
-  execution.queued && execution.harnessName === UNKNOWN_HARNESS
-    ? null
-    : execution.harnessName
+  execution.harnessName !== UNKNOWN_HARNESS
+    ? execution.harnessName
+    : execution.queued
+      ? null
+      : execution.launchFailed
+        ? 'Not started'
+        : execution.harnessName
 
 export function agentChipLabel(
   execution: PresenceExecution,

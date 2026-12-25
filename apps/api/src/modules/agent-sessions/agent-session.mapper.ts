@@ -266,8 +266,10 @@ function resolveCurrentTool(
 
 function resolveFilesTouched(
   items: readonly RuntimeItemInput[],
-  events: readonly RuntimeEventInput[]
+  events: readonly RuntimeEventInput[],
+  observed: boolean
 ): AgentSessionRuntime['filesTouched'] {
+  if (!observed) return { count: null, recent: [] }
   const batches: { at: number; paths: string[] }[] = []
   for (const item of items) {
     const paths = readFilePathsAttr(item.safeAttributesJson)
@@ -538,7 +540,11 @@ function buildRuntimeSummary(
     observerHealth: resolveObserverHealth(inputs.projection),
     openTurnStartedAt: iso(inputs.projection?.openTurnStartedAt ?? null),
     currentTool: resolveCurrentTool(sortedItems),
-    filesTouched: resolveFilesTouched(sortedItems, sortedEvents),
+    filesTouched: resolveFilesTouched(
+      sortedItems,
+      sortedEvents,
+      isObserved(inputs)
+    ),
     tokens: resolveTokens(sortedItems, sortedEvents),
     lastActivityAt: resolveRuntimeLastActivityAt(row, inputs.projection),
     waiting: resolveWaiting(
@@ -787,22 +793,42 @@ export function mapSessionStatus(
 }
 
 /**
- * Five minutes without a RunTask change or a projects_session update is "No progress
- * reported". Server activity (the execution state) is a separate signal: the
- * two together tell a stuck worker apart from a quiet one.
+ * Five minutes without a RunTask change, a projects_session update, a runtime
+ * event, a tool call or hook activity is "No progress reported". A session
+ * whose tool has no observer has no such signals, so it reads `unknown`.
+ * Server activity (the execution state) is a separate signal: the two
+ * together tell a stuck worker apart from a quiet one.
  */
 export const NO_PROGRESS_MS = 5 * 60_000
 export function progressStatus(
   row: SessionRow,
-  now: number
+  now: number,
+  runtime: RuntimeInputs = EMPTY_RUNTIME_INPUTS
 ): NonNullable<AgentSession['progressStatus']> {
   const started = Number(row.startedAt ?? row.createdAt) * 1000
   const latest = Math.max(
     started,
     Number(row.lastSessionUpdateAt ?? 0) * 1000,
-    ...row.assignedTasks.map((task) => Number(task.updatedAt ?? 0) * 1000)
+    ...row.assignedTasks.map((task) => Number(task.updatedAt ?? 0) * 1000),
+    Number(runtime.projection?.lastRuntimeEventAt ?? 0) * 1000,
+    Number(runtime.projection?.lastMcpActivityAt ?? 0) * 1000,
+    ...runtime.items.map(
+      (item) => Number(item.endedAt ?? item.startedAt) * 1000
+    ),
+    ...runtime.events.map((event) => Number(event.occurredAt) * 1000)
   )
-  return now - latest >= NO_PROGRESS_MS ? 'no_progress' : 'reported'
+  if (now - latest < NO_PROGRESS_MS) return 'reported'
+  return isObserved(runtime) ? 'no_progress' : 'unknown'
+}
+
+/** Whether an observer reports runtime activity for this session's tool. */
+function isObserved(runtime: RuntimeInputs): boolean {
+  return (
+    runtime.projection?.observerHealth != null ||
+    runtime.projection?.lastRuntimeEventAt != null ||
+    runtime.items.length > 0 ||
+    runtime.events.length > 0
+  )
 }
 /**
  * Ordered candidate names for what the agent is doing (see
@@ -993,7 +1019,11 @@ export function mapSession(
     stage: (row.sessionStage ?? 'implementing') as AgentSessionStage,
     executionStatus: row.status,
     state,
-    progressStatus: progressStatus(row, now),
+    progressStatus: progressStatus(
+      row,
+      now,
+      runtimeInputs ?? EMPTY_RUNTIME_INPUTS
+    ),
     outcome: row.sessionOutcome as AgentSessionOutcome | null,
     endReason,
     launchFailed: isFailedLaunch({

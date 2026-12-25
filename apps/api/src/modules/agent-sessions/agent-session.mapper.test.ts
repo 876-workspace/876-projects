@@ -337,7 +337,7 @@ describe('mapSession runtimeSummary', () => {
       observerHealth: null,
       openTurnStartedAt: null,
       currentTool: null,
-      filesTouched: { count: 0, recent: [] },
+      filesTouched: { count: null, recent: [] },
       tokens: null,
       lastActivityAt: null,
       waiting: null,

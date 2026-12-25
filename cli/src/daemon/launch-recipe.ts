@@ -30,7 +30,7 @@ import {
 } from './delegation-access.js'
 import { getHarnessAuthCheckCommand, runPreflight } from './preflight.js'
 import { detectAccounts, resolveRouteAccount } from './accounts.js'
-import { launchHarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { launchModel } from '../model-token.js'
 import { buildChildEnv } from './child-env.js'
 import { headlessInstallEnv } from './root-sandbox.js'

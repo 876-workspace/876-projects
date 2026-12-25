@@ -118,7 +118,7 @@ describe('unknown field errors', () => {
         ? query.issues.map((issue) => issue.message).join('\n')
         : (deferredInputError(query.value) ?? '')
       expect(queryMessage).toContain('unknown field query')
-      expect(queryMessage).toContain('q (search field)')
+      expect(queryMessage).toMatch(/allowed fields: .*\bsearch\b/)
     } finally {
       await g.close()
     }

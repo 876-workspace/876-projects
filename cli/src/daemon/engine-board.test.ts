@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { daemonPaths } from '@876/projects/agent-daemon'
+import { claimExecutionRequestSchema } from '@876/projects'
 
 import {
   roundOf,
@@ -420,8 +421,14 @@ describe('board plumbing', () => {
       now: () => clock,
       maxWorkers: 3,
       externalWorkers: () => rexRunning,
+      // Rex's own entries carry more than the board's strict schema allows.
       externalBoardWorkers: () => [
-        { key: 'agex_rex', pid: 4321, startTime: null },
+        {
+          key: 'agex_rex',
+          executionId: 'agex_rex',
+          pid: 4321,
+          startTime: null,
+        } as { key: string; pid: number; startTime: null },
       ],
     })
     expect(await engine.headroom()).toMatchObject({ workers: 1, maxWorkers: 3 })
@@ -437,6 +444,10 @@ describe('board plumbing', () => {
         { key: 'agex_rex', pid: 4321, startTime: null },
       ])
     )
+    // Regression: the API refused every board update with an unknown key.
+    expect(
+      claimExecutionRequestSchema.safeParse(context).error
+    ).toBeUndefined()
     clock += BOARD_RENEW_MS
     await engine.admitQueued()
     expect(calls.renews.at(-1)!.live).toEqual(

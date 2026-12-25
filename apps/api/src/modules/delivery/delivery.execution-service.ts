@@ -1,3 +1,4 @@
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import {
   canonicalExternalPullRequest,
   EXTERNAL_WORK_SOURCE_PREFIX,
@@ -2069,9 +2070,9 @@ export async function joinBriefAttempt(
       if (openParent) {
         parentExecutionId = openParent.id
       } else {
-        const refHarness = body.parent.nativeRef
-          .slice(0, body.parent.nativeRef.indexOf(':'))
-          .toLowerCase()
+        const refHarness = harnessCatalogKey(
+          body.parent.nativeRef.slice(0, body.parent.nativeRef.indexOf(':'))
+        )
         const { start: startAgentSession } =
           await import('../agent-sessions/agent-session.service.js')
         const parentSessionResult = await startAgentSession(organizationId, {

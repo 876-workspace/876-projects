@@ -547,7 +547,10 @@ export async function sessionDetails(
         WHERE e.detailed AND ${input.timestamp} - greatest(
           coalesce(e.started_at, e.created_at), e.last_session_update_at,
           (SELECT max(t.updated_at) FROM projects_run_tasks t
-            WHERE t.tenant_id = ${tenantId} AND t.assigned_execution_id = e.id)
+            WHERE t.tenant_id = ${tenantId} AND t.assigned_execution_id = e.id),
+          (SELECT greatest(p.last_runtime_event_at, p.last_mcp_activity_at)
+            FROM projects_execution_runtime_projections p
+            WHERE p.tenant_id = ${tenantId} AND p.execution_id = e.id)
         ) >= ${input.quietSeconds}
         ORDER BY e.id`,
       executions: Prisma.sql`

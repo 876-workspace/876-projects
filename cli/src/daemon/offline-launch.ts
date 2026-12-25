@@ -24,7 +24,7 @@ import {
 } from './delegation-access.js'
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './root-sandbox.js'
 import { findBinary } from '../harnesses/shared.js'
-import { launchHarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { resolveCheckedLaunchModel } from '../model-catalog.js'
 import { installConfigEnv, readAccountsForLaunch } from './accounts.js'
 import { launchModel } from '../model-token.js'

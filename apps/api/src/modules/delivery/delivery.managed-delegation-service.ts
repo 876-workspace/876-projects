@@ -1,3 +1,4 @@
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import {
   toDelegationStatus,
   launchRecipeSchema,
@@ -746,7 +747,10 @@ export async function createDelegation(
     // Fail open: a budget lookup failure never blocks a delegation.
   }
 
-  const requestedHarness = body.target?.harness ?? null
+  // Stored as its catalog key (D06), whatever name the launcher used.
+  const requestedHarness = body.target?.harness
+    ? harnessCatalogKey(body.target.harness)
+    : null
   const requestedModel = body.target?.model ?? null
   // Without a model the route is chosen on the daemon, which checks every rule
   // (including model families from the catalog) against the route it picks.

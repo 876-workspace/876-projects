@@ -1,3 +1,4 @@
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import {
   isTurnBoundaryKind,
   isWorkEvidenceKind,
@@ -373,9 +374,7 @@ function turnMaintainer(
   events: readonly RuntimeEventIngest[]
 ) {
   const nativeTurnIds = [
-    ...new Set(
-      events.filter((event) => !isBoundary(event)).map(nativeTurnOf)
-    ),
+    ...new Set(events.filter((event) => !isBoundary(event)).map(nativeTurnOf)),
   ]
   let open: Map<string | null, repository.ExecutionTurnRow> | null = null
   return async (event: RuntimeEventIngest) => {
@@ -557,15 +556,19 @@ export async function ingestRuntimeEvents(
   if (credential.error !== null) return { data: null, error: credential.error }
 
   const { observer } = credential.data
+  // A session moved to another project still sends events naming the old one.
+  const projectOfSession = (projectId: string | null | undefined) =>
+    projectId == null ||
+    projectId === observer.projectId ||
+    projectId === observer.movedFromProjectId
   if (
     body.events.some(
       (event) =>
         event.organizationId !== organizationId ||
-        event.harnessKey !== observer.harnessKey ||
+        harnessCatalogKey(event.harnessKey) !==
+          harnessCatalogKey(observer.harnessKey) ||
         event.externalSessionId !== observer.externalSessionId ||
-        (observer.projectId != null &&
-          event.projectId != null &&
-          event.projectId !== observer.projectId)
+        (observer.projectId != null && !projectOfSession(event.projectId))
     )
   )
     return {
@@ -584,7 +587,9 @@ export async function ingestRuntimeEvents(
     binding.projectId !== null &&
     body.events.some(
       (event) =>
-        event.projectId != null && event.projectId !== binding.projectId
+        event.projectId != null &&
+        event.projectId !== binding.projectId &&
+        !projectOfSession(event.projectId)
     )
   )
     return {
