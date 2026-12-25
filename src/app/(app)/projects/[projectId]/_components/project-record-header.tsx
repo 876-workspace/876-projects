@@ -7,17 +7,22 @@ import { ProjectHeader } from '@/features/projects/overview/project-header'
 import { RecordStepper } from '@/features/records/record-stepper'
 import { loadProject } from '@/lib/records/loaders'
 
-import { projectRecordActions } from '../_lib/project-actions'
+import {
+  projectQuickActions,
+  projectRecordActions,
+} from '../_lib/project-actions'
 
 /** The project's header, drawn by its layout. */
 export async function ProjectRecordHeader({
   orgId,
   projectId,
   canEdit,
+  canViewIssues,
 }: {
   orgId: string
   projectId: string
   canEdit: boolean
+  canViewIssues: boolean
 }) {
   const result = await loadProject(orgId, decodeURIComponent(projectId))
   if (result.error?.code === 'projects/project-not-found') notFound()
@@ -39,6 +44,7 @@ export async function ProjectRecordHeader({
         canEdit={canEdit}
         memberLabels={members.labels}
         actions={projectRecordActions({ id: project.id, canEdit })}
+        quickActions={projectQuickActions({ id: project.id, canViewIssues })}
         controls={
           <>
             <SubscribeButton subjectType="project" subjectId={project.id} />

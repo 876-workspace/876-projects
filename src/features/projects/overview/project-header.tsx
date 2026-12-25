@@ -29,6 +29,7 @@ export function ProjectHeader({
   canEdit,
   memberLabels,
   actions = [],
+  quickActions = [],
   controls,
 }: {
   project: Project
@@ -36,6 +37,8 @@ export function ProjectHeader({
   memberLabels: Readonly<Record<string, string>>
   /** Built on the server after its checks. */
   actions?: readonly PageAction[]
+  /** The phone's round buttons under the hero. */
+  quickActions?: readonly PageAction[]
   /** Inline controls under the header (Follow), and client islands. */
   controls?: ReactNode
 }) {
@@ -86,6 +89,7 @@ export function ProjectHeader({
         ]}
         actions={headerActions}
       />
+      <RecordDetail.QuickActions actions={quickActions} />
       {controls ? (
         <div className="flex flex-wrap items-center gap-2">{controls}</div>
       ) : null}

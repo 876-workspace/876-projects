@@ -35,7 +35,7 @@ const row: Row = {
 afterEach(() => vi.useRealTimers())
 
 describe('PhoneRecordRow', () => {
-  it('lays out primary, amount, secondary and meta on two lines', () => {
+  it('keeps one trailing value and moves the meta to the muted line', () => {
     const { container } = render(
       <PhoneRecordRow row={row} definition={definition} />
     )
@@ -46,8 +46,8 @@ describe('PhoneRecordRow', () => {
         ?.textContent
     expect(part('primary')).toBe('Acme Ltd')
     expect(part('amount')).toBe('$1,250.00')
-    expect(part('secondary')).toBe('INV-000091 · Overdue 12 days')
-    expect(part('meta')).toBe('Due 1 Dec')
+    expect(part('secondary')).toBe('INV-000091 · Overdue 12 days · Due 1 Dec')
+    expect(part('meta')).toBeUndefined()
   })
 
   it('opens the actions on a 500ms long press and from the context-menu key', () => {

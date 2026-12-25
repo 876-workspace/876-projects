@@ -13,6 +13,7 @@ import type { ServedRows } from '@/lib/views/view-list-request'
 import { choiceLabel, NONE } from './list-cells'
 import { ListSection } from './list-section'
 import type { ListDefinition, ListPage } from './list-types'
+import { UnlessViewSays } from './unless-view-says'
 
 const formatTime = (timestamp: number) =>
   `${formatDay(timestamp)} ${new Date(timestamp * 1000)
@@ -70,7 +71,11 @@ function deliveryDefinition(
         `Attempt ${row.attempt}`,
         row.responseCode === null ? null : `Response ${row.responseCode}`,
       ],
-      meta: (row) => <Status delivery={row} />,
+      meta: (row) => (
+        <UnlessViewSays status={statusOf(row)}>
+          <Status delivery={row} />
+        </UnlessViewSays>
+      ),
     }),
     rowActions: (row) =>
       statusOf(row) === 'failed'

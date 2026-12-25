@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { createElement, type ReactNode } from 'react'
 
+import { Mail } from '@/components/ui/icons'
 import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { Badge } from '@/design-system/primitives/badge'
 import { RecordSectionTabs } from '@/features/records/record-section-tabs'
@@ -8,6 +9,9 @@ import { memberName, memberRoleLabel } from '../../_lib/member-utils.js'
 import type { OrgMember } from '@/types/users'
 
 import { MemberAvatar } from '../../_components/member-avatar.js'
+
+/** Built once at module scope: action icons travel through the phone registry. */
+const EMAIL_ICON = createElement(Mail, { 'aria-hidden': true })
 
 export function MemberCard({
   membershipId,
@@ -61,6 +65,22 @@ export function MemberCardHeader({ member }: { member: OrgMember }) {
           member.email ?? `@${member.user_id}`,
           member.position ?? memberRoleLabel(member.role),
         ]}
+      />
+      <RecordDetail.QuickActions
+        actions={
+          member.email
+            ? [
+                {
+                  id: 'user.email',
+                  kind: 'link',
+                  href: `mailto:${member.email}`,
+                  label: 'Email',
+                  icon: EMAIL_ICON,
+                  placement: 'secondary',
+                },
+              ]
+            : []
+        }
       />
     </>
   )

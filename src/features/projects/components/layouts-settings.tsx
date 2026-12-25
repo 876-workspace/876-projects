@@ -9,6 +9,7 @@ import { CompleteList } from '@/features/lists/complete-list'
 import { ListRowMenu, phoneRowActions } from '@/features/lists/list-row-menu'
 import { RecordName } from '@/features/lists/list-cells'
 import type { ListRowAction } from '@/features/lists/list-types'
+import { useConfirm } from '@/features/lists/use-confirm'
 import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
 import type { ListLoadError } from '@/design-system/adaptive/resource-list/types'
 import { Callout } from '@/design-system/data/callout'
@@ -67,6 +68,7 @@ export function LayoutsSettings({
   const router = useRouter()
   const [pendingId, setPendingId] = useState<string | null>(null)
   const [error, setError] = useState<ClientAppError | null>(null)
+  const { ask, dialog } = useConfirm()
 
   const rows = useMemo<Row[]>(
     () =>
@@ -122,7 +124,13 @@ export function LayoutsSettings({
           label: 'Remove',
           disabled,
           destructive: true,
-          onSelect: () => void run(row.id, layoutsClient.delete),
+          onSelect: () =>
+            ask({
+              title: `Remove ${row.name}?`,
+              description: 'This can’t be undone.',
+              submitLabel: 'Remove',
+              run: () => void run(row.id, layoutsClient.delete),
+            }),
         },
       ]
     }
@@ -176,7 +184,7 @@ export function LayoutsSettings({
         actions: (row: Row) => phoneRowActions(actionsOf(row)),
       },
     }
-  }, [pendingId, router, stored])
+  }, [ask, pendingId, router, stored])
 
   return (
     <CompleteList
@@ -194,6 +202,7 @@ export function LayoutsSettings({
           {error.message}
         </Callout>
       ) : null}
+      {dialog}
     </CompleteList>
   )
 }

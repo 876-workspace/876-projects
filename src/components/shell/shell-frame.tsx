@@ -21,7 +21,6 @@ import { ProjectsShortcutsHost } from '@/features/projects/shortcuts/shortcuts-h
 import { GlobalTimer } from '@/features/time/components/global-timer'
 import { UsageControl } from '@/features/usage/usage-control'
 import { usageRingVisible } from '@/features/usage/usage-visibility'
-import { cn } from '@/lib/utils'
 import { relatedRowsHref } from '@/lib/views/related-rows-href'
 import type { ShellFrameData } from '@/types/shell-frame'
 import type { UsageViewer } from '@/types/usage'
@@ -165,13 +164,19 @@ function useUsageRing(navigation: NavGroupDefinition[]): boolean {
 export function FramePhoneShell({
   navigation,
   viewer,
+  canTrackTime,
   ...props
-}: Omit<ComponentProps<typeof PhoneShell>, 'status' | 'navigation'> & {
+}: Omit<
+  ComponentProps<typeof PhoneShell>,
+  'status' | 'timer' | 'navigation'
+> & {
   navigation: NavGroupDefinition[]
   viewer: UsageViewer
+  canTrackTime: boolean
 }) {
   const entries = useNavigation(navigation)
   const showUsageRing = useUsageRing(entries)
+  const viewerKey = JSON.stringify([viewer.orgId, viewer.userId])
   return (
     <PhoneShell
       {...props}
@@ -179,10 +184,14 @@ export function FramePhoneShell({
       status={
         showUsageRing ? (
           <CompactOnly>
-            <UsageControl
-              key={JSON.stringify([viewer.orgId, viewer.userId])}
-              viewer={viewer}
-            />
+            <UsageControl key={viewerKey} viewer={viewer} />
+          </CompactOnly>
+        ) : null
+      }
+      timer={
+        canTrackTime ? (
+          <CompactOnly>
+            <GlobalTimer key={`timer:${viewerKey}`} />
           </CompactOnly>
         ) : null
       }
@@ -190,6 +199,7 @@ export function FramePhoneShell({
   )
 }
 
+/** The desktop usage ring and timer; a phone has them in its top bar. */
 export function FrameFloatStrip({
   navigation,
   viewer,
@@ -203,19 +213,19 @@ export function FrameFloatStrip({
   if (!canTrackTime && !showUsageRing) return null
   const viewerKey = JSON.stringify([viewer.orgId, viewer.userId])
   return (
-    <div
-      className={cn('ds-float-strip', !canTrackTime && 'compact:hidden')}
-      data-timer={canTrackTime ? '' : undefined}
-    >
-      <div className="ds-float-strip-inner">
-        {showUsageRing ? (
-          <RegularOnly>
+    <RegularOnly>
+      <div
+        className="ds-float-strip compact:hidden"
+        data-timer={canTrackTime ? '' : undefined}
+      >
+        <div className="ds-float-strip-inner">
+          {showUsageRing ? (
             <UsageControl key={viewerKey} viewer={viewer} />
-          </RegularOnly>
-        ) : null}
-        {canTrackTime ? <GlobalTimer key={viewerKey} /> : null}
+          ) : null}
+          {canTrackTime ? <GlobalTimer key={`timer:${viewerKey}`} /> : null}
+        </div>
       </div>
-    </div>
+    </RegularOnly>
   )
 }
 

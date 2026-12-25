@@ -81,7 +81,6 @@ Repairs after the lists were first run in a browser, which a sync must keep:
 - `components/ui/views/use-resource-view.ts`: a link that cannot be read keeps the view it names.
 - `design-system/views/resource-view-parts.tsx`: such a link says "This filter is not valid", not that the view needs repair.
 - `design-system/data/view-heading.tsx`: the title stays on one line.
-- `theme/adaptive.css`: on a phone the timer shares the top bar's row.
 - `adaptive/states/list-states.tsx`, `adaptive/resource-list/{list-state-view.tsx,types.ts}`: an empty default view that leaves records out says "No active …" and offers all of them.
 
 ## Table
@@ -185,6 +184,16 @@ Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui
 | `components/ui/not-found/resource-not-found.tsx`                                                         | `onViewed` is stored in an effect, not during render.                                                                                                                                                                                                                   | Projects' React lint rules refuse a ref written during render.                                                                                                                                                                                                                                                  |
 
 Left for later interface standard phases, although Console changed them between the two commits: the loading ring, the saving button and the error notice copy (Phase 14: `primitives/button.tsx`, `overlays/sonner.tsx`, `layout/app-error.tsx`, `overlay/overlay-parts.tsx`, `resource-list/list-state-view.tsx`, `resource-list/phone-list-body.tsx`, `adaptive/collection-section/`, `adaptive/pickers/`). `pwa/chunk-reload.ts` stays: Console moved it to its shared UI package without changing what it does. `primitives/org-avatar.tsx` stays for the design page.
+
+## Phone shell
+
+Added in the interface standard plan's Phase 13. The top bar's reserve is Console's again: a root list's title sits under the capsule, not beside it.
+
+| File                                                  | Difference from Console                                                                                                                                                                                                  |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `components/shell/shell-frame.tsx`, `phone-shell.tsx` | The usage ring and the time tracker are items of the capsule's status slot. The ring follows the top bar's configuration; the timer is in every bar, and takes no room while no timer runs. More has a Time tracker row. |
+| `theme/adaptive.css`                                  | An empty status slot, and a capsule with nothing else, are hidden. The capsule's 40px buttons have a 44px tap area. A running timer is drawn in the accent colour.                                                       |
+| `components/ui/phone-list/phone-record-row.tsx`       | The title takes up to two lines over one muted line, with one trailing value. A row with an amount and a meta puts the meta at the end of the muted line. Console draws two one-line rows with a value on each.          |
 
 ## Tokens added to `theme/tokens.css` (D04)
 

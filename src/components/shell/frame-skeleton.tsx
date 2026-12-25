@@ -118,7 +118,7 @@ export function FrameSkeleton({ sidebarOpen }: { sidebarOpen: boolean }) {
             <div
               data-slot="topbar-space"
               data-console-ds=""
-              data-reserve="float"
+              data-reserve="bar"
               className="ds-topbar-space"
             />
             <div data-slot="topbar" data-console-ds="" className="ds-topbar">

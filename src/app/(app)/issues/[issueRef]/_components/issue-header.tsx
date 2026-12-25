@@ -12,7 +12,7 @@ import { Badge } from '@/design-system/primitives/badge'
 import { issueStatusTone } from '@/features/projects/status-tones'
 import { claimsSummary } from '@/features/fleet/issue-claim-label'
 
-import { issueRecordActions } from '../_lib/issue-actions'
+import { issueQuickActions, issueRecordActions } from '../_lib/issue-actions'
 
 /** Who holds the issue's live claims now (a server render reads the clock once). */
 function currentClaims(claims: Issue['claims']) {
@@ -25,6 +25,7 @@ export type IssueHeaderProps = {
   controls?: ReactNode
   parentIssue?: Issue | null
   canEdit?: boolean
+  canComment?: boolean
   revision?: number
 }
 
@@ -38,6 +39,7 @@ export function IssueHeader({
   controls,
   parentIssue,
   canEdit = false,
+  canComment = false,
   revision = issue.revision,
 }: IssueHeaderProps) {
   const claimedBy = currentClaims(issue.claims)
@@ -102,6 +104,13 @@ export function IssueHeader({
           ) : null,
         ]}
         actions={issueRecordActions({ identifier: issue.identifier, canEdit })}
+      />
+      <RecordDetail.QuickActions
+        actions={issueQuickActions({
+          identifier: issue.identifier,
+          canComment,
+          canEdit,
+        })}
       />
       {controls ? (
         <div

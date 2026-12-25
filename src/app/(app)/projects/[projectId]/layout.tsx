@@ -2,7 +2,7 @@ import { Suspense, type ReactNode } from 'react'
 
 import { Skeleton } from '@/design-system/data/skeleton'
 import { RecordChrome } from '@/features/records/record-chrome'
-import { canAccess } from '@/lib/auth/access-context'
+import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import { recordViewer } from '@/lib/records/access'
 
 import { ProjectRecordHeader } from './_components/project-record-header'
@@ -31,6 +31,10 @@ export default async function ProjectLayout({
                 orgId={viewer.orgId}
                 projectId={projectId}
                 canEdit={canAccess(viewer.access, 'projects.edit')}
+                canViewIssues={
+                  canAccessModule(viewer.access, 'issues') &&
+                  canAccess(viewer.access, 'issues.view')
+                }
               />
             </Suspense>
             <Suspense fallback={<Skeleton className="h-11" />}>

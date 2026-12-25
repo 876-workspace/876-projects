@@ -9,6 +9,7 @@ import type { ServedRows } from '@/lib/views/view-list-request'
 import { choiceLabel, NONE } from './list-cells'
 import { ListSection } from './list-section'
 import type { ListDefinition, ListPage } from './list-types'
+import { UnlessViewSays } from './unless-view-says'
 
 const formatTime = (timestamp: number) =>
   `${formatDay(timestamp)} ${new Date(timestamp * 1000)
@@ -52,7 +53,11 @@ const definition: ListDefinition<AutomationRunListRow> = {
   phoneRow: () => ({
     primary: (run) => formatTime(run.startedAt),
     secondary: (run) => [run.errorCode, `Attempt ${run.attempt}`],
-    meta: (run) => <Status run={run} />,
+    meta: (run) => (
+      <UnlessViewSays status={run.status}>
+        <Status run={run} />
+      </UnlessViewSays>
+    ),
   }),
 }
 

@@ -5,6 +5,10 @@ import { formatAgentBrief } from '@876/projects/agent-brief'
 import { projectsWebOrigin } from '@876/projects/shared/projects-origins'
 
 import { MoreHorizontalIcon } from '@/components/ui/icons'
+import {
+  CompactOnly,
+  RegularOnly,
+} from '@/design-system/adaptive/environment/size-class-gate'
 import { Callout } from '@/design-system/data/callout'
 import {
   DropdownMenu,
@@ -88,6 +92,13 @@ export async function IssueRecordHeader({
     externalWorkItems: issue.externalWorkItems,
   })
 
+  const archiveAction = canEdit ? (
+    <IssueArchiveAction
+      identifier={issue.identifier}
+      archived={issue.archivedAt != null}
+    />
+  ) : null
+
   return (
     <>
       <RecordStepper
@@ -103,17 +114,14 @@ export async function IssueRecordHeader({
           lists.
         </Callout>
       ) : null}
-      {canEdit ? (
-        <IssueArchiveAction
-          identifier={issue.identifier}
-          archived={issue.archivedAt != null}
-        />
-      ) : null}
+      {/* A phone starts with the hero; the button follows it there. */}
+      {archiveAction ? <RegularOnly>{archiveAction}</RegularOnly> : null}
       <DropdownMenu>
         <IssueHeader
           issue={issue}
           parentIssue={parentResult.data}
           canEdit={canEdit}
+          canComment={canAccess(access, 'comments.create')}
           revision={issue.revision}
           controls={
             <>
@@ -177,6 +185,7 @@ export async function IssueRecordHeader({
             </>
           }
         />
+        {archiveAction ? <CompactOnly>{archiveAction}</CompactOnly> : null}
         <DropdownMenuContent align="end" className="w-64">
           <SubscribeButton
             subjectType="work-item"
