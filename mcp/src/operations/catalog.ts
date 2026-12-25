@@ -1775,6 +1775,10 @@ export const OPERATION_CATALOG: Readonly<Record<string, CatalogRecord>> = {
     effect: 'read',
     refParam: 'handoffId',
   },
+  'work_handoff.identify': {
+    route: 'write',
+    effect: 'write',
+  },
   'work_handoff.list': {
     route: 'read',
     effect: 'read',

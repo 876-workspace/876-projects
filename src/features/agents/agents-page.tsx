@@ -19,7 +19,11 @@ import { FleetFactsProvider } from './fleet/fleet-facts'
 import { SessionFleetLine } from './fleet/session-fleet-line'
 import { SessionTimeline } from './fleet/session-timeline'
 import { HandoffGroup } from './handoffs/handoff-group'
-import { filterHandoffs } from './handoffs/handoff-status'
+import { filterHandoffs, outsideRows } from './handoffs/handoff-status'
+import {
+  useOutsidePullRequests,
+  type InitialOutsidePullRequests,
+} from './handoffs/use-outside-pull-requests'
 import {
   useWorkHandoffs,
   type InitialHandoffs,
@@ -170,6 +174,7 @@ export function AgentsPage({
   description,
   showFilters = true,
   initialHandoffs,
+  initialOutside,
 }: {
   initialSessions: AgentSession[]
   initialSelectedId?: string
@@ -183,6 +188,8 @@ export function AgentsPage({
   showFilters?: boolean
   /** Work held by cloud agents; a page without it shows sessions only. */
   initialHandoffs?: InitialHandoffs
+  /** Pull requests nothing in 876 made; left out, none are shown. */
+  initialOutside?: InitialOutsidePullRequests
 }) {
   const [filters, setFilters] = useState<AgentFilters>({
     state: 'live',
@@ -244,6 +251,12 @@ export function AgentsPage({
     ...filters,
     createdByUserId: scope === 'me' ? viewer.id : null,
   })
+  const pulls = useOutsidePullRequests(
+    initialOutside,
+    generatedAt,
+    filters.projectId
+  )
+  const rows = outsideRows(pulls.pullRequests, filters, handoffs)
   useEffect(() => {
     if (!selectedId) return
     const controller = new AbortController()
@@ -412,9 +425,13 @@ export function AgentsPage({
     <HandoffGroup
       handoffs={handoffs}
       now={outside.now}
-      failed={outside.failed}
+      failed={outside.failed || pulls.failed}
       canManage={initialHandoffs?.canManage ?? false}
       onChanged={outside.change}
+      rows={rows}
+      pullRequests={pulls.pullRequests}
+      canIdentify={initialOutside?.canIdentify ?? false}
+      onIdentified={pulls.change}
     />
   )
   const userGroups = groupByMachine
@@ -562,7 +579,10 @@ export function AgentsPage({
             {handoffGroup}
             {userGroups.filter((user) => !user.isMe).map(renderUser)}
           </div>
-          {roots.length === 0 && handoffs.length === 0 && !live.failed ? (
+          {roots.length === 0 &&
+          handoffs.length === 0 &&
+          rows.length === 0 &&
+          !live.failed ? (
             <Card>
               <CardContent>
                 <Empty>

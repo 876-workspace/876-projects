@@ -1,7 +1,11 @@
 import Link from 'next/link'
-import type { WorkHandoff } from '@876/projects/contracts'
+import type { OutsidePullRequest, WorkHandoff } from '@876/projects/contracts'
 import { Badge } from '@/design-system/primitives/badge'
-import { HANDOFF_ITEM_STATUS, handoffAgo } from './handoff-status'
+import {
+  HANDOFF_ITEM_STATUS,
+  handoffAgo,
+  outsidePullRequestStatus,
+} from './handoff-status'
 
 const linkClass =
   'text-info focus-visible:outline-info rounded-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -15,9 +19,11 @@ function pullRequestLabel(url: string): string {
 export function HandoffItems({
   handoff,
   now,
+  pullRequests = [],
 }: {
   handoff: WorkHandoff
   now: number
+  pullRequests?: readonly OutsidePullRequest[]
 }) {
   return (
     <div className="space-y-4">
@@ -25,6 +31,12 @@ export function HandoffItems({
         {handoff.items.map((item) => {
           const status = HANDOFF_ITEM_STATUS[item.status]
           const at = item.finishedAt ?? item.messageAt ?? item.startedAt
+          // The agent may never have said which pull request it opened.
+          const open = pullRequests.find(
+            (pullRequest) => pullRequest.handoffPosition === item.position
+          )
+          const url = item.pullRequestUrl ?? open?.url
+          const review = open ? outsidePullRequestStatus(open) : null
           return (
             <li
               key={item.position}
@@ -56,16 +68,17 @@ export function HandoffItems({
                     {issueKey}
                   </Link>
                 ))}
-                {item.pullRequestUrl ? (
+                {url ? (
                   <a
-                    href={item.pullRequestUrl}
+                    href={url}
                     target="_blank"
                     rel="noreferrer"
                     className={linkClass}
                   >
-                    {pullRequestLabel(item.pullRequestUrl)}
+                    {pullRequestLabel(url)}
                   </a>
                 ) : null}
+                {review ? <span>{review.text}</span> : null}
                 {at === null ? null : (
                   <time
                     suppressHydrationWarning

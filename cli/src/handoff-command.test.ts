@@ -107,6 +107,15 @@ function setup(baseUrl = 'https://projects-api.example.test/') {
       )
     ),
   }
+  const identifyOutside = vi.fn(async () =>
+    ok({
+      number: 453,
+      title: 'Fix search',
+      agentName: 'Grok Bot',
+      model: 'model-1',
+      issueKeys: ['PRJ-9'],
+    })
+  )
   const projects = {
     projects: {
       list: vi.fn(async () => list([{ id: 'prj_1', key: 'PRJ' }])),
@@ -138,7 +147,7 @@ function setup(baseUrl = 'https://projects-api.example.test/') {
       },
     },
     delivery: {
-      workHandoffs,
+      workHandoffs: { ...workHandoffs, identifyOutside },
       phases: {
         briefs: vi.fn(async (_org: string, id: string) =>
           list(planBriefs[id] ?? [])
@@ -167,6 +176,7 @@ function setup(baseUrl = 'https://projects-api.example.test/') {
     )
   return {
     workHandoffs,
+    identifyOutside,
     projects,
     run,
     stdout: () => stdout.join('\n'),
@@ -591,5 +601,42 @@ describe('the other handoff commands', () => {
     ).toBe(1)
     expect(stderr.at(-1)).toContain('eight76 login')
     expect(out.log).not.toHaveBeenCalled()
+  })
+})
+
+describe('eight76 handoff identify', () => {
+  const PULL = 'https://github.com/example/repository/pull/453'
+
+  it('sends the agent, model and Issue of a pull request', async () => {
+    const t = setup()
+
+    expect(
+      await t.run(
+        'identify',
+        PULL,
+        '--agent',
+        'grok-bot',
+        '--model',
+        'model-1',
+        '--issue',
+        'PRJ-9'
+      )
+    ).toBe(0)
+
+    expect(t.identifyOutside).toHaveBeenCalledWith('org_1', {
+      pullRequestUrl: PULL,
+      agent: 'grok-bot',
+      model: 'model-1',
+      issue: 'PRJ-9',
+    })
+    expect(t.stdout()).toBe('#453 Fix search  Grok Bot, model-1  PRJ-9')
+  })
+
+  it('needs an agent', async () => {
+    const t = setup()
+
+    expect(await t.run('identify', PULL)).toBe(2)
+
+    expect(t.identifyOutside).not.toHaveBeenCalled()
   })
 })

@@ -2008,6 +2008,16 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
       },
       {
         routeTemplate:
+          '/v1/organizations/:organizationId/delivery/work-handoffs/outside',
+        path: () =>
+          `/v1/organizations/${ORG_ID}/delivery/work-handoffs/outside`,
+        checkLeak: (text, hidden, hiddenName) => {
+          expect(text).not.toContain(hidden.id)
+          expect(text).not.toContain(hiddenName)
+        },
+      },
+      {
+        routeTemplate:
           '/v1/organizations/:organizationId/delivery/usage/summary',
         path: () =>
           `/v1/organizations/${ORG_ID}/delivery/usage/summary?since=2026-10-01&until=2026-12-31&groupBy=project`,

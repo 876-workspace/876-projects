@@ -21,14 +21,15 @@ import { readProjectManifest } from './project-manifest.js'
 
 const AGENTS = externalWorkerHarnessSchema.options.join('|')
 
-const USAGE = `Usage: eight76 handoff <create|list|show|key|revoke|close>
+const USAGE = `Usage: eight76 handoff <create|list|show|key|revoke|close|identify>
   handoff create --plan <slug> [--briefs 1-6] --agent <${AGENTS}> [--model <name>] [--days 7] [--no-key] [--branch <name>] [--project <KEY>] [--json]
   handoff create --brief <id> [--brief <id> ...] --agent <${AGENTS}> [--model <name>] [--days 7] [--no-key] [--branch <name>] [--json]
   handoff list [--all] [--json]
   handoff show <id> [--json]
   handoff key <id> [--days 7] [--branch <name>] [--json]
   handoff revoke <id> [--json]
-  handoff close <id> [--json]`
+  handoff close <id> [--json]
+  handoff identify <pull request URL> --agent <${AGENTS}> [--model <name>] [--issue <key>] [--json]`
 
 type HandoffApi = Pick<
   NonNullable<Awaited<ReturnType<typeof resolveDelegationApi>>>,
@@ -579,6 +580,38 @@ async function runOne(
   )
 }
 
+/** Says by hand who opened a pull request 876 did not make. */
+async function runIdentify(api: Api, print: Printer, args: string[]) {
+  const flags = parseFlags(args, {
+    values: ['--agent', '--model', '--issue'],
+    id: true,
+  })
+  const harness = parseAgent(single(flags, '--agent'))
+  const model = single(flags, '--model')
+  const issue = single(flags, '--issue')
+  const pullRequest = unwrap(
+    await api.projects.delivery.workHandoffs.identifyOutside(
+      api.organizationId,
+      {
+        pullRequestUrl: flags.positional[0]!,
+        agent: harness,
+        ...(model ? { model } : {}),
+        ...(issue ? { issue } : {}),
+      }
+    ),
+    'identify the pull request'
+  )
+  if (flags.switches.has('--json'))
+    return print.log(JSON.stringify(pullRequest, null, 2))
+  print.log(
+    [
+      `#${pullRequest.number} ${pullRequest.title}`,
+      [pullRequest.agentName, pullRequest.model].filter(Boolean).join(', '),
+      ...pullRequest.issueKeys,
+    ].join('  ')
+  )
+}
+
 /**
  * `eight76 handoff`: gives a plan's Briefs to a cloud agent and follows the
  * work. The prompt is the only thing `create` and `key` write to stdout, so it
@@ -595,7 +628,7 @@ export async function commandHandoff(
     note: (line) => (out.error ?? console.error)(line),
   }
   const [command, ...rest] = args
-  const known = ['create', 'list', 'show', 'key', 'revoke', 'close']
+  const known = ['create', 'list', 'show', 'key', 'revoke', 'close', 'identify']
   if (!command || !known.includes(command)) {
     print.note(USAGE)
     return 2
@@ -623,6 +656,7 @@ export async function commandHandoff(
     if (command === 'create') await runCreate(api, print, rest, place)
     else if (command === 'key') await runKey(api, print, rest, place)
     else if (command === 'list') await runList(api, print, rest)
+    else if (command === 'identify') await runIdentify(api, print, rest)
     else await runOne(command as 'show' | 'revoke' | 'close', api, print, rest)
     return 0
   } catch (error) {

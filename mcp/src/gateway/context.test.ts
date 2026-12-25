@@ -134,6 +134,10 @@ const briefContext = {
 }
 
 function stubAll(g: Awaited<ReturnType<typeof connectedGateway>>, size = 30) {
+  vi.spyOn(g.operator.delivery.workHandoffs, 'listOutside').mockResolvedValue({
+    data: { data: [] },
+    error: null,
+  } as never)
   return {
     brief: stub(
       g,
@@ -978,5 +982,63 @@ describe('fleet digest section', () => {
     })
     expect(textOf(result)).not.toContain('## Fleet')
     expect(board).not.toHaveBeenCalled()
+  })
+})
+
+describe('outside pull request line', () => {
+  const list = (rows: object[]) =>
+    ({ data: { data: rows }, error: null }) as never
+  const row = (number: number, extra: object = {}) => ({
+    number,
+    draft: false,
+    reviewState: 'NONE',
+    ...extra,
+  })
+
+  it('tells an orchestrator which outside pull requests wait for review', async () => {
+    const g = await connectedGateway(orchestrator)
+    close = g.close
+    stubAll(g, 3)
+    vi.spyOn(g.operator.delivery.workHandoffs, 'listOutside').mockResolvedValue(
+      list([
+        row(453),
+        row(460, { draft: true }),
+        row(461, { reviewState: 'APPROVED' }),
+        row(513, { reviewState: 'PENDING' }),
+      ])
+    )
+
+    const result = await g.client.callTool({
+      name: 'projects_context',
+      arguments: {},
+    })
+
+    expect(textOf(result)).toContain(
+      '2 pull requests from outside agents wait for review: #453, #513'
+    )
+  })
+
+  it('says nothing when none wait, and nothing to a worker', async () => {
+    const g = await connectedGateway(orchestrator)
+    stubAll(g, 3)
+    vi.spyOn(g.operator.delivery.workHandoffs, 'listOutside').mockResolvedValue(
+      list([row(460, { draft: true })])
+    )
+    const quiet = await g.client.callTool({
+      name: 'projects_context',
+      arguments: {},
+    })
+    expect(textOf(quiet)).not.toContain('outside agents wait')
+    await g.close()
+
+    const w = await connectedGateway(worker)
+    close = w.close
+    stubAll(w, 3)
+    const read = vi.spyOn(w.operator.delivery.workHandoffs, 'listOutside')
+    await w.client.callTool({
+      name: 'projects_context',
+      arguments: { brief: 'brf_1' },
+    })
+    expect(read).not.toHaveBeenCalled()
   })
 })
