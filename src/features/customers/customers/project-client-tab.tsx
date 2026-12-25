@@ -30,6 +30,14 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from './shared.js'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 
 export type ProjectClientTabProps = {
   projectId: string
@@ -92,27 +100,28 @@ export function ProjectClientTab({
           </p>
         ) : (
           <div className="overflow-x-auto rounded border">
-            <table
-              className="w-full text-left text-sm"
-              data-testid="project-customers-table"
-            >
-              <thead>
-                <tr className="text-muted-foreground border-b text-xs">
-                  <th className="px-3 py-2 font-medium">Customer</th>
-                  <th className="px-3 py-2 font-medium">Primary contact</th>
-                  <th className="px-3 py-2 font-medium">Role</th>
-                  <th className="px-3 py-2 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table data-testid="project-customers-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Primary contact</TableHead>
+                  <TableHead>Role</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {links.map((link) => (
-                  <tr key={link.id} className="border-b last:border-b-0">
-                    <td className="px-3 py-2">
+                  <TableRow key={link.id}>
+                    <TableCell className="whitespace-normal">
                       <a
                         href={customerDetailHref(link.billingCustomerId)}
                         className="text-primary font-medium hover:underline"
                       >
-                        {recordDisplayName(link.customer?.name, 'Customer unavailable', link.billingCustomerId)}
+                        {recordDisplayName(
+                          link.customer?.name,
+                          'Customer unavailable',
+                          link.billingCustomerId
+                        )}
                       </a>
                       {link.customer?.organizationName &&
                       link.customer.organizationName !== link.customer.name ? (
@@ -120,8 +129,8 @@ export function ProjectClientTab({
                           {link.customer.organizationName}
                         </div>
                       ) : null}
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       <div>
                         {formatContactName(link.customer?.primaryContact)}
                       </div>
@@ -130,14 +139,14 @@ export function ProjectClientTab({
                           link.customer?.email ??
                           '—'}
                       </div>
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       <CustomerLinkRoleBadge
                         role={link.role}
                         isPrimary={link.isPrimary}
                       />
-                    </td>
-                    <td className="px-3 py-2">
+                    </TableCell>
+                    <TableCell className="whitespace-normal">
                       <div className="flex flex-wrap items-center justify-end gap-2">
                         <form
                           action={onUpdateCustomerLink}
@@ -185,11 +194,11 @@ export function ProjectClientTab({
                           </button>
                         </form>
                       </div>
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 
@@ -254,40 +263,34 @@ export function ProjectClientTab({
           </p>
         ) : (
           <div className="overflow-x-auto rounded border">
-            <table
-              className="w-full text-left text-sm"
-              data-testid="project-engagements-table"
-            >
-              <thead>
-                <tr className="text-muted-foreground border-b text-xs">
-                  <th className="px-3 py-2 font-medium">Engagement</th>
-                  <th className="px-3 py-2 font-medium">Customer</th>
-                  <th className="px-3 py-2 font-medium">Type</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                  <th className="px-3 py-2 font-medium">Project role</th>
-                  <th className="px-3 py-2 font-medium">Warranty</th>
-                  <th className="px-3 py-2 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table data-testid="project-engagements-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Engagement</TableHead>
+                  <TableHead>Customer</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Project role</TableHead>
+                  <TableHead>Warranty</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {engagements.map((engagement) => {
                   const link = engagement.projects.find(
                     (p) => p.projectId === projectId
                   )
                   return (
-                    <tr
-                      key={engagement.id}
-                      className="border-b last:border-b-0"
-                    >
-                      <td className="px-3 py-2">
+                    <TableRow key={engagement.id}>
+                      <TableCell className="whitespace-normal">
                         <a
                           href={engagementDetailHref(engagement.id)}
                           className="text-primary font-medium hover:underline"
                         >
                           {engagement.key} — {engagement.name}
                         </a>
-                      </td>
-                      <td className="px-3 py-2">
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
                         <a
                           href={customerDetailHref(
                             engagement.billingCustomerId
@@ -297,22 +300,22 @@ export function ProjectClientTab({
                           {engagement.customer?.name ??
                             engagement.billingCustomerId}
                         </a>
-                      </td>
-                      <td className="text-muted-foreground px-3 py-2 text-xs">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-xs whitespace-normal">
                         {formatEngagementType(engagement.type)}
-                      </td>
-                      <td className="px-3 py-2">
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
                         <EngagementStatusBadge status={engagement.status} />
-                      </td>
-                      <td className="px-3 py-2">
+                      </TableCell>
+                      <TableCell className="whitespace-normal">
                         <span className="bg-muted inline-flex items-center rounded px-2 py-0.5 text-xs font-medium">
                           {link ? formatEngagementProjectRole(link.role) : '—'}
                         </span>
-                      </td>
-                      <td className="text-muted-foreground px-3 py-2 text-xs">
+                      </TableCell>
+                      <TableCell className="text-muted-foreground text-xs whitespace-normal">
                         {formatUnixDay(engagement.warrantyEndsAt)}
-                      </td>
-                      <td className="px-3 py-2 text-right">
+                      </TableCell>
+                      <TableCell className="text-right whitespace-normal">
                         <form
                           action={onUnlinkEngagement}
                           data-testid={`unlink-project-engagement-form-${engagement.id}`}
@@ -329,12 +332,12 @@ export function ProjectClientTab({
                             Unlink
                           </button>
                         </form>
-                      </td>
-                    </tr>
+                      </TableCell>
+                    </TableRow>
                   )
                 })}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         )}
 

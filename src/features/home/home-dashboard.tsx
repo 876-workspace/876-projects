@@ -3,23 +3,16 @@
 import { RecentlyCompletedCard } from './recently-completed-card.js'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
 import { ProjectMark } from '@/design-system/primitives/project-mark'
-import { useCallback, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import type {
-  AgentSession,
   MyWork,
   MyWorkAgentIssue,
   MyWorkIssue,
   RecentlyCompleted,
   HomeDashboardProjectSummary,
 } from '@876/projects/contracts'
-import {
-  ChartBarIcon,
-  FolderIcon,
-  RefreshCw,
-  SignalIcon,
-} from '@/components/ui/icons'
+import { FolderIcon, RefreshCw, SignalIcon } from '@/components/ui/icons'
 import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from '@876/projects/shared/core/lib/timestamps'
 import { InsightGrid } from '@/design-system/insights'
@@ -36,13 +29,9 @@ import {
 import { issuesHref } from '@/features/projects/issues/issue-links'
 import type { MyWorkResult } from '@/types/issues'
 
-import { useLiveSnapshot } from '@/features/agents/polling/use-live-snapshot'
+import { useLiveAgents, type AgentsSeed } from './live-agents.js'
 import { AgentSessionRow } from '@/features/agents/agents-page'
 import { isLiveSession } from '@/features/agents/presence/adapter'
-import type {
-  LiveSnapshotRequest,
-  LiveSnapshotResult,
-} from '@/types/agent-session-polling'
 import { Card, CardContent } from '@/design-system/data/card'
 import { Section, SectionHeader } from '@/components/patterns/section'
 import {
@@ -70,27 +59,13 @@ function RegionUnavailable({ children }: { children: ReactNode }) {
 
 const ISSUE_LIMIT = 5
 const PROJECT_LIMIT = 5
-const pollInterval = () => 60_000
-
-export type HomeDashboardProps = {
-  canViewDelivery: boolean
-  initialSessions: AgentSession[]
-  initialNow: number | null
-  initialStatus?: 'ok' | 'error'
-  metrics: HomeHeadlineMetrics
-  myWork: MyWorkResult
-  projects: HomeDashboardProjectSummary[]
-  recentlyCompleted: RecentlyCompleted | null
-}
 
 export type HomeHeadlineMetrics = {
   user: HeadlineMetrics
   organization: HeadlineMetrics
-  /** The organization's failed Executions today. */
-  organizationToday: HeadlineMetrics
 }
 
-function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
+export function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
   const { user, organization } = metrics
   const inProgress = metricCount(headlineMetric(user, 'issues-in-progress'))
   const blocked = headlineMetric(user, 'issues-blocked')
@@ -112,7 +87,7 @@ function HomeHeadline({ metrics }: { metrics: HomeHeadlineMetrics }) {
     .join(' · ')
   const open = headlineMetric(user, 'issues-open')
   return (
-    <section aria-label="Headline insights" className="min-w-0 lg:col-span-12">
+    <section aria-label="Headline insights" className="min-w-0">
       <InsightGrid className="grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 [&>[data-size=standard]]:col-span-1">
         <HeadlineTile
           title="My open work"
@@ -231,9 +206,9 @@ function MyWorkBody({ myWork }: { myWork: MyWorkResult }) {
   )
 }
 
-function MyWorkSection({ myWork }: { myWork: MyWorkResult }) {
+export function MyWorkSection({ myWork }: { myWork: MyWorkResult }) {
   return (
-    <Section className="lg:col-span-5">
+    <Section>
       <SectionHeader title="My work" href="/my-work" />
       <Card>
         <CardContent>
@@ -244,13 +219,14 @@ function MyWorkSection({ myWork }: { myWork: MyWorkResult }) {
   )
 }
 
-function ActiveProjects({
+export function ActiveProjects({
   projects,
-  active,
+  seed,
 }: {
   projects: HomeDashboardProjectSummary[]
-  active: AgentSession[]
+  seed: AgentsSeed
 }) {
+  const active = useLiveAgents(seed).data
   const counts = new Map<string, { runs: Set<string>; agents: Set<string> }>()
   for (const work of active) {
     const entry = counts.get(work.projectId) ?? {
@@ -274,7 +250,7 @@ function ActiveProjects({
     .slice(0, PROJECT_LIMIT)
 
   return (
-    <Section className="lg:col-span-7">
+    <Section>
       <SectionHeader title="Projects" href="/projects" />
       <Card>
         <CardContent>
@@ -344,115 +320,85 @@ function ActiveProjects({
   )
 }
 
-export function HomeDashboard({
+export function AgentsSection({
   canViewDelivery,
-  initialSessions,
-  initialNow,
-  initialStatus = 'ok',
-  metrics,
-  myWork,
+  seed,
   projects,
-  recentlyCompleted,
-}: HomeDashboardProps) {
-  const router = useRouter()
-  const fetchSnapshot = useCallback(
-    async ({
-      signal,
-    }: LiveSnapshotRequest): Promise<LiveSnapshotResult<AgentSession[]>> => {
-      const response = await fetch('/api/agent-sessions?state=live&limit=5', {
-        signal,
-        cache: 'no-store',
-      })
-      if (response.status === 401 || response.status === 403)
-        return { kind: 'auth', status: response.status }
-      if (!response.ok) return { kind: 'error', status: response.status }
-      const body = await response.json()
-      router.refresh()
-      return {
-        kind: 'ok',
-        data: body.data.sessions,
-        etag: null,
-        serverNow: Math.floor(Date.now() / 1000),
-      }
-    },
-    [router]
-  )
-  const agents = useLiveSnapshot(
-    initialSessions,
-    initialNow,
-    initialStatus,
-    canViewDelivery,
-    fetchSnapshot,
-    pollInterval
-  )
+}: {
+  canViewDelivery: boolean
+  seed: AgentsSeed
+  projects: HomeDashboardProjectSummary[]
+}) {
+  const agents = useLiveAgents(seed)
   const liveAgents = agents.data.filter((session) =>
     isLiveSession(session, agents.now)
   )
   return (
-    <div className="grid min-w-0 grid-cols-1 gap-6 lg:grid-cols-12">
-      <HomeHeadline metrics={metrics} />
-      <Section className="lg:col-span-7">
-        <SectionHeader
-          title="Agents"
-          href={canViewDelivery ? '/agents' : undefined}
-        />
-        {canViewDelivery && liveAgents.length ? (
-          <div className="space-y-3">
+    <Section>
+      <SectionHeader
+        title="Agents"
+        href={canViewDelivery ? '/agents' : undefined}
+      />
+      {canViewDelivery && liveAgents.length ? (
+        <div className="space-y-3">
+          {agents.failed || agents.authRequired ? (
+            <RegionUnavailable>
+              Agents could not be refreshed. Showing the last available
+              sessions.
+            </RegionUnavailable>
+          ) : null}
+          <ul className="space-y-1">
+            {liveAgents.map((session) => (
+              <AgentSessionRow
+                key={session.id}
+                session={session}
+                now={agents.now}
+                projectName={
+                  projects.find((project) => project.id === session.projectId)
+                    ?.name
+                }
+                onSelect={(id) => {
+                  window.location.href = `/agents?session=${encodeURIComponent(id)}`
+                }}
+              />
+            ))}
+          </ul>
+        </div>
+      ) : (
+        <Card>
+          <CardContent>
             {agents.failed || agents.authRequired ? (
-              <RegionUnavailable>
-                Agents could not be refreshed. Showing the last available
-                sessions.
-              </RegionUnavailable>
+              <RegionUnavailable>Agents are unavailable.</RegionUnavailable>
             ) : null}
-            <ul className="space-y-1">
-              {liveAgents.map((session) => (
-                <AgentSessionRow
-                  key={session.id}
-                  session={session}
-                  now={agents.now}
-                  projectName={
-                    projects.find((project) => project.id === session.projectId)
-                      ?.name
-                  }
-                  onSelect={(id) => {
-                    window.location.href = `/agents?session=${encodeURIComponent(id)}`
-                  }}
-                />
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <Card>
-            <CardContent>
-              {agents.failed || agents.authRequired ? (
-                <RegionUnavailable>Agents are unavailable.</RegionUnavailable>
-              ) : null}
-              {!canViewDelivery ? (
-                <p>Agent activity is not available for this workspace.</p>
-              ) : !agents.failed ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyMedia variant="icon">{<SignalIcon />}</EmptyMedia>
-                    <EmptyTitle>No agents running.</EmptyTitle>
-                    <EmptyDescription>
-                      Active agent sessions will appear here.
-                    </EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : null}
-            </CardContent>
-          </Card>
-        )}
-      </Section>
-      <MyWorkSection myWork={myWork} />
-      <ActiveProjects projects={projects} active={agents.data} />
-      {recentlyCompleted ? (
-        <RecentlyCompletedCard
-          key={recentlyCompleted.scope}
-          initial={recentlyCompleted}
-          now={agents.now}
-        />
-      ) : null}
-    </div>
+            {!canViewDelivery ? (
+              <p>Agent activity is not available for this workspace.</p>
+            ) : !agents.failed ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyMedia variant="icon">{<SignalIcon />}</EmptyMedia>
+                  <EmptyTitle>No agents running.</EmptyTitle>
+                  <EmptyDescription>
+                    Active agent sessions will appear here.
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : null}
+          </CardContent>
+        </Card>
+      )}
+    </Section>
+  )
+}
+
+export function HomeRecentlyCompleted({
+  initial,
+  seed,
+}: {
+  initial: RecentlyCompleted
+  seed: AgentsSeed
+}) {
+  const { now } = useLiveAgents(seed)
+  return (
+    <RecentlyCompletedCard key={initial.scope} initial={initial} now={now} />
   )
 }

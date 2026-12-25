@@ -1,4 +1,6 @@
 import { z } from 'zod'
+
+import { ACTIVITY_FILTERS } from './activity-kinds.js'
 import { DOCS_READINESS_STATES } from './docs-readiness.js'
 
 /**
@@ -27,6 +29,9 @@ export const projectActivityUnionItemSchema = z.object({
   actorId: z.string().nullable(),
   fromValue: z.string().nullable(),
   toValue: z.string().nullable(),
+  /** Names of the records `fromValue` and `toValue` point at, on filtered reads. */
+  fromName: z.string().nullable().optional(),
+  toName: z.string().nullable().optional(),
   field: z.string().nullable(),
   metadata: z.record(z.string(), z.unknown()),
   createdAt: z.number(),
@@ -49,6 +54,11 @@ export type ProjectActivityUnionFeed = z.infer<
 export const projectActivityUnionQuerySchema = z.object({
   limit: z.number().int().min(1).max(100).optional(),
   cursor: z.string().min(1).max(500).optional(),
+  kind: z.enum(ACTIVITY_FILTERS).optional(),
+  actor: z.string().min(1).max(200).optional(),
+  /** With `entityId`, only the history of that one record. */
+  entityType: z.enum(['issue', 'plan', 'run']).optional(),
+  entityId: z.string().min(1).max(200).optional(),
 })
 export type ProjectActivityUnionQuery = z.infer<
   typeof projectActivityUnionQuerySchema

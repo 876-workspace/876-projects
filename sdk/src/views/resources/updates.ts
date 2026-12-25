@@ -40,7 +40,7 @@ export const updateViews = defineResourceViews({
   ],
   columns: [
     nameColumn('subject', 'Project or initiative', undefined, 240),
-    column('excerpt', 'Update', 400),
+    column('excerpt', 'Update', 300),
     column('health', 'Health', 128, { field: 'health' }),
     extraColumn('status', 'Status', 120, { field: 'status' }),
     column('author', 'Author', 160, { field: 'author' }),

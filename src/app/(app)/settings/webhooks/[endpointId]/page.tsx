@@ -6,42 +6,38 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { toUiWebhookDelivery } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
 import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
 import { Globe, Pencil } from '@/components/ui/icons'
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/data/card'
 import { PageBack } from '@/design-system/layout/page'
 import { Badge } from '@/design-system/primitives/badge'
 import { IconTile } from '@/design-system/primitives/icon-tile'
 
-import { ProjectsWebhookDeliveryTable } from './_components/webhook-delivery-table.js'
-import { WebhookDeliveryManager } from './_components/webhook-delivery-manager.js'
+import { ListViewScope } from '@/features/lists/list-context'
+import { loadList, serveListRows } from '@/features/lists/load-list'
+import { WebhookDeliveriesList } from '@/features/lists/webhook-deliveries-list'
 import { Callout } from '@/design-system/data/callout'
 
 export const metadata = { title: 'Webhook endpoint' }
 
-type Props = { params: Promise<{ endpointId: string }> }
+type Props = {
+  params: Promise<{ endpointId: string }>
+  searchParams: Promise<Record<string, string | string[] | undefined>>
+}
 
 /** Built once at module scope: action icons travel through the phone registry. */
 const EDIT_ICON = createElement(Pencil, { 'aria-hidden': true })
 
-export default async function WebhookEndpointPage({ params }: Props) {
+export default async function WebhookEndpointPage({
+  params,
+  searchParams,
+}: Props) {
   await requireAppAccess({ module: 'projects', permission: 'projects.view' })
   await requireProjectsContext()
   const { endpointId } = await params
   const decodedId = decodeURIComponent(endpointId)
 
-  const [endpoint, deliveries] = await Promise.all([
-    integration.retrieveWebhookEndpoint(decodedId),
-    integration.listWebhookDeliveries({ endpointId: decodedId, limit: 25 }),
-  ])
+  const endpoint = await integration.retrieveWebhookEndpoint(decodedId)
 
   if (endpoint.error?.code === 'projects/webhook-endpoint-not-found') notFound()
   if (endpoint.error || !endpoint.data)
@@ -63,7 +59,11 @@ export default async function WebhookEndpointPage({ params }: Props) {
       </div>
     )
 
-  const rows = (deliveries.data?.data ?? []).map(toUiWebhookDelivery)
+  const scope = { endpoint: endpoint.data.id }
+  const [setup, served] = await Promise.all([
+    loadList('projects.webhook-deliveries', scope),
+    serveListRows('projects.webhook-deliveries', await searchParams, scope),
+  ])
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
@@ -111,30 +111,12 @@ export default async function WebhookEndpointPage({ params }: Props) {
           ]}
         />
       </>
-      <div className="flex min-w-0 flex-col gap-6">
-        {deliveries.error ? (
-          <Callout
-            tone="negative"
-            role="alert"
-            label="Deliveries could not be loaded"
-          >
-            {deliveries.error.message}
-          </Callout>
-        ) : (
-          <Card>
-            <CardHeader>
-              <CardTitle>Deliveries</CardTitle>
-            </CardHeader>
-            <CardContent className="px-0">
-              <ProjectsWebhookDeliveryTable deliveries={rows} />
-            </CardContent>
-            <CardFooter className="text-fg-muted text-caption border-t">
-              {`${rows.length} deliveries in this view`}
-            </CardFooter>
-          </Card>
-        )}
-        <WebhookDeliveryManager deliveries={rows} />
-      </div>
+      <ListViewScope
+        {...setup}
+        basePath={`/settings/webhooks/${encodeURIComponent(endpoint.data.id)}`}
+      >
+        <WebhookDeliveriesList served={served} />
+      </ListViewScope>
     </div>
   )
 }

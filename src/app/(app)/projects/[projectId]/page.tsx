@@ -14,7 +14,10 @@ import {
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
 
-type Props = { params: Promise<{ projectId: string }> }
+type Props = {
+  params: Promise<{ projectId: string }>
+  searchParams?: Promise<{ customize?: string | string[] }>
+}
 
 export async function generateMetadata({
   params,
@@ -24,13 +27,17 @@ export async function generateMetadata({
   return projectMetadata(params)
 }
 
-export default async function ProjectDetailPage({ params }: Props) {
+export default async function ProjectDetailPage({
+  params,
+  searchParams,
+}: Props) {
   const access = await requireAppAccess({
     module: 'projects',
     permission: 'projects.view',
   })
   const { orgId, userId } = await requireProjectsContext()
   const { projectId } = await params
+  const customizing = (await searchParams)?.customize === '1'
 
   return (
     <Page>
@@ -46,6 +53,8 @@ export default async function ProjectDetailPage({ params }: Props) {
             userId={userId}
             projectId={projectId}
             canEdit={canAccess(access, 'projects.edit')}
+            roleKeys={access.permissions}
+            customizing={customizing}
           />
         </Suspense>
       </RecoverableSection>

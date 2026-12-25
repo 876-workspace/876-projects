@@ -11,7 +11,7 @@ import { InsightGrid } from '@/design-system/insights'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
 import { reportRequest } from '@/features/reports/saved/request'
-import { CatalogSheet } from './catalog-sheet'
+import { CatalogSheet, insightEntries } from './catalog-sheet'
 import { insightDefinition } from './catalog'
 import {
   DEFAULT_PERIOD,
@@ -173,11 +173,13 @@ export function DashboardView({
       {editing ? (
         <CatalogSheet
           open={adding}
-          options={options}
+          entries={insightEntries(options)}
           full={tiles.length >= DASHBOARD_TILE_LIMIT}
           onClose={() => setAdding(false)}
-          onAdd={(definition) => {
-            setDraft(addTile(tiles, definition, options, crypto.randomUUID()))
+          onAdd={(key) => {
+            const definition = insightDefinition(key)
+            if (definition)
+              setDraft(addTile(tiles, definition, options, crypto.randomUUID()))
             setAdding(false)
           }}
         />

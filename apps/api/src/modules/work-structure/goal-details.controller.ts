@@ -1,3 +1,6 @@
+import { recordNameAccess } from '../software/project-access.js'
+import { z } from 'zod'
+import { activityFilterShape } from '../../platform/activity-filter.js'
 import type { Request, Response } from 'express'
 
 import { sendProjectsList, sendProjectsResult } from '../../http/result.js'
@@ -115,9 +118,21 @@ export async function removeComment(req: Request, res: Response) {
 
 export async function listEvents(req: Request, res: Response) {
   const { organizationId, id } = goalDetailParamsSchema.parse(req.params)
+  const query = z
+    .strictObject({
+      limit: z.coerce.number().int().min(1).max(100).optional(),
+      starting_after: z.string().min(1).optional(),
+      ...activityFilterShape,
+    })
+    .parse(req.query)
   return sendProjectsList(
     res,
-    await service.listEvents(organizationId, id),
+    await service.listEvents(
+      organizationId,
+      id,
+      query,
+      recordNameAccess(req, res, organizationId)
+    ),
     `/v1/organizations/${organizationId}/goals/${id}/events`
   )
 }

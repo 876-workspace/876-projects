@@ -9,6 +9,7 @@ import { expandRecordCollectionParams } from '@/components/ui/lib/collection-par
 import { RecordCloseButton } from '@/components/ui/views/record-close-button'
 import { PageChrome } from '@/design-system/adaptive/shell/page-chrome'
 import { buttonVariants } from '@/design-system/primitives/button'
+import { issueListPath } from '@/features/projects/issues/issue-links'
 
 import { readRecordCollection, recordInListHref } from './record-collection'
 
@@ -41,14 +42,16 @@ export function RecordStepper({
   const query = search?.toString() ?? ''
   const collection = readRecordCollection(new URLSearchParams(query))
   const scope = collection?.scope ?? {}
-  // A project's runs have a tab of their own to go back to, and a run opened
-  // from an issue goes back to it.
+  // Issues and runs of one record have a list of their own to go back to, and
+  // a run opened from an issue goes back to it.
   const issueRef =
     resource === 'projects.runs' ? search?.get('issueRef') : undefined
   const listPath =
-    resource === 'projects.runs' && scope.project
-      ? `/projects/${encodeURIComponent(scope.project)}/runs`
-      : basePath
+    resource === 'projects.issues'
+      ? issueListPath(scope)
+      : resource === 'projects.runs' && scope.project
+        ? `/projects/${encodeURIComponent(scope.project)}/runs`
+        : basePath
   const back = issueRef
     ? `/issues/${encodeURIComponent(issueRef)}/runs`
     : collection?.params.size

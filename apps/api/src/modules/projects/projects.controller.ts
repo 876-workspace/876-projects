@@ -13,6 +13,7 @@ import {
   actorFromRequest,
   evaluateProjectAccess,
   resolveProjectActor,
+  recordNameAccess,
 } from '../software/project-access.js'
 import * as labels from '../labels/index.js'
 import * as tenants from '../tenants/index.js'
@@ -255,7 +256,11 @@ export async function overview(req: Request, res: Response) {
     return sendProjectsResult(res, { data: null, error: owner.error })
   return sendProjectsResult(
     res,
-    await getProjectOverview(params.organizationId, owner.project.id)
+    await getProjectOverview(
+      params.organizationId,
+      owner.project.id,
+      recordNameAccess(req, res, params.organizationId)
+    )
   )
 }
 

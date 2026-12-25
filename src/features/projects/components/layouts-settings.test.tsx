@@ -18,6 +18,8 @@ vi.mock('@/lib/client', () => ({
 }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: vi.fn(), refresh: mocks.refresh, back: vi.fn() }),
+  usePathname: () => '/settings',
+  useSearchParams: () => new URLSearchParams(),
 }))
 
 import { LayoutsSettings } from './layouts-settings.js'
@@ -52,7 +54,7 @@ beforeEach(() => {
 })
 
 describe('LayoutsSettings', () => {
-  it('groups layouts by entity', () => {
+  it('says which record each layout applies to', () => {
     render(
       <LayoutsSettings
         layouts={[
@@ -80,7 +82,10 @@ describe('LayoutsSettings', () => {
         typeNames={{}}
       />
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Make default' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Row actions' }))
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Make default' })
+    )
 
     await waitFor(() =>
       expect(mocks.makeDefault).toHaveBeenCalledWith('layout_2')

@@ -134,7 +134,9 @@ describe('standalone run detail', () => {
       startingAfter: 'report-cursor',
     })
     expect(mocks.activity).toHaveBeenCalledWith('org', 'run', {
-      limit: 50,
+      limit: 30,
+      kind: 'all',
+      actor: undefined,
       startingAfter: 'event-cursor',
     })
     expect(mocks.issue).not.toHaveBeenCalled()
@@ -311,10 +313,14 @@ describe('standalone run detail', () => {
         now={300}
       />
     )
-    expect(
-      screen.getByRole('link', { name: 'step status changed' })
-    ).toHaveAttribute('href', '/runs/run?section=steps#steps')
-    expect(screen.getByText('System · running → completed')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Open step' })).toHaveAttribute(
+      'href',
+      '/runs/run?section=steps#steps'
+    )
+    const entry = screen.getByRole('list', { name: 'Activity' })
+    expect(entry).toHaveTextContent('Step status changed')
+    expect(entry).toHaveTextContent('RunningCompleted')
+    expect(entry).toHaveTextContent('System')
     expect(screen.queryByText('SECRET RAW LOG')).not.toBeInTheDocument()
   })
   it('returns the streamed run shell while secondary activity is still pending', async () => {

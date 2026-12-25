@@ -30,6 +30,11 @@ export const loadProject = cache((orgId: string, projectId: string) =>
   projects.projects.retrieve(orgId, projectId)
 )
 
+/** The project with what its overview shows. */
+export const loadProjectOverview = cache((orgId: string, projectId: string) =>
+  projects.projects.overview(orgId, projectId)
+)
+
 /** The goal with its summary. The page reads the goal's issues itself. */
 export const loadGoal = cache((orgId: string, goalId: string) =>
   projects.goals.workspace.retrieve(orgId, goalId, { limit: 1 })

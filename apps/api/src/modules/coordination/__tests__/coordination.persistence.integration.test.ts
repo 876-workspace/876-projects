@@ -36,13 +36,22 @@ const editor = { userId: 'usr_editor', permissions: ['projects.edit'] }
 const alice = { userId: 'usr_alice', permissions: ['projects.view'] }
 const bob = { userId: 'usr_bob', permissions: ['projects.view'] }
 
-/** A view of a list from before list views, which only reads and changes. */
-async function olderView(
+/** A person who can also run the Issue details report. */
+const runner = (viewer: typeof alice) => ({
+  ...viewer,
+  permissions: [...viewer.permissions, 'issues.view'],
+  modules: async () => ['reports', 'issues'],
+})
+
+/** A dashboard or report view, written straight to the table. */
+async function storedView(
   view: {
     scopeType: string
     scopeId?: string
     name: string
     visibility?: string
+    subjectType?: 'dashboard' | 'report'
+    filters?: { key?: string }
   },
   ownerUserId: string
 ) {
@@ -50,10 +59,10 @@ async function olderView(
     data: {
       id: `view_${view.name.replaceAll(' ', '_')}`,
       tenantId: A.tenant,
-      subjectType: 'project',
+      subjectType: 'dashboard',
       visibility: 'personal',
+      filters: {},
       ...view,
-      filters: { v: 1 },
       display: {},
       ownerUserId,
       createdAt: 1n,
@@ -442,7 +451,7 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
       ).error?.code
     ).toBe('projects/project-not-found')
 
-    const shared = await olderView(
+    const shared = await storedView(
       {
         scopeType: 'tenant',
         name: 'A shared',
@@ -499,30 +508,42 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
     ).toBe('projects/resource-pin-not-found')
   })
 
-  it('keeps personal views private and limits shared view changes', async () => {
-    const personal = await olderView(
-      {
-        scopeType: 'tenant',
-        name: 'Alice private',
-      },
+  it('keeps personal views private and lets only the owner change a shared report', async () => {
+    const report = {
+      scopeType: 'tenant',
+      subjectType: 'report' as const,
+      filters: { key: 'issue-details' },
+    }
+    const personal = await storedView(
+      { ...report, name: 'Alice private' },
       alice.userId
     )
     expect(
-      (await views.listViews(A.org, {}, bob)).data!.map((view) => view.id)
+      (await views.listViews(A.org, {}, runner(bob))).data!.map(
+        (view) => view.id
+      )
     ).not.toContain(personal.id)
     expect(
-      (await views.listViews(A.org, {}, alice)).data!.map((view) => view.id)
+      (await views.listViews(A.org, {}, runner(alice))).data!.map(
+        (view) => view.id
+      )
     ).toContain(personal.id)
     expect(
-      (await views.retrieveView(A.org, personal.id, bob)).error?.code
+      (await views.retrieveView(A.org, personal.id, runner(bob))).error?.code
     ).toBe('projects/saved-view-not-found')
     // Even a projects.edit holder cannot see or change another user's personal view.
     expect(
-      (await views.updateView(A.org, personal.id, { name: 'x' }, editor)).error
-        ?.code
+      (
+        await views.updateView(
+          A.org,
+          personal.id,
+          { name: 'x' },
+          runner(editor)
+        )
+      ).error?.code
     ).toBe('projects/saved-view-not-found')
     expect(
-      (await views.removeView(A.org, personal.id, editor)).error?.code
+      (await views.removeView(A.org, personal.id, runner(editor))).error?.code
     ).toBe('projects/saved-view-not-found')
 
     // Sharing needs projects.edit.
@@ -532,44 +553,38 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
           A.org,
           personal.id,
           { visibility: 'shared' },
-          alice
+          runner(alice)
         )
       ).error?.code
     ).toBe('projects/forbidden')
 
-    const shared = await olderView(
-      {
-        scopeType: 'tenant',
-        name: 'Team shared',
-
-        visibility: 'shared',
-      },
-      'usr_alice'
+    const shared = await storedView(
+      { ...report, name: 'Team shared', visibility: 'shared' },
+      alice.userId
     )
     expect(
-      (await views.listViews(A.org, {}, bob)).data!.map((view) => view.id)
+      (await views.listViews(A.org, {}, runner(bob))).data!.map(
+        (view) => view.id
+      )
     ).toContain(shared.id)
-    // Non-owner without projects.edit cannot change it.
+    // Neither a reader nor a projects.edit holder changes someone else's.
+    for (const other of [bob, editor]) {
+      expect(
+        (
+          await views.updateView(
+            A.org,
+            shared.id,
+            { name: 'hijack' },
+            runner(other)
+          )
+        ).error?.code
+      ).toBe('projects/forbidden')
+      expect(
+        (await views.removeView(A.org, shared.id, runner(other))).error?.code
+      ).toBe('projects/forbidden')
+    }
     expect(
-      (await views.updateView(A.org, shared.id, { name: 'hijack' }, bob)).error
-        ?.code
-    ).toBe('projects/forbidden')
-    expect((await views.removeView(A.org, shared.id, bob)).error?.code).toBe(
-      'projects/forbidden'
-    )
-    // A projects.edit holder who is not the owner can.
-    expect(
-      (await views.updateView(A.org, shared.id, { name: 'renamed' }, editor))
-        .data!.name
-    ).toBe('renamed')
-    // The owner can too.
-    expect(
-      (
-        await views.removeView(A.org, shared.id, {
-          userId: 'usr_alice',
-          permissions: ['projects.view'],
-        })
-      ).error
+      (await views.removeView(A.org, shared.id, runner(alice))).error
     ).toBeNull()
   })
 
@@ -581,7 +596,7 @@ describe.skipIf(!enabled)('coordination against isolated PostgreSQL', () => {
     await updates.createComment(A.org, A.project, mine.data!.id, {
       body: 'A comment',
     })
-    await olderView(
+    await storedView(
       {
         scopeType: 'project',
         scopeId: A.project,

@@ -1,3 +1,7 @@
+import {
+  appendActivityFilter,
+  type ActivityFilterQuery,
+} from '../activity-kinds.js'
 import { z } from 'zod'
 import {
   issueDraftSchema,
@@ -395,15 +399,17 @@ export function createIssuesResource(runtime: Runtime) {
       list(
         organizationId: string,
         issueRef: string,
-        options: RequestOptions & {
-          limit?: number
-          startingAfter?: string
-        } = {}
+        options: RequestOptions &
+          ActivityFilterQuery & {
+            limit?: number
+            startingAfter?: string
+          } = {}
       ) {
         const query = new URLSearchParams()
         if (options.limit) query.set('limit', String(options.limit))
         if (options.startingAfter)
           query.set('starting_after', options.startingAfter)
+        appendActivityFilter(query, options)
         return request(
           runtime,
           {

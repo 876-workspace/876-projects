@@ -260,14 +260,16 @@ async function RunPanelData({
       )
     }
     case 'activity': {
-      const [activity, executions] = await Promise.all([
+      const [activity, executions, members] = await Promise.all([
         sources.activity,
         sources.executions,
+        loadMemberLabels(orgId),
       ])
       return (
         <RunActivityPanel
           detail={{ run, activity, executions }}
           query={query}
+          people={members}
         />
       )
     }

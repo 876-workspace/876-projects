@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { ExternalTrackingData } from '@/features/projects/components/external-tracking-data'
 import { LinkedDocumentsData } from '@/features/delivery/components/linked-documents-data'
 import { AiUsageSummary } from '@/features/delivery/components/ai-usage-summary'
@@ -9,15 +8,20 @@ import { ConsolidatedIssueEvidence } from '@/features/projects/components/consol
 import { AttachmentsData } from '@/features/projects/components/attachments-data'
 import { IssueAcceptanceCriteriaData } from '@/features/projects/components/issue-acceptance-criteria-data'
 import { IssueDevelopmentLinksData } from '@/features/projects/components/issue-development-links-data'
+import { ActivityHistory } from '@/features/activity/activity-history'
+import {
+  activityHref,
+  type ActivityParams,
+} from '@/features/activity/activity-params'
+import { fromIssueEvent } from '@/features/activity/activity-sources'
+import { RecentActivity } from '@/features/activity/recent-activity'
+import { toActivityEntries } from '@/features/activity/to-activity-entry'
 import { IssueCommentsLoader } from '@/features/projects/components/issue-comments-loader'
 import { IssueLinksData } from '@/features/projects/components/issue-links-data'
 import { IssuePlannedSchedulePanel } from '@/features/projects/components/issue-planned-schedule-panel'
 import { RemindersData } from '@/features/projects/components/reminders-data'
 import { IssueTracesToData } from '@/features/projects/traces/issue-traces-to-data'
-import {
-  activityAgentLabels,
-  issueEventExecutionId,
-} from '@/features/projects/activity-agent'
+import { issueEventExecutionId } from '@/features/projects/activity-agent'
 import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { projects } from '@/lib/clients/projects'
@@ -28,7 +32,6 @@ import {
   loadWorkflowStates,
 } from '@/lib/records/loaders'
 
-import { IssueActivityTimeline } from './issue-activity.js'
 import { IssueHandoffData } from './issue-handoff-data.js'
 import { IssueDeliveryProjectionData } from './issue-delivery-projection-data.js'
 import { IssueImplementationData } from './issue-implementation-data.js'
@@ -51,7 +54,7 @@ export async function IssueDetailData({
   canViewDocs = false,
   issueRef,
   section,
-  activityCursor,
+  activity = { kind: 'all' },
 }: {
   orgId: string
   userId: string
@@ -62,7 +65,7 @@ export async function IssueDetailData({
   canViewDocs?: boolean
   issueRef: string
   section: IssuePageSection
-  activityCursor?: string
+  activity?: ActivityParams
 }) {
   const decodedIssueRef = decodeURIComponent(issueRef)
   const issuePromise = loadIssue(orgId, decodedIssueRef)
@@ -89,9 +92,13 @@ export async function IssueDetailData({
 
   const subIssuesPromise = loadSubIssues(orgId, issue.id)
   const commentsPromise = loadIssueComments(orgId, issue.id)
-  const timelineEventsPromise =
+  // The overview shows the newest changes; comments have their own thread.
+  const recentEventsPromise =
     section === 'overview'
-      ? projects.issues.events.list(orgId, issue.identifier, { limit: 100 })
+      ? projects.issues.events.list(orgId, issue.identifier, {
+          kind: 'changes',
+          limit: 5,
+        })
       : Promise.resolve(null)
   const parentPromise = issue.parentIssueId
     ? loadIssue(orgId, issue.parentIssueId)
@@ -108,7 +115,7 @@ export async function IssueDetailData({
     parentResult,
     statesResult,
     commentsResult,
-    timelineEventsResult,
+    recentEventsResult,
     releasesResult,
     typesResult,
   ] = await Promise.all([
@@ -118,7 +125,7 @@ export async function IssueDetailData({
     parentPromise,
     statesPromise,
     commentsPromise,
-    timelineEventsPromise,
+    recentEventsPromise,
     releasesPromise,
     typesPromise,
   ])
@@ -127,13 +134,12 @@ export async function IssueDetailData({
       ? issue.creatorActorId
       : null
   const agentActors = await loadActivityAgentMap(orgId, [
-    ...(timelineEventsResult?.data?.data ?? []).map(issueEventExecutionId),
+    ...(recentEventsResult?.data?.data ?? []).map(issueEventExecutionId),
     creatorExecutionId,
   ])
   const creatorAgentLabel = creatorExecutionId
     ? agentActors[creatorExecutionId]?.label
     : null
-  const agentLabels = activityAgentLabels(agentActors)
   const enrichmentError =
     fieldsResult.error ??
     membersResult.error ??
@@ -224,6 +230,19 @@ export async function IssueDetailData({
                   </div>
                 </Suspense>
               ) : null}
+              <RecentActivity
+                href={activityHref(
+                  `/issues/${encodeURIComponent(issue.identifier)}/activity`,
+                  { kind: 'all', context: activity.context }
+                )}
+                entries={toActivityEntries(
+                  (recentEventsResult?.data?.data ?? []).map((event) =>
+                    fromIssueEvent(event, issue.identifier)
+                  ),
+                  { people: membersResult.labels, agents: agentActors }
+                )}
+                error={recentEventsResult?.error?.message}
+              />
               <div className="mt-6">
                 <IssueCommentsLoader
                   orgId={orgId}
@@ -236,20 +255,8 @@ export async function IssueDetailData({
                       ? undefined
                       : (commentsResult.data?.data ?? [])
                   }
-                  events={timelineEventsResult?.data?.data ?? []}
-                  agentLabels={agentLabels}
-                  agentActors={agentActors}
                 />
               </div>
-              {timelineEventsResult?.error ? (
-                <Callout
-                  tone="negative"
-                  role="alert"
-                  label="Some activity could not be loaded"
-                >
-                  {timelineEventsResult.error.message}
-                </Callout>
-              ) : null}
               {canViewDocs && issue.projectId ? (
                 <Suspense
                   fallback={
@@ -320,7 +327,7 @@ export async function IssueDetailData({
               <IssueActivityData
                 orgId={orgId}
                 issueRef={issue.identifier}
-                cursor={activityCursor}
+                params={activity}
               />
             </Suspense>
           ) : null}
@@ -481,61 +488,38 @@ function IssueDeliverySections({
 async function IssueActivityData({
   orgId,
   issueRef,
-  cursor,
+  params,
 }: {
   orgId: string
   issueRef: string
-  cursor?: string
+  params: ActivityParams
 }) {
   const [events, members] = await Promise.all([
     projects.issues.events.list(orgId, issueRef, {
-      limit: 50,
-      startingAfter: cursor,
+      kind: params.kind,
+      actor: params.actor,
+      limit: 30,
+      startingAfter: params.cursor,
     }),
     loadMemberLabels(orgId),
   ])
-  if (events.error)
-    return (
-      <Callout
-        tone="negative"
-        role="alert"
-        label="Activity could not be loaded"
-      >
-        {events.error.message}
-      </Callout>
-    )
-
   const eventList = events.data?.data ?? []
-  const agentActors = await loadActivityAgentMap(
+  const agents = await loadActivityAgentMap(
     orgId,
     eventList.map(issueEventExecutionId)
   )
-  const agentLabels = activityAgentLabels(agentActors)
 
   return (
-    <div className="space-y-4">
-      <IssueActivityTimeline
-        events={eventList}
-        userLabels={members.labels}
-        agentLabels={agentLabels}
-        agentActors={agentActors}
-      />
-      {events.data?.has_more ? (
-        <Link
-          className="text-info text-sm hover:underline"
-          href={`/issues/${encodeURIComponent(issueRef)}/activity?cursor=${encodeURIComponent(events.data.data.at(-1)!.id)}`}
-        >
-          More activity
-        </Link>
-      ) : null}
-      {cursor ? (
-        <Link
-          className="text-info text-sm hover:underline"
-          href={`/issues/${encodeURIComponent(issueRef)}/activity`}
-        >
-          First activity page
-        </Link>
-      ) : null}
-    </div>
+    <ActivityHistory
+      href={`/issues/${encodeURIComponent(issueRef)}/activity`}
+      params={params}
+      entries={toActivityEntries(
+        eventList.map((event) => fromIssueEvent(event, issueRef)),
+        { people: members.labels, agents }
+      )}
+      nextCursor={events.data?.has_more ? (eventList.at(-1)?.id ?? null) : null}
+      people={members.memberOptions}
+      error={events.error?.message}
+    />
   )
 }

@@ -57,7 +57,7 @@ Copied in the interface standard plan's Phase 4, from the commit above.
 | `components/ui/views/`                                              | `packages/ui/src/views/`                                                 |
 | `components/ui/components/use-view-heading.ts`, `lib/view-menu.ts`  | the same paths in `packages/ui/src/`                                     |
 | `design-system/views/`                                              | `design-system/views/`                                                   |
-| `design-system/data/view-heading.next.tsx`                          | `design-system/data/view-heading.tsx`                                    |
+| `design-system/data/view-heading.tsx`                               | `design-system/data/view-heading.tsx`                                    |
 | `lib/views/saved-view-hooks.ts`                                     | `packages/personalization/src/react.ts`                                  |
 | `lib/views/use-projects-resource-view.ts`                           | `lib/views/use-console-resource-view.ts`, `use-console-table-display.ts` |
 | `lib/views/use-projects-view-list.ts`                               | `lib/views/use-console-view-list.ts`                                     |
@@ -72,6 +72,17 @@ Differences:
 - The menu holds New view, Edit filters, Manage views and Make default. Console's separate default menu is not copied.
 - When someone else saved first, the editor closes and the heading offers Reload latest and Save as new.
 - Relation fields load their names from `/api/list-views/options`, one page at a time.
+- `view-heading.tsx` holds the preference host a menu outside a resource view uses.
+
+Repairs after the lists were first run in a browser, which a sync must keep:
+
+- `components/ui/views/filter-panel-model.ts`: a row the panel added does not run until someone changes it.
+- `design-system/views/filter-panel.tsx`: opens on an empty row, not "created in the last 30 days", and lists a standard view's own conditions.
+- `components/ui/views/use-resource-view.ts`: a link that cannot be read keeps the view it names.
+- `design-system/views/resource-view-parts.tsx`: such a link says "This filter is not valid", not that the view needs repair.
+- `design-system/data/view-heading.tsx`: the title stays on one line.
+- `theme/adaptive.css`: on a phone the timer shares the top bar's row.
+- `adaptive/states/list-states.tsx`, `adaptive/resource-list/{list-state-view.tsx,types.ts}`: an empty default view that leaves records out says "No active …" and offers all of them.
 
 ## Table
 
@@ -85,7 +96,19 @@ From the interface standard plan's Phase 5. Projects has one record table (D07):
 | `data-table-action-bar.tsx`              | `packages/ui/src/components/data-table-action-bar.tsx`                                     |
 | `table-view.tsx`                         | `packages/ui/src/views/table-view.ts`, `packages/invoice/src/react/view-column-header.tsx` |
 
-`data-table-phone-rows.tsx` holds Projects' older guessed phone rows until Phase 10.
+A table without a `phoneRow` scrolls sideways on a phone with its first column fixed.
+
+## Activity timeline
+
+From the interface standard plan's Phase 12. `components/ui/activity/` is copied from `packages/ui/src/activity/`, without its test. Keep these differences when syncing:
+
+- Days and times use the viewer's locale and time zone, not the organization's regional settings.
+- A change marked `long` says it changed and shows both values on request.
+- `actorMark` is an agent's harness mark, drawn with Projects' `ActivityAgentMark`. Entries name no people, apps or organizations with marks, so `EntityLabel` is not copied.
+- `ActivityFilters` (event type and date range) is left out. Projects filters by kind with `ActivityViewTabs` and by person with `ActorFilterSelect`.
+- The spinner and error state use Projects' copies of those components.
+
+`features/activity/` is Projects' own: the event kinds come from `@876/projects/activity-kinds`, and `to-activity-entry.ts` is the only place an event gets its sentence.
 
 ## Vendored shared modules (D05)
 
@@ -155,7 +178,7 @@ Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui
 | `design-system/adaptive/shell/phone-dock.tsx`                                                            | Defines `KEYBOARD_THRESHOLD` itself instead of importing it from `@876/ui/phone-shell`.                                                                                                                                                                                 | Projects does not copy that module.                                                                                                                                                                                                                                                                             |
 | `components/shell/account-sheet.tsx`, `phone-shell.tsx`                                                  | More shows Appearance, the workspace, Install app, other apps and Sign out as rows, from Projects' own account controls. The sheet stays for the Settings account card.                                                                                                 | Console's account rows are Console destinations.                                                                                                                                                                                                                                                                |
 | `design-system/data/data-table-pagination.tsx`                                                           | Keeps the explicit `previousHref` / `nextHref` mode, inside Console's `ListFooter`.                                                                                                                                                                                     | Several Projects lists build their own cursor links.                                                                                                                                                                                                                                                            |
-| `design-system/data/view-heading.tsx`, `navigation/destinations.ts`, `destination-icon.tsx`              | Projects' own versions.                                                                                                                                                                                                                                                 | The saved-view heading and table controls arrive with their own phases; destinations are Projects'.                                                                                                                                                                                                             |
+| `navigation/destinations.ts`, `destination-icon.tsx`                                                     | Projects' own versions.                                                                                                                                                                                                                                                 | Table controls arrived with their own phase; destinations are Projects'.                                                                                                                                                                                                                                        |
 | `design-system/adaptive/record-detail/record-tab-bar.tsx`                                                | Tabs marked `overflow` go under More on both layouts; the phone frame clips sideways, because long labels measured off screen widened the page; `activeHref` and `linkHref` for tabs a pathname cannot tell apart, or whose link carries the list the record came from. | Projects records have up to twenty tabs (Phase 11).                                                                                                                                                                                                                                                             |
 | `components/ui/views/record-close-button.tsx`                                                            | Token colours in place of Console's `red-300`, `white` and `dark:` overrides.                                                                                                                                                                                           | Projects takes colours only from its tokens.                                                                                                                                                                                                                                                                    |
 | `components/ui/identity/identity-icons.tsx`                                                              | The cached lazy icon is rendered with `createElement`.                                                                                                                                                                                                                  | Projects' React lint rules read a JSX tag from a call as a component made during render.                                                                                                                                                                                                                        |

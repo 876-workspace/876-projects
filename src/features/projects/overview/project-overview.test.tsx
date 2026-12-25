@@ -10,6 +10,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -22,6 +23,8 @@ const mocks = vi.hoisted(() => ({
   refresh: vi.fn(),
   setLabels: vi.fn(),
   labelsList: vi.fn(),
+  segments: [] as string[],
+  query: '',
 }))
 
 vi.mock('./project-client.js', () => ({
@@ -42,6 +45,9 @@ vi.mock('./project-client.js', () => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
   usePathname: () => '/projects/prj_1',
+  useParams: () => ({ projectId: 'prj_1' }),
+  useSelectedLayoutSegments: () => mocks.segments,
+  useSearchParams: () => new URLSearchParams(mocks.query),
 }))
 vi.mock('@/components/ui/components/sonner', () => ({
   toast: { error: vi.fn(), success: vi.fn() },
@@ -231,6 +237,27 @@ describe('permission gating', () => {
     expect(
       screen.queryByRole('button', { name: 'Complete Project anyway' })
     ).toBeNull()
+  })
+})
+
+describe('the Customize action', () => {
+  it.each([
+    ['on the overview', [], '', true],
+    ['not while the layout is being edited', [], 'customize=1', false],
+    ['not on another tab', ['issues'], '', false],
+  ])('is offered %s', async (_, segments, query, expected) => {
+    mocks.segments = segments
+    mocks.query = query
+    window.innerWidth = 1280
+    renderHeader()
+    const more = screen.queryByRole('button', { name: 'More actions' })
+    if (more) {
+      await userEvent.setup().click(more)
+      await screen.findByRole('menu')
+    }
+    expect(screen.queryByText('Customize') !== null).toBe(expected)
+    mocks.segments = []
+    mocks.query = ''
   })
 })
 
@@ -509,6 +536,21 @@ describe('progress', () => {
       await screen.findByRole('link', { name: 'ALP-1 Fix it' })
     ).toHaveAttribute('href', '/issues/ALP-1')
     expect(mocks.drilldown).toHaveBeenCalledWith('prj_1', 'work', 'completed')
+  })
+})
+
+describe('tiles', () => {
+  it('keeps the other tiles when one fails', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    renderOverview({ activeIssues: null as never })
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Active work could not be loaded'
+    )
+    expect(
+      screen.getByRole('region', { name: 'Needs attention' })
+    ).toBeInTheDocument()
+    expect(screen.getByRole('meter', { name: 'Completed' })).toBeInTheDocument()
+    vi.restoreAllMocks()
   })
 })
 

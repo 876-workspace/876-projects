@@ -134,7 +134,6 @@ export function ReportTable({
       columns={defs}
       data={result.rows}
       groups={grouped ? sections(definition, result, group, summed) : undefined}
-      phoneLayout="scroll"
       showFooter={result.totals.length > 0}
       footerSummary={
         columns[0] && totalText(columns[0], result.totals) === null

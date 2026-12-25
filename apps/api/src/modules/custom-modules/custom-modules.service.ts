@@ -17,7 +17,7 @@ import type { ProjectListScope } from '../software/project-access.js'
 import * as repository from './custom-modules.repository.js'
 import { hasModuleAccess } from './module-access.js'
 
-export { parseRoleKeysHeader } from './module-access.js'
+export { hasModuleAccess, parseRoleKeysHeader } from './module-access.js'
 import {
   serializeCustomModule,
   serializeCustomRecord,

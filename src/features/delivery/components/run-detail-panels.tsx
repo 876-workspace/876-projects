@@ -14,7 +14,11 @@ import type {
 } from '@/types/delivery-run-detail'
 import { Badge } from '@/design-system/primitives/badge'
 import { termLabel } from '@876/projects/vocabulary'
-import { ActivityTimeline } from './activity-timeline.js'
+import { ActivityHistory } from '@/features/activity/activity-history'
+import { parseActivityParams } from '@/features/activity/activity-params'
+import { fromDeliveryEvent } from '@/features/activity/activity-sources'
+import { toActivityEntries } from '@/features/activity/to-activity-entry'
+import { executionToActivityAgent } from '@/features/projects/activity-agent'
 import { ExecutionTree } from './execution-tree.js'
 import { VerificationSummary } from './run-summary.js'
 import { BriefSizeBadge } from '../brief-size-badge.js'
@@ -1164,59 +1168,37 @@ export function RunDevelopmentPanel({
 export function RunActivityPanel({
   detail,
   query,
+  people = {},
 }: {
   detail: Pick<DeliveryRunDetail, 'run' | 'activity' | 'executions'>
   query: DeliveryRunQuery
+  people?: {
+    labels?: Readonly<Record<string, string>>
+    memberOptions?: readonly { userId: string; label: string }[]
+  }
 }) {
   const { run, activity, executions } = detail
+  const agents = Object.fromEntries(
+    (executions.data?.data ?? []).map((execution) => [
+      execution.id,
+      executionToActivityAgent(execution),
+    ])
+  )
   return (
-    <div className="flex flex-col gap-4">
-      <ResultRegion result={activity} title="Run activity could not be loaded">
-        {(data) => (
-          <div className="flex flex-col gap-4">
-            <Card>
-              <CardHeader>
-                <CardTitle role="heading" aria-level={2}>
-                  Activity
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <ActivityTimeline
-                  events={data.data}
-                  executions={executions.data?.data ?? []}
-                />
-              </CardContent>
-            </Card>
-            <nav
-              aria-label="Activity pagination"
-              className="text-small flex gap-4"
-            >
-              {query.activityCursor ? (
-                <Link
-                  className={linkClass}
-                  href={pageHref(run.id, query, 'activity')}
-                >
-                  Latest activity
-                </Link>
-              ) : null}
-              {data.has_more && data.data.length ? (
-                <Link
-                  className={linkClass}
-                  href={pageHref(
-                    run.id,
-                    query,
-                    'activity',
-                    data.data[data.data.length - 1]!.id
-                  )}
-                >
-                  Older activity
-                </Link>
-              ) : null}
-            </nav>
-          </div>
-        )}
-      </ResultRegion>
-    </div>
+    <ResultRegion result={activity} title="Run activity could not be loaded">
+      {(data) => (
+        <ActivityHistory
+          href={`/runs/${encodeURIComponent(run.id)}?section=activity`}
+          params={parseActivityParams(query)}
+          entries={toActivityEntries(data.data.map(fromDeliveryEvent), {
+            people: people.labels,
+            agents,
+          })}
+          nextCursor={data.has_more ? (data.data.at(-1)?.id ?? null) : null}
+          people={people.memberOptions}
+        />
+      )}
+    </ResultRegion>
   )
 }
 

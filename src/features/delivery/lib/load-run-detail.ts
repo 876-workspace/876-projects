@@ -15,6 +15,7 @@ import type {
   DeliveryRunResult,
   DeliveryRunSources,
 } from '@/types/delivery-run-detail'
+import { parseActivityParams } from '@/features/activity/activity-params'
 import { buildUsageSummaryQueryForRun } from '../components/timeline/timeline-model.js'
 
 /** A run's spend, shared by its header and its overview. */
@@ -35,6 +36,7 @@ export function startDeliveryRun(
   includeArchives = false
 ): DeliveryRunSources {
   const delivery = projects.delivery
+  const history = parseActivityParams(query)
   const run = loadRun(orgId, runId)
   const sources: DeliveryRunSources = {
     run,
@@ -72,8 +74,10 @@ export function startDeliveryRun(
       startingAfter: query.reportCursor,
     }),
     activity: delivery.runs.activity(orgId, runId, {
-      limit: 50,
-      startingAfter: query.activityCursor,
+      limit: 30,
+      kind: history.kind,
+      actor: history.actor,
+      startingAfter: history.cursor,
     }),
     taskRollups: loadRunTaskRollups(orgId, runId),
     usageSummary: loadRunUsage(orgId, runId),

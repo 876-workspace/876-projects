@@ -106,6 +106,9 @@ export const RouteTabs = React.forwardRef<HTMLElement, RouteTabsProps>(
             // bleeds into the page gutter so a tab can scroll fully off the
             // edge, and it carries no scrollbar.
             'flex min-w-0 flex-1 [scrollbar-width:none] overflow-x-auto overscroll-x-contain [&::-webkit-scrollbar]:hidden',
+            // A tab cut by the edge fades out rather than stop mid-word. The
+            // padding keeps the last tab clear of the fade once scrolled to.
+            'max-md:scroll-pr-8 max-md:[mask-image:linear-gradient(to_right,black_calc(100%-2rem),transparent)] max-md:pr-8',
             variant === 'line' ? 'gap-6' : 'gap-0.5'
           )}
         >

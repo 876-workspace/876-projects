@@ -1,14 +1,14 @@
 import { UserAvatar } from '@/components/ui/components/user-avatar'
 import Link from 'next/link'
-import type { CustomField, Issue, IssueEvent } from '@876/projects/contracts'
+import type { CustomField, Issue } from '@876/projects/contracts'
 import { Badge } from '@/components/ui/components/badge'
 import { buttonVariants } from '@/components/ui/components/button'
-import { ArrowLeft, Clock, Pencil } from '@/components/ui/icons'
+import { ArrowLeft, Pencil } from '@/components/ui/icons'
 import { Markdown } from '@/components/ui/components/markdown'
 import { useId, type ReactNode } from 'react'
 
 import { PageTitle } from '@/design-system/layout/page'
-import { formatDate, formatDateTime } from './format-date.js'
+import { formatDate } from './format-date.js'
 import { IssuePriorityBadge } from './priority-badges.js'
 
 export type IssueDetailHeaderProps = {
@@ -39,12 +39,6 @@ export type IssueDetailProps = IssueDetailHeaderProps &
   IssueDetailBodyProps &
   IssueMetaRailProps
 
-function formatEventType(type: string) {
-  return type
-    .replaceAll('_', ' ')
-    .replaceAll('-', ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase())
-}
 function formatCustomFieldValue(value: Issue['customFields'][number]['value']) {
   if (value === null || value === '') return '—'
   if (Array.isArray(value)) return value.length ? value.join(', ') : '—'
@@ -55,65 +49,6 @@ function userLabel(
   labels: Readonly<Record<string, string>>
 ) {
   return userId ? (labels[userId] ?? 'Unknown member') : 'Not assigned'
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="ds-card min-w-0 space-y-3 p-4 sm:p-5">
-      <h2 className="text-heading text-fg">{title}</h2>
-      {children}
-    </section>
-  )
-}
-
-function Timeline({
-  events,
-  userLabels,
-}: {
-  events: readonly IssueEvent[]
-  userLabels: Readonly<Record<string, string>>
-}) {
-  return (
-    <ol
-      aria-label="Activity timeline"
-      className="border-border/70 space-y-0 border-l"
-    >
-      {events.map((event) => (
-        <li
-          key={event.id}
-          className="relative grid gap-1 pb-5 pl-5 last:pb-0 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center"
-        >
-          <span className="bg-primary border-background absolute top-1.5 -left-1.5 size-3 rounded-full border-2" />
-          <p className="text-foreground min-w-0 text-sm">
-            <span className="font-medium">
-              {event.actorUserId
-                ? (userLabels[event.actorUserId] ?? 'Unknown member')
-                : 'System'}
-            </span>{' '}
-            {event.type === 'created' || event.type === 'issue_created' ? (
-              'created this issue'
-            ) : event.type === 'status_changed' &&
-              event.fromValue &&
-              event.toValue ? (
-              <>
-                moved this from{' '}
-                <span className="font-medium">{event.fromValue}</span> to{' '}
-                <span className="font-medium">{event.toValue}</span>
-              </>
-            ) : (
-              formatEventType(event.type).toLowerCase()
-            )}
-          </p>
-          <time
-            className="text-muted-foreground text-xs sm:text-right"
-            dateTime={new Date(event.createdAt * 1000).toISOString()}
-          >
-            {formatDateTime(event.createdAt)}
-          </time>
-        </li>
-      ))}
-    </ol>
-  )
 }
 
 export function IssueDetailHeader({
@@ -359,27 +294,6 @@ export function IssueDetailBody({
       </details>
       {acceptanceCriteria}
     </div>
-  )
-}
-
-export function IssueActivityPanel({
-  events,
-  userLabels = {},
-}: {
-  events: readonly IssueEvent[]
-  userLabels?: Readonly<Record<string, string>>
-}) {
-  return (
-    <Section title="Activity">
-      {events.length ? (
-        <Timeline events={events} userLabels={userLabels} />
-      ) : (
-        <div className="text-muted-foreground flex items-center gap-2 text-sm">
-          <Clock aria-hidden="true" className="size-4" />
-          No activity yet.
-        </div>
-      )}
-    </Section>
   )
 }
 

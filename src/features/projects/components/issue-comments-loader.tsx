@@ -1,5 +1,4 @@
-import type { Comment, IssueEvent } from '@876/projects/contracts'
-import type { ActivityAgentIdentity } from '@/features/projects/activity-agent'
+import type { Comment } from '@876/projects/contracts'
 
 import { IssueCommentsData } from '@/features/projects/components/issue-comments-data'
 import { projects } from '@/lib/clients/projects'
@@ -18,9 +17,6 @@ export async function IssueCommentsLoader({
   currentUserId,
   canToggleClientVisibility,
   initialComments,
-  events,
-  agentLabels,
-  agentActors,
   userLabels,
 }: {
   orgId: string
@@ -28,9 +24,6 @@ export async function IssueCommentsLoader({
   currentUserId?: string | null
   canToggleClientVisibility?: boolean
   initialComments?: readonly Comment[]
-  events?: readonly IssueEvent[]
-  agentLabels?: Readonly<Record<string, string>>
-  agentActors?: Readonly<Record<string, ActivityAgentIdentity>>
   userLabels?: Readonly<Record<string, string>>
 }) {
   const [members, result] = await Promise.all([
@@ -59,9 +52,6 @@ export async function IssueCommentsLoader({
       <IssueCommentsData
         issueRef={issueRef}
         comments={result.data?.data ?? []}
-        events={events}
-        agentLabels={agentLabels}
-        agentActors={agentActors}
         currentUserId={currentUserId}
         userLabels={members.labels}
       />
@@ -73,9 +63,6 @@ export async function IssueCommentsLoader({
     <IssueCommentsData
       issueRef={issueRef}
       comments={result.data?.data ?? []}
-      events={events}
-      agentLabels={agentLabels}
-      agentActors={agentActors}
       currentUserId={currentUserId}
       userLabels={members.labels}
       visibilityById={visibilityById}

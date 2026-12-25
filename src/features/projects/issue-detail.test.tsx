@@ -2,10 +2,9 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { Issue, IssueEvent } from '@876/projects/contracts'
+import type { Issue } from '@876/projects/contracts'
 
 import {
-  IssueActivityPanel,
   IssueDetail,
   IssueDetailBody,
   IssueDetailHeader,
@@ -88,29 +87,6 @@ function makeIssue(overrides?: Partial<Issue>): Issue {
   }
 }
 
-function makeEvent(overrides?: Partial<IssueEvent>): IssueEvent {
-  return {
-    object: 'projects.issue-event',
-    id: 'event_1',
-    issueId: 'issue_console_12',
-    actorUserId: 'user_ben',
-    type: 'status_changed',
-    fromValue: 'todo',
-    toValue: 'in-progress',
-    createdAt: 1700020000,
-    ...overrides,
-  }
-}
-
-const statusEvent = makeEvent()
-const systemEvent = makeEvent({
-  id: 'event_2',
-  actorUserId: null,
-  type: 'comment_created',
-  fromValue: null,
-  toValue: null,
-})
-
 describe('IssueDetail', () => {
   afterEach(cleanup)
 
@@ -146,20 +122,6 @@ describe('IssueDetail', () => {
     render(<IssueDetail issue={makeIssue({ estimate: null })} />)
 
     expect(screen.getByText('Estimate').parentElement).toHaveTextContent('—')
-  })
-
-  it('activity, with a status change, shows the destination value', () => {
-    render(<IssueActivityPanel events={[statusEvent]} />)
-
-    expect(screen.getByText('todo')).toBeInTheDocument()
-    expect(screen.getByText('in-progress')).toBeInTheDocument()
-  })
-
-  it('activity, with a system event, falls back to System', () => {
-    render(<IssueActivityPanel events={[statusEvent, systemEvent]} />)
-
-    expect(screen.getByText('System')).toBeInTheDocument()
-    expect(screen.getByText('comment created')).toBeInTheDocument()
   })
 
   it('record header, on render, identifies the parent project and issue key', () => {
@@ -264,19 +226,6 @@ describe('Issue detail composition', () => {
     )
 
     expect(screen.queryByText('release')).not.toBeInTheDocument()
-  })
-
-  it('renders all issue events in the activity timeline', () => {
-    const events = Array.from({ length: 6 }, (_, index) =>
-      makeEvent({
-        id: `event_${index}`,
-        type: `event_${index}`,
-        createdAt: index,
-      })
-    )
-    render(<IssueActivityPanel events={events} />)
-
-    expect(screen.getAllByRole('listitem')).toHaveLength(6)
   })
 
   it('composes the header body and rail for back-compatible IssueDetail callers', () => {

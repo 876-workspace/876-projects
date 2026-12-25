@@ -100,7 +100,7 @@ describe('custom module lists', () => {
       )}`,
     })
     expect(
-      await screen.findByText('This view needs repair')
+      await screen.findByText('This filter is not valid')
     ).toBeInTheDocument()
     expect(screen.queryByText('Broken scanner')).not.toBeInTheDocument()
   })

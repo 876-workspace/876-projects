@@ -1,7 +1,6 @@
 import { z } from 'zod'
 
 import { createListSchema } from './list-schema.js'
-import { planKindSchema, planStatusSchema } from './plans.js'
 import { reactionsFieldSchema } from './reactions.js'
 import {
   savedDashboardDisplayShapeSchema,
@@ -394,14 +393,8 @@ export interface UpdateResourcePinInput {
   position?: number
 }
 
-export const SAVED_VIEW_SUBJECT_TYPES = [
-  'issue',
-  'project',
-  'initiative',
-  'plan',
-  'report',
-  'dashboard',
-] as const
+/** What `savedViews` holds. Lists keep their views in `listViews`. */
+export const SAVED_VIEW_SUBJECT_TYPES = ['report', 'dashboard'] as const
 export const savedViewSubjectTypeSchema = z.enum(SAVED_VIEW_SUBJECT_TYPES)
 export type SavedViewSubjectType = z.infer<typeof savedViewSubjectTypeSchema>
 export const SAVED_VIEW_SCOPE_TYPES = [
@@ -412,61 +405,6 @@ export const SAVED_VIEW_SCOPE_TYPES = [
 ] as const
 export const savedViewScopeTypeSchema = z.enum(SAVED_VIEW_SCOPE_TYPES)
 export const savedViewVisibilitySchema = z.enum(['personal', 'shared'])
-
-export const SAVED_VIEW_FILTER_VERSION = 1 as const
-const filterStrings = z.array(z.string().trim().min(1).max(200)).max(50)
-
-/** Minimal Project list filter. Issue views reuse the Issue filter schema. */
-export const projectViewFilterSchema = z.strictObject({
-  v: z.literal(SAVED_VIEW_FILTER_VERSION),
-  status: filterStrings.optional(),
-  health: filterStrings.optional(),
-  leadUserId: filterStrings.optional(),
-  teamId: filterStrings.optional(),
-  memberUserId: filterStrings.optional(),
-  customerId: filterStrings.optional(),
-  targetDateFrom: z.number().int().optional(),
-  targetDateTo: z.number().int().optional(),
-  overdue: z.boolean().optional(),
-  maxUpdateAgeDays: z.number().int().min(0).max(3650).optional(),
-  blocked: z.boolean().optional(),
-  activeRun: z.boolean().optional(),
-  failedRun: z.boolean().optional(),
-  verificationPending: z.boolean().optional(),
-  docsPending: z.boolean().optional(),
-  q: z.string().trim().max(200).optional(),
-})
-export type ProjectViewFilter = z.infer<typeof projectViewFilterSchema>
-
-/** Initiative list filter: the fields the list endpoint accepts. */
-export const initiativeViewFilterSchema = z.strictObject({
-  v: z.literal(SAVED_VIEW_FILTER_VERSION),
-  status: filterStrings.optional(),
-  health: filterStrings.optional(),
-  priority: filterStrings.optional(),
-  ownerUserId: filterStrings.optional(),
-  /** Lead Team ids. `teamId` is the earlier name and means the same. */
-  leadTeamId: filterStrings.optional(),
-  teamId: filterStrings.optional(),
-  labelId: filterStrings.optional(),
-  /** Unix seconds; the target date must fall inside the range. */
-  targetDateFrom: z.number().int().optional(),
-  targetDateTo: z.number().int().optional(),
-  q: z.string().trim().max(200).optional(),
-})
-export type InitiativeViewFilter = z.infer<typeof initiativeViewFilterSchema>
-
-export const savedPlanViewStatusSchema = z.union([planStatusSchema, z.literal('all')])
-
-/** Filters for the Plans list. The Project scope is not part of the filter. */
-export const savedPlanViewFilterSchema = z.strictObject({
-  v: z.literal(SAVED_VIEW_FILTER_VERSION),
-  status: savedPlanViewStatusSchema.optional(),
-  kind: planKindSchema.optional(),
-  goalId: z.string().trim().min(1).max(160).optional(),
-  q: z.string().trim().min(1).max(200).optional(),
-})
-export type SavedPlanViewFilter = z.infer<typeof savedPlanViewFilterSchema>
 
 export const savedViewDisplaySchema = z.strictObject({
   layout: z.enum(['list', 'board', 'timeline']).optional(),
@@ -483,27 +421,12 @@ export const savedViewRecordDisplaySchema = savedViewDisplaySchema.extend({
   ...savedDashboardDisplayShapeSchema.partial().shape,
 })
 
-/** These lists have list views now; their older rows are only copied over. */
-export type WritableSavedViewSubjectType = Exclude<
-  SavedViewSubjectType,
-  'issue' | 'project' | 'initiative'
->
-
 export function savedViewFilterSchemaFor(
-  subjectType: Exclude<SavedViewSubjectType, 'issue'>
+  subjectType: SavedViewSubjectType
 ): z.ZodType<unknown> {
-  switch (subjectType) {
-    case 'project':
-      return projectViewFilterSchema
-    case 'initiative':
-      return initiativeViewFilterSchema
-    case 'plan':
-      return savedPlanViewFilterSchema
-    case 'report':
-      return savedReportSpecSchema
-    case 'dashboard':
-      return savedDashboardFiltersSchema
-  }
+  return subjectType === 'report'
+    ? savedReportSpecSchema
+    : savedDashboardFiltersSchema
 }
 
 export const savedViewSchema = z.object({
@@ -530,7 +453,7 @@ export const savedViewListSchema = createListSchema(savedViewSchema)
 export type SavedViewList = z.infer<typeof savedViewListSchema>
 
 export interface CreateSavedViewInput {
-  subjectType: WritableSavedViewSubjectType
+  subjectType: SavedViewSubjectType
   scopeType: (typeof SAVED_VIEW_SCOPE_TYPES)[number]
   scopeId?: string | null
   name: string

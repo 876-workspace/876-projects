@@ -1,3 +1,4 @@
+import { parseActivityParams } from '@/features/activity/activity-params'
 import { canAccess, canAccessModule } from '@/lib/auth/access-context'
 import {
   requireAppAccess,
@@ -43,9 +44,7 @@ export async function IssueRoutePage({
       }
       issueRef={issueRef}
       section={section}
-      activityCursor={
-        typeof query?.cursor === 'string' ? query.cursor : undefined
-      }
+      activity={parseActivityParams(query ?? {})}
     />
   )
 }

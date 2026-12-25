@@ -9,7 +9,7 @@ import type {
 } from '@876/projects/contracts'
 import type { ClientAppError } from '@876/projects/shared/core/client/index'
 import { useRouter } from 'next/navigation'
-import { useState, type FormEvent } from 'react'
+import { createContext, use, useState, type FormEvent } from 'react'
 
 import {
   customFieldsClient,
@@ -21,10 +21,17 @@ import { Callout } from '@/design-system/data/callout'
 import {
   Card,
   CardContent,
-  CardFooter,
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
+import { completeColumns } from '@/design-system/data/complete-table'
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@/design-system/overlays/dialog'
+import { CompleteList } from '@/features/lists/complete-list'
 import { FormRow } from '@/design-system/forms/form-row'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
@@ -111,6 +118,140 @@ function optionInput(value: string) {
   return { options, valid }
 }
 
+type Item = WorkItemType | WorkflowState | Goal | CustomField
+type Kind = Props['kind']
+
+const TITLES = {
+  'work-item-types': 'Work item types',
+  'workflow-states': 'Workflow states',
+  goals: 'Goals',
+  'custom-fields': 'Custom fields',
+} as const
+
+const nameOf = (item: Item) => ('label' in item ? item.label : item.name)
+
+/** The one line that tells rows of a kind apart. */
+const kindOf = (item: Item) =>
+  'fieldType' in item
+    ? item.fieldType
+    : 'category' in item
+      ? item.category
+      : 'status' in item
+        ? item.status
+        : null
+
+/** What the table's cells need from the page, so the columns are made once. */
+const RowActions = createContext<{
+  pending: boolean
+  remove: (id: string) => void
+}>({ pending: false, remove: () => {} })
+
+function ItemActions({ item }: { item: Item }) {
+  const { pending, remove } = use(RowActions)
+  if ('hierarchyLevel' in item)
+    return (
+      <OrganizationDefinitionEditor
+        record="work item type"
+        initial={{
+          name: item.name,
+          description: item.description,
+          position: item.position,
+          color: item.color,
+        }}
+        maxName={120}
+        archiveDisabled={item.isDefault}
+        onSave={(patch) => workItemTypesClient.update(item.id, patch)}
+        onArchive={() => workItemTypesClient.delete(item.id)}
+      />
+    )
+  if ('fieldType' in item)
+    return (
+      <OrganizationDefinitionEditor
+        record="custom field"
+        initial={{
+          name: item.label,
+          description: item.description,
+          position: item.position,
+          required: item.required,
+        }}
+        maxName={120}
+        onSave={({ name, description, position, required }) =>
+          customFieldsClient.update(item.id, {
+            ...(name !== undefined ? { label: name } : {}),
+            ...(description !== undefined ? { description } : {}),
+            ...(position !== undefined ? { position } : {}),
+            ...(required !== undefined ? { required } : {}),
+          })
+        }
+        onArchive={() => customFieldsClient.delete(item.id)}
+      />
+    )
+  return (
+    <Button
+      type="button"
+      variant="secondary"
+      size="sm"
+      disabled={pending || ('isDefault' in item && item.isDefault)}
+      onClick={() => remove(item.id)}
+    >
+      Remove
+    </Button>
+  )
+}
+
+const columnsFor = (detail: string | null) =>
+  completeColumns<Item>([
+    { id: 'name', label: 'Name', value: nameOf, cell: nameOf },
+    {
+      id: 'key',
+      label: 'Key',
+      value: (item) => item.key,
+      cellClassName: 'font-mono',
+      cell: (item) => item.key,
+    },
+    ...(detail
+      ? [{ id: 'detail', label: detail, value: kindOf, cell: kindOf }]
+      : []),
+    {
+      id: 'actions',
+      label: 'Actions',
+      cellClassName: 'py-2 whitespace-normal',
+      cell: (item) => <ItemActions item={item} />,
+    },
+  ])
+
+const COLUMNS: Record<Kind, ReturnType<typeof columnsFor>> = {
+  'work-item-types': columnsFor(null),
+  'workflow-states': columnsFor('Category'),
+  goals: columnsFor('Status'),
+  'custom-fields': columnsFor('Field type'),
+}
+
+const listCopy = (title: string) => ({
+  section: title,
+  noun: title.toLowerCase(),
+  empty: { title: `No ${title.toLowerCase()} yet.` },
+  noResults: { title: `No ${title.toLowerCase()} match` },
+})
+
+const listSearch = (title: string) => ({
+  placeholder: `Search ${title.toLowerCase()}…`,
+  text: (item: Item) => `${nameOf(item)} ${item.key}`,
+})
+
+const LISTS: Record<
+  Kind,
+  { copy: ReturnType<typeof listCopy>; search: ReturnType<typeof listSearch> }
+> = Object.fromEntries(
+  Object.entries(TITLES).map(([kind, title]) => [
+    kind,
+    { copy: listCopy(title), search: listSearch(title) },
+  ])
+) as Record<
+  Kind,
+  { copy: ReturnType<typeof listCopy>; search: ReturnType<typeof listSearch> }
+>
+
 export function WorkStructureSettings(props: Props) {
   const router = useRouter()
   const [name, setName] = useState('')
@@ -126,12 +267,8 @@ export function WorkStructureSettings(props: Props) {
     props.initialError ?? null
   )
 
-  const title = {
-    'work-item-types': 'Work item types',
-    'workflow-states': 'Workflow states',
-    goals: 'Goals',
-    'custom-fields': 'Custom fields',
-  }[props.kind]
+  const title = TITLES[props.kind]
+  const [managing, setManaging] = useState<Item | null>(null)
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -358,81 +495,39 @@ export function WorkStructureSettings(props: Props) {
           </CardContent>
         </Card>
       </form>
-      <Card>
-        <CardHeader>
-          <CardTitle>{title}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="divide-line divide-y">
-            {props.items.length === 0 ? (
-              <p className="text-fg-muted text-small py-12 text-center">
-                No {title.toLowerCase()} yet.
-              </p>
-            ) : (
-              props.items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex flex-wrap items-start justify-between gap-4 py-3"
-                >
-                  <div>
-                    <p className="text-fg text-small font-medium">
-                      {'label' in item ? item.label : item.name}
-                    </p>
-                    <p className="text-fg-muted text-xs">{item.key}</p>
-                    {'fieldType' in item ? (
-                      <p className="text-fg-muted text-xs">{item.fieldType}</p>
-                    ) : null}
-                    {'category' in item ? (
-                      <p className="text-fg-muted text-xs">{item.category}</p>
-                    ) : null}
-                    {'status' in item ? (
-                      <p className="text-fg-muted text-xs">{item.status}</p>
-                    ) : null}
-                  </div>
-                  {props.kind === 'work-item-types' && 'hierarchyLevel' in item ? (
-                    <OrganizationDefinitionEditor
-                      record="work item type"
-                      initial={{ name: item.name, description: item.description, position: item.position, color: item.color }}
-                      maxName={120}
-                      archiveDisabled={item.isDefault}
-                      onSave={(patch) => workItemTypesClient.update(item.id, patch)}
-                      onArchive={() => workItemTypesClient.delete(item.id)}
-                    />
-                  ) : props.kind === 'custom-fields' && 'fieldType' in item ? (
-                    <OrganizationDefinitionEditor
-                      record="custom field"
-                      initial={{ name: item.label, description: item.description, position: item.position, required: item.required }}
-                      maxName={120}
-                      onSave={({ name, description, position, required }) => customFieldsClient.update(item.id, {
-                        ...(name !== undefined ? { label: name } : {}),
-                        ...(description !== undefined ? { description } : {}),
-                        ...(position !== undefined ? { position } : {}),
-                        ...(required !== undefined ? { required } : {}),
-                      })}
-                      onArchive={() => customFieldsClient.delete(item.id)}
-                    />
-                  ) : (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="sm"
-                    disabled={
-                      pending || ('isDefault' in item && item.isDefault)
-                    }
-                    onClick={() => remove(item.id)}
-                  >
-                    Remove
-                  </Button>
-                  )}
-                </div>
-              ))
-            )}
-          </div>
-        </CardContent>
-        <CardFooter className="text-fg-muted text-caption">
-          {`${props.items.length} ${title.toLowerCase()} in this view`}
-        </CardFooter>
-      </Card>
+      <RowActions value={{ pending, remove: (id) => void remove(id) }}>
+        <CompleteList<Item>
+          resource={`projects.${props.kind}`}
+          copy={LISTS[props.kind].copy}
+          rows={props.items}
+          columns={COLUMNS[props.kind]}
+          search={LISTS[props.kind].search}
+          phoneRow={{
+            primary: nameOf,
+            secondary: (item) => [item.key, kindOf(item)],
+            actions: (item) => [
+              { label: 'Manage', onSelect: () => setManaging(item) },
+            ],
+          }}
+        />
+        <Dialog
+          open={managing !== null}
+          onOpenChange={(open) => {
+            if (!open) setManaging(null)
+          }}
+        >
+          <DialogContent>
+            {managing ? (
+              <>
+                <DialogHeader>
+                  <DialogTitle>{nameOf(managing)}</DialogTitle>
+                </DialogHeader>
+                <ItemActions item={managing} />
+              </>
+            ) : null}
+          </DialogContent>
+        </Dialog>
+      </RowActions>
     </div>
   )
 }

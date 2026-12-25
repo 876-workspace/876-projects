@@ -50,7 +50,8 @@ export function RecordName({
   return (
     <span className="flex min-w-0 items-center gap-2">
       {mark}
-      <span className="min-w-0 flex-1">
+      {/* Cuts a long name with an ellipsis; the padding keeps its focus ring. */}
+      <span className="-m-0.5 min-w-0 flex-1 overflow-hidden p-0.5 text-ellipsis">
         {href ? (
           <Link href={linkTo(href)} className={`text-fg ${LINK}`}>
             {name}

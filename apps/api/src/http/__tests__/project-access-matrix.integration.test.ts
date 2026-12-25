@@ -182,6 +182,14 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
       (part) => `/v1/organizations/:organizationId/${list}${part}`
     )
   ),
+  // People, and what an organization's webhooks were sent, belong to no
+  // project. A rule's runs follow its project, checked below.
+  ...['workspace-users', 'webhook-deliveries', 'automation-runs'].flatMap(
+    (list) =>
+      ['', '/counts', '/view-fields'].map(
+        (part) => `/v1/organizations/:organizationId/${list}${part}`
+      )
+  ),
   // The model catalogue belongs to no project.
   '/v1/organizations/:organizationId/delivery/ai-models',
   '/v1/organizations/:organizationId/delivery/ai-models/counts',
@@ -264,6 +272,7 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
   '/v1/organizations/:organizationId/guidance-admin/:slug/revisions/:revisionId',
   '/v1/organizations/:organizationId/guidance-admin/:slug',
   '/v1/organizations/:organizationId/preferences/definitions',
+  '/v1/organizations/:organizationId/dashboard-layouts/:surface',
   '/v1/organizations/:organizationId/preferences/:key',
   '/v1/organizations/:organizationId/labels/:labelId',
   '/v1/organizations/:organizationId/delivery/daemon/commands',
@@ -2105,6 +2114,25 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         .filter((path) => !covered.has(path))
       expect(uncovered).toEqual([])
       expect(SINGLE_PROJECT_GET_TEMPLATES.length).toBeGreaterThan(70)
+    })
+
+    it('keeps the runs of a private project rule from a member outside it', async () => {
+      const runs = (rule: string, part = '') =>
+        request(app).get(
+          `/v1/organizations/${ORG_ID}/automation-runs${part}?rule=${rule}`
+        )
+
+      for (const part of ['', '/counts'])
+        expect(
+          (await runs(prv.automationRuleId, part).set(headersFor('member')))
+            .status
+        ).toBe(404)
+      expect(
+        (await runs(pub.automationRuleId).set(headersFor('member'))).status
+      ).toBe(200)
+      expect(
+        (await runs(prv.automationRuleId).set(headersFor('admin'))).status
+      ).toBe(200)
     })
 
     it('enforces the one access function across every project-scoped GET route generated from buildRoutes()', async () => {

@@ -146,6 +146,7 @@ async function render(canEdit: boolean) {
       userId: 'user_1',
       projectId: 'project_1',
       canEdit,
+      roleKeys: [],
     })
   )
 }

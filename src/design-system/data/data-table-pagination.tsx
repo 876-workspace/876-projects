@@ -196,7 +196,11 @@ export function DataTablePagination({
           <div className="flex items-center gap-2">
             <span className="text-small text-fg-muted">Rows per page</span>
             <Select value={String(limit)} onValueChange={handleLimitChange}>
-              <SelectTrigger size="sm" className="text-small w-20">
+              <SelectTrigger
+                aria-label="Rows per page"
+                size="sm"
+                className="text-small w-20"
+              >
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>

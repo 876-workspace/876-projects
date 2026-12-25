@@ -6,7 +6,10 @@ import { projects } from '@/lib/clients/projects'
 import { loadInitiative } from '@/lib/records/loaders'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
-import { InitiativeActivity, InitiativeResources } from './initiative-activity'
+import { fromInitiativeEvent } from '@/features/activity/activity-sources'
+import { RecentActivity } from '@/features/activity/recent-activity'
+import { toActivityEntries } from '@/features/activity/to-activity-entry'
+import { InitiativeResources } from './initiative-resources'
 import { InitiativeHeader } from './initiative-header'
 import { InitiativeProgress } from './initiative-progress'
 import { InitiativeLifecycleActions } from './initiative-lifecycle-actions'
@@ -181,9 +184,12 @@ export async function InitiativeDetailData({
       />
       <InitiativeResources pins={resourcesResult.data?.data ?? []} />
       <div id="activity">
-        <InitiativeActivity
-          events={activityResult.data?.data ?? []}
-          people={members.labels}
+        <RecentActivity
+          entries={toActivityEntries(
+            (activityResult.data?.data ?? []).map(fromInitiativeEvent),
+            { people: members.labels }
+          )}
+          error={activityResult.error?.message}
         />
       </div>
     </div>
