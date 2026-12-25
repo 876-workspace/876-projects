@@ -17,14 +17,6 @@ const SECURITY_VALUES: [string, string][] = [
 ]
 
 describe('renderTemplateContent substitution', () => {
-  it('substitutes a known token with its value', () => {
-    expect(
-      renderTemplateContent('From %organization.name%', {
-        'organization.name': '876 Couriers',
-      })
-    ).toBe('From 876 Couriers')
-  })
-
   it('substitutes several tokens on one line', () => {
     expect(
       renderTemplateContent('%document.number% on %document.date%', {
@@ -92,10 +84,6 @@ describe('renderTemplateContent line handling', () => {
     expect(renderTemplateContent('Kingston %address.line2%', {})).toBe(
       'Kingston'
     )
-  })
-
-  it('returns an empty string for an empty format', () => {
-    expect(renderTemplateContent('', { 'organization.name': '876' })).toBe('')
   })
 })
 

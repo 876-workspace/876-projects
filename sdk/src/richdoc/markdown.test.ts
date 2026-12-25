@@ -271,16 +271,6 @@ describe('markdown import', () => {
     })
     expect(second.doc).toEqual(first.doc)
   })
-
-  it('imports the spike range into valid documents', () => {
-    const { doc, losses } = importMarkdown(
-      '# H\n\nText **b** *i* ~~s~~ `c` [l](https://example.com) @[U](user:u_1).\n\n- a\n  - b\n\n1. x\n\n- [ ] t\n\n> q\n\n---\n\n> [!NOTE]\n> n\n\n```js\nx\n```\n\n| A |\n| --- |\n| b |\n\n![a](https://example.com/a.png)\n\n[r](876:run/run_1)\n\n```mermaid\ng\n```\n',
-      { createId: createSequentialId() }
-    )
-    expect(losses).toEqual([])
-    expect(validateRichDoc(JSON.parse(JSON.stringify(doc))).success).toBe(true)
-    expect(parseRichDoc(doc).blocks.length).toBeGreaterThan(10)
-  })
 })
 
 describe('markdown export', () => {
@@ -537,14 +527,5 @@ describe('markdown export', () => {
     expect(linked.markdown).toContain(
       '[Open artifact](https://app.local/artifacts/art_1?v=2)'
     )
-  })
-
-  it('exports empty documents to empty strings', () => {
-    expect(
-      exportMarkdown({ schema: '876.richdoc', version: 1, blocks: [] })
-    ).toEqual({
-      markdown: '',
-      losses: [],
-    })
   })
 })

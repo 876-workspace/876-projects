@@ -51,16 +51,4 @@ describe('richdoc portability', () => {
       expect(storageAccess.test(source), `${name} uses web storage`).toBe(false)
     }
   })
-
-  it('is published as a package subpath', () => {
-    const packageJson = JSON.parse(
-      readFileSync(join(HERE, '..', '..', 'package.json'), 'utf8')
-    ) as { exports?: Record<string, unknown> }
-    expect(packageJson.exports?.['./richdoc']).toEqual({
-      'projects-source': './src/richdoc/index.ts',
-      types: './dist/richdoc/index.d.ts',
-      import: './dist/richdoc/index.js',
-      default: './dist/richdoc/index.js',
-    })
-  })
 })

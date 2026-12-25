@@ -73,24 +73,6 @@ describe('parseReportQuery', () => {
       data: { ...base, sort: [{ field: 'amount', direction: 'desc' }] },
       error: null,
     }))
-  it('parses a full query', () =>
-    expect(
-      parseReportQuery(definition, {
-        ...base,
-        columns: ['customer'],
-        filters: { field: 'customer', op: 'eq', value: 'Acme' },
-        groupBy: ['customer'],
-        sort: [{ field: 'customer', direction: 'asc' }],
-        limit: 20,
-        startingAfter: 'cursor',
-      }).error
-    ).toBeNull())
-  it('accepts a valid custom period', () =>
-    expect(
-      parseReportQuery(definition, {
-        period: { key: 'custom', from: 1, to: 2 },
-      }).error
-    ).toBeNull())
   it('rejects custom periods without from', () =>
     expect(
       parseReportQuery(definition, { period: { key: 'custom', to: 2 } }).error

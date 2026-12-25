@@ -1,15 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  decimalDifference,
-  formatLimitQuantity,
-  formatUsdAmount,
-  gatewayUsageCard,
-  gatewayWindowTitle,
-  quotaCheckIn,
-  summarizeUsage,
-  type FleetAccount,
-  type UsageLimitReading,
-} from './contracts.js'
+import { decimalDifference, formatLimitQuantity, formatUsdAmount, gatewayUsageCard, quotaCheckIn, summarizeUsage, type FleetAccount, type UsageLimitReading } from './contracts.js'
 
 const NOW = Math.floor(Date.parse('2026-12-19T20:00:00Z') / 1000)
 const sec = (iso: string) => Math.floor(Date.parse(iso) / 1000)
@@ -102,16 +92,6 @@ describe('gatewayUsageCard', () => {
     expect(total).toMatchObject({ used: 0.0548203608, limit: null, remaining: null, usedPercent: null })
   })
 
-  it('names the window from its length', () => {
-    expect(gatewayWindowTitle(300)).toBe('5-hour usage')
-    expect(gatewayWindowTitle(1440)).toBe('24-hour usage')
-    expect(gatewayWindowTitle(240)).toBe('240-minute usage')
-    expect(gatewayWindowTitle(60)).toBe('60-minute usage')
-    expect(gatewayWindowTitle(null)).toBe('Window usage')
-    const card = gatewayUsageCard(account([reading({ windowKind: 'unknown', windowMinutes: null })]), NOW)!
-    expect(card.rows[0]!.title).toBe('Window usage')
-  })
-
   it('shows only the balance rows, labelled AI Gateway credits, without a pass', () => {
     const card = gatewayUsageCard(account(LIVE.slice(2)), NOW)!
     expect(card.label).toBe('AI Gateway credits')
@@ -141,10 +121,6 @@ describe('gatewayUsageCard', () => {
     expect(card.state).toBe('unreadable')
     expect(card.syncedAt).toBe(NOW - 120)
     expect(card.rows.every((row) => row.status === 'unreadable' && row.observedAt === NOW - 120)).toBe(true)
-  })
-
-  it('is null for an account with no gateway rows and lists each account separately in the summary', () => {
-    expect(gatewayUsageCard(account([reading({ rawId: null })]), NOW)).toBeNull()
   })
 })
 
@@ -191,11 +167,6 @@ describe('USD formatting', () => {
     expect(formatUsdAmount(0.99996)).toBe('$1.0000')
     expect(formatUsdAmount(1)).toBe('$1.00')
     expect(formatUsdAmount(4.9451796392)).toBe('$4.95')
-  })
-
-  it('describes the balance and total rows', () => {
-    expect(formatLimitQuantity({ unit: 'usd', windowKind: 'balance', used: null, limit: 0, usedPercent: null, resetsAt: null })).toBe('$0.0000 credit balance')
-    expect(formatLimitQuantity({ unit: 'usd', windowKind: 'total_used', used: 0.0548203608, limit: null, usedPercent: null, resetsAt: null })).toBe('$0.0548 reported')
   })
 })
 

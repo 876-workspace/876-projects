@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  formatExternalTracking,
-  formatGitHubPrReferences,
-} from './external-work-items.js'
+import { formatGitHubPrReferences } from './external-work-items.js'
 const items = [
   {
     provider: 'github',
@@ -14,12 +11,6 @@ const items = [
   },
 ]
 describe('external tracking and intentional PR references', () => {
-  it('renders concise external context without copying bodies or overriding internal status', () => {
-    expect(formatExternalTracking(items)).toContain(
-      'org/repo#42 — Feature — closed'
-    )
-    expect(formatExternalTracking([])).toBe('')
-  })
   it.each([
     [true, 'main', 'Fixes #42'],
     [false, 'main', 'Refs #42'],

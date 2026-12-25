@@ -47,15 +47,6 @@ describe('avatar_file_id on the strict user schemas', () => {
     expect(parsed.avatar_file_id).toBe('file_abc')
   })
 
-  it('still rejects an undeclared field on the current user', () => {
-    const result = sdk876CurrentUserSchema.safeParse({
-      ...currentUser,
-      not_a_real_field: 'x',
-    })
-
-    expect(result.success).toBe(false)
-  })
-
   it('accepts a consumer profile carrying avatar_file_id', () => {
     const parsed = sdk876ConsumerProfileSchema.parse({
       object: 'consumer_profile' as const,

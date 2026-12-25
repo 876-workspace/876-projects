@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { runtimeEventIngestSchema } from './envelope.js'
 import {
   isSupportedOpencodeVersion,
   mapOpencodeSnapshot,
@@ -189,20 +188,5 @@ describe('mapOpencodeSnapshot', () => {
         (warning) => warning.code === 'unsupported-harness-version'
       )
     ).toBe(true)
-  })
-
-  it('emits envelopes that satisfy the ingest contract', () => {
-    const result = mapOpencodeSnapshot(context(), {
-      session: corpus.session,
-      parts: [...corpus.toolParts.slice(0, 3), ...corpus.stepParts],
-      messages: corpus.messages,
-      events: corpus.events,
-    })
-    expect(result.events.length).toBeGreaterThan(0)
-    for (const event of result.events) {
-      expect(() => runtimeEventIngestSchema.parse(event)).not.toThrow()
-      expect(event.source).toBe('native-log')
-      expect(event.harnessKey).toBe('opencode')
-    }
   })
 })

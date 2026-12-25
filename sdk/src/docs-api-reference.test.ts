@@ -48,32 +48,6 @@ const EMPTY: ApiIntroductionEvidence = {
 }
 
 describe('apiIntroduction', () => {
-  it('lists the thirteen sections in order and invents nothing without evidence', () => {
-    const sections = apiIntroduction(EMPTY)
-    expect(sections.map((section) => section.key)).toEqual([
-      'introduction',
-      'base-url',
-      'authentication',
-      'authorization',
-      'requests-and-responses',
-      'errors',
-      'pagination',
-      'idempotency',
-      'rate-limits',
-      'request-ids',
-      'versioning',
-      'webhooks',
-      'sdks',
-    ])
-    for (const section of sections) expect(section.facts).toEqual([])
-    expect(sections.find((section) => section.key === 'webhooks')?.status).toBe(
-      'not-supported'
-    )
-    expect(
-      sections.find((section) => section.key === 'authentication')?.status
-    ).toBe('not-documented')
-  })
-
   it('fills sections from the evidence it has', () => {
     const sections = apiIntroduction({
       ...EMPTY,

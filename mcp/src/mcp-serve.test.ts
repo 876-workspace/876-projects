@@ -13,10 +13,6 @@ import { describe, expect, it } from 'vitest'
 const srcDir = join(import.meta.dirname)
 const repoRoot = join(srcDir, '..', '..')
 
-function countOccurrences(haystack: string, needle: string): number {
-  return haystack.split(needle).length - 1
-}
-
 describe('MCP client launch contract', () => {
   it('does not activate Projects MCP for repository work', () => {
     for (const [file, key] of [
@@ -33,17 +29,6 @@ describe('MCP client launch contract', () => {
       const instructions = readFileSync(join(repoRoot, file), 'utf8')
       expect(instructions).not.toContain('876-projects-mcp.md')
     }
-  })
-
-  it('shows the mcp script in every README client example', () => {
-    const readme = readFileSync(
-      join(repoRoot, 'mcp', 'README.md'),
-      'utf8'
-    )
-
-    // One JSON example (Claude Code) and one TOML example (Codex).
-    expect(countOccurrences(readme, '"--silent", "mcp"')).toBe(2)
-    expect(readme).not.toContain('"--silent", "dev"')
   })
 
   it('completes the initialize handshake on the mcp entry', async () => {

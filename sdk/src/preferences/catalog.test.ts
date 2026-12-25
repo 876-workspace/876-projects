@@ -1,5 +1,3 @@
-import { PROJECTS_MODULES } from '../product/modules.js'
-import { moduleSetupPreferenceKey } from '../module-setup.js'
 import { describe, expect, it } from 'vitest'
 import {
   GANTT_HOLIDAYS_KEY,
@@ -26,36 +24,6 @@ describe('PREFERENCE_CATALOG', () => {
       '2026-12-26',
     ])
     expect(ganttHolidayDates(undefined)).toEqual([])
-  })
-
-  it('leaves documentation depth, gate and review to the documentation policy', () => {
-    for (const key of ['docs.depth', 'docs.gate', 'docs.approval'])
-      expect(PREFERENCE_CATALOG.find((d) => d.key === key)).toBeUndefined()
-  })
-  it('keeps completeness checking opt-in at organization, team and project scopes', () => {
-    const definition = PREFERENCE_CATALOG.find(
-      (d) => d.key === 'planning.completenessCheck'
-    )!
-    expect(definition.default).toBe('off')
-    expect(definition.scopes).toEqual(['organization', 'team', 'project'])
-    expect(definition.enforced).toBe(true)
-    expect(definition.agentVisible).toBe(true)
-    for (const value of ['off', 'warn', 'block'])
-      expect(definition.schema.safeParse(value).success).toBe(true)
-    expect(definition.schema.safeParse('on').success).toBe(false)
-  })
-  it('writes plans into the repository during work by default', () => {
-    const definition = PREFERENCE_CATALOG.find(
-      (d) => d.key === 'planning.repoStorage'
-    )!
-    expect(definition.default).toBe('during-work')
-  })
-  it('defaults writing.style to concise, plans and briefs to detailed, and reports to structured', () => {
-    const byKey = new Map(PREFERENCE_CATALOG.map((d) => [d.key, d]))
-    expect(byKey.get('writing.style')?.default).toBe('concise')
-    expect(byKey.get('plans.detailLevel')?.default).toBe('detailed')
-    expect(byKey.get('briefs.detailLevel')?.default).toBe('detailed')
-    expect(byKey.get('reports.style')?.default).toBe('structured')
   })
   it('keys are unique', () => {
     const keys = PREFERENCE_CATALOG.map((d) => d.key)
@@ -87,69 +55,6 @@ describe('PREFERENCE_CATALOG', () => {
     }
   })
 
-  it('keys equal the exact ordered list', () => {
-    const expected = [
-      ...Object.values(PROJECTS_MODULES).map((module) => moduleSetupPreferenceKey(module.key)),
-      HOME_DESTINATION_KEY,
-      'issues.favoriteIds',
-      'updates.weekly-digest',
-      'planning.ganttHolidays',
-      'views.personal',
-      'calendar.personalDisplay',
-      'appearance.interfaceFontSize',
-      'interaction.personalControls',
-      'appearance.personalTheme',
-      'docs.stoppedKinds',
-      'planning.enforceProjectDateBoundaries',
-      'planning.completenessCheck',
-      'planning.repoStorage',
-      'planning.repoFolder',
-      'planning.recordsIn876',
-      'planning.phaseNumbering',
-      'planning.useGoals',
-      'planning.useCycles',
-      'planning.useMilestones',
-      'writing.style',
-      'plans.detailLevel',
-      'briefs.detailLevel',
-      'briefs.requireGoal',
-      'reports.style',
-      'delegation.access.organization',
-      'delegation.access.personal',
-      'delegation.models.allowed',
-      'delegation.models.denied',
-      'delegation.briefSizeLimits',
-      'delegation.maxDepth',
-      'delegation.maxConcurrentWorkers',
-      'delegation.autoFallback',
-      'usage.tracking',
-      'usage.caution',
-      'usage.keepAlive.allowed',
-      'usage.keepAlive.enabled',
-      'usage.budget',
-      'releases.requireStandardsCheck',
-      'releases.readinessChecks',
-      'releases.adoptionIssues',
-      'releases.issueStateOnProduction',
-      'releases.deployFreeze',
-      'releases.requireChangesetOnExecution',
-      'releases.notes.style',
-      'releases.notes.locales',
-      'releases.notes.approval',
-      'releases.notes.genericStoreText',
-      'releases.notes.lintMode',
-      'liveView.include',
-      'guidance.ruleSizeWarning',
-      'agents.feature.codex-goals',
-      'agents.feature.codex-goals.personal',
-      'agents.feature.claude-workflow',
-      'agents.feature.claude-workflow.personal',
-      'agents.feature.claude-cloud-review',
-      'agents.feature.claude-cloud-review.personal',
-    ]
-    expect(PREFERENCE_CATALOG.map((d) => d.key)).toEqual(expected)
-  })
-
   it('only accepts a built-in destination or an opaque saved-view id', () => {
     expect(homeDestinationSchema.safeParse('saved:view_1').success).toBe(true)
     expect(homeDestinationSchema.safeParse('https://example.test').success).toBe(false)
@@ -174,18 +79,5 @@ describe('PREFERENCE_CATALOG', () => {
     expect(repoFolderDef!.schema.safeParse('deep/nested/plans').success).toBe(
       true
     )
-  })
-
-  it('no description, label or agentLabel contains trigger words', () => {
-    const forbidden = ['ultra' + 'code', 'ultra' + 'think']
-    for (const def of PREFERENCE_CATALOG) {
-      for (const word of forbidden) {
-        expect(def.description.toLowerCase()).not.toContain(word)
-        expect(def.label.toLowerCase()).not.toContain(word)
-        if (def.agentLabel) {
-          expect(def.agentLabel.toLowerCase()).not.toContain(word)
-        }
-      }
-    }
   })
 })

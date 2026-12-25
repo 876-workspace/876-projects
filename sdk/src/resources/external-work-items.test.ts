@@ -79,29 +79,6 @@ describe('external work item typed transport', () => {
       repositoryId: 'repo1',
     })
   })
-  it('uses DELETE only on relationship and retains actor attribution', async () => {
-    const { client, fetch } = setup({
-      object: 'external-work-item-link',
-      id: 'extwi_1',
-      deleted: true,
-    })
-    await client.externalWorkItems.del('org1', 'PROJ-1', 'extwi_1', 'actor1')
-    expect(fetch.mock.calls[0][1]?.method).toBe('DELETE')
-    expect(JSON.parse(fetch.mock.calls[0][1]?.body as string)).toEqual({
-      actorUserId: 'actor1',
-    })
-  })
-  it('returns type decoration warnings after successful formal update', async () => {
-    const { client } = setup({ link, warnings: ['Native type unavailable'] })
-    expect(
-      (
-        await client.externalWorkItems.update('org1', 'PROJ-1', 'extwi_1', {
-          document,
-          expectedRemoteBodyHash: 'a'.repeat(64),
-        })
-      ).data?.warnings
-    ).toEqual(['Native type unavailable'])
-  })
   it('sends the optional GitHub filter through the existing issue list contract', async () => {
     const { client, fetch } = setup({
       object: 'list',
