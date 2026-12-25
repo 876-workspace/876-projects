@@ -1095,7 +1095,11 @@ export class Engine {
     for (const session of sessions) {
       if (this.stopped) return
       if (session.provider === 't3' || session.provider === 'rex') continue
-      if (this.byExecution(session.id)) continue
+      const tracked = this.byExecution(session.id)
+      if (tracked) {
+        await this.followParent(tracked, session)
+        continue
+      }
       const pidStartTime = session.pidStartTime
       const pid =
         typeof session.pid === 'number' &&
@@ -2558,6 +2562,7 @@ export class Engine {
           if (this.stopped || this.options.machine?.isDraining) return
           if (entry.phase !== 'queued' || !entry.launch) return
           if (session) {
+            await this.followParent(entry, session)
             const cancelReason = serverCancellationReason(session)
             if (
               cancelReason ||
@@ -3405,6 +3410,7 @@ export class Engine {
         (cachedTable ??= await this.readProcessTable())
       for (const entry of this.entries()) {
         if (this.stopped) return
+        if (entry.phase === 'queued') await this.watchQueuedParent(entry, now)
         if (!this.isCurrentRunning(entry) || !entry.pid) continue
         if (
           entry.managed &&
@@ -3693,6 +3699,7 @@ export class Engine {
       ?.session(entry.executionId)
       .catch(() => null)
     if (session) {
+      await this.followParent(entry, session)
       if (isRemoteSessionTerminal(session))
         this.rememberEndedRemoteDep(entry.executionId)
       const cancelReason = serverCancellationReason(session)
@@ -3757,6 +3764,7 @@ export class Engine {
       ?.session(entry.executionId)
       .catch(() => null)
     if (!session || this.stopped) return
+    await this.followParent(entry, session)
     const apiActivity = parseIsoMs(session.lastActivityAt)
     if (apiActivity) this.recordActivity(entry.id, apiActivity)
     if (isRemoteSessionTerminal(session))
@@ -4554,13 +4562,54 @@ export class Engine {
   }
 
   /**
+   * Takes over the parent the server has now for a session: `eight76 reparent`
+   * moves it under another one, or with null to the top level.
+   */
+  private async followParent(
+    entry: Entry,
+    session: { id: string; parentId?: string | null }
+  ) {
+    if (
+      this.state.entries[entry.id] !== entry ||
+      entry.phase === 'finalized' ||
+      session.id !== entry.executionId ||
+      session.parentId === undefined ||
+      session.parentId === entry.parentExecutionId
+    )
+      return
+    await this.record({
+      type: 'watch.registered',
+      id: entry.id,
+      patch: { parentExecutionId: session.parentId },
+    })
+  }
+
+  /** A queued launch has no process to poll, but its session can be moved. */
+  private async watchQueuedParent(entry: Entry, now: number) {
+    if (!entry.executionId) return
+    const last = this.pollingSession.get(entry.id) ?? 0
+    if (now - last < this.timing.sessionPollMs) return
+    this.pollingSession.set(entry.id, now)
+    const session = await this.options
+      .api()
+      ?.session(entry.executionId)
+      .catch(() => null)
+    if (session && !this.stopped) await this.followParent(entry, session)
+  }
+
+  /**
    * `eight76 reparent` moves a session on the server. An open entry the server
-   * no longer lists under this parent takes the parent the server has now.
+   * lists under this parent moves here, and one it no longer lists takes the
+   * parent the server has now.
    */
   private async followReparented(
     parentId: string,
-    listed: readonly { id: string }[]
+    listed: readonly { id: string; parentId?: string | null }[]
   ) {
+    for (const child of listed) {
+      const entry = this.byExecution(child.id)
+      if (entry) await this.followParent(entry, child)
+    }
     const ids = new Set(listed.map((child) => child.id))
     for (const entry of this.entries()) {
       if (
@@ -4574,13 +4623,7 @@ export class Engine {
         .api()
         ?.session(entry.executionId)
         .catch(() => null)
-      if (current?.id !== entry.executionId || current.parentId === parentId)
-        continue
-      await this.record({
-        type: 'watch.registered',
-        id: entry.id,
-        patch: { parentExecutionId: current.parentId },
-      })
+      if (current) await this.followParent(entry, current)
     }
   }
 

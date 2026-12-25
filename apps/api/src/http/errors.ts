@@ -61,7 +61,7 @@ export const PROJECTS_ERRORS = {
   },
   'agent-sessions/invalid-parent': {
     message:
-      'The new parent must be another live session in the same project that is not a descendant of this session.',
+      'The new parent must be another live session that is not this session or a descendant of it.',
     httpStatus: 422 as HttpStatusCode,
   },
   'agent-sessions/reparent-forbidden': {

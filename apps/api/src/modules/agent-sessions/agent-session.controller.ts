@@ -171,7 +171,8 @@ export async function update(req: Request, res: Response) {
       }),
     })
   const hasTaskIssue = Boolean(body.data.tasks?.some((task) => task.issueId))
-  if (!hasPlacement && !hasTaskIssue)
+  // A new parent may be on another project, whose write access is checked too.
+  if (!hasPlacement && !hasTaskIssue && !body.data.parentId)
     return sendProjectsResult(
       res,
       await service.update(

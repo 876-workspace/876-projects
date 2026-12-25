@@ -315,12 +315,19 @@ export async function postExecutionRequest(
       id: true,
       runId: true,
       assignedIssueId: true,
+      parentExecutionId: true,
+      launchedByExecutionId: true,
       run: { select: { issueId: true } },
     },
   })
   const runId = execution?.runId ?? run.id
   const issueId =
     execution?.assignedIssueId ?? execution?.run.issueId ?? run.issueId
+  // The Execution's parent wins over the caller's, which a move can leave
+  // behind. A session at the top level queues under itself.
+  const parentExecutionId =
+    execution?.parentExecutionId ??
+    (execution?.launchedByExecutionId ? execution.id : input.parentExecutionId)
   const spec: RequestSpec = {
     after: input.after,
     join: input.join ?? false,
@@ -336,7 +343,7 @@ export async function postExecutionRequest(
         id: generateId('dispatchItem'),
         tenantId,
         runId,
-        parentExecutionId: input.parentExecutionId,
+        parentExecutionId,
         issueId,
         taskId: input.key,
         briefId: input.briefId,
@@ -361,7 +368,7 @@ export async function postExecutionRequest(
     },
     data: {
       state: 'requested',
-      parentExecutionId: input.parentExecutionId,
+      parentExecutionId,
       issueId,
       spec: spec as unknown as Prisma.InputJsonObject,
       machineId: input.machineId,
