@@ -13,11 +13,10 @@
 | --- | --- | --- |
 | Phase 14, 15, 17 of this plan | powerhouse `/root/wt/lfl-14`, `lfl-15`, `lfl-17` | claude4 |
 | Phase 18, 19 of this plan | powerhouse `/root/wt/lfl-18`, `lfl-19` | claude2 |
-| Phase 1, 4 of the defects plan | burst `/root/wt/rpd-1`, `rpd-4` | claude4 |
+| Phases 1 to 5 of the defects plan | burst `/root/wt/rpd-1` to `rpd-5` | claude4 |
 
 ## Outstanding
 
-- Defects plan, Phases 2, 3 and 5: not started. Worktrees `rpd-2`, `rpd-3`, `rpd-5` are ready on burst.
 - Phase 16 here starts after Duet's Phase 1 is merged.
 - When a worker ends: read its report and `git diff --stat`, then the risky files; run the checks its Brief names; commit on its branch; open a pull request into the integration branch. Nothing goes to main yet.
 - When claude4 reaches its limit, its workers stop with their changes on disk. Launch the same Brief again after 05:30 UTC.
