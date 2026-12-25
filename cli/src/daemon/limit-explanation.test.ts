@@ -103,6 +103,7 @@ const session = (
       model: { value: 'gpt-6.2-sol', source: 'reported' },
       reasoningEffort: { value: null, source: null },
       role: null,
+      typeName: null,
     },
     runtimeSummary: tokens,
   }) as LimitUsageSession

@@ -8,6 +8,8 @@ import {
 } from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { getError } from '../../http/errors.js'
+import type { AgentTypeDefinition } from '@876/projects/agent-types'
+import { resolveDelegationType } from './delivery.agent-type.js'
 import { generateId } from '../../platform/ids.js'
 import {
   checkModelPolicy,
@@ -25,7 +27,6 @@ import {
   briefKindForRole,
   isBriefClosedForAttempts,
   resolveLatestBriefAttemptId,
-  roleForBriefKind,
 } from './brief-attempts.js'
 import {
   mapBriefPlacementTxError,
@@ -347,9 +348,7 @@ export async function createDelegation(
   // may not ask for one: only the person's own credentials, as for reparent.
   if (
     callerPrincipal &&
-    (independent ||
-      callerPrincipal.executionId !== body.parentExecutionId ||
-      (body.role === 'orchestrator' && callerPrincipal.role !== 'orchestrator'))
+    (independent || callerPrincipal.executionId !== body.parentExecutionId)
   ) {
     return { data: null, error: getError('projects/forbidden') }
   }
@@ -445,6 +444,7 @@ export async function createDelegation(
   let briefScopePaths: string[] = []
   let briefDataLevel: DataLevel | null = null
   let role: string
+  let agentType: AgentTypeDefinition
   let continuationOfExecutionId: string | null = null
   let newBrief:
     | NonNullable<
@@ -584,9 +584,14 @@ export async function createDelegation(
     briefStepId = attempt.data.stepId
     briefScopePaths = brief.scopePaths
     briefDataLevel = (brief.dataLevel as DataLevel | null) ?? null
-    role = independent
-      ? 'orchestrator'
-      : (body.role ?? roleForBriefKind(brief.kind))
+    const typed = await resolveDelegationType(
+      organizationId,
+      targetRun.projectId,
+      { name: body.role, briefKind: brief.kind, independent }
+    )
+    if (typed.error !== null) return typed
+    agentType = typed.data
+    role = agentType.base
     if (attempt.data.moving) {
       placeBrief = { briefId: brief.id, updatedAt: timestamp }
     }
@@ -664,7 +669,14 @@ export async function createDelegation(
       titleIssue = ref ? await resolveIssue(tenantId, ref) : null
     }
     briefTitle = taskTitle || deriveTaskBriefTitle(taskText, titleIssue?.title)
-    role = independent ? 'orchestrator' : (body.role ?? 'implementer')
+    const typed = await resolveDelegationType(
+      organizationId,
+      targetRun.projectId,
+      { name: body.role ?? 'implementer', independent }
+    )
+    if (typed.error !== null) return typed
+    agentType = typed.data
+    role = agentType.base
     briefScopePaths = body.scopePaths ?? []
     briefDataLevel = body.dataLevel ?? null
     newBrief = {
@@ -683,6 +695,16 @@ export async function createDelegation(
       updatedAt: timestamp,
       eventId: generateId('deliveryEvent'),
     }
+  }
+
+  // A worker may launch only types with a worker's authority; the resolved
+  // base decides, so no setting can give a worker an orchestrator's.
+  if (
+    callerPrincipal &&
+    agentType.authority === 'orchestrator' &&
+    callerPrincipal.role !== 'orchestrator'
+  ) {
+    return { data: null, error: getError('projects/forbidden') }
   }
 
   const executionId = generateId('execution')
@@ -876,7 +898,10 @@ export async function createDelegation(
         modelDeveloperOrgKey: attribution.modelDeveloperOrgKey,
         harnessOrgKey: attribution.harnessOrgKey,
         controllerHarnessKey: attribution.controllerHarnessKey,
-        runtimeConfiguration: attribution.runtimeConfiguration,
+        runtimeConfiguration: {
+          ...attribution.runtimeConfiguration,
+          agentType: { key: agentType.key, name: agentType.name },
+        },
         createdAt: timestamp,
         updatedAt: timestamp,
       },

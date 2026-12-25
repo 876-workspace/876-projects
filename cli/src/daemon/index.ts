@@ -1,3 +1,4 @@
+import { installingPackages } from './launch/packages.js'
 import { createRetryAfterFetch } from './retry-after.js'
 import { appendFile, mkdir, rename, rm, stat } from 'node:fs/promises'
 import { availableParallelism, hostname } from 'node:os'
@@ -1127,6 +1128,7 @@ export async function runDaemon(
     }),
     status: async () => ({
       processes: running.processes(),
+      installing: installingPackages(),
       outboxDepth: outbox.depth,
       lastApiError,
       machineHeartbeat: machine.heartbeatStatus,

@@ -1,3 +1,4 @@
+import { resolveAgentType } from '@876/projects/agent-types'
 import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import { z } from 'zod'
 import {
@@ -11,7 +12,7 @@ import {
   executionRulesSchema,
   upsertCleanupReceiptInputSchema,
   runFinalizeInputSchema,
-  delegationRoleSchema,
+  agentTypeNameSchema,
 } from '@876/projects/contracts'
 import { AGENT_END_REASONS, END_CLASSES } from '@876/projects/agent-end-reason'
 import { planContentPatchSchema } from '@876/projects/contracts'
@@ -1248,6 +1249,13 @@ export const delegationTargetBodySchema = z.strictObject({
   effort: requiredText(50).optional(),
 })
 
+/** The parent rule of a built-in type; null for a custom type, resolved later. */
+const builtInParent = (role: string | undefined) => {
+  if (!role) return null
+  const resolved = resolveAgentType(role)
+  return 'type' in resolved ? resolved.type.parent : null
+}
+
 export const createDelegationBodySchema = z
   .strictObject({
     /** The launcher. With `independent` it is recorded, never made the parent. */
@@ -1257,7 +1265,8 @@ export const createDelegationBodySchema = z
     task: z.string().trim().min(1).max(100000).optional(),
     briefId: requiredText(200).optional(),
     title: requiredText(300).optional(),
-    role: delegationRoleSchema.optional(),
+    /** The agent type: a built-in key, `writer`, or a custom type. */
+    role: agentTypeNameSchema.optional(),
     runId: requiredText(200).optional(),
     issue: requiredText(200).optional(),
     scopePaths: z.array(requiredText(500)).max(200).optional(),
@@ -1288,7 +1297,7 @@ export const createDelegationBodySchema = z
   })
   // TODO(guidance): refusal for an independent launch of another role.
   .refine(
-    (data) => !data.independent || !data.role || data.role === 'orchestrator',
+    (data) => !data.independent || builtInParent(data.role) !== 'caller',
     { message: 'An independent launch is an orchestrator.', path: ['role'] }
   )
   // TODO(guidance): refusal for an independent launch with no work of its own.

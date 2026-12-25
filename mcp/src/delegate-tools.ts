@@ -8,10 +8,10 @@ import {
   type DaemonClient,
 } from '@876/projects/agent-daemon'
 import {
+  agentTypeNameSchema,
   launchRecipeSchema,
   type Brief,
   type DelegationRejectReason,
-  type DelegationRole,
   type DelegationStatus,
 } from '@876/projects'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
@@ -26,6 +26,7 @@ import {
   REX_UNAVAILABLE_HINT,
   type HostEnvironment,
   readSessionState,
+  requestedAgentType,
 } from '@876/agent-runtime'
 
 import {
@@ -431,20 +432,11 @@ export function registerDelegateTools(
           .max(300)
           .optional()
           .describe('Short Brief title; defaults to the start of task.'),
-        role: z
-          .enum([
-            'implementer',
-            'researcher',
-            'reviewer',
-            'verifier',
-            'planner',
-            'documenter',
-            'orchestrator',
-          ])
+        type: agentTypeNameSchema
           .optional()
-          // TODO(guidance): Parameter description for the orchestrator role on delegate.start.
+          // TODO(guidance): Parameter description for the orchestrator type on delegate.start.
           .describe(
-            'implementer (default), researcher, reviewer, verifier, planner or documenter. Selects the routing order. orchestrator launches one of its own at the top level, and needs brief or issue.'
+            "The agent type: implementer, researcher, reviewer, verifier, planner, documenter (or writer), or a custom type of the organization. Without it the Brief's kind decides, and a task is an implementer. orchestrator launches one of its own at the top level, and needs brief or issue."
           ),
         target: z
           .object({
@@ -561,9 +553,9 @@ export function registerDelegateTools(
           .describe('For a retry: what is done, what is left, what to avoid.'),
         install: z
           .boolean()
-          .default(false)
+          .optional()
           .describe(
-            "Run the project's frozen dependency install first when dependencies are missing."
+            "true installs the project's packages first when they are missing, false starts without them; omit it to follow the package install setting."
           ),
         clientRequestId: z
           .string()
@@ -609,6 +601,14 @@ export function registerDelegateTools(
         if (session.data.state === 'ended') return delegationSessionRequired()
       }
 
+      const launchType = await requestedAgentType(
+        client,
+        config.organizationId,
+        input.type
+      )
+      if (!launchType.ok)
+        return toolError('projects/invalid-request', launchType.error)
+
       const createRes = await client.delivery.delegations.create(
         config.organizationId,
         {
@@ -616,9 +616,9 @@ export function registerDelegateTools(
           task: input.task,
           briefId: input.brief,
           title: input.title,
-          role: (input.role ?? 'implementer') as DelegationRole,
-          // An orchestrator stands on its own; this session only launched it.
-          ...(input.role === 'orchestrator' ? { independent: true } : {}),
+          ...(input.type ? { role: input.type } : {}),
+          // A type with no parent stands on its own; this session only launched it.
+          ...(launchType.type.parent === 'none' ? { independent: true } : {}),
           issue: input.issue,
           scopePaths: input.scopePaths,
           forbiddenPaths: input.forbiddenPaths,
@@ -676,6 +676,7 @@ export function registerDelegateTools(
           runtime: input.runtime,
           worktree: input.worktree,
           maxRuntimeMs: input.maxRuntimeMs,
+          ...(input.install !== undefined ? { install: input.install } : {}),
         })
         if (recipe.runtime === 'rex') {
           const started = await launchRexRecipe({

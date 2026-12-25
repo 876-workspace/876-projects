@@ -1,4 +1,9 @@
 import {
+  AGENT_TYPE_KEYS,
+  AGENT_TYPES,
+  type AgentTypeKey,
+} from '@876/projects/agent-types'
+import {
   agentSessionState,
   isFailedLaunch,
   type AgentActivityKind,
@@ -644,6 +649,7 @@ export function sessionIdentity(
     | 'reasoningEffort'
     | 'role'
   > & {
+    runtimeConfiguration?: unknown
     runtimeBinding: Pick<
       NonNullable<SessionRow['runtimeBinding']>,
       'harness' | 'model' | 'reasoningEffort'
@@ -680,7 +686,17 @@ export function sessionIdentity(
       row.rawReasoningEffort ?? row.reasoningEffort
     ),
     role: row.role || null,
+    typeName: agentTypeName(row.role, row.runtimeConfiguration),
   }
+}
+
+/** The type name stored at launch, else the built-in name of the role. */
+function agentTypeName(role: string, configuration: unknown): string | null {
+  const stored = (configuration as { agentType?: { name?: unknown } } | null)
+    ?.agentType?.name
+  if (typeof stored === 'string' && stored.trim()) return stored
+  const known = (AGENT_TYPE_KEYS as readonly string[]).includes(role)
+  return known ? AGENT_TYPES[role as AgentTypeKey].name : null
 }
 
 /** The runtime binding a session shows: which process or thread runs it. */

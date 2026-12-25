@@ -154,6 +154,12 @@
       "import": "./dist/work-lints.js",
       "default": "./dist/work-lints.js"
     },
+    "./agent-types": {
+      "projects-source": "./src/agent-types.ts",
+      "types": "./dist/agent-types.d.ts",
+      "import": "./dist/agent-types.js",
+      "default": "./dist/agent-types.js"
+    },
     "./planning-folder": {
       "projects-source": "./src/planning-folder.ts",
       "types": "./dist/planning-folder.d.ts",

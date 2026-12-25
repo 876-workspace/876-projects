@@ -1,3 +1,4 @@
+import { AGENT_TYPES } from './agent-types.js'
 import { z } from 'zod'
 
 import type { EXECUTION_ROLES } from './delivery-enums.js'
@@ -166,7 +167,7 @@ export type ExecutionFunctionRole = (typeof EXECUTION_ROLES)[number]
 export function executionFunctionRoleToAuthority(
   role: ExecutionFunctionRole
 ): AgentAuthorityRole {
-  return role === 'orchestrator' ? 'orchestrator' : 'worker'
+  return AGENT_TYPES[role].authority
 }
 
 function normalizeBriefPath(raw: string): string | null {

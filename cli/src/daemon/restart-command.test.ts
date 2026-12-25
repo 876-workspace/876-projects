@@ -44,6 +44,7 @@ function session(overrides: Partial<AgentSession> = {}): AgentSession {
       model: { value: null, source: null },
       reasoningEffort: { value: null, source: null },
       role: null,
+      typeName: null,
     },
     processStatus: 'lost',
     briefId: 'brf_1',
@@ -236,6 +237,7 @@ describe('eight76 restart', () => {
         model: { value: null, source: null },
         reasoningEffort: { value: null, source: null },
         role: null,
+        typeName: null,
       },
       runtime: {
         provider: 'rex',

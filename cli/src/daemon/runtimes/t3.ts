@@ -1,3 +1,4 @@
+import type { AgentTypeDefinition } from '@876/projects/agent-types'
 import { chmod, mkdir, readFile, writeFile } from 'node:fs/promises'
 import { dirname, join, resolve } from 'node:path'
 
@@ -351,6 +352,8 @@ export type StartT3Options = {
     capabilities?: string[]
   }
   route: InstallRoute
+  /** The launch's agent type definition. */
+  agentType: AgentTypeDefinition
   routeName: string
   initiatingUser?: string | null
   candidates?: readonly { name: string; route: InstallRoute }[]
@@ -452,7 +455,7 @@ export async function startT3Delegation(
   const granted = await resolveLaunchCapabilities(
     { projects, organizationId },
     options.execution.parentExecutionId ?? executionId,
-    options.execution.role === 'orchestrator',
+    options.agentType.authority === 'orchestrator',
     options.grants ?? options.capabilities ?? []
   )
   if (granted.error)
@@ -483,7 +486,7 @@ export async function startT3Delegation(
   const maxRuntimeMs = options.maxRuntimeMs ?? route.maxRuntimeMs
   const prompt = (() => {
     const lines = buildLaunchPreamble({
-      role: options.execution.role,
+      type: options.agentType,
       brief: options.brief,
       cwd: options.cwd,
       continuationNote: options.execution.continuationNote,

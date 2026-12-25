@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 import { cleanup, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import { AgentIdentity, AgentRow, shownHarness } from './agent-row'
+import { AgentIdentity, AgentRow, shownHarness, shownType } from './agent-row'
 import type { PresenceExecution } from './types'
 
 afterEach(cleanup)
@@ -102,6 +102,31 @@ describe('AgentRow', () => {
     expect(
       meta.querySelector('[data-slot="model-name"] img')
     ).toHaveAttribute('src', '/models/gemini.svg')
+  })
+})
+
+describe('shownType', () => {
+  it('shows the stored name of a built-in type where the role was shown', () => {
+    expect(shownType({ role: 'documenter', typeName: 'Writer' })).toBe('Writer')
+    expect(shownType({ role: 'reviewer', typeName: null })).toBe('Reviewer')
+  })
+
+  it('keeps a type every worker shares hidden, as its role was', () => {
+    expect(shownType({ role: 'implementer', typeName: 'Implementer' })).toBeNull()
+    expect(shownType({ role: 'worker', typeName: null })).toBeNull()
+  })
+
+  it('shows a custom type by its own name, even on a shared base', () => {
+    expect(shownType({ role: 'implementer', typeName: 'Migration author' })).toBe(
+      'Migration author'
+    )
+    expect(shownType({ role: 'reviewer', typeName: 'Security reviewer' })).toBe(
+      'Security reviewer'
+    )
+  })
+
+  it('names a role outside the table as before', () => {
+    expect(shownType({ role: 'qa-lead' })).toBe('Qa lead')
   })
 })
 

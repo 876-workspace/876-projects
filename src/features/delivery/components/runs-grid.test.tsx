@@ -60,6 +60,7 @@ function makeSession(overrides: Partial<AgentSession> = {}): AgentSession {
       model: { value: 'gpt-6.2-sol', source: 'reported' },
       reasoningEffort: EMPTY_FIELD,
       role: 'orchestrator',
+      typeName: null,
     },
     taskCounts: { done: 2, total: 5 },
     currentTask: 'Build table',

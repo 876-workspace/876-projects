@@ -18,7 +18,7 @@ Claude Duet: the Briefs of Phases 1 to 12 are as they were first written. Phases
 | 2 | `feature/low-friction-agent-launches-02-harness-and-activity` | 599 | Merged |
 | 3 | `feature/low-friction-agent-launches-03-unavailable-876` | 601 | Merged |
 | 4 | `feature/low-friction-agent-launches-04-record-calls` | 604 | Merged |
-| 5 | `feature/low-friction-agent-launches-05-agent-types` | | After Phase 1 |
+| 5 | `feature/low-friction-agent-launches-05-agent-types` | 610 | In review |
 | 6 | `feature/low-friction-agent-launches-06-launch-check` | | After Phase 5 |
 | 7 | `feature/low-friction-agent-launches-07-end-states` | | After Phase 5 |
 | 8 | `feature/low-friction-agent-launches-08-delivery-approval` | | After Phase 5 |

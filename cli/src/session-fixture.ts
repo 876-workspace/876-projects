@@ -18,6 +18,7 @@ export function sessionStatusFixture(
       model: { value: 'model-a', source: 'reported' },
       reasoningEffort: { value: null, source: null },
       role: 'worker',
+      typeName: null,
     },
     state: 'active',
     executionStatus: 'running',

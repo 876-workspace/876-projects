@@ -1,3 +1,7 @@
+import {
+  agentTypesPreferenceSchema,
+  packageInstallSchema,
+} from '../agent-types.js'
 import { PROJECT_UPDATE_DIGEST_KEY } from '../types/status-update-feed.js'
 import { PROJECTS_MODULES } from '../product/modules.js'
 import { moduleSetupPreferenceKey } from '../module-setup.js'
@@ -544,6 +548,30 @@ export const PREFERENCE_CATALOG: readonly PreferenceDefinition[] = [
     schema: z.enum(['once', 'never']),
     default: 'once',
     enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'delegation.agentTypes',
+    group: 'delegation',
+    label: 'Agent types',
+    description:
+      'Changes to each agent type (extra instructions, default model route, whether it needs packages) and custom types that narrow a base type. A custom type can never do more than its base.',
+    scopes: ['organization', 'project'],
+    schema: agentTypesPreferenceSchema,
+    default: {},
+    enforced: true,
+    agentVisible: false,
+  }),
+  definePreference({
+    key: 'delegation.packageInstall',
+    group: 'delegation',
+    label: 'Package install',
+    description:
+      'What a launch does when its agent type needs packages and the folder has none: install them first, ask for --install, or start without them.',
+    scopes: ['organization', 'project', 'user'],
+    schema: packageInstallSchema,
+    default: 'install',
+    enforced: false,
     agentVisible: false,
   }),
   definePreference({

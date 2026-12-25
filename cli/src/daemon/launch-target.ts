@@ -124,6 +124,8 @@ type PolicyRoute = { model: string; effort?: string; harness?: string }
 type Input = {
   target?: LaunchTarget
   role?: string
+  /** The agent type's default route, tried before the role's routes. */
+  typeRoute?: PolicyRoute
   accounts: AccountsConfig
   policy?: {
     routesByRole?: Record<string, PolicyRoute[]>
@@ -223,6 +225,8 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
           },
         ]
       : [
+          // The agent type's own default route is tried first.
+          ...(input.typeRoute ? [input.typeRoute] : []),
           ...(input.policy?.routesByRole?.[input.role ?? 'implementer'] ?? []),
           ...(input.role && input.role !== 'implementer'
             ? (input.policy?.routesByRole?.implementer ?? [])
@@ -381,6 +385,7 @@ export async function resolveLaunchWithSdk(
   input: {
     target?: LaunchTarget
     role?: string
+    typeRoute?: PolicyRoute
     policy?: {
       routesByRole?: Record<string, PolicyRoute[]>
       harnessOrder?: string[]
@@ -426,6 +431,7 @@ export async function resolveLaunchWithSdk(
         routes.map((route) => route.model)
       ),
       ...(input.target?.model ? [input.target.model] : []),
+      ...(input.typeRoute ? [input.typeRoute.model] : []),
     ])
     Object.assign(
       modelFamilies,

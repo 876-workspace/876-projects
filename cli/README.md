@@ -139,7 +139,7 @@ Delegate a task or Brief to a background worker managed by the 876 daemon. 876 c
 
 ```bash
 eight76 delegate --task <text>|--brief <id> \
-  [--role implementer|researcher|reviewer|verifier|planner|documenter] \
+  [--type implementer|researcher|reviewer|verifier|planner|documenter|writer|orchestrator|<custom>] \
   [--harness <harness>] [--model <model>] [--effort <effort>] [--account <account>] \
   [--access standard|trusted] \
   [--cwd <path>] \
@@ -147,13 +147,13 @@ eight76 delegate --task <text>|--brief <id> \
   [--after <id>…] \
   [--max-runtime <ms>] \
   [--wait [--timeout <ms>]] \
-  [--install] \
+  [--install | --no-install] \
   [--json]
 ```
 
 - `--task <text>`: Prompt / task instructions for the worker. Creates a new Brief when `--brief` is omitted.
 - `--brief <id>`: Existing Brief ID to (re)attempt.
-- `--role`: Delegation role (defaults to `implementer`), determining routing order via `routesByRole`.
+- `--type`: Agent type. Its definition in `sdk/src/agent-types.ts` decides the instructions, Git rights, package need and parent. Without it the Brief's kind decides; a task is an implementer. `writer` means `documenter`. Custom types come from the `delegation.agentTypes` setting.
 - `--harness`, `--model`, `--effort`, `--account`: Direct route and local install override.
 - `--access`: Worker access when Projects or the daemon cannot be reached and worker preferences cannot be read. Without it the launch uses the `access` set on the install in `~/.876/accounts.json` and prints which one it used. When neither exists the launch fails; it never starts the worker with standard access on its own. Pass `--access standard` to choose standard access.
 - `--cwd`: Working directory (defaults to current directory).
@@ -162,7 +162,7 @@ eight76 delegate --task <text>|--brief <id> \
 - `--max-runtime`: Hard cap in milliseconds on total process runtime.
 - `--runtime rex|t3`: Launch through Rex (the default) or prepare a T3 thread launch.
 - `--wait`: Block until completion or timeout (default 600,000 ms, max 1,800,000 ms).
-- `--install`: Run `pnpm install --frozen-lockfile` if dependencies are missing.
+- `--install`, `--no-install`: Install the project's packages first, with its own package manager, or start without them. Without either, the `delegation.packageInstall` setting decides for types that need packages.
 - `--json`: Output structured JSON.
 
 ### `eight76 accounts`

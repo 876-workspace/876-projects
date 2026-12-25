@@ -54,6 +54,8 @@ export type PresenceExecution = {
   todos: PresenceTodo[]
   taskCounts: { total: number; completed: number; inProgress: number }
   role: string | null
+  /** The agent type's name stored at launch, such as "Writer". */
+  typeName?: string | null
   outcome?: string | null
   /** Why it ended, when the supervisor or worker recorded it. */
   endReason?: { reason: StoredEndReason; detail: string | null } | null

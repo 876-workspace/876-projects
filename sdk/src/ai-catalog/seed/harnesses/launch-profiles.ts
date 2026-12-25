@@ -25,6 +25,7 @@ function profile<Id extends string>(
     valueFlags: [],
     configEffortFlags: [],
     fullAccessFlags: [],
+    readOnlyFlags: [],
     mcp: null,
     hooks: null,
     tap: { mode: 'process', flags: [] },
@@ -65,6 +66,7 @@ export const HARNESS_LAUNCH_PROFILES = {
   claude: profile('claude', ['-p'], positional, {
     ...verified,
     fullAccessFlags: ['--dangerously-skip-permissions'],
+    readOnlyFlags: ['--permission-mode', 'plan'],
     notes: 'Full-access flag documented by claude --help.',
     tap: {
       mode: 'stream',
@@ -116,6 +118,7 @@ export const HARNESS_LAUNCH_PROFILES = {
   codex: profile('codex', ['exec'], positional, {
     ...verified,
     fullAccessFlags: ['--dangerously-bypass-approvals-and-sandbox'],
+    readOnlyFlags: ['--sandbox', 'read-only'],
     notes: 'Full-access flag documented by codex exec --help.',
     tap: { mode: 'stream', flags: ['--json'] },
     liveCapabilities: {

@@ -43,26 +43,65 @@ describe('resolveLaunchRoute', () => {
   })
 })
 
+const packages = (step: 'none' | 'install' | 'ask' | 'skip') => ({
+  cwd: '/w',
+  step,
+  typeName: 'Implementer',
+})
+
 describe('runLaunchPreflight', () => {
   const notInstalled = { ok: false, code: 'workspace-not-installed' }
 
-  it('installs once and checks again when allowed', async () => {
+  it('installs once and checks again for the install step', async () => {
     preflight.mockReset()
+    install.mockReset()
     preflight.mockResolvedValueOnce(notInstalled).mockResolvedValueOnce({ ok: true })
     install.mockResolvedValueOnce({ ok: true })
     expect(
-      await runLaunchPreflight({} as never, { cwd: '/w', allowed: true })
+      await runLaunchPreflight({} as never, packages('install'))
     ).toEqual({ ok: true })
     expect(preflight).toHaveBeenCalledTimes(2)
+    expect(install).toHaveBeenCalledOnce()
   })
 
-  it('does not install unless allowed', async () => {
+  it('refuses with the install output when the install fails', async () => {
     preflight.mockReset()
+    install.mockReset()
     preflight.mockResolvedValueOnce(notInstalled)
-    expect(
-      await runLaunchPreflight({} as never, { cwd: '/w', allowed: false })
-    ).toEqual(notInstalled)
-    expect(preflight).toHaveBeenCalledOnce()
+    install.mockResolvedValueOnce({ ok: false, error: 'pnpm install --frozen-lockfile failed with code 1:\nERR_PNPM' })
+    const result = await runLaunchPreflight({} as never, packages('install'))
+    expect(result).toMatchObject({ ok: false, code: 'workspace-not-installed' })
+    expect(result.message).toContain('Implementer was not started')
+    expect(result.message).toContain('ERR_PNPM')
+  })
+
+  it('refuses with the command for the ask step', async () => {
+    preflight.mockReset()
+    install.mockReset()
+    preflight.mockResolvedValueOnce(notInstalled)
+    const result = await runLaunchPreflight({} as never, packages('ask'))
+    expect(result).toMatchObject({ ok: false, code: 'workspace-not-installed' })
+    expect(result.message).toContain('Launch again with --install')
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('starts with a warning for the skip step', async () => {
+    preflight.mockReset()
+    install.mockReset()
+    preflight.mockResolvedValueOnce(notInstalled).mockResolvedValueOnce({ ok: true })
+    const result = await runLaunchPreflight({} as never, packages('skip'))
+    expect(result).toMatchObject({ ok: true })
+    expect(result.warning).toBe('Started without packages: /w has none installed.')
+    expect(install).not.toHaveBeenCalled()
+  })
+
+  it('does not check packages for a type that needs none', async () => {
+    preflight.mockReset()
+    preflight.mockResolvedValueOnce({ ok: true })
+    expect(await runLaunchPreflight({} as never, packages('none'))).toEqual({
+      ok: true,
+    })
+    expect(preflight).toHaveBeenCalledWith({ skipWorkspaceInstallCheck: true })
   })
 })
 
@@ -75,20 +114,32 @@ describe('recheckWorkspaceInstall', () => {
     probes: undefined,
   }
 
-  it('is null when the workspace is ready or installs', async () => {
+  it('is null when the workspace is ready, needs no packages or installs', async () => {
     preflight.mockReset()
+    install.mockReset()
     preflight.mockResolvedValueOnce({ ok: true })
-    expect(await recheckWorkspaceInstall({ ...base, install: false })).toBeNull()
+    expect(
+      await recheckWorkspaceInstall({ ...base, packages: packages('ask') })
+    ).toBeNull()
+    expect(
+      await recheckWorkspaceInstall({ ...base, packages: packages('none') })
+    ).toBeNull()
     preflight.mockResolvedValueOnce({ ok: false, code: 'workspace-not-installed' })
     install.mockResolvedValueOnce({ ok: true })
-    expect(await recheckWorkspaceInstall({ ...base, install: true })).toBeNull()
+    expect(
+      await recheckWorkspaceInstall({ ...base, packages: packages('install') })
+    ).toBeNull()
   })
 
-  it('returns the failure otherwise', async () => {
+  it('refuses for the ask step and warns for the skip step', async () => {
     preflight.mockReset()
     preflight.mockResolvedValueOnce({ ok: false, code: 'workspace-not-installed' })
     expect(
-      await recheckWorkspaceInstall({ ...base, install: false })
-    ).toMatchObject({ code: 'workspace-not-installed' })
+      await recheckWorkspaceInstall({ ...base, packages: packages('ask') })
+    ).toMatchObject({ ok: false, code: 'workspace-not-installed' })
+    preflight.mockResolvedValueOnce({ ok: false, code: 'workspace-not-installed' })
+    expect(
+      await recheckWorkspaceInstall({ ...base, packages: packages('skip') })
+    ).toMatchObject({ ok: true, warning: 'Started without packages: /w has none installed.' })
   })
 })

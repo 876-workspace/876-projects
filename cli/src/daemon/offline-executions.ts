@@ -1,3 +1,4 @@
+import { resolveAgentType } from '@876/projects/agent-types'
 import { randomUUID } from 'node:crypto'
 import {
   mkdir,
@@ -299,7 +300,9 @@ async function syncExecution(
       {
         sourceRef: record.id,
         sessionTitle: (title ?? task)?.slice(0, 200),
-        role: role ?? 'implementer',
+        role: ((resolved) => ('type' in resolved ? resolved.type.base : 'implementer'))(
+          resolveAgentType(role ?? 'implementer')
+        ),
         briefId,
         allowOpenDecisions,
         harnessKey: record.harness,

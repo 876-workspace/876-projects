@@ -1,5 +1,13 @@
+import { agentTypeRoute } from '@876/projects/agent-types'
+import { fetchDelegationPreferences } from './delegations.js'
+import {
+  AGENT_TYPE_PREFERENCE_KEYS,
+  launchAgentType,
+  readOnlyLaunch,
+} from './launch/agent-type.js'
 import { rm, writeFile } from 'node:fs/promises'
 import { totalmem } from 'node:os'
+import { existsSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import {
@@ -28,7 +36,16 @@ import {
   readDelegationAccess,
   clampDelegatedRoute,
 } from './delegation-access.js'
-import { getHarnessAuthCheckCommand, runPreflight } from './preflight.js'
+import {
+  getHarnessAuthCheckCommand,
+  runPreflight,
+  runWorkspaceInstall,
+} from './preflight.js'
+import {
+  describeInstallCommand,
+  packageInstallCommand,
+  packageStep,
+} from './launch/packages.js'
 import { detectAccounts, resolveRouteAccount } from './accounts.js'
 import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { launchModel } from '../model-token.js'
@@ -98,6 +115,8 @@ export async function buildLaunchRecipe(input: {
   runtime?: LaunchRecipe['runtime']
   grants?: string[]
   capabilities?: string[]
+  /** Install packages first (true) or never (false); else the setting decides. */
+  install?: boolean
 }): Promise<PreparedLaunchRecipe> {
   const { api, executionId } = input
   const { projects, organizationId } = api
@@ -191,9 +210,22 @@ export async function buildLaunchRecipe(input: {
     )
       target.harness = requested.harness
   }
+  const { typeSettings } = await fetchDelegationPreferences(
+    projects,
+    organizationId,
+    execution.runId,
+    AGENT_TYPE_PREFERENCE_KEYS
+  )
+  const agentType = launchAgentType(execution, typeSettings.types)
+  const packages = packageStep({
+    needsPackages: agentType.needsPackages,
+    setting: typeSettings.packageInstall,
+    ...(input.install !== undefined ? { flag: input.install } : {}),
+  })
   const selected = await resolveLaunchWithSdk(host, projects, organizationId, {
     target,
-    role: execution.role ?? undefined,
+    role: agentType.base,
+    ...(agentType.route ? { typeRoute: agentTypeRoute(agentType.route) } : {}),
     policy: routing.data.policy,
   })
   const route = clampDelegatedRoute(selected.route, access.mode)
@@ -335,8 +367,38 @@ export async function buildLaunchRecipe(input: {
         executionId,
         homeDir: host.homeDir,
         daemonDir: daemonPaths(host.homeDir).dir,
+        installDeps: packages === 'install',
       })
     ).cwd
+  }
+  // The type's package step (Brief 05) for a folder without packages.
+  if (
+    packages !== 'none' &&
+    existsSync(join(cwd, 'package.json')) &&
+    !existsSync(join(cwd, 'node_modules'))
+  ) {
+    if (packages === 'ask') {
+      const command = packageInstallCommand(cwd)
+      throw new LaunchRecipeError(
+        'workspace-not-installed',
+        `The ${agentType.name} needs packages and ${cwd} has none. Launch again with install${command.ok ? `, or run ${describeInstallCommand(command.command)} there` : ''}.`,
+        'invalid-config'
+      )
+    }
+    if (packages === 'skip')
+      warnings.push(`Started without packages: ${cwd} has none installed.`)
+    else {
+      const installed = await runWorkspaceInstall(cwd, {
+        lockDir: daemonPaths(host.homeDir).dir,
+        executionId,
+      })
+      if (!installed.ok)
+        throw new LaunchRecipeError(
+          'workspace-not-installed',
+          `Packages could not be installed, so the ${agentType.name} was not started. ${installed.error ?? ''}`.trim(),
+          'invalid-config'
+        )
+    }
   }
   // The fleet read is advice (D18): when it fails the recipe carries a warning.
   const fleetResult = await projects.delivery.fleet
@@ -446,8 +508,10 @@ export async function buildLaunchRecipe(input: {
       headlessInstallEnv(route)
     )
     if (child.error) throw new Error(child.error)
+    const readOnly = readOnlyLaunch(agentType, route.harness)
+    if (readOnly.warning) warnings.push(readOnly.warning)
     const prompt = buildLaunchPreamble({
-      role: execution.role,
+      type: agentType,
       brief: briefResult.data,
       cwd,
       continuationNote: execution.continuationNote,
@@ -465,6 +529,7 @@ export async function buildLaunchRecipe(input: {
               omitModelFlag: model.omitModelFlag,
               effort: route.effort,
               access: 'trusted',
+              ...(readOnly.readOnly ? { readOnly: true } : {}),
               cwd,
             },
             prompt,

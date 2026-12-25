@@ -22,18 +22,29 @@ vi.mock('../../lib/auth/callback-session.js', async (importOriginal) => ({
 }))
 
 const ORIGIN = 'https://crm.876.test'
+const STARTED = { '876-social-state': 'st4te.v3rifier' }
+const CLEARED =
+  '876-social-state=; Path=/callback; Max-Age=0; HttpOnly; Secure; SameSite=Lax'
+
+function cookieHeader(cookies: Record<string, string>): string {
+  return Object.entries(cookies)
+    .map(([name, value]) => `${name}=${value}`)
+    .join('; ')
+}
 
 function createRequest(
   search: string,
   cookies: Record<string, string> = {}
 ): NextRequest {
-  const headers = new Headers({ host: 'crm.876.test' })
-  const cookieHeader = Object.entries(cookies)
-    .map(([name, value]) => `${name}=${value}`)
-    .join('; ')
-  if (cookieHeader) headers.set('cookie', cookieHeader)
+  // A sign-in this browser started, unless a test says otherwise.
+  const url = new URL(`${ORIGIN}/callback${search}`)
+  if (url.searchParams.has('code')) url.searchParams.set('state', 'st4te')
+  const headers = new Headers({
+    host: 'crm.876.test',
+    cookie: cookieHeader({ ...STARTED, ...cookies }),
+  })
 
-  return new NextRequest(`${ORIGIN}/callback${search}`, { headers })
+  return new NextRequest(url, { headers })
 }
 
 function sessionResponse(): Response {
@@ -58,6 +69,39 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllEnvs())
 
 describe('GET /callback', () => {
+  describe('browser binding', () => {
+    it.each([
+      ['no sign-in was started here', '?code=c&state=st4te', {}],
+      ['the answer has no state', '?code=c', STARTED],
+      ['the state is from another sign-in', '?code=c&state=0ther', STARTED],
+    ])('refuses the code when %s', async (_name, search, cookies) => {
+      const response = await GET(
+        new NextRequest(`${ORIGIN}/callback${search}`, {
+          headers: { host: 'crm.876.test', cookie: cookieHeader(cookies) },
+        })
+      )
+
+      expect(mocks.fetchApiBridge).not.toHaveBeenCalled()
+      expect(response.headers.get('location')).toBe(
+        `${ORIGIN}/login?authError=auth%2Foauth-failed`
+      )
+      expect(response.headers.getSetCookie()).toContain(CLEARED)
+    })
+  })
+
+  it('refuses a different state even with an established session', async () => {
+    mocks.hasEstablishedSession.mockResolvedValue(true)
+
+    const response = await GET(
+      new NextRequest(`${ORIGIN}/callback?code=c&state=0ther`, {
+        headers: { host: 'crm.876.test', cookie: cookieHeader(STARTED) },
+      })
+    )
+
+    expect(mocks.fetchApiBridge).not.toHaveBeenCalled()
+    expect(new URL(response.headers.get('location')!).pathname).toBe('/login')
+  })
+
   describe('happy path', () => {
     it('resumes an enveloped MFA challenge and keeps the return destination', async () => {
       const challenge = {
@@ -90,6 +134,7 @@ describe('GET /callback', () => {
       expect(response.headers.getSetCookie()).toEqual([
         `876-auth-pending=sealed.pending; ${attributes}`,
         `876-auth-step=${encoded}; ${attributes}`,
+        CLEARED,
       ])
       expect(response.headers.has('x-876-auth-pending')).toBe(false)
     })
@@ -123,18 +168,19 @@ describe('GET /callback', () => {
       expect(mocks.fetchApiBridge).toHaveBeenCalledTimes(1)
     })
 
-    it('sends only the code in the body, because the API rejects other fields with 422', async () => {
-      await GET(
-        new NextRequest(`${ORIGIN}/callback?code=auth_code_1`, {
-          headers: { host: 'crm.876.test', 'user-agent': 'Mozilla/5.0 Test' },
-        })
-      )
+    it('sends only the code and verifier, because the API rejects other fields with 422', async () => {
+      const request = createRequest('?code=auth_code_1')
+      request.headers.set('user-agent', 'Mozilla/5.0 Test')
+      await GET(request)
 
       const [, init] = mocks.fetchApiBridge.mock.calls[0] as [
         string,
         { headers: Record<string, string>; body: string },
       ]
-      expect(JSON.parse(init.body)).toEqual({ code: 'auth_code_1' })
+      expect(JSON.parse(init.body)).toEqual({
+        code: 'auth_code_1',
+        codeVerifier: 'v3rifier',
+      })
       expect(init.headers['x-876-client-ua']).toBe('Mozilla/5.0 Test')
     })
 
@@ -211,7 +257,7 @@ describe('GET /callback', () => {
       expect(response.headers.get('location')).toBe(
         `${ORIGIN}/login?step=mfa_challenge&returnTo=%2Frequests`
       )
-      expect(response.headers.getSetCookie()).toEqual([])
+      expect(response.headers.getSetCookie()).toEqual([CLEARED])
     })
 
     it('exchanges a fresh code even when the old cookie passes local verification', async () => {
@@ -231,6 +277,19 @@ describe('GET /callback', () => {
       mocks.hasEstablishedSession.mockResolvedValue(true)
 
       const response = await GET(createRequest(''))
+
+      expect(response.headers.get('location')).toBe(`${ORIGIN}/auth/complete`)
+      expect(mocks.fetchApiBridge).not.toHaveBeenCalled()
+    })
+
+    it('continues a repeat into the app once the state cookie is gone', async () => {
+      mocks.hasEstablishedSession.mockResolvedValue(true)
+
+      const response = await GET(
+        new NextRequest(`${ORIGIN}/callback?code=spent_code&state=st4te`, {
+          headers: { host: 'crm.876.test' },
+        })
+      )
 
       expect(response.headers.get('location')).toBe(`${ORIGIN}/auth/complete`)
       expect(mocks.fetchApiBridge).not.toHaveBeenCalled()

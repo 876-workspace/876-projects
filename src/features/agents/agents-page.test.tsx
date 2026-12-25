@@ -39,6 +39,7 @@ const session: AgentSession = {
     model: { value: 'gpt-6', source: 'reported' },
     reasoningEffort: field,
     role: 'orchestrator',
+    typeName: null,
   },
   taskCounts: { done: 2, total: 4 },
   currentTask: 'Build rows',

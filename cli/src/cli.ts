@@ -70,11 +70,16 @@ import {
   type DelegationStartResult,
   type LaunchAdmission,
 } from '@876/projects/agent-daemon'
+import { agentTypeForBriefKind } from '@876/projects/agent-types'
+import {
+  builtInAgentType,
+  requestedAgentType,
+} from './daemon/launch/agent-type.js'
 import {
   isProjectsApiUnavailable,
   isTerminalDaemonCommandStatus,
   quotaCheckIn,
-  delegationRoleSchema,
+  agentTypeNameSchema,
   DelegationRejectedError,
   type DelegationRejectReason,
   type ExecutionBoard,
@@ -571,7 +576,7 @@ function usage(out: CliOutput): number {
   out.log(`       ${DELEGATE_USAGE}`)
   for (const line of MORE_USAGE) out.log(line)
   out.log(
-    '       eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+    '       eight76 run --name <name> [--model <m>] [--effort <e>] [--harness <h>] [--account <a>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--type <type>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
   )
   out.log(
     '       eight76 run finalize [--run <id>] [--pr <url>] [--plan <folder>] [--remove-plan-folder] [--dry-run]'
@@ -679,7 +684,7 @@ function flagValue(args: string[], flag: string): string | undefined {
 }
 
 const DELEGATE_USAGE =
-  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--role <role>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--no-confirm] [--wait [--timeout <ms>]] [--install] [--usage] [--json]'
+  'eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>] [--machine <label|id> | --on <label|id>] [--runtime rex|t3] [--dry-run] [--type <type>] [--grant <cap,cap>] [--harness <harness>] [--model <model>] [--effort <effort>] [--access standard|trusted] [--account <name>] [--profile <name>] [--cwd <dir>] [--worktree [<branch>] [--base <ref>] [--plan-folder plans/<name>]] [--scope <glob>…] [--forbid <glob>…] [--after <id>…] [--allow-open-decisions] [--join] [--max-runtime <ms>] [--max-wait <duration>] [--confirm-timeout <duration>] [--no-confirm] [--wait [--timeout <ms>]] [--install | --no-install] [--usage] [--json]'
 
 /** Commands `usage` describes nowhere else. */
 const MORE_USAGE = [
@@ -705,7 +710,8 @@ type ParsedDelegateArgs = {
   issue?: string
   parent?: string
   machine?: string
-  role?: ReturnType<typeof delegationRoleSchema.parse>
+  /** The agent type name; the API resolves it. */
+  type?: string
   grants?: string[]
   profile?: string
   harness?: string
@@ -728,7 +734,8 @@ type ParsedDelegateArgs = {
   timeoutMs: number
   inactivityRaw?: string
   confirmTimeoutMs: number
-  install: boolean
+  /** Install packages first (`--install`) or never (`--no-install`); else the setting decides. */
+  install?: boolean
   /** Include the fleet usage detail in the result; otherwise only a short warning. */
   usage: boolean
   json: boolean
@@ -756,7 +763,6 @@ function parseDelegateArgs(
         wait: false,
         timeoutMs: 600000,
         confirmTimeoutMs: DEFAULT_CONFIRM_TIMEOUT_MS,
-        install: false,
         usage: false,
         json,
         dryRun: false,
@@ -769,7 +775,7 @@ function parseDelegateArgs(
   let issue: string | undefined
   let parent: string | undefined
   let machine: string | undefined
-  let role: ParsedDelegateArgs['role']
+  let type: string | undefined
   let grants: string[] | undefined
   let profile: string | undefined
   let harness: string | undefined
@@ -793,7 +799,7 @@ function parseDelegateArgs(
   let inactivityRaw: string | undefined
   let confirmTimeoutMs = DEFAULT_CONFIRM_TIMEOUT_MS
   let noConfirm = false
-  let install = false
+  let install: boolean | undefined
   let withUsage = false
   let dryRun = false
 
@@ -849,11 +855,11 @@ function parseDelegateArgs(
         i++
         break
       }
-      case '--role': {
+      case '--type': {
         const value = takeValue(i)
-        const parsedRole = delegationRoleSchema.safeParse(value)
-        if (!value || !parsedRole.success) return fail('Invalid --role.')
-        role = parsedRole.data
+        const parsedType = agentTypeNameSchema.safeParse(value)
+        if (!value || !parsedType.success) return fail('Invalid --type.')
+        type = parsedType.data
         i++
         break
       }
@@ -1035,6 +1041,9 @@ function parseDelegateArgs(
       case '--install':
         install = true
         break
+      case '--no-install':
+        install = false
+        break
       case '--json':
         break
       case '--usage':
@@ -1063,7 +1072,7 @@ function parseDelegateArgs(
       issue,
       parent,
       machine,
-      role,
+      type,
       grants,
       profile,
       harness,
@@ -1086,7 +1095,7 @@ function parseDelegateArgs(
       timeoutMs,
       inactivityRaw,
       confirmTimeoutMs: noConfirm ? 0 : confirmTimeoutMs,
-      install,
+      ...(install !== undefined ? { install } : {}),
       usage: withUsage,
       json,
       dryRun,
@@ -1410,8 +1419,15 @@ async function commandRecipeInner(
         throw new DelegationRejectedError('invalid-config', opened.outage)
       return opened.executionId
     }
+    const recipeType = await requestedAgentType(
+      api.projects,
+      api.organizationId,
+      options.type
+    )
+    if (!recipeType.ok)
+      throw new DelegationRejectedError('invalid-config', recipeType.error)
     const placement = await placeLaunch({
-      role: options.role,
+      type: recipeType.type,
       parent: options.parent,
       callerId: options.parent ? null : await recipeCaller(),
       brief: options.brief,
@@ -1434,7 +1450,7 @@ async function commandRecipeInner(
         ? await resolveLaunchCapabilities(
             api,
             callerId,
-            options.role === 'orchestrator',
+            recipeType.type.authority === 'orchestrator',
             options.grants
           )
         : {}
@@ -1451,7 +1467,7 @@ async function commandRecipeInner(
         ...(options.brief
           ? { briefId: options.brief, continuationNote: options.task }
           : { task: options.task }),
-        role: options.role,
+        ...(options.type ? { role: options.type } : {}),
         issue: options.issue,
         target: {
           harness:
@@ -1492,6 +1508,7 @@ async function commandRecipeInner(
       maxRuntimeMs: options.maxRuntimeMs,
       grants: options.grants,
       capabilities: authority.capabilities,
+      ...(options.install !== undefined ? { install: options.install } : {}),
     }).catch(async (error: unknown) => {
       // Recorded here with its class; the outer catch must not write it again.
       endRefused = null
@@ -1673,7 +1690,7 @@ async function commandDelegateInner(
     issue,
     parent,
     machine: requestedMachine,
-    role,
+    type,
     grants,
     account = preset?.account,
     model: requestedModel = preset?.model,
@@ -1714,6 +1731,11 @@ async function commandDelegateInner(
       1
     )
   }
+  const launchType = await withPhaseDeadline('reading agent types', () =>
+    requestedAgentType(api.projects, api.organizationId, type)
+  )
+  if (!launchType.ok) return failDelegate(out, json, launchType.error, 2)
+  const orchestratorType = launchType.type.authority === 'orchestrator'
 
   // Warnings about the launch and where the parent came from; both reach the output.
   const launchNotes: string[] = []
@@ -1733,7 +1755,7 @@ async function commandDelegateInner(
   if (resolvedModel.note) launchNotes.push(resolvedModel.note)
   let parentSource: DelegateParentSource = 'environment'
   let parentExecutionId: string | null = null
-  // Decided by the role once the caller is known (D02).
+  // Decided by the type once the caller is known (D02).
   let independent = false
   if (parent) {
     const flagged = await readSessionState(
@@ -1794,7 +1816,7 @@ async function commandDelegateInner(
     ...(brief ? { briefId: brief, continuationNote: task } : { task }),
     ...(issue ? { issue } : {}),
     ...(independent ? { independent: true } : {}),
-    role,
+    ...(type ? { role: type } : {}),
     target,
     scopePaths: scopePaths.length ? scopePaths : undefined,
     forbiddenPaths: forbiddenPaths.length ? forbiddenPaths : undefined,
@@ -1811,11 +1833,7 @@ async function commandDelegateInner(
         1
       )
     }
-    if (
-      grants ||
-      role === 'orchestrator' ||
-      process.env.PROJECTS_DELEGATION_TOKEN
-    ) {
+    if (grants || orchestratorType || process.env.PROJECTS_DELEGATION_TOKEN) {
       return failDelegate(
         out,
         json,
@@ -1832,7 +1850,7 @@ async function commandDelegateInner(
       ...(access ? { access } : {}),
       request: buildRequest(target),
       json,
-      install,
+      ...(install !== undefined ? { install } : {}),
       worktree,
       worktreeSetup,
       maxRuntimeMs,
@@ -1886,7 +1904,7 @@ async function commandDelegateInner(
   }
   const placement = await withPhaseDeadline('placing the launch', () =>
     placeLaunch({
-      role,
+      type: launchType.type,
       parent,
       callerId: parent ? null : parentExecutionId,
       brief,
@@ -1924,12 +1942,7 @@ async function commandDelegateInner(
     authority = await withPhaseDeadline(
       'verifying the launcher credential',
       () =>
-        resolveLaunchCapabilities(
-          api,
-          claimedParent,
-          role === 'orchestrator',
-          grants
-        )
+        resolveLaunchCapabilities(api, claimedParent, orchestratorType, grants)
     )
     if (authority.error) {
       return failDelegate(out, json, authority.error, 1)
@@ -2356,7 +2369,7 @@ async function commandDelegateInner(
         executionId: created.executionId,
         ...(created.runId ? { runId: created.runId } : {}),
         cwd,
-        ...(install ? { install: true } : {}),
+        ...(install !== undefined ? { install } : {}),
         ...(worktree ? { worktree: true } : {}),
         ...(worktreeSetup ? { worktreeSetup } : {}),
         ...(maxRuntimeMs ? { maxRuntimeMs } : {}),
@@ -2542,7 +2555,7 @@ async function commandDelegateInner(
       // An independent launch is an orchestrator, so it stops here too.
       if (
         grants ||
-        role === 'orchestrator' ||
+        orchestratorType ||
         authority.capabilities ||
         !parentExecutionId
       ) {
@@ -2565,6 +2578,9 @@ async function commandDelegateInner(
           forbiddenPaths: briefRecord?.forbiddenPaths ?? forbiddenPaths,
         },
         cwd,
+        type: launchType.named
+          ? launchType.type
+          : builtInAgentType(agentTypeForBriefKind(briefRecord?.kind)),
         parentExecutionId,
         taskId: created.taskId,
         target,

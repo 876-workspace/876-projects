@@ -1,3 +1,4 @@
+import { resolveAgentType } from '@876/projects/agent-types'
 import { buildFleetContext, formatFleetContext } from '@876/agent-runtime'
 import {
   readProjectManifest,
@@ -119,9 +120,13 @@ const projectUnknown = () => {
 /** Orchestrator by session or principal role, worker by delegation grant, else agent. */
 export function roleOf(deps: GatewayDeps): Role {
   const { config } = deps
+  const reported = getReportedSessionRole()
+  const reportedType = reported ? resolveAgentType(reported) : null
   if (
     config.principal?.role === 'orchestrator' ||
-    getReportedSessionRole() === 'orchestrator'
+    (reportedType &&
+      'type' in reportedType &&
+      reportedType.type.authority === 'orchestrator')
   )
     return 'orchestrator'
   return config.principal ? 'worker' : 'agent'

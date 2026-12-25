@@ -1,3 +1,4 @@
+import { AGENT_TYPES } from '@876/projects/agent-types'
 import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -37,6 +38,7 @@ async function build(
         forbiddenPaths: [],
       },
       cwd: '/repo',
+      type: AGENT_TYPES.implementer,
       parentExecutionId: 'parent',
       taskId: 'task',
       target: { account: 'work', model: 'gpt-test', effort: 'high' },
