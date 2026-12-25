@@ -439,17 +439,12 @@ export function registerDelegateTools(
             'verifier',
             'planner',
             'documenter',
+            'orchestrator',
           ])
           .optional()
+          // TODO(guidance): Parameter description for the orchestrator role on delegate.start.
           .describe(
-            'implementer (default), researcher, reviewer, verifier, planner or documenter. Selects the routing order.'
-          ),
-        independent: z
-          .boolean()
-          .optional()
-          // TODO(guidance): Parameter description for independent on delegate.start.
-          .describe(
-            'Launch a top-level orchestrator of its own instead of a worker under you. Needs brief or issue; leave role out.'
+            'implementer (default), researcher, reviewer, verifier, planner or documenter. Selects the routing order. orchestrator launches one of its own at the top level, and needs brief or issue.'
           ),
         target: z
           .object({
@@ -621,11 +616,9 @@ export function registerDelegateTools(
           task: input.task,
           briefId: input.brief,
           title: input.title,
-          // An independent launch is an orchestrator; the API refuses a role.
-          role: (input.role ??
-            (input.independent ? undefined : 'implementer')) as
-            DelegationRole | undefined,
-          ...(input.independent ? { independent: true } : {}),
+          role: (input.role ?? 'implementer') as DelegationRole,
+          // An orchestrator stands on its own; this session only launched it.
+          ...(input.role === 'orchestrator' ? { independent: true } : {}),
           issue: input.issue,
           scopePaths: input.scopePaths,
           forbiddenPaths: input.forbiddenPaths,
