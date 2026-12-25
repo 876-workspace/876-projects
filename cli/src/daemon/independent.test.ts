@@ -238,6 +238,22 @@ describe('eight76 delegate places the launch by its role', () => {
     }
   )
 
+  it('sends --task with --brief as the instructions of this launch', async () => {
+    const { code } = await delegate(
+      '--brief',
+      'impbrf_1',
+      '--task',
+      'Merge main first.'
+    )
+
+    expect(code).toBe(0)
+    expect(create.mock.calls[0]![1]).toMatchObject({
+      briefId: 'impbrf_1',
+      continuationNote: 'Merge main first.',
+    })
+    expect(create.mock.calls[0]![1]).not.toHaveProperty('task')
+  })
+
   it('refuses --independent by name', async () => {
     const out = collector()
 

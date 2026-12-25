@@ -1427,8 +1427,10 @@ async function commandRecipeInner(
           ? { parentExecutionId: authority.parentExecutionId ?? callerId }
           : {}),
         ...(independent ? { independent: true } : {}),
-        briefId: options.brief,
-        task: options.task,
+        // With a Brief, the task text is this launch's own instructions.
+        ...(options.brief
+          ? { briefId: options.brief, continuationNote: options.task }
+          : { task: options.task }),
         role: options.role,
         issue: options.issue,
         target: {
@@ -1736,8 +1738,8 @@ async function commandDelegateInner(
       : undefined
 
   const buildRequest = (target: typeof rawTarget) => ({
-    task,
-    briefId: brief,
+    // With a Brief, the task text is this launch's own instructions.
+    ...(brief ? { briefId: brief, continuationNote: task } : { task }),
     ...(issue ? { issue } : {}),
     ...(independent ? { independent: true } : {}),
     role,
