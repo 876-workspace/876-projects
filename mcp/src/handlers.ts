@@ -39,7 +39,10 @@ import type {
   UpdateProjectInput,
   Decision,
 } from '@876/projects/contracts'
+import type { WorkKind } from '@876/projects/contracts'
 import { docsRequirementLine } from './docs-requirement-line.js'
+import { refusal } from './gateway/corrections.js'
+import { unknownIssueType, workKindAdvice } from './gateway/messages.js'
 import {
   lintComment,
   lintIssue,
@@ -1197,6 +1200,46 @@ export function resetUngroupedIssueCounter(): void {
   ungroupedIssuesCreated = 0
 }
 
+const UNKNOWN_TYPE_CODE = 'projects/work-item-type-not-found'
+
+/** Words sent as an Issue type that are a kind of work on a task. */
+const TYPE_WORK_KINDS: Readonly<Record<string, WorkKind>> = {
+  documentation: 'documentation',
+  testing: 'testing',
+  refactor: 'refactor',
+  research: 'investigation',
+}
+
+/**
+ * The error of an Issue write. For a type that does not exist, it lists the
+ * types of the workspace; the API says only that the type was not found.
+ */
+async function issueWriteError(
+  client: ProjectsOperatorClient,
+  config: Config,
+  action: 'create' | 'update',
+  typeKey: string | undefined,
+  error: Extract<Parameters<typeof toolError>[0], object>
+): Promise<ToolResult> {
+  if (error.code !== UNKNOWN_TYPE_CODE || typeKey === undefined)
+    return toolError(error)
+  const list = await client.workItemTypes.list(config.organizationId)
+  if (list.error !== null) return toolError(error)
+  const types = list.data.data
+    .filter((type) => type.archivedAt === null)
+    .map((type) => type.key)
+  // The missing type is another one, such as the parent's.
+  if (types.includes(typeKey)) return toolError(error)
+  const workKind = TYPE_WORK_KINDS[typeKey.toLowerCase()]
+  return refusal(error.code, {
+    lines: () => [
+      unknownIssueType(typeKey, types),
+      ...(workKind ? [workKindAdvice(workKind)] : []),
+    ],
+    shape: { resource: 'issue', action },
+  })
+}
+
 export async function handleIssueCreate(
   client: ProjectsOperatorClient,
   config: Config,
@@ -1275,7 +1318,14 @@ export async function handleIssueCreate(
     input.parentIssueId = parent.data.id
   }
   const result = await client.issues.create(config.organizationId, input)
-  if (result.error !== null) return toolError(result.error)
+  if (result.error !== null)
+    return issueWriteError(
+      client,
+      config,
+      'create',
+      input.typeKey,
+      result.error
+    )
 
   const lints = lintIssue({
     title: result.data.title,
@@ -1406,6 +1456,14 @@ export async function handleIssueUpdate(
     input
   )
   if (result.error !== null) {
+    if (result.error.code === UNKNOWN_TYPE_CODE)
+      return issueWriteError(
+        client,
+        config,
+        'update',
+        input.typeKey,
+        result.error
+      )
     if (result.error.param === 'status' && result.error.description)
       return toolError({
         ...result.error,
@@ -1985,8 +2043,6 @@ export async function handleGoalsList(
     ...(after ? { after } : {}),
   }
   const projectId = parsed.data.projectId ?? config.principal?.grant.projectId
-  if (q && !projectId)
-    return toolError('projects/invalid-request', 'Goal search needs a Project.')
   const result = await client.goals.listAll(config.organizationId, {
     ...filters,
     ...(projectId ? { projectId } : {}),
@@ -2104,8 +2160,7 @@ export async function handleGoalGet(
   ].join('\n')
 
   return toolSuccess(text, {
-    goal: result.data,
-    memberIssues: members.data.issues,
+    goal: { ...result.data, issues: members.data.issues },
     memberIssueTotalCount: members.data.totalCount,
     hasMore: members.data.hasMore,
     nextStartingAfter: members.data.next,

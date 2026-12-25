@@ -2233,8 +2233,7 @@ export const goalsListOutputSchema = z.object({
 })
 
 export const goalGetOutputSchema = z.object({
-  goal: goalDetailSchema,
-  memberIssues: z.array(issueSchema).optional(),
+  goal: goalDetailSchema.extend({ issues: z.array(issueSchema).optional() }),
   memberIssueTotalCount: z.number().int().nullable().optional(),
   hasMore: z
     .boolean()

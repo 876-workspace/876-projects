@@ -301,6 +301,7 @@ export type ListPlansOptions = {
   kind?: string
   goalId?: string
   q?: string
+  folder?: string
 }
 
 export async function listPlans(
@@ -308,11 +309,13 @@ export async function listPlans(
   projectId: string,
   options: ListPlansOptions
 ): Promise<Plan[]> {
-  const { status, kind, goalId, q } = options
+  const { status, kind, goalId, q, folder } = options
   return prisma.plan.findMany({
     where: {
       tenantId,
       projectId,
+      // An imported Plan's source reference names its folder.
+      ...(folder ? { sourceRef: `plan:${folder}` } : {}),
       ...(goalId
         ? {
             links: {
