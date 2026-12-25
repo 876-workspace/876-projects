@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798196579,
+  "project": "PROJ",
+  "planId": "wpg_01a2acde3c7b773b98ccf0971f8e64e3",
+  "runId": "imprun_01a2acde4271701691d47fa3c13bd59e",
+  "issueId": "iss_01a29f295b9b76648d7ff6cda26328f7",
+  "issue": "PROJ-1172",
+  "goal": "agent-and-fleet-defect-repairs",
+  "goalId": "ms_01a29dd74a6d757484ebc5511707214a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2acde3c7b773b98ccf0971f8e64e3",
+      "action": "created",
+      "base": {
+        "title": "Command line defects",
+        "body": "Issues: PROJ-1172, PROJ-1236, PROJ-1241 · Goal: Agent and fleet defect repairs\n\n## Summary\n\nThree small defects in `eight76`: ignored delegate options, a wrong doctor answer and a usage reader that keeps an old figure.\n\n## Approach\n\n| Phase | Name | Brief |\n| --- | --- | --- |\n| Phase 1 | Delegate options, doctor and usage reader | `briefs/01-delegate-doctor-and-usage-reader.md` |\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a29dd74a6d757484ebc5511707214a",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a29f295b9b76648d7ff6cda26328f7",
+      "action": "updated"
+    },
+    "briefs/01-delegate-doctor-and-usage-reader.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2acde4896711286a0ac1d166614ab",
+      "action": "created",
+      "base": {
+        "title": "Delegate options, doctor and usage reader",
+        "objective": "Each defect is reproduced by a failing test, then repaired at its cause.",
+        "body": "Issues: PROJ-1172, PROJ-1236, PROJ-1241 · Report: `plans/command-line-defects/reports/01-delegate-doctor-and-usage-reader.md`\n\n## Objective\n\nEach defect is reproduced by a failing test, then repaired at its cause.\n\n## Requirements\n\n- [ ] **PROJ-1172.** `eight76 delegate` parses `--wait`, `--timeout` and `--install` (`cli/src/cli.ts`, about lines 980 to 1045), then ignores them. `cli/README.md` says what each does. With `--wait` the command returns when the worker ends, or when `--timeout` milliseconds pass, using the code behind `eight76 wait`. Its exit code says whether the worker completed. If an option has no working code to call, remove it from the parser, the usage text and the README instead, and say so.\n- [ ] **PROJ-1236.** `eight76 doctor` reports a stale `mcp build` after a rebuild, because it reads another checkout. It must check the checkout the installed command runs from.\n- [ ] **PROJ-1241.** `claude -p /usage --output-format json` has no `Current session` or `Current week` line when the account's subscription has ended. The reader calls this `no rows parsed`, retries every 15 minutes and keeps showing the old figure.\n\n| Report | Reading |\n| --- | --- |\n| Has limit lines | As today |\n| Valid report without limit lines | \"The provider reported no limits\". The old figure is no longer shown as current |\n| Not a usage report | A failed read, as today |\n\n## Constraints\n\n- Follow `AGENTS.md`. Change nothing else. `cli/src/daemon/launch-recipe.ts` and `launch-target.ts` belong to another worker: leave them alone.\n- Don't run `claude`, and don't start a worker to test this. Use fakes.\n- Don't commit, push or start other agents.\n\n## Verification\n\n- The test files you changed or added, and their neighbours in the same folder\n- `cd cli && pnpm typecheck`\n\n## Deliverables\n\nThe uncommitted change and the report, with one row per defect: cause, repair and test.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    }
+  }
+}

@@ -17,6 +17,10 @@ const rexLauncherMock = vi.hoisted(() => ({
   launchRexRecipe: vi.fn(),
 }))
 
+const commandsMock = vi.hoisted(() => ({
+  commandWait: vi.fn(),
+}))
+
 vi.mock('./delegations.js', async (orig) => ({
   ...(await orig<typeof import('./delegations.js')>()),
   resolveDelegationApi: apiMock.resolveDelegationApi,
@@ -32,6 +36,14 @@ vi.mock('./rex-recipe-launcher.js', async (orig) => {
   return {
     ...actual,
     launchRexRecipe: rexLauncherMock.launchRexRecipe,
+  }
+})
+
+vi.mock('./commands.js', async (orig) => {
+  const actual = await orig<typeof import('./commands.js')>()
+  return {
+    ...actual,
+    commandWait: commandsMock.commandWait,
   }
 })
 
@@ -464,5 +476,115 @@ describe('eight76 delegate launch recipe', () => {
     const out = collector()
     await runCli(['delegate', '--task', 'x', '--runtime', 'rex', '--cwd', home], env, out)
     expect(JSON.parse(out.lines[0]!)).not.toHaveProperty('reason')
+  })
+
+  // Regression: PROJ-1172, delegate recipe accepted --wait and --timeout but returned at launch.
+  it('waits for the worker with --wait and returns the wait exit code', async () => {
+    commandsMock.commandWait.mockResolvedValue(3)
+    const out = collector()
+    const code = await runCli(
+      [
+        'delegate',
+        '--task',
+        'x',
+        '--runtime',
+        'rex',
+        '--cwd',
+        home,
+        '--wait',
+        '--timeout',
+        '1234',
+        '--inactivity-timeout',
+        '5m',
+      ],
+      env,
+      out
+    )
+
+    expect(code).toBe(3)
+    expect(commandsMock.commandWait).toHaveBeenCalledOnce()
+    expect(commandsMock.commandWait).toHaveBeenCalledWith(
+      env,
+      expect.anything(),
+      ['agex_child_rex', '--timeout', '1234', '--inactivity-timeout', '5m'],
+      expect.objectContaining({ warnings: [] })
+    )
+    expect(out.lines).toEqual([])
+  })
+
+  it('passes the default timeout and --json through to wait', async () => {
+    commandsMock.commandWait.mockResolvedValue(2)
+    const out = collector()
+    const code = await runCli(
+      [
+        'delegate',
+        '--task',
+        'x',
+        '--runtime',
+        'rex',
+        '--cwd',
+        home,
+        '--wait',
+        '--json',
+      ],
+      env,
+      out
+    )
+
+    expect(code).toBe(2)
+    expect(commandsMock.commandWait).toHaveBeenCalledWith(
+      env,
+      expect.anything(),
+      ['agex_child_rex', '--timeout', '600000', '--json'],
+      expect.any(Object)
+    )
+  })
+
+  it('does not wait without --wait', async () => {
+    const code = await runCli(
+      ['delegate', '--task', 'x', '--runtime', 'rex', '--cwd', home],
+      env,
+      collector()
+    )
+    expect(code).toBe(0)
+    expect(commandsMock.commandWait).not.toHaveBeenCalled()
+  })
+
+  it('forwards --install and --no-install to the launch recipe', async () => {
+    await runCli(
+      ['delegate', '--task', 'x', '--runtime', 'rex', '--cwd', home, '--install'],
+      env,
+      collector()
+    )
+    expect(recipeMock.buildLaunchRecipe).toHaveBeenLastCalledWith(
+      expect.objectContaining({ install: true })
+    )
+
+    await runCli(
+      [
+        'delegate',
+        '--task',
+        'x',
+        '--runtime',
+        'rex',
+        '--cwd',
+        home,
+        '--no-install',
+      ],
+      env,
+      collector()
+    )
+    expect(recipeMock.buildLaunchRecipe).toHaveBeenLastCalledWith(
+      expect.objectContaining({ install: false })
+    )
+
+    await runCli(
+      ['delegate', '--task', 'x', '--runtime', 'rex', '--cwd', home],
+      env,
+      collector()
+    )
+    expect(recipeMock.buildLaunchRecipe.mock.lastCall?.[0]).not.toHaveProperty(
+      'install'
+    )
   })
 })
