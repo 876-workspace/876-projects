@@ -1,0 +1,36 @@
+# Runbook
+
+## Roles
+
+- **Claude Duet** writes Phases 1 to 12 in its own cloud session, from this folder. It does not use 876 Projects, does not delegate, and does not merge.
+- **The orchestrator** reviews and merges each pull request, updates 876 Projects, releases, and writes Phase 13.
+
+## Status
+
+| Phase | Branch | Pull request | Status |
+| --- | --- | --- | --- |
+| 1 | `feature/low-friction-agent-launches-01-independent-orchestrators` | | Ready |
+| 2 | `feature/low-friction-agent-launches-02-harness-and-activity` | | Ready |
+| 3 | `feature/low-friction-agent-launches-03-unavailable-876` | | Ready |
+| 4 | `feature/low-friction-agent-launches-04-record-calls` | | Ready |
+| 5 | `feature/low-friction-agent-launches-05-agent-types` | | After Phase 1 |
+| 6 | `feature/low-friction-agent-launches-06-launch-check` | | After Phase 5 |
+| 7 | `feature/low-friction-agent-launches-07-end-states` | | After Phase 5 |
+| 8 | `feature/low-friction-agent-launches-08-delivery-approval` | | After Phase 5 |
+| 9 | `feature/low-friction-agent-launches-09-handover` | | After Phases 7 and 8 |
+| 10 | `feature/low-friction-agent-launches-10-batch-runs` | | After Phase 6 |
+| 11 | `feature/low-friction-agent-launches-11-plan-import-and-finalize` | | Ready |
+| 12 | `feature/low-friction-agent-launches-12-local-checks` | | Ready |
+| 13 | None | | After the release |
+
+Every pull request goes into `feature/low-friction-agent-launches`.
+
+## Release, by the orchestrator
+
+1. Merge main into the integration branch, and run the full typecheck and the tests of the changed files on powerhouse.
+2. Show the owner the screenshots of Phases 5 and 8.
+3. Back up the database, then deploy the API and its migrations from the integration branch. Check that the command line tools in use still work against it.
+4. Merge the integration branch to main. The machines rebuild their tools from main. Check both with `eight76 doctor`, and run `eight76 setup` for the OpenCode plugin.
+5. Deploy the web app.
+6. Do the checks under Verification in `plan.md`.
+7. Close pull request 574 as merged through this branch, close the Issues, write Phase 13 and finalize the Run.
