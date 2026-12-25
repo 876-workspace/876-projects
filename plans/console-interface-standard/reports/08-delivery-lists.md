@@ -71,6 +71,7 @@ Usage of the runs on a page was a scan of the organization's usage; `(tenant_id,
 | Whole web test suite                                      | `npx vitest run`                                                             | Pass: 4,790                                                    |
 | API modules changed here                                  | `npx vitest run src/modules/{...} src/platform`                              | Pass: 2,299; 337 need a database and are skipped here          |
 | API on a local PostgreSQL 16: views, coordination, issues | `npx vitest run --config vitest.{projects,coordination,issues}-db.config.ts` | Pass: 156; 1 fails on the base branch too                      |
+| Module boundaries and the integration document            | `npx vitest run src/modules/__tests__ src/modules/integration`               | Pass, after a fix pushed later to this pull request            |
 | Project access matrix                                     | `npx vitest run --config vitest.knowledge-db.config.ts src/http`             | 3 pass, including the new lists; 2 fail on the base branch too |
 | SDK tests                                                 | `cd sdk && npx vitest run`                                                   | Pass: 2,038                                                    |
 | Typecheck: web app, API, SDK, MCP, CLI                    | `tsc --noEmit` in each                                                       | Pass                                                           |
