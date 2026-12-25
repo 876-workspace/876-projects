@@ -12,6 +12,7 @@ import {
   ArrowUpTrayIcon,
   ArrowsPointingInIcon,
   AtSymbolIcon,
+  Bars2Icon,
   Bars3BottomLeftIcon,
   Bars3BottomRightIcon,
   Bars3Icon,
@@ -255,6 +256,7 @@ export const Fingerprint = FingerPrintIcon
 export const Flag = FlagIcon
 export const Folder = FolderIcon
 export const FolderPlus = FolderPlusIcon
+export const GripVertical = Bars2Icon
 export const Footprints = MapIcon
 export const GitCommitVertical = CodeBracketIcon
 export const Globe = GlobeAltIcon

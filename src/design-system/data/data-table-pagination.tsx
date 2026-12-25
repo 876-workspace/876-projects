@@ -56,7 +56,7 @@ const PAGER_BUTTON =
  * Pagination row rendered immediately below a list/table surface: a record count, a "Rows
  * per page" select, and round Previous/Next cursor buttons, as in the
  * reference pager. Self-contained — it reads/writes the URL itself
- * (`after`/`before`/`limit`), or accepts explicit `previousHref`/`nextHref`
+ * (`starting_after`/`ending_before`/`limit`), or accepts explicit `previousHref`/`nextHref`
  * links for routes that build their own cursor URLs.
  */
 export function DataTablePagination({
@@ -87,7 +87,9 @@ export function DataTablePagination({
 
   const hasBefore = explicitMode
     ? Boolean(previousHref)
-    : Boolean(searchParams.get('after') || searchParams.get('before'))
+    : Boolean(
+        searchParams.get('starting_after') || searchParams.get('ending_before')
+      )
   const canGoPrevious = explicitMode
     ? Boolean(previousHref)
     : hasBefore && Boolean(firstId)
@@ -112,17 +114,23 @@ export function DataTablePagination({
 
     const params = new URLSearchParams(searchParams.toString())
     params.set('limit', nextLimit)
-    params.delete('after')
-    params.delete('before')
+    params.delete('starting_after')
+    params.delete('ending_before')
     router.replace(`${pathname}?${params.toString()}`)
   }
 
   const prevUrl = explicitMode
     ? (previousHref ?? '')
-    : hrefFor({ before: firstId ?? undefined, after: undefined })
+    : hrefFor({
+        ending_before: firstId ?? undefined,
+        starting_after: undefined,
+      })
   const nextUrl = explicitMode
     ? (nextHref ?? '')
-    : hrefFor({ after: lastId ?? undefined, before: undefined })
+    : hrefFor({
+        starting_after: lastId ?? undefined,
+        ending_before: undefined,
+      })
 
   const previous = canGoPrevious ? (
     <Link

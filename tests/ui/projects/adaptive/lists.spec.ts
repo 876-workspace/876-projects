@@ -46,4 +46,46 @@ test.describe('resource lists', () => {
   test('passes the adaptive checks', async ({ page }) => {
     await checkAdaptivePage(page)
   })
+
+  test('the record table scrolls inside its card and keeps the pinned column', async ({
+    page,
+  }, testInfo) => {
+    test.skip(isPhone(testInfo.project.name), 'phone rows on a phone')
+    await page.goto(
+      `${gallerySection('lists')}&columns=identifier,status,priority,assignee,project,dueDate,estimate,labels,parent,subIssueProgress,updated`
+    )
+    const table = page.getByTestId('list-table')
+    const scroller = table.locator('[data-slot="table-container"]')
+    const pinned = table.locator('tbody td[data-pinned]:not(:first-child)')
+    const before = await pinned.first().boundingBox()
+    await scroller.evaluate((element) => element.scrollTo({ left: 400 }))
+    const after = await pinned.first().boundingBox()
+    expect(after!.x).toBeCloseTo(before!.x, 0)
+    await checkAdaptivePage(page)
+  })
+
+  test('the table settings, a column menu and a resize handle work by keyboard', async ({
+    page,
+  }, testInfo) => {
+    test.skip(isPhone(testInfo.project.name), 'keyboard')
+    const table = page.getByTestId('list-table')
+    const handle = table.getByRole('separator', {
+      name: 'Resize Status column',
+    })
+    await table.getByRole('button', { name: 'Status column menu' }).focus()
+    await page.keyboard.press('Tab')
+    await expect(handle).toBeFocused()
+    const width = Number(await handle.getAttribute('aria-valuenow'))
+    await page.keyboard.press('ArrowRight')
+    await expect(handle).toHaveAttribute('aria-valuenow', String(width + 10))
+
+    const gear = table.getByRole('button', { name: /^Table settings/ })
+    await gear.focus()
+    await page.keyboard.press('Enter')
+    await expect(
+      page.getByRole('dialog', { name: 'Table settings' })
+    ).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(gear).toBeFocused()
+  })
 })
