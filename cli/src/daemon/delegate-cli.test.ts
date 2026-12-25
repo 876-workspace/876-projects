@@ -175,7 +175,7 @@ describe('eight76 delegate CLI', () => {
     const code = await runCli(['delegate'], env, out)
     expect(code).toBe(2)
     expect(out.lines.join('\n')).toContain(
-      'Usage: eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id> | --independent]'
+      'Usage: eight76 delegate [<harness>] --task <text>|--brief <id> [--issue <key>] [--parent <id>]'
     )
   })
 
@@ -222,7 +222,7 @@ describe('eight76 delegate CLI', () => {
     expect(code).toBe(1)
     expect(printed()).toMatchObject({
       ok: false,
-      error: 'Start a Projects session before requesting a recipe.',
+      error: 'No calling session was found, and the launch names no Issue or Brief whose orchestrator could be its parent. Pass --parent <id>, or launch from your home machine with --machine <name>.',
     })
     expectNothingCreated()
   })

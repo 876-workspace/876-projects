@@ -46,12 +46,9 @@ import {
 } from './child-env.js'
 import { resolveCallingExecutionId } from './commands.js'
 import { resolveDelegationApi, type DelegationApi } from './delegations.js'
-import {
-  independentLaunchError,
-  nestedOrchestratorNotice,
-} from './independent.js'
+import { findIssueOrchestrators, placeLaunch } from './independent.js'
 import { resolveLaunchCapabilities } from './launch/access.js'
-import { buildWorkerPreamble } from './launch/worker-prompt.js'
+import { buildLaunchPreamble } from './launch/worker-prompt.js'
 import { daemonEntryOf } from './hook.js'
 import { machineId } from './machine.js'
 import { describeApiError } from '../api-error.js'
@@ -85,7 +82,7 @@ import { prepareIsolatedWorktree } from './worktree.js'
 const execFileAsync = promisify(execFile)
 
 export const RUN_USAGE =
-  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id> | --independent] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
+  'Usage: eight76 run --name <name> [--model <m>] [--effort <e>] [--access standard|trusted] [--harness <h>] [--account <a>] [--profile <name>] [--title <text>] [--cwd <dir>] [--worktree] [--brief <id>] [--issue <key>] [--role <role>] [--grant <cap,cap>] [--allow-open-decisions] [--join] [--report <path>] [--parent <id>] [--max-runtime <ms>] [--attach] [--json] -- [prompt args]'
 
 export type RunArgs = {
   profile?: string
@@ -107,8 +104,6 @@ export type RunArgs = {
   join?: boolean
   report?: string
   parent?: string
-  /** A top-level orchestrator: the calling session is recorded, not its parent. */
-  independent?: boolean
   maxRuntimeMs?: number
   attach: boolean
   json: boolean
@@ -162,7 +157,6 @@ export function parseRunArgs(
   const allowOpenDecisions = flags.includes('--allow-open-decisions')
   const worktree = flags.includes('--worktree')
   const join = flags.includes('--join')
-  const independent = flags.includes('--independent')
   const values: Record<string, string> = {}
   const positional: string[] = []
   for (let index = 0; index < flags.length; index++) {
@@ -172,7 +166,6 @@ export function parseRunArgs(
       flag === '--attach' ||
       flag === '--allow-open-decisions' ||
       flag === '--join' ||
-      flag === '--independent' ||
       flag === '--worktree'
     )
       continue
@@ -217,15 +210,6 @@ export function parseRunArgs(
         'Invalid --model: model must be a single non-empty value and must not start with "-".',
     }
   }
-  if (independent) {
-    const error = independentLaunchError({
-      parent: values['--parent'],
-      role: values['--role'],
-      brief: values['--brief'],
-      issue: values['--issue']?.trim(),
-    })
-    if (error) return { error }
-  }
   return {
     ...(values['--profile'] ? { profile: values['--profile'].trim() } : {}),
     ...(values['--account'] ? { account: values['--account'] } : {}),
@@ -240,9 +224,6 @@ export function parseRunArgs(
     ...(values['--brief'] ? { brief: values['--brief'] } : {}),
     ...(values['--issue']?.trim() ? { issue: values['--issue'].trim() } : {}),
     ...(role.data ? { role: role.data } : {}),
-    ...(independent
-      ? { independent: true, role: 'orchestrator' as const }
-      : {}),
     ...(grants ? { grants } : {}),
     ...(allowOpenDecisions ? { allowOpenDecisions: true } : {}),
     ...(join ? { join: true } : {}),
@@ -549,16 +530,21 @@ async function resolveAttachPrompt(
   effectiveCwd: string,
   includeBriefBody: boolean
 ): Promise<string | undefined> {
-  if (args.prompt) return args.prompt
-  if (!briefId) return undefined
+  if (!briefId) return args.prompt || undefined
   const briefRes = await api.projects?.delivery?.briefs
     ?.retrieve?.(api.organizationId, briefId)
     .catch(() => null)
   const brief = briefRes?.data
   if (!brief) {
-    return `Work on Brief ${briefId} in ${effectiveCwd}.${args.report ? ` Write your report to ${args.report}.` : ''}`
+    return [
+      `Work on Brief ${briefId} in ${effectiveCwd}.${args.report ? ` Write your report to ${args.report}.` : ''}`,
+      ...(args.prompt
+        ? ['', 'Instructions for this launch:', args.prompt]
+        : []),
+    ].join('\n')
   }
-  const preamble = buildWorkerPreamble({
+  const preamble = buildLaunchPreamble({
+    role: args.role,
     brief: {
       id: brief.id,
       key: brief.key,
@@ -569,6 +555,7 @@ async function resolveAttachPrompt(
       bodyMarkdown: brief.bodyMarkdown,
     },
     cwd: effectiveCwd,
+    continuationNote: args.prompt,
     includeBriefBody,
   })
   return args.report
@@ -997,18 +984,21 @@ export function callingIdentity(
   }
 }
 
+/**
+ * Opens the record of a calling conversation that its harness names but 876
+ * has no session for yet. It never creates a session for an unknown caller.
+ */
 export async function createParentOrchestratorExecution(
   api: DelegationApi,
   args: Pick<RunArgs, 'brief' | 'issue' | 'cwd' | 'name'>,
   title: string | undefined,
-  callerNativeRef?: string
+  callerNativeRef: string
 ): Promise<{ executionId: string | null } | { outage: string }> {
   const startSession = api.projects?.agentSessions?.start
   if (typeof startSession !== 'function') return { executionId: null }
 
   let projectId: string | undefined
   let projectKey: string | undefined
-  let briefIssueId: string | undefined
   let briefTitle: string | undefined
 
   if (args.brief && api.projects?.delivery?.briefs?.retrieve) {
@@ -1029,7 +1019,6 @@ export async function createParentOrchestratorExecution(
       }
       if (runRes?.data) {
         projectId = runRes.data.projectId
-        briefIssueId = runRes.data.issueId
       }
     }
   }
@@ -1037,7 +1026,7 @@ export async function createParentOrchestratorExecution(
   // A hooked caller's own session is bound only to an Issue it names
   // (--issue). The Brief's Issue belongs to whoever planned it, so a caller
   // without an Issue stays on "no Issue" rather than borrowing that one.
-  const issueKey = callerNativeRef ? args.issue : (briefIssueId ?? args.issue)
+  const issueKey = args.issue
 
   if (!projectId && !issueKey) {
     const manifest = readProjectManifest(args.cwd)
@@ -1045,9 +1034,6 @@ export async function createParentOrchestratorExecution(
       projectKey = manifest.manifest.project
     }
   }
-
-  if (!projectId && !projectKey && !issueKey && !callerNativeRef)
-    return { executionId: null }
 
   // With the caller's harness ref, the API returns the caller's open session
   // for that ref (or opens it bound to the ref, which its hooks then adopt),
@@ -1060,7 +1046,7 @@ export async function createParentOrchestratorExecution(
       ...(projectId ? { projectId } : {}),
       ...(!projectId && projectKey ? { projectKey } : {}),
       ...(issueKey ? { issueKey } : {}),
-      ...(callerNativeRef ? { nativeRef: callerNativeRef } : {}),
+      nativeRef: callerNativeRef,
       identity: callingIdentity(callerNativeRef, process.env),
     },
     projectsRequestDeadline()
@@ -1153,13 +1139,13 @@ export async function commandRun(
       model = resolved.model
     if (resolved.omitModelFlag) model = undefined
   }
-  // With --independent this is only who launched it, recorded for information.
-  let parentExecutionId =
-    args.parent ??
-    (await (
-      deps.parentExecutionId ?? (() => resolveCallingExecutionId(env.homeDir))
-    )()) ??
-    null
+  // The calling session, when one is known. An orchestrator only records it.
+  let callerId = args.parent
+    ? null
+    : ((await (
+        deps.parentExecutionId ?? (() => resolveCallingExecutionId(env.homeDir))
+      )()) ?? null)
+  let parentExecutionId: string | null = args.parent ?? null
   const target = {
     ...(harness ? { harness } : {}),
     ...(args.account ? { account: args.account } : {}),
@@ -1173,7 +1159,10 @@ export async function commandRun(
     ...(title ? { title } : {}),
     ...(args.issue ? { issue: args.issue } : {}),
     ...(args.brief
-      ? { briefId: args.brief }
+      ? {
+          briefId: args.brief,
+          ...(args.prompt ? { continuationNote: args.prompt } : {}),
+        }
       : { task: args.prompt || 'Interactive session' }),
     ...(args.allowOpenDecisions ? { allowOpenDecisions: true } : {}),
     ...(args.role ? { role: args.role } : {}),
@@ -1243,60 +1232,67 @@ export async function commandRun(
         : {}),
     })
   }
-  if (!parentExecutionId && !args.independent) {
+  if (!args.parent && !callerId) {
+    // A conversation that names itself but has no record yet gets its own.
     const caller = parseParentSession(process.env[PARENT_SESSION_ENV]?.trim())
     const callerNativeRef =
       caller && 'nativeRef' in caller
         ? formatNativeRef(caller.nativeRef)
         : undefined
-    const autoParent = await createParentOrchestratorExecution(
-      api,
-      args,
-      title,
-      callerNativeRef
-    )
-    if ('outage' in autoParent) return offline(autoParent.outage)
-    if (autoParent.executionId) {
-      parentExecutionId = autoParent.executionId
-      if (callerNativeRef) {
+    if (callerNativeRef) {
+      const opened = await createParentOrchestratorExecution(
+        api,
+        args,
+        title,
+        callerNativeRef
+      )
+      if ('outage' in opened) return offline(opened.outage)
+      if (opened.executionId) {
+        callerId = opened.executionId
         if (!args.json)
           out.log(
-            `Bound this launch to your session ${parentExecutionId} (${callerNativeRef}).`
+            `Bound this launch to your session ${callerId} (${callerNativeRef}).`
           )
-      } else {
-        const warning = `Warning: no calling 876 session was found, so a new parent orchestrator session ${parentExecutionId} was created. This worker will not appear under your own session; pass --parent <executionId> or start your session (projects_session start) first.`
-        args.warnings = [...(args.warnings ?? []), warning]
-        if (!args.json) out.log(warning)
       }
     }
   }
-  if (!parentExecutionId && !args.independent) {
+  const placement = await placeLaunch({
+    role: args.role,
+    parent: args.parent,
+    callerId,
+    brief: args.brief,
+    issue: args.issue,
+    issueOrchestrators: () =>
+      findIssueOrchestrators(api, args, projectsRequestDeadline()),
+  })
+  if (placement.kind === 'outage') return offline(placement.message)
+  if (placement.kind === 'refused') {
     const outage = await probeDelegationOutage(api)
     if (outage) return offline(outage.message)
-    out.log(
-      'No calling execution found: pass --parent <executionId> or set PROJECTS_PARENT_EXECUTION_ID / PROJECTS_EXECUTION_ID.'
-    )
+    logError(out, args.json, undefined, placement.message)
     return 2
+  }
+  const independent = placement.kind === 'independent'
+  const launchedBy = independent ? placement.launchedBy : null
+  if (placement.kind === 'parent') {
+    parentExecutionId = placement.parentExecutionId
+    if (placement.source === 'issue-orchestrator') {
+      const line = `No calling session was found; this launch runs under ${parentExecutionId}, the live orchestrator on its Issue.`
+      args.warnings = [...(args.warnings ?? []), line]
+      if (!args.json) out.log(line)
+    }
   }
   // An independent launch is not under the caller, so it takes none of the
   // caller's ceiling; the API refuses it to a delegated worker token.
-  const authority =
-    parentExecutionId && !args.independent
-      ? await resolveLaunchCapabilities(
-          api,
-          parentExecutionId,
-          args.role === 'orchestrator',
-          args.grants
-        )
-      : {}
-  const lineageId = args.independent
-    ? undefined
-    : (parentExecutionId ?? undefined)
-  if (args.role === 'orchestrator' && !args.parent && lineageId) {
-    const notice = nestedOrchestratorNotice(lineageId)
-    args.warnings = [...(args.warnings ?? []), notice]
-    if (!args.json) out.log(notice)
-  }
+  const authority = parentExecutionId
+    ? await resolveLaunchCapabilities(
+        api,
+        parentExecutionId,
+        args.role === 'orchestrator',
+        args.grants
+      )
+    : {}
+  const lineageId = parentExecutionId ?? undefined
   if (authority.error) {
     logError(out, args.json, undefined, authority.error)
     return 1
@@ -1372,8 +1368,12 @@ export async function commandRun(
     api.organizationId,
     {
       ...request,
-      ...(parentExecutionId ? { parentExecutionId } : {}),
-      ...(args.independent ? { independent: true } : {}),
+      ...(parentExecutionId
+        ? { parentExecutionId }
+        : launchedBy
+          ? { parentExecutionId: launchedBy }
+          : {}),
+      ...(independent ? { independent: true } : {}),
       clientRequestId: id,
       ...(args.join ? { join: true } : {}),
       ...(args.brief || args.issue
@@ -1434,7 +1434,7 @@ export async function commandRun(
 
 /** Where a delegate launch found its parent session. */
 export type DelegateParentSource =
-  'flag' | 'environment' | 'native-session' | 'started'
+  'flag' | 'environment' | 'native-session' | 'started' | 'issue-orchestrator'
 
 /**
  * Starts an orchestrator session for a caller that has none, on the Brief's
@@ -1452,6 +1452,7 @@ export async function startCallingSession(
     caller && 'nativeRef' in caller
       ? formatNativeRef(caller.nativeRef)
       : nativeRefFromEnv(process.env)
+  if (!callerNativeRef) return { executionId: null }
   return createParentOrchestratorExecution(
     api,
     {

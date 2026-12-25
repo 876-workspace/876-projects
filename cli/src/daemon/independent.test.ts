@@ -9,7 +9,6 @@ import { runCli, type CliOutput } from '../cli.js'
 import type { HostEnvironment } from '../env.js'
 import { formatExecutionBoard } from './fleet-command.js'
 import { delegationReader } from './independent.js'
-import { commandReparent } from './reparent-command.js'
 
 const apiMock = vi.hoisted(() => ({ resolveDelegationApi: vi.fn() }))
 const recipeMock = vi.hoisted(() => ({ buildLaunchRecipe: vi.fn() }))
@@ -33,11 +32,21 @@ const collector = (): CliOutput & { lines: string[] } => {
   return { lines, log: (line) => lines.push(line), error: () => {} }
 }
 
-describe('eight76 delegate --independent', () => {
+describe('eight76 delegate places the launch by its role', () => {
   let home: string
   let env: HostEnvironment
   let create: ReturnType<typeof vi.fn>
-  let verify: ReturnType<typeof vi.fn>
+  let list: ReturnType<typeof vi.fn>
+
+  const liveOrchestrator = (id: string) => ({
+    id,
+    title: `Orchestrator ${id}`,
+    issueId: 'iss_1',
+    issueKey: 'PROJ-1',
+    state: 'active',
+    identity: { role: 'orchestrator' },
+    children: [],
+  })
 
   beforeEach(async () => {
     vi.clearAllMocks()
@@ -46,6 +55,11 @@ describe('eight76 delegate --independent', () => {
       'PROJECTS_PARENT_EXECUTION_ID',
       'PROJECTS_DELEGATION_TOKEN',
       'CLAUDE_CODE_SESSION_ID',
+      'CLAUDE_SESSION_ID',
+      'CODEX_THREAD_ID',
+      'CODEX_SESSION_ID',
+      'OPENCODE_SESSION_ID',
+      'GEMINI_SESSION_ID',
     ])
       vi.stubEnv(name, undefined)
     // The launching shell carries the caller's session, as the hook leaves it.
@@ -61,13 +75,20 @@ describe('eight76 delegate --independent', () => {
       data: { executionId: 'agex_new' },
       error: null,
     })
-    verify = vi.fn()
+    list = vi.fn().mockResolvedValue({ data: { sessions: [] }, error: null })
     apiMock.resolveDelegationApi.mockResolvedValue({
       organizationId: 'org_test',
       projects: {
+        agentSessions: {
+          list,
+          retrieveStatus: vi.fn(async (_org: string, id: string) => ({
+            data: { id, state: 'active' },
+            error: null,
+          })),
+        },
         delivery: {
           delegations: { create },
-          delegation: { runtimeUpdate: vi.fn(), verify },
+          delegation: { runtimeUpdate: vi.fn(), verify: vi.fn() },
         },
       },
     })
@@ -100,17 +121,20 @@ describe('eight76 delegate --independent', () => {
 
   const delegate = async (...args: string[]) => {
     const out = collector()
-    const code = await runCli(['delegate', ...args, '--cwd', home], env, out)
+    const code = await runCli(
+      ['delegate', '--issue', 'PROJ-1', ...args, '--cwd', home, '--json'],
+      env,
+      out
+    )
     return { code, out, result: JSON.parse(out.lines.at(-1)!) }
   }
 
-  it('records the calling session as the launcher, not the parent', async () => {
+  it('starts an orchestrator at the top level and records its caller', async () => {
     const { code, result } = await delegate(
-      '--issue',
-      'PROJ-1',
       '--task',
       'Run it',
-      '--independent'
+      '--role',
+      'orchestrator'
     )
 
     expect(code).toBe(0)
@@ -120,98 +144,109 @@ describe('eight76 delegate --independent', () => {
       role: 'orchestrator',
     })
     expect(result.launchedBy).toEqual({ id: 'agex_caller' })
-    expect(result.warnings).toEqual([])
-    expect(verify).not.toHaveBeenCalled()
   })
 
-  it('launches when no session is calling', async () => {
+  it('starts an orchestrator with no caller at the top level', async () => {
     vi.stubEnv('PROJECTS_PARENT_SESSION', undefined)
 
     const { code, result } = await delegate(
-      '--brief',
-      'impbrf_1',
-      '--independent'
-    )
-
-    expect(code).toBe(0)
-    expect(create.mock.calls[0]![1]).not.toHaveProperty('parentExecutionId')
-    expect(result.launchedBy).toBeUndefined()
-  })
-
-  it('keeps an orchestrator nested without the option and says so', async () => {
-    const { code, result } = await delegate(
-      '--brief',
-      'impbrf_1',
+      '--task',
+      'Run it',
       '--role',
       'orchestrator'
     )
 
     expect(code).toBe(0)
-    expect(create.mock.calls[0]![1]).not.toHaveProperty('independent')
-    expect(create.mock.calls[0]![1]).toMatchObject({
-      parentExecutionId: 'agex_caller',
-    })
-    expect(result.warnings).toEqual([
-      expect.stringContaining('nested under agex_caller. Pass --independent'),
-    ])
+    expect(create.mock.calls[0]![1]).toMatchObject({ independent: true })
+    expect(create.mock.calls[0]![1]).not.toHaveProperty('parentExecutionId')
+    expect(result.launchedBy).toBeUndefined()
   })
 
   it.each([
     [
-      ['--brief', 'b', '--parent', 'agex_p'],
-      'cannot be combined with --parent',
+      'an orchestrator with --parent',
+      ['--role', 'orchestrator', '--parent', 'agex_p'],
+      'agex_p',
     ],
-    [['--brief', 'b', '--role', 'reviewer'], 'launches an orchestrator'],
-    [['--task', 't'], 'needs --brief <id> or --issue <key>'],
-  ])('refuses %j', async (args, message) => {
-    const out = collector()
+    ['a worker with --parent', ['--parent', 'agex_p'], 'agex_p'],
+    ['a worker with a known caller', [], 'agex_caller'],
+  ])('runs %s under that session', async (_name, args, parent) => {
+    const { code } = await delegate('--task', 'Run it', ...args)
 
-    expect(await runCli(['delegate', ...args, '--independent'], env, out)).toBe(
-      2
+    expect(code).toBe(0)
+    expect(create.mock.calls[0]![1]).toMatchObject({
+      parentExecutionId: parent,
+    })
+    expect(create.mock.calls[0]![1]).not.toHaveProperty('independent')
+    expect(list).not.toHaveBeenCalled()
+  })
+
+  it('runs a worker with no caller under the one live orchestrator on its Issue', async () => {
+    vi.stubEnv('PROJECTS_PARENT_SESSION', undefined)
+    list.mockResolvedValue({
+      data: {
+        sessions: [
+          {
+            ...liveOrchestrator('agex_root'),
+            identity: { role: 'implementer' },
+            children: [
+              liveOrchestrator('agex_orch'),
+              { ...liveOrchestrator('agex_ended'), state: 'ended' },
+              {
+                ...liveOrchestrator('agex_other'),
+                issueId: 'iss_2',
+                issueKey: 'PROJ-2',
+              },
+            ],
+          },
+        ],
+      },
+      error: null,
+    })
+
+    const { code, result } = await delegate('--task', 'Run it')
+
+    expect(code).toBe(0)
+    expect(create.mock.calls[0]![1]).toMatchObject({
+      parentExecutionId: 'agex_orch',
+    })
+    expect(result.warnings).toContain(
+      'No calling session was found; this launch runs under agex_orch, the live orchestrator on its Issue.'
     )
-    expect(out.lines.join('\n')).toContain(message)
-    expect(create).not.toHaveBeenCalled()
   })
-})
 
-describe('eight76 reparent --independent', () => {
-  const env = { homeDir: '/home/dev' } as HostEnvironment
-  const setup = (error: { message: string } | null = null) => {
-    const update = vi.fn(async () => ({ data: error ? null : {}, error }))
-    const calling = vi.fn(async () => 'agex_caller')
+  it.each([
+    [[], 'no live orchestrator works on this Issue'],
+    [
+      [liveOrchestrator('agex_a'), liveOrchestrator('agex_b')],
+      'several live orchestrators work on this Issue: agex_a (Orchestrator agex_a), agex_b (Orchestrator agex_b)',
+    ],
+  ])(
+    'refuses a worker with no caller when the Issue has %#',
+    async (sessions, message) => {
+      vi.stubEnv('PROJECTS_PARENT_SESSION', undefined)
+      list.mockResolvedValue({ data: { sessions }, error: null })
+
+      const { code, out } = await delegate('--task', 'Run it')
+
+      expect(code).toBe(1)
+      expect(out.lines.join('\n')).toContain(message)
+      expect(out.lines.join('\n')).toContain(
+        'Pass --parent <id>, or launch from your home machine with --machine <name>.'
+      )
+      expect(create).not.toHaveBeenCalled()
+    }
+  )
+
+  it('refuses --independent by name', async () => {
     const out = collector()
-    const run = (...args: string[]) =>
-      commandReparent(env, out, args, {
-        api: {
-          organizationId: 'org_1',
-          projects: { agentSessions: { update } },
-        } as never,
-        callingExecutionId: calling,
-      })
-    return { update, calling, out, run }
-  }
 
-  it('moves the session to the top level without a calling session', async () => {
-    const { update, calling, out, run } = setup()
-
-    expect(await run('agex_o', '--independent')).toBe(0)
-    expect(update).toHaveBeenCalledWith('org_1', 'agex_o', { parentId: null })
-    expect(calling).not.toHaveBeenCalled()
-    expect(out.lines).toEqual(['agex_o now runs at the top level.'])
-  })
-
-  it('refuses --parent with --independent', async () => {
-    const { update, run } = setup()
-
-    expect(await run('agex_o', '--independent', '--parent', 'agex_p')).toBe(2)
-    expect(update).not.toHaveBeenCalled()
-  })
-
-  it("reports the API's refusal of a session that is not the caller's", async () => {
-    const { out, run } = setup({ message: 'not allowed' })
-
-    expect(await run('agex_o', '--independent')).toBe(1)
-    expect(out.lines).toEqual(['Error: not allowed'])
+    expect(
+      await runCli(['delegate', '--brief', 'b', '--independent'], env, out)
+    ).toBe(2)
+    expect(out.lines.join('\n')).toContain(
+      'Unknown option for delegate: --independent.'
+    )
   })
 })
 
