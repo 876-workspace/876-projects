@@ -7,6 +7,7 @@ import type {
 } from '@modelcontextprotocol/server'
 import { z } from 'zod'
 
+import { REFERENCE_NAMES } from '../lenient.js'
 import { OPERATION_CATALOG, type CatalogEntry } from './catalog.js'
 import type { OperationRegistry } from './registry.js'
 import type { Operation } from './types.js'
@@ -136,7 +137,12 @@ export function createOperationRegistrar(options: {
       entry.route === 'workflow' ? entry.id : entry.id.slice(dot + 1)
     const inputSchema = normalizeInputSchema(definition.inputSchema)
     const hasInput = definition.inputSchema !== undefined
-    const refParam = entry.refParam ?? refParamFor(resource, inputSchema)
+    // A catalog ref names the handler's input; the schema shows its published name.
+    const named =
+      entry.refParam && !(entry.refParam in inputSchema.shape)
+        ? REFERENCE_NAMES[entry.refParam]
+        : entry.refParam
+    const refParam = named ?? refParamFor(resource, inputSchema)
     const operation: Operation = {
       id: entry.id,
       resource,

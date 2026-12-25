@@ -958,6 +958,7 @@ export async function runDaemon(
       {
         env: options.env ?? {},
         api: options.delegationApi,
+        background: true,
       }
     )
       .catch((error: unknown) =>

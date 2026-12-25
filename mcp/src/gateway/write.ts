@@ -6,6 +6,7 @@ import type {
 import { z } from 'zod'
 
 import type { Operation } from '../operations/index.js'
+import { setCallProgress } from '../request-guard.js'
 import {
   processIdempotencyStore,
   type IdempotencyStore,
@@ -86,6 +87,10 @@ export const writeInputSchema = z.strictObject({
   confirm: z
     .boolean()
     .describe('Required for irreversible actions.')
+    .optional(),
+  view: z
+    .enum(['short', 'detail'])
+    .describe('detail returns the full record of a one-item write.')
     .optional(),
 })
 
@@ -195,6 +200,87 @@ function stored(result: CallToolResult): CallToolResult {
   }
 }
 
+/**
+ * Creates and updates answer with one line. A delete, link or archive already
+ * answers with its small tombstone, and a handoff's answer is its prompt.
+ */
+const shortens = (op: Operation) =>
+  (op.action === 'create' || op.action === 'update') &&
+  op.resource !== 'work_handoff'
+
+/** The record a write returned: the first object that carries an id. */
+function recordOf(value: unknown): Json | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined
+  const record = value as Json
+  if (typeof record.id === 'string') return record
+  for (const child of Object.values(record)) {
+    const found = recordOf(child)
+    if (found) return found
+  }
+  return undefined
+}
+
+const shown = (value: unknown): string =>
+  value === null || value === undefined
+    ? 'none'
+    : typeof value === 'object'
+      ? JSON.stringify(value)
+      : String(value)
+
+/**
+ * One write, answered like one item of several: the key, the title and what
+ * changed, with the stored value of each field that was sent.
+ */
+function shortResult(
+  result: CallToolResult,
+  sent: Json,
+  ref: string,
+  first: string
+): CallToolResult {
+  const record = recordOf(result.structuredContent)
+  if (!record) return withFirstLine(result, first)
+  return withFirstLine(shortRecord(result, record, sent, ref), first)
+}
+
+function shortRecord(
+  result: CallToolResult,
+  record: Json,
+  sent: Json,
+  ref: string
+): CallToolResult {
+  const key =
+    (typeof record.identifier === 'string' && record.identifier) ||
+    (typeof record.key === 'string' && record.key) ||
+    (record.id as string)
+  const title =
+    (typeof record.title === 'string' && record.title) ||
+    (typeof record.name === 'string' && record.name) ||
+    undefined
+  const changed = Object.fromEntries(
+    Object.keys(sent).map((field) => [
+      field,
+      field in record ? record[field] : sent[field],
+    ])
+  )
+  const warnings = (result.structuredContent as { warnings?: unknown })
+    ?.warnings
+  const summary = Object.entries(changed)
+    .map(([field, value]) => `${field} ${shown(value)}`)
+    .join(', ')
+  const text = `${key ?? ref}${title ? ` \u2014 ${title}` : ''}${summary ? `: ${summary}` : ''}`
+  return {
+    content: [{ type: 'text', text }, ...(result.content ?? []).slice(1)],
+    structuredContent: {
+      id: record.id,
+      key,
+      ...(typeof record.url === 'string' ? { url: record.url } : {}),
+      changed,
+      ...(Array.isArray(warnings) && warnings.length ? { warnings } : {}),
+    },
+  }
+}
+
 /** The `projects_write` handler. */
 export async function handleWrite(
   deps: GatewayDeps,
@@ -249,7 +335,27 @@ export async function handleWrite(
     normalized?: unknown
   }[] = []
 
+  // If the limit cuts the batch short, say which items finished.
+  let current = 0
+  setCallProgress(() =>
+    [
+      ...outcomes.map((o) =>
+        mixedBatchLine(
+          o.index,
+          o.ref,
+          o.ok ? { ok: true, id: o.id } : { ok: false, message: o.error ?? '' }
+        )
+      ),
+      `${current} ${args.items[current]?.ref ?? 'new'}: may have been saved`,
+      ...(args.items.length === current + 2
+        ? [`Item ${current + 1} was not started.`]
+        : args.items.length > current + 2
+          ? [`Items ${current + 1} to ${args.items.length - 1} were not started.`]
+          : []),
+    ].join('\n')
+  )
   for (const [index, item] of args.items.entries()) {
+    current = index
     const prepared = inputFor(op, item)
     if ('error' in prepared) {
       outcomes.push({
@@ -337,12 +443,13 @@ export async function handleWrite(
   } else if (outcomes.length === 1) {
     const only = outcomes[0]!
     const id = only.ref ?? only.id ?? 'new'
-    output = withFirstLine(
-      only.result,
-      only.ok
-        ? line({ ref: only.id ?? id, verb: VERBS[op.action] ?? 'done' })
-        : none
-    )
+    const first = only.ok
+      ? line({ ref: only.id ?? id, verb: VERBS[op.action] ?? 'done' })
+      : none
+    output =
+      only.ok && args.view !== 'detail' && shortens(op)
+        ? shortResult(only.result, args.items[0]!.input, only.id ?? id, first)
+        : withFirstLine(only.result, first)
   } else {
     const appended = outcomes.flatMap((o) =>
       o.ok ? (o.result.content ?? []).slice(1) : []

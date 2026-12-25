@@ -335,8 +335,8 @@ describe('projects_context', () => {
     })
     expect(textOf(result)).toContain('## Docs')
     expect(stubs.software.mock.calls.map((call) => call[0])).toEqual([
-      { projectId: 'prj_1', path: 'mcp/src' },
-      { projectId: 'prj_1', path: 'sdk/src' },
+      { project: 'prj_1', path: 'mcp/src' },
+      { project: 'prj_1', path: 'sdk/src' },
     ])
   })
 
@@ -800,11 +800,11 @@ describe('projects_context', () => {
         expect.anything()
       )
       expect(stubs.software).toHaveBeenLastCalledWith(
-        { projectId: 'INV', path: 'apps/api/src' },
+        { project: 'INV', path: 'apps/api/src' },
         expect.anything()
       )
       expect(stubs.resolve).toHaveBeenLastCalledWith(
-        expect.objectContaining({ repoContract: 'current', projectId: 'INV' }),
+        expect.objectContaining({ repoContract: 'current', project: 'INV' }),
         expect.anything()
       )
 
@@ -902,7 +902,7 @@ describe('projects_context', () => {
         expect(allText(withEnvProject)).toContain('org_other_999')
         expect(allText(withEnvProject)).toContain('org_test_123')
         expect(stubs.resolve).toHaveBeenLastCalledWith(
-          expect.objectContaining({ repoContract: 'stale', projectId: 'ENV_PROJ' }),
+          expect.objectContaining({ repoContract: 'stale', project: 'ENV_PROJ' }),
           expect.anything()
         )
         vi.stubEnv('PROJECTS_PROJECT_ID', '')

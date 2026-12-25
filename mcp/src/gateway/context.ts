@@ -537,7 +537,7 @@ async function buildContext(
         repoContract: manifestOrgMismatch
           ? 'stale'
           : repoContractFromManifest(manifestResult),
-        ...(issueProject ? { projectId: issueProject } : {}),
+        ...(issueProject ? { project: issueProject } : {}),
       })
       const defaults = ROLE_DEFAULTS[role]
       const live = await run(deps, extra, 'guidance.get', {
@@ -566,7 +566,7 @@ async function buildContext(
       for (const path of args.paths)
         results.push(
           (await run(deps, extra, 'context.docs', {
-            projectId: issueProject,
+            project: issueProject,
             path,
           }))!
         )

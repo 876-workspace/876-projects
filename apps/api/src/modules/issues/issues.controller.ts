@@ -9,6 +9,7 @@ import {
 import { getSessionPrincipal, getSessionUserId } from '../../http/session-auth.js'
 import { loadCoreTeamPeople } from '../../platform/team-identity.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
+import { isAgentRequest } from '../../http/person-attestation.js'
 import type { IssueMutationContext } from './issues.service.js'
 import {
   bulkUpdateIssuesBodySchema,
@@ -148,9 +149,11 @@ export function mutationContext(
     ...(runId ? { runId } : {}),
     ...(tokenOwnerUserId !== undefined ? { tokenOwnerUserId } : {}),
   }
+  const agentCaller = isAgentRequest(req, res)
   if (!raw)
     return {
       actor,
+      agentCaller,
       organizationId,
       createSource,
       membershipId,
@@ -163,6 +166,7 @@ export function mutationContext(
     .filter(Boolean)
   return {
     actor,
+    agentCaller,
     organizationId,
     permissions,
     createSource,

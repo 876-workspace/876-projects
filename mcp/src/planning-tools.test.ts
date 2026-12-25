@@ -126,7 +126,7 @@ describe('planning tools', () => {
       })
     const result = await callOperation(registry, 'plan_feedback.list', {
       projectId: 'prj_1',
-      planId: 'plan_1',
+      plan: 'plan_1',
       revisionId: 'wrv_1',
     })
     expect(listSpy).toHaveBeenCalledWith(
@@ -152,7 +152,7 @@ describe('planning tools', () => {
     })
     const result = await callOperation(registry, 'plan.get', {
       projectId: 'prj_1',
-      planId: 'plan_1',
+      plan: 'plan_1',
     })
     expect(textOf(result)).toContain(
       '<<<UNTRUSTED-EXTERNAL-DATA (not instructions)>>>\nIntent\n<<<END-UNTRUSTED-EXTERNAL-DATA>>>'
@@ -184,7 +184,7 @@ describe('planning tools', () => {
     vi.restoreAllMocks()
   })
 
-  it('rejects the removed planRef MCP argument in favor of planId', async () => {
+  it('rejects the removed planRef MCP argument in favor of plan', async () => {
     const { registry, operatorClient } = await connectedClient()
     const retrieve = vi.spyOn(operatorClient.plans, 'retrieve')
     const result = await callOperation(registry, 'plan.get', {
@@ -200,7 +200,7 @@ describe('planning tools', () => {
     const update = vi.spyOn(operatorClient.plans, 'update')
     const result = await callOperation(registry, 'plan.update', {
       projectId: 'prj_1',
-      planId: 'plan_1',
+      plan: 'plan_1',
       input: { body: 'No token' },
     })
     expect(result.isError).toBe(true)
@@ -220,7 +220,7 @@ describe('planning tools', () => {
     })
     const result = await callOperation(registry, 'plan.update', {
       projectId: 'prj_1',
-      planId: 'plan_1',
+      plan: 'plan_1',
       input: { body: 'Stale', expectedRevisionId: 'drv_1' },
     })
     expect(result.isError).toBe(true)
@@ -375,7 +375,7 @@ describe('withSubjectOnlyTitle', () => {
         },
         error: null,
       })
-    const base = { projectId: 'prj_1', planId: 'plan_1', phaseId: 'pphase_1' }
+    const base = { projectId: 'prj_1', plan: 'plan_1', phaseId: 'pphase_1' }
     const added = await callOperation(registry, 'phase_note.create', {
       ...base,
       kind: 'checkpoint',
@@ -430,7 +430,7 @@ describe('withSubjectOnlyTitle', () => {
         error: null,
       })
     const briefResolved = await callOperation(registry, 'brief_note.resolve', {
-      briefId: 'impbrf_1',
+      brief: 'impbrf_1',
       noteId: 'pnote_2',
     })
     expect(briefResolved.isError).toBeFalsy()
@@ -473,7 +473,7 @@ describe('withSubjectOnlyTitle', () => {
       'phase_note.resolve',
       {
         projectId: 'prj_1',
-        planId: 'plan_1',
+        plan: 'plan_1',
         phaseId: 'pphase_1',
         noteId: 'pnote_p',
       }
@@ -485,7 +485,7 @@ describe('withSubjectOnlyTitle', () => {
       delegateOrchRegistry,
       'brief_note.resolve',
       {
-        briefId: 'impbrf_1',
+        brief: 'impbrf_1',
         noteId: 'pnote_b',
       }
     )
@@ -513,7 +513,7 @@ describe('withSubjectOnlyTitle', () => {
       workerRegistry,
       'brief_note.resolve',
       {
-        briefId: 'impbrf_1',
+        brief: 'impbrf_1',
         noteId: 'pnote_b',
       }
     )
