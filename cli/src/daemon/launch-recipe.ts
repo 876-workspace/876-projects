@@ -296,15 +296,57 @@ export async function buildLaunchRecipe(input: {
       `Live memory is ${Math.round(memory)} MB, below ${DEFAULT_MIN_MEMORY_MB} MB.`
     )
   const machine = await machineConfig(host.homeDir)
-  const authCheck =
-    route.authCheck ?? getHarnessAuthCheckCommand(route.harness) ?? undefined
+  let authCheck = route.authCheck
+  if (!authCheck) {
+    if (route.apiKeyEnv) {
+      const envFile = route.envFile ?? '(no envFile configured)'
+      let installEnv: Record<string, string>
+      try {
+        installEnv = headlessInstallEnv(route)
+      } catch (error) {
+        const detail =
+          error instanceof Error
+            ? error.message
+            : 'the env file could not be read'
+        throw new LaunchRecipeError(
+          'auth-required',
+          `Cannot launch ${selected.routeName}: ${route.apiKeyEnv} could not be read for envFile ${envFile}. ${detail}`,
+          'invalid-credentials'
+        )
+      }
+      const workerEnv = buildChildEnv(
+        nonInteractiveGitEnv(process.env),
+        {},
+        installEnv
+      )
+      if (workerEnv.error)
+        throw new LaunchRecipeError('invalid-config', workerEnv.error)
+      if (!workerEnv.env[route.apiKeyEnv]?.trim()) {
+        const source = route.envFile
+          ? `the worker environment or envFile ${route.envFile}`
+          : 'the worker environment (no envFile configured)'
+        throw new LaunchRecipeError(
+          'auth-required',
+          `Cannot launch ${selected.routeName}: ${route.apiKeyEnv} is not set in ${source}. Set ${route.apiKeyEnv} and retry.`,
+          'invalid-credentials'
+        )
+      }
+    } else {
+      authCheck = getHarnessAuthCheckCommand(route.harness) ?? undefined
+    }
+  }
   const login =
     route.harness === 'claude'
       ? 'claude auth login'
       : route.harness === 'codex'
         ? 'codex login'
         : `${route.harness} login`
-  if (route.harness === 'agy' && route.runtime !== 't3' && !route.authCheck) {
+  if (
+    route.harness === 'agy' &&
+    route.runtime !== 't3' &&
+    !route.authCheck &&
+    !route.apiKeyEnv
+  ) {
     const detected = await detectAccounts({
       ...host,
       homeDir: route.env?.HOME ?? host.homeDir,

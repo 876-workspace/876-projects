@@ -42,6 +42,8 @@ export type LaunchRoute = {
   args?: string[]
   minMemoryMb?: number
   authCheck?: string[]
+  /** Environment variable that holds this install's provider API key. */
+  apiKeyEnv?: string
   maxRuntimeMs?: number
   runtime?: 'process' | 't3' | 'rex'
   environmentUrl?: string
@@ -331,6 +333,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
             ? { minMemoryMb: instance.minMemoryMb }
             : {}),
           ...(instance?.authCheck ? { authCheck: instance.authCheck } : {}),
+          ...(instance?.apiKeyEnv ? { apiKeyEnv: instance.apiKeyEnv } : {}),
           ...(instance?.maxRuntimeMs
             ? { maxRuntimeMs: instance.maxRuntimeMs }
             : {}),
