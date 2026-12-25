@@ -1,12 +1,14 @@
 import {
   issueTemplateDefinitionSchema,
   savedViewDisplaySchema,
-  savedViewFilterSchemaFor,
 } from '@876/projects/contracts'
 import { z } from 'zod'
 
 import { validateExternalUrl } from '../coordination/index.js'
-import { issueFilterSchema } from '../list-views/index.js'
+import {
+  issueFilterSchema,
+  STORED_LIST_FILTERS,
+} from '../list-views/index.js'
 
 export const DAY_SECONDS = 86400
 export const TEMPLATE_SCHEMA_VERSION = 1 as const
@@ -222,13 +224,13 @@ export const templateSavedViewSchema = z
     position: z.number().int().min(0).max(1_000_000).optional(),
   })
   .superRefine((view, context) => {
-    // An Issue view keeps the older filter; it becomes a list view.
+    // A template view holds the older filter; it becomes a list view.
     if (view.filters !== undefined) {
       const subject = view.subjectType ?? 'issue'
       const parsed = (
         subject === 'issue'
           ? issueFilterSchema
-          : savedViewFilterSchemaFor(subject)
+          : STORED_LIST_FILTERS[subject]
       ).safeParse(view.filters)
       if (!parsed.success)
         context.addIssue({

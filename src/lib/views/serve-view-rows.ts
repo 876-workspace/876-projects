@@ -8,10 +8,7 @@ import {
   type ViewLayout,
 } from '@876/projects/views'
 
-import {
-  toSearchParams,
-  type FilterQueryInput,
-} from '@/components/patterns/filter-href'
+import { toSearchParams, type SearchParamsInput } from '@/lib/search-params'
 import { resolveDataTableLimit } from '@/components/ui/lib/data-table-limit'
 import { resolveInitialEnvironment } from '@/design-system/adaptive/environment/resolve-initial-environment'
 import type { ViewListParams } from '@/lib/client/list-views'
@@ -65,7 +62,7 @@ export async function serveViewRows<T>({
   resource: ResourceViewsDefinition
   /** Asked for only when the address does not say what to open. */
   views: () => Promise<ResourceViewsBootstrap>
-  searchParams: FilterQueryInput
+  searchParams: SearchParamsInput
   read: (params: ViewListParams) => Promise<ClientResult<T>>
 }): Promise<ServedRows<T>> {
   const unread = { key: null, rows: null } as const

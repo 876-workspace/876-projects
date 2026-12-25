@@ -21,11 +21,13 @@ import {
 import { executionReportSummarySchema } from './delivery-provenance-types.js'
 import { goalDetailSchema } from './goal-details.js'
 import { initiativeRollupSchema, initiativeSchema } from './initiatives.js'
+import { webhookDeliverySchema } from './integration-schemas.js'
 import { planSummarySchema } from './plans.js'
 import { projectProgressSchema } from './project-progress.js'
 import { serializedTeamSchema } from './teams/contracts.js'
 import {
   aiCatalogSearchResultSchema,
+  automationRunSchema,
   captureSchema,
   customRecordSchema,
   cycleSchema,
@@ -286,6 +288,49 @@ export const customRecordListRowSchema = customRecordSchema.extend({
 })
 export type CustomRecordListRow = z.infer<typeof customRecordListRowSchema>
 
+/** A member, or an invitation that is still open. */
+export const userListRowSchema = z.object({
+  object: z.literal('projects.user'),
+  /** The membership, or the invitation. */
+  id: z.string(),
+  kind: z.enum(['member', 'invite']),
+  userId: z.string().nullable(),
+  firstName: z.string().nullable(),
+  lastName: z.string().nullable(),
+  email: z.string().nullable(),
+  avatar: z.string().nullable(),
+  position: z.string().nullable(),
+  role: z.string(),
+  status: z.enum(['active', 'invited', 'deactivated']),
+  /** What Projects knows of the person; null when it knows nothing. */
+  access: z
+    .object({
+      projectsAccess: z.boolean(),
+      memberType: z.enum(['member', 'guest', 'unknown']),
+      teams: z.array(
+        z.object({ id: z.string(), name: z.string(), role: z.string() })
+      ),
+      projects: z.array(
+        z.object({ id: z.string(), name: z.string(), role: z.string() })
+      ),
+    })
+    .nullable(),
+  expiresAt: z.number().nullable(),
+  inviteUrl: z.string().nullable(),
+  createdAt: z.number(),
+})
+export type UserListRow = z.infer<typeof userListRowSchema>
+
+export const webhookDeliveryListRowSchema = webhookDeliverySchema.extend({
+  eventType: z.string(),
+})
+export type WebhookDeliveryListRow = z.infer<
+  typeof webhookDeliveryListRowSchema
+>
+
+export const automationRunListRowSchema = automationRunSchema
+export type AutomationRunListRow = z.infer<typeof automationRunListRowSchema>
+
 /** The row each list returns, by resource key. */
 export type ListRows = {
   'projects.projects': ProjectListRow
@@ -316,6 +361,9 @@ export type ListRows = {
   'projects.triage': TriageListRow
   'projects.captures': CaptureListRow
   'projects.notifications': NotificationListRow
+  'projects.users': UserListRow
+  'projects.webhook-deliveries': WebhookDeliveryListRow
+  'projects.automation-runs': AutomationRunListRow
   [resource: ModuleResourceKey]: CustomRecordListRow
 }
 
@@ -350,6 +398,9 @@ export const LIST_ROW_SCHEMAS: {
   'projects.triage': triageListRowSchema,
   'projects.captures': captureListRowSchema,
   'projects.notifications': notificationListRowSchema,
+  'projects.users': userListRowSchema,
+  'projects.webhook-deliveries': webhookDeliveryListRowSchema,
+  'projects.automation-runs': automationRunListRowSchema,
 }
 
 /** What one row of a list looks like; every custom module's rows look alike. */

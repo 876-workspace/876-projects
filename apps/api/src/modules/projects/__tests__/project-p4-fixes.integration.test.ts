@@ -170,20 +170,17 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
         const viewer = {
           userId: 'usr_sv',
           permissions: ['projects.edit'],
-          readablePlanProject: async () => projectId,
         }
         const ids: string[] = []
         for (const name of ['one', 'two', 'three']) {
           const created = await saved.createView(
             org,
             {
-              subjectType: 'plan',
-              scopeType: 'project',
-              scopeId: projectId,
+              subjectType: 'dashboard',
+              scopeType: 'tenant',
               name,
               visibility: 'personal',
-              filters: { v: 1 },
-              display: {},
+              filters: {},
             } as never,
             viewer
           )
@@ -195,9 +192,8 @@ describe.runIf(process.env.PROJECTS_PROJECT_DB_TESTS === '1')(
             await saved.listViews(
               org,
               {
-                subjectType: 'plan',
-                scopeType: 'project',
-                scopeId: projectId,
+                subjectType: 'dashboard',
+                scopeType: 'tenant',
               } as never,
               viewer
             )

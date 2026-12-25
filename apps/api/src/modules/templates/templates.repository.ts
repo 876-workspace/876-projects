@@ -499,7 +499,7 @@ export async function instantiateInTransaction(
       })
     }
 
-    for (const { position, ...view } of input.plan.defaultSavedViews) {
+    for (const view of input.plan.defaultSavedViews) {
       const row = {
         ...view,
         id: generateId('savedView'),
@@ -511,24 +511,13 @@ export async function instantiateInTransaction(
         createdAt: input.now,
         updatedAt: input.now,
       }
-      // These lists read list views; the others still read the older table.
-      if (['issue', 'project', 'initiative'].includes(view.subjectType)) {
-        const converted = convertSavedView(row)
-        if (!converted.data) continue
-        await tx.projectsListView.create({
-          data: {
-            ...converted.data,
-            definition: converted.data.definition as never,
-          },
-        })
-        continue
-      }
-      await tx.savedView.create({
+      // The lists read list views; a view that can't be converted is left out.
+      const converted = convertSavedView(row)
+      if (!converted.data) continue
+      await tx.projectsListView.create({
         data: {
-          ...row,
-          filters: view.filters as never,
-          display: view.display as never,
-          position,
+          ...converted.data,
+          definition: converted.data.definition as never,
         },
       })
     }

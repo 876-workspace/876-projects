@@ -2,7 +2,7 @@ import { recordDisplayName } from '@/lib/records/display-name'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
 
-import { toSearchParams } from '@/components/patterns/filter-href'
+import { toSearchParams } from '@/lib/search-params'
 import { GoalDetailView } from '@/app/(app)/goals/[goalId]/_components/goal-detail'
 import { goalMetricQuery } from '@/app/(app)/goals/[goalId]/_components/goal-insights'
 import { ClientVisibleToggle } from '@/features/collaboration/components/client-visible-toggle'

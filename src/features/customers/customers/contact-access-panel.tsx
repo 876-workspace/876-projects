@@ -12,6 +12,14 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from './shared.js'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 
 export type ContactAccessScope = {
   scopeType: 'engagement' | 'project'
@@ -117,33 +125,33 @@ export function ContactAccessPanel({
         </p>
       ) : (
         <div className="overflow-x-auto rounded border">
-          <table
-            className="w-full text-left text-sm"
-            data-testid="contact-access-table"
-          >
-            <thead className="bg-muted/40 text-muted-foreground border-b text-xs uppercase">
-              <tr>
-                <th className="px-3 py-2">Contact</th>
-                <th className="px-3 py-2">Scope</th>
-                <th className="px-3 py-2">Can do</th>
-                <th className="px-3 py-2">Status</th>
+          <Table data-testid="contact-access-table">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Contact</TableHead>
+                <TableHead>Scope</TableHead>
+                <TableHead>Can do</TableHead>
+                <TableHead>Status</TableHead>
                 {canEdit ? (
-                  <th className="px-3 py-2 text-right">Actions</th>
+                  <TableHead className="text-right">Actions</TableHead>
                 ) : null}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {access.map((row) => {
                 const state = contactAccessState(row, nowSeconds)
                 return (
-                  <tr key={row.id} data-testid={`contact-access-row-${row.id}`}>
-                    <td className="px-3 py-2 font-medium">
+                  <TableRow
+                    key={row.id}
+                    data-testid={`contact-access-row-${row.id}`}
+                  >
+                    <TableCell className="font-medium whitespace-normal">
                       {contactName(row.contactId)}
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {scopeLabel(row)}
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {canEdit && state === 'active' ? (
                         <form
                           action={onUpdate}
@@ -162,15 +170,15 @@ export function ContactAccessPanel({
                       ) : (
                         formatCapabilities(row.capabilities)
                       )}
-                    </td>
-                    <td
-                      className="px-3 py-2 text-xs"
+                    </TableCell>
+                    <TableCell
+                      className="text-xs whitespace-normal"
                       data-testid={`contact-access-state-${row.id}`}
                     >
                       {STATE_LABEL[state]}
-                    </td>
+                    </TableCell>
                     {canEdit ? (
-                      <td className="px-3 py-2 text-right">
+                      <TableCell className="text-right whitespace-normal">
                         {state === 'active' ? (
                           <div className="flex justify-end gap-2">
                             <form action={onSendLink}>
@@ -201,13 +209,13 @@ export function ContactAccessPanel({
                             </form>
                           </div>
                         ) : null}
-                      </td>
+                      </TableCell>
                     ) : null}
-                  </tr>
+                  </TableRow>
                 )
               })}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
       )}
 

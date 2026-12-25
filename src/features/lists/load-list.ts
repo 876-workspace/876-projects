@@ -4,7 +4,7 @@ import type { ListRows } from '@876/projects/contracts'
 import type { ListScope } from '@876/projects/list-views'
 import type { ModuleViewsSource } from '@876/projects/views'
 
-import type { FilterQueryInput } from '@/components/patterns/filter-href'
+import type { SearchParamsInput } from '@/lib/search-params'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { canAccess } from '@/lib/auth/access-context'
 import {
@@ -65,7 +65,7 @@ export async function loadList(
 /** The first page of rows, already being read when the page is sent. */
 export async function serveListRows<Key extends keyof ListRows>(
   resource: Key,
-  searchParams: FilterQueryInput,
+  searchParams: SearchParamsInput,
   scope: ListScope = {},
   module?: ModuleViewsSource
 ): Promise<ServedRows<ListPage<ListRows[Key]>>> {

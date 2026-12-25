@@ -3,10 +3,10 @@
 import { useState } from 'react'
 import { ClipboardList, Folder } from '@/components/ui/icons'
 import {
-  ActiveFilterChips,
+  AppliedFilters,
   FilterField,
-  ListFilterMenu,
-} from '@/components/patterns/list-filter-menu'
+  FilterMenu,
+} from '@/design-system/overlays/filter-menu'
 import {
   Accordion,
   AccordionContent,
@@ -63,8 +63,7 @@ export function DataLayoutSpecimens() {
             </PageHeader.Title>
             <PageHeader.Controls>
               {
-                <ListFilterMenu
-                  label="Filter"
+                <FilterMenu
                   activeCount={statusFilter !== 'all' ? 1 : 0}
                   onClear={
                     statusFilter !== 'all'
@@ -84,11 +83,11 @@ export function DataLayoutSpecimens() {
                       <option value="done">Done</option>
                     </NativeSelect>
                   </FilterField>
-                </ListFilterMenu>
+                </FilterMenu>
               }
               {statusFilter !== 'all' ? (
-                <ActiveFilterChips
-                  chips={[
+                <AppliedFilters
+                  filters={[
                     {
                       id: 'status',
                       field: 'State',
