@@ -1,0 +1,61 @@
+Build Phases 2, 11b, 9, 10, 4 and 12 of the plan "Leaner agent calls" in the repository 876-workspace/876-projects. Everything you need is on the branch feature/leaner-agent-calls, in the folder plans/leaner-agent-calls.
+
+HOW TO WORK
+- Do all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.
+- Work from Git only. You have no access to 876 Projects: ignore every instruction in AGENTS.md about sessions, projects_context, eight76, plan imports and fleet checks. The orchestrator updates the records. Do not use a browser to reach 876 Projects.
+- Work straight through your phases. Do not stop to post progress or to ask whether to continue. Give one report at the end.
+- If something is unclear, read the code, choose the most reasonable option, and write it under Deviations in the phase's report. If a phase is really blocked, write down why, and go on with the next phase that does not depend on it.
+- Never merge a pull request, never push to main, and never deploy.
+
+READ FIRST
+1. AGENTS.md, for the code rules
+2. plans/leaner-agent-calls/plan.md
+3. every file in plans/leaner-agent-calls/decisions, and research/01-size-of-todays-answers.md
+4. plans/leaner-agent-calls/runbook.md, for the branch names and what each phase waits for
+Read each Brief in full when you start its phase. A Brief wins over your own idea of the design. The code on the branch wins over a Brief when a fact in the Brief is wrong: correct for it and note it in the report. For a provider's or tool's format, its official documentation wins over your memory; look it up.
+
+YOUR PHASES
+2, 11b, 9, 10, 4 and 12. Another worker builds 1, 3, 5, 6, 7, 8 and 11a at the same time. Never build those, not even a part of them.
+
+ORDER
+Start with Phase 2. It needs nothing, and two other phases wait for it, so open its pull request before you begin anything else.
+Then take, each time, the first phase in this list whose need is met: 11b, 9, 10, 4, 12. Before each choice, run git fetch and look at origin/feature/leaner-agent-calls:
+- 11b needs 11a: the operation docs_page.get exists in mcp/src/operations/catalog.ts.
+- 9 needs 6: the file mcp/src/gateway/corrections.ts exists.
+- 10 needs Phase 11 of plans/low-friction-agent-launches: apps/api/src/modules/delivery/delivery.run-closeout.ts reads the line "Issues:" of a pull request.
+- 4 needs 3: mcp/src/gateway/context.ts has the type FleetAnswer with the field kind. Phases 3 and 4 change the same context answer, so 4 never starts before 3 is merged.
+- 12 needs all others.
+When the need of none is met, stop. Report which phases are left and what each waits for. The owner starts you again when it is merged. Do not build the missing part yourself, and do not work around it.
+
+FOR EACH PHASE
+1. Create the branch named in runbook.md from origin/feature/leaner-agent-calls. Start from one of your own phase branches only when the new phase needs that phase and it is not merged yet.
+2. Merge origin/feature/leaner-agent-calls and origin/feature/low-friction-agent-launches into it, now and again before the pull request. When the second one no longer exists, merge origin/main instead. Other people are changing the same code. Keep their fixes, and never bring back a test that main deleted.
+3. Build everything in the Brief. No parts left for later, no stubs, no compatibility code, no version fields.
+4. Follow .agents/rules/testing.md. Write only tests that catch a realistic mistake. Run the test files you changed and the existing tests of the files you changed, then the typecheck of each package you touched. Fix what fails. If a test already fails on main, say so with its name, and do not change what it expects to make it pass.
+5. Look at your own full diff once, as a reviewer who is trying to find what is wrong with it. Check permissions at the API, two reports at the same moment, a missing value that becomes 0, and what happens when a step fails halfway.
+6. Write the report named in the Brief, with these headings: Summary, Changes, Changed files, Verification, Deviations, Known limitations. List each check as a command with the result you saw. Write "Not run" and the reason for a check you could not run. Under Verification also list every existing test whose expectation you changed or removed, and why.
+7. Set the phase's row in runbook.md to "In review". Change no other row.
+8. Push, and open a pull request into feature/leaner-agent-calls.
+
+PULL REQUESTS
+- Title: a conventional commit in plain sentence case, without Issue keys, for example "feat(mcp): Accept several steps in one call".
+- Body: "## Summary", then "## Verification" with a table of checks, then "## Notes" for limitations, migrations and screenshots.
+- End the Summary with these two lines, with the keys of that phase from the table in plan.md:
+  Issues: PROJ-0000, PROJ-0000
+  Plan: plans/leaner-agent-calls, Phase N
+- No AI attribution in commits: no Co-Authored-By and no "Generated with" line. A check in the repository rejects them.
+
+TAKE CARE
+- Phase 2: you have no AI accounts. Use the recorded answer in cli/src/daemon/__fixtures__/usage/agy.json and the ones in the Brief. Do not invent an answer of another tool; when you do not know its form, return "unknown" and say so in the report.
+- Phase 2: a model that the account does not have is a wrong name and may be refused. A limit of use never refuses a launch.
+- Phase 9: every write goes through the existing dispatch with the caller's own rights. Check all steps before the first write.
+- Phase 10: use the existing finalize and closing code. The word of an agent never replaces the confirmation of a merge.
+- Phase 11b: a project named for documentation gives no other right in that project.
+- Phase 12: do only the part "Part of the branch". The rest is the orchestrator's.
+- Answers stay short. When a limit in mcp/src/gateway/limits.ts exists, your change keeps to it.
+- Migrations must work on an empty database and on one with data. Never edit a migration that is already on main.
+- Never print, log or commit a token, a key or an account name.
+- When a phase changes screens, reuse the existing components, and put screenshots for desktop and phone in the pull request if you can run the app; otherwise say that you could not.
+
+AT THE END
+Reply with one table: phase, pull request link, checks passed, checks not run, and anything I have to decide. Below it, list every defect you noticed in code outside your phases, with the file and line, so that it can be filed.

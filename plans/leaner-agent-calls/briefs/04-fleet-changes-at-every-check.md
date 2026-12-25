@@ -14,6 +14,8 @@ An orchestrator that watches its workers or works for hours without a message le
 
 Read D07 first. Phase 3 defines the lines and what counts as a change.
 
+**Start only when Phase 3 is merged into `feature/leaner-agent-calls`.** Another worker writes it. Both phases change `mcp/src/gateway/context.ts`, `session.ts`, `sdk/src/fleet-digest.ts` and the memory of what a session was told. Check that `context.ts` has the type `FleetAnswer` with `kind`. If it does not, Phase 3 is missing: do another phase first.
+
 ## Current code
 
 | Moment | Fleet data |

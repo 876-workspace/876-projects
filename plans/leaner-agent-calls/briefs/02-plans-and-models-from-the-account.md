@@ -30,7 +30,16 @@ Read `../decisions/D06-what-an-account-reports-beats-what-was-entered.md` first.
 } ] } } }
 ```
 
-- `agy models` lists the same as ids, such as `gemini-helium-high` and `gemini-4-hydrogen-low`. Neither call uses tokens.
+- `agy models` lists the same as ids. Neither call uses tokens. Its output for a free account, one line per model, with a tab between the id and the name:
+
+```text
+gemini-helium-high	Gemini Helium (High)
+gemini-helium-low	Gemini Helium (Low)
+gemini-4-hydrogen-high	Gemini Hydrogen (High)
+gemini-4-hydrogen-low	Gemini Hydrogen (Low)
+```
+
+The real output also has `xhigh` and `medium` for both. Use these lines as the test's answer.
 
 ## Requirements
 

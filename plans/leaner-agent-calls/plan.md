@@ -65,12 +65,29 @@ Claude Code showed the data, and not the text, to the agent for successful calls
 | 8 | Runs across an organization | PROJ-1367 | briefs/08-runs-across-an-organization.md | Yes, with a careful review of access |
 | 9 | Steps in one call | PROJ-1366 | briefs/09-steps-in-one-call.md | No |
 | 10 | Close delivered work | PROJ-1365 | briefs/10-close-delivered-work.md | No |
-| 11 | Documentation page text | PROJ-1368 | briefs/11-documentation-page-text.md | Part A only |
-| 12 | Guidance for the new calls | PROJ-1369 | briefs/12-guidance-for-the-new-calls.md | No, the orchestrator |
+| 11 | Documentation page text | PROJ-1368 | briefs/11-documentation-page-text.md | In two parts |
+| 11a | Read a documentation page | PROJ-1368 | briefs/11a-read-a-documentation-page.md | Yes |
+| 11b | Documentation of two projects | PROJ-1368 | briefs/11b-documentation-of-two-projects.md | No |
+| 12 | Guidance for the new calls | PROJ-1369 | briefs/12-guidance-for-the-new-calls.md | No |
 
-Phase 2 comes first: wrong plans and models cause failed launches today. Phase 1 can run beside it. Phase 3 needs Phases 1 and 2. Phase 4 needs Phase 3. Phases 5 and 6 need Phase 1. Phase 9 needs Phase 6. Phase 10 waits for Phase 11 of the launches plan, which changes the same files. Phases 7, 8 and 11 need nothing. Phase 12 comes after the release.
+The phases are divided between two groups that work at the same time:
 
-At the same time can run: 1, 2, 7, 8 and 11; then 3, 5 and 6; then 4 and 9; then 10.
+| Group | Phases, in this order |
+| --- | --- |
+| Small model, launched by the orchestrator | 1 and 7, then 8, 11a, 5, 6 and 3 |
+| Claude Duet, in the cloud | 2, 11b, 9, 10, 4 and 12 |
+
+Phase 2 comes first in its group: wrong plans and models cause failed launches today. What needs what:
+
+| Phase | Waits for | Why |
+| --- | --- | --- |
+| 3 | 1, 2 | It shows the plan and models that Phase 2 finds |
+| 4 | 3 | Both change the context answer and the memory of what a session was told. They never run at the same time |
+| 5, 6 | 1 | The size check |
+| 9 | 6 | It uses the form of the errors |
+| 10 | Phase 11 of the launches plan | The same finalize code |
+| 11b | 11a | The same tool file |
+| 12 | All others in the branch | It describes them |
 
 ## Limits to reach
 
