@@ -99,6 +99,17 @@
     padding-top: 0;
   }
 
+  /* The account sheet header is tinted from the accent and fades into the
+     frame (D05). */
+  .ds-account-header {
+    background: linear-gradient(
+      180deg,
+      var(--console-accent) 0%,
+      color-mix(in oklab, var(--console-accent) 72%, var(--console-frame)) 62%,
+      var(--console-frame) 100%
+    );
+  }
+
   /* ── Status filter chips (phone) ──────────────────────────────────────────
      A row of pills on its own line under the title. It scrolls sideways with
      no scrollbar and bleeds to the screen edge. */

@@ -64,3 +64,9 @@ Nothing here was looked at in a browser.
 ## Follow-up actions
 
 Run the three browser specs and take the screenshots before merging.
+
+## Corrections after review
+
+- Console deleted the tinted account header with its account sheet, so the sync removed `.ds-account-header`. The Settings account card in Projects still opens that sheet, and its white text had no background. The rule is back in `theme/phone.css` and listed in `SOURCE.md`.
+- The gallery's sidebars were cut off below 560px, so the footer never showed. They now have the window's height.
+- The changeset for Phases 1 and 2 was missing.

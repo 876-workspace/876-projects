@@ -166,8 +166,8 @@
   }
 
   /* ── Tables ───────────────────────────────────────────────────────────────
-     Quiet head, hairline rows, and a hovered row that lifts into a white tile
-     wider than the dividers. Numbers keep tabular figures. */
+     Small-capital head over a hairline, striped rows with rounded ends, and a
+     tinted hover. Numbers keep tabular figures. */
   .ds-table {
     width: 100%;
     border-collapse: separate;
@@ -187,7 +187,7 @@
     white-space: nowrap;
   }
   /* The divider is painted, not a border, so it can stop at the text edge
-     while the hovered row's tile runs a cell padding wider. */
+     while a row's fill runs a cell padding wider. */
   .ds-table thead th,
   .ds-table tbody td {
     background-image: linear-gradient(
