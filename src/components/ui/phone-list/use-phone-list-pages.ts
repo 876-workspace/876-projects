@@ -14,6 +14,8 @@ type PagesState<Row> = {
   error: PageError | null
   loadingMore: boolean
   loadMoreError: PageError | null
+  /** When the shown rows were last loaded; null for server-seeded rows. */
+  fetchedAt: number | null
 }
 
 type PageLoader<T> = (
@@ -30,6 +32,7 @@ function firstPageState<Row>(key: string): PagesState<Row> {
     error: null,
     loadingMore: false,
     loadMoreError: null,
+    fetchedAt: null,
   }
 }
 
@@ -147,6 +150,7 @@ export function usePhoneListPages<T, Row extends { id: string }>({
           error: null,
           rows: appendUnique([], result.data.data.map(mapRow)),
           hasMore: result.data.has_more,
+          fetchedAt: Date.now(),
         }
       })
     })
@@ -199,8 +203,21 @@ export function usePhoneListPages<T, Row extends { id: string }>({
     setAttempt((value) => value + 1)
   }, [])
 
+  /**
+   * Reloads the first page in the background and keeps the shown rows until
+   * it answers; a failure leaves them in place with `error` set, so the list
+   * can say it is showing previous information (D19, D52).
+   */
+  const refresh = React.useCallback(() => {
+    seededKey.current = null
+    setState((previous) => ({ ...previous, error: null }))
+    setAttempt((value) => value + 1)
+  }, [])
+
   return {
     rows: state.rows,
+    fetchedAt: state.fetchedAt,
+    refresh,
     pending: state.pending,
     error: state.error,
     hasMore: state.hasMore,

@@ -6,6 +6,7 @@ import { resolveListView } from '@/components/ui/lib/list-view'
 import type { PhoneRowDefinition } from '@/components/ui/phone-list'
 
 import { cn } from '@/lib/utils'
+import { QuerySearchBar } from '@/components/patterns/query-search-bar'
 import { DataTablePagination } from '@/design-system/data/data-table-pagination'
 import { ListViewSwitcher } from '@/design-system/data/list-view-switcher'
 
@@ -14,7 +15,6 @@ import { useSizeClass } from '../environment/use-size-class'
 import { PageHeader } from '../page-header/page-header'
 import { PhoneListBody } from './phone-list-body'
 import {
-  ListControlsModeContext,
   ResourceListContext,
   useResourceList,
   type ResourceListContextValue,
@@ -35,7 +35,10 @@ const NO_ACTIONS: readonly PageAction[] = []
  * ```tsx
  * <ResourceList.Root resource="console.users" copy={copy}>
  *   <ResourceList.Header title={<ResourceViewHeading … />} actions={actions}>
- *     <ResourceList.Controls><ResourceViewSubbar /></ResourceList.Controls>
+ *     <ResourceList.Controls>
+ *       <ResourceList.Search basePath="/users" placeholder="Search users…" />
+ *       <ResourceViewSubbar />
+ *     </ResourceList.Controls>
  *   </ResourceList.Header>
  *   <ResourceList.Body desktop={<UsersDesktopBody />} phoneRow={userPhoneRow} … />
  *   <ResourceList.Footer />
@@ -53,24 +56,16 @@ function Root({
   className?: string
   children: React.ReactNode
 }) {
-  const [secondary, setSecondary] =
-    React.useState<readonly PageAction[]>(NO_ACTIONS)
-  const [displayOpen, setDisplayOpen] = React.useState(false)
   const [footer, setFooter] = React.useState<ResourceListFooterInfo | null>(
     null
   )
   const value = React.useMemo<ResourceListContextValue>(
     () => ({
-      resource,
       copy,
-      secondary,
-      setSecondary,
-      displayOpen,
-      setDisplayOpen,
       footer,
       setFooter,
     }),
-    [resource, copy, secondary, displayOpen, footer]
+    [copy, footer]
   )
   return (
     <ResourceListContext.Provider value={value}>
@@ -87,8 +82,7 @@ function Root({
 }
 
 /**
- * The page header: the title and the actions (D05). On compact the
- * secondary actions leave the top-bar menu for the Display sheet.
+ * The page header: the title and the actions (D05).
  */
 function Header({
   title,
@@ -103,28 +97,12 @@ function Header({
   /** `ResourceList.Controls`, on the header's second row. */
   children?: React.ReactNode
 }) {
-  const compact = useSizeClass() === 'compact'
-  const { setSecondary } = useResourceList()
   const layout = resolveListView(useSearchParams().get('layout') ?? undefined)
-  const secondary = React.useMemo(
-    () => actions.filter((action) => action.placement === 'secondary'),
-    [actions]
-  )
-  const shown = React.useMemo(
-    () =>
-      compact
-        ? actions.filter((action) => action.placement !== 'secondary')
-        : actions,
-    [actions, compact]
-  )
-  React.useEffect(() => {
-    setSecondary(compact ? secondary : NO_ACTIONS)
-  }, [compact, secondary, setSecondary])
   return (
     <PageHeader.Root>
       <PageHeader.Title>{title}</PageHeader.Title>
       <PageHeader.Actions
-        actions={shown}
+        actions={actions}
         extra={
           layoutSwitcher ? (
             <ListViewSwitcher value={layout} paramKey="layout" />
@@ -137,18 +115,65 @@ function Header({
 }
 
 /**
- * The list's controls, on the header's second row: the saved-views bar and
- * filter chips on medium and expanded; on compact the bar draws the Filter
- * and Display pills instead.
+ * The list's controls: search on every size, with filter chips on wider lists.
  */
 function Controls({ children }: { children: React.ReactNode }) {
   const compact = useSizeClass() === 'compact'
   return (
-    <ListControlsModeContext.Provider value={compact ? 'pills' : 'chips'}>
-      <PageHeader.Controls data-list-controls={compact ? 'pills' : 'chips'}>
-        {children}
-      </PageHeader.Controls>
-    </ListControlsModeContext.Provider>
+    <PageHeader.Controls data-list-controls={compact ? 'search' : 'chips'}>
+      {children}
+    </PageHeader.Controls>
+  )
+}
+
+/** True when a key press started in something the user types into. */
+function isTypingTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  return (
+    target.isContentEditable ||
+    target.closest(
+      'input, textarea, select, [contenteditable]:not([contenteditable="false"])'
+    ) !== null
+  )
+}
+
+/**
+ * The list's search field: the first child of `ResourceList.Controls`, so it
+ * leads the header's second row on every list page (D01). It writes `?q=`
+ * on `basePath`. `/` focuses it from anywhere that is not a text field, and
+ * Escape in the field clears it and leaves it.
+ */
+function Search({
+  placeholder,
+  basePath,
+}: {
+  placeholder: string
+  basePath: string
+}) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  React.useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== '/' || event.defaultPrevented) return
+      if (event.ctrlKey || event.metaKey || event.altKey) return
+      if (isTypingTarget(event.target)) return
+      const input = ref.current?.querySelector('input')
+      if (!input || input.disabled) return
+      event.preventDefault()
+      input.focus()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [])
+  return (
+    <div ref={ref} data-slot="list-search" className="ds-list-search">
+      <React.Suspense>
+        <QuerySearchBar
+          basePath={basePath}
+          placeholder={placeholder}
+          clearOnEscape
+        />
+      </React.Suspense>
+    </div>
   )
 }
 
@@ -221,11 +246,12 @@ function Footer() {
  * The parts as one namespace for client components. A server component
  * cannot dot into a client module, so it imports the named parts instead.
  */
-export const ResourceList = { Root, Header, Controls, Body, Footer }
+export const ResourceList = { Root, Header, Controls, Search, Body, Footer }
 export {
   Root as ResourceListRoot,
   Header as ResourceListHeader,
   Controls as ResourceListControls,
+  Search as ResourceListSearch,
   Body as ResourceListBody,
   Footer as ResourceListFooter,
 }

@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import type { ReactNode } from 'react'
+import { useRef, type CSSProperties, type ReactNode } from 'react'
 import type { NavGroupDefinition } from '@876/projects/shared/core/access/index'
 
 import { cn } from '@/lib/utils'
@@ -43,6 +43,7 @@ import { isActiveProjectsPath } from './nav-active.js'
 import { NavIcon } from './nav-icons.js'
 import { WorkspaceIcon } from './workspace-icon.js'
 import { arrangeSidebarNavigation } from './sidebar-navigation.js'
+import { SidebarResizeHandle, useSidebarWidth } from './sidebar-resize.js'
 
 /** Groups rendered without a heading, as in Linear's top and bottom rows. */
 const UNTITLED_GROUPS: ReadonlySet<string> = new Set(['primary', 'settings'])
@@ -120,6 +121,8 @@ export function Sidebar({
   const { state, toggleSidebar } = useSidebar()
   const expanded = state === 'expanded'
   const collapsed = !expanded
+  const sidebarRef = useRef<HTMLElement>(null)
+  const { width, setWidth, resizing, setResizing } = useSidebarWidth()
 
   async function handleSelectOrg(orgId: string) {
     if (orgId === currentOrg.id) return
@@ -240,18 +243,33 @@ export function Sidebar({
 
   return (
     <aside
+      ref={sidebarRef}
       aria-label="Projects sidebar"
       data-slot="sidebar"
       data-variant="sidebar"
       data-state={state}
       data-console-ds=""
       className={cn(
-        'bg-frame text-fg hidden h-svh shrink-0 flex-col overflow-hidden transition-[width] duration-200 ease-linear md:flex',
+        'bg-frame text-fg relative hidden h-svh shrink-0 flex-col overflow-hidden md:flex',
+        !resizing && 'transition-[width] duration-200 ease-linear',
         expanded
           ? 'w-[var(--console-sidebar-width)]'
           : 'w-[var(--console-sidebar-collapsed)]'
       )}
+      style={
+        expanded && width !== null
+          ? ({ '--console-sidebar-width': `${width}px` } as CSSProperties)
+          : undefined
+      }
     >
+      {expanded ? (
+        <SidebarResizeHandle
+          width={width}
+          setWidth={setWidth}
+          setResizing={setResizing}
+          sidebarRef={sidebarRef}
+        />
+      ) : null}
       <div
         data-slot="sidebar-header"
         className="flex flex-col gap-3 p-[var(--console-sidebar-pad)] pb-2"
@@ -303,7 +321,7 @@ export function Sidebar({
 
       <nav
         aria-label="Projects navigation"
-        className="flex min-h-0 min-w-0 flex-1 [scrollbar-width:thin] [scrollbar-color:var(--console-line-strong,rgb(128_128_128/0.4))_transparent] flex-col gap-1 overflow-x-hidden overflow-y-auto px-[var(--console-sidebar-pad)] pb-3"
+        className="ds-sidebar-scroll flex min-h-0 min-w-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto px-[var(--console-sidebar-pad)] pb-3"
       >
         <div className={cn('flex flex-col', collapsed && 'items-center')}>
           {visibleGroups.map(renderGroup)}
@@ -388,7 +406,11 @@ export function Sidebar({
                     </span>
                     <span className="text-fg-muted text-caption flex items-center gap-1 leading-4">
                       {currentOrg.workspaceIcon && (
-                        <WorkspaceIcon icon={currentOrg.workspaceIcon} name={currentOrg.name ?? 'Projects'} className="size-3 shrink-0" />
+                        <WorkspaceIcon
+                          icon={currentOrg.workspaceIcon}
+                          name={currentOrg.name ?? 'Projects'}
+                          className="size-3 shrink-0"
+                        />
                       )}
                       <span className="truncate">
                         {currentOrg.name ?? 'Organization'}

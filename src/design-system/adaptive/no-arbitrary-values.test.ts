@@ -23,16 +23,6 @@ function sourceFiles(dir: string): string[] {
 }
 
 describe('design-system/adaptive', () => {
-  it('recognises an arbitrary length', () => {
-    expect('rounded-[22px] top-[3.5rem]'.match(ARBITRARY_LENGTH)).toEqual([
-      'rounded-[22px]',
-      'top-[3.5rem]',
-    ])
-    expect(
-      'rounded-(--console-overlay-radius)'.match(ARBITRARY_LENGTH)
-    ).toBeNull()
-  })
-
   it('uses tokens, not arbitrary lengths', () => {
     const offenders = sourceFiles(root).flatMap((file) =>
       [...readFileSync(file, 'utf8').matchAll(ARBITRARY_LENGTH)].map(

@@ -1039,11 +1039,7 @@ function DataTable<TData extends RowData>({
         ) : null}
         <div className="px-card max-md:px-0">{body}</div>
       </section>
-      {pagination ? (
-        <div data-slot="data-table-pagination" className="mt-[12px]">
-          {pagination}
-        </div>
-      ) : null}
+      {pagination}
     </>
   )
 }

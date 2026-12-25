@@ -15,8 +15,7 @@ const isDevelopment = process.env.NODE_ENV !== 'production'
  * - expanded and medium: the primary is a labelled button, secondaries are
  *   outline buttons before it, overflow is the `⋯` menu.
  * - compact: the primary is an icon in the top-bar capsule; secondaries join
- *   the `⋯` menu after the overflow items. On a resource list,
- *   `ResourceList.Header` hands them to the Display sheet instead (D12).
+ *   the `⋯` menu after the overflow items.
  *
  * In development it throws on a second primary and on an overflow action
  * without an icon, because every menu row carries one.

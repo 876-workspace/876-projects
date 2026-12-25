@@ -11,7 +11,7 @@ Since 2026-12-25 00:50 UTC the orchestrator of PROJ-1271 (low-friction agent lau
 | Phase | Issue | Worker | Starts after | Status |
 | --- | --- | --- | --- | --- |
 | 1 Colours, sidebar and table look | PROJ-1295 | Orchestrator | None | Merged |
-| 2 Adaptive layer sync | PROJ-1296 | Claude Duet | 1 | In progress: two of the changes merged |
+| 2 Adaptive layer sync | PROJ-1296 | Claude Duet | 1 | In review |
 | 3 List view contract and API | PROJ-750 | Claude Duet | None | In review |
 | 4 View heading and filters | PROJ-861 | Claude Duet | 2, 3 | Not started |
 | 5 Table controls | PROJ-1297 | Claude Duet | 2, 3 | Not started |
@@ -34,16 +34,16 @@ The owner gave Phases 2 to 16 to Claude Duet on 2026-12-25. If a phase goes back
 
 Every branch starts with `feature/console-interface-standard-`.
 
-| Phase | Ending | Phase | Ending |
-| --- | --- | --- | --- |
-| 1 | `01-colour-look` | 9 | `09-customer-time-and-intake-lists` |
-| 2 | `02-adaptive-layer-sync` | 10 | `10-settings-lists-and-tables` |
-| 3 | `03-list-views-contract-and-api` | 11 | `11-record-pages` |
-| 4 | `04-view-heading-and-filters` | 12 | `12-activity-timeline` |
-| 5 | `05-table-controls` | 13 | `13-phone-shell` |
-| 6 | `06-issue-lists` | 14 | `14-shared-controls` |
-| 7 | `07-planning-lists` | 15 | `15-home-layout` |
-| 8 | `08-delivery-lists` | 16 | `16-comparison-and-checks` |
+| Phase | Ending                           | Phase | Ending                              |
+| ----- | -------------------------------- | ----- | ----------------------------------- |
+| 1     | `01-colour-look`                 | 9     | `09-customer-time-and-intake-lists` |
+| 2     | `02-adaptive-layer-sync`         | 10    | `10-settings-lists-and-tables`      |
+| 3     | `03-list-views-contract-and-api` | 11    | `11-record-pages`                   |
+| 4     | `04-view-heading-and-filters`    | 12    | `12-activity-timeline`              |
+| 5     | `05-table-controls`              | 13    | `13-phone-shell`                    |
+| 6     | `06-issue-lists`                 | 14    | `14-shared-controls`                |
+| 7     | `07-planning-lists`              | 15    | `15-home-layout`                    |
+| 8     | `08-delivery-lists`              | 16    | `16-comparison-and-checks`          |
 
 A phase starts from the integration branch. If a phase it needs is not merged yet, it starts from that phase's branch and merges in the others it needs.
 

@@ -17,8 +17,52 @@
 
   /* ── Inset grouped lists ──────────────────────────────────────────────────
      Separators start at the text, past the icon, as in iOS Settings. */
+  .ds-grouped {
+    overflow: hidden;
+    border: 1px solid var(--console-border);
+    border-radius: var(--console-radius-card);
+    background: var(--console-card);
+  }
+  .ds-grouped-label,
+  .ds-grouped-footer {
+    padding-inline: 16px;
+    color: var(--console-fg-muted);
+    font-size: var(--console-text-small);
+  }
+  .ds-grouped-label {
+    font-weight: 500;
+  }
+  .ds-grouped-title {
+    font-size: var(--console-text-body);
+    font-weight: 500;
+  }
+  .ds-grouped-value {
+    font-size: var(--console-text-body);
+  }
   .ds-grouped > li {
     position: relative;
+  }
+
+  /* Grouped lists in a bottom sheet (D05, the account and More sheets): the
+     cards are the raised tone on the sheet's own surface, with no border, and
+     read at 17px regular with 15px section labels. Sheet surface and card
+     fill are set on the sheet, `.ds-overlay-sheet` in adaptive.css. */
+  [data-slot='grouped-list'][data-tone='sheet'] {
+    gap: 24px;
+  }
+  [data-tone='sheet'] .ds-grouped {
+    border: 0;
+    border-radius: var(--console-radius-card);
+    background: var(--ds-sheet-card, var(--console-raised));
+  }
+  [data-tone='sheet'] .ds-grouped-label {
+    font-size: var(--console-text-body);
+    font-weight: 400;
+  }
+  [data-tone='sheet'] .ds-grouped-title,
+  [data-tone='sheet'] .ds-grouped-value {
+    font-size: var(--console-more-label-size);
+    font-weight: 400;
   }
   .ds-grouped > li + li::before {
     content: '';
@@ -53,17 +97,6 @@
   }
   .ds-bottom-sheet[data-full] {
     padding-top: 0;
-  }
-
-  /* The account sheet header is tinted from the accent and fades into the
-     frame (D05). */
-  .ds-account-header {
-    background: linear-gradient(
-      180deg,
-      var(--console-accent) 0%,
-      color-mix(in oklab, var(--console-accent) 72%, var(--console-frame)) 62%,
-      var(--console-frame) 100%
-    );
   }
 
   /* ── Status filter chips (phone) ──────────────────────────────────────────

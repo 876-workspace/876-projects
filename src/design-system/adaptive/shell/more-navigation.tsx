@@ -1,10 +1,13 @@
 'use client'
 
 import * as React from 'react'
-import Link from 'next/link'
 import { Drawer } from '@base-ui/react/drawer'
 
-import { EllipsisHorizontalIcon } from '@/components/ui/icons'
+import {
+  GroupedList,
+  GroupedListRow,
+  GroupedListSection,
+} from '@/design-system/navigation/grouped-list'
 import {
   Avatar,
   AvatarFallback,
@@ -12,6 +15,7 @@ import {
 } from '@/design-system/primitives/avatar'
 
 import { Overlay } from '../overlay/overlay'
+import { PHONE_SHEET_DETENTS } from '../overlay/presentation'
 import { useOverlayHistory } from '../overlay/use-overlay-history'
 
 export type MoreEntry = {
@@ -35,12 +39,12 @@ export type MoreAccount = {
   initials: string
 }
 
-/** Destinations that sit under the divider, at body size. */
+/** Destinations that sit in their own card at the end. */
 const SECONDARY_KEYS = new Set(['settings', 'help'])
 
 /**
- * Splits More's groups into the large primary rows and the small secondary
- * rows (Settings, Help) that follow the divider.
+ * Splits More's groups into the labelled group cards and the entries
+ * (Settings, Help) that get a card of their own at the end.
  */
 export function splitMoreGroups(groups: readonly MoreGroup[]): {
   primary: MoreGroup[]
@@ -60,24 +64,42 @@ export function splitMoreGroups(groups: readonly MoreGroup[]): {
 }
 
 /**
- * More's content in the reference drawer's order (D13): the account header,
- * the destinations as large rows in their groups, a divider, then Settings
- * and Help at body size.
+ * More's content as inset grouped cards, top to bottom: the profile card,
+ * Appearance, one card per navigation group under its label, Settings (and
+ * Help) in a card of their own, the account rows, then sign out. Every
+ * navigation row is the same `GroupedListRow`. Appearance, the account rows and
+ * sign out come in as slots, so this file imports no shell code.
  */
 export function MoreNavigation({
   groups,
   account,
-  onAccount,
+  appearance,
+  accountRows,
+  signOut,
   onNavigate,
 }: {
   groups: readonly MoreGroup[]
   account?: MoreAccount | null
-  /** Opens the account sheet (profile, appearance, sessions, sign out). */
-  onAccount?: () => void
+  /** The rows of the Appearance card: theme and Reduce visual effects. */
+  appearance?: React.ReactNode
+  /** The rows of the card after Settings and Help: Notifications, Sessions. */
+  accountRows?: React.ReactNode
+  /** The rows of the last card: the sign-out rows. */
+  signOut?: React.ReactNode
   /** Called when a row is chosen, to close More. */
   onNavigate?: () => void
 }) {
   const { primary, secondary } = splitMoreGroups(groups)
+  const row = (entry: MoreEntry) => (
+    <GroupedListRow
+      key={entry.key}
+      icon={entry.icon}
+      title={entry.title}
+      href={entry.href}
+      current={entry.current}
+      onClick={onNavigate}
+    />
+  )
   return (
     <nav
       aria-label="More destinations"
@@ -100,69 +122,41 @@ export function MoreNavigation({
             </span>
             <span className="ds-more-account-email">{account.email}</span>
           </span>
-          {onAccount ? (
-            <button
-              type="button"
-              aria-label="Open account"
-              aria-haspopup="dialog"
-              onClick={onAccount}
-              className="ds-more-account-button"
-            >
-              <EllipsisHorizontalIcon aria-hidden="true" className="size-5" />
-            </button>
-          ) : null}
         </div>
       ) : null}
 
-      {primary.map((group) => (
-        <section
-          key={group.key}
-          aria-label={group.label}
-          data-slot="more-group"
-          className="ds-more-group"
-        >
-          {group.label ? (
-            <h2 className="ds-more-group-label">{group.label}</h2>
-          ) : null}
-          {group.entries.map((entry) => (
-            <Link
-              key={entry.key}
-              href={entry.href}
-              aria-current={entry.current ? 'page' : undefined}
-              onClick={onNavigate}
-              className="ds-more-row"
-            >
-              <span aria-hidden="true" className="ds-more-row-icon">
-                {entry.icon}
-              </span>
-              <span className="ds-more-row-label">{entry.title}</span>
-            </Link>
-          ))}
-        </section>
-      ))}
-
-      {secondary.length > 0 ? (
-        <>
-          <hr className="ds-more-divider" />
-          <div data-slot="more-secondary" className="ds-more-group">
-            {secondary.map((entry) => (
-              <Link
-                key={entry.key}
-                href={entry.href}
-                aria-current={entry.current ? 'page' : undefined}
-                onClick={onNavigate}
-                className="ds-more-row"
-                data-size="secondary"
-              >
-                <span aria-hidden="true" className="ds-more-row-icon">
-                  {entry.icon}
-                </span>
-                <span className="ds-more-row-label">{entry.title}</span>
-              </Link>
-            ))}
-          </div>
-        </>
-      ) : null}
+      <GroupedList tone="sheet">
+        {appearance ? (
+          <GroupedListSection data-slot="more-appearance" label="Appearance">
+            {appearance}
+          </GroupedListSection>
+        ) : null}
+        {primary.map((group) => (
+          <GroupedListSection
+            key={group.key}
+            aria-label={group.label}
+            data-slot="more-group"
+            label={group.label}
+          >
+            {group.entries.map(row)}
+          </GroupedListSection>
+        ))}
+        {secondary.length > 0 ? (
+          <GroupedListSection data-slot="more-secondary">
+            {secondary.map(row)}
+          </GroupedListSection>
+        ) : null}
+        {accountRows ? (
+          <GroupedListSection data-slot="more-account-rows">
+            {accountRows}
+          </GroupedListSection>
+        ) : null}
+        {signOut ? (
+          <GroupedListSection data-slot="more-sign-out">
+            {signOut}
+          </GroupedListSection>
+        ) : null}
+      </GroupedList>
     </nav>
   )
 }
@@ -198,7 +192,8 @@ export function MoreOverlay({
       // The dock, and so More, exists only on phones; it is a sheet at any
       // width it is open at, never a docked panel.
       presentationOverride={{ medium: 'sheet', expanded: 'sheet' }}
-      detents={[1]}
+      // Opens at the medium detent; drag up for the large one.
+      detents={PHONE_SHEET_DETENTS}
       open={open}
       onOpenChange={onOpenChange}
       title="More"
