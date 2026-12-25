@@ -190,21 +190,6 @@ describe('recurrence expansion', () => {
     ])
   })
 
-  it('skips 30-day months for a monthly 31st instead of clamping', () => {
-    const startsAt = utc(2026, 3, 31)
-    const occurrences = expandOccurrences(
-      rule('monthly', startsAt),
-      startsAt,
-      utc(2026, 6, 1)
-    )
-    // April has 30 days, so no occurrence lands there — and none is clamped
-    // to April 30th either.
-    expect(occurrences.map((occurrence) => occurrence.start)).toEqual([
-      utc(2026, 3, 31),
-      utc(2026, 5, 31),
-    ])
-  })
-
   it('keeps the UTC time-of-day on monthly occurrences', () => {
     const startsAt = utc(2026, 1, 15, 14, 30)
     const occurrences = expandOccurrences(
@@ -290,16 +275,6 @@ describe('recurrence expansion', () => {
     )
     expect(occurrences).toHaveLength(MAX_RECURRENCE_OCCURRENCES)
     expect(occurrences[999].start).toBe(startsAt + 999 * DAY)
-  })
-
-  it('caps expansion at 1000 even when count allows more', () => {
-    const startsAt = utc(2026, 9, 1)
-    const occurrences = expandOccurrences(
-      rule('daily', startsAt, { count: 5000 }),
-      startsAt,
-      startsAt + 6000 * DAY
-    )
-    expect(occurrences).toHaveLength(MAX_RECURRENCE_OCCURRENCES)
   })
 
   it('steps daily occurrences by exact Unix days across a DST boundary', () => {

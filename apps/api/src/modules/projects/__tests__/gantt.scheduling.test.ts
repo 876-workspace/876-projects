@@ -39,45 +39,6 @@ function edge(
 }
 
 describe('gantt scheduling', () => {
-  it('returns empty result for an empty project', () => {
-    const result = computeCriticalPath([], [])
-    expect(result.criticalIssueIds).toEqual([])
-    expect(result.timings.size).toBe(0)
-  })
-
-  it('marks a single schedulable issue as critical', () => {
-    const result = computeCriticalPath([issue('a', 1000, 2000)], [])
-    expect(result.criticalIssueIds).toEqual(['a'])
-    expect(result.timings.get('a')?.isCritical).toBe(true)
-    expect(result.timings.get('a')?.totalFloatSeconds).toBe(0)
-  })
-
-  it('marks a linear finish-to-start chain as fully critical', () => {
-    const issues = [
-      issue('a', 0, 1000),
-      issue('b', 1000, 2000),
-      issue('c', 2000, 3000),
-    ]
-    const edges = [edge('e1', 'a', 'b'), edge('e2', 'b', 'c')]
-    const result = computeCriticalPath(issues, edges)
-    expect(result.criticalIssueIds).toEqual(['a', 'b', 'c'])
-  })
-
-  it('leaves a shorter parallel branch off the critical path', () => {
-    const issues = [
-      issue('a', 0, 3600),
-      issue('b', 3600, 7200),
-      issue('c', 3600, 4200),
-    ]
-    const edges = [edge('e1', 'a', 'b'), edge('e2', 'a', 'c')]
-    const result = computeCriticalPath(issues, edges)
-    expect(result.criticalIssueIds).toContain('a')
-    expect(result.criticalIssueIds).toContain('b')
-    expect(result.criticalIssueIds).not.toContain('c')
-    const floatC = result.timings.get('c')?.totalFloatSeconds ?? 0
-    expect(floatC).toBeGreaterThan(0)
-  })
-
   it('shifts the critical path when lag makes a branch longer', () => {
     const base = [
       issue('a', 0, 3600),

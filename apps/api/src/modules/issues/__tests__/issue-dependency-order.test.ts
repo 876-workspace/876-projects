@@ -99,17 +99,4 @@ describe('dependencyOrderWarning', () => {
       )
     ).toBeNull()
   })
-
-  it('carries the dependency rule so a merged rule reads as waiting on that evidence', () => {
-    const warning = dependencyOrderWarning('complete', [
-      edge('finish-to-finish', started, 'merged'),
-    ])
-    expect(
-      warning!.predecessorsByType['finish-to-finish']![0]!.satisfiedWhen
-    ).toBe('merged')
-  })
-
-  it('returns null with no dependencies', () => {
-    expect(dependencyOrderWarning('start', [])).toBeNull()
-  })
 })

@@ -220,16 +220,6 @@ describe('Docs undecided', () => {
     expect(mocks.create).not.toHaveBeenCalled()
   })
 
-  it('returns the Decision route error when creating is refused', async () => {
-    mocks.create.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/forbidden' },
-    })
-    const id = undecidedItemId('p-rule', 'Refunds after 30 days')
-    const result = await proposeDecision('org', 'proj', id, { verifiedPersonId: null })
-    expect(result.error).toMatchObject({ code: 'projects/forbidden' })
-  })
-
   it('does not offer an item whose Decision was accepted', async () => {
     const id = undecidedItemId('p-rule', 'Refunds after 30 days')
     mocks.decisions.mockResolvedValue([

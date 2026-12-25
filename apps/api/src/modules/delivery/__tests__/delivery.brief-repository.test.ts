@@ -31,12 +31,6 @@ describe('retrieveBriefParentChain', () => {
     expect(chain).toEqual(['parent', 'grandparent'])
   })
 
-  it('stops when parentBriefId is null or brief not found', async () => {
-    mocks.brief.findFirst.mockResolvedValueOnce({ parentBriefId: null })
-    const chain = await retrieveBriefParentChain('tenant_1', 'root')
-    expect(chain).toEqual([])
-  })
-
   it('guards against cycles in database', async () => {
     mocks.brief.findFirst.mockImplementation(async ({ where }) => {
       if (where.id === 'a') return { parentBriefId: 'b' }

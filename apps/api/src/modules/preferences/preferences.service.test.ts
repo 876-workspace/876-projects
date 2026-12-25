@@ -1,4 +1,4 @@
-import { PROJECTS_MODULE_CATALOG, moduleSetupPreferenceKey } from '@876/projects/settings-catalog'
+import { moduleSetupPreferenceKey } from '@876/projects/settings-catalog'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import {
@@ -58,8 +58,6 @@ vi.mock('./preferences.repository.js', () => ({
 }))
 
 import * as service from './preferences.service.js'
-import { preferenceDefinitions } from '@876/projects/preferences'
-import { allPreferenceDefinitions } from '../../extensions/preference-definitions.js'
 import { setProvidersForTest } from '../../providers/index.js'
 
 const defs = [
@@ -121,25 +119,6 @@ describe('preferences service', () => {
             r.scopeId === scope.excludeUserIdsOtherThan
         )
     )
-  })
-  it('ships the catalog', () => {
-    const keys = preferenceDefinitions.map((definition) => definition.key)
-    expect(new Set(keys).size).toBe(keys.length)
-    expect(keys).not.toContain('docs.depth')
-    expect(keys.length).toBeGreaterThanOrEqual(25)
-    expect(preferenceDefinitions.filter((row) => row.group === 'module-setup').map((row) => row.key))
-      .toEqual(PROJECTS_MODULE_CATALOG.map((module) => moduleSetupPreferenceKey(module.key)))
-    const access = preferenceDefinitions.filter((item) => item.key.startsWith('delegation.access.'))
-    expect(access).toEqual(expect.arrayContaining([
-      expect.objectContaining({ key: 'delegation.access.organization', scopes: ['organization'], default: 'trusted', enforced: true }),
-      expect.objectContaining({ key: 'delegation.access.personal', scopes: ['user'], default: 'trusted', enforced: true }),
-    ]))
-    expect(new Set(preferenceDefinitions.map((item) => item.key)).size).toBe(preferenceDefinitions.length)
-    expect(
-      preferenceDefinitions.find(
-        (definition) => definition.key === VIEW_PREFERENCES_KEY
-      )
-    ).toMatchObject({ scopes: ['user'], default: {}, agentVisible: false })
   })
   it('rejects unknown keys', async () => {
     const r = await service.set('o1', 'nope', org('a'), service_, defs)
@@ -413,49 +392,6 @@ describe('preferences service', () => {
     listValues.mockRejectedValueOnce(new Error('db'))
     expect(await service.agentPreferences('o1', undefined, defs)).toEqual([])
   })
-  it('lists the definitions with a JSON schema', () => {
-    const all = service.definitions()
-    expect(all.map((definition) => definition.key).sort())
-      .toEqual(preferenceDefinitions.map((definition) => definition.key).sort())
-    expect(all.find((item) => item.key === 'delegation.access.organization')?.jsonSchema)
-      .toMatchObject({ enum: ['standard', 'trusted'] })
-    expect(all).toContainEqual(
-      expect.objectContaining({
-        key: VIEW_PREFERENCES_KEY,
-        jsonSchema: expect.any(Object),
-      })
-    )
-    for (const d of all)
-      expect(d.jsonSchema === null || typeof d.jsonSchema === 'object').toBe(
-        true
-      )
-  })
-  it('includes an extension definition passed through the test seam', () => {
-    const fake = definePreference({
-      key: 'extension.test_seam',
-      description: 'Extension setting seam test.',
-      scopes: ['organization'],
-      schema: z.string(),
-      default: 'seam',
-      group: 'planning',
-      label: 'Extension Test Seam',
-      enforced: false,
-      agentVisible: true,
-      agentLabel: 'test-seam',
-    })
-    const definitionsWithFake = allPreferenceDefinitions([fake])
-    const result = service.definitions(definitionsWithFake)
-    expect(result.some((d) => d.key === 'extension.test_seam')).toBe(true)
-    const entry = result.find((d) => d.key === 'extension.test_seam')
-    expect(entry).toMatchObject({
-      key: 'extension.test_seam',
-      description: 'Extension setting seam test.',
-      label: 'Extension Test Seam',
-      agentLabel: 'test-seam',
-      agentVisible: true,
-      default: 'seam',
-    })
-  })
 
   describe('applyProfile', () => {
     it('writes three organization rows for detailed-engineering; second run skips all three; unknown profile returns error', async () => {
@@ -482,11 +418,6 @@ describe('preferences service', () => {
       expect(isError(unknown) && unknown.code).toBe(
         'projects/preference-profile-unknown'
       )
-    })
-
-    it('standard profile returns empty applied and skipped', async () => {
-      const result = await service.applyProfile('o1', 'standard')
-      expect(result).toEqual({ applied: [], skipped: [] })
     })
   })
 

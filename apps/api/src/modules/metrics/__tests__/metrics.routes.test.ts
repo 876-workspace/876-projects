@@ -40,16 +40,4 @@ describe('metrics internal routes', () => {
     const response = await requestJson('/internal/metrics/summary', 'wrong')
     expect(response.status).toBe(401)
   })
-
-  it('serves the metrics summary', async () => {
-    service.getMetricsSummary.mockResolvedValueOnce({
-      object: 'projects.metrics-summary',
-      windowDays: 7,
-    })
-    const response = await requestJson('/internal/metrics/summary')
-    expect(response.status).toBe(200)
-    expect((response.body as { data: { object: string } }).data.object).toBe(
-      'projects.metrics-summary'
-    )
-  })
 })

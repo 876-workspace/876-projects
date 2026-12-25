@@ -390,6 +390,7 @@ describe('work structure service', () => {
       summary: null,
       status: 'open',
       ownerUserId: null,
+      teamId: null,
       startDate: null,
       targetDate: 20,
       completedAt: null,

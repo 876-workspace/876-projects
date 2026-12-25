@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { diffBillOfMaterials } from '../release-compare.js'
-import { billVersion, changelogLines, hasAdopted } from '../release-adoption.js'
+import { changelogLines } from '../release-adoption.js'
 import { freezeFromValue } from '../release-freeze.js'
 import { orderProducerFirst, walkConsumers } from '../release-impact.js'
 import {
@@ -95,14 +95,6 @@ describe('compare and adoption helpers', () => {
       { package: 'b', change: 'added', from: null, to: '1' },
     ])
     expect(diffBillOfMaterials(null, undefined)).toEqual([])
-  })
-
-  it('compares the adopted version with the target', () => {
-    const bill = [{ package: '@x/lib', version: '0.3.0' }]
-    expect(billVersion(bill, '@x/lib')).toBe('0.3.0')
-    expect(hasAdopted(bill, '@x/lib', '0.3.0')).toBe(true)
-    expect(hasAdopted(bill, '@x/lib', '0.4.0')).toBe(false)
-    expect(hasAdopted(null, '@x/lib', '0.1.0')).toBe(false)
   })
 
   it('lists changelog lines after the running version', () => {

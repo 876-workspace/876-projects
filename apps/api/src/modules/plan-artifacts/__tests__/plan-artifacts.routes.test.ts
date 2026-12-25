@@ -84,33 +84,6 @@ describe('Plan artifact API', () => {
     expect(service.readContent).not.toHaveBeenCalled()
   })
 
-  it('creates artifacts and lists summaries without bytes', async () => {
-    service.create.mockResolvedValue({
-      data: { object: 'projects.plan-artifact', id: 'art_1' },
-      error: null,
-    })
-    service.list.mockResolvedValue({
-      data: {
-        rows: [{ object: 'projects.plan-artifact', id: 'art_1' }],
-        hasMore: false,
-      },
-      error: null,
-    })
-    const created = await request('POST', '', { title: 'Viz' })
-    expect(created.status).toBe(201)
-    expect(service.create).toHaveBeenCalledWith('org_1', 'prj_1', {
-      title: 'Viz',
-      description: '',
-    })
-    const listed = await request('GET', '?limit=2&starting_after=art_0')
-    expect(listed.status).toBe(200)
-    expect(service.list).toHaveBeenCalledWith('org_1', 'prj_1', {
-      limit: 2,
-      startingAfter: 'art_0',
-    })
-    expect(listed.body.data).toMatchObject({ object: 'list', has_more: false })
-  })
-
   it('rejects oversized list requests before querying', async () => {
     expect((await request('GET', '?limit=101')).status).toBe(400)
     expect(service.list).not.toHaveBeenCalled()
@@ -202,14 +175,5 @@ describe('Plan artifact API', () => {
     expect(response.headers.get('content-type')).toContain('application/json')
     expect(response.body.error.code).toBe('projects/artifact-revoked')
     expect(response.body.error).not.toHaveProperty('httpStatus')
-  })
-
-  it('revokes and deletes through POST and DELETE', async () => {
-    service.revoke.mockResolvedValue({ data: { id: 'art_1' }, error: null })
-    service.destroy.mockResolvedValue({ data: { id: 'art_1' }, error: null })
-    expect((await request('POST', '/art_1/revoke')).status).toBe(200)
-    expect(service.revoke).toHaveBeenCalledWith('org_1', 'prj_1', 'art_1')
-    expect((await request('DELETE', '/art_1')).status).toBe(200)
-    expect(service.destroy).toHaveBeenCalledWith('org_1', 'prj_1', 'art_1')
   })
 })

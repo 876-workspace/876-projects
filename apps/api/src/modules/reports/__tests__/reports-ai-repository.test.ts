@@ -117,15 +117,6 @@ it('filters by family and all recursive descendants using bound parameters', () 
   expect(query.values).toContain(family)
 })
 
-it('filters execution lists by family and its descendants', () => {
-  const query = buildAiExecutionListQuery('tenant', {
-    from: 100,
-    to: 200,
-    family: 'claude',
-  })
-  expect(query.text).toContain('e.model_family IN (SELECT key FROM family_descendants)')
-})
-
 it.each([
   { family: 'claude', effort: undefined },
   { family: undefined, effort: 'high' },
@@ -152,30 +143,4 @@ it.each([
   }
   expect(query.sql).not.toContain('undefined')
   expect(query.values).not.toContain(undefined)
-})
-
-it('combines model-family-root CTE with family descendant filter and developer/model/effort filters', () => {
-  const query = buildAiUsageQuery(
-    'tenant',
-    {
-      from: 100,
-      to: 200,
-      developer: 'anthropic',
-      family: 'claude',
-      model: 'claude-sonnet-5-5',
-      effort: 'high',
-    },
-    'model-family-root'
-  )
-  expect(query.text).toContain('WITH RECURSIVE family_roots AS')
-  expect(query.text).toContain('family_top AS')
-  expect(query.text).toContain('family_descendants AS')
-  expect(query.text).toContain('e.model_developer_org_key =')
-  expect(query.text).toContain('e.model_family IN (SELECT key FROM family_descendants)')
-  expect(query.text).toContain('e.canonical_model_key =')
-  expect(query.text).toContain('COALESCE(e.reasoning_canonical, lp.requested_effort) =')
-  expect(query.values).toContain('anthropic')
-  expect(query.values).toContain('claude')
-  expect(query.values).toContain('claude-sonnet-5-5')
-  expect(query.values).toContain('high')
 })

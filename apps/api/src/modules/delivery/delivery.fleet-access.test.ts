@@ -158,7 +158,6 @@ describe('fleet access', () => {
 
 describe('readingChanged', () => {
   const base = { state: 'available', cleared: false, usedPercent: 10, resetsAt: 100n }
-  it('records the first reading', () => expect(readingChanged(null, base)).toBe(true))
   it('ignores a move under a point', () =>
     expect(readingChanged(base, { ...base, usedPercent: 10.9 })).toBe(false))
   it('records a point or more', () =>

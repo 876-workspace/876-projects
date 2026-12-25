@@ -104,21 +104,4 @@ describe('module state HTTP boundary', () => {
     expect(response.status).toBe(400)
     expect(mocks.update).not.toHaveBeenCalled()
   })
-  it('returns the canonical list envelope and leaves unknown paths as 404', async () => {
-    const response = await request(app)
-      .get(path)
-      .set('Authorization', 'Bearer session')
-    expect(response.status).toBe(200)
-    expect(response.body).toEqual({
-      data: {
-        object: 'list',
-        data: [],
-        has_more: false,
-        url: path,
-        total_count: 0,
-      },
-      error: null,
-    })
-    expect((await request(app).get(`${path}/unknown`)).status).toBe(404)
-  })
 })

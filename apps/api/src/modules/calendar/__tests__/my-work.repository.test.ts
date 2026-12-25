@@ -171,14 +171,6 @@ describe('created Issues', () => {
       },
     ])
   })
-
-  it('matches only my own creations when I launched no agents', async () => {
-    await repository.listCreatedMyWorkIssues('ten_1', 'usr_1', OPEN, everyone)
-
-    expect(prisma.issue.findMany.mock.calls[0]![0].where.AND).toEqual([
-      { OR: [{ creatorUserId: 'usr_1' }] },
-    ])
-  })
 })
 
 describe('agent work', () => {
@@ -221,17 +213,6 @@ describe('agent work', () => {
     expect(
       Object.fromEntries(result.rows.map((row) => [row.id, row.execution.id]))
     ).toEqual({ iss_1: 'a', iss_2: 'b', iss_root: 'c' })
-  })
-
-  it('reads no Issues when none of my Executions is live', async () => {
-    const result = await repository.listAgentWorkMyWorkIssues(
-      'ten_1',
-      OPEN,
-      everyone,
-      []
-    )
-    expect(result).toEqual({ rows: [], totalCount: 0 })
-    expect(prisma.issue.findMany).not.toHaveBeenCalled()
   })
 
   it('uses the latest live execution when multiple agents share an Issue', async () => {

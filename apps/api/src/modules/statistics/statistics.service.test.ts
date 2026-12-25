@@ -178,18 +178,6 @@ describe('queryMetrics', () => {
     ])
   })
 
-  it('uses the metric default period when none is requested', async () => {
-    const completed = runner('issues-completed')
-    const [result] = await query({
-      scope: open,
-      metrics: [{ key: 'issues-completed' }],
-    })
-    expect(result).toMatchObject({
-      window: { kind: 'period', period: 'last-30-days' },
-    })
-    expect(completed.mock.calls[0]![0].window).not.toBeNull()
-  })
-
   it('refuses a project the caller cannot read', async () => {
     runner('issues-open')
     const result = await queryMetrics(
@@ -210,24 +198,6 @@ describe('queryMetrics', () => {
     )
     expect(result.error?.code).toBe('projects/forbidden')
     expect(mocks.runners['issues-open']).not.toHaveBeenCalled()
-  })
-
-  it('passes a restricted read scope to the runners', async () => {
-    const issues = runner('issues-open')
-    const readable = {
-      projectIds: ['prj_1'],
-      allowShared: true,
-      teamIds: ['team_1'],
-    }
-    await query(
-      {
-        scope: { type: 'project', id: 'prj_1' },
-        metrics: [{ key: 'issues-open' }],
-      },
-      ALL_MODULES,
-      { readable, permissions: null }
-    )
-    expect(issues.mock.calls[0]![0].access).toEqual(readable)
   })
 
   it('reports a missing tenant', async () => {

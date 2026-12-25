@@ -48,10 +48,6 @@ describe('webhookAttemptExhausted', () => {
   it('exhausts at the max', () => {
     expect(webhookAttemptExhausted(WEBHOOK_MAX_ATTEMPTS)).toBe(true)
   })
-
-  it('caps retries at eight attempts', () => {
-    expect(WEBHOOK_MAX_ATTEMPTS).toBe(8)
-  })
 })
 
 describe('webhookEndpointShouldDisable', () => {

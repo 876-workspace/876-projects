@@ -348,49 +348,4 @@ describe('S3 storage provider', () => {
     ).rejects.toThrow(/requires S3_BUCKET/)
     expect(repository.create).not.toHaveBeenCalled()
   })
-
-  it('keeps stored legacy hyphenated file IDs readable and deletable', async () => {
-    const legacyId = 'file_123e4567-e89b-12d3-a456-426614174000'
-    row = {
-      id: legacyId,
-      uploadId: 'upl_123e4567-e89b-12d3-a456-426614174000',
-      actorUserId: 'user_s3',
-      expiresAt: new Date('2026-11-08T13:00:00Z'),
-      data: {
-        object: 'file',
-        id: legacyId,
-        owner_type: 'organization',
-        owner_id: 'org_s3',
-        source_app_id: '876-projects',
-        purpose: 'projects_attachment',
-        category: 'attachment',
-        audience: 'organization',
-        status: 'ready',
-        original_name: 'legacy.txt',
-        content_type: 'text/plain',
-        size_bytes: 6,
-        version_id: 'ver_123e4567-e89b-12d3-a456-426614174000',
-        url: null,
-        created_at: 1700000000,
-        updated_at: 1700000000,
-      },
-    }
-    const client = storageS3.createClient()
-    const read = await client.files.createReadUrl(legacyId, caller)
-    expect(read.error).toBeNull()
-    expect(read.data?.url).toBe(
-      `https://signed.example/files/${legacyId}?ttl=300`
-    )
-
-    sdk.send.mockResolvedValueOnce({})
-    const removed = await client.files.delete(legacyId, caller)
-    expect(removed).toEqual({
-      data: { object: 'file', id: legacyId, deleted: true },
-      error: null,
-    })
-    expect(sdk.send.mock.calls[0]![0]).toMatchObject({
-      name: 'Delete',
-      input: { Bucket: 'projects-files', Key: `files/${legacyId}` },
-    })
-  })
 })

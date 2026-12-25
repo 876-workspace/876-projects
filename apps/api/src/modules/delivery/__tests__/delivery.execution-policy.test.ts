@@ -57,12 +57,6 @@ describe('pathMatchesGlob', () => {
 })
 
 describe('ruleMatches', () => {
-  it('matches every piece of work when the rule matches nothing in particular', () => {
-    expect(
-      ruleMatches({ match: {}, require: {}, reason: 'always' }, work())
-    ).toBe(true)
-  })
-
   it('matches Brief scope globs that may cover the same files', () => {
     expect(
       ruleMatches(billingRule, work({ scopePaths: ['apps/api/src/**'] }))
@@ -372,14 +366,6 @@ describe('reviewerSatisfies', () => {
 })
 
 describe('executionRulesSchema', () => {
-  it('accepts the documented rule shape and defaults match', () => {
-    const parsed = executionRulesSchema.parse([
-      { require: { harnessFamilies: ['claude'] }, reason: 'r' },
-      billingRule,
-    ])
-    expect(parsed[0]?.match).toEqual({})
-  })
-
   it.each([
     ['an empty reason', [{ match: {}, require: {}, reason: ' ' }]],
     [

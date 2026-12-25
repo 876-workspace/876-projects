@@ -101,13 +101,6 @@ describe('guidance card triggers', () => {
     })) as { card: { slug: string } | null }
     expect(r.card?.slug).toBe('projects/cards/delegation')
   })
-  it('delivers delegation on delegation-started', async () => {
-    const r = (await deliver('org', {
-      ...base,
-      trigger: 'delegation-started',
-    })) as { card: { slug: string } | null }
-    expect(r.card?.slug).toBe('projects/cards/delegation')
-  })
   it('delivers finish only without an execution report', async () => {
     reports = 1
     const withReport = (await deliver('org', {

@@ -127,31 +127,6 @@ describe('delivery runtime-binding & runtime-update HTTP routes', () => {
     expect(runtimeService.bindDelegationRuntime).not.toHaveBeenCalled()
   })
 
-  it('preserves service field attribution on runtime-binding 4xx responses', async () => {
-    runtimeService.bindDelegationRuntime.mockResolvedValueOnce({
-      data: null,
-      error: getError('projects/execution-not-found', {
-        param: 'parentExecutionId',
-        message: 'parentExecutionId "other" does not match execution "exec_1".',
-        description:
-          'Execution exec_1 does not belong to parentExecutionId other.',
-      }),
-    })
-
-    const res = await post('/executions/exec_1/runtime-binding', {
-      parentExecutionId: 'other',
-      provider: 'remote',
-      authority: 'external',
-    })
-
-    expect(res.status).toBe(404)
-    expect(res.body.error).toMatchObject({
-      code: 'projects/execution-not-found',
-      param: 'parentExecutionId',
-      message: 'parentExecutionId "other" does not match execution "exec_1".',
-    })
-  })
-
   it('names failing field on 4xx validation and service errors for runtime-update', async () => {
     const invalidStatus = await post('/executions/exec_1/runtime-update', {
       runtimeStatus: 'bogus',

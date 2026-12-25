@@ -20,9 +20,12 @@ vi.mock('../issue-drafts.repository.js', () => ({
 }))
 vi.mock('../issue-team-authorization.js', () => ({
   canBulkEditIssue: mocks.scope,
-  resolveIssueTeamIdentity: async () => ({ userId: 'user_1', tenantId: 'tenant_1' }),
+  resolveIssueTeamIdentity: async () => ({
+    userId: 'user_1',
+    tenantId: 'tenant_1',
+  }),
 }))
-vi.mock('../../templates/templates.repository.js', () => ({
+vi.mock('../../templates/issue-template.reads.js', () => ({
   retrieveIssueTemplate: mocks.template,
 }))
 vi.mock('../../tenants/index.js', () => ({
