@@ -9,9 +9,11 @@ const mocks = vi.hoisted(() => ({ save: vi.fn(), push: vi.fn() }))
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push: mocks.push, refresh: vi.fn() }),
 }))
-vi.mock('@/lib/client/view-preferences', () => ({
-  updateViewPreference: mocks.save,
-}))
+vi.mock('@/lib/client/view-preferences', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/lib/client/view-preferences')>()
+  return { ...actual, updateViewPreference: mocks.save }
+})
 
 import { DataTable } from './data-table'
 import { densityFromPreference } from './table-density'

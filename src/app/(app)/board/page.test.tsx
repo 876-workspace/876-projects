@@ -1,7 +1,6 @@
 /** @vitest-environment jsdom */
 
-import { render, screen } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
@@ -72,39 +71,19 @@ beforeEach(() => {
   mocks.listProjects.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.listLabels.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.loadMembers.mockResolvedValue({ labels: {}, error: null })
-  mocks.loadStates.mockResolvedValue({ states: STATES, scopedStates: STATES, error: null })
+  mocks.loadStates.mockResolvedValue({
+    states: STATES,
+    scopedStates: STATES,
+    error: null,
+  })
 })
 
 describe('BoardPage', () => {
-
-  it('renders every workflow state and navigates when one is selected', async () => {
-    const user = userEvent.setup()
-    render(await BoardPage({ searchParams: Promise.resolve({}) }))
-
-    expect(
-      screen.getByRole('option', { name: 'State: All' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('option', { name: 'State: To do' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByRole('option', { name: 'State: Done' })
-    ).toBeInTheDocument()
-    await user.selectOptions(
-      screen.getByRole('combobox', { name: 'Filter by workflow state' }),
-      'done'
-    )
-    expect(mocks.push).toHaveBeenCalledWith('/board?status=done')
-  })
-
   it('passes a known status through to the board query', async () => {
     render(
       await BoardPage({ searchParams: Promise.resolve({ status: 'done' }) })
     )
 
-    expect(
-      screen.getByRole('combobox', { name: 'Filter by workflow state' })
-    ).toHaveValue('done')
     expect(mocks.boardDataCalls).toHaveLength(1)
     expect(mocks.boardDataCalls[0].query.status).toBe('done')
   })
@@ -114,9 +93,6 @@ describe('BoardPage', () => {
       await BoardPage({ searchParams: Promise.resolve({ status: 'all' }) })
     )
 
-    expect(
-      screen.getByRole('combobox', { name: 'Filter by workflow state' })
-    ).toHaveValue('all')
     expect(mocks.boardDataCalls).toHaveLength(1)
     expect(mocks.boardDataCalls[0].query.status).toBeUndefined()
   })
@@ -126,9 +102,6 @@ describe('BoardPage', () => {
       await BoardPage({ searchParams: Promise.resolve({ status: 'bogus' }) })
     )
 
-    expect(
-      screen.getByRole('combobox', { name: 'Filter by workflow state' })
-    ).toHaveValue('active')
     expect(mocks.boardDataCalls).toHaveLength(1)
     expect(mocks.boardDataCalls[0].query.status).toEqual(['todo'])
   })

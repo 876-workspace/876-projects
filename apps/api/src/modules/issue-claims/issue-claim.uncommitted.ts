@@ -2,7 +2,7 @@ import { normalizeRepository } from '@876/projects/repository-identity'
 import { generateId } from '../../platform/ids.js'
 import type { Prisma } from '../../db/generated/prisma/client.js'
 import { canReleaseEarly } from '@876/projects/path-claims'
-import { recordEarlyClaimRelease } from '../issues/issues.repository.js'
+import { recordEarlyClaimRelease } from '../issues/issue-claim-history.js'
 
 /** Paths one checkout reports at most; the rest are summarized by a shorter prefix on the machine. */
 export const UNCOMMITTED_PATH_LIMIT = 500

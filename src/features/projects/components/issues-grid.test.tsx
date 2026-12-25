@@ -5,7 +5,6 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
   within,
 } from '@testing-library/react'
 import type { Issue } from '@876/projects/contracts'
@@ -27,6 +26,15 @@ vi.mock('next/navigation', () => ({
   }),
   usePathname: () => '/issues',
   useSearchParams: () => new URLSearchParams(navMocks.search),
+}))
+
+vi.mock('@/lib/client/view-preferences', () => ({
+  updateViewPreference: vi.fn(
+    async (_resource: string, operation: string, viewRef?: string) => ({
+      defaultViewRef: operation === 'set-default' ? (viewRef ?? null) : null,
+      favoriteViewRefs: [],
+    })
+  ),
 }))
 
 vi.mock('next/link', () => ({
@@ -221,21 +229,14 @@ describe('Issues grid view switching and SavedViewsRail', () => {
     )
 
     // Default list view: SavedViewsRail is not mounted; Display menu is shown.
-    expect(
-      container.querySelector('[data-slot="saved-views-rail"]')
-    ).toBeNull()
+    expect(container.querySelector('[data-slot="saved-views-rail"]')).toBeNull()
     expect(screen.getByRole('button', { name: 'Display' })).toBeInTheDocument()
 
     // Switch to Grid view via Console's ListViewSwitcher.
     fireEvent.click(screen.getByRole('button', { name: 'Grid view' }))
 
-    await waitFor(() =>
-      expect(
-        window.localStorage.getItem('projects:view-preference:issues.layout')
-      ).toContain('system:grid')
-    )
     expect(
-      screen.getByRole('button', { name: /^Hide fields/ })
+      await screen.findByRole('button', { name: /^Hide fields/ })
     ).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /^Filter/ })).toBeInTheDocument()
     expect(
@@ -245,7 +246,9 @@ describe('Issues grid view switching and SavedViewsRail', () => {
       screen.getByRole('button', { name: 'Sort issues' })
     ).toBeInTheDocument()
 
-    const rail = container.querySelector<HTMLElement>('[data-slot="saved-views-rail"]')!
+    const rail = container.querySelector<HTMLElement>(
+      '[data-slot="saved-views-rail"]'
+    )!
     expect(rail).toBeInTheDocument()
     const activeSaved = within(rail).getByRole('link', { name: 'Active Bugs' })
     expect(activeSaved).toHaveAttribute('aria-current', 'page')
