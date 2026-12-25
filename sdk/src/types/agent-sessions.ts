@@ -83,6 +83,7 @@ export interface AgentSession {
     reason: string
     status: string
   }[]
+  /** On a single-session read. A session list leaves it out. */
   runSteps?: RunStep[]
   milestones?: RunMilestone[]
   /** This Execution's own attempts: 1, then one more per restart of its process. */

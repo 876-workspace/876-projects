@@ -54,7 +54,7 @@ export const sessionInclude = {
   },
   assignedIssue: { include: { goal: { select: { name: true } } } },
   task: { select: { id: true, title: true } },
-  brief: { select: { id: true, key: true, title: true } },
+  brief: { select: { id: true, key: true, title: true, stepId: true } },
   runtimeBinding: {
     select: {
       provider: true,
@@ -154,7 +154,12 @@ const EVENT_SOURCE_MAP: Record<string, AgentSessionRuntime['source']> = {
   rex: 'rex',
 }
 
-export const TOOL_ITEM_KINDS = new Set(['tool_call', 'command', 'mcp_call', 'edit'])
+export const TOOL_ITEM_KINDS = new Set([
+  'tool_call',
+  'command',
+  'mcp_call',
+  'edit',
+])
 const MAX_RECENT_FILES = 10
 
 const END_REASON_TO_END_CLASS: Partial<Record<StoredEndReason, EndClass>> = {
@@ -770,7 +775,11 @@ export type StatusRow = PresenceRow &
     quotaStateJson: unknown
     workedSinceQuota: boolean
     /** The first task in progress. */
-    openTask: { title: string; status: string; activeForm: string | null } | null
+    openTask: {
+      title: string
+      status: string
+      activeForm: string | null
+    } | null
   }
 
 /** The status answer: the values the whole session shows, and nothing else. */
@@ -888,7 +897,11 @@ export function titleCandidates(
 const WAITING_CONTRADICTED_AFTER_MS = 60_000
 
 const TOOL_ACTIVITY: [RegExp, AgentActivityKind, string][] = [
-  [/^(edit|write|multiedit|notebookedit|apply_patch|patch)/i, 'editing', 'Editing files'],
+  [
+    /^(edit|write|multiedit|notebookedit|apply_patch|patch)/i,
+    'editing',
+    'Editing files',
+  ],
   [/^(read|view|cat)/i, 'reading', 'Reading files'],
   [/^(grep|glob|search|find|ls|websearch|webfetch)/i, 'searching', 'Searching'],
   [/^(task|agent|delegate)/i, 'delegating', 'Delegating to a sub-agent'],
@@ -932,6 +945,38 @@ export function liveActivity(
   return stored
 }
 
+/**
+ * The Run steps a session carries: the whole plan on a root, and on a worker
+ * only its own step, else its Brief's, with that step's status following the
+ * worker (running while it is live, completed once it ended completed).
+ */
+export function sessionRunSteps(
+  row: Pick<
+    SessionRow,
+    'parentExecutionId' | 'stepId' | 'finishedAt' | 'sessionOutcome' | 'run'
+  > & { brief?: { stepId: string | null } | null },
+  briefId: string | null
+): SessionRow['run']['steps'] {
+  if (row.parentExecutionId === null) return row.run.steps
+  const stepId = row.stepId ?? row.brief?.stepId ?? null
+  if (briefId === null || stepId === null) return []
+  // A closed Run ends its open executions, as in `sessionPresence`.
+  const live =
+    row.finishedAt === null &&
+    row.sessionOutcome === null &&
+    !isTerminalRunStatus(row.run.status ?? '')
+  return row.run.steps
+    .filter((step) => step.id === stepId)
+    .map((step) => {
+      if (step.status === 'completed' || step.status === 'canceled') return step
+      if (row.sessionOutcome === 'completed')
+        return { ...step, status: 'completed' }
+      if (live && (step.status === 'planned' || step.status === 'ready'))
+        return { ...step, status: 'running' }
+      return step
+    })
+}
+
 export function mapSession(
   row: SessionRow,
   rootId: string,
@@ -942,12 +987,7 @@ export function mapSession(
   runtimeInputs: RuntimeInputs | null = null
 ): AgentSession {
   const briefId = row.briefId ?? row.brief?.id ?? null
-  const runSteps =
-    row.parentExecutionId === null
-      ? row.run.steps
-      : row.run.steps.filter(
-          (step) => briefId !== null && step.id === row.stepId
-        )
+  const runSteps = sessionRunSteps(row, briefId)
   const tasks = row.assignedTasks.map((task) => ({
     id: task.id,
     title: task.title,
@@ -1049,8 +1089,8 @@ export function mapSession(
       hasServerActivity: row.lastServerActivityAt !== null,
       hasWork: Boolean(
         row.sessionActivityText ||
-          tasks.length > 0 ||
-          (report && !report.synthetic)
+        tasks.length > 0 ||
+        (report && !report.synthetic)
       ),
     }),
     summary: row.reportSummary,

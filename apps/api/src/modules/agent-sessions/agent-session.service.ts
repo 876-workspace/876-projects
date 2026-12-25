@@ -924,16 +924,14 @@ async function treesOf(
     chosen,
     digesting
   )
-  const rows = chosen.outlines.map(
-    ({ row }) => details.rows.get(row.id) ?? row
-  )
+  const rows = chosen.outlines.map(({ row }) => details.rows.get(row.id) ?? row)
   const tree = treeWithReports(rows, {
-      ...details,
-      milestones: deriveRunMilestones(
-        organizationId,
-        runIds,
-        evidence.milestones
-      ),
+    ...details,
+    milestones: deriveRunMilestones(
+      organizationId,
+      runIds,
+      evidence.milestones
+    ),
     attempts: deriveRunAttempts(runIds, evidence.attempts),
     at: chosen.at,
   })
@@ -3144,6 +3142,17 @@ export async function reconcileOpenTenants(): Promise<void> {
 }
 
 /**
+ * A session list leaves Run steps out: they belong to the single session and
+ * the Run, and on a list of many sessions they made the answer large.
+ */
+export function withoutRunSteps(sessions: AgentSession[]): AgentSession[] {
+  return sessions.map(({ runSteps: _runSteps, children, ...session }) => ({
+    ...session,
+    ...(children ? { children: withoutRunSteps(children) } : {}),
+  }))
+}
+
+/**
  * Lists the agent session tree. `readableProjectIds`, when set, limits it to
  * the caller's readable Projects before the limit is applied.
  */
@@ -3200,17 +3209,14 @@ export async function list(
     const shownIds = new Set(
       (parent ? flatten(parent.children ?? []) : placed).map(({ id }) => id)
     )
-    return {
-      sessions: select(
-        await treesOf(tx, tenantId, organizationId, {
-          outlines: outlines.filter(({ row }) => inTree.has(row.id)),
-          shownIds,
-          contextIds: parent ? [parent.id] : [],
-          attempts: outlines.map(({ row }) => row),
-          at,
-        })
-      ),
-    }
+    const trees = await treesOf(tx, tenantId, organizationId, {
+      outlines: outlines.filter(({ row }) => inTree.has(row.id)),
+      shownIds,
+      contextIds: parent ? [parent.id] : [],
+      attempts: outlines.map(({ row }) => row),
+      at,
+    })
+    return { sessions: withoutRunSteps(select(trees)) }
   })
   void pruneUsageHistoryIfDue(now())
   return result

@@ -514,7 +514,7 @@ export async function sessionDetails(
     runs: RunRecord
     issues: IssueRecord
     steps: Dated<StepRow, StepDates>
-    briefs: { id: string; key: string; title: string }
+    briefs: { id: string; key: string; title: string; stepId: string | null }
     tasks: { id: string; title: string }
     assignedTasks: Dated<TaskRow, 'updatedAt'>
     bindings: Dated<BindingRow, 'heartbeatAt' | 'runtimeUpdatedAt'> & {
@@ -594,7 +594,7 @@ export async function sessionDetails(
           SELECT assigned_issue_id FROM shown WHERE assigned_issue_id IS NOT NULL
           UNION SELECT r.issue_id FROM projects_runs r
             WHERE r.tenant_id = ${tenantId} AND r.id IN (SELECT run_id FROM shown))`,
-      // A root shows every step of its Run, a worker only its own.
+      // A root shows every step of its Run, a worker only its own or its Brief's.
       steps: Prisma.sql`
         SELECT id, tenant_id AS "tenantId", run_id AS "runId", key, title,
           description_markdown AS "descriptionMarkdown", status, kind,
@@ -605,10 +605,14 @@ export async function sessionDetails(
         FROM projects_run_steps
         WHERE tenant_id = ${tenantId} AND (
           run_id IN (SELECT run_id FROM shown WHERE parent_execution_id IS NULL AND detailed)
-          OR id IN (SELECT step_id FROM shown WHERE detailed))
+          OR id IN (
+            SELECT step_id FROM shown WHERE detailed
+            UNION SELECT b.step_id FROM projects_briefs b
+              WHERE b.tenant_id = ${tenantId}
+                AND b.id IN (SELECT brief_id FROM shown WHERE detailed)))
         ORDER BY position`,
       briefs: Prisma.sql`
-        SELECT id, key, title FROM projects_briefs
+        SELECT id, key, title, step_id AS "stepId" FROM projects_briefs
         WHERE tenant_id = ${tenantId} AND id IN (SELECT brief_id FROM shown)`,
       tasks: Prisma.sql`
         SELECT id, title FROM projects_run_tasks
