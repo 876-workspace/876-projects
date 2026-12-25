@@ -16,7 +16,9 @@ const HELD = new Set(['waiting', 'working', 'blocked'])
 function heldItems(handoffs: readonly WorkHandoff[], issueRef: string) {
   return handoffs.flatMap((handoff) =>
     handoff.items
-      .filter((item) => item.issueKey === issueRef && HELD.has(item.status))
+      .filter(
+        (item) => item.issueKeys.includes(issueRef) && HELD.has(item.status)
+      )
       .map((item) => ({ handoff, item }))
   )
 }

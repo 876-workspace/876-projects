@@ -38,6 +38,7 @@ import {
   isDocsServiceOutage,
   saveDocsDraftsForRecovery,
 } from './docs-drafts-recovery.js'
+import { staleDocsReadWarnings } from './docs-reference-tools.js'
 
 type CheckData = z.input<typeof docsCheckUnitsResultSchema>
 type WriteData = z.input<typeof docsWriteUnitsResultSchema>
@@ -667,6 +668,11 @@ export function registerDocsUnitTools(
         )
       }
       const executionId = currentExecutionId(config)
+      const staleWarnings = await staleDocsReadWarnings(client, {
+        organizationId: config.organizationId,
+        projectRef: targetProjectRef,
+        unitKeys: units.map((unit) => unit.unitKey),
+      })
       const result = await client.docs.writeUnits(
         config.organizationId,
         targetProjectRef,
@@ -700,8 +706,11 @@ export function registerDocsUnitTools(
         return toolError(result.error)
       }
       const runId = await resolveRunId(client, config, undefined)
+      const warningLines = staleWarnings.length
+        ? `\n${staleWarnings.join('\n')}`
+        : ''
       return toolSuccess(
-        `${formatDocsWrite(result.data)}${await docsRequirementLine(client, config, runId)}`,
+        `${formatDocsWrite(result.data)}${warningLines}${await docsRequirementLine(client, config, runId)}`,
         result.data
       )
     })

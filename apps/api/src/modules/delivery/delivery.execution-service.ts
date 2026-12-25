@@ -440,6 +440,8 @@ async function decorateExecutionAttribution(
     execution.modelIconKey = display.modelIconKey
     execution.harnessIconKey = display.harnessIconKey
     execution.attributionResolution = display.attributionResolution
+    // Executions recorded before prefixed ids were matched have no key stored.
+    execution.canonicalModelKey ??= display.catalogModelKey
   }
 }
 

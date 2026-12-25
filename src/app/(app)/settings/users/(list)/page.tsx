@@ -2,7 +2,10 @@ import type { Metadata } from 'next'
 
 import { serveListRows } from '@/features/lists/load-list'
 import { resolveCrmAccessViewer } from '@/lib/auth/app-access'
-import { requireProjectsContext } from '@/lib/auth/require-projects-context'
+import {
+  requireAppPermission,
+  requireProjectsContext,
+} from '@/lib/auth/require-projects-context'
 import { Callout } from '@/design-system/data/callout'
 
 import { loadInvitableProjects } from '../_data.js'
@@ -16,6 +19,7 @@ type Props = {
 }
 
 export default async function UsersListPage({ searchParams }: Props) {
+  await requireAppPermission('members.view')
   const { orgId } = await requireProjectsContext()
   const [access, served] = await Promise.all([
     resolveCrmAccessViewer(orgId),

@@ -258,6 +258,7 @@ export function AgentIdentity({
           >
             <ModelName
               modelKey={execution.modelKey ?? null}
+              inCatalog={execution.inCatalog}
               rawModelIdentifier={
                 execution.rawModelIdentifier ?? execution.modelName
               }
@@ -384,6 +385,7 @@ export function AgentRow({
               <>
                 <ModelName
                   modelKey={execution.modelKey ?? null}
+                  inCatalog={execution.inCatalog}
                   rawModelIdentifier={
                     execution.rawModelIdentifier ?? execution.modelName
                   }
@@ -394,7 +396,10 @@ export function AgentRow({
                   className="text-fg-muted"
                 />
                 {execution.reasoning ? (
-                  <span>{' · '}{execution.reasoning}</span>
+                  <span>
+                    {' · '}
+                    {execution.reasoning}
+                  </span>
                 ) : null}
               </>
             ) : meta ? (

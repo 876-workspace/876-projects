@@ -116,6 +116,7 @@ model Run {
   @@unique([issueId, number])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, waitExpectedUntil])
+  @@index([tenantId, status, updatedAt])
   @@index([tenantId, issueId])
   @@index([tenantId, createdAt])
   @@index([tenantId, updatedAt])

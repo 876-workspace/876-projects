@@ -421,38 +421,44 @@ describe('delivery handlers', () => {
     expect(textOf(result)).toContain('delivery')
   })
 
-  it('run.list scopes runs to the issue', async () => {
+  it('run.list forwards the filters and writes one line per Run', async () => {
+    const day = 86_400
+    const row = {
+      id: 'imprun_1',
+      title: 'First run',
+      status: 'implementing' as const,
+      issueKey: 'CONSOLE-12',
+      issueTitle: 'Customer list filters',
+      issueStatus: 'done',
+      projectKey: 'CONSOLE',
+      planId: null,
+      updatedAt: Math.floor(Date.now() / 1000) - 40 * day,
+      openSessions: 0,
+    }
     const listSpy = vi
-      .spyOn(client.delivery.runs, 'list')
-      .mockResolvedValueOnce({ data: listEnvelope([mockRun]), error: null })
-    const result = await handleRunsList(client, config, {
-      ref: 'CONSOLE-12',
-    })
-    expect(listSpy).toHaveBeenCalledWith('org_test_123', 'CONSOLE-12')
-    expect(textOf(result)).toContain('#1 First run')
-  })
-
-  it('paginates runs using an ID cursor', async () => {
-    vi.spyOn(client.delivery.runs, 'list').mockResolvedValue({
-      data: listEnvelope([mockRun, { ...mockRun, id: 'run_2' }]),
-      error: null,
-    })
-    const first = await handleRunsList(client, config, {
-      ref: 'CONSOLE-12',
-      limit: 1,
-    })
-    expect(first.structuredContent).toMatchObject({
+      .spyOn(client.delivery.runs, 'listAll')
+      .mockResolvedValueOnce({
+        data: {
+          ...listEnvelope([row]),
+          has_more: true,
+          total_count: null,
+          next_cursor: '100:imprun_1',
+        },
+        error: null,
+      })
+    const filters = {
+      status: 'open' as const,
+      issueStatus: 'completed' as const,
+      startingAfter: '200:imprun_0',
+    }
+    const result = await handleRunsList(client, config, filters)
+    expect(listSpy).toHaveBeenCalledWith('org_test_123', filters)
+    expect(textOf(result)).toBe(
+      'imprun_1 implementing — CONSOLE-12 Customer list filters (done), 40 days old'
+    )
+    expect(result.structuredContent).toMatchObject({
       hasMore: true,
-      nextStartingAfter: mockRun.id,
-    })
-    const second = await handleRunsList(client, config, {
-      ref: 'CONSOLE-12',
-      limit: 1,
-      startingAfter: mockRun.id,
-    })
-    expect(second.structuredContent).toMatchObject({
-      runs: [{ id: 'run_2' }],
-      hasMore: false,
+      nextStartingAfter: '100:imprun_1',
     })
   })
 
@@ -2180,7 +2186,7 @@ describe('delivery handlers', () => {
 
   it('rejects unknown arguments on delivery tools', async () => {
     const result = await handleRunsList(client, config, {
-      ref: 'CONSOLE-12',
+      issue: 'CONSOLE-12',
       unexpectedField: true,
     })
     expect(result.isError).toBe(true)

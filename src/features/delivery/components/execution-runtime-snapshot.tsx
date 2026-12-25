@@ -58,8 +58,10 @@ function optionValueText(option: AiExecutionOption): string {
 
 export function ExecutionRuntimeSnapshot({
   configuration,
+  canonicalModelKey = null,
 }: {
   configuration: ExecutionConfiguration | null | undefined
+  canonicalModelKey?: string | null
 }) {
   if (!configuration)
     return <p className="text-fg-muted text-small">Not recorded</p>
@@ -72,7 +74,7 @@ export function ExecutionRuntimeSnapshot({
           <dd className="text-fg min-w-0 text-right text-xs font-medium break-words">
             {model.modelKey || model.rawIdentifier ? (
               <ModelName
-                modelKey={model.modelKey ?? null}
+                modelKey={canonicalModelKey ?? model.modelKey ?? null}
                 rawModelIdentifier={model.rawIdentifier ?? null}
                 showEffort={false}
                 size={14}

@@ -62,7 +62,7 @@ const families: Array<{
   {
     name: 'delivery',
     handler: handleRunsList as Handler,
-    args: { ref: 'ISS-1' },
+    args: { issue: 'ISS-1' },
   },
   {
     name: 'documentation',
@@ -126,7 +126,7 @@ describe('MCP module boundary inheritance', () => {
 
   it.each([
     ['issues', handleIssuesList, {}],
-    ['delivery', handleRunsList as Handler, { ref: 'ISS-1' }],
+    ['delivery', handleRunsList as Handler, { issue: 'ISS-1' }],
   ] as const)(
     '%s: service 503 identity failure stays unavailable, not not-found',
     async (_name, handler, args) => {

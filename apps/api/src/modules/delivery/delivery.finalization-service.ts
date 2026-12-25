@@ -20,6 +20,8 @@ import {
 } from './delivery.completion.js'
 import {
   canTransitionRun,
+  completionRefusal,
+  completionSteps,
   isTerminalRunStatus,
   runLifecycleCapabilities,
 } from './delivery.lifecycle.js'
@@ -171,15 +173,27 @@ export async function completeRun(
           }
       } else if (systemInterruption)
         return { data: null, error: getError('projects/invalid-request') }
+      // A successful completion of a ready or implementing Run enters
+      // verifying itself. Every check below judges the Run as verifying, and
+      // the steps are written only once all of them have passed.
+      const status = runStatusSchema.parse(store.run.status)
+      const steps =
+        (body.result ?? 'completed') === 'completed'
+          ? completionSteps(status)
+          : []
+      const reached = steps.at(-1) ?? status
       if (
         (body.result ?? 'completed') === 'completed' &&
-        !canTransitionRun(runStatusSchema.parse(store.run.status), 'completed')
+        !canTransitionRun(reached, 'completed')
       )
         return {
           data: null,
-          error: getError('projects/invalid-run-transition'),
+          error: getError('projects/invalid-run-transition', {
+            description: completionRefusal(status),
+          }),
         }
       const completionState = await store.state('tracking')
+      completionState.run.status = reached
       if (body.cancelChildren && body.result === 'completed')
         return {
           data: null,
@@ -438,6 +452,7 @@ export async function completeRun(
         }
       }
       const row = await store.complete(now(), {
+        steps,
         result: body.result ?? undefined,
         completionSummary: openBriefs
           ? `${body.completionSummary}\n\nCompleted with unfinished Briefs (${openBriefs.ids.join(', ')}): ${body.openBriefsReason}`
@@ -649,6 +664,11 @@ export async function retryIssueLifecycle(
       await import('./delivery.status-cascade.js')
     await cascadeGoalStatusForIssueSafely(tenant.data.id, run.issueId, {
       organizationId,
+    })
+    const { settleHandoffsSafely } = await import('../work-handoffs/index.js')
+    await settleHandoffsSafely({
+      tenantId: tenant.data.id,
+      issueIds: [run.issueId],
     })
     const { closeRunsForIssuesSafely } =
       await import('./delivery.run-auto-close.js')

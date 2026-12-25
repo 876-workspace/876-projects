@@ -24,8 +24,6 @@ const CHECKED_BY: Readonly<Record<string, string>> = {
   'issues/[issueRef]/runs/page.tsx': ISSUE_PAGE,
   'runs/ai-catalog/models/[key]/page.tsx':
     'runs/ai-catalog/models/[key]/model-detail-page.tsx',
-  // Renders nothing; the list beside it is the layout's.
-  'settings/users/(list)/page.tsx': 'settings/users/layout.tsx',
   // Old addresses that only redirect to the page that checks.
   'projects/[projectId]/discussions/page.tsx':
     'projects/[projectId]/posts/page.tsx',

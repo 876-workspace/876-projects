@@ -481,8 +481,8 @@ describe('Runs', () => {
       expect(repository.updateRun).not.toHaveBeenCalled()
     }
   )
-  it('blocks completion before verifying even with resolved evidence', async () => {
-    repository.retrieveRun.mockResolvedValue(runRow())
+  it('blocks completion of an unstarted Run even with resolved evidence', async () => {
+    repository.retrieveRun.mockResolvedValue(runRow({ status: 'planning' }))
     repository.listChecksByRun.mockResolvedValue([])
     repository.listCriteriaByIssue.mockResolvedValue([])
     const result = await service.completeRun(

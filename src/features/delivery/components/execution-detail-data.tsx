@@ -240,87 +240,87 @@ export async function ExecutionDetailData({
     value: ReactNode
     mono?: boolean
   }> = [
-      { label: 'Role', value: capitalizeRole(execution.role) },
-      { label: 'Status', value: execution.status },
-      {
-        label: 'Attempt',
-        value: attempt && attempt > 0 ? attempt : 'Not available',
-        mono: true,
-      },
-      {
-        label: 'Model provider',
-        value: attribution.model.providerKey ?? 'Unknown',
-      },
-      {
-        label: 'Gateway provider',
-        value: attribution.route.gatewayProviderKey ?? 'Not recorded',
-      },
-      { label: 'Route', value: attribution.route.name ?? 'Not recorded' },
-      {
-        label: 'Harness version',
-        value: execution.harnessVersion ?? 'Not recorded',
-        mono: true,
-      },
-      {
-        label: 'Controller harness',
-        value: execution.controllerHarnessKey ?? 'None',
-      },
-      {
-        label: 'Raw model',
-        value: execution.rawModelIdentifier ?? 'Not recorded',
-        mono: true,
-      },
-      {
-        label: 'Canonical model',
-        value:
-          execution.canonicalModelKey || execution.modelKey ? (
-            <ModelName
-              modelKey={execution.canonicalModelKey ?? execution.modelKey}
-              rawModelIdentifier={execution.rawModelIdentifier}
-              name={attribution.model.name}
-              iconKey={attribution.model.iconKey}
-              showEffort={false}
-              size={14}
-            />
-          ) : (
-            'Not recorded'
-          ),
-      },
-      {
-        label: 'Reasoning',
-        value: <ExecutionEffortDisplay execution={execution} />,
-      },
-      { label: 'Started', value: formatTimestampUtc(execution.startedAt) },
-      { label: 'Finished', value: formatTimestampUtc(execution.finishedAt) },
-      {
-        label: 'Duration',
-        value:
-          duration === null ? 'Not available' : formatTimelineDuration(duration),
-        mono: true,
-      },
-      {
-        label: 'Exit code',
-        value: execution.exitCode ?? 'Not recorded',
-        mono: true,
-      },
-      {
-        label: 'Termination reason',
-        value: execution.terminationReason ?? 'Not recorded',
-      },
-      { label: 'Accepted', value: execution.accepted ? 'Yes' : 'No' },
-      {
-        label: 'Accepted at',
-        value: formatTimestampUtc(execution.acceptedAt),
-      },
-      {
-        label: 'Accepted by',
-        value:
-          execution.acceptedByUserId ??
-          execution.acceptedByExecutionId ??
-          'Not recorded',
-        mono: true,
-      },
-    ]
+    { label: 'Role', value: capitalizeRole(execution.role) },
+    { label: 'Status', value: execution.status },
+    {
+      label: 'Attempt',
+      value: attempt && attempt > 0 ? attempt : 'Not available',
+      mono: true,
+    },
+    {
+      label: 'Model provider',
+      value: attribution.model.providerKey ?? 'Unknown',
+    },
+    {
+      label: 'Gateway provider',
+      value: attribution.route.gatewayProviderKey ?? 'Not recorded',
+    },
+    { label: 'Route', value: attribution.route.name ?? 'Not recorded' },
+    {
+      label: 'Harness version',
+      value: execution.harnessVersion ?? 'Not recorded',
+      mono: true,
+    },
+    {
+      label: 'Controller harness',
+      value: execution.controllerHarnessKey ?? 'None',
+    },
+    {
+      label: 'Raw model',
+      value: execution.rawModelIdentifier ?? 'Not recorded',
+      mono: true,
+    },
+    {
+      label: 'Canonical model',
+      value:
+        execution.canonicalModelKey || execution.modelKey ? (
+          <ModelName
+            modelKey={execution.canonicalModelKey ?? execution.modelKey}
+            rawModelIdentifier={execution.rawModelIdentifier}
+            name={attribution.model.name}
+            iconKey={attribution.model.iconKey}
+            showEffort={false}
+            size={14}
+          />
+        ) : (
+          'Not recorded'
+        ),
+    },
+    {
+      label: 'Reasoning',
+      value: <ExecutionEffortDisplay execution={execution} />,
+    },
+    { label: 'Started', value: formatTimestampUtc(execution.startedAt) },
+    { label: 'Finished', value: formatTimestampUtc(execution.finishedAt) },
+    {
+      label: 'Duration',
+      value:
+        duration === null ? 'Not available' : formatTimelineDuration(duration),
+      mono: true,
+    },
+    {
+      label: 'Exit code',
+      value: execution.exitCode ?? 'Not recorded',
+      mono: true,
+    },
+    {
+      label: 'Termination reason',
+      value: execution.terminationReason ?? 'Not recorded',
+    },
+    { label: 'Accepted', value: execution.accepted ? 'Yes' : 'No' },
+    {
+      label: 'Accepted at',
+      value: formatTimestampUtc(execution.acceptedAt),
+    },
+    {
+      label: 'Accepted by',
+      value:
+        execution.acceptedByUserId ??
+        execution.acceptedByExecutionId ??
+        'Not recorded',
+      mono: true,
+    },
+  ]
 
   const executionChecks = checks.data
     ? checks.data.data.filter((check) => check.executionId === execution.id)
@@ -577,6 +577,7 @@ export async function ExecutionDetailData({
           <CardContent>
             <ExecutionRuntimeSnapshot
               configuration={execution.runtimeConfiguration}
+              canonicalModelKey={execution.canonicalModelKey}
             />
           </CardContent>
         </Card>
@@ -655,7 +656,11 @@ export async function ExecutionDetailData({
         actions={headerActions}
         recordId={execution.id}
         trigger={triggerNode}
-        startedAt={execution.externalWork ? null : execution.startedAt ?? execution.createdAt}
+        startedAt={
+          execution.externalWork
+            ? null
+            : (execution.startedAt ?? execution.createdAt)
+        }
         durationSeconds={duration}
         agentCount={timelineExecutions.length}
         totalTokens={
@@ -677,7 +682,12 @@ export async function ExecutionDetailData({
       {execution.externalWork ? (
         <Callout tone="neutral" label="Recorded outside Projects">
           {execution.externalWork.model} · Unverified report ·{' '}
-          <a href={execution.externalWork.pullRequestUrl} target="_blank" rel="noopener noreferrer" className="underline underline-offset-4">
+          <a
+            href={execution.externalWork.pullRequestUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline underline-offset-4"
+          >
             Open pull request
           </a>
         </Callout>

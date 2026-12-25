@@ -11,7 +11,7 @@ function pullRequestLabel(url: string): string {
   return number ? `Pull request #${number}` : 'Pull request'
 }
 
-/** Every phase of a handoff, as the agent last reported it. */
+/** Every phase of a handoff: its Issues, pull request and last message. */
 export function HandoffItems({
   handoff,
   now,
@@ -47,14 +47,15 @@ export function HandoffItems({
                 </p>
               ) : null}
               <div className="text-fg-muted text-caption flex flex-wrap gap-x-3 gap-y-1">
-                {item.issueKey ? (
+                {item.issueKeys.map((issueKey) => (
                   <Link
-                    href={`/issues/${encodeURIComponent(item.issueKey)}`}
+                    key={issueKey}
+                    href={`/issues/${encodeURIComponent(issueKey)}`}
                     className={linkClass}
                   >
-                    {item.issueKey}
+                    {issueKey}
                   </Link>
-                ) : null}
+                ))}
                 {item.pullRequestUrl ? (
                   <a
                     href={item.pullRequestUrl}
@@ -79,8 +80,9 @@ export function HandoffItems({
         })}
       </ol>
       <p className="text-fg-muted text-caption">
-        {handoff.model}
-        {handoff.key ? ` · Key ends in ${handoff.key.lastFour}` : ''}
+        {[handoff.model, handoff.key && `Key ends in ${handoff.key.lastFour}`]
+          .filter(Boolean)
+          .join(' · ')}
       </p>
     </div>
   )

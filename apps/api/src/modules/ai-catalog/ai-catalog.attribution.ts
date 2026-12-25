@@ -6,6 +6,7 @@ import {
 } from '@876/projects/ai-execution-runtime'
 import {
   cleanRawModelIdentifier,
+  findCatalogModel,
   resolveAiIdentity,
 } from '@876/projects/shared/ai-branding/index'
 import type { ExecutionConfiguration } from '@876/projects/ai-runtime'
@@ -181,6 +182,8 @@ export type ExecutionDisplayAttribution = {
   modelIconKey: string | null
   harnessIconKey: string | null
   attributionResolution: ExecutionAttributionResolution
+  /** Key of the model the other fields come from, or null when unknown. */
+  catalogModelKey: string | null
 }
 
 // Read-path display attribution over the database catalogue. Shared by Live
@@ -206,7 +209,11 @@ export function resolveExecutionDisplayAttribution(
     !preciseRaw ||
     preciseRaw === model?.key ||
     model?.aliases.some((alias) => alias === preciseRaw)
-  const displayModel = rawMatchesCatalogue ? model : undefined
+  const reported = preciseRaw || key
+  const displayModel =
+    (rawMatchesCatalogue ? model : undefined) ??
+    (reported ? findCatalogModel(reported, models) : null) ??
+    undefined
   const harness = harnesses.find((candidate) => candidate.key === harnessKey)
   const identity = resolveAiIdentity({
     harness: harnessKey,
@@ -234,5 +241,6 @@ export function resolveExecutionDisplayAttribution(
       : raw || key
         ? 'raw'
         : 'unknown',
+    catalogModelKey: displayModel?.key ?? null,
   }
 }

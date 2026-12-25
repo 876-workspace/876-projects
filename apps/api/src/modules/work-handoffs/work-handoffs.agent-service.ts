@@ -286,7 +286,9 @@ export function finishHandoffItem(
     const others = row.items.filter((other) => other.id !== item.id)
     if (
       row.status === 'open' &&
-      others.every((other) => other.status === 'finished')
+      others.every(
+        (other) => !repository.OPEN_ITEM_STATUSES.includes(other.status)
+      )
     )
       await repository.updateHandoff(tx, tenantId, row.id, {
         status: 'closed',
@@ -454,7 +456,7 @@ async function planStart(
     harnessVersion: null,
     routeKey: null,
     modelKey: null,
-    rawModelIdentifier: item.handoff.model,
+    rawModelIdentifier: item.handoff.model || null,
     reasoningEffort: null,
     rawReasoningEffort: null,
     modelProviderKey: null,
@@ -495,7 +497,7 @@ async function startItem(
       harnessSessionId: null,
       role: roleForBriefKind(brief.kind),
       harnessKey: attribution.harnessKey ?? harness,
-      rawModelIdentifier: model,
+      rawModelIdentifier: model || null,
       status: 'running',
       startedAt: timestamp,
       createdAt: timestamp,
@@ -519,7 +521,7 @@ async function startItem(
           executionId,
           provider: HANDOFF_RUNTIME_PROVIDER,
           harness,
-          model,
+          model: model || null,
           timestamp,
         })
         // The project's standing Issue holds work without an Issue; nobody claims it.
