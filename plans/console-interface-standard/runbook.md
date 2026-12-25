@@ -18,7 +18,7 @@ Since 2026-12-25 00:50 UTC the orchestrator of PROJ-1271 (low-friction agent lau
 | 6 Issue lists | PROJ-753 | Claude Duet | 4, 5 | Merged |
 | 7 Planning lists | PROJ-1298 | Claude Duet | 6 | Merged |
 | 8 Delivery lists | PROJ-1299 | Claude Duet | 6 | Merged |
-| 9 Customer, time and intake lists | PROJ-1300 | Claude Duet | 6 | Not started |
+| 9 Customer, time and intake lists | PROJ-1300 | Claude Duet | 6 | In review |
 | 10 Settings lists and removals | PROJ-1301 | Claude Duet | 7, 8, 9 | Not started |
 | 11 Record pages | PROJ-865 | Claude Duet | 6 | Not started |
 | 12 Activity timeline | PROJ-864 | Claude Duet | 2 | Not started |

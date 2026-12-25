@@ -161,6 +161,27 @@ const NON_PROJECT_ORG_GET_ROUTES = new Set<string>([
         (part) => `/v1/organizations/:organizationId/${list}${part}`
       )
   ),
+  // Rows of hidden and private projects stay out of these in
+  // customer-lists.integration.test.ts and intake-lists.integration.test.ts.
+  ...[
+    'x/customers/customers',
+    'x/customers/engagements',
+    'x/customers/requests',
+    'x/customers/approvals',
+    'x/customers/agreements',
+    'x/customers/document-register',
+    'x/customers/renewals',
+    'time-entries',
+    'timesheets',
+    'triage',
+    'captures',
+    'notifications',
+    'custom-module-records/:moduleKey',
+  ].flatMap((list) =>
+    ['', '/counts', '/view-fields'].map(
+      (part) => `/v1/organizations/:organizationId/${list}${part}`
+    )
+  ),
   // The model catalogue belongs to no project.
   '/v1/organizations/:organizationId/delivery/ai-models',
   '/v1/organizations/:organizationId/delivery/ai-models/counts',
