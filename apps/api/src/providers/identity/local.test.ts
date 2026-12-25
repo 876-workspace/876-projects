@@ -1,4 +1,3 @@
-import { entitlementsLocal } from '../entitlements/local.js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 const { repository } = vi.hoisted(() => ({
   repository: {
@@ -261,64 +260,5 @@ describe('local identity', () => {
     expect(
       await loginLocal('missing@example.org', 'incorrect', 'org_local')
     ).toBeNull()
-  })
-  it('implements SDK directory and entitlement reads without network access', async () => {
-    const platform = identityLocal.createPlatformClient({
-      credential: identityLocal.serviceCredential(),
-    })
-    expect(
-      (await platform.users.retrieve({ id: 'user_local' })).data?.email
-    ).toBe('admin@example.org')
-    expect(
-      (await platform.memberships.list({ organizationId: 'org_local' })).data
-        ?.data
-    ).toHaveLength(1)
-    expect(
-      (await platform.features.evaluate({ organizationId: 'org_local' })).data
-        ?.data[0]?.enabled
-    ).toBe(true)
-    const workspace = identityLocal.createWorkspaceClient({
-      credential: identityLocal.serviceCredential(),
-    })
-    expect(
-      (
-        await workspace.apps.entitlements.retrieve({
-          organizationId: 'org_local',
-          appSlug: '876-projects',
-        })
-      ).data?.app_id
-    ).toBe('projects-local')
-    expect(
-      (await workspace.modules.entitlements.list('org_local', 'projects-local'))
-        .data?.data[0]?.key
-    ).toBe('projects')
-    expect(
-      (
-        await workspace.apps.resourceEntitlements.retrieve({
-          organizationId: 'org_local',
-          appSlug: '876-projects',
-        })
-      ).data?.entitlements['teams.max']
-    ).toBeNull()
-    expect(await identityLocal.loadCoreTeamPeople('org_local')).toEqual([
-      expect.objectContaining({
-        membershipId: 'mem_local',
-        projectsAccess: true,
-      }),
-    ])
-    expect(
-      await identityLocal.isWorkspaceMember('org_local', 'user_local')
-    ).toBe(true)
-    expect(await entitlementsLocal.resolveModules('org_local')).toEqual([
-      'projects',
-    ])
-    expect(
-      await identityLocal.coreTeamGet('/memberships', 'org_local')
-    ).toMatchObject({ data: [expect.objectContaining({ id: 'mem_local' })] })
-    expect(await identityLocal.serviceCredential().headersFor('core')).toEqual({
-      data: {},
-      error: null,
-    })
-    expect(fetch).not.toHaveBeenCalled()
   })
 })

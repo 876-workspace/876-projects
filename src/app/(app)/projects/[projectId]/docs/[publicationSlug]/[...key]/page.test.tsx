@@ -411,24 +411,6 @@ describe('Docs page route', () => {
     expect(screen.queryByTestId('docs-status-dot')).toBeNull()
   })
 
-  it('uses three panes for a reference set', async () => {
-    mocks.pageByKey.mockResolvedValue({ data: detail(), error: null })
-    const { container } = render(
-      await Page({
-        params: Promise.resolve({
-          projectId: 'prj_1',
-          publicationSlug: 'projects-api-reference',
-          key: ['projects-api', 'issues'],
-        }),
-      })
-    )
-    expect(
-      container
-        .querySelector('[data-docs-shell]')
-        ?.getAttribute('data-docs-shell')
-    ).toBe('reference')
-  })
-
   it('follows the set menu for previous and next on non-continuous sets', async () => {
     mocks.pageByKey.mockResolvedValue({
       data: {

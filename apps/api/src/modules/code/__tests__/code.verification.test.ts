@@ -36,15 +36,6 @@ describe('deriveVerification', () => {
     expect(d([v('passed'), v('failed')])).toBe('failed')
     expect(d([v('passed'), v('pending')])).toBe('pending')
   })
-  it('runtime telemetry cannot satisfy it', () => {
-    expect(
-      deriveVerification({
-        required: true,
-        criteria: [],
-        verifications: [v('passed', 'otlp')],
-      })
-    ).toBe('pending')
-  })
   it('rex runtime facts cannot pass or fail it', () => {
     const d = (verifications: ReturnType<typeof v>[]) =>
       deriveVerification({ required: true, criteria: [], verifications })

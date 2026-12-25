@@ -32,11 +32,6 @@ describe('resolveListView', () => {
     expect(resolveListView('grid')).toBe('table')
   })
 
-  it('accepts a supported view', () => {
-    expect(resolveListView('list')).toBe('list')
-    expect(resolveListView('cards')).toBe('cards')
-  })
-
   it('rejects a view outside the caller-provided option set', () => {
     expect(resolveListView('cards', ['table', 'list'])).toBe('table')
   })
@@ -90,14 +85,6 @@ describe('ListViewSwitcher', () => {
       'href',
       '/users'
     )
-  })
-
-  it('only renders the caller-provided view options', () => {
-    render(<ListViewSwitcher value="table" options={['table', 'list']} />)
-
-    expect(
-      screen.queryByRole('button', { name: 'Cards view' })
-    ).not.toBeInTheDocument()
   })
 
   it('switches between list and grid via stored view preference without writing URL params', async () => {

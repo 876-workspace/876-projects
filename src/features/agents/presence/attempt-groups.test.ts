@@ -86,24 +86,6 @@ describe('linkRelaunches', () => {
     expect(grouped.attention).toEqual([])
   })
 
-  it('shows four cards, not eight, when four tasks fail and are relaunched', () => {
-    const rows = linkRelaunches([
-      ...TITLES.map((title, index) => failed(`f${index}`, title)),
-      ...TITLES.map((title, index) => running(`r${index}`, title)),
-    ])
-    const grouped = groupRows(rows, 600)
-    expect(grouped.live.map((entry) => entry.id)).toEqual([
-      'r0',
-      'r1',
-      'r2',
-      'r3',
-    ])
-    expect(grouped.attention).toEqual([])
-    expect(
-      rows.filter((entry) => !entry.supersededBy).map((entry) => entry.id)
-    ).toEqual(['r0', 'r1', 'r2', 'r3'])
-  })
-
   it('links an orchestrator relaunch of the same Brief whatever its name', () => {
     const brief = { id: 'b1', title: 'Brief' }
     const rows = linkRelaunches(

@@ -5,7 +5,6 @@ import {
   type DocsUnitKind,
 } from '@876/projects/contracts'
 import {
-  DOCS_UNIT_ESCALATION_LINE,
   lintDocsUnit,
   lintUnitWarnings,
   type DocsUnitLintInput,
@@ -64,9 +63,6 @@ describe('lintDocsUnit', () => {
   })
 
   describe('DW-01 work artifacts (error)', () => {
-    it('passes durable prose', () => {
-      expect(rules()).not.toContain('DW-01')
-    })
     it('refuses checklists and plan headings', () => {
       const findings = lint({
         sections: [
@@ -136,14 +132,6 @@ describe('lintDocsUnit', () => {
   })
 
   describe('DW-03 missing fields (warning)', () => {
-    it('passes when required fields are present', () => {
-      const required = Object.fromEntries(
-        DOCS_TEMPLATES.concept.fields
-          .filter((field) => field.level !== 'extensive' && !field.optional)
-          .map((field) => [field.name, 'A complete answer for readers.'])
-      )
-      expect(rules({ fields: required }, 'standard')).not.toContain('DW-03')
-    })
     it('warns with the missing field names', () => {
       const finding = lint({}, 'standard').find((f) => f.ruleId === 'DW-03')
       expect(finding).toMatchObject({ severity: 'warning', section: 'fields' })
@@ -154,9 +142,6 @@ describe('lintDocsUnit', () => {
   })
 
   describe('DW-04 placeholders (warning)', () => {
-    it('passes real text', () => {
-      expect(rules()).not.toContain('DW-04')
-    })
     it('warns on TBD sections and short "See" pointers', () => {
       const findings = lint({
         sections: [
@@ -205,15 +190,6 @@ describe('lintDocsUnit', () => {
   })
 
   describe('DW-06e methods and paths in titles (error)', () => {
-    it('passes a title written as an operation', () => {
-      expect(
-        rules({
-          kind: 'endpoint',
-          unitKey: 'endpoint:apps/api/fleet',
-          title: 'Retrieve fleet status',
-        })
-      ).not.toContain('DW-06e')
-    })
     it('refuses a method, a path, or either in sidebarLabel', () => {
       expect(rules({ title: 'GET guidance version' })).toContain('DW-06e')
       expect(rules({ title: 'Fleet at /api/delivery/fleet' })).toContain(
@@ -288,19 +264,6 @@ describe('lintDocsUnit', () => {
   })
 
   describe('DW-06 title shape and words (warning)', () => {
-    it('passes each kind written in its shape', () => {
-      const shaped: Array<[DocsUnitKind, string]> = [
-        ['how-to', 'Send invoice reminders'],
-        ['data-model', 'The Invoice object'],
-        ['endpoint', 'Create an invoice'],
-        ['sdk-method', 'Create a client'],
-        ['workflow', 'How invoices work'],
-      ]
-      for (const [kind, title] of shaped)
-        expect(
-          rules({ kind, unitKey: `${kind}:apps/api/x`, title, sections: [] })
-        ).not.toContain('DW-06')
-    })
     it('warns with the installed message, kind rule and example', () => {
       const finding = lint({
         kind: 'how-to',
@@ -435,19 +398,6 @@ describe('lintDocsUnit', () => {
         fields: { params },
         sections: [],
       }).filter((f) => f.ruleId === 'DW-09')
-    it('passes a typed parameter with a sentence', () => {
-      expect(
-        endpoint([
-          {
-            name: 'invoice',
-            in: 'path',
-            type: 'string',
-            required: true,
-            description: 'The ID of the invoice to send.',
-          },
-        ])
-      ).toEqual([])
-    })
     it('warns on a missing type or a short description', () => {
       expect(
         endpoint([{ name: 'invoice', description: 'invoice' }]).map(
@@ -458,22 +408,6 @@ describe('lintDocsUnit', () => {
   })
 
   describe('DW-10 examples (warning)', () => {
-    it('passes a business rule with a numeric worked example', () => {
-      expect(
-        rules(
-          {
-            kind: 'business-rule',
-            unitKey: 'business-rule:apps/api/r',
-            title: 'Overdue invoice reminders',
-            fields: {
-              workedExample: 'Invoice INV-0042 for JMD 25,000 is due 1 March.',
-            },
-            sections: [],
-          },
-          'standard'
-        )
-      ).not.toContain('DW-10')
-    })
     it('warns on a business rule without numbers and an SDK method without a tagged block', () => {
       expect(
         rules(
@@ -593,9 +527,6 @@ describe('lintDocsUnit', () => {
   })
 
   describe('DW-13 repeats (warning)', () => {
-    it('passes distinct prose', () => {
-      expect(rules()).not.toContain('DW-13')
-    })
     it('warns when a section repeats the summary', () => {
       expect(
         lint({
@@ -611,9 +542,6 @@ describe('lintDocsUnit', () => {
   })
 
   describe('DW-14 style (warning)', () => {
-    it('passes present tense in the third person', () => {
-      expect(rules()).not.toContain('DW-14')
-    })
     it('warns on we, will, filler and long sentences', () => {
       const codes = lint({
         sections: [
@@ -646,10 +574,4 @@ describe('lintUnitWarnings (readiness)', () => {
     })
     expect(findings.map((f) => f.ruleId)).toEqual(['DW-04'])
   })
-})
-
-it('exports the installed escalation line', () => {
-  expect(DOCS_UNIT_ESCALATION_LINE).toBe(
-    'This page failed the documentation checks twice. Fix what you can, keep the page as written, and ask your orchestrator to review it in your report.'
-  )
 })

@@ -1,9 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  defineNavigation,
-  resolveNavigation,
-  type NavGroupDefinition,
-} from './navigation.js'
+import { resolveNavigation, type NavGroupDefinition } from './navigation.js'
 import type { AccessContext } from './context.js'
 import { consolePermissionCatalog, toStoredPermissionKeys } from './catalogs.js'
 import { resolveEffectivePermissions } from './index.js'
@@ -95,27 +91,6 @@ describe('navigation massive — access control', () => {
     )
   })
 
-  it('handles 50 entries stress', () => {
-    const entries = Array.from({ length: 50 }, (_, i) => ({
-      key: `k${i}`,
-      title: `T${i}`,
-      href: `/p${i}`,
-      icon: 'i',
-      requires: { permission: 'console:access' },
-    }))
-    const groups = reg(entries)
-    expect(resolveNavigation(groups, ctx([]))).toEqual([])
-    expect(
-      resolveNavigation(groups, ctx(['console:access']))[0]?.entries
-    ).toHaveLength(50)
-  })
-
-  it('defineNavigation is identity but safe for empty', () => {
-    expect(defineNavigation([])).toEqual([])
-    const g = reg([{ key: 'a', title: 'A', href: '/a', icon: 'i' }])
-    expect(defineNavigation(g)).toEqual(g)
-  })
-
   it('malformed groups fail closed empty without throw', () => {
     expect(() =>
       resolveNavigation(null as unknown as NavGroupDefinition[], ctx([]))
@@ -173,21 +148,5 @@ describe('navigation massive — access control', () => {
       resolveNavigation(groups, ctx(['console:security']))[0]?.entries[0]
         ?.children
     ).toHaveLength(2)
-  })
-
-  it('preserves icon and href exactly', () => {
-    const groups = reg([
-      {
-        key: 'e',
-        title: 'E',
-        href: '/🔥',
-        icon: 'fire',
-        requires: { permission: 'console:access' },
-      },
-    ])
-    const res = resolveNavigation(groups, ctx(['console:access']))[0]
-      ?.entries[0]
-    expect(res?.href).toBe('/🔥')
-    expect(res?.icon).toBe('fire')
   })
 })

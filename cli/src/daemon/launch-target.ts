@@ -8,13 +8,14 @@ import type { HostEnvironment } from '../env.js'
 import { launchHarnessId, type HarnessId } from '../harness.js'
 import { isValidModelToken } from '../model-token.js'
 import { resolveModelFamilies } from '../model-catalog.js'
+import { findBinary } from '../harnesses/shared.js'
 import {
-  ACCOUNT_CONFIG_VARIABLES,
+  installConfigEnv,
   readAccountsForLaunch,
   type AccountsConfig,
   type LocalInstanceEntry,
 } from './accounts.js'
-import { resolveHarnessModels } from './preflight.js'
+import { missingToolMessage, resolveHarnessModels } from './preflight.js'
 
 export type LaunchTarget = {
   model?: string
@@ -22,6 +23,8 @@ export type LaunchTarget = {
   harness?: string
   account?: string
   access?: 'standard' | 'trusted'
+  /** Record `model` but do not pass a model flag; the tool uses its own default. */
+  omitModelFlag?: boolean
 }
 export type LaunchRoute = {
   harness: HarnessId
@@ -43,6 +46,8 @@ export type LaunchRoute = {
   environmentUrl?: string
   providerInstanceId?: string
   workspaceStrategy?: 'worktree' | 'existing_worktree' | 'root'
+  /** Record `model` but do not pass a model flag; the tool uses its own default. */
+  omitModelFlag?: boolean
 }
 /** A launch route in the shape the launch path reads: one install, one model. */
 export type InstallRoute = Omit<
@@ -134,6 +139,8 @@ type Input = {
   availableHarnesses?: readonly string[]
   modelFamilies?: Readonly<Record<string, string | null>>
   now?: number
+  /** Expands a saved `~` config directory into this home before it is put in the environment. */
+  homeDir?: string
 }
 const suffix = /-(minimal|low|medium|high|xhigh|max)$/
 
@@ -144,16 +151,28 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
     target.account &&
     (instances.find((i) => i.id === target.account) ??
       instances.find((i) => i.accountKey === target.account))
-  if (target.account && !explicitInstance)
+  const accountTool =
+    target.account && !explicitInstance
+      ? launchHarnessId(target.account)
+      : undefined
+  if (target.account && !explicitInstance && !accountTool)
     throw new LaunchTargetError(
       'no-install',
       `No install for account "${target.account}". Available: ${instances.map((i) => i.id).join(', ') || 'none'}.`
     )
+  if (
+    accountTool &&
+    input.availableHarnesses &&
+    !input.availableHarnesses.includes(accountTool)
+  )
+    throw new LaunchTargetError('no-install', missingToolMessage(accountTool), {
+      harness: accountTool,
+    })
   const explicitHarness = target.harness
     ? launchHarnessId(target.harness)
     : explicitInstance
       ? launchHarnessId(explicitInstance.harness)
-      : undefined
+      : accountTool
   const allHarnesses = Object.keys(HARNESS_LAUNCH_PROFILES).map(
     (id) => id as HarnessId
   )
@@ -188,11 +207,16 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
     if (!ok) policyDenied++
     return ok
   }
+  // A named tool with no model starts on its own default: one choice with an
+  // empty model, held to the same policy and account list as any other.
+  const toolDefault = Boolean(
+    explicitHarness && target.omitModelFlag && !target.model?.trim()
+  )
   const choices: PolicyRoute[] =
-    target.model !== undefined
+    target.model !== undefined || toolDefault
       ? [
           {
-            model: target.model,
+            model: toolDefault ? '' : (target.model ?? ''),
             effort: target.effort,
             harness: explicitHarness,
           },
@@ -211,7 +235,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
               )),
         ]
   for (const choice of choices) {
-    if (!isValidModelToken(choice.model))
+    if (!toolDefault && !isValidModelToken(choice.model))
       throw new LaunchTargetError(
         'invalid-model',
         `Invalid model "${choice.model}".`
@@ -252,7 +276,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
     }
     for (const harness of harnesses) {
       model = resolvedModel
-      if (!target.model && !hasInstall(harness)) continue
+      if (!toolDefault && !target.model && !hasInstall(harness)) continue
       let effort = target.effort ?? choice.effort
       const match =
         HARNESS_LAUNCH_PROFILES[harness].effortInModelId && !effort
@@ -281,10 +305,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
         : instances.filter((i) => launchHarnessId(i.harness) === harness)
       if (explicitInstance && !matching.length) continue
       const routeFor = (instance?: LocalInstanceEntry): LaunchRoute => {
-        const variable = ACCOUNT_CONFIG_VARIABLES[harness]
-        const env = { ...(instance?.env ?? {}) }
-        if (variable && instance?.configDir && !env[variable])
-          env[variable] = instance.configDir
+        const env = installConfigEnv(harness, instance, input.homeDir)
         return {
           harness,
           instanceId: instance?.id ?? null,
@@ -318,6 +339,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
           ...(instance?.workspaceStrategy
             ? { workspaceStrategy: instance.workspaceStrategy }
             : {}),
+          ...(target.omitModelFlag ? { omitModelFlag: true } : {}),
         }
       }
       const candidates = matching.length ? matching.map(routeFor) : [routeFor()]
@@ -325,7 +347,7 @@ export function resolveLaunchTarget(input: Input): ResolvedLaunch {
       return {
         route,
         candidates,
-        label: `${route.instanceId ?? harness}·${model}${route.instanceId && effort ? `·${effort}` : ''}`,
+        label: `${route.instanceId ?? harness}${model ? `·${model}` : ''}${route.instanceId && effort ? `·${effort}` : ''}`,
         warnings,
       }
     }
@@ -373,10 +395,7 @@ export async function resolveLaunchWithSdk(
   for (const instance of Object.values(accounts.instances)) {
     const harness = launchHarnessId(instance.harness)
     if (!harness) continue
-    const variable = ACCOUNT_CONFIG_VARIABLES[harness]
-    const installEnv = { ...instance.env }
-    if (variable && instance.configDir && !installEnv[variable])
-      installEnv[variable] = instance.configDir
+    const installEnv = installConfigEnv(harness, instance, env.homeDir)
     const models = await resolveHarnessModels(
       harness,
       instance.accountKey,
@@ -417,13 +436,29 @@ export async function resolveLaunchWithSdk(
           const result = await client.delivery.catalog.resolve(orgId, {
             modelKey: model,
           })
-          return result.data === null ? undefined : (result.data.model?.familyKey ?? null)
+          return result.data === null
+            ? undefined
+            : (result.data.model?.familyKey ?? null)
         },
       })
     )
   }
+  const availableHarnesses = (
+    await Promise.all(
+      Object.entries(HARNESS_LAUNCH_PROFILES).map(async ([harness, config]) =>
+        (await findBinary(env, config.binaries)) ? harness : null
+      )
+    )
+  ).filter((harness): harness is HarnessId => harness !== null)
   return mapResolvedLaunch(
-    resolveLaunchTarget({ ...input, accounts, localModels, modelFamilies })
+    resolveLaunchTarget({
+      ...input,
+      accounts,
+      localModels,
+      modelFamilies,
+      availableHarnesses,
+      homeDir: env.homeDir,
+    })
   )
 }
 

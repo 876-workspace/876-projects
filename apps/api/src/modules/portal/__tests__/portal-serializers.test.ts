@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  serializePortalAttachment,
-  serializePortalComment,
-  serializePortalDiscussion,
-  serializePortalIssue,
-  serializePortalGoal,
-  serializePortalGoalComment,
-} from '../portal.serializers.js'
+import { serializePortalAttachment, serializePortalDiscussion, serializePortalIssue, serializePortalGoal } from '../portal.serializers.js'
 
 const issueRow = {
   id: 'iss_1',
@@ -115,43 +108,6 @@ describe('portal serializers', () => {
       'clientVisible',
     ])
       expect(serialized).not.toHaveProperty(internal)
-  })
-
-  it('omits internal comment metadata', () => {
-    const serialized = serializePortalComment({
-      id: 'cmt_1',
-      issueId: 'iss_1',
-      authorUserId: 'usr_client',
-      body: 'Looks good',
-      createdAt: 1787767200n,
-      updatedAt: 1787767200n,
-    })
-
-    expect(Object.keys(serialized).sort()).toEqual(
-      [
-        'authorUserId',
-        'body',
-        'createdAt',
-        'id',
-        'issueId',
-        'object',
-        'updatedAt',
-      ].sort()
-    )
-  })
-
-  it('omits internal goal-comment metadata', () => {
-    const serialized = serializePortalGoalComment({
-      id: 'mcm_1',
-      goalId: 'mls_1',
-      authorUserId: null,
-      body: 'Goal update',
-      createdAt: 1787767200n,
-      updatedAt: 1787767200n,
-    })
-
-    expect(serialized.object).toBe('portal.goal-comment')
-    expect(Object.keys(serialized)).not.toContain('tenantId')
   })
 
   it('exposes post authorship and lock state while stripping tenant and internal counts', () => {

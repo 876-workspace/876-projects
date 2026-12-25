@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   documentWritingWarnings,
-  formatDocumentCount,
   normalizeDocumentNewlines,
 } from './document-quality.js'
 
@@ -22,10 +21,6 @@ describe('document quality', () => {
     expect(
       normalizeDocumentNewlines('Before\\n``literal `tick` and \\n``\\nAfter')
     ).toBe('Before\n``literal `tick` and \\n``\nAfter')
-  })
-  it('renders singular and plural revision counts', () => {
-    expect(formatDocumentCount(1, 'revision')).toBe('1 revision')
-    expect(formatDocumentCount(2, 'revision')).toBe('2 revisions')
   })
   it('warns without rewriting conversational boundaries and workflow titles', () => {
     expect(

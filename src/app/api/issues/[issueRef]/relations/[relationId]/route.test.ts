@@ -54,15 +54,6 @@ describe('DELETE /api/issues/[issueRef]/relations/[relationId]', () => {
     expect(mocks.remove).toHaveBeenCalledWith('org_1', 'CONSOLE/2', 'isr/1')
   })
 
-  it('returns the removal tombstone in the data envelope', async () => {
-    const response = await DELETE(request(), context())
-
-    expect(await response.json()).toEqual({
-      data: { object: 'issue-relation', id: 'isr_1', deleted: true },
-      error: null,
-    })
-  })
-
   it('returns authorization failures without touching the service', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 403 }),

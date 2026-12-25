@@ -323,6 +323,25 @@ export async function listNotificationsForUser(
   return rows as unknown as NotificationRow[]
 }
 
+export function countUnreadNotifications(tenantId: string, userId: string) {
+  return prisma.notification.count({
+    where: { tenantId, userId, readAt: null },
+  })
+}
+
+/** What each unread notification is about, newest first, as the list reads. */
+export function listUnreadNotificationSubjects(
+  tenantId: string,
+  userId: string
+) {
+  return prisma.notification.findMany({
+    where: { tenantId, userId, readAt: null },
+    orderBy: [{ createdAt: 'desc' }],
+    take: 100,
+    select: { subjectType: true, subjectId: true },
+  })
+}
+
 export async function retrieveNotification(
   tenantId: string,
   id: string

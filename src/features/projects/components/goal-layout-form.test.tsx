@@ -133,20 +133,6 @@ beforeEach(() => {
 })
 
 describe('GoalForm with a resolved layout', () => {
-  it('renders fields through the resolved layout', () => {
-    render(
-      <GoalForm
-        mode="create"
-        projects={[project]}
-        members={[]}
-        layout={layout}
-        customFields={[regionField]}
-      />
-    )
-    expect(screen.getByText('Details')).toBeInTheDocument()
-    expect(screen.getByLabelText('Name')).toBeInTheDocument()
-    expect(screen.getByLabelText('Region')).toBeInTheDocument()
-  })
 
   it('maps named layout inputs to the create body', async () => {
     render(

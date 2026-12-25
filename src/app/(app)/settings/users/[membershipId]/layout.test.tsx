@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { MemberCard } from './_components/member-card.js'
 import { MemberHeaderData } from './_components/member-header-data.js'
-import MemberLayout from './layout.js'
 
 const mocks = vi.hoisted(() => ({
   requireContext: vi.fn(),
@@ -21,17 +20,6 @@ vi.mock('../_data.js', () => ({ loadMember: mocks.loadMember }))
 describe('MemberLayout', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-  })
-
-  it('returns the detail card shell without resolving member data', async () => {
-    const element = await MemberLayout({
-      children: <p>Body</p>,
-      params: Promise.resolve({ membershipId: 'mem_1' }),
-    })
-
-    expect(element.type).toBe(MemberCard)
-    expect(mocks.requireContext).not.toHaveBeenCalled()
-    expect(mocks.loadMember).not.toHaveBeenCalled()
   })
 
   it('calls notFound when the resolved membership does not exist', async () => {

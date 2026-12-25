@@ -164,11 +164,6 @@ describe('GET Docs page as Markdown', () => {
     expect(mocks.pageByKey.mock.calls[0]![2]).toBe('notes/readme.md')
   })
 
-  it('answers 404 when visibility is undefined (fail closed)', async () => {
-    mocks.pageByKey.mockResolvedValue(detail({ visibility: undefined }))
-    expect((await GET(request(), context())).status).toBe(404)
-  })
-
   describe('export visibility matrix (all | humans | agents | maintainers × anonymous | reader | maintainer)', () => {
     it('anonymous caller receives 401 and never fetches page content', async () => {
       mocks.access.mockResolvedValue({

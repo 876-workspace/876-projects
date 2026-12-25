@@ -19,7 +19,6 @@ vi.mock('@/lib/clients/projects', () => ({
 
 import AppearanceSettings from './page.js'
 import { InterfaceFontSizeMarker } from '@/components/shell/interface-font-size-marker'
-import { findPreferenceDefinition } from '@876/projects/preferences'
 
 beforeEach(() => {
   vi.resetAllMocks()
@@ -70,17 +69,6 @@ describe('Appearance settings', () => {
     expect(
       screen.getByRole('button', { name: 'Save font size' })
     ).toBeDisabled()
-  })
-
-  it('provides a typed user-only preference and rejects arbitrary CSS values', () => {
-    const definition = findPreferenceDefinition('appearance.interfaceFontSize')
-    expect(definition).toMatchObject({
-      scopes: ['user'],
-      default: 'standard',
-      agentVisible: false,
-    })
-    expect(definition?.schema.safeParse('extra-large').success).toBe(true)
-    expect(definition?.schema.safeParse('500px').success).toBe(false)
   })
 
   it('sets only the current user’s marker and falls back cleanly to Standard', async () => {

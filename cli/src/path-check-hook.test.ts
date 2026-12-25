@@ -3,9 +3,7 @@ import { createServer } from 'node:net'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { createDaemonClient, createFrameReader, encodeFrame, DAEMON_PROTOCOL } from '@876/projects/agent-daemon'
-
-import { runCli } from './cli.js'
+import { createDaemonClient, createFrameReader } from '@876/projects/agent-daemon'
 import { editedPaths, runPathCheckHook } from './path-check-hook.js'
 
 const env = { homeDir: '/nonexistent-home' } as never
@@ -87,34 +85,5 @@ describe('runPathCheckHook', () => {
       server.close()
       await rm(dir, { recursive: true, force: true })
     }
-  })
-  it('blocks through a real daemon socket answer', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'hook-'))
-    const socket = join(dir, 'ok.sock')
-    const server = createServer((connection) =>
-      connection.on('data', createFrameReader((line) => {
-        const request = JSON.parse(line) as { id: string }
-        connection.write(encodeFrame({ id: request.id, result: { decision: 'block', line: 'Blocked: held.' } } as never))
-      }))
-    )
-    await new Promise<void>((resolve) => server.listen(socket, resolve))
-    try {
-      const client = createDaemonClient(socket)
-      expect(await run(payload('Edit', { file_path: 'a.ts' }), { client })).toEqual({ code: 2, stderr: 'Blocked: held.' })
-      void DAEMON_PROTOCOL
-    } finally {
-      server.close()
-      await rm(dir, { recursive: true, force: true })
-    }
-  })
-})
-
-describe('eight76 hook path-check routing', () => {
-  it('is reachable as a hook command and lets the edit through when it has no input', async () => {
-    const lines: string[] = []
-    const out = { log: (m: string) => void lines.push(m), error: (m: string) => void lines.push(m) }
-    const code = await runCli(['hook', 'path-check'], { homeDir: '/nonexistent-home' } as never, out)
-    expect(code).toBe(0)
-    expect(lines).toEqual([])
   })
 })

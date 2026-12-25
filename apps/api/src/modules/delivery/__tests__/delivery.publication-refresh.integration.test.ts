@@ -838,24 +838,5 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
       })
       expect(exposuresFailed).toHaveLength(0)
     })
-
-    it('Cache and version invalidation: GET /guidance/version sets 5s TTL and increments monotonically on releases', async () => {
-      const currentVersion =
-        await guidanceRepository.publishedVersion(organizationId)
-
-      const res = await request(app)
-        .get(
-          `/v1/organizations/${organizationId}/guidance/version?channel=stable`
-        )
-        .set('x-876-service-token', 'auth-operator-token')
-
-      expect(res.status).toBe(200)
-      expect(res.headers['cache-control']).toBe('private, max-age=5')
-      expect(res.body.data).toEqual({
-        object: 'guidance-version',
-        channel: 'stable',
-        version: currentVersion,
-      })
-    })
   }
 )

@@ -1,10 +1,18 @@
 import { Router } from 'express'
+import { accessStartArgsSchema } from '@876/projects/host-contracts/access'
 import * as contracts from '@876/projects/host-contracts/platform'
+import { accessStart } from './access.service.js'
 import * as service from './platform.service.js'
 import { hostRoute } from './host-route.js'
 
 export function createPlatformHostRouter() {
   const router = Router()
+  hostRoute(
+    router,
+    '/platform/access/start',
+    accessStartArgsSchema,
+    accessStart
+  )
   hostRoute(
     router,
     '/platform/users/retrieve',

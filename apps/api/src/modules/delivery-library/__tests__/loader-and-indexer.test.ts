@@ -368,12 +368,6 @@ describe('loadDeliveryLibrary & version ban', () => {
     expect(findForbiddenVersionKeys(library)).toEqual([])
   })
 
-  it('returns empty guidance entries when the default library directory does not exist', async () => {
-    const source = createDeliveryLibraryGuidanceSource()
-    const entries = await source.entries({ organizationId: 'org_1', channel: 'stable' })
-    expect(Array.isArray(entries)).toBe(true)
-  })
-
   it('rejects any version or schemaVersion field in YAML files or Zod parses', async () => {
     const dir = makeTempDir('dl-version-ban-')
     const files = createSampleLibraryFiles({

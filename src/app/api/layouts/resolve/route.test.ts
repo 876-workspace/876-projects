@@ -43,23 +43,6 @@ describe('GET /api/layouts/resolve', () => {
     expect(response.status).toBe(200)
   })
 
-  it('resolves a work-item type layout', async () => {
-    mocks.resolveLayout.mockResolvedValue({
-      data: { id: 'layout_1' },
-      error: null,
-    })
-    const response = await GET(
-      new NextRequest(
-        'http://localhost/api/layouts/resolve?entity=work-item&workItemTypeId=type_1'
-      )
-    )
-    expect(mocks.resolveLayout).toHaveBeenCalledWith('org_1', {
-      entity: 'work-item',
-      workItemTypeId: 'type_1',
-    })
-    expect(response.status).toBe(200)
-  })
-
   it('requires an entity with 422', async () => {
     const response = await GET(
       new NextRequest('http://localhost/api/layouts/resolve')

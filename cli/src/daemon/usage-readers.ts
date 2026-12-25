@@ -1,8 +1,17 @@
 import { createHash } from 'node:crypto'
 import { z } from 'zod'
 
-import { createBucketMap, windowKindFromMinutes, type BucketMap } from './buckets.js'
-import { normalizeAgyTier, normalizeCodexPlan } from './plan-label.js'
+import {
+  createBucketMap,
+  windowKindFromMinutes,
+  type BucketMap,
+} from './buckets.js'
+import {
+  normalizeAgyTier,
+  normalizeCodexPlan,
+  normalizeGrokPlan,
+  type DetectedPlan,
+} from './plan-label.js'
 import { parseQuotaReset } from './quota.js'
 import type { LimitConfidence } from '@876/projects/usage-ledger'
 import type { LedgerRow } from './usage-ledger.js'
@@ -202,7 +211,8 @@ export function readCodexRollout(
       if (taken.has(windowKind)) continue
       taken.add(windowKind)
       const resetsAt =
-        typeof window.resets_at === 'number' && Number.isInteger(window.resets_at)
+        typeof window.resets_at === 'number' &&
+        Number.isInteger(window.resets_at)
           ? window.resets_at
           : null
       const rawLimitId = (lastRateLimits as { limit_id?: unknown }).limit_id
@@ -214,8 +224,7 @@ export function readCodexRollout(
         windowKind,
         windowMinutes: minutes,
         scope: 'account',
-        rawId:
-          typeof rawLimitId === 'string' && rawLimitId ? rawLimitId : null,
+        rawId: typeof rawLimitId === 'string' && rawLimitId ? rawLimitId : null,
         scopeModel: null,
         unit: 'percent',
         used: usedPercent,
@@ -234,6 +243,101 @@ export function readCodexRollout(
     observations,
     limits,
     planType: normalizeCodexPlan(lastRateLimits?.plan_type),
+  }
+}
+
+const GROK_PRINCIPAL_RE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/
+
+/**
+ * The principal a Grok auth answer names. A team principal is the team id.
+ * Email, name and picture are ignored.
+ */
+export function grokPrincipalId(result: unknown): string | null {
+  if (!result || typeof result !== 'object') return null
+  const record = result as Record<string, unknown>
+  const type =
+    typeof record.principalType === 'string'
+      ? record.principalType.trim().toLowerCase()
+      : ''
+  const chosen = type === 'team' ? record.teamId : record.principalId
+  if (typeof chosen !== 'string') return null
+  const id = chosen.trim()
+  return GROK_PRINCIPAL_RE.test(id) ? id : null
+}
+
+export type GrokBillingRead =
+  | { ok: true; row: LedgerRow; plan: DetectedPlan | null }
+  | { ok: false; message: string }
+
+/** One weekly (or other) credit window from `_x.ai/billing`. Prepaid balance is omitted. */
+export function readGrokBilling(
+  result: unknown,
+  ctx: {
+    accountRef: string
+    observedAt: number
+    confidence?: LimitConfidence
+    buckets?: BucketMap
+  }
+): GrokBillingRead {
+  if (!result || typeof result !== 'object')
+    return {
+      ok: false,
+      message: 'The billing response had an unexpected shape',
+    }
+  const record = result as Record<string, unknown>
+  const config =
+    record.config && typeof record.config === 'object'
+      ? (record.config as Record<string, unknown>)
+      : null
+  const usedPercent = config?.creditUsagePercent
+  if (
+    typeof usedPercent !== 'number' ||
+    !Number.isFinite(usedPercent) ||
+    usedPercent < 0
+  )
+    return { ok: false, message: 'The billing response had no usage percent' }
+  const period =
+    config?.currentPeriod && typeof config.currentPeriod === 'object'
+      ? (config.currentPeriod as Record<string, unknown>)
+      : null
+  const start =
+    typeof period?.start === 'string' ? Date.parse(period.start) : NaN
+  const end = typeof period?.end === 'string' ? Date.parse(period.end) : NaN
+  const resetsAt = Number.isFinite(end) ? Math.floor(end / 1000) : null
+  const weekly = period?.type === 'USAGE_PERIOD_TYPE_WEEKLY'
+  let windowKind = 'unknown'
+  let windowMinutes: number | null = null
+  if (weekly) {
+    windowKind = 'weekly'
+    windowMinutes = 10080
+  } else if (Number.isFinite(start) && Number.isFinite(end) && end >= start) {
+    windowMinutes = Math.max(1, Math.round((end - start) / 60_000))
+    windowKind = windowKindFromMinutes(windowMinutes)
+  }
+  const buckets = ctx.buckets ?? createBucketMap()
+  const planLabel = normalizeGrokPlan(record.subscription_tier)
+  return {
+    ok: true,
+    plan: planLabel ? { label: planLabel, source: 'grok-billing' } : null,
+    row: {
+      harnessKey: 'grok',
+      accountRef: ctx.accountRef,
+      bucket: buckets.bucketOf('grok', null),
+      windowKind,
+      windowMinutes,
+      scope: 'account',
+      rawId: 'grok-weekly',
+      scopeModel: null,
+      unit: 'percent',
+      used: usedPercent,
+      limit: 100,
+      state: usedPercent >= 100 ? 'exhausted' : 'available',
+      provenance: 'reported',
+      confidence: ctx.confidence ?? 'high',
+      usedPercent,
+      resetsAt,
+      observedAt: ctx.observedAt,
+    },
   }
 }
 
@@ -333,14 +437,19 @@ function parseAgyUsageJson(output: string): Record<string, unknown> | null {
     if (!text.trimStart().startsWith('{')) continue
     try {
       const parsed: unknown = JSON.parse(text)
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) continue
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+        continue
       const record = parsed as Record<string, unknown>
       const command =
-        record.command && typeof record.command === 'object' && !Array.isArray(record.command)
+        record.command &&
+        typeof record.command === 'object' &&
+        !Array.isArray(record.command)
           ? (record.command as Record<string, unknown>)
           : null
       const data =
-        command?.data && typeof command.data === 'object' && !Array.isArray(command.data)
+        command?.data &&
+        typeof command.data === 'object' &&
+        !Array.isArray(command.data)
           ? (command.data as Record<string, unknown>)
           : null
       if (Array.isArray(data?.groups)) return record
@@ -408,7 +517,10 @@ export function readAgyUsage(
   }
 ): LedgerRow[] {
   const parsed = parseAgyUsageJson(output)
-  const groups = (parsed?.command as { data?: { groups?: Array<Record<string, unknown>> } } | undefined)?.data?.groups
+  const groups = (
+    parsed?.command as
+      { data?: { groups?: Array<Record<string, unknown>> } } | undefined
+  )?.data?.groups
   if (!groups) return []
   const buckets = ctx.buckets ?? createBucketMap()
   const rows: LedgerRow[] = []
@@ -637,9 +749,17 @@ function decimalDifference(
 ): number | null {
   const left = a?.trim()
   const right = b?.trim()
-  if (!left || !right || !DECIMAL_AMOUNT.test(left) || !DECIMAL_AMOUNT.test(right))
+  if (
+    !left ||
+    !right ||
+    !DECIMAL_AMOUNT.test(left) ||
+    !DECIMAL_AMOUNT.test(right)
+  )
     return null
-  const places = Math.max(left.split('.')[1]?.length ?? 0, right.split('.')[1]?.length ?? 0)
+  const places = Math.max(
+    left.split('.')[1]?.length ?? 0,
+    right.split('.')[1]?.length ?? 0
+  )
   const scaled = (value: string) => {
     const [whole = '0', fraction = ''] = value.replace('-', '').split('.')
     const units = BigInt(whole + fraction.padEnd(places, '0'))
@@ -664,9 +784,10 @@ function resetTimeSeconds(raw: string | null | undefined): number | null {
  * unreadably or backwards is `unknown`. 300, 1440 and 10080 minutes use the
  * ledger's well-known names.
  */
-function vercelGatewayWindow(
-  window: { started_at?: string | null; resets_at?: string | null }
-): { windowKind: string; windowMinutes: number | null } {
+function vercelGatewayWindow(window: {
+  started_at?: string | null
+  resets_at?: string | null
+}): { windowKind: string; windowMinutes: number | null } {
   if (window.started_at == null && window.resets_at == null)
     return { windowKind: 'five_hour', windowMinutes: 300 }
   const startedAt = resetTimeSeconds(window.started_at)
@@ -686,7 +807,10 @@ function vercelGatewayWindow(
 }
 
 /** Used over limit as a percentage, unrounded; formatting rounds. */
-function gatewayPercent(used: number | null, limit: number | null): number | null {
+function gatewayPercent(
+  used: number | null,
+  limit: number | null
+): number | null {
   if (used === null || limit === null || limit <= 0) return null
   return Math.min(100, Math.max(0, (used / limit) * 100))
 }
@@ -708,7 +832,11 @@ async function readVercelGatewayUsageResult(input: {
   baseUrl?: string
   signal?: AbortSignal
 }): Promise<VercelGatewayUsageResult> {
-  const none: VercelGatewayUsageResult = { rows: [], passLabel: 'AI Gateway credits', ok: false }
+  const none: VercelGatewayUsageResult = {
+    rows: [],
+    passLabel: 'AI Gateway credits',
+    ok: false,
+  }
   const apiKey = (input.env ?? process.env)[input.apiKeyEnv]?.trim()
   if (!apiKey) return none
   const fetcher = input.fetch ?? globalThis.fetch
@@ -780,7 +908,9 @@ async function readVercelGatewayUsageResult(input: {
         limit: windowLimit,
         resetsAt: resetTimeSeconds(window.resets_at),
         state:
-          windowUsed !== null && windowLimit !== null && windowUsed >= windowLimit
+          windowUsed !== null &&
+          windowLimit !== null &&
+          windowUsed >= windowLimit
             ? 'exhausted'
             : 'available',
       })
@@ -829,7 +959,11 @@ async function readVercelGatewayUsageResult(input: {
       state: 'available',
     })
   }
-  return { rows: limits, passLabel: tokenPass ? 'Token Pass' : 'AI Gateway credits', ok: true }
+  return {
+    rows: limits,
+    passLabel: tokenPass ? 'Token Pass' : 'AI Gateway credits',
+    ok: true,
+  }
 }
 
 export async function readVercelGatewayUsage(input: {
@@ -848,14 +982,17 @@ export async function readVercelGatewayUsage(input: {
   return (await readVercelGatewayUsageResult(input)).rows
 }
 
-
 function openRouterResetSeconds(
   value: string | null | undefined,
   observedAt = Math.floor(Date.now() / 1000)
 ): number | null {
   if (!value) return null
   const normalized = value.trim().toLowerCase()
-  if (normalized === 'daily' || normalized === 'weekly' || normalized === 'monthly') {
+  if (
+    normalized === 'daily' ||
+    normalized === 'weekly' ||
+    normalized === 'monthly'
+  ) {
     const nowDate = new Date(observedAt * 1000)
     if (normalized === 'daily') {
       return Math.floor(
@@ -901,7 +1038,10 @@ function openRouterWindowKind(limitReset: string | null | undefined): {
   }
 }
 
-function percentFromAmounts(used: number | null, limit: number | null): number | null {
+function percentFromAmounts(
+  used: number | null,
+  limit: number | null
+): number | null {
   if (used === null || limit === null || limit <= 0) return null
   return Math.round(Math.min(100, Math.max(0, (used / limit) * 100)) * 10) / 10
 }
@@ -940,7 +1080,9 @@ export async function readOpenRouterUsage(input: {
 
   const keyRes = await fetcher(`${baseUrl}/key`, { headers }).catch(() => null)
   if (keyRes?.ok) {
-    const body = (await keyRes.json().catch(() => null)) as OpenRouterKeyResponse | null
+    const body = (await keyRes
+      .json()
+      .catch(() => null)) as OpenRouterKeyResponse | null
     const data = body?.data
     if (data && typeof data === 'object') {
       const limit =
@@ -991,7 +1133,8 @@ export async function readOpenRouterUsage(input: {
       const freeDaily = data.free_model_daily_requests
       if (freeDaily && typeof freeDaily === 'object') {
         const freeLimit =
-          typeof freeDaily.limit === 'number' && Number.isFinite(freeDaily.limit)
+          typeof freeDaily.limit === 'number' &&
+          Number.isFinite(freeDaily.limit)
             ? freeDaily.limit
             : null
         const freeRemaining =
@@ -1063,7 +1206,10 @@ export async function readOpenRouterUsage(input: {
         used: totalUsage,
         limit: totalCredits,
         usedPercent: percentFromAmounts(totalUsage, totalCredits),
-        state: totalCredits > 0 && totalUsage >= totalCredits ? 'exhausted' : 'available',
+        state:
+          totalCredits > 0 && totalUsage >= totalCredits
+            ? 'exhausted'
+            : 'available',
         provenance: 'reader',
         confidence,
         resetsAt: null,

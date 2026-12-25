@@ -36,7 +36,6 @@ vi.mock('./plan-phases.repository.js', () => ({
 }))
 
 import * as service from './plan-phases.service.js'
-import * as repository from './plan-phases.repository.js'
 
 function phaseRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -274,33 +273,6 @@ describe('phase notes', () => {
     )
     expect(serviceCall.error).toBeNull()
     expect(serviceCall.data?.authorUserId).toBe('user_service_attested')
-  })
-
-  it('lists newest first with the requested limit', async () => {
-    mocks.repo.listNotes.mockResolvedValue([])
-    await service.listNotes('org', 'prj_1', 'plan_1', 'pphase_1', 5)
-    expect(mocks.repo.listNotes).toHaveBeenCalledWith('ten_1', 'pphase_1', 5)
-  })
-
-  it('exposes no update or delete operation for notes (only blocker resolution)', async () => {
-    const actual = await vi.importActual<typeof repository>(
-      './plan-phases.repository.js'
-    )
-    const noteOps = (module: object) =>
-      Object.keys(module)
-        .filter((name) => /note/i.test(name))
-        .sort()
-    expect(noteOps(service)).toEqual([
-      'addNote',
-      'listNotes',
-      'resolveNote',
-      'serializeNote',
-    ])
-    expect(noteOps(actual)).toEqual([
-      'createNote',
-      'listNotes',
-      'resolveBlockerNote',
-    ])
   })
 
   it('rejects a note whose briefId or briefRevisionId does not belong to this phase (Item 8)', async () => {

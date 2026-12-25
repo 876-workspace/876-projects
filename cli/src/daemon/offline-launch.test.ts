@@ -165,6 +165,43 @@ describe('offline eight76 launches', () => {
             )
           return Response.json({ data: { updated: true }, error: null })
         }
+        if (path.endsWith('/ai-catalog/harness-models'))
+          return Response.json({
+            data: {
+              object: 'list',
+              data: [
+                {
+                  object: 'projects.ai-harness-model',
+                  id: 'hm_codex_gpt-5',
+                  harnessKey: 'codex',
+                  modelKey: 'gpt-5',
+                  routeKey: null,
+                  rawModelIdentifier: 'gpt-5',
+                  displayName: 'GPT-5',
+                  status: 'active',
+                  optionDescriptors: [
+                    {
+                      type: 'select',
+                      semanticKey: 'reasoning.effort',
+                      rawKey: 'effort',
+                      options: ['low', 'high'],
+                    },
+                  ],
+                  impliedOptions: {},
+                  sourceKey: null,
+                  firstSeenAt: null,
+                  lastSeenAt: 1,
+                  lastVerifiedAt: null,
+                  createdAt: 0,
+                  updatedAt: 0,
+                },
+              ],
+              has_more: false,
+              total_count: 1,
+              url: path,
+            },
+            error: null,
+          })
         if (path.endsWith('/projects'))
           return Response.json({
             data: { object: 'list', data: [], has_more: false, url: path },
@@ -310,7 +347,7 @@ describe('offline eight76 launches', () => {
     }
   })
 
-  it('launches an unknown model from an install without profiles', async () => {
+  it('refuses an unknown model when no tool is named and none lists it', async () => {
     await writeAccountsConfig(home, {
       accounts: {},
       instances: {
@@ -334,61 +371,65 @@ describe('offline eight76 launches', () => {
           attach: async () => ({ pid: 12345, startTime: null }),
         }
       )
-    ).toBe(0)
-    expect(
-      errors.some(
-        (line) => line.includes('unknown-new-model') && line.includes('launch')
-      )
-    ).toBe(true)
-    expect(await readOfflineExecution(home, id)).toMatchObject({
-      harness: 'codex',
-      model: 'unknown-new-model',
-      request: {
-        target: { harness: 'codex', model: 'unknown-new-model', account: 'local' },
-      },
-    })
+    ).toBe(1)
+    const payload = JSON.parse(lines.at(-1) ?? '') as { error?: string }
+    expect(payload.error).toContain('unknown-new-model')
+    expect(payload.error).toContain('--harness')
+    expect(await readOfflineExecution(home, id)).toBeNull()
   })
 
-  it('does not start an offline delegate whose predecessors cannot be checked', async () => {
+  it('does not start a delegate when Projects is unreachable, so named predecessors are never checked locally', async () => {
+    apiState = 'offline'
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
     const code = await cli(
       'delegate',
       '--task',
       'Work after two predecessors',
-      ...launchTarget(),
+      '--harness',
+      'codex',
+      '--model',
+      'gpt-5',
+      '--access',
+      'trusted',
+      '--cwd',
+      home,
       '--after',
       'agex_first',
       '--after',
       'agex_second',
-      '--wait',
       '--json'
     )
 
     expect(code).toBe(1)
-    expect(lines.map((line) => JSON.parse(line))).toEqual([
-      {
-        ok: false,
-        error:
-          'A local 876 daemon is required to queue a delegation with --after.',
-      },
-    ])
+    expect(JSON.parse(lines[0]!)).toEqual({
+      ok: false,
+      kind: 'recipe-failed',
+      error: 'No internet connection. Check your connection and try again.',
+    })
     expect(await readdir(state).catch(() => [])).not.toContain('runs')
   })
 
-  it('launches delegate on 402 and syncs once the parent is supplied', async () => {
+  it('launches a run on 402 and syncs once the parent is supplied', async () => {
     vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
     expect(
       await cli(
-        'delegate',
-        '--task',
-        'Fix a defect',
+        'run',
         ...launchTarget(),
-        '--wait',
-        '--json'
+        '--name',
+        'quota-402',
+        '--json',
+        '--',
+        'Fix a defect'
       )
     ).toBe(0)
-    const { localExecutionId: id, logFile } = JSON.parse(lines[0]!)
-    expect(errors[0]).toContain('402 payment/quota')
+    const { localExecutionId: id, logFile, pid } = JSON.parse(lines[0]!)
+    // The model is checked before the outage notice, and the unreachable
+    // catalog cannot confirm it, so that warning is printed first.
+    expect(errors[0]).toContain('is not in the AI catalog')
+    expect(errors[1]).toContain('402 payment/quota')
+    await vi.waitFor(async () =>
+      expect(await isProcessAlive(pid, null)).toBe(false)
+    )
     const record = await readOfflineExecution(home, id)
     expect(record).toMatchObject({
       harness: 'codex',
@@ -426,21 +467,39 @@ describe('offline eight76 launches', () => {
   it.skipIf(process.platform !== 'linux')(
     'records the signal when waiting for a killed worker',
     async () => {
-      vi.stubEnv('PROJECTS_EXECUTION_ID', 'agex_caller')
+      await writeAccountsConfig(home, {
+        accounts: {},
+        instances: {
+          local: { id: 'local', harness: 'codex', accountKey: 'local' },
+        },
+      })
       await writeFile(join(home, 'codex'), '#!/bin/sh\nkill -KILL $$\n', {
         mode: 0o700,
       })
+      const localExecutionId = newOfflineExecutionId()
       expect(
-        await cli(
-          'delegate',
-          '--task',
-          'Work',
-          ...launchTarget(),
-          '--wait',
-          '--json'
+        await launchOffline(
+          env,
+          {
+            log: (line) => lines.push(line),
+            error: (line) => errors.push(line),
+          },
+          {
+            id: localExecutionId,
+            organizationId: 'org_1',
+            outage: 'offline',
+            access: 'standard',
+            parentExecutionId: 'agex_caller',
+            cwd: home,
+            request: {
+              task: 'Work',
+              target: { harness: 'codex', model: 'gpt-5', effort: 'high' },
+            },
+            json: true,
+            waitMs: 5_000,
+          }
         )
       ).toBe(1)
-      const { localExecutionId } = JSON.parse(lines[0]!)
       expect(
         (await readOfflineExecution(home, localExecutionId))?.exit
       ).toEqual({ code: null, signal: 'SIGKILL', exitedAt: expect.any(Number) })
@@ -487,16 +546,17 @@ describe('offline eight76 launches', () => {
     expect(await readOfflineExecution(home, id)).toBeNull()
   })
 
-  it('syncs a delegate with a parent hint on daemon startup', async () => {
+  it('syncs a run with a parent hint on daemon startup', async () => {
     vi.stubEnv('PROJECTS_PARENT_SESSION', 'agex_original')
     expect(
       await cli(
-        'delegate',
-        '--task',
-        'Work',
+        'run',
         ...launchTarget(),
-        '--wait',
-        '--json'
+        '--name',
+        'parent-hint',
+        '--json',
+        '--',
+        'Work'
       )
     ).toBe(0)
     const { localExecutionId: id } = JSON.parse(lines[0]!)
@@ -533,7 +593,16 @@ describe('offline eight76 launches', () => {
         'delegate',
         '--task',
         'Work',
-        ...launchTarget(),
+        '--harness',
+        'codex',
+        '--model',
+        'gpt-5',
+        '--effort',
+        'high',
+        '--access',
+        'trusted',
+        '--cwd',
+        home,
         '--parent',
         'agex_missing'
       )
@@ -551,7 +620,15 @@ describe('offline eight76 launches', () => {
       )
     ).toBe(1)
     expect(lines).toEqual([
-      'Error [projects/execution-parent-not-found]: Parent execution was not found.',
+      JSON.stringify(
+        {
+          ok: false,
+          kind: 'recipe-failed',
+          error: 'Parent execution was not found.',
+        },
+        null,
+        2
+      ),
       'Error [projects/execution-parent-not-found]: Parent execution was not found.',
     ])
     await expect(readdir(state)).rejects.toMatchObject({ code: 'ENOENT' })
@@ -575,7 +652,9 @@ describe('offline eight76 launches', () => {
       expect(await isProcessAlive(pid, null)).toBe(false)
     )
     const loggedArgs = (await readFile(logFile, 'utf8')).split(/\r?\n/)
-    expect(loggedArgs).not.toContain('--dangerously-bypass-approvals-and-sandbox')
+    expect(loggedArgs).not.toContain(
+      '--dangerously-bypass-approvals-and-sandbox'
+    )
   })
 
   describe('worker access', () => {

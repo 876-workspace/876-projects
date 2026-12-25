@@ -1,9 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
-  retrieve: vi.fn(),
-  resolveEnabledFeatures: vi.fn(),
-  resolvePlatformAppId: vi.fn(),
+  start: vi.fn(),
   modulesList: vi.fn(),
   tenantsEnsure: vi.fn(),
 }))
@@ -12,17 +10,7 @@ vi.mock('react', async () => {
   const actual = await vi.importActual<typeof import('react')>('react')
   return { ...actual, cache: <T>(fn: T) => fn }
 })
-vi.mock('@/lib/clients/account', () => ({
-  getAccount: async () => ({
-    appMemberships: { me: { retrieve: mocks.retrieve } },
-  }),
-}))
-vi.mock('@/lib/features', () => ({
-  resolveEnabledFeatures: mocks.resolveEnabledFeatures,
-}))
-vi.mock('@/lib/clients/platform-app', () => ({
-  resolvePlatformAppId: mocks.resolvePlatformAppId,
-}))
+vi.mock('./access-start.js', () => ({ getAccessStart: mocks.start }))
 vi.mock('@/lib/clients/projects', () => ({
   projects: {
     get modules() {
@@ -49,59 +37,69 @@ function membership(overrides: Record<string, unknown> = {}) {
   }
 }
 
+/** The request's one access answer, for the person and organization asked. */
+function answers(
+  userId: string,
+  organizationId: string,
+  overrides: Record<string, unknown> = {}
+) {
+  mocks.start.mockResolvedValue({
+    data: {
+      user: { id: userId, status: 'active' },
+      organizationId,
+      subscription: { app_id: 'rap_crm', status: 'active' },
+      membership: membership(),
+      features: [],
+      modules: [],
+      modulesErrorCode: null,
+      ...overrides,
+    },
+    error: null,
+  })
+}
+
 beforeEach(() => {
   vi.clearAllMocks()
-  mocks.resolvePlatformAppId.mockResolvedValue('rap_crm')
-  mocks.resolveEnabledFeatures.mockResolvedValue([])
-  mocks.modulesList.mockResolvedValue({ data: { data: [] }, error: null })
   mocks.tenantsEnsure.mockResolvedValue({
     data: { id: 'prjten_1' },
     error: null,
   })
+  mocks.modulesList.mockResolvedValue({ data: { data: [] }, error: null })
 })
 
 describe('Projects access context', () => {
-  it('uses effective permissions unchanged', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
+  it('uses effective permissions unchanged, with no other read', async () => {
+    answers('user_1', 'org_1')
     await expect(
       resolveAccessContext('user_1', 'org_1')
     ).resolves.toMatchObject({
       status: 'ok',
       context: { permissions: ['requests.view', 'customers.view'] },
     })
+    expect(mocks.modulesList).not.toHaveBeenCalled()
   })
-  it('uses the self-scoped membership endpoint with exact arguments', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    await resolveAccessContext('user_2', 'org_2')
-    expect(mocks.retrieve).toHaveBeenCalledWith({
-      organizationId: 'org_2',
-      appId: 'rap_crm',
-    })
+  it('never uses an answer about another organization or person', async () => {
+    answers('user_1', 'org_1')
+    const refused = { status: 'unavailable', code: 'platform/unavailable' }
+    await expect(resolveAccessContext('user_1', 'org_2')).resolves.toEqual(
+      refused
+    )
+    await expect(resolveAccessContext('user_2', 'org_1')).resolves.toEqual(
+      refused
+    )
   })
-  it('reports an unresolved platform app id as unavailable without asking for a membership', async () => {
-    // Regression: the app id was hard-coded as `app_876-<slug>` while real ids
-    // are generated per environment, so every request 404'd and every member
-    // was told access could not be verified.
-    mocks.resolvePlatformAppId.mockResolvedValue(null)
-
+  it.each([
+    ['there is no entitlement', { subscription: null }, 'app-unresolved'],
+    ['there is no membership', { membership: null }, 'unavailable'],
+  ])('is unavailable when %s', async (_case, overrides, code) => {
+    answers('user_x', 'org_x', overrides)
     await expect(resolveAccessContext('user_x', 'org_x')).resolves.toEqual({
       status: 'unavailable',
-      code: 'platform/app-unresolved',
+      code: `platform/${code}`,
     })
-    expect(mocks.retrieve).not.toHaveBeenCalled()
   })
-
-  it('resolves the platform app id from the organization entitlement', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-
-    await resolveAccessContext('user_y', 'org_y')
-
-    expect(mocks.resolvePlatformAppId).toHaveBeenCalledTimes(1)
-    expect(mocks.resolvePlatformAppId).toHaveBeenCalledWith('org_y')
-  })
-
-  it('reports an endpoint error as unavailable', async () => {
-    mocks.retrieve.mockResolvedValue({
+  it('reports a failed access read with its code', async () => {
+    mocks.start.mockResolvedValue({
       data: null,
       error: { code: 'platform/down' },
     })
@@ -110,74 +108,31 @@ describe('Projects access context', () => {
       code: 'platform/down',
     })
   })
-  it('reports an empty endpoint result as unavailable', async () => {
-    mocks.retrieve.mockResolvedValue({ data: null, error: null })
-    await expect(resolveAccessContext('user_4', 'org_4')).resolves.toEqual({
-      status: 'unavailable',
-      code: 'platform/unavailable',
-    })
-  })
-  it('fails closed for an inactive membership', async () => {
-    mocks.retrieve.mockResolvedValue({
-      data: membership({ status: 'inactive' }),
-      error: null,
+  it.each([
+    ['an inactive', { status: 'inactive' }],
+    ['a revoked', { revoked_at: 1 }],
+    ['an unassigned', { assigned: false }],
+  ])('fails closed for %s membership', async (_case, overrides) => {
+    answers('user_5', 'org_5', {
+      membership: membership(overrides),
+      features: [{ slug: 'projects-agents' }],
     })
     await expect(
       resolveAccessContext('user_5', 'org_5')
-    ).resolves.toMatchObject({ status: 'ok', context: { permissions: [] } })
-  })
-  it('fails closed for a revoked membership', async () => {
-    mocks.retrieve.mockResolvedValue({
-      data: membership({ revoked_at: 1 }),
-      error: null,
-    })
-    await expect(
-      resolveAccessContext('user_6', 'org_6')
-    ).resolves.toMatchObject({ status: 'ok', context: { permissions: [] } })
-  })
-  it('keeps permissions when rollout evaluation reports no available features', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    mocks.modulesList.mockResolvedValue({ data: { data: [] }, error: null })
-    mocks.resolveEnabledFeatures.mockResolvedValue([])
-    await expect(
-      resolveAccessContext('user_7', 'org_7')
     ).resolves.toMatchObject({
       status: 'ok',
-      context: {
-        permissions: ['requests.view', 'customers.view'],
-        features: [],
-      },
+      context: { permissions: [], modules: [], features: [] },
     })
-  })
-  it('maps entitled modules into the context and keeps features empty', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    mocks.resolveEnabledFeatures.mockResolvedValue([])
-    await expect(
-      resolveAccessContext('user_8', 'org_8')
-    ).resolves.toMatchObject({
-      status: 'ok',
-      context: { modules: ['projects', 'issues'], features: [] },
-    })
-  })
-  it('keeps experiments empty', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    await expect(
-      resolveAccessContext('user_9', 'org_9')
-    ).resolves.toMatchObject({ status: 'ok', context: { experiments: {} } })
   })
   it('subtracts organization disables while preserving independent permissions and rollout', async () => {
-    mocks.retrieve.mockResolvedValue({
-      data: membership({
+    answers('usr_1', 'org_1', {
+      membership: membership({
         entitled_modules: ['cycles', 'delivery'],
         effective_permissions: ['projects.view', 'delivery.view'],
       }),
-      error: null,
+      modules: [{ module: 'cycles', isEnabled: false }],
+      features: [{ slug: 'projects-agents' }],
     })
-    mocks.modulesList.mockResolvedValue({
-      data: { data: [{ module: 'cycles', isEnabled: false }] },
-      error: null,
-    })
-    mocks.resolveEnabledFeatures.mockResolvedValue(['projects-agents'])
     expect(await resolveAccessContext('usr_1', 'org_1')).toEqual({
       status: 'ok',
       context: {
@@ -190,10 +145,9 @@ describe('Projects access context', () => {
     })
   })
   it('reports organization-state outage rather than inventing default availability', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    mocks.modulesList.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/identity-unavailable' },
+    answers('usr_1', 'org_1', {
+      modules: null,
+      modulesErrorCode: 'projects/identity-unavailable',
     })
     expect(await resolveAccessContext('usr_1', 'org_1')).toEqual({
       status: 'unavailable',
@@ -202,13 +156,10 @@ describe('Projects access context', () => {
     expect(mocks.tenantsEnsure).not.toHaveBeenCalled()
   })
   it('provisions a missing Projects tenant on first entry for an actively entitled Cloud org', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    mocks.modulesList
-      .mockResolvedValueOnce({
-        data: null,
-        error: { code: 'projects/tenant-not-found' },
-      })
-      .mockResolvedValueOnce({ data: { data: [] }, error: null })
+    answers('usr_new', 'org_new', {
+      modules: null,
+      modulesErrorCode: 'projects/tenant-not-found',
+    })
     expect(await resolveAccessContext('usr_new', 'org_new')).toEqual({
       status: 'ok',
       context: {
@@ -222,13 +173,12 @@ describe('Projects access context', () => {
     expect(mocks.tenantsEnsure).toHaveBeenCalledWith('org_new', {
       onboarding: true,
     })
-    expect(mocks.modulesList).toHaveBeenCalledTimes(2)
+    expect(mocks.modulesList).toHaveBeenCalledTimes(1)
   })
   it('surfaces tenant provisioning failure as unavailable rather than silently succeeding', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
-    mocks.modulesList.mockResolvedValue({
-      data: null,
-      error: { code: 'projects/tenant-not-found' },
+    answers('usr_fail', 'org_fail', {
+      modules: null,
+      modulesErrorCode: 'projects/tenant-not-found',
     })
     mocks.tenantsEnsure.mockResolvedValue({
       data: null,
@@ -240,7 +190,7 @@ describe('Projects access context', () => {
     })
   })
   it('answers permission and feature helpers without fetching', async () => {
-    mocks.retrieve.mockResolvedValue({ data: membership(), error: null })
+    answers('user_10', 'org_10')
     const result = await resolveAccessContext('user_10', 'org_10')
     if (result.status !== 'ok') throw new Error('Expected access context')
     expect(canAccess(result.context, 'requests.view')).toBe(true)

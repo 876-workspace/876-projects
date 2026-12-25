@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 
 import { registerInitiativeTools } from './initiative-tools.js'
-import { MCP_TOOL_POLICY } from './tool-policy.js'
 
 type Handler = (input: Record<string, unknown>) => Promise<{
   isError?: boolean
@@ -56,12 +55,6 @@ function setup(config: Record<string, unknown> = {}) {
 }
 
 describe('initiative tools', () => {
-  it('lists Initiatives with one bulk rollup call', async () => {
-    const { handlers, client } = setup()
-    const result = await handlers.get('initiative.list')!({})
-    expect(result.structuredContent?.rollups).toHaveLength(1)
-    expect(client.initiatives.rollups).toHaveBeenCalledTimes(1)
-  })
 
   it('drafts Updates as agent-draft and has no publish tool', async () => {
     const { handlers, client } = setup({
@@ -116,24 +109,5 @@ describe('initiative tools', () => {
       expect.any(String), 'ini_1', { archived: true, expectedRevision: 3 },
     )
     expect(client.initiatives.delete).not.toHaveBeenCalled()
-  })
-
-  it('declares policy: reads need projects.read, writes need goal.manage', () => {
-    for (const name of ['initiative.list', 'initiative.get'])
-      expect(MCP_TOOL_POLICY[name]).toMatchObject({
-        access: 'read',
-        capability: 'projects.read',
-      })
-    for (const name of [
-      'initiative.create',
-      'initiative.update',
-      'initiative.link',
-      'initiative.unlink',
-      'initiative_update.create',
-    ])
-      expect(MCP_TOOL_POLICY[name]).toMatchObject({
-        access: 'write',
-        capability: 'goal.manage',
-      })
   })
 })

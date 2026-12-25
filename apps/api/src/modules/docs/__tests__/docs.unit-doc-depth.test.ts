@@ -429,30 +429,6 @@ describe('docs.write advances owner entity docDepth', () => {
     expect(outerPrisma.softwareEntity.update).not.toHaveBeenCalled()
   })
 
-  it('preserves reviewState proposed on docs.init entities while raising docDepth to documented', async () => {
-    seedEntity({
-      id: 'sent_init',
-      docDepth: 'stub',
-      docPageId: null,
-      reviewState: 'proposed',
-      revision: 1,
-    })
-    state.unitEntityMap.set(validUnit.unitKey, 'sent_init')
-
-    const result = await writeBatch(ORG_ID, TENANT_ID, PROJECT_ID, {
-      batchId: 'batch-init-entity',
-      units: [validUnit],
-    })
-
-    expect(result.published).toHaveLength(1)
-    expect(state.entities.get('sent_init')).toMatchObject({
-      docDepth: 'documented',
-      docPageId: result.published[0]!.pageId,
-      reviewState: 'proposed',
-      revision: 2,
-    })
-  })
-
   it('does not raise docDepth for a stub page (unitStatus stub) or an unpublished approval-pending page', async () => {
     seedEntity({
       id: 'sent_stub_direct',

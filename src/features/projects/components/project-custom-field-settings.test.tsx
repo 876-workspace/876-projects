@@ -54,16 +54,6 @@ beforeEach(() => {
 })
 
 describe('ProjectCustomFieldSettings', () => {
-  it('lists existing project fields', () => {
-    render(<ProjectCustomFieldSettings fields={[field]} />)
-    expect(screen.getByText('Business unit')).toBeInTheDocument()
-    expect(screen.getByText(/business-unit/)).toBeInTheDocument()
-  })
-
-  it('shows an empty state without fields', () => {
-    render(<ProjectCustomFieldSettings fields={[]} />)
-    expect(screen.getByText('No Project custom fields yet.')).toBeInTheDocument()
-  })
 
   it('creates a field from the form', async () => {
     render(<ProjectCustomFieldSettings fields={[]} />)

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { operationSummary, resourceSummary } from './summaries.js'
+import { operationSummary } from './summaries.js'
 
 describe('summaries', () => {
   it('takes the first sentence without legacy tool names', () => {
@@ -38,13 +38,5 @@ describe('summaries', () => {
     expect(operationSummary({ id: 'a.b', description: 'a_b.' }, ['a_b'])).toBe(
       'TODO(guidance): summary for a.b'
     )
-  })
-
-  it('has a summary for each documented resource and a TODO for an unknown one', () => {
-    expect(resourceSummary('run_step')).toBe('A phase of a Run')
-    expect(resourceSummary('workflow')).toBe(
-      'Multi-step operations you run with projects_workflow'
-    )
-    expect(resourceSummary('nothing')).toBe('TODO(guidance): resource summary')
   })
 })

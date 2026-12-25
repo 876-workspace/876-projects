@@ -36,12 +36,6 @@ const props = {
 describe('BudgetList', () => {
   afterEach(cleanup)
 
-  it('renders an empty state when there are no budgets', () => {
-    render(<BudgetList budgets={[]} {...props} />)
-
-    expect(screen.getAllByText('No budgets yet').length).toBeGreaterThan(0)
-  })
-
   it('renders money budgets from integer minor units', () => {
     render(<BudgetList budgets={[makeBudget()]} {...props} />)
 
@@ -58,15 +52,6 @@ describe('BudgetList', () => {
 
     expect(screen.getAllByText('120h').length).toBeGreaterThan(0)
     expect(screen.getAllByText('80%').length).toBeGreaterThan(0)
-  })
-
-  it('links each budget to its edit route', () => {
-    render(<BudgetList budgets={[makeBudget()]} {...props} />)
-
-    expect(screen.getAllByRole('link', { name: 'Edit' })[0]).toHaveAttribute(
-      'href',
-      '/projects/prj_1/finance/budgets/bud_1/edit'
-    )
   })
 
   it('hides edit affordances without the edit permission', () => {

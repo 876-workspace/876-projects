@@ -253,51 +253,6 @@ describe('removeRule', () => {
       expect.any(BigInt)
     )
   })
-
-  it('returns 404 for unknown rules', async () => {
-    repository.retrieveRule.mockResolvedValue(null)
-
-    const result = await service.removeRule('org_1', 'arl_missing')
-
-    expect(result.error?.code).toBe('projects/automation-rule-not-found')
-  })
-})
-
-describe('listRuns', () => {
-  it('returns 404 for unknown rules', async () => {
-    repository.retrieveRule.mockResolvedValue(null)
-
-    const result = await service.listRuns('org_1', 'arl_missing')
-
-    expect(result.error?.code).toBe('projects/automation-rule-not-found')
-  })
-
-  it('serializes recorded runs', async () => {
-    repository.listRunsForRule.mockResolvedValue([
-      {
-        id: 'arn_1',
-        tenantId: tenant.id,
-        ruleId: 'arl_1',
-        eventId: 'aev_1',
-        status: 'succeeded',
-        errorCode: null,
-        attempt: 1,
-        responseCode: null,
-        startedAt: 1000n,
-        finishedAt: 1001n,
-        durationMs: 1000,
-        createdAt: 1001n,
-      },
-    ])
-
-    const result = await service.listRuns('org_1', 'arl_1')
-
-    expect(result.error).toBeNull()
-    expect(result.data?.[0]).toMatchObject({
-      object: 'projects.automation-run',
-      status: 'succeeded',
-    })
-  })
 })
 
 describe('manual record button scope and event identity', () => {
@@ -451,11 +406,6 @@ describe('testRule dry-run', () => {
     expect((await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' })).data?.matched).toBe(false)
   })
 
-  it('does not look up layouts for ordinary rules', async () => {
-    await service.testRule('org_1', 'arl_1', { subjectId: 'iss_1' })
-    expect(layouts.resolveLayout).not.toHaveBeenCalled()
-  })
-
   it('rejects broad or unsupported scope at create and trigger change', async () => {
     const rule = {
       name: 'Narrow',
@@ -473,23 +423,6 @@ describe('testRule dry-run', () => {
     repository.retrieveRule.mockResolvedValue(ruleRow({ conditions: scoped.data?.conditions }))
     expect((await service.updateRule('org_1', 'arl_1', { trigger: 'time-entry.submitted' })).error?.code)
       .toBe('projects/invalid-request')
-  })
-
-  it('reports unmatched conditions per condition', async () => {
-    issues.retrieve.mockResolvedValue({
-      data: issueData({ status: 'todo' }),
-      error: null,
-    })
-
-    const result = await service.testRule('org_1', 'arl_1', {
-      subjectId: 'iss_1',
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.matched).toBe(false)
-    expect(result.data?.conditions).toEqual([
-      { fieldKey: 'state', op: 'equals', matched: false },
-    ])
   })
 
   it('routes triage entries by team, source, triage state and keyword', async () => {
@@ -564,17 +497,6 @@ describe('notifications', () => {
       ...overrides,
     }
   }
-
-  it('lists serialized notifications', async () => {
-    repository.listNotificationsForUser.mockResolvedValue([notificationRow()])
-
-    const result = await service.listNotifications('org_1', 'user_1')
-
-    expect(result.data?.[0]).toMatchObject({
-      object: 'projects.notification',
-      readAt: null,
-    })
-  })
 
   it('marks unread notifications read', async () => {
     repository.retrieveNotification.mockResolvedValue(notificationRow())

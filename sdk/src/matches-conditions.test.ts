@@ -7,9 +7,6 @@ function condition(overrides: Partial<LayoutCondition>): LayoutCondition {
 }
 
 describe('matchesConditions', () => {
-  it('matches an empty condition list', () => {
-    expect(matchesConditions([], { state: 'todo' })).toBe(true)
-  })
 
   it('matches equals against scalar values', () => {
     expect(

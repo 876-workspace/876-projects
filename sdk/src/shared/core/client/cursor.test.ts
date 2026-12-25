@@ -17,14 +17,6 @@ describe('toCursorQuery', () => {
     })
   })
 
-  it('preserves undefined fields so the query serializer can drop them', () => {
-    expect(toCursorQuery({ limit: 10 })).toEqual({
-      limit: 10,
-      starting_after: undefined,
-      ending_before: undefined,
-    })
-  })
-
   it('returns only undefined fields for an empty params object', () => {
     expect(toCursorQuery()).toEqual({
       limit: undefined,

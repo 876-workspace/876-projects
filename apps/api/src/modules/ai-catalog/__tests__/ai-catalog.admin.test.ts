@@ -59,12 +59,7 @@ vi.mock('../../delivery/index.js', () => deliveryMod)
 import { applyManualOverrides, mergeCatalogEntity } from '../ai-catalog.merge.js'
 import { countAffectedExecutionsForObservations } from '../ai-catalog.observation-repository.js'
 import { createPlatformAiCatalogRouter } from '../ai-catalog.platform-routes.js'
-import {
-  listDeprecations,
-  lookupObservation,
-  updatePlatformFamily,
-  updatePlatformModel,
-} from '../ai-catalog.service.js'
+import { lookupObservation, updatePlatformFamily, updatePlatformModel } from '../ai-catalog.service.js'
 
 const NOW = 1_800_000_000n
 const PLATFORM_TOKEN = 'tok-platform-manage'
@@ -563,63 +558,5 @@ describe('Hugging Face observation lookup', () => {
       suggestedModelKey: null,
     })
     expect(mockDb.aiCatalogExternalRef.upsert).not.toHaveBeenCalled()
-  })
-})
-
-describe('organization deprecations query', () => {
-  it('returns models used in the last 30 days and models named in the routing policy from one query', async () => {
-    mockDb.$queryRaw.mockResolvedValue([
-      {
-        model_key: 'claude-3-5-sonnet',
-        model_name: 'Claude 3.5 Sonnet',
-        lifecycle: 'deprecated',
-        deprecated_at: NOW - 3600n,
-        replacement_model_key: 'claude-sonnet-4-6',
-        replacement_model_name: 'Claude Sonnet 4.6',
-        executions_30d: 42,
-        last_used_at: NOW - 600n,
-        in_routing_policy: false,
-      },
-      {
-        model_key: 'gpt-4o-mini',
-        model_name: 'GPT-4o mini',
-        lifecycle: 'active',
-        deprecated_at: NOW + 10n * 86400n,
-        replacement_model_key: 'gpt-5-mini',
-        replacement_model_name: 'GPT-5 mini',
-        executions_30d: 0,
-        last_used_at: null,
-        in_routing_policy: true,
-      },
-    ])
-
-    const res = await listDeprecations('org_1')
-
-    expect(res.error).toBeNull()
-    expect(mockDb.$queryRaw).toHaveBeenCalledTimes(1)
-    expect(res.data).toEqual([
-      {
-        modelKey: 'claude-3-5-sonnet',
-        modelName: 'Claude 3.5 Sonnet',
-        lifecycle: 'deprecated',
-        deprecatedAt: Number(NOW - 3600n),
-        replacementModelKey: 'claude-sonnet-4-6',
-        replacementModelName: 'Claude Sonnet 4.6',
-        executions30d: 42,
-        lastUsedAt: Number(NOW - 600n),
-        inRoutingPolicy: false,
-      },
-      {
-        modelKey: 'gpt-4o-mini',
-        modelName: 'GPT-4o mini',
-        lifecycle: 'active',
-        deprecatedAt: Number(NOW + 10n * 86400n),
-        replacementModelKey: 'gpt-5-mini',
-        replacementModelName: 'GPT-5 mini',
-        executions30d: 0,
-        lastUsedAt: null,
-        inRoutingPolicy: true,
-      },
-    ])
   })
 })

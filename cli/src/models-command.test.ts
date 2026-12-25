@@ -3,6 +3,14 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it, vi } from 'vitest'
 
+vi.mock('./daemon/preflight.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./daemon/preflight.js')>()
+  return {
+    ...actual,
+    resolveHarnessModels: async () => ['gpt-6.2-sol', 'tool-only-model'],
+  }
+})
+
 vi.mock('./daemon/delegations.js', () => ({
   resolveDelegationApi: async () => ({
     organizationId: 'org_1',
@@ -63,6 +71,15 @@ it('prints the models json shape', async () => {
       status: 'active',
       efforts: ['low', 'high'],
       runnable: expect.any(Boolean),
+      source: 'catalog+tool',
+    })
+    expect(
+      parsed.models.find(
+        (model: { id: string }) => model.id === 'tool-only-model'
+      )
+    ).toMatchObject({
+      source: 'tool',
+      harness: 'codex',
     })
   } finally {
     await rm(homeDir, { recursive: true, force: true })

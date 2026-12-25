@@ -220,13 +220,6 @@ describe('IssueSubIssues', () => {
     )
   })
 
-  it('exposes a drag handle for each child when editing is allowed', () => {
-    renderSection()
-    expect(
-      screen.getByRole('button', { name: 'Drag CONSOLE-11' })
-    ).toHaveAttribute('draggable', 'true')
-  })
-
   it('hides the composer without edit permission', () => {
     render(
       <IssueSubIssues

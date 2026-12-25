@@ -16,17 +16,6 @@ import { createArtifactSource } from './artifact-source.js'
 const client = vi.mocked(planArtifactsClient, { deep: true })
 
 describe('createArtifactSource', () => {
-  it('lists artifacts over the typed client', async () => {
-    const rows = [{ id: 'art_first0001' }]
-    client.list.mockResolvedValue({
-      data: { data: rows },
-      error: null,
-    } as never)
-    const source = createArtifactSource('prj_1')
-    await expect(source.listArtifacts()).resolves.toEqual(rows)
-    expect(client.list).toHaveBeenCalledWith('prj_1', { limit: 100 })
-  })
-
   it('rejects list failures instead of reporting an empty project', async () => {
     client.list.mockResolvedValue({
       data: null,

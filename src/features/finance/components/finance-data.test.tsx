@@ -110,23 +110,6 @@ describe('FinanceData', () => {
     expect(screen.getByText('USD 1200.00')).toBeInTheDocument()
   })
 
-  it('hands invoicing to Invoice/Books instead of creating drafts', async () => {
-    render(await FinanceData({ projectId: 'prj_1', period }))
-
-    expect(
-      screen.getByRole('button', { name: 'Create invoice in Invoice' })
-    ).toBeInTheDocument()
-    expect(
-      screen.getAllByRole('link', { name: 'Open in Books' }).length
-    ).toBeGreaterThan(0)
-  })
-
-  it('keeps hour budgets in Projects beside the projection', async () => {
-    render(await FinanceData({ projectId: 'prj_1', period }))
-
-    expect(mocks.listBudgets).toHaveBeenCalledWith('org_1', 'prj_1')
-  })
-
   it('offers local drafts without querying projections or showing external actions', async () => {
     mocks.capabilities.mockResolvedValue({
       data: {

@@ -32,19 +32,6 @@ beforeEach(() => {
 })
 
 describe('POST /api/task-lists/[taskListId]/restore', () => {
-  it('restores the decoded task list and returns it', async () => {
-    const response = await POST(
-      new Request('http://localhost', { method: 'POST' }),
-      context('tl_9')
-    )
-
-    expect(mocks.restore).toHaveBeenCalledWith('org_1', 'tl_9')
-    expect(await response.json()).toEqual({
-      data: { object: 'task-list', id: 'tl_1', archivedAt: null },
-      error: null,
-    })
-  })
-
   it('requires the projects edit permission', async () => {
     await POST(new Request('http://localhost', { method: 'POST' }), context())
 

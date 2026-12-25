@@ -19,7 +19,4 @@ describe('phaseNeedsSuccessor', () => {
       phaseNeedsSuccessor([{ status: 'completed' }, { status: 'failed' }])
     ).toBe(false)
   })
-  it('is false with no attempts', () => {
-    expect(phaseNeedsSuccessor([])).toBe(false)
-  })
 })

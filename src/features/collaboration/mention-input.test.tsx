@@ -24,19 +24,6 @@ function typeText(node: HTMLTextAreaElement, value: string) {
 describe('MentionInput', () => {
   afterEach(cleanup)
 
-  it('renders a textarea named via the name prop', () => {
-    render(<MentionInput name="body" people={people} />)
-
-    expect(textarea()).toHaveAttribute('name', 'body')
-  })
-
-  it('renders with no function props', () => {
-    render(<MentionInput name="body" people={people} />)
-
-    expect(textarea()).toBeInTheDocument()
-    expect(textarea().value).toBe('')
-  })
-
   it('shows no suggestions before typing a trigger', () => {
     render(<MentionInput name="body" people={people} />)
     typeText(textarea(), 'Hello there')

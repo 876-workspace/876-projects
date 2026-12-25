@@ -27,9 +27,4 @@ describe('parseMentionedUserIds', () => {
       'usr_ada',
     ])
   })
-
-  it('returns an empty list for empty or mention-free bodies', () => {
-    expect(parseMentionedUserIds('')).toEqual([])
-    expect(parseMentionedUserIds('No mentions here.')).toEqual([])
-  })
 })

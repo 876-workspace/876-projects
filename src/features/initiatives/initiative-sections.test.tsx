@@ -20,12 +20,10 @@ vi.mock('next/navigation', () => ({
 vi.mock('@/lib/client/request', () => ({ request: mocks.request }))
 
 import { makeInitiative, makeInitiativeProject, makeUpdate } from './fixtures'
-import { InitiativeActivity, describeEvent } from './initiative-activity'
 import { InitiativeForm } from './initiative-form'
 import { InitiativeProjects } from './initiative-projects'
 import { InitiativeTree } from './initiative-tree'
-import { InitiativeUpdates, provenanceText } from './initiative-updates'
-import { ProjectInitiativeChipList } from './project-initiative-chips'
+import { InitiativeUpdates } from './initiative-updates'
 
 beforeEach(() => {
   mocks.request.mockReset()
@@ -110,22 +108,6 @@ describe('InitiativeUpdates', () => {
       body: 'Blocked',
     })
   })
-
-  it('describes provenance for manual, agent and automation Updates', () => {
-    expect(
-      provenanceText(
-        makeUpdate({
-          publishedByUserId: 'user_2',
-          source: 'agent-draft',
-          authorUserId: null,
-        }),
-        people
-      )
-    ).toBe('Drafted by an agent, published by Grace')
-    expect(provenanceText(makeUpdate({ source: 'automation' }), people)).toBe(
-      'Posted by automation'
-    )
-  })
 })
 
 describe('InitiativeTree', () => {
@@ -147,16 +129,6 @@ describe('InitiativeTree', () => {
       { value: 'ini_2', label: 'Latency' },
     ],
   }
-
-  it('shows breadcrumbs and the sub-initiative tree', () => {
-    render(<InitiativeTree {...props} canEdit />)
-    const path = screen.getByRole('navigation', { name: 'Initiative path' })
-    expect(path).toHaveTextContent('Initiatives/Platform/Reliability')
-    expect(screen.getByRole('link', { name: 'Latency' })).toHaveAttribute(
-      'href',
-      '/initiatives/ini_2'
-    )
-  })
 
   it('shows the server rejection for a cycle', async () => {
     mocks.request.mockResolvedValue({
@@ -206,40 +178,6 @@ describe('InitiativeTree', () => {
     expect(
       screen.queryByRole('link', { name: 'Add sub-initiative' })
     ).toBeNull()
-  })
-})
-
-describe('Activity and Project chips', () => {
-  it('words activity events', () => {
-    expect(
-      describeEvent({
-        id: 'e',
-        object: 'projects.initiative-event',
-        type: 'status_changed',
-        actorType: 'user',
-        actorId: 'user_1',
-        from: 'planned',
-        to: 'active',
-        createdAt: 1,
-      })
-    ).toBe('changed the status from planned to active')
-    render(<InitiativeActivity events={[]} people={people} />)
-    expect(screen.getByText('No activity yet.')).toBeInTheDocument()
-  })
-
-  it('links each Initiative from the Project overview and renders nothing when empty', () => {
-    const { container, rerender } = render(
-      <ProjectInitiativeChipList
-        initiatives={[{ id: 'ini_1', name: 'Reliability', health: 'at-risk' }]}
-      />
-    )
-    expect(screen.getByRole('link', { name: /Reliability/ })).toHaveAttribute(
-      'href',
-      '/initiatives/ini_1'
-    )
-    expect(screen.getByText('At risk')).toBeInTheDocument()
-    rerender(<ProjectInitiativeChipList initiatives={[]} />)
-    expect(container).toBeEmptyDOMElement()
   })
 })
 

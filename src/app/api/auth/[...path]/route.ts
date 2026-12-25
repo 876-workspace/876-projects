@@ -18,6 +18,7 @@ import {
   challengeOf,
   PENDING_COOKIE,
 } from '@/lib/auth/pending-state'
+import { startSocialTransaction } from '@/lib/auth/social-transaction'
 import { isLocalIdentity } from '@/lib/configuration'
 import { POST as localAuthPost } from '@/app/api/local/auth/[...path]/route'
 
@@ -76,7 +77,12 @@ async function proxyAuthRequest(
   const challenge = apiResponse.headers.has(AUTH_PENDING_HEADER)
     ? await challengeOf(apiResponse)
     : null
-  const response = copyBridgeResponse(apiResponse)
+  const response =
+    request.method === 'POST' &&
+    authPath === '/auth/social-login' &&
+    apiResponse.ok
+      ? await bindSocialStart(apiResponse)
+      : copyBridgeResponse(apiResponse)
   applyPendingState({
     upstream: apiResponse,
     challenge,
@@ -86,5 +92,30 @@ async function proxyAuthRequest(
       apiResponse.ok &&
       (authPath === '/auth/logout' || setsSessionCookie(apiResponse)),
   })
+  return response
+}
+
+/**
+ * The API's `{ data: { url } }` with the address bound to this browser. An
+ * answer without one passes through, and its callback is then refused.
+ */
+async function bindSocialStart(apiResponse: Response): Promise<Response> {
+  const body = (await apiResponse
+    .clone()
+    .json()
+    .catch(() => null)) as { data?: { url?: unknown } } | null
+  const url = body?.data?.url
+  // The copy drops the upstream content-length and content-encoding.
+  const copy = copyBridgeResponse(apiResponse)
+  if (typeof url !== 'string' || !URL.canParse(url)) return copy
+
+  const cookies = new Response()
+  const boundUrl = startSocialTransaction(cookies, url)
+  const response = new Response(
+    JSON.stringify({ ...body, data: { ...body?.data, url: boundUrl } }),
+    { status: copy.status, headers: copy.headers }
+  )
+  for (const cookie of cookies.headers.getSetCookie())
+    response.headers.append('set-cookie', cookie)
   return response
 }

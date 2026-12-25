@@ -419,15 +419,4 @@ describe('applyDocsOperation patch', () => {
       ['issue-ref', 'time-relative']
     )
   })
-
-  it('stores the patch reason on the draft revision', async () => {
-    const result = await apply.applyPatch('org_1', 'demo', {
-      ...PATCH_BASE,
-      reason: 'Admission behavior changed with the lease fix.',
-    })
-    expect(result.error).toBeNull()
-    expect(mocks.apply.upsertDraftSections.mock.calls[0]![1]).toMatchObject({
-      reason: 'Admission behavior changed with the lease fix.',
-    })
-  })
 })

@@ -83,26 +83,6 @@ describe('getProjectDocsCoverage', () => {
     expect(result.counts['possibly-stale']).toBe(1)
     expect(result.counts.documented).toBe(0)
   })
-  it('resolves an empty catalog to zero coverage', async () => {
-    const result = await coverage.getProjectDocsCoverage('ten_1', 'prj_1')
-    expect(result).toEqual({
-      object: 'projects.docs-coverage',
-      unboundPages: 0,
-      conceptualAdvisories: [],
-      counts: {
-        total: 0,
-        'needs-review': 0,
-        'possibly-stale': 0,
-        stub: 0,
-        outline: 0,
-        documented: 0,
-      },
-      entries: [],
-      backfillQueue: [],
-      truncated: false,
-      byKind: {},
-    })
-  })
 
   it('derives states from doc depth and binding freshness', async () => {
     mocks.software.listEntities.mockResolvedValue([

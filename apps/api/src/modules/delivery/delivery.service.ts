@@ -44,6 +44,12 @@ export function expirePendingAccessRequests(
   return repository.expirePendingAccessRequests(...args)
 }
 
+export function reconcileExpiredDelegateCommands(
+  ...args: Parameters<typeof repository.reconcileExpiredDelegateCommands>
+) {
+  return repository.reconcileExpiredDelegateCommands(...args)
+}
+
 export function allocateDecisionNumber(
   ...args: Parameters<typeof decisionNumbers.allocateDecisionNumber>
 ) {
@@ -1136,6 +1142,13 @@ export function createExecutionInTransaction(
   transaction: Prisma.TransactionClient
 ) {
   return repository.createExecution(params, transaction)
+}
+
+/** Brief row by id, for callers that must not import the delivery repository. */
+export function retrieveBriefRecord(
+  ...args: Parameters<typeof repository.retrieveBrief>
+) {
+  return repository.retrieveBrief(...args)
 }
 
 export async function getCleanupReceipt(

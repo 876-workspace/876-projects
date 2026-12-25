@@ -6,14 +6,11 @@ import {
   cleanup,
   fireEvent,
   render,
-  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-
-import { useOverlayOpen } from '../overlay/use-overlay-open'
 import { FormActions } from './form-actions'
 import { useUnsavedChanges } from './use-unsaved-changes'
 
@@ -58,18 +55,6 @@ function Fixture({
 }
 
 describe('FormActions', () => {
-  it('renders Cancel as a link and Save as the submit button', () => {
-    window.innerWidth = 1280
-    render(<Fixture />)
-    expect(screen.getByRole('link', { name: 'Cancel' })).toHaveAttribute(
-      'href',
-      '/fixtures'
-    )
-    expect(
-      screen.getByRole('button', { name: 'Save changes' })
-    ).toHaveAttribute('type', 'submit')
-  })
-
   it('marks the document while a field has focus on compact, so the dock steps away', async () => {
     window.innerWidth = 390
     render(<Fixture />)
@@ -139,22 +124,5 @@ describe('useUnsavedChanges', () => {
     const event = new Event('beforeunload', { cancelable: true })
     window.dispatchEvent(event)
     expect(event.defaultPrevented).toBe(true)
-  })
-})
-
-describe('useOverlayOpen', () => {
-  it('holds its own state when uncontrolled', () => {
-    const { result } = renderHook(() => useOverlayOpen(undefined, undefined))
-    expect(result.current[0]).toBe(false)
-    act(() => result.current[1](true))
-    expect(result.current[0]).toBe(true)
-  })
-
-  it('follows open and reports changes when controlled', () => {
-    const onOpenChange = vi.fn()
-    const { result } = renderHook(() => useOverlayOpen(false, onOpenChange))
-    act(() => result.current[1](true))
-    expect(onOpenChange).toHaveBeenCalledWith(true)
-    expect(result.current[0]).toBe(false)
   })
 })

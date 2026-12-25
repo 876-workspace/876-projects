@@ -86,6 +86,7 @@ vi.mock('../../teams/index.js', async (original) => ({
   ...teamsMock,
 }))
 
+import { completeProjectAccessPrisma } from '../../../test/project-access-prisma.js'
 import {
   parseDurationToMinutes,
   parseSmartCommitCommands,
@@ -246,6 +247,10 @@ describe('executeSmartCommitsForPush', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
+    completeProjectAccessPrisma(prismaMock, {
+      organizationForTenant: (tenantId) =>
+        tenantId === 'ten_1' ? 'org_1' : null,
+    })
     tenantsMock.resolveOrganizationId.mockResolvedValue('org_1')
     membershipMock.isWorkspaceMember.mockResolvedValue(true)
     identityMock.teamPrincipal.mockImplementation((tenantId: string) => ({
@@ -610,6 +615,10 @@ describe('PR-created Issues ({TEAM}-NEW)', () => {
 
   beforeEach(() => {
     vi.resetAllMocks()
+    completeProjectAccessPrisma(prismaMock, {
+      organizationForTenant: (tenantId) =>
+        tenantId === 'ten_1' ? 'org_1' : null,
+    })
     tenantsMock.resolveOrganizationId.mockResolvedValue('org_1')
     identityMock.teamPrincipal.mockImplementation((tenantId: string) => ({
       tenantId,

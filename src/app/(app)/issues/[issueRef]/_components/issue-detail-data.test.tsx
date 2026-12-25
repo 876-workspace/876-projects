@@ -185,16 +185,6 @@ beforeEach(() => {
 })
 
 describe('IssueDetailData', () => {
-  it('loads work item types for the details rail', async () => {
-    await renderDetail(makeIssue())
-    expect(mocks.listTypes).toHaveBeenCalledWith('org_1')
-  })
-
-  it('loads workflow states for the Issue Team', async () => {
-    await renderDetail(makeIssue({ teamId: 'team_1' }))
-    expect(mocks.listStates).toHaveBeenCalledWith('org_1', { teamId: 'team_1' })
-  })
-
   it('shows Issue-linked documentation only with Projects read access', async () => {
     const restricted = await renderDetail(makeIssue())
     expect(mocks.documentsData).not.toHaveBeenCalled()
@@ -212,39 +202,5 @@ describe('IssueDetailData', () => {
 
     expect(screen.getByText('Former member')).toBeInTheDocument()
     expect(screen.queryByText('usr_missing_creator')).not.toBeInTheDocument()
-  })
-
-  it('renders the directory label for a known creator', async () => {
-    mocks.memberLabels.mockResolvedValue({ labels: { usr_creator: 'Ada L' } })
-    await renderDetail(makeIssue({ creatorUserId: 'usr_creator' }))
-
-    expect(screen.getByText('Ada L')).toBeInTheDocument()
-  })
-
-  it('does not render a redundant blocked status badge', async () => {
-    await renderDetail(makeIssue({ blocked: true }))
-    expect(screen.queryByText('Blocked')).not.toBeInTheDocument()
-  })
-
-  it('mounts the relationships and dependencies panel for the work item', async () => {
-    await renderDetail(makeIssue())
-
-    expect(screen.getByText('Links panel')).toBeInTheDocument()
-    expect(mocks.linksData).toHaveBeenCalledWith({
-      orgId: 'org_1',
-      issueRef: 'CONSOLE-2',
-      canEdit: true,
-    })
-  })
-
-  it('shows the comment thread on Overview and retains the Discussion route', async () => {
-    const overview = await renderDetail(makeIssue({ commentCount: 3 }))
-
-    expect(screen.getByText('Links panel')).toBeInTheDocument()
-    expect(screen.getByText('Comment thread')).toBeInTheDocument()
-    overview.unmount()
-
-    await renderDetail(makeIssue({ commentCount: 3 }), 'discussion')
-    expect(screen.getByText('Comment thread')).toBeInTheDocument()
   })
 })

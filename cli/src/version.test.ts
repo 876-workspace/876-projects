@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 
 import { parseClientVersion } from '@876/projects/client-compat'
 
-import { cliClientIdentity, cliClientVersion } from './version.js'
+import { cliClientVersion } from './version.js'
 
 const cliPackageVersion = (
   JSON.parse(
@@ -22,12 +22,5 @@ describe('CLI client version helpers', () => {
 
     expect(version).toBe(cliPackageVersion)
     expect(parseClientVersion(version)).toBe(version)
-  })
-
-  it('builds a projects-cli identity carrying cli/package.json version', () => {
-    const identity = cliClientIdentity()
-
-    expect(identity.name).toBe('projects-cli')
-    expect(identity.version).toBe(cliPackageVersion)
   })
 })

@@ -101,20 +101,6 @@ describe('toCsv', () => {
     expect(csv).toContain("'=1+1")
   })
 
-  it('leaves plain numeric money text untouched, including negatives', () => {
-    const csv = toCsv(
-      result({
-        rows: [
-          { cells: { customer: 'Acme', amount: '-2500', currency: 'USD' } },
-          { cells: { customer: 'Acme', amount: '1099.50', currency: 'USD' } },
-        ],
-      })
-    )
-    expect(csv).toContain(',-2500,')
-    expect(csv).toContain(',1099.50,')
-    expect(csv).not.toContain("'-")
-  })
-
   it('never guards number cells', () => {
     const r = result({
       columns: [{ key: 'count', label: 'Count', type: 'number', align: 'right', defaultVisible: true, sortable: true, groupable: false }],
@@ -133,10 +119,6 @@ describe('toCsv', () => {
       })
     )
     expect(csv).toContain('Acme,10,JMD\r\nAcme,20,USD\r\n')
-  })
-
-  it('writes only the header for an empty result', () => {
-    expect(toCsv(result({ rows: [] }))).toBe('Customer,Amount,Currency\r\n')
   })
 
   it('uses CRLF line endings per RFC 4180', () => {

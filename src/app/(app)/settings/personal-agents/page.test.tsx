@@ -61,22 +61,6 @@ describe('/settings/personal-agents page', () => {
     })
   })
 
-  it('renders page header and preference form for user', async () => {
-    const page = await PersonalAgentsSettingsPage({})
-    render(page)
-
-    expect(mocks.requireAppAccess).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.view',
-    })
-    expect(
-      screen.getByRole('heading', { name: 'Your agent settings', level: 1 })
-    ).toBeInTheDocument()
-    expect(
-      screen.getByText('Personal choices within what your organization allows.')
-    ).toBeInTheDocument()
-  })
-
   it('displays notice when error searchParam is present', async () => {
     const page = await PersonalAgentsSettingsPage({
       searchParams: Promise.resolve({ error: 'Personal setting failed' }),

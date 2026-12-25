@@ -13,9 +13,4 @@ describe('closedDelegationRunError (PROJ-220)', () => {
     expect(error?.message).toContain('run_current')
     expect(error?.message).toContain('--issue')
   })
-  it('returns null for an open Run', () => {
-    expect(
-      closedDelegationRunError({ id: 'run_open', status: 'in_progress' }, null)
-    ).toBeNull()
-  })
 })

@@ -40,6 +40,7 @@ import {
 import {
   codexAccountReference,
   readAccountState,
+  readGrokIdentity,
   setNamesSent,
   type AccountState,
 } from './account-state.js'
@@ -287,8 +288,24 @@ export function defaultProviderForHarness(harness: string): string {
       return 'opencode'
     case 'openrouter':
       return 'openrouter'
+    case 'grok':
+      return 'xai'
     default:
       return harness
+  }
+}
+
+/**
+ * Stamp of a Grok `auth.json` from its size and mtime. Null when the file is
+ * missing or signed out (`{}` is 2 bytes). The file is never opened.
+ */
+export async function grokAuthStamp(dir: string): Promise<string | null> {
+  try {
+    const info = await stat(join(dir, 'auth.json'))
+    if (!info.isFile() || info.size <= 2) return null
+    return `${info.size}:${info.mtimeMs}`
+  } catch {
+    return null
   }
 }
 
@@ -451,6 +468,19 @@ export async function readProviderAccountMetadata(input: {
     }
   }
 
+  if (input.harness === 'grok' || providerKey === 'xai') {
+    const cached = await readGrokIdentity(input.homeDir, resolvedDir)
+    const stamp = await grokAuthStamp(resolvedDir)
+    const fresh = Boolean(cached && stamp && cached.stamp === stamp)
+    return {
+      providerKey: 'xai',
+      kind: 'subscription',
+      providerAccountId: null,
+      hashIdentity: cached?.id ?? null,
+      confidence: fresh ? 'high' : 'low',
+    }
+  }
+
   if (input.harness === 'agy' || providerKey === 'google') {
     const candidates = [
       join(resolvedDir, 'google_accounts.json'),
@@ -603,6 +633,7 @@ async function isFile(path: string): Promise<boolean> {
  * - Antigravity: `antigravity-cli/antigravity-oauth-token` exists (stat only),
  *   or non-secret `google_accounts.json` names an active account.
  * - Codex: `auth.json` exists (stat only).
+ * - Grok: `auth.json` is larger than 2 bytes (stat only; `{}` is signed out).
  * - OpenCode: install-scoped, so directory existence is sufficient.
  */
 async function isConfigDirSignedIn(
@@ -628,9 +659,15 @@ async function isConfigDirSignedIn(
     return false
   }
 
-  if (harness === 'codex' || harness === 'codex-cli' || harness === 'codex-app') {
+  if (
+    harness === 'codex' ||
+    harness === 'codex-cli' ||
+    harness === 'codex-app'
+  ) {
     return isFile(join(resolvedDir, 'auth.json'))
   }
+
+  if (harness === 'grok') return (await grokAuthStamp(resolvedDir)) !== null
 
   if (harness === 'agy' || harness === 'antigravity' || harness === 'gemini') {
     if (
@@ -640,13 +677,15 @@ async function isConfigDirSignedIn(
     ) {
       return true
     }
-    const record = await readJsonRecord(join(resolvedDir, 'google_accounts.json'))
+    const record = await readJsonRecord(
+      join(resolvedDir, 'google_accounts.json')
+    )
     if (!record) return false
     return Boolean(
       nonEmptyString(record.googleAccountId) ??
-        nonEmptyString(record.accountId) ??
-        nonEmptyString(record.sub) ??
-        nonEmptyString(record.active)
+      nonEmptyString(record.accountId) ??
+      nonEmptyString(record.sub) ??
+      nonEmptyString(record.active)
     )
   }
 
@@ -671,6 +710,26 @@ function codexVariantId(dirName: string): string {
   return `codex-${raw}`
 }
 
+function grokVariantId(dirName: string): string {
+  if (dirName === '.grok') return 'grok'
+  const raw = dirName.replace(/^\.grok-/, '')
+  const accountMatch = /^account(\d+)$/.exec(raw)
+  if (accountMatch) return `grok${accountMatch[1]}`
+  if (/^\d+$/.test(raw)) return `grok${raw}`
+  return `grok-${raw}`
+}
+
+/** A Grok install with no principal yet is not given an install reference. */
+function unidentifiedGrok(
+  harness: string,
+  identity: string | null,
+  resolved: { accountRef: string | null; confidence: LimitConfidence }
+): { accountRef: string | null; confidence: LimitConfidence } {
+  if (harness === 'grok' && !identity)
+    return { accountRef: null, confidence: 'low' }
+  return resolved
+}
+
 function agyVariantLabel(id: string): string {
   const suffix = id.replace(/^agy/, '')
   return suffix ? `Antigravity ${suffix.replace(/^-/, '')}` : 'Antigravity'
@@ -678,9 +737,9 @@ function agyVariantLabel(id: string): string {
 
 /**
  * Infers an account label from an install's account-scoping env overrides
- * (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, or a non-default `HOME` such as
- * `~/agy2-home`) when `route.account` is omitted. Returns `null` when
- * the route uses the default home/config directory.
+ * (`CLAUDE_CONFIG_DIR`, `CODEX_HOME`, `GROK_HOME`, or a non-default `HOME`
+ * such as `~/agy2-home`) when `route.account` is omitted. Returns `null`
+ * when the route uses the default home/config directory.
  */
 export function inferAccountLabelFromEnv(
   harness: string,
@@ -699,6 +758,12 @@ export function inferAccountLabelFromEnv(
     const dir = env.CODEX_HOME.trim().replace(/\/+$/, '')
     if (dir && dir !== join(cleanHome, '.codex')) {
       return codexVariantId(basename(dir))
+    }
+  }
+  if (harness === 'grok' && env.GROK_HOME?.trim()) {
+    const dir = env.GROK_HOME.trim().replace(/\/+$/, '')
+    if (dir && dir !== join(cleanHome, '.grok')) {
+      return grokVariantId(basename(dir))
     }
   }
   if (env.HOME?.trim()) {
@@ -797,6 +862,25 @@ export async function detectAccounts(
     })
   }
 
+  // Grok: ~/.grok first, then ~/.grok-* variants
+  const grokDirs = homeEntries
+    .filter((name) => name === '.grok' || name.startsWith('.grok-'))
+    .sort((a, b) =>
+      a === '.grok' ? -1 : b === '.grok' ? 1 : a.localeCompare(b)
+    )
+  for (const dirName of grokDirs) {
+    const full = join(host.homeDir, dirName)
+    if (!(await isDirectory(full))) continue
+    const id = grokVariantId(dirName)
+    const suffix = id === 'grok' ? '' : ` ${id.replace(/^grok-?/, '')}`
+    pushCandidate({
+      id,
+      label: `Grok${suffix}`,
+      harness: 'grok',
+      configDir: full,
+    })
+  }
+
   // Antigravity: ~/.gemini and ~/*-home/.gemini (e.g. ~/agy2-home/.gemini)
   if (await isDirectory(join(host.homeDir, '.gemini'))) {
     pushCandidate({
@@ -858,17 +942,21 @@ export async function detectAccounts(
       configDir: candidate.configDir,
       homeDir: host.homeDir,
     })
-    const resolved = resolveAccountRefFromParts({
-      salt,
-      machineId: machineIdValue,
-      providerKey: metadata.providerKey,
-      kind: metadata.kind,
-      providerAccountId: metadata.providerAccountId,
-      hashIdentity: metadata.hashIdentity,
-      configLocation: candidate.configDir,
-      accountKey: candidate.id,
-      confidence: metadata.confidence,
-    })
+    const resolved = unidentifiedGrok(
+      candidate.harness,
+      metadata.hashIdentity,
+      resolveAccountRefFromParts({
+        salt,
+        machineId: machineIdValue,
+        providerKey: metadata.providerKey,
+        kind: metadata.kind,
+        providerAccountId: metadata.providerAccountId,
+        hashIdentity: metadata.hashIdentity,
+        configLocation: candidate.configDir,
+        accountKey: candidate.id,
+        confidence: metadata.confidence,
+      })
+    )
     results.push({
       id: candidate.id,
       accountKey: candidate.id,
@@ -1014,7 +1102,8 @@ export function siblingRootSandbox(
     isRoot &&
     harness === 'claude' &&
     Object.values(config.instances).some(
-      (instance) => instance.harness === 'claude' && instance.rootSandbox === true
+      (instance) =>
+        instance.harness === 'claude' && instance.rootSandbox === true
     )
   )
 }
@@ -1290,6 +1379,8 @@ export const ACCOUNT_CONFIG_VARIABLES: Readonly<Record<string, string>> = {
   claude: 'CLAUDE_CONFIG_DIR',
   agy: 'HOME',
   codex: 'CODEX_HOME',
+  // Confirmed in Grok's user guide: GROK_HOME overrides the config directory.
+  grok: 'GROK_HOME',
 }
 
 /** `agy` reads `$HOME/.gemini`, so an install mapped to that directory runs with its parent as HOME. */
@@ -1297,17 +1388,37 @@ export const agyHomeOf = (dir: string): string =>
   basename(dir) === '.gemini' ? dirname(dir) : dir
 
 /**
+ * Env that points a launch at one saved install. A saved `~` config directory
+ * is expanded when `homeDir` is known, so the tool never creates a literal
+ * `~` directory in the working directory.
+ */
+export function installConfigEnv(
+  harness: string,
+  instance:
+    | { configDir?: string | null; env?: Record<string, string> | null }
+    | undefined,
+  homeDir?: string
+): Record<string, string> {
+  const env = { ...(instance?.env ?? {}) }
+  const variable = ACCOUNT_CONFIG_VARIABLES[harness]
+  if (!variable || !instance?.configDir || env[variable]) return env
+  const location =
+    homeDir === undefined
+      ? instance.configDir
+      : expandConfigLocation(instance.configDir, homeDir)
+  env[variable] = harness === 'agy' ? agyHomeOf(location) : location
+  return env
+}
+
+/**
  * The route an install gives a launch: its harness, account, environment and
  * per-install settings. Model and effort come from the request, so none is set.
  */
-export function installRouteOf(instance: LocalInstanceEntry): InstallRoute {
-  const variable = ACCOUNT_CONFIG_VARIABLES[instance.harness]
-  const env = { ...(instance.env ?? {}) }
-  if (variable && instance.configDir && !env[variable])
-    env[variable] =
-      instance.harness === 'agy'
-        ? agyHomeOf(instance.configDir)
-        : instance.configDir
+export function installRouteOf(
+  instance: LocalInstanceEntry,
+  homeDir: string
+): InstallRoute {
+  const env = installConfigEnv(instance.harness, instance, homeDir)
   return {
     harness: instance.harness as InstallRoute['harness'],
     account: instance.accountKey,
@@ -1343,7 +1454,7 @@ export async function readInstallRoutes(
   return Object.fromEntries(
     Object.values(config.instances).map((instance) => [
       instance.id,
-      installRouteOf(instance),
+      installRouteOf(instance, homeDir),
     ])
   )
 }
@@ -1385,7 +1496,7 @@ function logMalformedRef(
 }
 
 /** Harnesses whose account identity is not personal, so it is read whatever the sign-in file setting says. */
-const UNGATED_IDENTITY_HARNESSES = new Set(['claude', 'codex'])
+const UNGATED_IDENTITY_HARNESSES = new Set(['claude', 'codex', 'grok'])
 
 export async function resolveAccountEntryRef(input: {
   homeDir: string
@@ -1444,18 +1555,22 @@ export async function resolveAccountEntryRef(input: {
     }
   }
   logMalformedRef(input.account, input.log)
-  return resolveAccountRefFromParts({
-    salt,
-    machineId: machineIdValue,
-    providerKey: input.account.providerKey,
-    kind: input.account.kind,
-    providerAccountId,
+  return unidentifiedGrok(
+    input.instance?.harness ?? '',
     hashIdentity,
-    explicitAccountRef: input.account.accountRef ?? null,
-    configLocation,
-    accountKey: input.account.accountKey,
-    confidence,
-  })
+    resolveAccountRefFromParts({
+      salt,
+      machineId: machineIdValue,
+      providerKey: input.account.providerKey,
+      kind: input.account.kind,
+      providerAccountId,
+      hashIdentity,
+      explicitAccountRef: input.account.accountRef ?? null,
+      configLocation,
+      accountKey: input.account.accountKey,
+      confidence,
+    })
+  )
 }
 
 /**
@@ -1526,8 +1641,7 @@ export async function resolveRouteAccount(
     (route.account
       ? Object.values(config.accounts).find(
           (entry) =>
-            entry.accountRef === route.account ||
-            entry.label === route.account
+            entry.accountRef === route.account || entry.label === route.account
         )
       : undefined)
 
@@ -1561,17 +1675,21 @@ export async function resolveRouteAccount(
       configDir: dirFromEnv,
       homeDir: host.homeDir,
     })
-    const resolved = resolveAccountRefFromParts({
-      salt,
-      machineId: machineIdValue,
-      providerKey: metadata.providerKey,
-      kind: metadata.kind,
-      providerAccountId: metadata.providerAccountId,
-      hashIdentity: metadata.hashIdentity,
-      configLocation: normalizeConfigLocation(dirFromEnv, host.homeDir),
-      accountKey: fallbackLabel,
-      confidence: metadata.confidence,
-    })
+    const resolved = unidentifiedGrok(
+      route.harness,
+      metadata.hashIdentity,
+      resolveAccountRefFromParts({
+        salt,
+        machineId: machineIdValue,
+        providerKey: metadata.providerKey,
+        kind: metadata.kind,
+        providerAccountId: metadata.providerAccountId,
+        hashIdentity: metadata.hashIdentity,
+        configLocation: normalizeConfigLocation(dirFromEnv, host.homeDir),
+        accountKey: fallbackLabel,
+        confidence: metadata.confidence,
+      })
+    )
     if (resolved.accountRef) {
       return {
         label: fallbackLabel,

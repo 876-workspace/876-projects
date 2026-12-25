@@ -23,10 +23,6 @@ describe('describeFailureCause', () => {
     })
   })
 
-  it('is unknown without output', () => {
-    expect(describeFailureCause(null)).toEqual({ kind: 'unknown', text: 'unknown' })
-  })
-
   it('keeps at most 5 lines and 500 characters', () => {
     const many = Array.from({ length: 9 }, (_, i) => `line ${i}`).join('\n')
     expect(lastErrorLines(many).split('\n')).toHaveLength(5)

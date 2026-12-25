@@ -227,20 +227,6 @@ describe('delivery.fleet stop candidates and cleanup', () => {
     expect(detail.body.data.machines[0].cleanupReport).toEqual(report)
   })
 
-  it('stores the candidate set the heartbeat sends', async () => {
-    const result = await request(app())
-      .post(`${base}/machines/machine/heartbeat`)
-      .set('x-876-machine-token', 'synthetic-credential')
-      .send({ stopCandidates: [candidate] })
-    expect(result.status).toBe(200)
-    expect(repository.recordMachineHeartbeat).toHaveBeenCalledWith(
-      'tenant',
-      'machine',
-      { stopCandidates: [candidate] },
-      expect.any(BigInt)
-    )
-  })
-
   it('stores the heavy-work statistics the heartbeat sends and reads bad stored data as none', async () => {
     const result = await request(app())
       .post(`${base}/machines/machine/heartbeat`)

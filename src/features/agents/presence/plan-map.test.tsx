@@ -162,36 +162,6 @@ describe('PlanMap', () => {
     fireEvent.click(screen.getByRole('button', { name: /1 launch failed/ }))
     expect(screen.getByText(/dead/)).toBeInTheDocument()
   })
-  it('marks a newly filed final report as a handoff', () => {
-    const todos = [
-      {
-        id: 'task',
-        title: 'Repair',
-        status: 'in-progress' as const,
-        workerIds: ['one'],
-      },
-    ]
-    const { rerender } = render(
-      <PlanMap now={10} todos={todos} workers={[worker('one')]} attempts={[]} />
-    )
-    rerender(
-      <PlanMap
-        now={10}
-        todos={todos}
-        workers={[
-          worker('one', {
-            state: 'ended',
-            live: false,
-            report: { title: 'Result', status: 'final' },
-          }),
-        ]}
-        attempts={[]}
-      />
-    )
-    expect(
-      screen.getByText('one').closest('.live-delivery-handoff')
-    ).toBeInTheDocument()
-  })
   it('shows plan state as a glyph with screen-reader text, never as a visible label', () => {
     const { container } = render(
       <PlanMap

@@ -29,7 +29,10 @@ vi.mock('../code.repository.js', () => ({
   getPullRequestDetail: mocks.detail,
   recordMergeAudit: mocks.audit,
 }))
-vi.mock('../code.service.js', () => ({ reconcilePullRequest: mocks.reconcile }))
+vi.mock('../code.service.js', () => ({
+  reconcilePullRequest: mocks.reconcile,
+  listPullRequestFiles: vi.fn(async () => []),
+}))
 vi.mock('../code.verification.js', async (original) => ({
   ...(await original<typeof import('../code.verification.js')>()),
   listLinkedIssueIds: mocks.linked,

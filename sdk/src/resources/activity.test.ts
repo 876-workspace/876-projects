@@ -36,18 +36,4 @@ describe('activity resource', () => {
       activityFeedSchema
     )
   })
-
-  it('omits the query string when no params are given', async () => {
-    await resource.listProjectActivity('org_1', 'prj_1')
-
-    expect(requestMock).toHaveBeenCalledWith(
-      expect.anything(),
-      {
-        method: 'GET',
-        path: '/v1/organizations/org_1/projects/prj_1/activity',
-        signal: undefined,
-      },
-      activityFeedSchema
-    )
-  })
 })

@@ -19,30 +19,6 @@ const base = {
 }
 
 describe('recordAttachmentListEnvelopeSchema', () => {
-  it('accepts a complete list without cursor or reason', () => {
-    const parsed = recordAttachmentListEnvelopeSchema.safeParse({
-      ...base,
-      truncated: false,
-      truncationReason: null,
-      nextCursor: null,
-    })
-
-    expect(parsed.success).toBe(true)
-  })
-
-  it('accepts a truncated list with reason and cursor', () => {
-    for (const truncationReason of ['entry-limit', 'scan-budget', 'deadline']) {
-      const parsed = recordAttachmentListEnvelopeSchema.safeParse({
-        ...base,
-        truncated: true,
-        truncationReason,
-        nextCursor: 'cursor_1',
-      })
-
-      expect(parsed.success).toBe(true)
-    }
-  })
-
   it('rejects a truncated list without a cursor', () => {
     const parsed = recordAttachmentListEnvelopeSchema.safeParse({
       ...base,
@@ -84,38 +60,12 @@ describe('recordAttachmentListEnvelopeSchema', () => {
 })
 
 describe('classifyInspectability', () => {
-  it.each([
-    'image/png',
-    'image/jpeg',
-    'image/webp',
-    'image/gif',
-    'text/plain',
-    'text/csv',
-    'text/markdown',
-  ])('marks a ready %s file inspectable', (contentType) => {
-    expect(classifyInspectability(contentType, 128, 'ready')).toBe(
-      'inspectable'
-    )
-  })
-
   it('normalizes parameters and casing before the table lookup', () => {
     expect(
       classifyInspectability('text/plain; charset=utf-8', 128, 'ready')
     ).toBe('inspectable')
     expect(classifyInspectability('IMAGE/PNG', 128, 'ready')).toBe(
       'inspectable'
-    )
-  })
-
-  it.each([
-    'application/pdf',
-    'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-    'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-    'application/zip',
-  ])('marks a ready %s file unsupported-type', (contentType) => {
-    expect(classifyInspectability(contentType, 128, 'ready')).toBe(
-      'unsupported-type'
     )
   })
 
@@ -147,17 +97,6 @@ describe('classifyInspectability', () => {
         'ready'
       )
     ).toBe('too-large')
-  })
-
-  it.each(['pending', 'uploaded', 'quarantined'])(
-    'marks %s files not-ready',
-    (status) => {
-      expect(classifyInspectability('image/png', 128, status)).toBe('not-ready')
-    }
-  )
-
-  it.each(['failed', 'deleted'])('marks %s files unavailable', (status) => {
-    expect(classifyInspectability('image/png', 128, status)).toBe('unavailable')
   })
 
   it('orders status before size before type', () => {

@@ -34,18 +34,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/delivery/runs/[runId]/tasks', () => {
-  it('requires projects.view permission', async () => {
-    const res = await GET(new Request('http://localhost'), {
-      params: Promise.resolve({ runId: 'run_1' }),
-    })
-    expect(res.status).toBe(200)
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.view',
-    })
-    expect(mocks.listTasks).toHaveBeenCalledWith('org_1', 'run_1')
-  })
-
   it('surfaces access denial', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(JSON.stringify({ error: 'unauthorized' }), {

@@ -100,6 +100,10 @@ describe('ai catalog seed validity', () => {
       parser: 'lines',
     })
     expect(HARNESS_LAUNCH_PROFILES.claude.probes.models).toBeUndefined()
+    expect(HARNESS_LAUNCH_PROFILES.grok.probes.models).toEqual({
+      args: ['models'],
+      parser: 'bullets',
+    })
     expect(
       harnessLaunchProfileSchema.safeParse({
         ...HARNESS_LAUNCH_PROFILES.codex,
@@ -349,6 +353,32 @@ describe('ai catalog seed validity', () => {
 
     // Cursor, GitHub Copilot, Cline, and Amp have verified active bindings
     expect(byHarness('cursor').length).toBe(21)
+    const grokBuild = byHarness('grok-build')
+    expect(grokBuild.map((binding) => binding.modelKey)).toEqual([
+      'grok-4.7',
+      'grok-4.6',
+      'grok-4.5',
+    ])
+    for (const key of ['grok-4.7', 'grok-4.6']) {
+      expect(
+        grokBuild
+          .find((binding) => binding.modelKey === key)
+          ?.optionDescriptors.find(
+            (descriptor) => descriptor.rawKey === 'effort'
+          )
+      ).toMatchObject({
+        options: ['low', 'medium', 'high', 'xhigh'],
+        defaultValue: 'high',
+      })
+    }
+    expect(
+      grokBuild
+        .find((binding) => binding.modelKey === 'grok-4.5')
+        ?.optionDescriptors.find((descriptor) => descriptor.rawKey === 'effort')
+    ).toMatchObject({
+      options: ['low', 'medium', 'high'],
+      defaultValue: 'high',
+    })
     expect(byHarness('github-copilot').length).toBe(33)
     expect(byHarness('cline').length).toBe(15)
     expect(byHarness('amp').map((b) => b.rawModelIdentifier)).toEqual([

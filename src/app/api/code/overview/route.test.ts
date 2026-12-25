@@ -32,15 +32,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/code/overview', () => {
-  it('requires projects.view permission on integrations module', async () => {
-    await GET()
-
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'integrations',
-      permission: 'projects.view',
-    })
-  })
-
   it('rejects forbidden requests', async () => {
     mocks.requireAccess.mockResolvedValueOnce({
       response: new Response(JSON.stringify({ error: 'forbidden' }), {

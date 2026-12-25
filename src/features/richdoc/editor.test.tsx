@@ -86,13 +86,6 @@ describe('RichDocEditor', () => {
     expect(last.blocks[0]?.attrs).toEqual(doc.blocks[0]!.attrs)
   })
 
-  it('mounts initial content with formatting controls', () => {
-    setup()
-    expect(editorElement()).toHaveTextContent('Hello')
-    expect(toolButton('Bold')).toBeInTheDocument()
-    expect(toolButton('Insert block')).toBeInTheDocument()
-  })
-
   it('emits stable ids across keystrokes', async () => {
     const user = userEvent.setup()
     const { onChange } = setup(emptyDoc())

@@ -2,10 +2,24 @@ import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { errorHandler } from '../../http/error-handler.js'
+import { completeProjectAccessPrisma } from '../../test/project-access-prisma.js'
 
-vi.mock('./project-access.js', () => {
+const prisma = vi.hoisted(() => ({
+  project: {
+    findFirst: vi.fn(),
+    findUnique: vi.fn(),
+    findMany: vi.fn(),
+  },
+  softwareEntity: { findFirst: vi.fn() },
+}))
+
+vi.mock('../../db/index.js', () => ({ prisma }))
+
+vi.mock('./project-access.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./project-access.js')>()
   const pass = (_req: unknown, _res: unknown, next: () => void) => next()
   return {
+    ...actual,
     requireProjectAccess: () => pass,
     requireProjectAccessByMethod: pass,
   }
@@ -39,6 +53,31 @@ function app() {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  completeProjectAccessPrisma(prisma)
+  prisma.project.findUnique.mockResolvedValue({
+    id: 'proj_1',
+    tenantId: 'ten_test',
+    key: 'PROJ_1',
+    visibility: 'organization',
+  })
+  prisma.project.findFirst.mockResolvedValue({
+    id: 'proj_1',
+    tenantId: 'ten_test',
+    key: 'PROJ_1',
+    visibility: 'organization',
+  })
+  prisma.project.findMany.mockResolvedValue([])
+  prisma.softwareEntity.findFirst.mockImplementation(
+    async (args?: {
+      where?: { OR?: Array<{ id?: string; key?: string }> }
+    }) => {
+      const id =
+        args?.where?.OR?.find((clause) => clause.id)?.id ??
+        args?.where?.OR?.find((clause) => clause.key)?.key ??
+        'entity_1'
+      return { id }
+    }
+  )
 })
 
 describe('software entity decisions route (Phase 10b)', () => {

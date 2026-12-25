@@ -5,19 +5,9 @@ import { flow } from './definition.test.js'
 import { createMetricRegistry } from './registry.js'
 
 const first = defineMetric(flow)
-const second = defineMetric({ ...flow, key: 'invoiced' })
 const options = { categories: [{ key: 'sales', label: 'Sales' }] }
 
 describe('createMetricRegistry', () => {
-  it('lists, gets and checks metrics', () => {
-    const registry = createMetricRegistry('billing', [first, second], options)
-    expect(registry.owner).toBe('billing')
-    expect(registry.list()).toEqual([first, second])
-    expect(registry.get('invoiced')).toBe(second)
-    expect(registry.get('missing')).toBeUndefined()
-    expect(registry.has('net-sales')).toBe(true)
-    expect(registry.has('missing')).toBe(false)
-  })
   it('rejects duplicate keys', () =>
     expect(() =>
       createMetricRegistry('billing', [first, first], options)

@@ -1,7 +1,6 @@
 import { PostDraftScope } from '@/features/collaboration/components/post-draft-scope'
 import { Suspense, type ReactNode } from 'react'
 import { InterfaceFontSizeMarker } from '@/components/shell/interface-font-size-marker'
-import type { WorkspaceIdentity } from '@876/projects/contracts'
 import { redirect } from 'next/navigation'
 
 import { resolveNavigation } from '@876/projects/shared/core/access/index'
@@ -11,12 +10,7 @@ import { hostedSlots } from '@/app-host/hosted-slots'
 import { mergeShellNavigation } from '@/components/shell/hosted-navigation'
 import { Shell } from '@/components/shell/shell'
 import { resolveSettingsNav } from './settings/_lib/resolve-settings-nav.js'
-import {
-  callerRoleKeys,
-  orgScopeModules,
-  resolveCustomModuleNavEntries,
-  visibleModules,
-} from '@/lib/custom-modules/module-access'
+import { callerRoleKeys } from '@/lib/custom-modules/module-access'
 import {
   canAccess,
   canAccessModule,
@@ -29,7 +23,12 @@ import { getFeatures } from '@/lib/features'
 import { getAuthSession, isSignedSession } from '@/lib/auth/session'
 import { isLocalIdentity } from '@/lib/configuration'
 import { FrameTiming } from '@/lib/performance/frame-timing'
-import { REAUTH_PARAM, shouldReauthenticate } from '@/lib/auth/reauth'
+import {
+  REAUTH_PARAM,
+  shouldReauthenticate,
+  signInPath,
+} from '@/lib/auth/reauth'
+import { readShellFrame } from '@/lib/shell/shell-frame'
 import { Callout } from '@/design-system/data/callout'
 import { EnvironmentProvider } from '@/design-system/adaptive/environment/environment-provider'
 import { resolveInitialEnvironment } from '@/design-system/adaptive/environment/resolve-initial-environment'
@@ -37,7 +36,7 @@ import { resolveInitialEnvironment } from '@/design-system/adaptive/environment/
 export default async function AppLayout({ children }: { children: ReactNode }) {
   const result = await getProjectsContextResult()
 
-  if (result.status === 'signed-out') redirect('/login')
+  if (result.status === 'signed-out') redirect(signInPath(result.rejected))
   if (result.status === 'unavailable') redirect('/unavailable')
   if (result.status === 'no-organization') redirect('/onboarding')
 
@@ -86,55 +85,16 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
     resolveInitialEnvironment(),
   ])
 
-  let customModuleNav: ReturnType<typeof resolveCustomModuleNavEntries>[] = []
-  if (access.status === 'ok') {
-    try {
-      const roleKeys = callerRoleKeys(access.context.permissions)
-      const { serviceWithRoleKeys: withRoles } =
-        await import('@/lib/custom-modules/service-with-roles')
-      const listed = await withRoles(roleKeys).customModules.listModules(orgId)
-      if (listed.data) {
-        const visible = visibleModules(
-          orgScopeModules(listed.data.data),
-          roleKeys
-        )
-        if (visible.length > 0)
-          customModuleNav = [resolveCustomModuleNavEntries(visible)]
-      }
-    } catch {
-      customModuleNav = []
-    }
-  }
-
-  let notificationCount = 0
-  let identity: WorkspaceIdentity | null = null
-  try {
-    const { projects } = await import('@/lib/clients/projects')
-    const [notifications, workspace] = await Promise.allSettled([
-      projects.notifications.list(orgId, userId),
-      projects.tenants.readWorkspaceIdentity(orgId),
-    ])
-    if (notifications.status === 'fulfilled' && notifications.value.data)
-      notificationCount = notifications.value.data.data.filter(
-        (notification) => notification.readAt === null
-      ).length
-    if (workspace.status === 'fulfilled')
-      identity = workspace.value.data?.identity ?? null
-  } catch {
-    notificationCount = 0
-  }
-
-  let triageCount: number | null = null
-  let triageTeams: Array<{ id: string; name: string }> = []
-  try {
-    const { getTriageTeams } = await import('@/lib/triage/summary')
-    const { teams } = await getTriageTeams(orgId, userId)
-    triageTeams = teams.map(({ id, name }) => ({ id, name }))
-    if (teams.length > 0)
-      triageCount = teams.reduce((total, team) => total + team.count, 0)
-  } catch {
-    triageCount = null
-  }
+  // Started once access is settled and never awaited: the frame does not wait
+  // for its optional parts.
+  const frame = readShellFrame({
+    organizationId: orgId,
+    userId,
+    roleKeys:
+      access.status === 'ok'
+        ? callerRoleKeys(access.context.permissions)
+        : null,
+  })
 
   const settingsEntries =
     access.status === 'ok'
@@ -159,15 +119,7 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
       <Shell
         user={{ name: displayName, email, avatar: user?.avatar ?? null }}
         userRole={role}
-        currentOrg={
-          identity
-            ? {
-                ...currentOrg,
-                name: identity.name,
-                workspaceIcon: identity.icon,
-              }
-            : currentOrg
-        }
+        currentOrg={currentOrg}
         orgs={orgs}
         apps={
           isLocalIdentity() ? [] : buildAppsDirectory({ current: 'projects' })
@@ -178,23 +130,18 @@ export default async function AppLayout({ children }: { children: ReactNode }) {
         }}
         navigation={
           access.status === 'ok'
-            ? [
-                ...resolveNavigation(
-                  mergeShellNavigation(
-                    navConfig,
-                    hostedSlots.navigation,
-                    hostedSlots.pages
-                  ),
-                  access.context
+            ? resolveNavigation(
+                mergeShellNavigation(
+                  navConfig,
+                  hostedSlots.navigation,
+                  hostedSlots.pages
                 ),
-                ...customModuleNav,
-              ]
+                access.context
+              )
             : []
         }
         settingsEntries={settingsEntries}
-        notificationCount={notificationCount}
-        triageCount={triageCount}
-        triageTeams={triageTeams}
+        frame={frame}
         canTrackTime={
           access.status === 'ok' &&
           canAccessModule(access.context, 'time-tracking') &&

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto'
 import { NextRequest } from 'next/server'
 import { POST } from './route'
 import { readPendingStep } from '@/lib/auth/pending-state'
@@ -46,7 +47,8 @@ it('persists a bare enrollment challenge while dropping the oversized QR from th
 })
 
 it('forwards pending state, keeps it on failure, and clears it when Core sets a session', async () => {
-  const sessionCookie = '__Host-876-session=sealed.session; Path=/; HttpOnly; Secure'
+  const sessionCookie =
+    '__Host-876-session=sealed.session; Path=/; HttpOnly; Secure'
   fetchProjectsAuth
     .mockResolvedValueOnce(
       Response.json({ error: { code: 'auth/invalid-code' } }, { status: 401 })
@@ -75,4 +77,30 @@ it('forwards pending state, keeps it on failure, and clears it when Core sets a 
     '876-auth-pending=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
     '876-auth-step=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax',
   ])
+})
+
+it('binds a social start to this browser', async () => {
+  fetchProjectsAuth.mockResolvedValue(
+    Response.json(
+      { data: { url: 'https://provider.example/authorize?a=1' }, error: null },
+      { headers: { 'content-length': '10', 'content-encoding': 'gzip' } }
+    )
+  )
+
+  const response = await submit(['social-login'])
+
+  const cookie = response.headers.getSetCookie()[0]
+  const [, state, verifier] =
+    /^876-social-state=([\w-]{43})\.([\w-]{43}); Path=\/callback; Max-Age=600; HttpOnly; Secure; SameSite=Lax$/.exec(
+      cookie
+    )!
+  const url = new URL((await response.json()).data.url)
+  expect(url.searchParams.get('a')).toBe('1')
+  expect(url.searchParams.get('state')).toBe(state)
+  expect(url.searchParams.get('code_challenge')).toBe(
+    createHash('sha256').update(verifier).digest('base64url')
+  )
+  expect(url.searchParams.get('code_challenge_method')).toBe('S256')
+  expect(response.headers.has('content-length')).toBe(false)
+  expect(response.headers.has('content-encoding')).toBe(false)
 })

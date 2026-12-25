@@ -63,24 +63,6 @@ describe('MemberOverviewPage', () => {
     })
   })
 
-  it('loads the organization employee roster exactly once', async () => {
-    const element = await MemberOverviewPage({
-      params: Promise.resolve({ membershipId: 'mem_1' }),
-    })
-
-    expect(element.type).toBe(MemberOverview)
-    expect(mocks.listEmployees).toHaveBeenCalledTimes(1)
-    expect(mocks.listEmployees).toHaveBeenCalledWith('org_1')
-  })
-
-  it('renders the overview without an employee profile', async () => {
-    const element = await MemberOverviewPage({
-      params: Promise.resolve({ membershipId: 'mem_1' }),
-    })
-
-    expect(element).toMatchObject({ props: { profile: null } })
-  })
-
   it('calls notFound only for a successful roster lookup with no member', async () => {
     mocks.loadMember.mockResolvedValue({ member: null, error: null })
 

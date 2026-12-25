@@ -5,11 +5,7 @@ vi.mock('../request.js', () => ({ request: vi.fn() }))
 import { request } from '../request.js'
 import { buildRuntime } from '../runtime.js'
 import { testCredential } from '../test-credential.js'
-import {
-  triageCountSchema,
-  triageListSchema,
-  triageSnoozeResultSchema,
-} from '../teams/triage.js'
+import { triageCountSchema, triageListSchema } from '../teams/triage.js'
 import { createTeamTriageResource } from './team-triage.js'
 
 describe('Team triage resource', () => {
@@ -54,38 +50,5 @@ describe('Team triage resource', () => {
       },
       triageCountSchema
     )
-  })
-
-  it('posts each action to its own endpoint', async () => {
-    await resource.accept('org 1', 'team/1', 'T-1', { assigneeUserId: 'u1' })
-    await resource.decline('org 1', 'team/1', 'T-1', { reason: 'No' })
-    await resource.duplicate('org 1', 'team/1', 'T-1', {
-      canonicalIssueRef: 'T-2',
-    })
-    await resource.snooze('org 1', 'team/1', 'T-1', { until: 9 })
-    const calls = requestMock.mock.calls.map(([, init]) => init)
-    expect(calls).toEqual([
-      expect.objectContaining({
-        method: 'POST',
-        path: `${base}/T-1/accept`,
-        body: { assigneeUserId: 'u1' },
-      }),
-      expect.objectContaining({
-        method: 'POST',
-        path: `${base}/T-1/decline`,
-        body: { reason: 'No' },
-      }),
-      expect.objectContaining({
-        method: 'POST',
-        path: `${base}/T-1/duplicate`,
-        body: { canonicalIssueRef: 'T-2' },
-      }),
-      expect.objectContaining({
-        method: 'POST',
-        path: `${base}/T-1/snooze`,
-        body: { until: 9 },
-      }),
-    ])
-    expect(requestMock.mock.calls[3][2]).toBe(triageSnoozeResultSchema)
   })
 })

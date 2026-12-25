@@ -1,7 +1,23 @@
-import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from 'node:fs/promises'
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  rm,
+  stat,
+  utimes,
+  writeFile,
+} from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import {
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  expectTypeOf,
+  it,
+  vi,
+} from 'vitest'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { buildLaunchRecipe, LaunchRecipeError } from './launch-recipe.js'
 import type { DelegationRejectReason, LaunchRecipeInput } from '@876/projects'
@@ -15,14 +31,6 @@ const fixture = vi.hoisted(() => ({
   rows: [] as Array<Record<string, unknown>>,
   catalog: true,
   rowsFail: false,
-}))
-vi.mock('../model-catalog.js', () => ({
-  loadCatalog: async () => ({ models: [] }),
-  matchModel: () =>
-    fixture.catalog
-      ? { id: fixture.model, rawModelIdentifier: fixture.model }
-      : null,
-  unknownModelMessage: () => 'Unknown model. Valid models: fixture.',
 }))
 vi.mock('./launch-target.js', () => ({
   resolveLaunchWithSdk: async () => ({
@@ -138,12 +146,36 @@ describe('build launch recipe', () => {
               }),
           },
           fleet: { retrieve: async () => response({ machines: [] }) },
+          catalog: {
+            harnessModels: async () =>
+              response({
+                data: fixture.catalog
+                  ? [
+                      {
+                        id: 'hm_fixture',
+                        harnessKey: fixture.harness,
+                        modelKey: fixture.model,
+                        rawModelIdentifier: fixture.model,
+                        displayName: null,
+                        status: 'active',
+                        optionDescriptors: [],
+                        lastSeenAt: 1,
+                      },
+                    ]
+                  : [],
+                has_more: false,
+              }),
+          },
         },
         agentConfiguration: { routing: async () => response({ policy: {} }) },
       },
       launch: {
         issueDelegationToken: vi.fn(async () =>
-          response({ id: 'token_fixture', token: 'fixture-secret', expiresAt: 1_800_000_000 })
+          response({
+            id: 'token_fixture',
+            token: 'fixture-secret',
+            expiresAt: 1_800_000_000,
+          })
         ),
       },
     } as unknown as DelegationApi
@@ -198,10 +230,12 @@ describe('build launch recipe', () => {
     await expect(stat(old)).rejects.toMatchObject({ code: 'ENOENT' })
     await expect(stat(fresh)).resolves.toBeDefined()
   })
-  it('refuses unknown models before issuing credentials', async () => {
+  it('launches an unknown model with one warning and still issues a credential', async () => {
     fixture.catalog = false
-    await expect(build(home, api)).rejects.toThrow('Valid models')
-    expect(api.launch.issueDelegationToken).not.toHaveBeenCalled()
+    const recipe = await build(home, api)
+    expect(recipe.warnings.join(' ')).toContain('Launching it as typed')
+    expect(recipe.route.model).toBe(fixture.model)
+    expect(api.launch.issueDelegationToken).toHaveBeenCalled()
   })
   it('names the login command when signed out', async () => {
     fixture.auth = false
@@ -210,9 +244,7 @@ describe('build launch recipe', () => {
   it('builds the recipe with a warning below the live memory floor', async () => {
     fixture.memory = 100
     const recipe = await build(home, api)
-    expect(recipe.warnings).toEqual([
-      'Live memory is 100 MB, below 1500 MB.',
-    ])
+    expect(recipe.warnings).toEqual(['Live memory is 100 MB, below 1500 MB.'])
     const check = recipe.checks.find((item) => item.name === 'memory')
     expect(check?.ok).toBe(false)
     expect(check?.message).not.toContain('overridden')
@@ -244,9 +276,9 @@ describe('build launch recipe', () => {
     new LaunchRecipeError('quota', 'x', 'quota')
     // @ts-expect-error memory is advice and cannot be a reject reason (D17)
     new LaunchRecipeError('memory', 'x', 'memory')
-    expectTypeOf<ConstructorParameters<typeof LaunchRecipeError>[2]>().toEqualTypeOf<
-      DelegationRejectReason | undefined
-    >()
+    expectTypeOf<
+      ConstructorParameters<typeof LaunchRecipeError>[2]
+    >().toEqualTypeOf<DelegationRejectReason | undefined>()
   })
   it('returns exhausted and stale readings as advice', async () => {
     const now = Math.floor(Date.now() / 1000)

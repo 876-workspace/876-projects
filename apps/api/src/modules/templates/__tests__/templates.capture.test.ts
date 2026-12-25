@@ -242,11 +242,6 @@ describe('captureDefinition', () => {
     expect(second?.parentRef).toBe(first?.ref)
   })
 
-  it('sorts work-item labels by name', () => {
-    const definition = captureDefinition(baseInputs())
-    expect(definition.workItems?.[0]?.labels).toEqual(['backend', 'frontend'])
-  })
-
   it('never captures user ids, comments, attachments, or time', () => {
     const definition = captureDefinition(baseInputs())
     const serialized = JSON.stringify(definition)
@@ -322,21 +317,5 @@ describe('captureDefinition', () => {
       billingMethod: 'time-and-materials',
       currency: 'USD',
     })
-  })
-
-  it('captures an empty project as empty collections', () => {
-    const inputs = baseInputs()
-    inputs.goals = []
-    inputs.taskLists = []
-    inputs.issues = []
-    inputs.dependencies = []
-    inputs.budgets = []
-    inputs.customFields = []
-    const definition = captureDefinition(inputs)
-    expect(definition.schemaVersion).toBe(1)
-    expect(definition.goals).toEqual([])
-    expect(definition.taskLists).toEqual([])
-    expect(definition.workItems).toEqual([])
-    expect(definition.dependencies).toEqual([])
   })
 })

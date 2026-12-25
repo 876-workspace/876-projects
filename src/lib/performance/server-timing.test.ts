@@ -47,7 +47,7 @@ describe('timed', () => {
 
     await expect(timed('session', async () => 'value')).resolves.toBe('value')
     await expect(
-      timed('account', async () => {
+      timed('access', async () => {
         throw failure
       })
     ).rejects.toBe(failure)
@@ -57,9 +57,9 @@ describe('timed', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {})
 
     await timed('session', takes(12))
-    await timed('subscription', takes(30))
-    await timed('subscription', takes(11))
-    await timed('account', async () => 'user_01a2a923b0d373ac').catch(() => {})
+    await timed('modules', takes(30))
+    await timed('modules', takes(11))
+    await timed('access', async () => 'user_01a2a923b0d373ac').catch(() => {})
     finishResponse()
 
     expect(mocks.after).toHaveBeenCalledTimes(1)
@@ -67,7 +67,7 @@ describe('timed', () => {
       {
         type: 'server-steps',
         route: '/issues/[issueRef]',
-        steps: { session: 12, subscription: 41, account: 0 },
+        steps: { session: 12, modules: 41, access: 0 },
       },
     ])
     expect(info.mock.calls[0][0]).not.toContain('user_01a2a923b0d373ac')
@@ -105,7 +105,7 @@ describe('timed', () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => {})
     vi.spyOn(Math, 'random').mockReturnValue(0.99)
 
-    await timed('memberships', takes(1_000))
+    await timed('frame', takes(1_000))
     finishResponse()
 
     expect(info).toHaveBeenCalledTimes(1)

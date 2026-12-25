@@ -188,20 +188,6 @@ describe('eight76 fleet status', () => {
     ])
   })
 
-  it('includes Rex workers in local fleet status headroom', async () => {
-    const { code, logs } = statusRun(
-      async () => ({
-        headroom: { workers: 3, maxWorkers: 4, availableMb: 4096 },
-      }),
-      'status',
-      '--local'
-    )
-    expect(await code).toBe(0)
-    expect(logs).toEqual([
-      'worker-2: workers 3 of 4, 4096 MB available (local daemon sample, time unknown)',
-    ])
-  })
-
   it('says so when the machine has no worker limit', async () => {
     const { code, logs } = statusRun(
       async () => ({

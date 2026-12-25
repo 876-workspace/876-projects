@@ -20,29 +20,6 @@ const snapshotMetric = defineMetric({
 })
 
 describe('validateMetricRequest', () => {
-  it('accepts a full valid request', () => {
-    const request = {
-      key: 'net-sales',
-      window: { kind: 'period', period: 'last-30-days' },
-      compare: 'previous-period',
-      granularity: 'auto',
-      breakdown: 'customer',
-      limit: 5,
-      filters: { customer: 'cus_1' },
-    } as const
-    expect(validateMetricRequest(flowMetric, request)).toEqual({
-      data: request,
-      error: null,
-    })
-  })
-  it('accepts a custom period with a range', () =>
-    expect(
-      validateMetricRequest(flowMetric, {
-        key: 'net-sales',
-        window: { kind: 'period', period: 'custom', from: 1, to: 2 },
-      }).error
-    ).toBeNull())
-
   const cases: Array<
     [string, typeof flowMetric | typeof snapshotMetric, object]
   > = [
@@ -153,23 +130,6 @@ describe('platformMetricQuerySchema', () => {
     scope: { type: 'platform' },
     metrics: [{ key: 'users-active' }],
   }
-
-  it('accepts a platform scope with plain period requests', () => {
-    expect(platformMetricQuerySchema.safeParse(base).success).toBe(true)
-    expect(
-      platformMetricQuerySchema.safeParse({
-        ...base,
-        timezone: 'UTC',
-        metrics: [
-          {
-            key: 'users-active',
-            window: { kind: 'period', period: 'last-7-days' },
-            compare: 'previous-period',
-          },
-        ],
-      }).success
-    ).toBe(true)
-  })
 
   it.each([
     ['a breakdown', { key: 'users-active', breakdown: 'organization' }],

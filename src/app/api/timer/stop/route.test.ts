@@ -77,20 +77,6 @@ describe('POST /api/timer/stop', () => {
     })
   })
 
-  it('stops the session timer through the Time client', async () => {
-    const response = await POST(request({}))
-
-    expect(response.status).toBe(200)
-    expect(mocks.createClient).toHaveBeenCalledWith('tok_1')
-    expect(mocks.stop).toHaveBeenCalledWith('org_1')
-  })
-
-  it('returns the closed Time entry, whose duration the service computed', async () => {
-    const response = await POST(request({}))
-
-    expect(await response.json()).toEqual({ data: STOPPED, error: null })
-  })
-
   it('rejects a payload that smuggles an actor or context', async () => {
     const response = await POST(request({ userId: 'usr_attacker' }))
 

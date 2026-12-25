@@ -40,6 +40,27 @@ const policy = {
 }
 
 describe('resolveLaunchTarget', () => {
+  it('keeps every account of a tool named with no model', () => {
+    const result = resolveLaunchTarget({
+      accounts,
+      target: { harness: 'agy', omitModelFlag: true },
+    })
+    expect(result.route).toMatchObject({ model: '', omitModelFlag: true })
+    expect(result.candidates.map((route) => route.instanceId)).toEqual([
+      'agy3',
+      'agy2',
+    ])
+    expect(result.label).toBe('agy3')
+  })
+  it('refuses a denied tool named with no model', () => {
+    expect(() =>
+      resolveLaunchTarget({
+        accounts,
+        target: { harness: 'codex', omitModelFlag: true },
+        rules: { allowed: [], denied: [{ harness: 'codex' }], sizeLimits: [] },
+      })
+    ).toThrow('No allowed model route')
+  })
   it('orders catalog bindings and returns all installs for the selected harness', () => {
     const result = resolveLaunchTarget({
       accounts,
@@ -135,6 +156,27 @@ describe('resolveLaunchTarget', () => {
         rules: { allowed: [], denied: [{ harness: 'codex' }], sizeLimits: [] },
       })
     ).toThrowError(/No allowed model route/)
+  })
+  it('expands a saved tilde config dir into the launch environment', () => {
+    // Regression: PROJ-1243 — GROK_HOME must be absolute, or Grok creates
+    // a literal "~/.grok" directory and reports that it is not signed in.
+    const result = resolveLaunchTarget({
+      homeDir: '/home/owner',
+      accounts: {
+        accounts: {},
+        instances: {
+          grok: {
+            id: 'grok',
+            harness: 'grok',
+            accountKey: 'grok',
+            configDir: '~/.grok',
+          },
+        },
+      },
+      target: { harness: 'grok', omitModelFlag: true },
+    })
+    expect(result.route.env).toEqual({ GROK_HOME: '/home/owner/.grok' })
+    expect(result.route).toMatchObject({ model: '', omitModelFlag: true })
   })
   it('rejects unknown accounts and malformed models', () => {
     expect(() =>

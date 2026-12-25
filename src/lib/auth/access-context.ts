@@ -6,16 +6,16 @@ import {
   hasModule,
   type AccessContext,
 } from '@876/projects/shared/core/access/index'
+import * as Sentry from '@sentry/nextjs'
 import { cache } from 'react'
 
-import { getAccount } from '@/lib/clients/account'
-import { resolvePlatformAppId } from '@/lib/clients/platform-app'
 import { projects } from '@/lib/clients/projects'
-import { resolveEnabledFeatures } from '@/lib/features'
 import { timed } from '@/lib/performance/server-timing'
 import { resolveProjectsModules } from '@876/projects/settings-catalog'
 
 import type { ProjectsAccessContextResult } from '@/types/access'
+
+import { getAccessStart } from './access-start.js'
 
 /**
  * Resolves one app-access answer per request. Primitive arguments are
@@ -25,54 +25,58 @@ export const resolveAccessContext = cache(async function resolveAccessContext(
   userId: string,
   organizationId: string
 ): Promise<ProjectsAccessContextResult> {
-  // The platform app id is generated per environment, so it is resolved from
-  // the organization's entitlement rather than hard-coded. A wrong id 404s,
-  // which reads as an outage and hides real access.
-  const appId = await timed('subscription', () =>
-    resolvePlatformAppId(organizationId)
-  )
-  if (!appId) return { status: 'unavailable', code: 'platform/app-unresolved' }
+  const start = await getAccessStart()
+  if (start.error) return { status: 'unavailable', code: start.error.code }
 
-  const account = await getAccount()
-  const membership = await timed('app-membership', () =>
-    account.appMemberships.me.retrieve({ organizationId, appId })
-  )
-
-  if (membership.error || !membership.data)
-    return {
-      status: 'unavailable',
-      code: membership.error?.code ?? 'platform/unavailable',
-    }
+  const { user, subscription, membership } = start.data
+  // The answer describes one person in one organization; it is never used for
+  // another.
+  if (user.id !== userId || start.data.organizationId !== organizationId)
+    return { status: 'unavailable', code: 'platform/unavailable' }
+  // Without an entitlement there is no app membership to speak of. Reporting it
+  // as unavailable keeps it apart from a denial.
+  if (!subscription?.app_id)
+    return { status: 'unavailable', code: 'platform/app-unresolved' }
+  if (!membership)
+    return { status: 'unavailable', code: 'platform/unavailable' }
 
   const active =
-    membership.data.status === 'active' &&
-    membership.data.assigned &&
-    membership.data.entitled &&
-    membership.data.revoked_at === null
+    membership.status === 'active' &&
+    membership.assigned &&
+    membership.entitled &&
+    membership.revoked_at === null
 
   // A rollout outage disables flagged surfaces without changing entitlement
   // or permissions. Organization-state outages remain unavailable, not denial.
-  let [states, features] = active
-    ? await Promise.all([
-        timed('modules', () => projects.modules.list(organizationId)),
-        timed('features', () => resolveEnabledFeatures(userId, organizationId)),
-      ])
-    : [null, []]
+  if (active && start.data.featuresUnavailable)
+    Sentry.captureMessage('Projects feature evaluation unavailable', {
+      level: 'error',
+    })
+
+  let { modules: states, modulesErrorCode } = start.data
 
   // A Cloud organization provisioned directly in Core (signup, Enterprise, or
   // Console) holds an active entitlement before its Projects tenant row exists.
   // Self-heal once Core has confirmed active access so first entry creates the
   // tenant, Triage project, and default work-structure preset.
-  if (active && states?.error?.code === 'projects/tenant-not-found') {
+  if (active && modulesErrorCode === 'projects/tenant-not-found') {
     const ensured = await timed('modules', () =>
       projects.tenants.ensure(organizationId, { onboarding: true })
     )
     if (ensured.error)
       return { status: 'unavailable', code: ensured.error.code }
-    states = await timed('modules', () => projects.modules.list(organizationId))
+    const listed = await timed('modules', () =>
+      projects.modules.list(organizationId)
+    )
+    states = listed.data?.data ?? null
+    modulesErrorCode = listed.error?.code ?? null
   }
 
-  if (states?.error) return { status: 'unavailable', code: states.error.code }
+  if (active && (modulesErrorCode || !states))
+    return {
+      status: 'unavailable',
+      code: modulesErrorCode ?? 'platform/unavailable',
+    }
 
   return {
     status: 'ok',
@@ -80,12 +84,12 @@ export const resolveAccessContext = cache(async function resolveAccessContext(
       subject: { userId },
       modules: active
         ? resolveProjectsModules(
-            membership.data.entitled_modules ?? [],
-            states?.data?.data ?? []
+            membership.entitled_modules ?? [],
+            states ?? []
           )
         : [],
-      permissions: active ? membership.data.effective_permissions : [],
-      features,
+      permissions: active ? membership.effective_permissions : [],
+      features: active ? start.data.features.map(({ slug }) => slug) : [],
       // TODO(posthog-experiments): populate variant assignments per §3.7 of
       // the Console access-control standard. Experiments remain presentation-only.
       experiments: {},

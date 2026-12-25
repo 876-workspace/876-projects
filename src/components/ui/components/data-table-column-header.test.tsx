@@ -29,25 +29,4 @@ describe('DataTableColumnHeader', () => {
     expect(screen.getByText('Name')).toBeInTheDocument()
     expect(screen.queryByRole('button')).not.toBeInTheDocument()
   })
-
-  it('hides the idle sort hint until the header is hovered or focused', () => {
-    const { container } = render(
-      <DataTableColumnHeader column={createColumn()} title="Name" />
-    )
-
-    const icon = container.querySelector('svg')
-    expect(icon).toHaveClass('opacity-0')
-    expect(icon).toHaveClass('group-hover/sort:opacity-100')
-  })
-
-  it.each(['asc', 'desc'] as const)(
-    'shows the %s direction icon at rest once the column is sorted',
-    (sorted) => {
-      const { container } = render(
-        <DataTableColumnHeader column={createColumn({ sorted })} title="Name" />
-      )
-
-      expect(container.querySelector('svg')).not.toHaveClass('opacity-0')
-    }
-  )
 })

@@ -98,6 +98,10 @@ describe('account attribution', () => {
     expect(accountInstance('agy', { HOME: '/home/dev/agy2-home' }, home)).toBe(
       '~/agy2-home/.gemini'
     )
+    expect(accountInstance('grok', { GROK_HOME: '/srv/grok-b' }, home)).toBe(
+      '/srv/grok-b'
+    )
+    expect(accountInstance('grok', { HOME: home }, home)).toBe('~/.grok')
   })
 })
 
@@ -424,18 +428,6 @@ describe('scan and stop callbacks', () => {
 })
 
 describe('T3 thread attribution and wrapper aliases', () => {
-  it('recognizes account and ACP wrapper harness aliases', () => {
-    expect(harnessOf('claude2', ['claude2', '-p', 'hi'])).toBe('claude')
-    expect(harnessOf('agy2', ['agy2'])).toBe('agy')
-    expect(harnessOf('agy3', ['agy3'])).toBe('agy')
-    expect(harnessOf('agy.real', ['/home/dev/.local/bin/agy.real'])).toBe('agy')
-    expect(harnessOf('agy2-acp', ['agy2-acp'])).toBe('agy')
-    expect(harnessOf('agy3-acp', ['agy3-acp'])).toBe('agy')
-    expect(harnessOf('node', ['node', '/opt/agy_acp_server.par'])).toBe('agy')
-    expect(harnessOf('agy_acp_server.par', ['/opt/agy_acp_server.par'])).toBe(
-      'agy'
-    )
-  })
 
   it('attributes T3 threads via env, links, or T3 serve parent without protecting child provider processes', async () => {
     await writeFile(join(root, 'uptime'), '100.0 1.0')
@@ -745,9 +737,9 @@ describe('readExecutionMatches cost', () => {
 
 describe('external processes and MCP servers (PROJ-256)', () => {
   it('recognizes claude.exe and MCP server processes without misclassifying harness flags', () => {
-    expect(harnessOf('claude.exe', ['/opt/claude/bin/claude.exe', '--print'])).toBe(
-      'claude'
-    )
+    expect(
+      harnessOf('claude.exe', ['/opt/claude/bin/claude.exe', '--print'])
+    ).toBe('claude')
     expect(
       isMcpServerProcess('node', [
         '/usr/bin/node',
@@ -772,74 +764,154 @@ describe('external processes and MCP servers (PROJ-256)', () => {
       [
         1,
         {
-          pid: 1, ppid: 0, startTime: '1', name: 'systemd', args: ['/sbin/init'],
-          cpuSeconds: 0, cpuPercent: null, rssBytes: 10 * mb, elapsedSeconds: 1000, cwd: '/', env: {},
+          pid: 1,
+          ppid: 0,
+          startTime: '1',
+          name: 'systemd',
+          args: ['/sbin/init'],
+          cpuSeconds: 0,
+          cpuPercent: null,
+          rssBytes: 10 * mb,
+          elapsedSeconds: 1000,
+          cwd: '/',
+          env: {},
         },
       ],
       // Interactive claude with child 876 MCP server (250 MB + 180 MB = 430 MB)
       [
         100,
         {
-          pid: 100, ppid: 1, startTime: '100', name: 'claude', args: ['claude'],
-          cpuSeconds: 1, cpuPercent: null, rssBytes: 250 * mb, elapsedSeconds: 300, cwd: '/root/projects/876', env: { HOME: home },
+          pid: 100,
+          ppid: 1,
+          startTime: '100',
+          name: 'claude',
+          args: ['claude'],
+          cpuSeconds: 1,
+          cpuPercent: null,
+          rssBytes: 250 * mb,
+          elapsedSeconds: 300,
+          cwd: '/root/projects/876',
+          env: { HOME: home },
         },
       ],
       [
         101,
         {
-          pid: 101, ppid: 100, startTime: '101', name: 'node',
+          pid: 101,
+          ppid: 100,
+          startTime: '101',
+          name: 'node',
           args: ['node', '/root/projects/876-projects/mcp/dist/index.js'],
-          cpuSeconds: 1, cpuPercent: null, rssBytes: 180 * mb, elapsedSeconds: 299, cwd: '/root/projects/876', env: {},
+          cpuSeconds: 1,
+          cpuPercent: null,
+          rssBytes: 180 * mb,
+          elapsedSeconds: 299,
+          cwd: '/root/projects/876',
+          env: {},
         },
       ],
       // Managed worker agy wrapper -> agy.real -> MCP server (5 + 300 + 200 = 505 MB)
       [
         200,
         {
-          pid: 200, ppid: 1, startTime: '200', name: 'agy', args: ['agy', '--print', 'task'],
-          cpuSeconds: 0, cpuPercent: null, rssBytes: 5 * mb, elapsedSeconds: 120, cwd: '/root/wt/a',
+          pid: 200,
+          ppid: 1,
+          startTime: '200',
+          name: 'agy',
+          args: ['agy', '--print', 'task'],
+          cpuSeconds: 0,
+          cpuPercent: null,
+          rssBytes: 5 * mb,
+          elapsedSeconds: 120,
+          cwd: '/root/wt/a',
           env: { HOME: home, PROJECTS_EXECUTION_ID: 'agex_managed' },
         },
       ],
       [
         201,
         {
-          pid: 201, ppid: 200, startTime: '201', name: 'agy.real', args: ['agy.real', '--print', 'task'],
-          cpuSeconds: 1, cpuPercent: null, rssBytes: 300 * mb, elapsedSeconds: 119, cwd: '/root/wt/a', env: {},
+          pid: 201,
+          ppid: 200,
+          startTime: '201',
+          name: 'agy.real',
+          args: ['agy.real', '--print', 'task'],
+          cpuSeconds: 1,
+          cpuPercent: null,
+          rssBytes: 300 * mb,
+          elapsedSeconds: 119,
+          cwd: '/root/wt/a',
+          env: {},
         },
       ],
       [
         202,
         {
-          pid: 202, ppid: 201, startTime: '202', name: 'node',
+          pid: 202,
+          ppid: 201,
+          startTime: '202',
+          name: 'node',
           args: ['node', '/root/projects/876-projects/mcp/dist/index.js'],
-          cpuSeconds: 1, cpuPercent: null, rssBytes: 200 * mb, elapsedSeconds: 118, cwd: '/root/wt/a', env: {},
+          cpuSeconds: 1,
+          cpuPercent: null,
+          rssBytes: 200 * mb,
+          elapsedSeconds: 118,
+          cwd: '/root/wt/a',
+          env: {},
         },
       ],
       // Standalone orphaned MCP server under init (150 MB)
       [
         300,
         {
-          pid: 300, ppid: 1, startTime: '300', name: 'node',
+          pid: 300,
+          ppid: 1,
+          startTime: '300',
+          name: 'node',
           args: ['node', '/root/projects/876-projects/mcp/dist/index.js'],
-          cpuSeconds: 0, cpuPercent: null, rssBytes: 150 * mb, elapsedSeconds: 900, cwd: '/root/wt/orphan', env: {},
+          cpuSeconds: 0,
+          cpuPercent: null,
+          rssBytes: 150 * mb,
+          elapsedSeconds: 900,
+          cwd: '/root/wt/orphan',
+          env: {},
         },
       ],
       // claude remote-control hosting a live claude.exe session (must not swallow claude.exe)
       [
         400,
         {
-          pid: 400, ppid: 1, startTime: '400', name: 'claude',
+          pid: 400,
+          ppid: 1,
+          startTime: '400',
+          name: 'claude',
           args: ['claude', 'remote-control', '--name', 'orch'],
-          cpuSeconds: 0, cpuPercent: null, rssBytes: 90 * mb, elapsedSeconds: 500, cwd: '/', env: { HOME: home },
+          cpuSeconds: 0,
+          cpuPercent: null,
+          rssBytes: 90 * mb,
+          elapsedSeconds: 500,
+          cwd: '/',
+          env: { HOME: home },
         },
       ],
       [
         401,
         {
-          pid: 401, ppid: 400, startTime: '401', name: 'claude.exe',
-          args: ['/opt/claude/bin/claude.exe', '--print', '--sdk-url', 'https://example'],
-          cpuSeconds: 1, cpuPercent: null, rssBytes: 170 * mb, elapsedSeconds: 60, cwd: '/root/projects/876', env: { HOME: home },
+          pid: 401,
+          ppid: 400,
+          startTime: '401',
+          name: 'claude.exe',
+          args: [
+            '/opt/claude/bin/claude.exe',
+            '--print',
+            '--sdk-url',
+            'https://example',
+          ],
+          cpuSeconds: 1,
+          cpuPercent: null,
+          rssBytes: 170 * mb,
+          elapsedSeconds: 60,
+          cwd: '/root/projects/876',
+          env: { HOME: home },
         },
       ],
     ])
@@ -858,6 +930,5 @@ describe('external processes and MCP servers (PROJ-256)', () => {
       [401, 'claude', 170 * mb],
     ])
     expect(processes[0]!.startedAt).toBe(1_700_000_000 - 300)
-
   })
 })

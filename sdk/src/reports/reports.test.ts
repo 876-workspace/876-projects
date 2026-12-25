@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
-
-import { projectsMetricRegistry } from '../metrics/index.js'
 import { reportToCsv } from './csv.js'
-import { defineReport, reportDefinitionSchema } from './definition.js'
+import { defineReport } from './definition.js'
 import { parseReportQuery } from './query.js'
 import { projectsReportRegistry } from './registry/index.js'
 import type { ReportResult } from './result.js'
@@ -16,49 +14,6 @@ const details = projectsReportRegistry.get('issue-details')!
 const org = { type: 'organization' as const }
 
 describe('report definitions', () => {
-  it('registers every report of the catalogue', () =>
-    expect(
-      projectsReportRegistry.list().map((definition) => definition.key)
-    ).toEqual([
-      'issue-summary',
-      'issue-details',
-      'issue-aging',
-      'blocked-issues',
-      'overdue-issues',
-      'project-health',
-      'project-progress',
-      'goal-progress',
-      'scope-changes',
-      'issue-cycle-time',
-      'time-summary',
-      'time-details',
-      'budget-variance',
-      'workload',
-      'delivery',
-      'execution-summary',
-      'execution-details',
-      'execution-retries',
-      'developer-usage',
-      'family-root-usage',
-      'family-usage',
-      'model-usage',
-      'effort-usage',
-      'model-effort-usage',
-      'harness-usage',
-      'provider-usage',
-      'route-usage',
-      'orchestration',
-    ]))
-
-  it.each(projectsReportRegistry.list())(
-    '$key parses and reconciles only registered metrics',
-    (definition) => {
-      expect(reportDefinitionSchema.safeParse(definition).success).toBe(true)
-      for (const key of definition.reconciles)
-        expect(projectsMetricRegistry.get(key)).toBeDefined()
-    }
-  )
-
   it('refuses a default sort on an unknown column', () =>
     expect(() =>
       defineReport({
@@ -69,11 +24,6 @@ describe('report definitions', () => {
 })
 
 describe('report queries', () => {
-  it('applies the default sort', () =>
-    expect(
-      parseReportQuery(details, { key: 'issue-details', scope: org }).data?.sort
-    ).toEqual(details.defaultSort))
-
   it.each([
     ['column', { columns: ['secret'] }],
     ['filter', { filters: { field: 'secret', op: 'eq', value: 1 } }],

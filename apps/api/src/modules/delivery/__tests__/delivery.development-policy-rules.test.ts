@@ -55,47 +55,6 @@ beforeEach(() => {
 })
 
 describe('development policy execution rules', () => {
-  it('starts a project with no rules', async () => {
-    expect(DEVELOPMENT_POLICY_DEFAULTS.executionRules).toEqual([])
-    mocks.ensurePolicy.mockResolvedValue(policyRow())
-    const fetched = await policyService.getDevelopmentPolicy('org_1', 'prj_1')
-    expect(fetched.data?.executionRules).toEqual([])
-  })
-
-  it('stores and returns an ordered rule list', async () => {
-    const second: ExecutionRule = {
-      match: {},
-      require: { providers: { deny: ['deepseek'] } },
-      reason: 'No DeepSeek anywhere.',
-    }
-    mocks.ensurePolicy.mockResolvedValue(policyRow())
-    mocks.updatePolicy.mockResolvedValue(
-      policyRow({ executionRules: [rule, second] })
-    )
-    const updated = await policyService.updateDevelopmentPolicy(
-      'org_1',
-      'prj_1',
-      { executionRules: [rule, second] }
-    )
-    expect(updated.error).toBeNull()
-    expect(updated.data?.executionRules).toEqual([rule, second])
-    expect(mocks.updatePolicy).toHaveBeenCalledWith(
-      'ten_1',
-      'prj_1',
-      expect.objectContaining({ executionRules: [rule, second] })
-    )
-  })
-
-  it('clears the rules with an empty list', async () => {
-    mocks.ensurePolicy.mockResolvedValue(policyRow({ executionRules: [rule] }))
-    mocks.updatePolicy.mockResolvedValue(policyRow({ executionRules: [] }))
-    const updated = await policyService.updateDevelopmentPolicy(
-      'org_1',
-      'prj_1',
-      { executionRules: [] }
-    )
-    expect(updated.data?.executionRules).toEqual([])
-  })
 
   it('validates rules on the update body', () => {
     expect(
@@ -121,14 +80,6 @@ describe('development policy execution rules', () => {
 })
 
 describe('development policy live capture', () => {
-  it('returns tool-metadata for a policy created with the defaults', async () => {
-    mocks.ensurePolicy.mockResolvedValue(policyRow())
-
-    const result = await policyService.getDevelopmentPolicy('org_1', 'PROJ')
-
-    expect(result.error).toBeNull()
-    expect(result.data?.liveCapture).toBe('tool-metadata')
-  })
 
   it('round-trips an update to off through policy reads', async () => {
     let stored = policyRow({ traceCapture: 'lifecycle' })

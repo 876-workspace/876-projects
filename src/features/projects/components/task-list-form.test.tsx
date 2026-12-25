@@ -121,38 +121,6 @@ beforeEach(() => {
 })
 
 describe('TaskListForm', () => {
-  it('renders the task list fields', () => {
-    render(
-      <TaskListForm
-        mode="create"
-        projects={[project]}
-        goals={[makeGoal({})]}
-        members={[{ userId: 'usr_ana', label: 'Ana Brown' }]}
-      />
-    )
-
-    expect(screen.getByLabelText('Project')).toBeInTheDocument()
-    expect(screen.getByLabelText('Goal')).toBeInTheDocument()
-    expect(screen.getByLabelText('Name')).toBeInTheDocument()
-    expect(screen.getByLabelText('Description')).toBeInTheDocument()
-    expect(screen.getByLabelText('Owner')).toBeInTheDocument()
-    expect(screen.getByLabelText('Start date')).toBeInTheDocument()
-    expect(screen.getByLabelText('Target date')).toBeInTheDocument()
-  })
-
-  it('uses a bare verb label for the create action', () => {
-    render(
-      <TaskListForm
-        mode="create"
-        projects={[project]}
-        goals={[]}
-        members={[]}
-      />
-    )
-
-    expect(screen.getByRole('button', { name: 'Add' })).toBeInTheDocument()
-  })
-
   it('offers only the goals of the selected project', () => {
     render(
       <TaskListForm

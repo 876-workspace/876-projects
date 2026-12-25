@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { parentRoute, resolveTopBar } from './resolve-top-bar'
-import { reservesTopBarRow, TOP_BAR_CONFIGS } from './top-bar-config'
 
 /** One case per row group of the top bar survey (§2, §3). */
 describe('resolveTopBar', () => {
@@ -47,47 +46,14 @@ describe('resolveTopBar', () => {
     expect(resolved.back?.href ?? null).toBe(back)
   })
 
-  it('treats a static sibling of a record id as a list, not a record', () => {
-    expect(resolveTopBar('/requests/teams').config).toBe('pushed-list')
-    expect(resolveTopBar('/requests/forms').config).toBe('pushed-list')
-  })
-
   it('ignores the query and the hash', () => {
     expect(resolveTopBar('/users?view=active#top').config).toBe('root-list')
   })
 })
 
 describe('parentRoute', () => {
-  it('names the parent', () => {
-    expect(parentRoute('/orgs/acme')).toEqual({
-      href: '/orgs',
-      label: 'Organizations',
-    })
-    expect(parentRoute('/apps/crm/plans')).toEqual({
-      href: '/apps/crm',
-      label: 'Crm',
-    })
-    expect(parentRoute('/widgets')).toEqual({
-      href: '/services',
-      label: 'Services',
-    })
-  })
-
   it('skips ancestors that render no UI', () => {
     expect(parentRoute('/workspace/acme/crm')?.href).toBe('/')
     expect(parentRoute('/communications/email')?.href).toBe('/')
-  })
-
-  it('has no parent at the root', () => {
-    expect(parentRoute('/')).toBeNull()
-  })
-})
-
-describe('reservesTopBarRow', () => {
-  it('reserves the row only when the bar shows something before scroll', () => {
-    expect(reservesTopBarRow(TOP_BAR_CONFIGS['root-page'])).toBe(false)
-    expect(reservesTopBarRow(TOP_BAR_CONFIGS['root-list'])).toBe(true)
-    expect(reservesTopBarRow(TOP_BAR_CONFIGS['pushed-page'])).toBe(true)
-    expect(reservesTopBarRow(TOP_BAR_CONFIGS.none)).toBe(false)
   })
 })

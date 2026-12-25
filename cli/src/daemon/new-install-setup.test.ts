@@ -11,6 +11,7 @@ import {
 } from './accounts.js'
 import { commandAccounts } from './accounts-command.js'
 import { checkLocalInstallBeforeLaunch } from './preflight.js'
+import { resolveLaunchTarget } from './launch-target.js'
 
 const quiet = { log: () => {} }
 
@@ -77,7 +78,9 @@ describe('new Claude installs are usable without hand-editing accounts.json', ()
 
   it('adds and maps a detected install the first time a launch names it', async () => {
     await seed()
-    const config = await readAccountsForLaunch(host, 'claude4', { isRoot: true })
+    const config = await readAccountsForLaunch(host, 'claude4', {
+      isRoot: true,
+    })
     expect(config.accounts.claude4).toMatchObject({
       accountKey: 'claude4',
       providerKey: 'anthropic',
@@ -99,7 +102,9 @@ describe('new Claude installs are usable without hand-editing accounts.json', ()
 
   it('does not set rootSandbox for a new install when not running as root', async () => {
     await seed()
-    const config = await readAccountsForLaunch(host, 'claude4', { isRoot: false })
+    const config = await readAccountsForLaunch(host, 'claude4', {
+      isRoot: false,
+    })
     expect(config.instances.claude4?.rootSandbox).toBeUndefined()
   })
 
@@ -113,6 +118,37 @@ describe('new Claude installs are usable without hand-editing accounts.json', ()
     })
     expect(result.ok ? 'ok' : result.code).not.toBe('no-install')
     expect((await readAccountsConfig(home)).instances.claude4).toBeDefined()
+  })
+
+  it('resolves the launch route for a new Claude install with its sibling root sandbox', async () => {
+    await seed()
+    const accounts = await readAccountsForLaunch(host, 'claude4', {
+      isRoot: true,
+    })
+    const resolved = resolveLaunchTarget({
+      target: { account: 'claude4', model: 'sonnet' },
+      accounts,
+      availableHarnesses: ['claude'],
+    })
+    expect(resolved.route).toMatchObject({
+      harness: 'claude',
+      accountKey: 'claude4',
+      rootSandbox: true,
+    })
+  })
+
+  it('accepts --account claude when that directory is signed in and no account is saved', async () => {
+    await signIn('.claude', 'uuid-only')
+    const accounts = await readAccountsForLaunch(host, 'claude', {
+      isRoot: true,
+    })
+    const resolved = resolveLaunchTarget({
+      target: { account: 'claude', omitModelFlag: true },
+      accounts,
+      availableHarnesses: ['claude'],
+    })
+    expect(resolved.route.harness).toBe('claude')
+    expect(resolved.route.omitModelFlag).toBe(true)
   })
 
   it('accounts detect --apply maps the install with its siblings’ root sandbox', async () => {

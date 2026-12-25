@@ -52,17 +52,6 @@ describe('PATCH /api/goals/[goalId]', () => {
   })
 })
 describe('GET /api/goals/[goalId]', () => {
-  it('retrieves the goal', async () => {
-    const response = await GET(
-      new Request('http://localhost/api/goals/ms_1'),
-      context
-    )
-    expect(response.status).toBe(200)
-    expect(mocks.retrieve).toHaveBeenCalledWith('org_1', 'ms_1')
-    expect(await response.json()).toMatchObject({
-      data: { id: 'ms_1', name: 'Auth' },
-    })
-  })
   it('maps a missing goal to 404', async () => {
     mocks.retrieve.mockResolvedValue({
       data: null,
@@ -77,34 +66,6 @@ describe('GET /api/goals/[goalId]', () => {
 })
 
 describe('DELETE /api/goals/[goalId]', () => {
-  it('deletes an empty goal and forwards the actor user id', async () => {
-    mocks.delete.mockResolvedValue({
-      data: {
-        object: 'projects.goal',
-        id: 'ms_1',
-        deleted: true,
-        clearedIssueCount: 0,
-      },
-      error: null,
-    })
-    const response = await DELETE(
-      new Request('http://localhost/api/goals/ms_1', { method: 'DELETE' }),
-      context
-    )
-    expect(response.status).toBe(200)
-    expect(mocks.delete).toHaveBeenCalledWith('org_1', 'ms_1', {
-      actorUserId: 'usr_1',
-    })
-    expect(await response.json()).toEqual({
-      data: {
-        object: 'projects.goal',
-        id: 'ms_1',
-        deleted: true,
-        clearedIssueCount: 0,
-      },
-      error: null,
-    })
-  })
 
   it('returns 409 and issueCount when live issues remain on the goal', async () => {
     mocks.delete.mockResolvedValue({

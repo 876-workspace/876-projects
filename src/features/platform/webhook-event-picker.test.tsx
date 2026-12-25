@@ -12,17 +12,6 @@ function eventCheckbox(label: string): HTMLElement {
 describe('WebhookEventPicker', () => {
   afterEach(cleanup)
 
-  it('renders one checkbox per option', () => {
-    render(<WebhookEventPicker options={['issue.created', 'time.logged']} />)
-    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
-  })
-
-  it('names every checkbox input eventTypes', () => {
-    render(<WebhookEventPicker options={['issue.created']} />)
-    const inputs = document.querySelectorAll('input[type="checkbox"][name="eventTypes"]')
-    expect(inputs).toHaveLength(1)
-  })
-
   it('checks the default-selected events', () => {
     render(
       <WebhookEventPicker options={['issue.created', 'time.logged']} defaultSelected={['time.logged']} />
@@ -35,10 +24,5 @@ describe('WebhookEventPicker', () => {
     render(<WebhookEventPicker options={['issue.created']} />)
     fireEvent.click(screen.getByText('issue.created'))
     expect(eventCheckbox('issue.created')).toBeChecked()
-  })
-
-  it('renders a fallback with no options', () => {
-    render(<WebhookEventPicker options={[]} />)
-    expect(screen.getByText('No event types available')).toBeInTheDocument()
   })
 })

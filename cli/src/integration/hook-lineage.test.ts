@@ -176,6 +176,7 @@ it('submits a synthetic recovery report when a child ends without a report', asy
               title: 'Worker',
               stage: 'implementing',
               state: 'active',
+              executionStatus: 'running',
               outcome: null,
               summary: null,
               note: null,
@@ -429,9 +430,8 @@ it('does not register a pid or observed daemon watcher from a delegated worker h
       { ...deps, env }
     )
     expect(await readPidEntry(deps.homeDir, process.pid)).toBeNull()
-    const { createDaemonClient, daemonPaths } = await import(
-      '@876/projects/agent-daemon'
-    )
+    const { createDaemonClient, daemonPaths } =
+      await import('@876/projects/agent-daemon')
     const client = createDaemonClient(daemonPaths(deps.homeDir, env).socket)
     const status = await client.call('status', {})
     expect(status.processes).toEqual([])
@@ -470,13 +470,29 @@ it('does not adopt an inherited execution or parent as its own (PROJ-220)', asyn
 })
 it('does not register a direct Antigravity print command that inherits a parent', async () => {
   const deps = await setup()
-  const env = { ...deps.env, PROJECTS_DAEMON: 'off', PROJECTS_PARENT_SESSION: 'agex_parent' }
+  const env = {
+    ...deps.env,
+    PROJECTS_DAEMON: 'off',
+    PROJECTS_PARENT_SESSION: 'agex_parent',
+  }
   const direct = {
-    ...deps, env,
-    readInvocationArgs: async () => ['agy', '--model', 'test-model', '--print', 'reply ok'],
+    ...deps,
+    env,
+    readInvocationArgs: async () => [
+      'agy',
+      '--model',
+      'test-model',
+      '--print',
+      'reply ok',
+    ],
   }
   for (const event of ['SessionStart', 'PreInvocation', 'Stop']) {
-    await runHook('agy', event, JSON.stringify({ conversationId: 'direct-probe', prompt: 'reply ok' }), direct)
+    await runHook(
+      'agy',
+      event,
+      JSON.stringify({ conversationId: 'direct-probe', prompt: 'reply ok' }),
+      direct
+    )
   }
   expect(deps.api.start).not.toHaveBeenCalled()
   expect(deps.api.update).not.toHaveBeenCalled()
@@ -484,10 +500,20 @@ it('does not register a direct Antigravity print command that inherits a parent'
   expect(await readPidEntry(deps.homeDir, process.pid)).toBeNull()
 
   await runHook('agy', 'SessionStart', '{"conversationId":"managed-print"}', {
-    ...direct, env: { ...env, PROJECTS_EXECUTION_ID: 'agex_managed', PROJECTS_LAUNCHED_BY: 'eight76' },
+    ...direct,
+    env: {
+      ...env,
+      PROJECTS_EXECUTION_ID: 'agex_managed',
+      PROJECTS_LAUNCHED_BY: 'eight76',
+    },
   })
-  expect((await readState(deps.homeDir, 'managed-print'))?.sessionId).toBe('agex_managed')
-  expect(deps.api.update).toHaveBeenCalledWith('agex_managed', expect.anything())
+  expect((await readState(deps.homeDir, 'managed-print'))?.sessionId).toBe(
+    'agex_managed'
+  )
+  expect(deps.api.update).toHaveBeenCalledWith(
+    'agex_managed',
+    expect.anything()
+  )
 })
 
 it('still adopts the execution of a launched worker', async () => {
@@ -627,30 +653,58 @@ it('keeps identities separate when two Claude conversations inherit one launch a
     effort: null,
   }))
   await writeState(deps.homeDir, 'primary', {
-    harness: 'claude-code', sessionId: 'agex_primary', model: 'claude-correct', effort: 'high',
+    harness: 'claude-code',
+    sessionId: 'agex_primary',
+    model: 'claude-correct',
+    effort: 'high',
   })
   await writeState(deps.homeDir, 'secondary', {
-    harness: 'claude-code', sessionId: 'agex_primary', model: 'claude-other',
+    harness: 'claude-code',
+    sessionId: 'agex_primary',
+    model: 'claude-other',
   })
-  await runHook('claude-code', 'SessionEnd', JSON.stringify({
-    session_id: 'secondary',
-  }), deps)
+  await runHook(
+    'claude-code',
+    'SessionEnd',
+    JSON.stringify({
+      session_id: 'secondary',
+    }),
+    deps
+  )
   expect(deps.api.end).not.toHaveBeenCalled()
 
-  await runHook('claude-code', 'Stop', JSON.stringify({
-    session_id: 'secondary', model: 'claude-other', stop_hook_active: true,
-  }), deps)
+  await runHook(
+    'claude-code',
+    'Stop',
+    JSON.stringify({
+      session_id: 'secondary',
+      model: 'claude-other',
+      stop_hook_active: true,
+    }),
+    deps
+  )
   expect(deps.api.update).not.toHaveBeenCalled()
 
-  await runHook('claude-code', 'Stop', JSON.stringify({
-    session_id: 'primary', model: 'claude-correct', stop_hook_active: true,
-  }), deps)
+  await runHook(
+    'claude-code',
+    'Stop',
+    JSON.stringify({
+      session_id: 'primary',
+      model: 'claude-correct',
+      stop_hook_active: true,
+    }),
+    deps
+  )
   expect(deps.api.inspectIdentity).toHaveBeenCalledTimes(3)
-  expect(deps.api.update).toHaveBeenCalledExactlyOnceWith('agex_primary',
+  expect(deps.api.update).toHaveBeenCalledExactlyOnceWith(
+    'agex_primary',
     expect.objectContaining({
       identityNativeRef: 'claude-code:primary',
       identityNativePid: process.pid,
-      identity: expect.objectContaining({ model: 'claude-correct', reasoningEffort: 'high' }),
+      identity: expect.objectContaining({
+        model: 'claude-correct',
+        reasoningEffort: 'high',
+      }),
     })
   )
 })

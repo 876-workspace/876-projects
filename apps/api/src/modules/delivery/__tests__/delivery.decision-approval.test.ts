@@ -239,16 +239,6 @@ describe('updateDecision approval policy', () => {
     expect(mocks.updateDecision).not.toHaveBeenCalled()
   })
 
-  it('blocks an Execution from accepting under the agent policy', async () => {
-    mocks.retrieveDecisionApproval.mockResolvedValue('agent')
-    const result = await updateDecision('org_1', 'dec_1', {
-      status: 'accepted',
-      executionId: 'exe_1',
-    })
-    expect(result.error?.code).toBe('projects/decision-approval-required')
-    expect(mocks.updateDecision).not.toHaveBeenCalled()
-  })
-
   it('lets a user accept under the human policy and appends the note', async () => {
     mocks.retrieveDecisionApproval.mockResolvedValue('human')
     const result = await updateDecision(

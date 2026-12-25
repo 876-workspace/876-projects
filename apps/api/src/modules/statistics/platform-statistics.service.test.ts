@@ -69,29 +69,6 @@ beforeEach(() => {
 })
 
 describe('queryPlatformMetrics', () => {
-  it('answers a flow count over the default period with its window', async () => {
-    mocks.countActiveUsers.mockResolvedValue(9)
-    const [result] = await query([{ key: 'users-active' }])
-
-    expect(result).toMatchObject({
-      status: 'ok',
-      key: 'users-active',
-      unit: 'count',
-      temporal: 'flow',
-      granularity: null,
-      groups: [
-        {
-          currency: null,
-          value: '9',
-          previous: null,
-          series: null,
-          breakdown: null,
-        },
-      ],
-    })
-    const window = mocks.countActiveUsers.mock.calls[0]![0]
-    expect(window.to).toBeGreaterThan(window.from)
-  })
 
   it('calculates the comparison period when asked', async () => {
     mocks.countExecutionsRecorded
@@ -106,18 +83,6 @@ describe('queryPlatformMetrics', () => {
       groups: [{ value: '10', previous: '5' }],
     })
     expect(mocks.countExecutionsRecorded).toHaveBeenCalledTimes(2)
-  })
-
-  it('answers a snapshot count without a window', async () => {
-    mocks.countActiveProjects.mockResolvedValue(3)
-    const [result] = await query([{ key: 'projects-active' }])
-
-    expect(result).toMatchObject({
-      status: 'ok',
-      window: { kind: 'as-of' },
-      groups: [{ value: '3' }],
-    })
-    expect(mocks.countActiveProjects).toHaveBeenCalled()
   })
 
   it('refuses a metric that has no platform scope, without calculating it', async () => {

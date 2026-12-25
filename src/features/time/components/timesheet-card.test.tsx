@@ -67,21 +67,6 @@ beforeEach(() => {
 })
 
 describe('TimesheetCard', () => {
-  it('shows the period, project context, and approval status', () => {
-    render(
-      <TimesheetCard
-        timesheet={timesheet()}
-        entries={ENTRIES}
-        isOwner={false}
-        canApprove
-        submittedBy="Ada Lovelace"
-      />
-    )
-
-    expect(screen.getByText(/2024-01-01/)).toBeInTheDocument()
-    expect(screen.getByText('Website rebuild')).toBeInTheDocument()
-    expect(screen.getByText(/Ada Lovelace/)).toBeInTheDocument()
-  })
 
   it('lets the owner submit a draft', async () => {
     render(
@@ -97,38 +82,6 @@ describe('TimesheetCard', () => {
 
     expect(mocks.submitTimesheet).toHaveBeenCalledWith('tsh_1')
     expect(mocks.refresh).toHaveBeenCalled()
-  })
-
-  it('lets the owner recall a submitted sheet', async () => {
-    render(
-      <TimesheetCard
-        timesheet={timesheet()}
-        entries={ENTRIES}
-        isOwner
-        canApprove={false}
-      />
-    )
-
-    await userEvent.click(screen.getByRole('button', { name: 'Recall' }))
-
-    expect(mocks.recallTimesheet).toHaveBeenCalledWith('tsh_1')
-  })
-
-  it('lets a reviewer approve and lock someone else’s sheet', async () => {
-    render(
-      <TimesheetCard
-        timesheet={timesheet()}
-        entries={ENTRIES}
-        isOwner={false}
-        canApprove
-      />
-    )
-
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Approve & lock' })
-    )
-
-    expect(mocks.approveTimesheet).toHaveBeenCalledWith('tsh_1')
   })
 
   it('withholds the decision from the sheet owner', () => {

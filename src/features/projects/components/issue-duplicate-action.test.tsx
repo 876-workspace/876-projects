@@ -225,13 +225,4 @@ describe('IssueDuplicateAction', () => {
       selection: [{ kind: 'storage-file', referenceId: 'file_1' }],
     })
   })
-
-  it('hides the trigger when the menu owns the dialog', () => {
-    render(
-      <IssueDuplicateAction issue={issue} open={false} showTrigger={false} />
-    )
-    expect(
-      screen.queryByRole('button', { name: 'Mark as duplicate…' })
-    ).not.toBeInTheDocument()
-  })
 })

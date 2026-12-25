@@ -50,6 +50,7 @@ const aliases: Record<string, string> = {
   claude: 'claude-code',
   muse: 'muse-code',
   agy: 'antigravity',
+  grok: 'grok-build',
   gemini: 'gemini-cli',
   hermes: 'hermes-agent',
   'pi-agent': 'pi',

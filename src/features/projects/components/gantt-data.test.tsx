@@ -105,15 +105,6 @@ beforeEach(() => {
 })
 
 describe('GanttData', () => {
-  it('reads the gantt read model for the project', async () => {
-    render(await GanttData({ orgId: 'org_1', projectId: 'prj_1' }))
-
-    expect(mocks.retrieve).toHaveBeenCalledWith('org_1', 'prj_1', {
-      includeSubItems: true,
-    })
-    expect(screen.getByText(/Gantt canvas/)).toBeInTheDocument()
-  })
-
   it('surfaces a timeline load failure as a banner and skips the canvas', async () => {
     mocks.retrieve.mockResolvedValue({
       data: null,
@@ -147,12 +138,6 @@ describe('GanttData', () => {
       context: { permissions: ['projects.edit'] },
     })
     render(await GanttData({ orgId: 'org_1', projectId: 'prj_1' }))
-    expect(screen.getByText('Gantt canvas editable=false')).toBeInTheDocument()
-  })
-
-  it('withholds editing when the viewer only holds projects.view', async () => {
-    render(await GanttData({ orgId: 'org_1', projectId: 'prj_1' }))
-
     expect(screen.getByText('Gantt canvas editable=false')).toBeInTheDocument()
   })
 

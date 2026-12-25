@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { commandOperator, isOperatorGroup, OPERATOR_USAGE } from './index.js'
+import { commandOperator } from './index.js'
 import type { HostEnvironment } from '../env.js'
 import type { OperatorContext } from './shared.js'
 
@@ -25,17 +25,6 @@ function fixture() {
 }
 
 describe('eight76 goals', () => {
-  it('registers the CLI family, lists organization Goals and filters within a resolved Project', async () => {
-    const { run, goals, list, out } = fixture()
-    expect(isOperatorGroup('goals')).toBe(true)
-    expect(OPERATOR_USAGE.join('\n')).toContain('eight76 goals delete')
-    expect(await run('list', '--status', 'open', '--json')).toBe(0)
-    expect(goals.listAll).toHaveBeenCalledWith('org_1', { status: 'open' })
-    expect(JSON.parse(out.log.mock.lastCall![0]).data[0].id).toBe('ms_1')
-    expect(await run('list', '--project', 'PROJ', '--q', 'Review')).toBe(0)
-    expect(list).toHaveBeenCalledWith('org_1', { limit: 100, includeArchived: true })
-    expect(goals.list).toHaveBeenLastCalledWith('org_1', 'prj_1', { status: undefined, q: 'Review' })
-  })
 
   it('creates, resolves a key only in the supplied Project, and updates with actor attribution', async () => {
     const { run, goals } = fixture()

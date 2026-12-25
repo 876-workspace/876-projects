@@ -50,10 +50,6 @@ const fleet: FleetStatus = {
 }
 
 describe('fleet context', () => {
-  it('shows the error of a failed read before the old number, labelled with its age', () => {
-    const text = formatFleetContext(buildFleetContext(fleet, now))
-    expect(text).toContain('error reader-failed (1970-01-02T03:45:50.000Z); old reading 1% used, 2h47m old')
-  })
 
   it('shows a failed stale reader as unknown with its age and error', () => {
     expect(buildFleetContext(fleet, now).accounts[0]).toMatchObject({

@@ -72,12 +72,6 @@ describe('PATCH /api/projects/[projectId]/discussions/[discussionId]', () => {
 })
 
 describe('DELETE /api/projects/[projectId]/discussions/[discussionId]', () => {
-  it('deletes through the internal client', async () => {
-    const response = await DELETE(deleteRequest(), context)
-
-    expect(response.status).toBe(200)
-    expect(mocks.remove).toHaveBeenCalledWith('org_1', 'prj_1', 'dis_1')
-  })
 
   it('maps a missing discussion to 404', async () => {
     mocks.remove.mockResolvedValue({

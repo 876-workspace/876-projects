@@ -113,6 +113,7 @@
   },
   "wildcardSources": {
     "./host-contracts/*": [
+      "src/host-contracts/access.ts",
       "src/host-contracts/account.ts",
       "src/host-contracts/billing.ts",
       "src/host-contracts/invoices.ts",
@@ -201,6 +202,8 @@
       "src/shared/billing/types/document-template.schema.ts",
       "src/shared/billing/types/document-template.ts",
       "src/shared/billing/types/enums.ts",
+      "src/shared/billing/types/exchange-snapshot.schema.ts",
+      "src/shared/billing/types/exchange-snapshot.ts",
       "src/shared/billing/types/expense-category.schema.ts",
       "src/shared/billing/types/expense-category.ts",
       "src/shared/billing/types/expense.schema.ts",

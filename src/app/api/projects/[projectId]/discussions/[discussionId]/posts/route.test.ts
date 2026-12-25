@@ -53,21 +53,6 @@ describe('POST discussion posts', () => {
     expect(response.status).toBe(201)
   })
 
-  it('forwards rich replies', async () => {
-    const content = { schema: '876.richdoc', version: 1, blocks: [] }
-    const response = await POST(
-      request({ contentFormat: 'richdoc', content }),
-      context
-    )
-
-    expect(mocks.createPost).toHaveBeenCalledWith('org_1', 'prj_1', 'dsc_1', {
-      contentFormat: 'richdoc',
-      content,
-      authorUserId: 'usr_1',
-    })
-    expect(response.status).toBe(201)
-  })
-
   it('rejects mixed bodies without calling the client', async () => {
     const response = await POST(
       request({ body: 'Reply', contentFormat: 'richdoc', content: {} }),

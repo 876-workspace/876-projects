@@ -3,15 +3,7 @@ import 'server-only'
 import { workAsyncStorage } from 'next/dist/server/app-render/work-async-storage.external'
 import { after } from 'next/server'
 
-export type ServerStep =
-  | 'session'
-  | 'account'
-  | 'memberships'
-  | 'subscription'
-  | 'app-membership'
-  | 'modules'
-  | 'features'
-  | 'frame'
+export type ServerStep = 'session' | 'access' | 'modules' | 'frame'
 
 /** A request with a step at or past this is always logged. */
 const SLOW_STEP_MS = 1_000

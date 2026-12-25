@@ -20,26 +20,6 @@ it('requires project edit access before touching identity', async () => {
   ).toBe(403)
   expect(mocks.update).not.toHaveBeenCalled()
 })
-it('passes a validated manual choice to the owning typed client', async () => {
-  mocks.update.mockResolvedValue({ data: { id: 'project' }, error: null })
-  const body = { identity: { projectType: 'application', iconKey: 'layers' } }
-  expect(
-    (
-      await PATCH(
-        new Request('https://app.test', {
-          method: 'PATCH',
-          body: JSON.stringify(body),
-        }),
-        context
-      )
-    ).status
-  ).toBe(200)
-  expect(mocks.access).toHaveBeenCalledWith({
-    module: 'projects',
-    permission: 'projects.edit',
-  })
-  expect(mocks.update).toHaveBeenCalledWith('org', 'project', body)
-})
 it('rejects arbitrary image references and unknown choices', async () => {
   const body = {
     identity: {

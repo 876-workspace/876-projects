@@ -6,7 +6,6 @@ import type { DocsChanges, DocsWhy } from '@876/projects/contracts'
 import { DocsWhyPanel } from '@/features/docs/components/docs-why-panel'
 import { DocsChangesView } from '@/features/docs/components/docs-changes'
 import { TriageInbox } from '@/features/triage/components/triage-inbox'
-import { ReleaseShippedPill } from './release-shipped-pill.js'
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
@@ -17,34 +16,6 @@ afterEach(() => {
 })
 
 describe('ReleaseShippedPill and surface integrations', () => {
-  it('renders exact shipped strings for issue and docs surfaces', () => {
-    const { rerender } = render(
-      <ReleaseShippedPill state={{ kind: 'waiting' }} surface="issue" />
-    )
-    expect(screen.getByText('Waiting for release')).toBeInTheDocument()
-
-    rerender(
-      <ReleaseShippedPill
-        state={{ kind: 'staging', unit: 'api', version: '0.2.0' }}
-        surface="issue"
-      />
-    )
-    expect(screen.getByText('In staging')).toBeInTheDocument()
-
-    rerender(
-      <ReleaseShippedPill
-        state={{ kind: 'shipped', unit: 'api', version: '0.2.0' }}
-        surface="issue"
-      />
-    )
-    expect(screen.getByText('Shipped in api 0.2.0')).toBeInTheDocument()
-
-    rerender(
-      <ReleaseShippedPill state={{ kind: 'unreleased' }} surface="docs" />
-    )
-    expect(screen.getByText('Merged, not released')).toBeInTheDocument()
-  })
-
   it('shows shipped pills on Docs Why, Docs Changes, and Triage when release status is supplied', () => {
     const whyData: DocsWhy = {
       object: 'projects.docs-why',

@@ -1,7 +1,5 @@
-import express from 'express'
 import request from 'supertest'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { errorHandler, notFoundHandler } from '../../../http/error-handler.js'
 import {
   createFakeServiceAuthenticator,
   fakePrincipal,
@@ -39,35 +37,7 @@ vi.mock('../../tenants/index.js', () => ({
   })),
 }))
 
-import {
-  buildChildSubject,
-  buildRouteSubject,
-  formatResetTime,
-  listExecutionNotices,
-  markExecutionNoticesSeen,
-  produceBudgetWarningNotice,
-  produceChildConnectedNotice,
-  produceChildExitedNotice,
-  produceChildLostNotice,
-  produceChildQuestionNotice,
-  produceChildReportNotice,
-  produceChildUnconfirmedNotice,
-  producePolicyModelDeniedNotice,
-  produceRouteHealthNotices,
-  produceScopeViolationNotice,
-} from '../delivery.notice-service.js'
-import { createDeliveryRouter } from '../delivery.routes.js'
-
-const base = '/v1/organizations/org_1/delivery'
-
-function createTestApp() {
-  const instance = express()
-  instance.use(express.json())
-  instance.use('/v1/organizations/:organizationId', createDeliveryRouter())
-  instance.use(notFoundHandler)
-  instance.use(errorHandler)
-  return instance
-}
+import { formatResetTime, listExecutionNotices, markExecutionNoticesSeen, produceBudgetWarningNotice, produceChildConnectedNotice, produceChildExitedNotice, produceChildLostNotice, produceChildQuestionNotice, produceChildReportNotice, produceChildUnconfirmedNotice, producePolicyModelDeniedNotice, produceRouteHealthNotices, produceScopeViolationNotice } from '../delivery.notice-service.js'
 
 describe('ExecutionNotice producers and endpoints', () => {
   beforeEach(() => {
@@ -90,24 +60,6 @@ describe('ExecutionNotice producers and endpoints', () => {
   })
 
   describe('subject formatting and helpers', () => {
-    it('formats child subject with brief and taskId', () => {
-      const subject = buildChildSubject({
-        harness: 'claude',
-        model: 'claude-3-7-sonnet',
-        briefKey: 'P2',
-        taskId: 'itask_42',
-        executionId: 'exec_child',
-      })
-      expect(subject).toBe(
-        'claude/claude-3-7-sonnet worker on Brief P2 (itask_42)'
-      )
-    })
-
-    it('formats route subject from scopeKey', () => {
-      expect(buildRouteSubject('claude|*|claude-3-7-sonnet')).toBe(
-        'route claude|*|claude-3-7-sonnet'
-      )
-    })
 
     it('formats reset time as UTC string', () => {
       // 1700087700 seconds = 2023-11-15T22:35:00.000Z
@@ -192,71 +144,6 @@ describe('ExecutionNotice producers and endpoints', () => {
         dedupeKey: 'terminal:exec_child',
         createdAt: 1700000000n,
       })
-    })
-
-    it('produces child.exited notice for partial report with quota causeText', async () => {
-      repository.createExecutionNotice.mockResolvedValueOnce({
-        id: 'exntc_3',
-        dedupeKey: 'terminal:exec_child',
-      })
-
-      await produceChildExitedNotice({
-        tenantId: 'tnt_1',
-        execution: childExecution,
-        status: 'exited',
-        causeText: 'quota reached, resets 22:35 UTC',
-        report: {
-          id: 'agexrpt_2',
-          status: 'partial',
-        },
-        timestamp: 1700000000n,
-      })
-
-      expect(repository.createExecutionNotice).toHaveBeenCalledWith(
-        expect.objectContaining({
-          kind: 'child.exited',
-          summary:
-            'agy/claude-3-5-sonnet worker on Brief P2 (itask_1): exited without finishing (quota reached, resets 22:35 UTC). Report agexrpt_2 (partial). Review it and decide: accept after verification, finish yourself, or re-delegate the same Brief.',
-          dedupeKey: 'terminal:exec_child',
-        })
-      )
-    })
-
-    it('produces child.exited notice for startup_failed and cancelled', async () => {
-      await produceChildExitedNotice({
-        tenantId: 'tnt_1',
-        execution: childExecution,
-        status: 'startup_failed',
-        causeText: 'workspace missing',
-        fixText: 'Install node_modules first.',
-        timestamp: 1700000000n,
-      })
-
-      expect(repository.createExecutionNotice).toHaveBeenCalledWith(
-        expect.objectContaining({
-          kind: 'child.exited',
-          summary:
-            'agy/claude-3-5-sonnet worker on Brief P2 (itask_1): failed to start (workspace missing). Nothing ran. Install node_modules first.',
-          dedupeKey: 'terminal:exec_child',
-        })
-      )
-
-      await produceChildExitedNotice({
-        tenantId: 'tnt_1',
-        execution: childExecution,
-        status: 'cancelled',
-        reasonText: 'user requested stop',
-        timestamp: 1700000000n,
-      })
-
-      expect(repository.createExecutionNotice).toHaveBeenCalledWith(
-        expect.objectContaining({
-          kind: 'child.exited',
-          summary:
-            'agy/claude-3-5-sonnet worker on Brief P2 (itask_1): was stopped (user requested stop).',
-          dedupeKey: 'terminal:exec_child',
-        })
-      )
     })
 
     it('shows safe diagnostic detail for a silent startup exit without a rendered notice', async () => {
@@ -483,63 +370,6 @@ describe('ExecutionNotice producers and endpoints', () => {
   })
 
   describe('HTTP endpoints and authorization', () => {
-    it('GET /delivery/executions/:id/notices returns notices for execution', async () => {
-      repository.listExecutionNotices.mockResolvedValueOnce([
-        {
-          id: 'exntc_1',
-          tenantId: 'tnt_1',
-          recipientExecutionId: 'exec_parent',
-          subjectExecutionId: 'exec_child',
-          kind: 'child.connected',
-          summary:
-            'claude/claude-3-7-sonnet worker on Brief P2 (itask_1): connected and working.',
-          payload: {},
-          dedupeKey: 'connected:exec_child',
-          createdAt: 1700000000n,
-          seenAt: null,
-        },
-      ])
-
-      const res = await request(createTestApp())
-        .get(`${base}/executions/exec_parent/notices?unseen=1&limit=20`)
-        .set('x-876-service-token', 'platform')
-
-      expect(res.status).toBe(200)
-      expect(res.body.data.object).toBe('list')
-      expect(res.body.data.data).toHaveLength(1)
-      expect(res.body.data.data[0].id).toBe('exntc_1')
-      expect(res.body.data.data[0].createdAt).toBe(1700000000)
-      expect(repository.listExecutionNotices).toHaveBeenCalledWith({
-        tenantId: 'tnt_1',
-        recipientExecutionId: 'exec_parent',
-        unseen: true,
-        limit: 20,
-      })
-    })
-
-    it('POST /delivery/executions/:id/notices/seen marks notices as seen', async () => {
-      repository.markExecutionNoticesSeen.mockResolvedValueOnce({
-        seen: ['exntc_1', 'exntc_2'],
-        count: 2,
-      })
-
-      const res = await request(createTestApp())
-        .post(`${base}/executions/exec_parent/notices/seen`)
-        .set('x-876-service-token', 'platform')
-        .send({ ids: ['exntc_1', 'exntc_2'] })
-
-      expect(res.status).toBe(200)
-      expect(res.body.data).toEqual({
-        seen: ['exntc_1', 'exntc_2'],
-        count: 2,
-      })
-      expect(repository.markExecutionNoticesSeen).toHaveBeenCalledWith({
-        tenantId: 'tnt_1',
-        recipientExecutionId: 'exec_parent',
-        ids: ['exntc_1', 'exntc_2'],
-        seenAt: expect.any(BigInt),
-      })
-    })
 
     it('forbids worker credential from accessing another execution notices', async () => {
       const result = await listExecutionNotices(

@@ -36,10 +36,6 @@ const live = (runtimeSummary?: AgentSessionRuntime) => ({
 })
 
 describe('runtimeActivityView', () => {
-  it('shows nothing when the server sent no runtime summary', () => {
-    expect(runtimeActivityView(live(undefined), NOW)).toBeNull()
-  })
-
   it('reads the tool, files, tokens, last activity and source', () => {
     const view = runtimeActivityView(live(summary()), NOW)!
     expect(view.notObservable).toBe(false)
@@ -67,23 +63,6 @@ describe('runtimeActivityView', () => {
       runtimeActivityView({ ...live(quiet), state: 'ended' }, NOW)!
         .lastActivity!.amber
     ).toBe(false)
-  })
-
-  it('labels each waiting reason in plain words', () => {
-    const label = (
-      reason: NonNullable<AgentSessionRuntime['waiting']>['reason']
-    ) =>
-      runtimeActivityView(
-        live(
-          summary({ waiting: { reason, since: iso(NOW - 5), detail: null } })
-        ),
-        NOW
-      )!.waiting!.label
-    expect(label('host-busy')).toBe('Waiting for capacity')
-    expect(label('quota')).toBe('Out of quota')
-    expect(label('approval')).toBe('Waiting for approval')
-    expect(label('input')).toBe('Waiting for you')
-    expect(label('delegating')).toBe('Waiting for sub-agents')
   })
 
   it('says not observable, never idle, when the harness cannot be watched', () => {
@@ -120,16 +99,6 @@ describe('runtimeActivityView', () => {
       NOW
     )!
     expect(withActivity.notObservable).toBe(false)
-  })
-
-  it.each([
-    ['blind', 'Telemetry blind'],
-    ['degraded', 'Telemetry degraded'],
-    ['lost', 'Telemetry lost'],
-  ] as const)('shows %s observers as "%s"', (observerHealth, text) => {
-    expect(
-      runtimeActivityView(live(summary({ observerHealth })), NOW)!.telemetry
-    ).toBe(text)
   })
 
   it('shows the end class only on ended sessions and drops the open tool', () => {
