@@ -2,31 +2,26 @@
 
 ## Current state
 
-2026-12-25 00:43 UTC. Two plans run at once. Nothing is committed from any local worker yet.
+2026-12-25 01:20 UTC. Two plans run at once: this one (PROJ-1271) and `reported-product-defects` (CORE-205) in the 876 repository, worktree `/root/wt/reported-product-defects` on hz-main. Nothing goes to main yet.
 
-- `low-friction-agent-launches` (PROJ-1271), this folder, in 876-projects. Claude Duet does Phases 1 to 12; it had pushed nothing by 00:41.
-- `reported-product-defects` (CORE-205) in the 876 repository, worktree `/root/wt/reported-product-defects` on hz-main.
+## Completed
+
+| Work | Pull request | Into |
+| --- | --- | --- |
+| Phase 1, by Claude Duet | 595 | `feature/low-friction-agent-launches` |
+| Phase 18 | 593 | `feature/low-friction-agent-launches` |
+| Defects Phase 4, sign-in | 876 #2141 | `feature/reported-product-defects` |
 
 ## Active executions
 
-| Work | Machine and folder | Account |
-| --- | --- | --- |
-| Phase 14, 15, 17 of this plan | powerhouse `/root/wt/lfl-14`, `lfl-15`, `lfl-17` | claude4 |
-| Phase 18, 19 of this plan | powerhouse `/root/wt/lfl-18`, `lfl-19` | claude2 |
-| Phases 1 to 5 of the defects plan | burst `/root/wt/rpd-1` to `rpd-5` | claude4 |
+- The service `duet-mover` on hz-main (`/root/duet-mover`, with `log` and `pending`) moves each stopped job to another account. Never to claude3.
+- On powerhouse under `/root/wt`: `lfl-19`, `rpd-1`, `rpd-2` on claude2; `rpd-3`, `lfl-14` on Grok. Waiting in the mover: `lfl-15`, `rpd-5`, `lfl-16`.
+- Claude Duet: Phases 2 to 12, one pull request each.
 
 ## Outstanding
 
-- `fix/launch-without-model` is on main (pull request 591, `fc5852762`), with the repair of PROJ-1284. Merge main into the integration branch before the first review. Where Phase 14 also changed the Grok seed row, keep main's version, then close PROJ-1284.
-- The other session counted about 29 failing CLI tests on main at `0cefd9fd2`, before its change. Compare test results with main.
-- Phase 16 here starts after Duet's Phase 1 is merged.
-- When a worker ends: read its report and `git diff --stat`, then the risky files; run the checks its Brief names; commit on its branch; open a pull request into the integration branch. Nothing goes to main yet.
-- When claude4 reaches its limit, its workers stop with their changes on disk. Launch the same Brief again after 05:30 UTC.
-- Put powerhouse back to 8 workers: delete `~/.876/machine.json` there.
-- The owner deletes the server `burst` (Hetzner, about 5.33 euro a day) when done. Save unfinished work first, and ask before deleting.
-
-## Resume steps
-
-1. Launch only on the machine itself: `ssh <machine> "cd <folder> && eight76 delegate claude --brief <id> --account <account> --model claude-sonnet-5-6 --effort high --cwd <folder> --parent <your session> --access trusted"`. Brief ids are in each plan's `manifest.json`.
-2. Before a launch, check the account's email with `CLAUDE_CONFIG_DIR=<folder> claude auth status`.
-3. Check Duet's work every 12 minutes: `gh pr list -R 876-workspace/876-projects --base feature/low-friction-agent-launches`.
+- Phase 17 is finished in powerhouse `/root/wt/lfl-17`, not committed. Its types pass, and 3 of 224 CLI tests fail. Compare them with main, then commit, merge, and close pull requests 516, 526, 533, 534, 537 and 538 with a link.
+- When a worker ends: read its report and `git diff --stat`, then the risky files; run its tests; commit on its branch; open a pull request into the integration branch and merge it. Close Issues only after `gh pr view` says MERGED.
+- For a Duet pull request, merge main into the integration branch first, so its diff shows only its own changes. The API typecheck needs 8 GB.
+- CORE-206: social sign-in callback without a `state` check. Not planned yet.
+- Put powerhouse back to 8 workers: delete `~/.876/machine.json` there. The owner decides when the server `burst` is deleted.
