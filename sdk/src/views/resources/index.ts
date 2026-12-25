@@ -25,6 +25,11 @@ import { issueViews } from './issues.js'
 import { labelViews } from './labels.js'
 import { projectViews } from './projects.js'
 import { taskListViews } from './task-lists.js'
+import {
+  automationRunViews,
+  userViews,
+  webhookDeliveryViews,
+} from './settings.js'
 import { teamViews } from './teams.js'
 import { updateViews } from './updates.js'
 
@@ -60,6 +65,9 @@ export {
   timeEntryViews,
   timesheetViews,
   triageViews,
+  automationRunViews,
+  userViews,
+  webhookDeliveryViews,
   aiModelViews,
   decisionViews,
   executionReportViews,
@@ -95,6 +103,9 @@ export const RESOURCE_VIEWS: Readonly<Record<string, ResourceViewsDefinition>> =
       timeEntryViews,
       timesheetViews,
       triageViews,
+      automationRunViews,
+      userViews,
+      webhookDeliveryViews,
       aiModelViews,
       decisionViews,
       executionReportViews,

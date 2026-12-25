@@ -6,6 +6,7 @@ import { requireInternalKeyOrSession } from '../../http/session-auth.js'
 import { attachOrganizationProjectScope } from '../software/project-access.js'
 import { routeResourceList } from '../list-views/resource-list.js'
 import { notificationList } from './notification-list.js'
+import { automationRunList } from './run-list.js'
 import * as controller from './automation.controller.js'
 
 export function createAutomationRouter(): Router {
@@ -51,6 +52,12 @@ export function createAutomationRouter(): Router {
     '/automation-rules/preview',
     [requireInternalKey, requireModules('automation'), orgScope],
     controller.previewRules
+  )
+  routeResourceList(
+    router,
+    '/automation-runs',
+    [requireInternalKey, requireModules('automation'), orgScope],
+    automationRunList
   )
   routeResourceList(
     router,

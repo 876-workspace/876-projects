@@ -8,9 +8,12 @@ import { afterEach, beforeEach, vi } from 'vitest'
 import { ActionCommandsProvider } from '@/design-system/adaptive/actions/action-commands'
 import { address } from '@/test/navigation'
 
+import { UsersList } from '@/app/(app)/settings/users/_components/users-list'
+
 import { AgreementsList } from './agreements-list'
 import { AiModelsList } from './ai-models-list'
 import { ApprovalsList } from './approvals-list'
+import { AutomationRunsList } from './automation-runs-list'
 import { CapturesList } from './captures-list'
 import { ClientRequestsList } from './client-requests-list'
 import { CustomerDocumentsList } from './customer-documents-list'
@@ -39,6 +42,7 @@ import { TimesheetsList } from './timesheets-list'
 import { TriageList } from './triage-list'
 import { UpdatesList } from './updates-list'
 import { VerificationList } from './verification-list'
+import { WebhookDeliveriesList } from './webhook-deliveries-list'
 
 /*
  * Draws any list in a test, over a server that answers with its fixture. A
@@ -107,6 +111,13 @@ const LISTS: Record<BuiltInKey, () => ReactElement> = {
   'projects.triage': () => <TriageList served={unread} canEdit />,
   'projects.captures': () => <CapturesList served={unread} canEdit />,
   'projects.notifications': () => <NotificationsList served={unread} />,
+  'projects.users': () => (
+    <UsersList served={unread} canManageMembers canInviteMembers />
+  ),
+  'projects.webhook-deliveries': () => (
+    <WebhookDeliveriesList served={unread} />
+  ),
+  'projects.automation-runs': () => <AutomationRunsList served={unread} />,
 }
 export const LIST_KEYS = Object.keys(LISTS) as BuiltInKey[]
 

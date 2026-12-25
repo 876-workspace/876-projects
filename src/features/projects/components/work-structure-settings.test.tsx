@@ -17,6 +17,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: mocks.refresh }),
+  usePathname: () => '/settings',
+  useSearchParams: () => new URLSearchParams(),
 }))
 vi.mock('@/lib/client', () => ({
   workItemTypesClient: {

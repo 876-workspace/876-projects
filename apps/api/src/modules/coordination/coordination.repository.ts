@@ -1,3 +1,5 @@
+import { SAVED_VIEW_SUBJECT_TYPES } from '@876/projects/contracts'
+
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
 
@@ -375,6 +377,8 @@ export function listSavedViews(
     where: {
       tenantId,
       ...filter,
+      // Rows of lists that moved to list views would otherwise fill the page.
+      subjectType: filter.subjectType ?? { in: [...SAVED_VIEW_SUBJECT_TYPES] },
       OR: [
         { visibility: 'shared' },
         ...(viewerUserId ? [{ ownerUserId: viewerUserId }] : []),

@@ -47,6 +47,10 @@ serveLists()
 
 const nameOf = (resource: (typeof LIST_KEYS)[number]) => {
   const row = LIST_ROWS[resource]
+  if ('firstName' in row) return 'Ana Brown'
+  if ('eventType' in row) return row.eventType
+  // A rule's runs are named by when they started.
+  if ('ruleId' in row) return 'Jan 1, 2026'
   if ('issue' in row && 'startedAt' in row) return row.issue.title
   if ('periodStart' in row) return 'Ana Brown'
   if ('daysRemaining' in row) return row.agreementTitle

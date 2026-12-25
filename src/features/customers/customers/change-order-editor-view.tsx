@@ -34,6 +34,14 @@ import {
   PRIMARY_BUTTON_CLASS,
   SECONDARY_BUTTON_CLASS,
 } from './shared.js'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/design-system/data/table'
 
 export type ChangeOrderEditorViewProps = {
   changeOrder: ChangeOrderDto
@@ -500,33 +508,30 @@ export function ChangeOrderEditorView({
           </p>
         ) : linkedIssues.length > 0 ? (
           <div className="overflow-x-auto rounded border">
-            <table
-              className="w-full text-left text-sm"
-              data-testid="change-order-issues-table"
-            >
-              <thead>
-                <tr className="text-muted-foreground border-b text-xs">
-                  <th className="px-3 py-2 font-medium">Issue</th>
-                  <th className="px-3 py-2 font-medium">Type</th>
-                  <th className="px-3 py-2 font-medium">Status</th>
-                </tr>
-              </thead>
-              <tbody>
+            <Table data-testid="change-order-issues-table">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Issue</TableHead>
+                  <TableHead>Type</TableHead>
+                  <TableHead>Status</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
                 {linkedIssues.map((issue) => (
-                  <tr key={issue.id} className="border-b last:border-b-0">
-                    <td className="px-3 py-2 font-medium">
+                  <TableRow key={issue.id}>
+                    <TableCell className="font-medium whitespace-normal">
                       {issue.identifier} — {issue.title}
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {issue.typeKey}
-                    </td>
-                    <td className="text-muted-foreground px-3 py-2 text-xs">
+                    </TableCell>
+                    <TableCell className="text-muted-foreground text-xs whitespace-normal">
                       {issue.status}
-                    </td>
-                  </tr>
+                    </TableCell>
+                  </TableRow>
                 ))}
-              </tbody>
-            </table>
+              </TableBody>
+            </Table>
           </div>
         ) : (
           <ul

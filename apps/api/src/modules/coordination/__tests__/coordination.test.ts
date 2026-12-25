@@ -131,7 +131,6 @@ describe('plan pins', () => {
 })
 
 describe('resolveSubject', () => {
-
   it('resolves an Initiative subject without a Project id', async () => {
     const result = await resolveSubject('ten_a', 'initiative', 'ini_1')
     expect(result.subject).toEqual({
@@ -154,51 +153,33 @@ describe('saved view validation', () => {
     }))
   })
 
-  it('only creates a personal Plans view scoped to an authorized Project', async () => {
-    const filters = { v: 1, status: 'completed', kind: 'exploration', q: 'design' }
-    const body = { ...base, subjectType: 'plan' as const, filters,
-      scopeType: 'project' as const, scopeId: 'alias' }
-    const viewer = { ...editor, readablePlanProject: async (ref: string) => ref === 'alias' ? 'prj_a' : null }
-    expect((await views.createView('org_a', body, alice)).error?.code)
-      .toBe('projects/saved-view-not-found')
-    expect((await views.createView('org_a', { ...body, visibility: 'shared' }, viewer)).error?.code)
-      .toBe('projects/forbidden')
-    expect((await views.createView('org_a', { ...body, scopeType: 'tenant' }, viewer)).error?.code)
-      .toBe('projects/invalid-request')
-    expect((await views.createView('org_a', { ...body, filters: { ...filters, projectId: 'foreign' } }, viewer)).error?.code)
-      .toBe('projects/invalid-request')
-    expect(repository.createSavedView).not.toHaveBeenCalled()
-    const success = await views.createView('org_a', body, viewer)
-    expect(success.data).toMatchObject({ subjectType: 'plan', scopeId: 'prj_a', visibility: 'personal', filters })
-  })
-
-  it('hides the owner’s Plans view after Project access is lost and never reveals it to a different owner', async () => {
-    const row = { id: 'view_plan', subjectType: 'plan', scopeType: 'project',
-      scopeId: 'prj_a', ownerUserId: alice.userId, visibility: 'personal',
-      createdAt: 1n, updatedAt: 1n, filters: { v: 1 }, display: {} }
-    const granted = { ...alice, readablePlanProject: async () => 'prj_a' }
-    const other = { ...granted, userId: 'usr_other' }
-    repository.listSavedViews.mockResolvedValue([row])
-    repository.retrieveSavedView.mockResolvedValue(row)
-    expect((await views.listViews('org_a', {}, granted)).data).toHaveLength(1)
-    expect((await views.listViews('org_a', {}, other)).data).toEqual([])
-    expect((await views.retrieveView('org_a', row.id, alice)).error?.code).toBe('projects/saved-view-not-found')
-    expect((await views.removeView('org_a', row.id, alice)).error?.code).toBe('projects/saved-view-not-found')
-  })
-
-  it.each(['issue', 'project', 'initiative'])(
-    'refuses a view of %s, whose list reads list views',
+  it.each(['issue', 'project', 'initiative', 'plan'])(
+    'does not serve an old view of %s, whose list reads list views',
     async (subjectType) => {
-      const result = await views.createView(
-        'org_a',
-        { ...base, subjectType, filters: { v: 1 } } as never,
-        alice
+      const row = {
+        id: 'view_old',
+        tenantId: 'ten_a',
+        subjectType,
+        scopeType: 'tenant',
+        scopeId: null,
+        visibility: 'shared',
+        ownerUserId: alice.userId,
+        createdAt: 1n,
+        updatedAt: 1n,
+        filters: { v: 1 },
+        display: {},
+      }
+      repository.listSavedViews.mockResolvedValue([row])
+      repository.retrieveSavedView.mockResolvedValue(row)
+
+      expect((await views.listViews('org_a', {}, alice)).data).toEqual([])
+      expect(
+        (await views.retrieveView('org_a', row.id, alice)).error?.code
+      ).toBe('projects/saved-view-not-found')
+      expect((await views.removeView('org_a', row.id, alice)).error?.code).toBe(
+        'projects/saved-view-not-found'
       )
-      expect(result.error).toMatchObject({
-        code: 'projects/invalid-request',
-        param: 'subjectType',
-      })
-      expect(repository.createSavedView).not.toHaveBeenCalled()
+      expect(repository.deleteSavedView).not.toHaveBeenCalled()
     }
   )
 
@@ -208,7 +189,7 @@ describe('saved view validation', () => {
       tenantId: 'ten_a',
       visibility: 'personal',
       ownerUserId: 'usr_alice',
-      subjectType: 'project',
+      subjectType: 'report',
     })
     const result = await views.updateView(
       'org_a',
@@ -270,7 +251,7 @@ describe('saved reports', () => {
   it.each([
     ['a bad column', { filters: { ...spec, columns: ['salary'] } }, 'filters'],
     ['an unknown report', { filters: { ...spec, key: 'nope' } }, 'filters'],
-    ['a list display', { display: { layout: 'list' as const } }, 'display'],
+    ['a list display', { display: { layout: 'list' } as never }, 'display'],
     ['a project view scope', { scopeType: 'project' as const }, 'scopeType'],
   ])('refuses %s', async (_name, change, param) => {
     const result = await views.createView(

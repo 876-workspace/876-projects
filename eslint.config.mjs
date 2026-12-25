@@ -111,15 +111,7 @@ export default defineConfig([
               message: VISUAL_MESSAGE,
             },
             {
-              name: '@/components/ui/components/status-filter-heading',
-              message: VISUAL_MESSAGE,
-            },
-            {
               name: '@/components/ui/components/switch',
-              message: VISUAL_MESSAGE,
-            },
-            {
-              name: '@/components/ui/components/table',
               message: VISUAL_MESSAGE,
             },
             {
@@ -152,10 +144,6 @@ export default defineConfig([
             {
               name: '@/components/ui/components/sidebar-user-menu',
               allowTypeImports: true,
-              message: VISUAL_MESSAGE,
-            },
-            {
-              name: '@/features/projects/project-list',
               message: VISUAL_MESSAGE,
             },
             {

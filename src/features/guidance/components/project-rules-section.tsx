@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
+import { completeColumns } from '@/design-system/data/complete-table'
 import {
   Table,
   TableBody,
@@ -18,13 +19,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/design-system/data/table'
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from '@/design-system/data/empty'
-import { RecordTableRow } from '@/components/patterns/record-table-row'
+import { CompleteList } from '@/features/lists/complete-list'
 
 import {
   LARGE_RULE_WARNING_COPY,
@@ -35,6 +30,27 @@ import {
 import type { ProjectRuleItem, ProjectRulesData } from '../types'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
+
+const sourceOf = (rule: ProjectRuleItem) => {
+  const label = formatProjectRuleSource(rule.source)
+  return rule.sourceDetail ? `${label} (${rule.sourceDetail})` : label
+}
+
+const COPY = {
+  section: 'Rules and skills',
+  noun: 'rules',
+  empty: {
+    title: 'No rules or skills apply yet',
+    description:
+      'Organization shared rules, team rules, and mirrored files for this Project will appear here.',
+  },
+  noResults: { title: 'No rules match' },
+}
+
+const SEARCH = {
+  placeholder: 'Search rules…',
+  text: (rule: ProjectRuleItem) => `${rule.title} ${rule.slug}`,
+}
 
 type ProjectRulesSectionProps = {
   initialData: ProjectRulesData
@@ -88,6 +104,65 @@ export function ProjectRulesSection({
     }
   }
 
+  const promoteButton = (rule: ProjectRuleItem) =>
+    rule.canPromote && canEdit ? (
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => handlePromote(rule)}
+        disabled={promotingId === rule.id}
+      >
+        {promotingId === rule.id ? 'Promoting…' : 'Promote to shared rule'}
+      </Button>
+    ) : null
+
+  const columns = completeColumns<ProjectRuleItem>([
+    {
+      id: 'name',
+      label: 'Name',
+      value: (rule) => rule.title,
+      cell: (rule) => (
+        <div className="flex flex-col">
+          <span className="text-small text-fg font-medium">{rule.title}</span>
+          <span className="text-caption text-fg-muted font-mono">
+            {rule.slug}
+            {rule.revisionNumber !== null ? ` · r${rule.revisionNumber}` : ''}
+          </span>
+        </div>
+      ),
+    },
+    {
+      id: 'kind',
+      label: 'Kind',
+      value: (rule) => formatGuidanceKind(rule.kind),
+      cell: (rule) => formatGuidanceKind(rule.kind),
+    },
+    { id: 'source', label: 'Source', value: sourceOf, cell: sourceOf },
+    {
+      id: 'size',
+      label: 'Size',
+      value: (rule) => rule.stats.tokensEstimate,
+      cell: (rule) => (
+        <div className="flex flex-col gap-0.5">
+          <span className="text-small text-fg-body">
+            {formatTokenEstimate(rule.stats.tokensEstimate)}
+          </span>
+          {rule.large ? (
+            <span className="text-caption text-warn font-medium">
+              {LARGE_RULE_WARNING_COPY}
+            </span>
+          ) : null}
+        </div>
+      ),
+    },
+    {
+      id: 'actions',
+      label: 'Actions',
+      align: 'right',
+      cell: promoteButton,
+    },
+  ])
+
   return (
     <div className="flex flex-col gap-4">
       {initialData.error ? (
@@ -116,94 +191,30 @@ export function ProjectRulesSection({
         </Callout>
       ) : null}
 
-      <Card aria-label="Rules and skills" className="py-2">
-        <CardContent className="px-0">
-          <Table>
-            <TableCaption className="sr-only">Rules and skills</TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Kind</TableHead>
-                <TableHead>Source</TableHead>
-                <TableHead>Size</TableHead>
-                <TableHead aria-label="Actions" />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rules.length === 0 ? (
-                <TableRow>
-                  <TableCell colSpan={5} className="py-8">
-                    <Empty>
-                      <EmptyHeader>
-                        <EmptyTitle>No rules or skills apply yet</EmptyTitle>
-                        <EmptyDescription>
-                          Organization shared rules, team rules, and mirrored
-                          files for this Project will appear here.
-                        </EmptyDescription>
-                      </EmptyHeader>
-                    </Empty>
-                  </TableCell>
-                </TableRow>
-              ) : (
-                rules.map((rule) => {
-                  const sourceLabel = formatProjectRuleSource(rule.source)
-                  return (
-                    <RecordTableRow key={rule.id}>
-                      <TableCell>
-                        <div className="flex flex-col">
-                          <span className="text-small text-fg font-medium">
-                            {rule.title}
-                          </span>
-                          <span className="text-caption text-fg-muted font-mono">
-                            {rule.slug}
-                            {rule.revisionNumber !== null
-                              ? ` · r${rule.revisionNumber}`
-                              : ''}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-small text-fg-body">
-                        {formatGuidanceKind(rule.kind)}
-                      </TableCell>
-                      <TableCell className="text-small text-fg-body">
-                        {rule.sourceDetail
-                          ? `${sourceLabel} (${rule.sourceDetail})`
-                          : sourceLabel}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-col gap-0.5">
-                          <span className="text-small text-fg-body">
-                            {formatTokenEstimate(rule.stats.tokensEstimate)}
-                          </span>
-                          {rule.large ? (
-                            <span className="text-caption text-warn font-medium">
-                              {LARGE_RULE_WARNING_COPY}
-                            </span>
-                          ) : null}
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        {rule.canPromote && canEdit ? (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => handlePromote(rule)}
-                            disabled={promotingId === rule.id}
-                          >
-                            {promotingId === rule.id
-                              ? 'Promoting…'
-                              : 'Promote to shared rule'}
-                          </Button>
-                        ) : null}
-                      </TableCell>
-                    </RecordTableRow>
-                  )
-                })
-              )}
-            </TableBody>
-          </Table>
-        </CardContent>
-      </Card>
+      <CompleteList
+        resource="projects.project-rules"
+        copy={COPY}
+        rows={rules}
+        columns={columns}
+        phoneRow={{
+          primary: (rule) => rule.title,
+          secondary: (rule) => [
+            formatGuidanceKind(rule.kind),
+            sourceOf(rule),
+            formatTokenEstimate(rule.stats.tokensEstimate),
+          ],
+          actions: (rule) =>
+            rule.canPromote && canEdit
+              ? [
+                  {
+                    label: 'Promote to shared rule',
+                    onSelect: () => void handlePromote(rule),
+                  },
+                ]
+              : [],
+        }}
+        search={SEARCH}
+      />
 
       {initialData.repositoryTotals.length > 0 ? (
         <Card>
@@ -224,7 +235,7 @@ export function ProjectRulesSection({
               </TableHeader>
               <TableBody>
                 {initialData.repositoryTotals.map((total) => (
-                  <RecordTableRow key={total.repositoryId}>
+                  <TableRow key={total.repositoryId}>
                     <TableCell className="text-small text-fg font-medium">
                       {total.repositoryName}
                     </TableCell>
@@ -244,7 +255,7 @@ export function ProjectRulesSection({
                         ) : null}
                       </div>
                     </TableCell>
-                  </RecordTableRow>
+                  </TableRow>
                 ))}
               </TableBody>
             </Table>

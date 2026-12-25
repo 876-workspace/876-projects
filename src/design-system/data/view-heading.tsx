@@ -1,402 +1,508 @@
 'use client'
 
-import { useState } from 'react'
-import Link from 'next/link'
-import { usePathname, useSearchParams } from 'next/navigation'
-import { CheckIcon, ChevronDown, PinIcon, SearchIcon, Star } from '@/components/ui/icons'
-import { MAX_PINNED_VIEWS } from '@876/projects/preferences'
-import type { ViewPreference } from '@/lib/personalization/views'
-import { buildFilterHref } from '@/components/patterns/filter-href'
-import { cn } from '@/lib/utils'
-import { useViewPreference } from './use-view-preference'
-import { PageTitle } from '@/design-system/layout/page'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-  DropdownMenuTrigger,
-} from '@/design-system/overlays/dropdown-menu'
+  useCallback,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react'
+import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
+import {
+  ArchiveBox,
+  CheckIcon,
+  ChevronDown,
+  SearchIcon,
+  Star,
+  StarOutline,
+  Trash,
+} from '@/components/ui/icons'
+import { useIsCompact } from '@/design-system/adaptive/environment/use-size-class'
+import { SectionRowSlot } from '@/design-system/adaptive/page-header/section-row-slot'
+import {
+  useViewHeading,
+  type UseViewHeadingOptions,
+  type ViewHeadingState,
+  type ViewPreferenceHost,
+} from '@/components/ui/components/use-view-heading'
+import type { ViewMenuItem } from '@/components/ui/lib/view-menu'
+import { cn } from '@/lib/utils'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/design-system/overlays/popover'
+import {
+  BottomSheet,
+  BottomSheetContent,
+  BottomSheetTitle,
+} from '@/design-system/overlays/sheet'
+import {
+  fetchViewPreference,
+  updateViewPreference,
+} from '@/lib/client/view-preferences'
 
-/** A URL-backed selector for the current named view. */
-export type ViewHeadingOption = {
-  value: string
+export type ViewHeadingProps = Omit<
+  UseViewHeadingOptions,
+  | 'defaultRef'
+  | 'savePreference'
+  | 'onPreferenceError'
+  | 'onPreferenceSaved'
+  | 'onPreferenceExternalChange'
+> & {
+  /** The list's name: the title when it has fewer than two views. */
   label: string
-  count?: number
-  disabled?: boolean
-  /** Explicit URL for a view (e.g. saved views or cross-param links). */
-  href?: string
-  /** Preference identity, independent of the route and display label. */
-  viewRef?: `system:${string}` | `saved:${string}`
+  /**
+   * The resource's default view. Without it, a `status` list defaults to
+   * Active when it offers one, and every other list to All.
+   */
+  defaultRef?: string
+  /** Starts a new view from what the list shows now. */
+  onNewView?: () => void
+  /** Opens the filter builder on the selected view. */
+  onEditFilters?: () => void
+  manageHref?: string
+  /** False when saved views could not be read; the menu says so. */
+  savedViewsAvailable?: boolean
+  staleDefaultNotice?: boolean
+  onDismissStaleDefault?: () => void
 }
 
-/** A group of named views with a section heading. */
-export type ViewHeadingSection = {
-  label: string
-  views: readonly ViewHeadingOption[]
-}
+const loadViewPreference = (resource: string) =>
+  fetchViewPreference(resource, new AbortController().signal)
 
-export type ViewHeadingProps = {
-  /** Place the selector in the page title on every screen size. */
-  titleDropdown?: boolean
-  /** The fallback resource name, e.g. "Users", "Organizations", "Requests". */
-  label: string
-  /** The currently active view value (defaults to reading from URL searchParams). */
-  value?: string
-  /** Flat list of views. Mutually exclusive with `sections`. */
-  views?: readonly ViewHeadingOption[]
-  /** Alias for `views`. */
-  options?: readonly ViewHeadingOption[]
-  /** Grouped sections of views (e.g. Standard Views, Saved Views). */
-  sections?: readonly ViewHeadingSection[]
-  /** The URL query parameter key (defaults to 'status'). */
-  paramKey?: string
-  /** The base path for generated links (defaults to current pathname). */
-  basePath?: string
-  /** Overrides the default view. Status views default to active when available; others default to all. */
-  defaultValue?: string
-  /** Section label when using a flat list of views (defaults to 'Standard views'). */
-  sectionLabel?: string
-  /** Whether to show a search filter input inside the dropdown menu (defaults to true if > 6 views). */
-  searchable?: boolean
-  resource?: 'users' | 'organizations' | (string & {})
-  initialPreference?: ViewPreference
-  /** Offer persistent pins using the existing selector; does not change list rows. */
-  enablePins?: boolean
-}
-
-export function ViewHeading({
-  titleDropdown = false,
-  label,
-  value,
-  views,
-  options,
-  sections,
-  paramKey = 'status',
-  basePath,
-  defaultValue,
-  sectionLabel = 'Standard views',
-  searchable,
-  resource,
-  initialPreference,
-  enablePins = false,
-}: ViewHeadingProps) {
-  const pathname = usePathname()
-  const searchParams = useSearchParams()
-  const [searchQuery, setSearchQuery] = useState('')
-  const { preference, pending, update } = useViewPreference(
-    resource,
-    initialPreference
+/** How a view menu outside a resource view reads and saves preferences. */
+function useViewPreferenceHost(): ViewPreferenceHost {
+  const router = useRouter()
+  const refresh = useCallback(() => router.refresh(), [router])
+  return useMemo(
+    () => ({
+      savePreference: updateViewPreference,
+      loadPreference: loadViewPreference,
+      onPreferenceError: () => toast.error('Could not save view preference'),
+      onPreferenceSaved: (operation) => {
+        if (operation === 'set-default' || operation === 'clear-default')
+          refresh()
+      },
+      onPreferenceExternalChange: refresh,
+    }),
+    [refresh]
   )
+}
 
-  const normalizedSections: readonly ViewHeadingSection[] = sections ?? [
-    {
-      label: sectionLabel,
-      views: views ?? options ?? [],
-    },
-  ]
+const FOOTER_ICONS: Record<string, typeof ArchiveBox> = {
+  archive: ArchiveBox,
+  trash: Trash,
+}
+const focusRing =
+  'outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)'
 
-  const allViews = normalizedSections.flatMap((section) => section.views)
-  const defaultView =
-    defaultValue ??
-    (paramKey === 'status' &&
-    allViews.some((option) => option.value === 'active')
-      ? 'active'
-      : 'all')
+/**
+ * The page title of a list, which opens its view menu: a popover from `md` up,
+ * a bottom sheet on phones. It is the list's only view control.
+ */
+export function ViewHeading({
+  label,
+  defaultRef,
+  paramKey = 'view',
+  onNewView,
+  onEditFilters,
+  manageHref,
+  savedViewsAvailable = true,
+  staleDefaultNotice = false,
+  onDismissStaleDefault,
+  ...options
+}: ViewHeadingProps) {
+  const host = useViewPreferenceHost()
+  const resolvedDefault =
+    defaultRef ??
+    (paramKey !== 'view' &&
+    options.standardViews.some((view) => view.ref === 'system:active')
+      ? 'system:active'
+      : 'system:all')
+  const state = useViewHeading({
+    ...options,
+    ...host,
+    paramKey,
+    defaultRef: resolvedDefault,
+  })
+  const [open, setOpen] = useState(false)
+  const isPhone = useIsCompact()
+  const searchRef = useRef<HTMLInputElement>(null)
 
-  const heading = <PageTitle>{label}</PageTitle>
-  if (allViews.length < 2) return heading
-
-  const preferred = allViews.find(
-    (option) => !option.disabled && viewRef(option) === preference.defaultViewRef
-  )?.value
-  const candidate =
-    value ?? searchParams.get(paramKey) ?? preferred ?? defaultView
-  const selected =
-    allViews.find((option) => option.value === candidate) ??
-    allViews.find((option) => option.value === defaultView)
-
-  function hrefFor(option: ViewHeadingOption) {
-    if (option.href) return option.href
-    return buildFilterHref(
-      basePath ?? pathname,
-      searchParams,
-      paramKey,
-      option.value,
-      resource ? undefined : defaultView
+  if (state.viewCount < 2 && !onNewView) {
+    return (
+      <>
+        <h1
+          data-slot="view-heading-title"
+          className="text-title text-fg break-words"
+        >
+          {state.selected?.headingLabel ?? label}
+        </h1>
+        <SectionRowSlot />
+      </>
     )
   }
 
-  const shouldShowSearch = searchable ?? allViews.length >= 8
-
-  const favoriteViews = resource
-    ? allViews.filter((view) =>
-        preference.favoriteViewRefs.includes(viewRef(view))
-      )
-    : []
-  const displaySections = favoriteViews.length
-    ? [
-        { label: 'Favorites', views: favoriteViews },
-        ...normalizedSections.map((section) => ({
-          ...section,
-          views: section.views.filter(
-            (view) =>
-              !preference.favoriteViewRefs.includes(viewRef(view))
-          ),
-        })),
-      ]
-    : normalizedSections
-  const pinnedRefs = preference.pinnedViewRefs ?? []
-  const pinned = enablePins
-    ? pinnedRefs.flatMap((ref) => {
-        const option = allViews.find((view) => !view.disabled && viewRef(view) === ref)
-        return option ? [option] : []
-      })
-    : []
-  const menuSections = pinned.length
-    ? [
-        { label: 'Pinned views', views: pinned },
-        ...displaySections.map((section) => ({
-          ...section,
-          views: section.views.filter((view) => !pinnedRefs.includes(viewRef(view))),
-        })),
-      ]
-    : displaySections
-  const filteredSections = menuSections
-    .map((section) => ({
-      ...section,
-      views: section.views.filter((view) =>
-        view.label.toLowerCase().includes(searchQuery.trim().toLowerCase())
-      ),
-    }))
-    .filter((section) => section.views.length > 0)
-
-  const currentView = selected ? viewLabel(selected, label) : label
-  const title =
-    !selected || selected.label === label
-      ? label
-      : currentView !== selected.label
-        ? selected.label
-        : `${label}: ${selected.label}`
-
+  const visible = state.selected?.headingLabel ?? state.selected?.label ?? label
+  const close = () => {
+    setOpen(false)
+    state.setSearch('')
+  }
+  const onOpenChange = (next: boolean) => (next ? setOpen(true) : close())
+  const closeThen = (action?: () => void) =>
+    action
+      ? () => {
+          close()
+          action()
+        }
+      : undefined
   const trigger = (
-    <DropdownMenuTrigger
-      aria-label={`Change ${label.toLowerCase()} view`}
-      className={cn(
-        'group inline-flex items-center gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)',
-        titleDropdown
-          ? 'text-title text-fg hover:bg-hover min-h-11 max-w-full appearance-none rounded-md text-left md:min-h-9'
-          : 'bg-filled hover:bg-filled-hover text-small text-fg rounded-pill h-(--console-control-sm) shrink-0 px-3 font-medium whitespace-nowrap transition-colors max-md:hidden'
-      )}
-    >
-      <span className="truncate">{titleDropdown ? title : currentView}</span>
+    <>
+      {visible}
       <ChevronDown
         aria-hidden="true"
-        className="text-fg-muted size-3.5 shrink-0 transition-transform duration-200 group-data-[popup-open]:rotate-180"
+        className={cn(
+          'text-fg-muted size-5 shrink-0 opacity-0 transition-[opacity,transform] duration-150 group-hover:opacity-100 group-focus-visible:opacity-100 [@media(hover:none)]:opacity-100',
+          open && 'rotate-180 opacity-100'
+        )}
       />
-    </DropdownMenuTrigger>
+    </>
   )
-  const chipViews = displaySections.flatMap((section) => section.views)
+  const triggerProps = {
+    'aria-label': `${visible}, change view`,
+    'data-slot': 'view-heading-trigger',
+    className: cn(
+      'group text-title text-fg hover:text-fg/80 inline-flex items-center gap-1 rounded-lg text-left max-md:min-h-11',
+      focusRing
+    ),
+  }
+  const searchable = paramKey === 'view' || state.searchable
+  const content = (
+    <ViewMenuContent
+      state={state}
+      label={label}
+      phone={isPhone}
+      searchable={searchable}
+      searchRef={searchRef}
+      savedViewsAvailable={savedViewsAvailable}
+      manageHref={manageHref}
+      onNavigate={close}
+      onNewView={closeThen(onNewView)}
+      onEditFilters={closeThen(onEditFilters)}
+    />
+  )
 
   return (
     <div
       data-slot="view-heading"
-      className={cn(
-        'min-w-0',
-        !titleDropdown &&
-          'flex flex-col gap-3 md:flex-row md:flex-wrap md:items-center md:gap-x-3 md:gap-y-2'
-      )}
+      className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-2"
     >
-      {titleDropdown ? null : (
-        <>
-          {heading}
-          <nav aria-label={`${label} views`} className="ds-chip-row md:hidden">
-            {chipViews.map((option) =>
-              option.disabled ? null : (
-                <Link
-                  key={option.value}
-                  href={hrefFor(option)}
-                  aria-current={
-                    selected?.value === option.value ? 'true' : undefined
-                  }
-                  className="ds-chip gap-1.5 outline-none focus-visible:ring-2 focus-visible:ring-(--console-focus)"
-                >
-                  {viewLabel(option, label)}
-                  {option.count !== undefined ? (
-                    <span className="tabular-nums opacity-70">
-                      {option.count}
-                    </span>
-                  ) : null}
-                </Link>
-              )
-            )}
-          </nav>
-        </>
-      )}
-      <DropdownMenu>
-        {titleDropdown ? (
-          <PageTitle aria-label={title}>{trigger}</PageTitle>
+      <h1 data-slot="view-heading-title" className="min-w-0 break-words">
+        {isPhone ? (
+          <BottomSheet open={open} onOpenChange={onOpenChange}>
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-haspopup="dialog"
+              onClick={() => setOpen(true)}
+              {...triggerProps}
+            >
+              {trigger}
+            </button>
+            <BottomSheetContent
+              aria-label={`${label} views`}
+              showCloseButton={false}
+              className="pt-6"
+            >
+              <BottomSheetTitle className="sr-only">{`${label} views`}</BottomSheetTitle>
+              {content}
+            </BottomSheetContent>
+          </BottomSheet>
         ) : (
-          trigger
+          <Popover open={open} onOpenChange={onOpenChange}>
+            <PopoverTrigger {...triggerProps}>{trigger}</PopoverTrigger>
+            <PopoverContent
+              align="start"
+              sideOffset={6}
+              initialFocus={searchable ? searchRef : undefined}
+              aria-label={`${label} views`}
+              className="max-h-[min(70vh,var(--available-height))] w-[280px] gap-0 overflow-y-auto rounded-xl p-1.5"
+            >
+              {content}
+            </PopoverContent>
+          </Popover>
         )}
-        <DropdownMenuContent
-          align="start"
-          className="w-[min(280px,calc(100vw-32px))] max-w-80 rounded-xl p-1.5 sm:w-68 sm:p-2"
-        >
-          {shouldShowSearch ? (
-            <div className="p-1 pb-1.5">
-              <div className="relative flex items-center">
-                <SearchIcon
-                  aria-hidden="true"
-                  className="text-fg-muted pointer-events-none absolute left-2.5 size-3.5"
-                />
-                <input
-                  type="text"
-                  placeholder="Search views..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  onKeyDown={(e) => e.stopPropagation()}
-                  className="bg-filled text-fg placeholder:text-fg-muted w-full rounded-lg py-1.5 pr-2.5 pl-8 text-xs outline-none focus:ring-1 focus:ring-(--console-focus)"
-                />
-              </div>
-            </div>
-          ) : null}
-
-          {filteredSections.length === 0 ? (
-            <div className="text-caption text-fg-muted py-2 text-center">
-              No views found
-            </div>
-          ) : (
-            filteredSections.map((section, idx) => (
-              <div key={section.label}>
-                {idx > 0 ? <DropdownMenuSeparator className="my-1" /> : null}
-                <DropdownMenuLabel className="text-fg-muted px-2 pt-1 pb-1 text-[0.6875rem] font-semibold tracking-wider uppercase">
-                  {section.label}
-                </DropdownMenuLabel>
-                {section.views.map((option) => {
-                  const active = selected?.value === option.value
-                  const ref = viewRef(option)
-                  const favorite = preference.favoriteViewRefs.includes(ref)
-                  const isDefault = preference.defaultViewRef === ref
-                  const favoriteLabel = favorite
-                    ? `Remove ${option.label} from favorites`
-                    : `Add ${option.label} to favorites`
-                  const defaultLabel = isDefault
-                    ? `“${option.label}” is my default`
-                    : `Make “${option.label}” my default`
-                  return (
-                    <div key={option.value} className="flex items-center">
-                      <DropdownMenuItem
-                        key={option.value}
-                        className={cn(
-                          'text-body h-11 min-w-0 flex-1 cursor-pointer rounded-lg px-2 transition-colors sm:h-9',
-                          active
-                            ? 'text-fg bg-accent-soft focus:bg-accent-soft font-medium'
-                            : 'text-fg focus:bg-hover font-normal'
-                        )}
-                        disabled={option.disabled}
-                        render={
-                          option.disabled ? undefined : (
-                            <Link
-                              href={hrefFor(option)}
-                              aria-current={active ? 'true' : undefined}
-                            />
-                          )
-                        }
-                      >
-                        <span className="text-accent-fg flex size-4 shrink-0 items-center justify-center">
-                          {active ? (
-                            <CheckIcon
-                              aria-hidden="true"
-                              className="text-accent-fg size-4"
-                            />
-                          ) : null}
-                        </span>
-                        <span className="truncate">{option.label}</span>
-                        {resource && isDefault ? (
-                          <span className="text-fg-muted text-caption ml-auto">
-                            Default
-                          </span>
-                        ) : null}
-                        {option.count !== undefined && (
-                          <span className="text-fg-muted text-caption ml-auto pl-2 tabular-nums">
-                            {option.count}
-                          </span>
-                        )}
-                      </DropdownMenuItem>
-                      {resource && !option.disabled ? (
-                        <>
-                          <DropdownMenuItem
-                            aria-label={favoriteLabel}
-                            title={favoriteLabel}
-                            disabled={pending}
-                            closeOnClick={false}
-                            nativeButton
-                            render={<button type="button" />}
-                            onClick={() => void update(favorite ? 'unfavorite' : 'favorite', ref)}
-                            className="text-fg-muted flex size-11 shrink-0 items-center justify-center rounded-lg px-0 sm:size-9"
-                          >
-                            <Star aria-hidden="true" className={cn('size-4', favorite ? '!text-(--console-info-fg)' : 'fill-none stroke-current')} />
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            aria-label={defaultLabel}
-                            title={defaultLabel}
-                            disabled={pending || isDefault}
-                            closeOnClick={false}
-                            nativeButton
-                            render={<button type="button" />}
-                            onClick={() => void update('set-default', ref)}
-                            className="text-fg-muted flex size-11 shrink-0 items-center justify-center rounded-lg px-0 sm:size-9"
-                          >
-                            <PinIcon aria-hidden="true" className={cn('size-4', isDefault && 'text-accent-fg')} />
-                          </DropdownMenuItem>
-                        </>
-                      ) : null}
-                    </div>
-                  )
-                })}
-              </div>
-            ))
-          )}
-          {enablePins && resource && selected && !selected.disabled ? (
-            <>
-              <DropdownMenuSeparator className="my-1" />
-              <DropdownMenuItem
-                disabled={pending || (!pinnedRefs.includes(viewRef(selected)) && pinnedRefs.length >= MAX_PINNED_VIEWS)}
-                closeOnClick={false}
-                nativeButton
-                render={<button type="button" />}
-                onClick={() => void update(
-                  pinnedRefs.includes(viewRef(selected)) ? 'unpin' : 'pin',
-                  viewRef(selected)
-                )}
-              >
-                {pinnedRefs.includes(viewRef(selected)) ? 'Unpin this view' : 'Pin this view'}
-              </DropdownMenuItem>
-            </>
-          ) : null}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      </h1>
+      {staleDefaultNotice ? (
+        <div className="text-fg-muted text-caption flex flex-wrap items-center gap-2">
+          <span role="status">
+            Your previous default view is no longer available.
+          </span>
+          <button
+            type="button"
+            className={cn('min-h-9 underline', focusRing)}
+            onClick={() => {
+              setOpen(true)
+              onDismissStaleDefault?.()
+            }}
+          >
+            Choose default
+          </button>
+        </div>
+      ) : null}
     </div>
   )
 }
 
-function viewRef(option: ViewHeadingOption) {
-  return option.viewRef ?? `system:${option.value}`
+function ViewMenuContent({
+  state,
+  label,
+  phone,
+  searchable,
+  searchRef,
+  savedViewsAvailable,
+  manageHref,
+  onNavigate,
+  onNewView,
+  onEditFilters,
+}: {
+  state: ViewHeadingState
+  label: string
+  phone: boolean
+  searchable: boolean
+  searchRef: RefObject<HTMLInputElement | null>
+  savedViewsAvailable: boolean
+  manageHref?: string
+  onNavigate: () => void
+  onNewView?: () => void
+  onEditFilters?: () => void
+}) {
+  const { selected } = state
+  const showDefault = state.preferencesEnabled && selected
+  const actionClass = cn(
+    'text-body text-fg hover:bg-hover flex w-full items-center rounded-lg px-2 text-left disabled:pointer-events-none disabled:opacity-60',
+    phone ? 'min-h-11' : 'min-h-9',
+    focusRing
+  )
+  const sectionClass = (index: number) =>
+    cn(index > 0 && 'border-line mt-1 border-t pt-1', phone && 'px-3')
+
+  return (
+    <div className={cn('flex min-h-0 flex-col', phone && 'pb-4')}>
+      {searchable ? (
+        <div className={cn('relative p-1 pb-1.5', phone && 'px-3')}>
+          <SearchIcon
+            aria-hidden="true"
+            className={cn(
+              'text-fg-muted pointer-events-none absolute top-1/2 size-4 -translate-y-1/2',
+              phone ? 'left-6' : 'left-3.5'
+            )}
+          />
+          <input
+            ref={searchRef}
+            type="search"
+            aria-label="Search views"
+            placeholder="Search views"
+            value={state.search}
+            onChange={(event) => state.setSearch(event.currentTarget.value)}
+            className={cn(
+              'bg-filled text-fg placeholder:text-fg-muted text-small w-full rounded-lg pr-2.5 pl-8',
+              phone ? 'h-11' : 'h-8',
+              focusRing
+            )}
+          />
+        </div>
+      ) : null}
+      {savedViewsAvailable ? null : (
+        <p role="status" className="text-caption text-fg-muted px-2 py-2">
+          Saved views are unavailable right now.
+        </p>
+      )}
+      {state.sections.length === 0 && state.footerViews.length === 0 ? (
+        <p
+          role="status"
+          className="text-caption text-fg-muted py-2 text-center"
+        >
+          No views found
+        </p>
+      ) : null}
+      {state.sections.map((section, index) => (
+        <div
+          key={section.key}
+          role="group"
+          aria-label={section.label}
+          className={sectionClass(index)}
+        >
+          <p
+            aria-hidden="true"
+            className="text-fg-muted px-2 pt-1 pb-1 text-[0.6875rem] font-semibold tracking-wider uppercase"
+          >
+            {section.label}
+          </p>
+          {section.views.map((view) => (
+            <ViewMenuRow
+              key={view.ref}
+              view={view}
+              state={state}
+              phone={phone}
+              onNavigate={onNavigate}
+            />
+          ))}
+        </div>
+      ))}
+      {state.footerViews.length ? (
+        <div
+          role="group"
+          aria-label={`More ${label.toLowerCase()} views`}
+          className={sectionClass(1)}
+        >
+          {state.footerViews.map((view) => (
+            <ViewMenuRow
+              key={view.ref}
+              view={view}
+              state={state}
+              phone={phone}
+              onNavigate={onNavigate}
+              icon={view.icon ? FOOTER_ICONS[view.icon] : undefined}
+            />
+          ))}
+        </div>
+      ) : null}
+      {showDefault || manageHref || onNewView || onEditFilters ? (
+        <div className={sectionClass(1)}>
+          {onNewView ? (
+            <button type="button" className={actionClass} onClick={onNewView}>
+              New view
+            </button>
+          ) : null}
+          {onEditFilters ? (
+            <button
+              type="button"
+              className={actionClass}
+              onClick={onEditFilters}
+            >
+              Edit filters
+            </button>
+          ) : null}
+          {manageHref ? (
+            <Link
+              href={manageHref}
+              className={actionClass}
+              onClick={onNavigate}
+            >
+              Manage views
+            </Link>
+          ) : null}
+          {showDefault ? (
+            <button
+              type="button"
+              className={actionClass}
+              disabled={state.pending}
+              onClick={() => void state.toggleDefault(selected.ref)}
+            >
+              {state.isDefault(selected.ref) ? 'Clear default' : 'Make default'}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  )
 }
 
-/**
- * A view label with the repeated resource name removed.
- */
-export function viewLabel(
-  option: ViewHeadingOption,
-  pageLabel: string
-): string {
-  const full = option.label
-  const suffix = ` ${pageLabel}`.toLowerCase()
-  if (full.toLowerCase().endsWith(suffix) && full.length > suffix.length) {
-    return full.slice(0, full.length - suffix.length)
-  }
-  return full
+function ViewMenuRow({
+  view,
+  state,
+  phone,
+  onNavigate,
+  icon: Icon,
+}: {
+  view: ViewMenuItem
+  state: ViewHeadingState
+  phone: boolean
+  onNavigate: () => void
+  icon?: typeof ArchiveBox
+}) {
+  const active = state.selected?.ref === view.ref
+  const favourite = state.isFavourite(view.ref)
+  const isDefault = state.isDefault(view.ref)
+  const metaId = useId()
+  return (
+    <div
+      className={cn(
+        'flex items-center rounded-lg',
+        active ? 'bg-accent-soft' : 'hover:bg-hover'
+      )}
+    >
+      <Link
+        href={state.hrefFor(view.ref)}
+        aria-current={active ? 'true' : undefined}
+        aria-label={
+          view.count === undefined
+            ? view.label
+            : `${view.label}, ${view.count} records`
+        }
+        aria-describedby={isDefault ? metaId : undefined}
+        onClick={onNavigate}
+        className={cn(
+          'text-body text-fg flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2',
+          phone ? 'min-h-11' : 'min-h-9',
+          active ? 'font-medium' : 'font-normal',
+          focusRing
+        )}
+      >
+        <span className="flex size-4 shrink-0 items-center justify-center">
+          {active ? (
+            <CheckIcon aria-hidden="true" className="text-accent-fg size-4" />
+          ) : Icon ? (
+            <Icon aria-hidden="true" className="text-fg-muted size-4" />
+          ) : null}
+        </span>
+        <span className="truncate">{view.label}</span>
+        {view.needsRepair ? (
+          <span className="text-pink-fg text-caption">Needs repair</span>
+        ) : null}
+        <span
+          id={metaId}
+          className="text-fg-muted text-caption ml-auto inline-flex items-center gap-1 pl-2"
+        >
+          {isDefault ? <span>Default</span> : null}
+          {view.count !== undefined ? (
+            <span aria-hidden="true" className="tabular-nums">
+              {view.count}
+            </span>
+          ) : null}
+        </span>
+      </Link>
+      {state.preferencesEnabled ? (
+        <button
+          type="button"
+          aria-label={
+            favourite
+              ? `Remove ${view.label} from favourites`
+              : `Add ${view.label} to favourites`
+          }
+          aria-pressed={favourite}
+          disabled={state.pending}
+          onClick={() => void state.toggleFavourite(view.ref)}
+          className={cn(
+            'text-fg-muted hover:text-fg flex size-11 shrink-0 items-center justify-center rounded-lg disabled:opacity-60 md:size-9',
+            focusRing
+          )}
+        >
+          {favourite ? (
+            <Star
+              aria-hidden="true"
+              className="size-4 text-(--console-info-fg)"
+            />
+          ) : (
+            <StarOutline aria-hidden="true" className="size-4" />
+          )}
+        </button>
+      ) : null}
+    </div>
+  )
 }
