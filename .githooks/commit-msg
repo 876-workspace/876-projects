@@ -1,3 +1,10 @@
 #!/bin/sh
 
+. scripts/git-hooks/find-node.sh
+
+if ! command -v node >/dev/null 2>&1; then
+  printf '%s\n' 'commit-msg: node was not found. Add it to PATH, then commit again.' >&2
+  exit 1
+fi
+
 node scripts/check-ai-attribution.mjs --message-file "$1"
