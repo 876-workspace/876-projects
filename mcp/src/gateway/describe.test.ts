@@ -24,15 +24,16 @@ const describeCall = (
   args: Record<string, unknown> = {}
 ) => g.client.callTool({ name: 'projects_describe', arguments: args })
 
-/** `resource — summary — read: … · write: …` lines to `resource -> actions`. */
-function parseListing(text: string) {
-  const out = new Map<string, string>()
-  for (const line of text.split('\n')) {
-    const match = /^([a-z_]+) — .* — read: (.*)$/.exec(line)
-    if (match) out.set(match[1]!, match[2]!)
-  }
-  return out
-}
+type Listing = Record<string, { read?: string; write?: string }>
+const listingOf = (result: { structuredContent?: unknown }) =>
+  (result.structuredContent as { resources: Listing }).resources
+
+/** The resource names of the `resource: summary` lines, under the heading. */
+const namesIn = (text: string) =>
+  text
+    .slice(text.indexOf('Resources you may use'))
+    .split('\n')
+    .flatMap((line) => /^([a-z0-9_]+): /.exec(line)?.[1] ?? [])
 
 describe('projects_describe', () => {
   it('lists, for a worker and an orchestrator, exactly what the policy allows', async () => {
@@ -42,14 +43,15 @@ describe('projects_describe', () => {
       await full.close()
       await limited.close()
     }
-    const orchestratorText = textOf(await describeCall(full))
+    const orchestrator = await describeCall(full)
+    const orchestratorText = textOf(orchestrator)
     const workerText = textOf(await describeCall(limited))
     expect(orchestratorText.split('\n')[0]).toBe('describe: all')
     expect(orchestratorText).toContain(
       'Resources you may use (read: projects_read · write: projects_write):'
     )
     expect(orchestratorText).toContain(
-      'Pass resource and action for an input schema.'
+      'Pass resource for its actions, and action for an input schema.'
     )
     expect(orchestratorText).toContain('Workflows (projects_workflow): ')
     expect(orchestratorText).toContain('Operator-only (eight76 CLI): ')
@@ -60,19 +62,21 @@ describe('projects_describe', () => {
           .filter((op) => op.route === 'read' || op.route === 'write')
           .map((op) => op.resource)
       )
-    const orchestratorResources = new Set(parseListing(orchestratorText).keys())
-    const workerResources = new Set(parseListing(workerText).keys())
+    const orchestratorResources = new Set(namesIn(orchestratorText))
+    const workerResources = new Set(namesIn(workerText))
     expect(orchestratorResources).toEqual(expected(full))
     expect(workerResources).toEqual(expected(limited))
     expect(workerResources.size).toBeLessThan(orchestratorResources.size)
     expect(workerResources.has('goal')).toBe(false)
     expect(orchestratorResources.has('goal')).toBe(true)
     // Alphabetical resources; actions in the documented order.
-    const names = [...parseListing(orchestratorText).keys()]
+    const names = namesIn(orchestratorText)
     expect(names).toEqual([...names].sort())
-    expect(parseListing(orchestratorText).get('issue')).toMatch(
-      /^get, list, history,? .*· write: create, update/
-    )
+    expect(Object.keys(listingOf(orchestrator))).toEqual(names)
+    expect(listingOf(orchestrator).issue).toMatchObject({
+      read: expect.stringMatching(/^get list history /),
+      write: expect.stringMatching(/^create update /),
+    })
   })
 
   it('shows the title rule, the headings of each type and an example before an Issue or Brief write', async () => {
@@ -91,7 +95,9 @@ describe('projects_describe', () => {
       await describeCall(g, { resource: 'brief', action: 'create' })
     )
     expect(brief).toContain('- any type: needs Target design, Tests to write;')
-    const read = textOf(await describeCall(g, { resource: 'issue', action: 'get' }))
+    const read = textOf(
+      await describeCall(g, { resource: 'issue', action: 'get' })
+    )
     expect(read).not.toContain('Headings of')
   })
 
@@ -143,7 +149,7 @@ describe('projects_describe', () => {
       getFeatures: () => ({ ...DEFAULT_FEATURES, goals: false }),
     }
     const listing = textOf(await handleDescribe(off, {}, extra))
-    expect(parseListing(listing).has('goal')).toBe(false)
+    expect(namesIn(listing)).not.toContain('goal')
     const result = await handleDescribe(
       off,
       { resource: 'goal', action: 'get' },

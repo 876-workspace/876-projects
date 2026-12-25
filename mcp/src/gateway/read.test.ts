@@ -36,38 +36,63 @@ async function gateway() {
   return g
 }
 
-it.each([100, '100'])('rejects issue list limit %s without dispatching', async (limit) => {
-  const g = await gateway()
-  const list = vi.spyOn(g.operator.issues, 'list')
-  const result = await g.client.callTool({
-    name: 'projects_read',
-    arguments: { resource: 'issue', action: 'list', limit },
-  })
-  expect(result.isError).toBe(true)
-  expect(textOf(result)).toMatch(/limit.*50/i)
-  expect(textOf(result)).not.toContain('Unknown resource')
-  expect(list).not.toHaveBeenCalled()
-})
+it.each([100, '100'])(
+  'rejects issue list limit %s without dispatching',
+  async (limit) => {
+    const g = await gateway()
+    const list = vi.spyOn(g.operator.issues, 'list')
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: { resource: 'issue', action: 'list', limit },
+    })
+    expect(result.isError).toBe(true)
+    expect(textOf(result)).toMatch(/limit.*50/i)
+    expect(textOf(result)).not.toContain('Unknown resource')
+    expect(list).not.toHaveBeenCalled()
+  }
+)
 
-it.each(['INV', 'INVOICE'])('distinguishes empty issues from an unknown project %s', async (project) => {
-  const g = await gateway()
-  vi.spyOn(g.operator.issues, 'list').mockResolvedValue({
-    data: { object: 'list', data: [], has_more: false, total_count: 0, url: '/issues' },
-    error: null,
-  })
-  const lookup = vi.spyOn(g.operator.projects, 'retrieve').mockResolvedValue(
-    project === 'INV'
-      ? { data: mockProject, error: null }
-      : { data: null, error: { code: 'projects/project-not-found', message: 'Project not found' } }
-  )
-  const result = await g.client.callTool({
-    name: 'projects_read',
-    arguments: { resource: 'issue', action: 'list', filter: { project }, limit: 2 },
-  })
-  expect(lookup).toHaveBeenCalledWith(expect.any(String), project)
-  if (project === 'INV') expect(result.isError).not.toBe(true)
-  else expect(textOf(result)).toContain('Project not found')
-})
+it.each(['INV', 'INVOICE'])(
+  'distinguishes empty issues from an unknown project %s',
+  async (project) => {
+    const g = await gateway()
+    vi.spyOn(g.operator.issues, 'list').mockResolvedValue({
+      data: {
+        object: 'list',
+        data: [],
+        has_more: false,
+        total_count: 0,
+        url: '/issues',
+      },
+      error: null,
+    })
+    const lookup = vi
+      .spyOn(g.operator.projects, 'retrieve')
+      .mockResolvedValue(
+        project === 'INV'
+          ? { data: mockProject, error: null }
+          : {
+              data: null,
+              error: {
+                code: 'projects/project-not-found',
+                message: 'Project not found',
+              },
+            }
+      )
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'issue',
+        action: 'list',
+        filter: { project },
+        limit: 2,
+      },
+    })
+    expect(lookup).toHaveBeenCalledWith(expect.any(String), project)
+    if (project === 'INV') expect(result.isError).not.toBe(true)
+    else expect(textOf(result)).toContain('Project not found')
+  }
+)
 
 const issueAs = (identifier: string): Issue => {
   const num = Number(identifier.split('-')[1])
@@ -105,7 +130,10 @@ describe('projects_read', () => {
     const g = await gateway()
     g.fetchMock.mockImplementation(async () =>
       Response.json(
-        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        {
+          data: null,
+          error: { code: 'projects/not-found', message: 'Not found' },
+        },
         { status: 404 }
       )
     )
@@ -454,7 +482,10 @@ describe('projects_read', () => {
     const g = await gateway()
     g.fetchMock.mockImplementation(async () =>
       Response.json(
-        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        {
+          data: null,
+          error: { code: 'projects/not-found', message: 'Not found' },
+        },
         { status: 404 }
       )
     )
@@ -580,7 +611,11 @@ describe('projects_read', () => {
     // Nonexistent cursor is refused (never returns first page or silent empty list)
     const bogusCursor = await g.client.callTool({
       name: 'projects_read',
-      arguments: { resource: 'issue', action: 'list', cursor: 'iss_does_not_exist' },
+      arguments: {
+        resource: 'issue',
+        action: 'list',
+        cursor: 'iss_does_not_exist',
+      },
     })
     expect(bogusCursor.isError).toBe(true)
     expect(textOf(bogusCursor)).toContain('Invalid cursor "iss_does_not_exist"')
@@ -610,7 +645,10 @@ describe('projects_read', () => {
     const otherOrg = await connectedGateway({ organizationId: 'org_other_999' })
     otherOrg.fetchMock.mockImplementation(async () =>
       Response.json(
-        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        {
+          data: null,
+          error: { code: 'projects/not-found', message: 'Not found' },
+        },
         { status: 404 }
       )
     )
@@ -644,7 +682,10 @@ describe('projects_read', () => {
     const g = await gateway()
     g.fetchMock.mockImplementation(async () =>
       Response.json(
-        { data: null, error: { code: 'projects/not-found', message: 'Not found' } },
+        {
+          data: null,
+          error: { code: 'projects/not-found', message: 'Not found' },
+        },
         { status: 404 }
       )
     )
@@ -736,23 +777,41 @@ describe('projects_read', () => {
       expect.objectContaining({ limit: 2, after: 'ms_2' })
     )
     expect(
-      (second.structuredContent as { goals?: { id: string }[] }).goals?.map(
-        (goal) => goal.id
+      (second.structuredContent as { goals?: { key: string }[] }).goals?.map(
+        (goal) => goal.key
       )
-    ).toEqual(['ms_3'])
+    ).toEqual(['third'])
   })
 })
 
 it('returns a long Brief body in parts that add up to the whole', async () => {
   const g = await gateway()
-  const body = Array.from({ length: 1200 }, (_, i) => `line ${i} `.padEnd(60, '.')).join('\n')
+  const body = Array.from({ length: 1200 }, (_, i) =>
+    `line ${i} `.padEnd(60, '.')
+  ).join('\n')
   vi.spyOn(g.operator.delivery.briefs, 'retrieve').mockResolvedValue({
     data: {
-      kind: 'implementation', object: 'projects.brief', id: 'impbrf_1', tenantId: 'tnt_1',
-      runId: 'imprun_1', stepId: null, key: 'long', title: 'Long', bodyMarkdown: body,
-      objective: null, status: 'ready', scopePaths: [], forbiddenPaths: [],
-      recommendedCapability: null, position: 0, size: null, dataLevel: null,
-      parentBriefId: null, parentSections: [], createdAt: 1, updatedAt: 1,
+      kind: 'implementation',
+      object: 'projects.brief',
+      id: 'impbrf_1',
+      tenantId: 'tnt_1',
+      runId: 'imprun_1',
+      stepId: null,
+      key: 'long',
+      title: 'Long',
+      bodyMarkdown: body,
+      objective: null,
+      status: 'ready',
+      scopePaths: [],
+      forbiddenPaths: [],
+      recommendedCapability: null,
+      position: 0,
+      size: null,
+      dataLevel: null,
+      parentBriefId: null,
+      parentSections: [],
+      createdAt: 1,
+      updatedAt: 1,
     },
     error: null,
   })
@@ -762,9 +821,17 @@ it('returns a long Brief body in parts that add up to the whole', async () => {
   do {
     const result = await g.client.callTool({
       name: 'projects_read',
-      arguments: { resource: 'brief', refs: ['impbrf_1'], view: 'detail', ...(cursor ? { cursor } : {}) },
+      arguments: {
+        resource: 'brief',
+        refs: ['impbrf_1'],
+        view: 'detail',
+        ...(cursor ? { cursor } : {}),
+      },
     })
-    const data = result.structuredContent as { brief: { bodyMarkdown: string }; nextCursor?: string }
+    const data = result.structuredContent as {
+      brief: { bodyMarkdown: string }
+      nextCursor?: string
+    }
     expect(data.brief.bodyMarkdown.length).toBeLessThanOrEqual(30_000)
     joined += data.brief.bodyMarkdown
     cursor = data.nextCursor
@@ -772,4 +839,221 @@ it('returns a long Brief body in parts that add up to the whole', async () => {
   } while (cursor && calls < 5)
   expect(calls).toBe(3)
   expect(joined).toBe(body)
+})
+
+const record = (index: number) => ({
+  id: `iss_${index}`,
+  identifier: `PROJ-${index}`,
+  title: `Title ${index}`,
+  state: { id: 'wfs_1', key: 'todo', name: 'Todo' },
+})
+const children = (count: number) =>
+  Array.from({ length: count }, (_, index) => record(index + 1))
+
+/** One `projects_read` call whose operation answers with the given data. */
+async function readAs(
+  data: Record<string, unknown>,
+  args: Record<string, unknown>
+) {
+  const g = await gateway()
+  vi.spyOn(g.registry, 'dispatch').mockResolvedValue({
+    content: [{ type: 'text', text: 'handler text' }],
+    structuredContent: data,
+  })
+  return handleRead(depsOf(g), args as never, extra)
+}
+
+const goalWith = (count: number) => ({
+  goal: { id: 'ms_1', key: 'usage', name: 'Usage', issues: children(count) },
+  memberIssueTotalCount: count,
+})
+
+describe('lists inside a record', () => {
+  it.each([0, 5, 6, 117])(
+    'counts %i children, shows five and names the call for the rest',
+    async (count) => {
+      const result = await readAs(goalWith(count), {
+        resource: 'goal',
+        refs: ['usage'],
+      })
+      const { issues } = (
+        result.structuredContent as {
+          goal: { issues: { count: number; first: unknown[]; more?: string } }
+        }
+      ).goal
+      expect(issues.count).toBe(count)
+      expect(issues.first).toHaveLength(Math.min(count, 5))
+      // The Issue list matches a Goal by id only, so the call sends the id.
+      expect(issues.more).toBe(
+        count > 5 ? 'projects_read issue list { goal: "ms_1" }' : undefined
+      )
+      if (count) {
+        expect(issues.first[0]).toEqual({
+          key: 'PROJ-1',
+          title: 'Title 1',
+          status: 'todo',
+        })
+        expect(textOf(result)).toContain('PROJ-1 — Title 1 (todo)')
+      }
+    }
+  )
+
+  it('keeps the total and the cursor of members that did not all load', async () => {
+    const result = await readAs(
+      {
+        ...goalWith(6),
+        memberIssueTotalCount: 5000,
+        hasMore: true,
+        nextStartingAfter: 'iss_6',
+      },
+      { resource: 'goal', refs: ['usage'] }
+    )
+    expect(result.structuredContent).toMatchObject({
+      goal: { issues: { count: 5000 } },
+      nextStartingAfter: 'iss_6',
+    })
+  })
+
+  it('shortens nested lists and keeps at most 20 plain values', async () => {
+    const result = await readAs(
+      {
+        run: {
+          id: 'imprun_1',
+          labels: Array.from({ length: 25 }, (_, i) => `label-${i}`),
+          plan: { id: 'pln_1', title: 'Plan', phases: children(7) },
+        },
+      },
+      { resource: 'run', refs: ['imprun_1'] }
+    )
+    const { run } = result.structuredContent as {
+      run: { labels: string[]; plan: { phases: { count: number } } }
+    }
+    expect(run.labels).toHaveLength(20)
+    expect(run.plan.phases.count).toBe(7)
+  })
+
+  it('keeps 50 of each list in detail and says what was cut', async () => {
+    const result = await readAs(goalWith(117), {
+      resource: 'goal',
+      refs: ['usage'],
+      view: 'detail',
+    })
+    const data = result.structuredContent as {
+      goal: { issues: unknown[] }
+      truncated: Record<string, number>
+      more: Record<string, string>
+    }
+    expect(data.goal.issues).toHaveLength(50)
+    expect(data.truncated).toEqual({ 'goal.issues': 117 })
+    expect(data.more).toEqual({
+      'goal.issues': 'projects_read issue list { goal: "ms_1" }',
+    })
+  })
+
+  it('returns the whole list when fields names it', async () => {
+    const result = await readAs(goalWith(117), {
+      resource: 'goal',
+      refs: ['usage'],
+      fields: ['issues'],
+    })
+    expect(
+      (result.structuredContent as { goal: { issues: unknown[] } }).goal.issues
+    ).toHaveLength(117)
+  })
+})
+
+describe('unknown names in fields', () => {
+  const issue = { issue: { id: 'iss_1', title: 'Title', dueDate: null } }
+  const read = (data: Record<string, unknown>, fields: string[]) =>
+    readAs(data, { resource: 'issue', refs: ['PROJ-1'], fields })
+
+  it('returns a null field and names the unknown one in the last line', async () => {
+    const result = await read(issue, ['dueDate', 'titel', 'issue.title'])
+    expect(result.structuredContent).toEqual({
+      issue: { dueDate: null, title: 'Title' },
+      unknownFields: [{ name: 'titel' }],
+    })
+    expect(textOf(result).split('\n').at(-1)).toBe('Unknown fields: titel')
+  })
+
+  it('is an error when every name is unknown', async () => {
+    const result = await read(issue, ['titleText', 'nothing'])
+    expect(result.isError).toBe(true)
+    expect(result.structuredContent).toMatchObject({
+      error: { code: 'validation/unknown-fields' },
+    })
+    expect(textOf(result)).toContain('titleText (closest: title)')
+    expect(textOf(result)).toContain('Valid fields: id, title, dueDate, issue.')
+  })
+
+  it('reports nothing for an answer without records', async () => {
+    const result = await readAs(
+      { issues: [] },
+      { resource: 'issue', action: 'list', fields: ['nothing'] }
+    )
+    expect(result.isError).not.toBe(true)
+    expect(result.structuredContent).not.toHaveProperty('unknownFields')
+  })
+})
+
+describe('list rows', () => {
+  const full = {
+    ...record(1),
+    priority: 'high',
+    summary: 's'.repeat(300),
+    description: 'long',
+    number: 1,
+  }
+
+  it('returns a short row and drops an id that the identifier replaces', async () => {
+    const result = await readAs(
+      { issues: [full] },
+      { resource: 'issue', action: 'list' }
+    )
+    const [row] = (result.structuredContent as { issues: object[] }).issues
+    expect(row).toEqual({
+      identifier: 'PROJ-1',
+      title: 'Title 1',
+      state: 'todo',
+      priority: 'high',
+      summary: `${'s'.repeat(159)}…`,
+    })
+  })
+
+  it('keeps the id where only the id reads the record', async () => {
+    const result = await readAs(
+      { briefs: [{ id: 'impbrf_1', key: '01-first', title: 'First' }] },
+      { resource: 'brief', action: 'list' }
+    )
+    expect(result.structuredContent).toEqual({
+      briefs: [{ id: 'impbrf_1', key: '01-first', title: 'First' }],
+    })
+  })
+
+  it('returns the folder of a Plan, and null without one', async () => {
+    const result = await readAs(
+      {
+        plans: {
+          object: 'list',
+          data: [
+            { id: 'pln_1', title: 'Imported', sourceFolder: 'short-reads' },
+            { id: 'pln_2', title: 'Written here', sourceFolder: null },
+          ],
+        },
+      },
+      { resource: 'plan', action: 'list' }
+    )
+    expect(result.structuredContent).toMatchObject({
+      plans: {
+        data: [{ sourceFolder: 'short-reads' }, { sourceFolder: null }],
+      },
+    })
+    const one = await readAs(
+      { plan: { id: 'pln_2', title: 'Written here', sourceFolder: null } },
+      { resource: 'plan', refs: ['pln_2'] }
+    )
+    expect(one.structuredContent).toEqual({
+      plan: { id: 'pln_2', title: 'Written here', sourceFolder: null },
+    })
+  })
 })

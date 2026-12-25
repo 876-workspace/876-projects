@@ -101,60 +101,45 @@ export async function handleDescribe(
   const workflows = allowed.filter((op) => op.route === 'workflow')
   const resources = [...new Set(callable.map((op) => op.resource))].sort()
 
-  // No arguments: everything the caller may use.
+  // No arguments: everything the caller may use. The text names each resource
+  // and the data holds its actions, so neither repeats the other.
   if (!args.resource) {
-    const lines = resources.map((resource) => {
-      const ops = callable.filter((op) => op.resource === resource)
-      const actionsOf = (route: 'read' | 'write') =>
-        sortActions(
-          ops.filter((op) => op.route === route).map((op) => op.action)
-        )
-      return describeResourceLine(
-        resource,
-        resourceSummary(resource),
-        actionsOf('read'),
-        actionsOf('write')
-      )
-    })
+    const actionsOf = (resource: string, route: 'read' | 'write') =>
+      sortActions(
+        callable
+          .filter((op) => op.resource === resource && op.route === route)
+          .map((op) => op.action)
+      ).join(' ')
     const workflowNames = workflows.map((op) => op.id).sort()
-    const operatorOnly = registry
-      .list()
-      .filter((op) => op.route === 'cli')
-      .map((op) => ({
-        noun: op.resource.replaceAll('_', ' '),
-        command: op.cli ?? 'eight76',
-      }))
-      .filter(
-        (entry, index, all) =>
-          all.findIndex(
-            (other) =>
-              other.noun === entry.noun && other.command === entry.command
-          ) === index
-      )
+    const operatorOnly = [
+      ...new Set(
+        registry
+          .list()
+          .filter((op) => op.route === 'cli')
+          .map((op) => op.resource.replaceAll('_', ' '))
+      ),
+    ]
     const text = [
       DESCRIBE_RESOURCES_HEADER,
-      ...lines,
+      ...resources.map((resource) =>
+        describeResourceLine(resource, resourceSummary(resource))
+      ),
       ...(workflowNames.length ? [describeWorkflows(workflowNames)] : []),
       ...(operatorOnly.length ? [describeOperatorOnly(operatorOnly)] : []),
       DESCRIBE_FOOTER,
     ].join('\n')
     return done(text, {
-      resources: resources.map((resource) => ({
-        resource,
-        summary: resourceSummary(resource),
-        read: sortActions(
-          callable
-            .filter((op) => op.resource === resource && op.route === 'read')
-            .map((op) => op.action)
-        ),
-        write: sortActions(
-          callable
-            .filter((op) => op.resource === resource && op.route === 'write')
-            .map((op) => op.action)
-        ),
-      })),
+      resources: Object.fromEntries(
+        resources.map((resource) => {
+          const read = actionsOf(resource, 'read')
+          const write = actionsOf(resource, 'write')
+          return [
+            resource,
+            { ...(read ? { read } : {}), ...(write ? { write } : {}) },
+          ]
+        })
+      ),
       workflows: workflowNames,
-      operatorOnly,
     })
   }
 
@@ -298,9 +283,11 @@ function writingRules(op: Operation) {
     return `- ${type}: ${needs}sections ${rule.sections.join(', ')}. Example: ${JSON.stringify(rule.example)}`
   })
   return {
-    text: [`Title: ${TITLE_RULE}`, `Headings of ${op.resource}:`, ...lines].join(
-      '\n'
-    ),
+    text: [
+      `Title: ${TITLE_RULE}`,
+      `Headings of ${op.resource}:`,
+      ...lines,
+    ].join('\n'),
     data: {
       title: TITLE_RULE,
       headings: Object.fromEntries(
