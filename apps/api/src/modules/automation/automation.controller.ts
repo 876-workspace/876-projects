@@ -20,6 +20,7 @@ import {
 import * as tenants from '../tenants/index.js'
 import * as teams from '../teams/index.js'
 import { notificationVisibleInScope } from './notification-scope.js'
+import { ruleReadError } from './rule-access.js'
 import { updateNotificationPreferencesBodySchema } from './notification-preferences.schemas.js'
 import * as preferences from './notification-preferences.service.js'
 import {
@@ -62,6 +63,17 @@ async function checkRuleProjectAccess(
     sendProjectsError(res, 'projects/automation-rule-not-found')
     return false
   }
+  if (access === 'read') {
+    const error = await ruleReadError(
+      req,
+      res,
+      organizationId,
+      tenant.id,
+      rule.projectId
+    )
+    if (error) sendProjectsResult(res, { data: null, error })
+    return !error
+  }
   const actor = await resolveProjectActor(req, res, tenant.id)
   if (rule.projectId) {
     const checked = await resolveProjectScope(
@@ -73,13 +85,6 @@ async function checkRuleProjectAccess(
     )
     if (checked.error) {
       sendProjectsResult(res, { data: null, error: checked.error })
-      return false
-    }
-    return true
-  }
-  if (access === 'read') {
-    if (!canReadSharedScope(actor)) {
-      sendProjectsError(res, 'projects/automation-rule-not-found')
       return false
     }
     return true

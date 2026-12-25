@@ -57,7 +57,7 @@ Copied in the interface standard plan's Phase 4, from the commit above.
 | `components/ui/views/`                                              | `packages/ui/src/views/`                                                 |
 | `components/ui/components/use-view-heading.ts`, `lib/view-menu.ts`  | the same paths in `packages/ui/src/`                                     |
 | `design-system/views/`                                              | `design-system/views/`                                                   |
-| `design-system/data/view-heading.next.tsx`                          | `design-system/data/view-heading.tsx`                                    |
+| `design-system/data/view-heading.tsx`                               | `design-system/data/view-heading.tsx`                                    |
 | `lib/views/saved-view-hooks.ts`                                     | `packages/personalization/src/react.ts`                                  |
 | `lib/views/use-projects-resource-view.ts`                           | `lib/views/use-console-resource-view.ts`, `use-console-table-display.ts` |
 | `lib/views/use-projects-view-list.ts`                               | `lib/views/use-console-view-list.ts`                                     |
@@ -72,6 +72,7 @@ Differences:
 - The menu holds New view, Edit filters, Manage views and Make default. Console's separate default menu is not copied.
 - When someone else saved first, the editor closes and the heading offers Reload latest and Save as new.
 - Relation fields load their names from `/api/list-views/options`, one page at a time.
+- `view-heading.tsx` holds the preference host a menu outside a resource view uses.
 
 ## Table
 
@@ -85,7 +86,7 @@ From the interface standard plan's Phase 5. Projects has one record table (D07):
 | `data-table-action-bar.tsx`              | `packages/ui/src/components/data-table-action-bar.tsx`                                     |
 | `table-view.tsx`                         | `packages/ui/src/views/table-view.ts`, `packages/invoice/src/react/view-column-header.tsx` |
 
-`data-table-phone-rows.tsx` holds Projects' older guessed phone rows until Phase 10.
+A table without a `phoneRow` scrolls sideways on a phone with its first column fixed.
 
 ## Activity timeline
 
@@ -159,7 +160,7 @@ Files rewritten so far: `resource-list/*`, `layout/app-shell.tsx` (also `@876/ui
 | `design-system/adaptive/shell/phone-dock.tsx`                                                            | Defines `KEYBOARD_THRESHOLD` itself instead of importing it from `@876/ui/phone-shell`.                                                                                                                                                    | Projects does not copy that module.                                                                                                                                                                                                                                                                             |
 | `components/shell/account-sheet.tsx`, `phone-shell.tsx`                                                  | More shows Appearance, the workspace, Install app, other apps and Sign out as rows, from Projects' own account controls. The sheet stays for the Settings account card.                                                                    | Console's account rows are Console destinations.                                                                                                                                                                                                                                                                |
 | `design-system/data/data-table-pagination.tsx`                                                           | Keeps the explicit `previousHref` / `nextHref` mode, inside Console's `ListFooter`.                                                                                                                                                        | Several Projects lists build their own cursor links.                                                                                                                                                                                                                                                            |
-| `design-system/data/view-heading.tsx`, `navigation/destinations.ts`, `destination-icon.tsx`              | Projects' own versions.                                                                                                                                                                                                                    | The saved-view heading and table controls arrive with their own phases; destinations are Projects'.                                                                                                                                                                                                             |
+| `navigation/destinations.ts`, `destination-icon.tsx`                                                     | Projects' own versions.                                                                                                                                                                                                                    | Table controls arrived with their own phase; destinations are Projects'.                                                                                                                                                                                                                                        |
 
 Left for later interface standard phases, although Console changed them between the two commits: the loading ring, the saving button and the error notice copy (Phase 14: `primitives/button.tsx`, `overlays/sonner.tsx`, `layout/app-error.tsx`, `overlay/overlay-parts.tsx`, `resource-list/list-state-view.tsx`, `resource-list/phone-list-body.tsx`, `adaptive/collection-section/`, `adaptive/pickers/`) and the entity marks in the top bar (Phase 11: `shell/page-chrome.tsx`, `shell/phone-top-bar.tsx`). `pwa/chunk-reload.ts` stays: Console moved it to its shared UI package without changing what it does. `primitives/org-avatar.tsx` stays for the design page.
 

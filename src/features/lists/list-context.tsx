@@ -41,7 +41,7 @@ export function ListViewScope({
   peopleError,
   children,
 }: ListSetup & { basePath: string; children: ReactNode }) {
-  const { project, team } = scope
+  const { project, team, endpoint, rule } = scope
   // Kept while the page is rendered again, so its counts and fields are not
   // asked for each time.
   const api = useMemo(
@@ -49,8 +49,10 @@ export function ListViewScope({
       createListViewApi(resource, {
         ...(project ? { project } : {}),
         ...(team ? { team } : {}),
+        ...(endpoint ? { endpoint } : {}),
+        ...(rule ? { rule } : {}),
       }),
-    [resource, project, team]
+    [resource, project, team, endpoint, rule]
   )
   const value = useMemo<ListContextValue>(
     () => ({

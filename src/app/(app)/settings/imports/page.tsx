@@ -6,7 +6,6 @@ import {
 } from '@/lib/auth/require-projects-context'
 import { IMPORT_SOURCE_VALUES, toUiImportJob } from '@/lib/integration-mappers'
 import { integration } from '@/lib/clients/integration'
-import { Callout } from '@/design-system/data/callout'
 import {
   Card,
   CardContent,
@@ -73,32 +72,7 @@ export default async function ImportsPage() {
             </div>
           </CardContent>
         </Card>
-        <div className="flex flex-col gap-3">
-          {result.error ? (
-            <Callout
-              tone="negative"
-              role="alert"
-              label="Import jobs could not be loaded"
-            >
-              {result.error.message}
-            </Callout>
-          ) : null}
-          <ProjectsImportJobList jobs={jobs} />
-          {jobs.length > 0 ? (
-            <ul className="flex flex-col gap-2">
-              {jobs.map((job) => (
-                <li key={job.id}>
-                  <a
-                    href={`/settings/imports/${encodeURIComponent(job.id)}`}
-                    className="focus-visible:outline-info text-caption rounded-sm font-medium underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2"
-                  >
-                    {job.id}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
+        <ProjectsImportJobList jobs={jobs} error={result.error} />
       </div>
     </div>
   )
