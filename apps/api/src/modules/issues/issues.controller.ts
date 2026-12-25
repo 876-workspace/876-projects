@@ -12,6 +12,7 @@ import * as viewReads from './issue-view-reads.js'
 import { viewerFrom } from '../coordination/coordination.controller.js'
 import type { ListViewer } from '../list-views/index.js'
 import { SessionIdentityUnavailable } from '../../platform/identity-unavailable.js'
+import { isAgentRequest } from '../../http/person-attestation.js'
 import type { IssueMutationContext } from './issues.service.js'
 import {
   bulkUpdateIssuesBodySchema,
@@ -199,9 +200,11 @@ export function mutationContext(
     ...(runId ? { runId } : {}),
     ...(tokenOwnerUserId !== undefined ? { tokenOwnerUserId } : {}),
   }
+  const agentCaller = isAgentRequest(req, res)
   if (!raw)
     return {
       actor,
+      agentCaller,
       organizationId,
       createSource,
       membershipId,
@@ -214,6 +217,7 @@ export function mutationContext(
     .filter(Boolean)
   return {
     actor,
+    agentCaller,
     organizationId,
     permissions,
     createSource,

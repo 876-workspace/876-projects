@@ -238,6 +238,7 @@ describe('Home dashboard', () => {
         model: { value: 'gpt-6-sol', source: 'reported' },
         reasoningEffort: emptyIdentityField,
         role: 'implementer',
+        typeName: null,
       },
       taskCounts: { total: 0, done: 0 },
       currentTask: null,

@@ -1313,6 +1313,17 @@ import { issueClaimSchema } from './types/issue-claims.js'
 import { shippedStateSchema } from './types/shipped.js'
 
 export const issueSchema = z.object({
+  /** Closing writes: the sessions that keep running on the Issue's Runs. */
+  runningSessions: z
+    .array(
+      z.object({
+        executionId: z.string(),
+        runId: z.string(),
+        role: z.string().nullable(),
+        title: z.string().nullable(),
+      })
+    )
+    .optional(),
   scheduleWarning: z.literal('dependency-date-conflict').optional(),
   /** Status writes: the change went against dependency order; the open predecessors by type. */
   dependencyWarning: dependencyOrderWarningSchema.optional(),
@@ -5532,6 +5543,8 @@ export type CompleteRunInput = {
   finalizingExecutionId?: string
   taskResolutions?: z.infer<typeof finalTaskResolutionSchema>[]
   waivers?: z.infer<typeof finalizationWaiverSchema>[]
+  /** Complete although Briefs are unfinished, and record why. */
+  openBriefsReason?: string
 }
 export type HumanRunFinalizationInput = Omit<
   CompleteRunInput,
@@ -6193,6 +6206,8 @@ export const executionSchema = z.object({
   briefRevisionId: z.string().nullable().optional(),
   briefRevision: z.number().int().positive().nullable().optional(),
   parentExecutionId: z.string().nullable(),
+  /** On an independent orchestrator: the session that launched it. Not lineage. */
+  launchedByExecutionId: z.string().nullable().optional(),
   delegationDepth: z.number().int().nonnegative().default(0),
   harnessSessionId: z.string().nullable().default(null),
   nativeRef: z.string().nullable().optional(),
@@ -6263,6 +6278,8 @@ export const delegationTokenSchema = z.object({
   token: z.string(),
   expiresAt: z.number(),
   createdAt: z.number(),
+  /** Rights the token holds beyond a plain worker's, for the launch output. */
+  extraCapabilities: z.array(z.string()).optional(),
 })
 export type DelegationToken = z.infer<typeof delegationTokenSchema>
 export const delegationTokenClaimsSchema = z.object({
@@ -6278,6 +6295,8 @@ export const delegationTokenClaimsSchema = z.object({
   extraIssueGrants: z
     .array(z.object({ issueId: z.string(), capability: z.string() }))
     .optional(),
+  /** The worker's function, such as `documenter`; it sets its default rights. */
+  executionRole: z.string().optional(),
   tokenId: z.string().optional(),
   capabilities: z.array(z.string()).nullable(),
   scopeRole: z.enum(['worker', 'orchestrator']).optional(),

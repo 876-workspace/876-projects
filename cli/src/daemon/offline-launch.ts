@@ -1,11 +1,16 @@
 import { mkdir, stat } from 'node:fs/promises'
 import { resolve } from 'node:path'
 
-import { delegationRoleSchema, type CreateDelegationInput } from '@876/projects'
+import { type CreateDelegationInput } from '@876/projects'
+import { resolveAgentType } from '@876/projects/agent-types'
 import { daemonPaths } from '@876/projects/agent-daemon'
 import { processStartTime } from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
+import {
+  discardWorkerPrompt,
+  workerPromptInput,
+} from '../harnesses/worker-prompt-input.js'
 import type { HostEnvironment } from '../env.js'
 import {
   buildDelegatedHarnessCommand,
@@ -20,7 +25,7 @@ import {
 } from './delegation-access.js'
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './root-sandbox.js'
 import { findBinary } from '../harnesses/shared.js'
-import { launchHarnessId } from '../harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { resolveCheckedLaunchModel } from '../model-catalog.js'
 import { installConfigEnv, readAccountsForLaunch } from './accounts.js'
 import { launchModel } from '../model-token.js'
@@ -102,7 +107,12 @@ export async function launchOffline(
       throw new Error(
         'Projects is unavailable. Cannot check --after dependencies. Retry when Projects is reachable.'
       )
-    if (request.role) delegationRoleSchema.parse(request.role)
+    // Without 876 Projects only the built-in types can be resolved.
+    const offlineType = resolveAgentType(request.role ?? 'implementer')
+    if ('error' in offlineType)
+      throw new Error(
+        `${offlineType.error} Custom types need 876 Projects; launch again when it is reachable.`
+      )
     let cwd = resolve(options.cwd)
     if (!(await stat(cwd).catch(() => null))?.isDirectory())
       throw new Error(`Working directory does not exist: ${cwd}`)
@@ -189,7 +199,7 @@ export async function launchOffline(
     const resolved = mapResolvedLaunch(
       resolveLaunchTarget({
         target,
-        role: request.role,
+        role: offlineType.type.key,
         accounts,
         localModels,
         availableHarnesses,
@@ -357,7 +367,11 @@ export async function launchOffline(
         )
     if (!options.attach) {
       command[0] = binary
-      command = forwardCodexMcpEnv(command, Object.keys(injection))
+      command = await workerPromptInput(
+        forwardCodexMcpEnv(command, Object.keys(injection)),
+        route.harness,
+        env.homeDir
+      )
     }
     await mkdir(paths.runs, { recursive: true, mode: 0o700 })
     const startedAt = Date.now()
@@ -382,6 +396,9 @@ export async function launchOffline(
           exitFile: runExitPath(paths.runs, id),
           unref: true,
           inheritEnv: false,
+        }).catch(async (error: unknown) => {
+          await discardWorkerPrompt(command)
+          throw error
         })
     const launched = attached ?? spawned!
     const recorded = launchModel(route).record

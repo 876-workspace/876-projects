@@ -1309,8 +1309,9 @@ describe('PROJ-244: eight76 wait return conditions', () => {
     )
     expect(activeCode).toBe(1)
     const activeParsed = JSON.parse(lines[0]!)
-    // Stdout alone is not a session, a file change, or a report, so the exit is no-work.
-    expect(activeParsed.endReason).toBe('no-work')
+    // It ends within 15 s with no report, so it is a failed launch (Brief 15,
+    // launch answers and launch rights), not an inactivity timeout.
+    expect(activeParsed.endReason).toBe('startup-failed')
     expect(activeParsed.waitReason).not.toBe('inactivity-timeout')
     expect(activeParsed.workerEndReason).toBe('crash')
 

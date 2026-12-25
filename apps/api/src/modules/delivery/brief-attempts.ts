@@ -1,3 +1,5 @@
+import { agentTypeForBriefKind } from '@876/projects/agent-types'
+
 /**
  * Orders the Executions of one Brief as attempts 1..N: by creation time, then
  * by depth in the continuation chain (attempts created in the same second),
@@ -47,22 +49,9 @@ export type DerivedBriefKind =
   | 'other'
   | 'implementation'
 
+/** The agent type of a launch that names none, from its Brief's kind. */
 export function roleForBriefKind(kind: string | null | undefined): string {
-  switch (kind) {
-    case 'research':
-      return 'researcher'
-    case 'review':
-      return 'reviewer'
-    case 'verification':
-      return 'verifier'
-    case 'plan':
-      return 'planner'
-    case 'documentation':
-      return 'documenter'
-    case 'implementation':
-    default:
-      return 'implementer'
-  }
+  return agentTypeForBriefKind(kind)
 }
 
 export function briefKindForRole(

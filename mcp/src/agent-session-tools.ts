@@ -22,6 +22,7 @@ import {
   registerPid,
   resolveParentSessionExecution,
   readT3EnvThreadRef,
+  harnessRefKey,
   type HarnessKey,
   type PidEntry,
   type ProcessIO,
@@ -30,7 +31,7 @@ import { z } from 'zod'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { ProjectsOperatorClient } from '@876/projects/operator'
 import { unfinishedChildren } from '@876/projects/contracts'
-import { describeExecution } from '@876/projects'
+import { describeExecution, formatLiveLines } from '@876/projects'
 import { AGENT_END_REASONS } from '@876/projects/agent-end-reason'
 import type { Config } from './config.js'
 import { toolError, toolSuccess, withToolErrorBoundary } from './format.js'
@@ -46,7 +47,6 @@ import {
 import {
   discoverClientIdentity,
   findHarnessAncestor,
-  harnessKey,
 } from './client-identity.js'
 import {
   hasRequestThread,
@@ -57,8 +57,6 @@ import {
   requestClientInfo,
   type ClientInfo,
 } from './work-session.js'
-
-export { harnessKey }
 
 export const MCP_ACTIVITY_INTERVAL_MS = 30_000
 const MAX_TRACKED_SESSIONS = 500
@@ -385,30 +383,7 @@ function resolvePidHarnessKey(
   clientName: string | undefined,
   env: NodeJS.ProcessEnv
 ): HarnessKey | undefined {
-  if (clientName) {
-    const mapped = harnessKey(clientName)
-    const key = mapped === 'antigravity' ? 'agy' : mapped
-    return [
-      'claude-code',
-      'codex',
-      'cursor',
-      'opencode',
-      'agy',
-      'gemini',
-    ].includes(key)
-      ? (key as HarnessKey)
-      : undefined
-  }
-  const inferred = harnessFromEnv(env)
-  if (
-    inferred &&
-    ['claude-code', 'codex', 'cursor', 'opencode', 'agy', 'gemini'].includes(
-      inferred
-    )
-  ) {
-    return inferred as HarnessKey
-  }
-  return undefined
+  return clientName ? harnessRefKey(clientName) : harnessFromEnv(env)
 }
 
 async function readOpenStateSession(
@@ -606,6 +581,10 @@ export const sessionSchemas = {
     limit: z.number().int().min(1).max(100).optional(),
     startingAfter: text.optional(),
   }),
+  'session.live': z.object({
+    team: z.boolean().optional(),
+    machine: text.optional(),
+  }),
 }
 type SessionListRow = {
   id: string
@@ -627,7 +606,10 @@ type SessionListRow = {
  * (orchestrator or worker) and who runs it, so a reader of the text output
  * sees the same tree as the live view and the fleet board.
  */
-export function sessionListLine(session: SessionListRow, depth: number): string {
+export function sessionListLine(
+  session: SessionListRow,
+  depth: number
+): string {
   const identity = session.identity
   const role =
     identity?.role === 'orchestrator' || (!session.parentId && depth === 0)
@@ -675,6 +657,8 @@ export function registerAgentSessionTools(
     state: 'Session state filter.',
     limit: 'Page size (default 25).',
     startingAfter: 'Session ID cursor; returns the sessions after it.',
+    team: 'Every running agent in readable Projects, not only yours.',
+    machine: 'Only orchestrators with themselves or a worker on this machine.',
   }
   const workerSession =
     config.principal?.grant.executionId ??
@@ -695,9 +679,14 @@ export function registerAgentSessionTools(
           'session.end':
             'Finish a session with outcome and changed paths. For delegated work, submit the execution.report workflow first; this summary alone is not its written report.',
           'session.list': 'List current session activity as a compact tree.',
+          'session.live':
+            'List running orchestrators with their running workers: harness, model, effort and, where you may see them, machine and account.',
         }[name],
         inputSchema: lenientSchema(
-          z.object(
+          // A list filter that is silently dropped returns the wrong records.
+          (name === 'session.list' || name === 'session.live'
+            ? z.strictObject
+            : z.object)(
             Object.fromEntries(
               Object.entries(sessionSchemas[name].shape).map(
                 ([field, schema]) => [
@@ -710,7 +699,7 @@ export function registerAgentSessionTools(
         ),
         outputSchema: z.object({}).passthrough(),
         annotations: {
-          readOnlyHint: name === 'session.list',
+          readOnlyHint: name === 'session.list' || name === 'session.live',
           destructiveHint: false,
           idempotentHint: name !== 'session.start',
           openWorldHint: false,
@@ -721,7 +710,19 @@ export function registerAgentSessionTools(
         const a = raw as z.infer<(typeof sessionSchemas)['session.start']> &
           z.infer<(typeof sessionSchemas)['session.update']> &
           z.infer<(typeof sessionSchemas)['session.end']> &
-          z.infer<(typeof sessionSchemas)['session.list']>
+          z.infer<(typeof sessionSchemas)['session.list']> &
+          z.infer<(typeof sessionSchemas)['session.live']>
+        if (name === 'session.live') {
+          const r = await client.agentSessions.live(org, {
+            ...(a.team ? { scope: 'team' as const } : {}),
+            ...(a.machine ? { machine: a.machine } : {}),
+          })
+          if (r.error) return toolError(r.error)
+          return toolSuccess(
+            formatLiveLines(r.data.data).join('\n') || 'No agents running.',
+            { agents: r.data.data }
+          )
+        }
         if (name === 'session.start') {
           const offlineId = process.env[OFFLINE_EXECUTION_ENV]
           if (offlineId && !a.parent) {
@@ -759,7 +760,8 @@ export function registerAgentSessionTools(
           if (
             !config.principal &&
             boundSession &&
-              a.parent && a.parent !== boundSession
+            a.parent &&
+            a.parent !== boundSession
           )
             return toolError(
               'auth/forbidden-capability',
@@ -787,7 +789,8 @@ export function registerAgentSessionTools(
               ? await client.agentSessions.retrieve(org, boundId)
               : null
             if (bound?.error) return toolError(bound.error)
-            const openBinding = bound?.data?.state !== 'ended' ? bound?.data : null
+            const openBinding =
+              bound?.data?.state !== 'ended' ? bound?.data : null
             const namesWork = Boolean(a.issue || a.project)
             if (!a.parent && envBound && !namesWork)
               return toolError(
@@ -924,7 +927,8 @@ export function registerAgentSessionTools(
             const envProject = a.issue
               ? undefined
               : process.env.PROJECTS_PROJECT_ID?.trim() ||
-                process.env.PROJECTS_PROJECT_KEY?.trim() || undefined
+                process.env.PROJECTS_PROJECT_KEY?.trim() ||
+                undefined
             const manifestResult =
               !a.project && !a.issue && !a.parent && !envProject
                 ? readProjectManifest(process.cwd())
@@ -948,7 +952,10 @@ export function registerAgentSessionTools(
               (manifestResult?.status === 'ok'
                 ? manifestResult.manifest.project
                 : undefined)
-            const nativeHarness = resolvePidHarnessKey(observed?.name, process.env)
+            const nativeHarness = resolvePidHarnessKey(
+              observed?.name,
+              process.env
+            )
             const sessionPid =
               !a.parent &&
               !process.env.PROJECTS_DELEGATION_TOKEN &&
@@ -956,12 +963,12 @@ export function registerAgentSessionTools(
                 ? (currentPidEntry?.pid ?? discovered.pid)
                 : undefined
             const sessionPidStartTime = sessionPid
-              ? (currentPidEntry?.pid === sessionPid
-                  ? currentPidEntry.startTime
-                  : await processStartTime(
-                      sessionPid,
-                      nativeSessionHostIO()
-                    ).catch(() => null))
+              ? currentPidEntry?.pid === sessionPid
+                ? currentPidEntry.startTime
+                : await processStartTime(
+                    sessionPid,
+                    nativeSessionHostIO()
+                  ).catch(() => null)
               : null
             const syncRootPidEntry = async (
               executionId: string,
@@ -1089,7 +1096,10 @@ export function registerAgentSessionTools(
               rebindingBound?.nativeRef ??
               openBinding?.nativeRef ??
               (nativeId && nativeHarness
-                ? formatNativeRef({ harness: nativeHarness, nativeSessionId: nativeId })
+                ? formatNativeRef({
+                    harness: nativeHarness,
+                    nativeSessionId: nativeId,
+                  })
                 : undefined)
             const startInput = {
               title: a.title,
@@ -1141,7 +1151,10 @@ export function registerAgentSessionTools(
             } else {
               registerOwnedChildSession(org, a.parent, session.id)
             }
-            if (nativeId && (!envBound || !binding || binding.sessionId === session.id))
+            if (
+              nativeId &&
+              (!envBound || !binding || binding.sessionId === session.id)
+            )
               await writeState(homedir(), nativeId, {
                 ...binding,
                 harness: resolvedHarness ?? 'unknown',

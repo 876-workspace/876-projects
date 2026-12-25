@@ -2,9 +2,28 @@ import {
   buildRouteHealthScopeKey,
   type AgentRouteHealth,
 } from '@876/projects/route-health'
+import { hostname } from 'node:os'
 
 import { accountInstance } from './observer.js'
 import type { UsageLedger } from './usage-ledger.js'
+import { machineConfig } from './machine.js'
+
+/** Record the recovery action and machine without publishing provider output. */
+export async function authRefusalDetail(
+  harness: string,
+  detail: string,
+  homeDir: string
+): Promise<string> {
+  if (
+    harness !== 'codex' ||
+    !/refresh token (?:was |has been )?(?:revoked|already used)/i.test(detail)
+  )
+    return detail
+  const { label } = await machineConfig(homeDir).catch(() => ({
+    label: hostname(),
+  }))
+  return `Codex refresh token revoked on ${label}. Sign in separately on that machine with codex login --device-auth.`
+}
 
 const INSTALL_PREFIX = 'install:'
 

@@ -27,8 +27,10 @@ export type AgentSessionOutcome = (typeof AGENT_SESSION_OUTCOMES)[number]
 export type AgentSessionState = 'active' | 'idle' | 'stalled' | 'ended'
 export const AGENT_SESSION_ACTIVE_MS = 2 * 60_000
 export const AGENT_SESSION_IDLE_MS = 15 * 60_000
-export const AGENT_PROCESS_STALE_MS = 180_000
-export const AGENT_PROCESS_LOST_MS = 600_000
+/** How often the daemon refreshes a running process's heartbeat. */
+export const AGENT_PROCESS_HEARTBEAT_MS = 5 * 60_000
+/** A process heartbeat goes stale after two missed beats plus one minute. */
+export const AGENT_PROCESS_STALE_MS = 2 * AGENT_PROCESS_HEARTBEAT_MS + 60_000
 export const RUNTIME_STATUSES = [
   'pending',
   'starting',
@@ -60,6 +62,8 @@ export interface AgentSessionIdentity {
   model: AgentIdentityField
   reasoningEffort: AgentIdentityField
   role: string | null
+  /** The agent type's name as stored at launch, such as "Writer"; null for an unknown role. */
+  typeName: string | null
 }
 export interface AgentSessionTask {
   id: string
@@ -79,6 +83,7 @@ export interface AgentSession {
     reason: string
     status: string
   }[]
+  /** On a single-session read. A session list leaves it out. */
   runSteps?: RunStep[]
   milestones?: RunMilestone[]
   /** This Execution's own attempts: 1, then one more per restart of its process. */
@@ -89,12 +94,20 @@ export interface AgentSession {
   rootId: string
   parentId: string | null
   depth: number
+  /**
+   * On a top-level session that was launched or moved to work on its own: the
+   * session it came from, for information only. `title` is null when that
+   * session has none or sits on another project.
+   */
+  launchedBy?: { sessionId: string; title: string | null } | null
   projectId: string
   /** Who started the session. Absent until the server reports it; the live view then assumes the viewer. */
   userId?: string | null
   userName?: string | null
   issueId: string
   issueKey: string | null
+  /** True when the session's Issue is completed or canceled. */
+  issueDone?: boolean
   /** True when the session's Run is on the project's standing no-Issue bucket. */
   unplanned?: boolean
   runId: string
@@ -138,6 +151,8 @@ export interface AgentSession {
     pidStartTime?: string | null
     /** Runtime attempt for this Execution; restarts increment it without a new Execution. */
     attemptNumber?: number
+    /** The account the runtime ran on. Only the live view's read fills it. */
+    account?: string | null
     previousRuntimeBindingId?: string | null
     restartReason?: string | null
     /** Daemon-written facts such as `resume` and `transcriptPath`. */
@@ -227,7 +242,8 @@ export interface AgentSessionRuntime {
     category: string | null
     startedAt: string
   } | null
-  filesTouched: { count: number; recent: string[] }
+  /** `count` is null when no observer reports this session's tool. */
+  filesTouched: { count: number | null; recent: string[] }
   tokens: { in: number; out: number; cached: number } | null
   lastActivityAt: string | null
   waiting: {
@@ -244,6 +260,8 @@ export interface AgentSessionReport {
   title: string
   summary?: string | null
   submittedAt: string // ISO
+  /** 876 wrote it for a worker that filed none. */
+  synthetic?: boolean
 }
 
 /** End reasons that mean the harness never got going. */
@@ -413,10 +431,11 @@ export interface UpdateAgentSessionInput {
   identityNativePid?: number
   /**
    * Re-parents this live session under another live session of the same
-   * project (lineage only; Run membership is unchanged). Refused for
-   * delegated worker credentials and for cycles.
+   * project, or with `null` moves it and its workers to the top level
+   * (lineage only; Run membership is unchanged). Refused for delegated worker
+   * credentials and for cycles.
    */
-  parentId?: string
+  parentId?: string | null
   /** Moves an open root session on the standing no-Issue bucket to this Issue's Run. */
   issueKey?: string
   /** Target project id when moving an unplanned root session off the no-Issue bucket. */
@@ -448,6 +467,8 @@ export function unfinishedChildren(session: AgentSession): AgentSession[] {
     ])
   )
   for (const child of session.children ?? []) {
+    // A launch that never got going left no work behind.
+    if (child.launchFailed) continue
     const previous = latest.get(child.issueId)
     if (
       !previous ||

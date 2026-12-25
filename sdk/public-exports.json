@@ -3,6 +3,7 @@
     ".",
     "./agent-activity",
     "./agent-authority",
+    "./agent-types",
     "./agent-brief",
     "./agent-configuration",
     "./agent-end-reason",

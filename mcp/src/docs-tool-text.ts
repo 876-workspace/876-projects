@@ -32,7 +32,11 @@ export const DOCS_TOOL_TEXT = {
   },
   docsWrite: {
     description:
-      'Write up to eight documentation pages (units) per call, anchored to their source paths. Fill every template field from the docs.check workflow; structured fields become the tables and diagrams readers see. Pages are published immediately unless docs approval is on; then someone who maintains Docs must approve them in Maintain. Agents cannot approve. Approval does not verify a page against merged code. Documentation workers need a documentation Brief with source paths in scopePaths; for a task launch use --role documenter and --scope <path>. Idempotent per batch.',
+      'Write up to eight documentation pages (units) per call, anchored to their source paths. Fill every template field from the docs.check workflow; structured fields become the tables and diagrams readers see. Pages are published immediately unless docs approval is on; then someone who maintains Docs must approve them in Maintain. Agents cannot approve. Approval does not verify a page against merged code. Documentation workers need a documentation Brief with source paths in scopePaths; for a task launch use --type documenter and --scope <path>. Idempotent per batch.',
+    directory:
+      'Absolute path of your checkout; source paths are read from its repository. Defaults to the folder the MCP server runs in, which may be behind.',
+    commit:
+      'Read the sources from this commit (with git show) instead of the working files.',
   },
   docsArchive: {
     description:

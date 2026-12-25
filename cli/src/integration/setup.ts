@@ -1,4 +1,11 @@
-import { copyFile, mkdir, readFile, writeFile } from 'node:fs/promises'
+import {
+  copyFile,
+  mkdir,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 
 import { applyEdits, modify, parse } from 'jsonc-parser'
@@ -260,6 +267,35 @@ export function hasMcpEntry(id: SetupHarnessId, text: string | null): boolean {
   return servers?.[serverName(id)] !== undefined
 }
 
+/** OpenCode 1 reads `plugins/`; OpenCode 2 reads `plugin/` and `plugins/`. */
+export const OPENCODE_PLUGIN_DIRS = [
+  '.config/opencode/plugin',
+  '.config/opencode/plugins',
+] as const
+
+/** True for a plugin file that `eight76 setup` wrote, in this or an older form. */
+export function isManagedOpenCodePlugin(text: string): boolean {
+  return (
+    text.trimStart().startsWith('// Managed by `eight76 setup`') ||
+    /\bnpx\s+-y\s+eight76\b/.test(text)
+  )
+}
+
+/** Every managed OpenCode plugin file in both folders. */
+export async function managedOpenCodePlugins(home: string): Promise<string[]> {
+  const found: string[] = []
+  for (const dir of OPENCODE_PLUGIN_DIRS) {
+    const names = await readdir(join(home, dir)).catch(() => [] as string[])
+    for (const name of names) {
+      if (!/\.(?:m?js|ts)$/.test(name)) continue
+      const path = join(home, dir, name)
+      const text = await readOptional(path)
+      if (text !== null && isManagedOpenCodePlugin(text)) found.push(path)
+    }
+  }
+  return found
+}
+
 export function applyHooks(
   id: HookHarness,
   before: string | null,
@@ -335,6 +371,14 @@ export async function setupTarget(
         before,
         applyHooks(target.id as HookHarness, before, options.cli)
       )
+      // One managed plugin: older copies in either folder would send every
+      // event twice. Files setup did not write are never touched.
+      if (target.id === 'opencode')
+        for (const path of await managedOpenCodePlugins(env.homeDir))
+          if (path !== hooksPath) {
+            await rm(path, { force: true })
+            files.push(path)
+          }
     }
   }
   return { id: target.id, name: target.name, mcp: mcpChange, hooks, files }

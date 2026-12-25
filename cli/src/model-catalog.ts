@@ -3,7 +3,8 @@ import { dirname, join } from 'node:path'
 import type { AiHarnessModel } from '@876/projects/ai-runtime'
 import { describeApiError, type ApiErrorBody } from './api-error.js'
 import { hostEnvironmentFromProcess, type HostEnvironment } from './env.js'
-import { harnessDisplayName, launchHarnessId } from './harness.js'
+import { harnessDisplayName } from './harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { isValidModelToken } from './model-token.js'
 
 /** How long a fetched catalog is trusted before the next launch refreshes it. */

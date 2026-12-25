@@ -171,7 +171,7 @@ describe('reading Executions, Briefs and Plans', () => {
     const searched = await callOperation(registry, 'brief.list', {
       plan: 'fleet',
       project: 'prj_1',
-      q: 'HEARTBEAT',
+      search: 'HEARTBEAT',
     })
     expect(
       (searched.structuredContent as { briefs: { id: string }[] }).briefs.map((item) => item.id)

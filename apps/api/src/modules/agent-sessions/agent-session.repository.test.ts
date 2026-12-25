@@ -617,6 +617,7 @@ describe('session sweeps and bounded listing', () => {
       .fn()
       .mockResolvedValueOnce([{ id: 'closed' }])
       .mockResolvedValueOnce([{ id: 'orphan' }])
+      .mockResolvedValue([])
     const expire = vi.fn().mockResolvedValue({ count: 0 })
     const release = vi.fn().mockResolvedValue({ count: 0 })
     const tx = {

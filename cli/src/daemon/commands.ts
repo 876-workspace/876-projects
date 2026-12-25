@@ -474,6 +474,8 @@ export async function commandDaemon(
             if (proc.startupNotice)
               out.log(`    ${formatStartupNotice(proc.executionId ?? proc.nativeRef ?? '-', proc.startupNotice)}`)
           }
+          for (const launch of status.installing ?? [])
+            out.log(`  ${launch.executionId} managed installing packages in ${launch.cwd}`)
         }
         return 0
       } catch {

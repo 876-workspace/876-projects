@@ -29,6 +29,7 @@ import {
   type IssueProjectDates,
 } from './issue-project-dates.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
+import { headingsFor } from '@876/projects/work-lints'
 import { getLogger } from '../../platform/logger.js'
 import { validateRecordWriting } from '../../platform/record-writing.js'
 import { generateId } from '../../platform/ids.js'
@@ -100,6 +101,8 @@ export type PaginatedIssues = {
 
 export type IssueMutationContext = {
   actor?: IssueActor
+  /** An agent made the call: its Issues need a description (people may skip it). */
+  agentCaller?: boolean
   selectionAuthorization?: { userId: string; sourceId: string }
   draftPublisherUserId?: string
   draftPublisherTeamId?: string | null
@@ -644,6 +647,18 @@ export async function list(
   }
 }
 
+/**
+ * An agent's Issue needs a description: the refusal lists the headings of its
+ * type and an example, from the table the checks and projects_describe share.
+ */
+function describeIssueError(typeKey: string | null | undefined): ProjectsError {
+  const rule = headingsFor('issue', typeKey)!
+  return getError('projects/invalid-request', {
+    message: `description: an Issue needs a description. Headings for ${typeKey ?? 'this type'}: ${rule.sections.join(', ')}. Example: ${JSON.stringify(rule.example)}`,
+    param: 'description',
+  })
+}
+
 export async function create(
   organizationId: string,
   body: CreateIssueBody,
@@ -720,6 +735,8 @@ export async function create(
   }
   if (!body.title.trim())
     return { data: null, error: getError('projects/invalid-request') }
+  if (context?.agentCaller && !body.description?.trim())
+    return { data: null, error: describeIssueError(body.typeKey) }
   const writing = validateRecordWriting('issue', body)
   if (writing.error) return { data: null, error: writing.error }
   // Keep the Execution as the actor. Credit a human only from authenticated
@@ -1438,6 +1455,12 @@ async function updateWithoutOutbound(
           action: 'edit',
         })
   if (authorization) return { data: null, error: authorization }
+  if (
+    context?.agentCaller &&
+    body.description !== undefined &&
+    !body.description?.trim()
+  )
+    return { data: null, error: describeIssueError(body.typeKey ?? null) }
   const writing = validateRecordWriting('issue', body)
   if (writing.error) return { data: null, error: writing.error }
   if (
@@ -2617,6 +2640,12 @@ async function updateWithoutOutbound(
     }
   }
 
+  // Closing never ends a session (PROJ-107), so the answer names what runs on.
+  const running =
+    !transaction && statusChanged && isClosedCategory(targetStatus?.category)
+      ? await runningSessionsSafely(tenant.id, updatedRow.id)
+      : {}
+
   const enrichment = await repository.getBatchEnrichment([updatedRow.id])
   const details = enrichment.get(updatedRow.id)
   const structure = await workStructure.getIssueStructure(tenant.id, updatedRow)
@@ -2637,6 +2666,7 @@ async function updateWithoutOutbound(
         ...structure,
       }),
       ...writing.fields,
+      ...running,
       ...(dependencyScheduleWarning
         ? { scheduleWarning: 'dependency-date-conflict' as const }
         : {}),
@@ -2645,6 +2675,35 @@ async function updateWithoutOutbound(
         : {}),
     },
     error: null,
+  }
+}
+
+function isClosedCategory(category: string | undefined): boolean {
+  return category === 'completed' || category === 'canceled'
+}
+
+/** The write already committed, so a failed lookup only leaves the list out. */
+async function runningSessionsSafely(
+  tenantId: string,
+  issueId: string
+): Promise<Pick<SerializedIssue, 'runningSessions'>> {
+  try {
+    const rows = await repository.listRunningSessions(tenantId, issueId)
+    if (!rows.length) return {}
+    return {
+      runningSessions: rows.map((row) => ({
+        executionId: row.id,
+        runId: row.runId,
+        role: row.role,
+        title: row.sessionTitle,
+      })),
+    }
+  } catch (error) {
+    getLogger('delivery-workflow').warn(
+      { issueId, err: error },
+      'issues.running_sessions_lookup_failed'
+    )
+    return {}
   }
 }
 
@@ -2851,7 +2910,17 @@ export async function bulkUpdate(
   for (const issueId of body.issueIds) {
     const result = await retrieve(organizationId, issueId)
     if (result.error) return { data: null, error: result.error }
-    data.push(result.data)
+    const moved = (body.operationsByIssue?.[issueId] ?? body.operations).some(
+      (operation) => operation.type === 'set-status'
+    )
+    data.push(
+      moved && isClosedCategory(result.data.state?.category)
+        ? {
+            ...result.data,
+            ...(await runningSessionsSafely(resolved.tenant.id, issueId)),
+          }
+        : result.data
+    )
   }
   return { data: { object: 'list', data }, error: null }
 }

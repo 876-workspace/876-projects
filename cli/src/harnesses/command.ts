@@ -24,6 +24,8 @@ export type DelegationSpec = {
   cwd?: string
   timeoutMs?: number
   access: 'standard' | 'trusted'
+  /** The agent type does not edit files: start in the tool's read-only mode when it has one. */
+  readOnly?: boolean
 }
 
 export class DelegationCommandError extends Error {
@@ -181,7 +183,10 @@ export function buildDelegatedHarnessCommand(
       (args, flag) => omitFlagOption(args, flag),
       [...extraArgs]
     )
-  if (spec.access === 'trusted') {
+  const readOnly = Boolean(spec.readOnly && profile.readOnlyFlags.length)
+  if (readOnly && !hasFlagOption(extraArgs, profile.readOnlyFlags[0]!))
+    options.push(...profile.readOnlyFlags)
+  if (spec.access === 'trusted' && !readOnly) {
     const [trustedFlag, ...values] = profile.fullAccessFlags
     if (!trustedFlag) {
       throw new DelegationCommandError(

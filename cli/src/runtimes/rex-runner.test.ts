@@ -212,11 +212,16 @@ describe('Rex runner', () => {
       const fresh = join(dir, 'fresh.env')
       await writeFile(old, 'A=1')
       await writeFile(fresh, 'A=1')
+      // A queued worker's prompt waits longer than a credential lives.
+      const queuedPrompt = join(dir, 'prompt-queued.txt')
+      await writeFile(queuedPrompt, 'Do the work.')
       const now = Date.now()
       await utimes(old, new Date(now - 7 * 3_600_000), new Date(now - 7 * 3_600_000))
+      await utimes(queuedPrompt, new Date(now - 7 * 3_600_000), new Date(now - 7 * 3_600_000))
       await sweepEnvFiles(dir, now, 6 * 3_600_000)
       await expect(stat(old)).rejects.toMatchObject({ code: 'ENOENT' })
       await expect(stat(fresh)).resolves.toBeDefined()
+      await expect(stat(queuedPrompt)).resolves.toBeDefined()
       await expect(sweepEnvFiles(join(dir, 'missing'))).resolves.toBeUndefined()
     })
 
@@ -297,10 +302,13 @@ describe('Rex runner', () => {
       expect(await envFiles()).toHaveLength(1)
     })
 
-    it('rejects a failed run with no listed block and removes the file', async () => {
+    it('rejects a failed run with no listed block and removes the file and the prompt', async () => {
       const client = await fakeRex()
       await writeFile(join(dir, 'runfail'), '')
-      const error = await runInRex(launch(), client).catch((e) => e)
+      const prompt = join(dir, 'prompt-unread.txt')
+      await writeFile(prompt, 'Do the work.')
+      const error = await runInRex(launch({ command: ['true', prompt] }), client).catch((e) => e)
+      await expect(stat(prompt)).rejects.toMatchObject({ code: 'ENOENT' })
       expect(error).toBeInstanceOf(RexLaunchError)
       expect(error).toMatchObject({ kind: 'rex-launch-rejected' })
       expect(await envFiles()).toEqual([])

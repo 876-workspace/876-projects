@@ -39,6 +39,7 @@ const session: AgentSession = {
     model: { value: 'gpt-6', source: 'reported' },
     reasoningEffort: field,
     role: 'orchestrator',
+    typeName: null,
   },
   taskCounts: { done: 2, total: 4 },
   currentTask: 'Build rows',
@@ -109,7 +110,7 @@ it('includes a live child and excludes queued or stale processes', () => {
           {
             ...worker,
             processStatus: 'running',
-            processHeartbeatAt: new Date((now - 181) * 1000).toISOString(),
+            processHeartbeatAt: new Date((now - 661) * 1000).toISOString(),
           },
         ],
       },

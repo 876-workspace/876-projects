@@ -2,6 +2,7 @@
 // data treatments, harness families and reviewers may work on which paths or
 // data levels. Rules apply in order and every matching rule applies, so the
 // strictest requirement wins. Nothing here reads a database.
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import type {
   DataLevel,
   ExecutionPolicyReviewer,
@@ -164,8 +165,12 @@ function checkRule(
       )
   }
   if (harnessFamilies) {
-    const allowed = harnessFamilies.map(lower)
-    if (!subject.harness || !allowed.includes(lower(subject.harness)))
+    // A rule may name a tool by its launch name or its catalog key.
+    const allowed = harnessFamilies.map(harnessCatalogKey)
+    if (
+      !subject.harness ||
+      !allowed.includes(harnessCatalogKey(subject.harness))
+    )
       found.push(
         violation(
           ruleIndex,

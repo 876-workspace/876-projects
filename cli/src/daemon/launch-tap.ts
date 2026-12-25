@@ -53,6 +53,8 @@ export type LaunchTap = {
   feedText: (chunk: string) => Promise<void>
   flushText: () => Promise<void>
   close: (end: { endClass: EndClass; at: number }) => Promise<void>
+  /** The observer stopped: register a new one for the next events. */
+  forgetObserver: () => void
   nativeSessionId: string | null
 }
 
@@ -200,6 +202,7 @@ export function createLaunchTap(input: LaunchTapContext): LaunchTap | null {
       buffered = ''
       await runner.feed(line)
     },
+    forgetObserver: () => runner.forgetObserver(),
     close: async (end) => {
       if (buffered) {
         await runner.feed(buffered)
@@ -216,6 +219,7 @@ export type LaunchTapRuntime = {
   ) => Promise<{ id: string } | { refused: string } | null>
   revokeObserverCredential?: (credentialId: string) => Promise<void>
   setObserver?: (observerId: string) => void
+  forgetObserver?: () => void
   observerTokens?: ObserverTokens
   onObserverCleared?: () => void
   /** Profile env overrides for account-scoped cache keying (only non-secret config dirs are retained). */
@@ -230,6 +234,7 @@ export type LaunchTapRegistration = {
   ): Promise<{ id: string } | { refused: string } | null>
   revokeObserverCredential(credentialId: string): Promise<void>
   setObserver(id: string): void
+  forgetObserver(): void
   onObserverCleared?(): void
   getObserverId(): string | null
 }
@@ -255,6 +260,10 @@ export function createLaunchTapRegistration(input: {
     getObserverId: () => observerId,
     setObserver: (id) => {
       observerId = id
+    },
+    forgetObserver: () => {
+      if (observerId) input.observerTokens?.forget(observerId)
+      observerId = null
     },
     onObserverCleared: input.onObserverCleared,
     async registerObserver(value) {

@@ -118,6 +118,8 @@ model RuntimeObserverInstance {
   id                    String  @id
   tenantId              String  @map("tenant_id")
   projectId             String? @map("project_id")
+  /// The project the session was in before an authorised move; its events stay accepted.
+  movedFromProjectId    String? @map("moved_from_project_id")
   externalSessionId     String  @map("external_session_id")
   harnessKey            String  @map("harness_key")
   harnessVersion        String? @map("harness_version")
