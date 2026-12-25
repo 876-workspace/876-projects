@@ -153,6 +153,33 @@ describe('the shared board in launch admission', () => {
     expect(calls.acknowledged).toEqual([])
   })
 
+  it('posts the new parent of a launch moved while it is queued', async () => {
+    const { board, calls } = fakeBoard(() => ({
+      exe_moved: { kind: 'wait', code: 'MACHINE_AT_CAPACITY', detail: 'full' },
+    }))
+    const session = async (id: string) => ({
+      id,
+      parentId: 'exe_new_orch',
+      state: 'active',
+      endedAt: null,
+    })
+    const engine = await createEngine({
+      admission: board,
+      api: () => ({ session }) as never,
+    })
+    await engine.launch(worker('exe_moved'))
+
+    await vi.waitFor(() =>
+      expect(engine.state.entries['exec:exe_moved']!.parentExecutionId).toBe(
+        'exe_new_orch'
+      )
+    )
+    await engine.admitQueued()
+    expect(calls.rounds.at(-1)!.launches).toMatchObject([
+      { key: 'exe_moved', parentExecutionId: 'exe_new_orch' },
+    ])
+  })
+
   it('takes the server grant, runs the machine\'s own checks, then acknowledges once the process exists', async () => {
     const { board, calls } = fakeBoard(() => ({
       exe_b: { kind: 'granted', leaseId: 'lease-1' },

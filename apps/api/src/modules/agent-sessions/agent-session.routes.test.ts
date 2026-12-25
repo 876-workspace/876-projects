@@ -275,9 +275,13 @@ describe('re-parent owner check (PROJ-210)', () => {
       .post(`${basePath}/agex_worker/update`)
       .send({ parentId: 'agex_orchestrator' })
     expect(response.status).toBe(200)
-    expect(service.update).toHaveBeenCalledWith('org', 'agex_worker', {
-      parentId: 'agex_orchestrator',
-    })
+    // The parent can be on another project, so the service gets the access check.
+    expect(service.update).toHaveBeenCalledWith(
+      'org',
+      'agex_worker',
+      { parentId: 'agex_orchestrator' },
+      expect.objectContaining({ canWriteProject: expect.any(Function) })
+    )
   })
 })
 

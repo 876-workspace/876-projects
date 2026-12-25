@@ -48,6 +48,7 @@ import {
   releaseLapsed,
 } from '../issue-claims/index.js'
 import { isHandoffSession } from '../delivery/handoff-runtime.js'
+import { TERMINAL_STATES } from '../execution-requests/execution-request.policy.js'
 import { pruneUsageHistoryIfDue } from '../delivery/delivery.usage-history.js'
 import {
   liveObservedExecutionIds,
@@ -2233,15 +2234,17 @@ export async function status(
 
 /**
  * Moves a live session (and its subtree's depth) under another live session
- * of the same project, or with `null` to the top level, where the session it
+ * of the organization, or with `null` to the top level, where the session it
  * left is recorded as its launcher. Lineage only: Run membership stays as it
- * is (D09). Its open Issue claims follow it.
+ * is (D09). Its open Issue claims and execution request follow it. A parent on
+ * another project needs `canWrite` for that project.
  */
 async function reparent(
   tx: Prisma.TransactionClient,
   tenantId: string,
   row: SessionRow,
-  parentId: string | null
+  parentId: string | null,
+  canWrite: (projectId: string) => boolean
 ) {
   if (parentId === null) {
     await moveLineage(tx, tenantId, row, null, 0)
@@ -2251,10 +2254,15 @@ async function reparent(
     fail('agent-sessions/invalid-parent', { param: 'parentId' })
   if (parentId === row.id) return invalid()
   const parent = await repository.retrieve(tx, tenantId, parentId)
-  if (!parent) return fail('agent-sessions/not-found', { param: 'parentId' })
+  // Without access to its project a parent reads as one that does not exist.
+  if (
+    !parent ||
+    (parent.run.projectId !== row.run.projectId &&
+      !canWrite(parent.run.projectId))
+  )
+    return fail('agent-sessions/not-found', { param: 'parentId' })
   if (parent.finishedAt || parent.sessionOutcome)
     return fail('agent-sessions/ended', { param: 'parentId' })
-  if (parent.run.projectId !== row.run.projectId) return invalid()
   // Walk the new parent's ancestors: reaching this session would be a cycle.
   const seen = new Set<string>()
   let cursor: string | null = parent.parentExecutionId
@@ -2295,6 +2303,16 @@ async function moveLineage(
   await tx.issueClaim.updateMany({
     where: { tenantId, executionId: row.id, releasedAt: null },
     data: { parentExecutionId: parentId },
+  })
+  // The board reads a worker's orchestrator from its open request. A session
+  // with no parent queues under itself.
+  await tx.runDispatchItem.updateMany({
+    where: {
+      tenantId,
+      taskId: row.id,
+      state: { notIn: [...TERMINAL_STATES] },
+    },
+    data: { parentExecutionId: parentId ?? row.id, updatedAt: now() },
   })
   if (delta === 0) return
   let level = [row.id]
@@ -2343,7 +2361,9 @@ export async function update(
       input.tasks?.flatMap((task) => (task.issueId ? [task.issueId] : [])) ?? []
     ),
   ]
-  if (hasPlacement || taskIssueRefs.length) {
+  const newParentId = options?.canWriteProject ? input.parentId : null
+  let parentProjectId: string | null = null
+  if (hasPlacement || taskIssueRefs.length || newParentId) {
     const tenant = await resolveEnabledTenant(organizationId)
     if (tenant.error)
       return {
@@ -2362,6 +2382,11 @@ export async function update(
       }
       for (const ref of taskIssueRefs)
         taskIssues.set(ref, await resolveIssue(tenant.data.id, ref))
+      if (newParentId)
+        parentProjectId = await repository.projectOfSession(
+          tenant.data.id,
+          newParentId
+        )
     } catch (error) {
       if (error instanceof SessionError)
         return { data: null, error: getError(error.code, error.options) }
@@ -2372,6 +2397,7 @@ export async function update(
   // session transaction; the locked row still determines which grant matters.
   const candidateProjects = new Set([
     ...(targetContext ? [targetContext.project.id] : []),
+    ...(parentProjectId ? [parentProjectId] : []),
     ...[...taskIssues.values()].flatMap((issue) =>
       issue?.projectId ? [issue.projectId] : []
     ),
@@ -2545,7 +2571,7 @@ export async function update(
       input.parentId !== undefined &&
       input.parentId !== row.parentExecutionId
     )
-      await reparent(tx, tenantId, row, input.parentId)
+      await reparent(tx, tenantId, row, input.parentId, canWrite)
     const stageChanged =
       input.stage && input.stage !== (row.sessionStage ?? 'implementing')
     const previousRunId = row.runId
@@ -2936,23 +2962,21 @@ export async function end(
   }
   return result
 }
-/** Drops sessions on Projects outside `readableIds`, at every depth of the tree. */
+/**
+ * Drops sessions on Projects outside `readableIds`, at every depth of the tree.
+ * The readable sessions under a dropped one take its place and keep its id as
+ * their parent, so their reader sees that a parent exists and nothing else.
+ */
 function sessionsInScope(
   sessions: AgentSession[],
   readableIds: ReadonlySet<string>
 ): AgentSession[] {
-  return sessions
-    .filter(
-      (session) => !session.projectId || readableIds.has(session.projectId)
-    )
-    .map((session) =>
-      session.children?.length
-        ? {
-            ...session,
-            children: sessionsInScope(session.children, readableIds),
-          }
-        : session
-    )
+  return sessions.flatMap((session) => {
+    const children = sessionsInScope(session.children ?? [], readableIds)
+    if (session.projectId && !readableIds.has(session.projectId))
+      return children
+    return [session.children?.length ? { ...session, children } : session]
+  })
 }
 
 /**

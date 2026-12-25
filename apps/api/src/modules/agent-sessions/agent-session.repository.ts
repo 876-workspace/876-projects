@@ -42,6 +42,15 @@ export const transaction = <T>(
   work: (tx: Prisma.TransactionClient) => Promise<T>
 ) => prisma.$transaction(work, { maxWait: 2_000, timeout: 5_000 })
 
+/** A session's project, read before a transaction so its grant can be checked. */
+export async function projectOfSession(tenantId: string, id: string) {
+  const session = await prisma.execution.findFirst({
+    where: { tenantId, id },
+    select: { run: { select: { projectId: true } } },
+  })
+  return session?.run.projectId ?? null
+}
+
 /** Caller holds the Run and execution locks, shared with launcher writes. */
 export async function replaceTaskWorkers(
   tx: Prisma.TransactionClient,

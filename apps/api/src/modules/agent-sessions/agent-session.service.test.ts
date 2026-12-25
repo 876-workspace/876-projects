@@ -24,6 +24,7 @@ const mocks = vi.hoisted(() => ({
   findOpenByNativeRef: vi.fn(),
   replaceWorkers: vi.fn(),
   diagnoseInvalidWorkers: vi.fn(),
+  projectOfSession: vi.fn(),
   checkpoint: vi.fn(async () => undefined),
   resolveIssue: vi.fn(),
   milestones: vi.fn(async () => new Map()),
@@ -93,6 +94,7 @@ vi.mock('./agent-session.repository.js', () => ({
   findOpenByNativeRef: mocks.findOpenByNativeRef,
   replaceTaskWorkers: mocks.replaceWorkers,
   diagnoseInvalidTaskWorkers: mocks.diagnoseInvalidWorkers,
+  projectOfSession: mocks.projectOfSession,
 }))
 // The queries themselves run against Postgres in session-tree.integration.test.ts.
 vi.mock('./agent-session.tree-repository.js', () => {
@@ -313,6 +315,7 @@ const tx = {
   },
   runTaskAttempt: { createMany: vi.fn(), updateMany: vi.fn() },
   delegationAccessRequest: { updateMany: vi.fn() },
+  runDispatchItem: { updateMany: vi.fn() },
 }
 afterEach(() => vi.unstubAllEnvs())
 
@@ -379,6 +382,10 @@ beforeEach(() => {
   mocks.transaction.mockImplementation((work) => work(tx))
   mocks.retrieve.mockImplementation(
     (_tx, _tenant, id) => rows.find((row) => row.id === id) ?? null
+  )
+  mocks.projectOfSession.mockImplementation(
+    async (_tenant, id) =>
+      rows.find((row) => row.id === id)?.run.projectId ?? null
   )
   mocks.list.mockImplementation(() => rows)
   mocks.reports.mockResolvedValue([])
@@ -2968,6 +2975,66 @@ describe('re-parenting a live session (PROJ-210)', () => {
       delegationDepth: 1,
     })
     expect(rows[3]?.delegationDepth).toBe(2)
+    // The open request follows, so the board shows the new orchestrator.
+    expect(tx.runDispatchItem.updateMany).toHaveBeenCalledWith({
+      where: {
+        tenantId: 'tenant',
+        taskId: 'worker',
+        state: { notIn: ['completed', 'failed', 'cancelled', 'expired'] },
+      },
+      data: { parentExecutionId: 'orchestrator', updatedAt: timestamp },
+    })
+  })
+
+  it('moves under a parent on another project only with access to both', async () => {
+    rows.push(
+      row('worker'),
+      row('elsewhere', {
+        role: 'orchestrator',
+        run: { ...row().run, projectId: 'other-project' },
+      })
+    )
+    const move = (parentId: string, writable: string[]) =>
+      service.update(
+        'org',
+        'worker',
+        { parentId },
+        { canWriteProject: async (id) => writable.includes(id) }
+      )
+    await withTreeQueries(async () => {
+      const refused = await move('elsewhere', ['project'])
+      const missing = await move('nobody', ['project'])
+      expect(refused.error?.code).toBe('agent-sessions/not-found')
+      expect(refused.error).toEqual(missing.error)
+      expect(rows[0]?.parentExecutionId).toBeNull()
+
+      const moved = await move('elsewhere', ['project', 'other-project'])
+      expect(moved.error).toBeNull()
+    })
+    expect(rows[0]).toMatchObject({
+      parentExecutionId: 'elsewhere',
+      delegationDepth: 1,
+      runId: 'run',
+    })
+  })
+
+  it('keeps a worker listed for a reader who cannot read its parent', async () => {
+    rows.push(
+      row('boss', {
+        sessionTitle: 'Private plan',
+        run: { ...row().run, projectId: 'private' },
+      }),
+      row('worker', { parentExecutionId: 'boss', delegationDepth: 1 })
+    )
+    const listed = await service.list(
+      'org',
+      { state: 'all' },
+      new Set(['project'])
+    )
+    expect(
+      listed.data?.sessions.map((session) => [session.id, session.parentId])
+    ).toEqual([['worker', 'boss']])
+    expect(JSON.stringify(listed.data)).not.toContain('Private plan')
   })
 
   it('moves an orchestrator and its workers to the top level', async () => {
@@ -2999,13 +3066,19 @@ describe('re-parenting a live session (PROJ-210)', () => {
       parentExecutionId: 'own',
       delegationDepth: 1,
     })
+    // A session with no parent queues under itself.
+    expect(tx.runDispatchItem.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: { parentExecutionId: 'own', updatedAt: timestamp },
+      })
+    )
     expect(tx.issueClaim.updateMany).toHaveBeenCalledWith({
       where: { tenantId: 'tenant', executionId: 'own', releasedAt: null },
       data: { parentExecutionId: null },
     })
   })
 
-  it('refuses cycles, other projects and ended parents', async () => {
+  it('refuses cycles, unreachable projects and ended parents', async () => {
     rows.push(
       row('a', { role: 'orchestrator' }),
       row('b', { parentExecutionId: 'a', delegationDepth: 1 }),
@@ -3024,7 +3097,7 @@ describe('re-parenting a live session (PROJ-210)', () => {
       expect(
         (await service.update('org', 'b', { parentId: 'elsewhere' })).error
           ?.code
-      ).toBe('agent-sessions/invalid-parent')
+      ).toBe('agent-sessions/not-found')
       expect(
         (await service.update('org', 'b', { parentId: 'done' })).error?.code
       ).toBe('agent-sessions/ended')
