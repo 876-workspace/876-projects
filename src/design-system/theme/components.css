@@ -166,8 +166,8 @@
   }
 
   /* ── Tables ───────────────────────────────────────────────────────────────
-     Quiet head, hairline rows, and a hovered row that lifts into a white tile
-     wider than the dividers. Numbers keep tabular figures. */
+     Small-capital head over a hairline, striped rows with rounded ends, and a
+     tinted hover. Numbers keep tabular figures. */
   .ds-table {
     width: 100%;
     border-collapse: separate;
@@ -187,7 +187,7 @@
     white-space: nowrap;
   }
   /* The divider is painted, not a border, so it can stop at the text edge
-     while the hovered row's tile runs a cell padding wider. */
+     while a row's fill runs a cell padding wider. */
   .ds-table thead th,
   .ds-table tbody td {
     background-image: linear-gradient(
@@ -221,7 +221,11 @@
     background-image: none;
   }
   .ds-table tbody tr:nth-child(even) td {
-    background-color: color-mix(in oklab, var(--console-frame) 70%, transparent);
+    background-color: color-mix(
+      in oklab,
+      var(--console-frame) 70%,
+      transparent
+    );
   }
   .ds-table tbody tr:hover td {
     background-color: var(--console-hover);
@@ -256,6 +260,34 @@
     overflow-x: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--console-border-strong) transparent;
+  }
+  /* The sidebar navigation scrolls without a visible bar. Chrome on Windows
+     ignored the styled ::-webkit-scrollbar thumb and drew its native bar
+     with arrow buttons (user review, 2026-12-20), so the bar is hidden in
+     every engine; the wheel, touch and focus still scroll the nav. */
+  .ds-sidebar-scroll {
+    scrollbar-width: none;
+  }
+  .ds-sidebar-scroll::-webkit-scrollbar {
+    display: none;
+  }
+  /* The drag handle on the expanded sidebar's right edge. */
+  .ds-sidebar-resize {
+    position: absolute;
+    inset-block: 0;
+    right: 0;
+    z-index: 10;
+    width: 6px;
+    cursor: col-resize;
+    touch-action: none;
+    background: transparent;
+    transition: background-color 150ms ease;
+  }
+  .ds-sidebar-resize:hover,
+  .ds-sidebar-resize:focus-visible,
+  .ds-sidebar-resize:active {
+    background-color: var(--console-border-strong);
+    outline: none;
   }
   .ds-table .ds-cell-meta {
     display: block;
@@ -396,5 +428,14 @@
     border-radius: 0;
     background-color: transparent;
     box-shadow: none;
+  }
+}
+
+/* A page with a list footer: from md the footer floats 12px above the window
+   edge, so the page column's bottom padding shrinks to that gap. Unlayered:
+   it overrides the padding utility on AppShellMain. */
+@media (min-width: 48rem) {
+  [data-slot='app-shell-main']:has([data-slot='list-footer']) {
+    padding-bottom: 0.75rem;
   }
 }

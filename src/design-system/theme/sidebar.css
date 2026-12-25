@@ -68,6 +68,11 @@
     backdrop-filter: blur(20px) saturate(1.4);
   }
 
+  /* The collapse button has no ring on the card. */
+  [data-slot='sidebar-header'] button[aria-label$=' sidebar'] {
+    border-color: transparent;
+  }
+
   /* Each row's icon takes a colour in turn. */
   [data-slot='sidebar'] .ds-nav-item svg {
     color: var(--tile, var(--console-slate));

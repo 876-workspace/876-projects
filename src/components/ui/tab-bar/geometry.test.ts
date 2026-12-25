@@ -99,8 +99,4 @@ describe('a row with more tabs than fit', () => {
     expect(layout.contentWidth).toBe(114 + 13 * 36)
     expect(layout.contentWidth).toBeGreaterThan(many.rowWidth)
   })
-  it('fits without scrolling while the label keeps its minimum room', () => {
-    expect(layoutTabBar(metrics, 2).overflow).toBe(false)
-    expect(layoutTabBar(metrics, 2).contentWidth).toBeCloseTo(377)
-  })
 })

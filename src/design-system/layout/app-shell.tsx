@@ -90,7 +90,10 @@ function AppShellBody({ className, ...props }: ComponentProps<'div'>) {
 }
 
 /**
- * The page column, and the scroller on medium and expanded. The insets come
+ * The page column, and the scroller on medium and expanded. It is positioned so
+ * absolutely placed descendants, such as sr-only labels, stay inside the
+ * scroller instead of extending the document and giving the page a second
+ * scrollbar. The insets come
  * from the layout tokens: 32 on desktop, 16 on a phone, where the top is the
  * top bar's in-flow reserve and the bottom clears the dock.
  */
@@ -101,7 +104,7 @@ function AppShellMain({ className, ...props }: ComponentProps<'main'>) {
       data-slot="app-shell-main"
       data-console-ds=""
       className={cn(
-        'min-h-0 min-w-0 flex-1 overflow-y-auto',
+        'relative min-h-0 min-w-0 flex-1 overflow-y-auto',
         'pt-[var(--console-page-pad-top)] pr-[var(--console-page-pad-right)] pb-[var(--console-page-pad-bottom)] pl-[var(--console-page-pad-left)]',
         'compact:overflow-x-clip compact:overflow-y-visible compact:pt-0 compact:pb-(--console-dock-clearance)',
         className

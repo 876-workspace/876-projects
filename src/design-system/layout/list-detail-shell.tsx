@@ -203,6 +203,9 @@ export function ListDetailShell({
       data-console-ds=""
       className={cn(
         '@container/list-detail min-h-0',
+        // Closed, the shell grows to the page column's height so the list's
+        // footer can reach the bottom; the chain below carries it down.
+        !open && 'md:flex md:flex-1 md:flex-col',
         // Open, the split view is a viewport-fitted two-pane surface: the page
         // does not scroll, each pane does. Below the two-column breakpoint the
         // panes stack, so the shell takes the scroll instead — a clamped stack
@@ -217,6 +220,7 @@ export function ListDetailShell({
           '@3xl/list-detail:grid @3xl/list-detail:min-h-0',
           open && '@3xl/list-detail:h-full',
           '@3xl/list-detail:grid-rows-[minmax(0,1fr)]',
+          !open && 'md:flex-1',
           // Animating the track itself is what produces "the table closes in
           // and the card comes out": one grid, two column widths, 300ms
           // between them.
@@ -302,7 +306,13 @@ export function ListDetailShell({
            * cannot scroll — the rows past the fold are simply clipped by the
            * card around them.
            */}
-          <div className={cn(open && 'hidden @3xl/list-detail:block')}>
+          <div
+            className={cn(
+              open
+                ? 'hidden @3xl/list-detail:block'
+                : '@3xl/list-detail:flex @3xl/list-detail:flex-1 @3xl/list-detail:flex-col'
+            )}
+          >
             {list}
           </div>
         </div>

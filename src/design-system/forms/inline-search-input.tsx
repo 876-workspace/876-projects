@@ -30,6 +30,8 @@ export type InlineSearchInputProps = {
   onChange: (value: string) => void
   /** Called when Enter is pressed, for callers that want an immediate submit. */
   onEnter?: () => void
+  /** Called when Escape is pressed, for callers that clear the field. */
+  onEscape?: () => void
   placeholder?: string
   ariaLabel?: string
   className?: string
@@ -46,6 +48,7 @@ export function InlineSearchInput({
   value,
   onChange,
   onEnter,
+  onEscape,
   placeholder = 'Search…',
   ariaLabel,
   className,
@@ -56,6 +59,10 @@ export function InlineSearchInput({
 
   function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === 'Enter') onEnter?.()
+    if (event.key === 'Escape' && onEscape) {
+      onEscape()
+      event.currentTarget.blur()
+    }
   }
 
   const resolvedPlaceholder = shortPlaceholder(placeholder)
