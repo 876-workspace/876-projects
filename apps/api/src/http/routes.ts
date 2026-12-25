@@ -154,6 +154,7 @@ import {
 import { createPortalRouter } from '../modules/portal/portal.routes.js'
 import { requireContactPortalAccess } from '../modules/portal/portal-auth.js'
 import { createHomeDashboardRouter } from '../modules/home-dashboard/index.js'
+import { createDashboardLayoutsRouter } from '../modules/dashboard-layouts/index.js'
 import {
   createPlatformStatisticsRouter,
   createStatisticsRouter,
@@ -212,6 +213,10 @@ export function buildRoutes(
   router.use(createReconciliationRouter())
   router.use('/v1/organizations/:organizationId', createGuidanceRouter())
   router.use('/v1/organizations/:organizationId', createPreferencesRouter())
+  router.use(
+    '/v1/organizations/:organizationId',
+    createDashboardLayoutsRouter()
+  )
   router.use('/v1/organizations/:organizationId', createReviewsRouter())
   router.use(
     '/v1/organizations/:organizationId',

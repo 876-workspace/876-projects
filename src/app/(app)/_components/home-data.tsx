@@ -1,30 +1,57 @@
 import Link from 'next/link'
+import { Suspense } from 'react'
 import { completedScopeSchema } from '@876/projects/contracts'
 
 import { DashboardData } from '@/features/insights/dashboard-data'
 import { loadHomeDashboard } from '@/features/insights/load'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
-import { projects } from '@/lib/clients/projects'
-import { loadHeadlineMetrics } from '@/features/projects/load-headline-metrics'
-import { HomeDashboard } from '@/features/home/home-dashboard'
+import { LiveAgentsProvider } from '@/features/home/live-agents'
+import {
+  createHomeReads,
+  HomeLiveSeed,
+  homeSlots,
+} from '@/features/layouts/home-tiles'
+import { LayoutGrid } from '@/features/layouts/layout-grid'
+import { loadLayout } from '@/features/layouts/load-layout'
+import { PageHeader } from '@/design-system/adaptive/page-header/page-header'
 import { FailureNotice } from '@/design-system/data/failure-notice'
 import { Card, CardContent } from '@/design-system/data/card'
 
 export async function HomeData({
   canViewDelivery,
   agentsEnabled,
-  canViewCompleted,
+  permissions,
+  modules,
   searchParams,
 }: {
   canViewDelivery: boolean
   agentsEnabled: boolean
-  canViewCompleted: boolean
-  searchParams: Promise<{ completed?: string | string[] }>
+  permissions: readonly string[]
+  modules: readonly string[]
+  searchParams: Promise<{
+    completed?: string | string[]
+    customize?: string | string[]
+  }>
 }) {
   const { orgId, userId } = await requireProjectsContext()
-  // A chosen dashboard replaces the default Home; none, or a failed read, keeps it.
-  const chosen = await loadHomeDashboard(orgId, userId)
-  if (chosen)
+  const { completed, customize } = await searchParams
+  const selected = completedScopeSchema.safeParse(completed)
+  const completedScope = selected.success ? selected.data : undefined
+  const reads = createHomeReads({
+    orgId,
+    userId,
+    permissions,
+    completedScope,
+    canViewDelivery: canViewDelivery && agentsEnabled,
+  })
+  const [chosen, { layout, error }] = await Promise.all([
+    // A chosen dashboard replaces the layout; none, or a failed read, keeps it.
+    loadHomeDashboard(orgId, userId),
+    loadLayout({ orgId, userId, surface: 'home', permissions, modules }),
+  ])
+
+  if (chosen) {
+    const widgets = layout.tiles.filter((tile) => tile.widget)
     return (
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -37,86 +64,76 @@ export async function HomeData({
           </Link>
         </div>
         <DashboardData orgId={orgId} userId={userId} dashboard={chosen} />
+        {widgets.length ? (
+          <LayoutGrid
+            surface="home"
+            tiles={widgets}
+            slots={homeSlots(widgets, reads)}
+            exitHref="/"
+          />
+        ) : null}
       </div>
     )
-  const { completed } = await searchParams
-  const selected = completedScopeSchema.safeParse(completed)
-  const completedScope = selected.success ? selected.data : undefined
-  const retrieveDashboard = async () => {
-    const result = await projects.homeDashboard.retrieve(orgId, {
-      assigneeUserId: userId,
-      completedScope,
-    })
-    // A forged or outdated ?completed= falls back to the viewer's default view.
-    return completedScope &&
-      result.error?.code === 'projects/invalid-issue-filter'
-      ? projects.homeDashboard.retrieve(orgId, { assigneeUserId: userId })
-      : result
   }
-  const user = { type: 'user' as const, id: userId }
-  const organization = { type: 'organization' as const }
-  const [result, myWork, userMetrics, organizationMetrics, todayMetrics] =
-    await Promise.all([
-      retrieveDashboard(),
-      projects.myWork.retrieve(orgId, userId),
-      loadHeadlineMetrics(orgId, {
-        scope: user,
-        metrics: [
-          { key: 'issues-open' },
-          { key: 'issues-in-progress' },
-          { key: 'issues-blocked' },
-          { key: 'issues-overdue' },
-          { key: 'issues-due-soon' },
-        ],
-      }),
-      loadHeadlineMetrics(orgId, {
-        scope: organization,
-        metrics: [{ key: 'executions-running' }, { key: 'executions-queued' }],
-      }),
-      loadHeadlineMetrics(orgId, {
-        scope: organization,
-        metrics: [
-          {
-            key: 'executions-failed',
-            window: { kind: 'period', period: 'today' },
-          },
-        ],
-      }),
-    ])
-  const sessions =
-    canViewDelivery && agentsEnabled
-      ? await projects.agentSessions.list(orgId, { state: 'live', limit: 5 })
-      : { data: { sessions: [] }, error: null }
-  const snapshot = result.data
+
+  const editing = customize === '1' && !error
+  const [scopes, widgetModules] = editing
+    ? await Promise.all([
+        reads.scopes(),
+        layout.available.includes('module-widget')
+          ? reads.modules()
+          : Promise.resolve(null),
+      ])
+    : [null, null]
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
-      {result.error ? (
+      {error ? (
         <FailureNotice
-          label="Home dashboard could not be loaded"
-          error={result.error}
+          label="Your layout could not be loaded"
+          error={{ message: error }}
         />
-      ) : null}
-      <HomeDashboard
-        canViewDelivery={canViewDelivery && agentsEnabled}
-        initialSessions={sessions.data?.sessions ?? []}
-        initialNow={snapshot?.generatedAt ?? null}
-        initialStatus={sessions.error ? 'error' : 'ok'}
-        metrics={{
-          user: userMetrics,
-          organization: organizationMetrics,
-          organizationToday: todayMetrics,
-        }}
-        myWork={myWork}
-        projects={snapshot?.projects ?? []}
-        recentlyCompleted={!canViewCompleted ? null : snapshot?.recentlyCompleted ?? {
-          scope: completedScope ?? 'everyone',
-          scopes: [],
-          windowSeconds: 86400,
-          counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 },
-          rows: [],
-        }}
-      />
+      ) : editing ? null : (
+        <div className="flex justify-end">
+          <PageHeader.Actions
+            actions={[
+              {
+                id: 'home.customize',
+                label: 'Customize',
+                kind: 'link',
+                href: '/?customize=1',
+                placement: 'overflow',
+              },
+            ]}
+          />
+        </div>
+      )}
+      <LiveAgentsProvider>
+        {canViewDelivery && agentsEnabled ? (
+          <Suspense fallback={null}>
+            <HomeLiveSeed reads={reads} />
+          </Suspense>
+        ) : null}
+        <LayoutGrid
+          surface="home"
+          tiles={layout.tiles}
+          slots={homeSlots(layout.tiles, reads, completedScope)}
+          exitHref="/"
+          editor={
+            scopes
+              ? {
+                  scopes,
+                  available: layout.available,
+                  canSetOrganizationDefault: layout.canSetOrganizationDefault,
+                  widgetModules: (widgetModules?.data ?? []).map((module) => ({
+                    id: module.id,
+                    name: module.pluralName,
+                  })),
+                }
+              : undefined
+          }
+        />
+      </LiveAgentsProvider>
     </div>
   )
 }

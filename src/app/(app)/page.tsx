@@ -11,7 +11,6 @@ import { AGENTS_FLAG } from '@/lib/features'
 
 import { Page } from '@/design-system/layout/page'
 import { InstallHint } from '@/design-system/adaptive/pwa/install-hint'
-import { DashboardWidgetsData } from './_components/dashboard-widgets-data.js'
 import { HomeData, HomeSkeleton } from './_components/home-data.js'
 
 export const metadata: Metadata = {
@@ -20,13 +19,14 @@ export const metadata: Metadata = {
 }
 
 export default async function HomePage({ searchParams }: {
-  searchParams: Promise<{ completed?: string | string[] }>
+  searchParams: Promise<{
+    completed?: string | string[]
+    customize?: string | string[]
+  }>
 }) {
   const access = await requireAppPermission('dashboard.view')
   const canViewDelivery =
     canAccessModule(access, 'delivery') && canAccess(access, 'delivery.view')
-  const canViewCompleted =
-    canAccessModule(access, 'issues') && canAccess(access, 'issues.view')
   const agentsEnabled = canViewDelivery && hasAccessFeature(access, AGENTS_FLAG)
 
   return (
@@ -35,12 +35,12 @@ export default async function HomePage({ searchParams }: {
         <HomeData
           canViewDelivery={canViewDelivery}
           agentsEnabled={agentsEnabled}
-          canViewCompleted={canViewCompleted}
+          permissions={access.permissions}
+          modules={(
+            ['projects', 'issues', 'delivery', 'calendar', 'custom-data'] as const
+          ).filter((module) => canAccessModule(access, module))}
           searchParams={searchParams}
         />
-      </Suspense>
-      <Suspense fallback={null}>
-        <DashboardWidgetsData />
       </Suspense>
       {/* Phones in a browser tab, from the second visit (Phase 7). */}
       <InstallHint />

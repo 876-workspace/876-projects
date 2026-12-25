@@ -16,7 +16,6 @@ import {
   customModulesClient,
   customModuleStatusesClient,
   customRecordsClient,
-  dashboardWidgetsClient,
 } from './custom-modules.js'
 import { layoutsClient } from './layouts.js'
 import { notificationsClient } from './notifications.js'
@@ -75,7 +74,6 @@ export const client = {
   customModuleStatuses: customModuleStatusesClient,
   customRecords: customRecordsClient,
   customModuleLinks: customModuleLinksClient,
-  dashboardWidgets: dashboardWidgetsClient,
   notifications: notificationsClient,
   labels: labelsClient,
   comments: commentsClient,
@@ -123,7 +121,6 @@ export {
   customModulesClient,
   customModuleStatusesClient,
   customRecordsClient,
-  dashboardWidgetsClient,
 } from './custom-modules.js'
 export { layoutsClient } from './layouts.js'
 export { notificationsClient } from './notifications.js'

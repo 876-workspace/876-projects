@@ -61,7 +61,6 @@ const PUSHED_PAGES = [
   '/settings/interaction',
   '/settings/notifications',
   '/settings/start-page',
-  '/settings/dashboard',
   '/settings/calendar',
   '/settings/health',
   '/settings/dependency-order',
