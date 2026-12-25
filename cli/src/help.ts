@@ -50,6 +50,7 @@ export const COMMAND_TABLE: Readonly<Record<string, readonly string[]>> = {
   resume: [],
   routing: ['show', 'set'],
   run: ['finalize'],
+  runs: ['close-finished'],
   setup: [],
   software: ['sync'],
   t3: ['connect'],

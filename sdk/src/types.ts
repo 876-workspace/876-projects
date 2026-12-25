@@ -28,6 +28,7 @@ import { initiativeSummarySchema } from './initiatives.js'
 import { reactionsFieldSchema } from './reactions.js'
 import type { AgentSessionOutcome } from './types/agent-sessions.js'
 import { runMilestoneSchema } from './run-milestones.js'
+import { closedRunSchema } from './run-closure.js'
 import {
   briefKindSchema,
   reportContractSchema,
@@ -1326,6 +1327,8 @@ export const issueSchema = z.object({
       })
     )
     .optional(),
+  /** Closing writes: the Runs that had nothing left to do and closed with it. */
+  closedRuns: z.array(closedRunSchema).optional(),
   scheduleWarning: z.literal('dependency-date-conflict').optional(),
   /** Status writes: the change went against dependency order; the open predecessors by type. */
   dependencyWarning: dependencyOrderWarningSchema.optional(),

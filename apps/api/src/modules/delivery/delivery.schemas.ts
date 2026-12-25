@@ -693,6 +693,11 @@ export const completeRunBodySchema = z.strictObject({
   noBehaviourChangeReason: z.string().trim().max(2000).nullable().optional(),
 })
 export type CompleteRunBody = z.infer<typeof completeRunBodySchema>
+export const closeFinishedRunsBodySchema = z.strictObject({
+  dryRun: z.boolean().optional(),
+  limit: z.number().int().min(1).max(100).default(25),
+  cursor: z.string().trim().min(1).optional(),
+})
 export const operatorActorBodySchema = z.strictObject({
   actorUserId: z.string().trim().min(1),
 })

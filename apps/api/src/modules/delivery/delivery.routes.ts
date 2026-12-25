@@ -415,6 +415,11 @@ export function createDeliveryRouter(): Router {
     controller.updateRun
   )
   router.post(
+    '/delivery/runs/close-finished',
+    [requireInternalKey, requireModules('delivery')],
+    controller.closeFinishedRuns
+  )
+  router.post(
     '/delivery/runs/:runId/complete',
     [requireInternalKey, requireModules('delivery'), guardRun],
     controller.completeRun

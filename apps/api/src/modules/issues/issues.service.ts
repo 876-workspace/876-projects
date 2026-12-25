@@ -2646,10 +2646,14 @@ async function updateWithoutOutbound(
     }
   }
 
-  // Closing never ends a session (PROJ-107), so the answer names what runs on.
-  const running =
+  // Closing never ends a session (PROJ-107), so the answer names what runs on
+  // and which Runs had nothing left to do.
+  const closing =
     !transaction && statusChanged && isClosedCategory(targetStatus?.category)
-      ? await runningSessionsSafely(tenant.id, updatedRow.id)
+      ? {
+          ...(await runningSessionsSafely(tenant.id, updatedRow.id)),
+          ...(await closeRunsSafely(organizationId, [updatedRow.id])),
+        }
       : {}
 
   const enrichment = await repository.getBatchEnrichment([updatedRow.id])
@@ -2672,7 +2676,7 @@ async function updateWithoutOutbound(
         ...structure,
       }),
       ...writing.fields,
-      ...running,
+      ...closing,
       ...(dependencyScheduleWarning
         ? { scheduleWarning: 'dependency-date-conflict' as const }
         : {}),
@@ -2708,6 +2712,25 @@ async function runningSessionsSafely(
     getLogger('delivery-workflow').warn(
       { issueId, err: error },
       'issues.running_sessions_lookup_failed'
+    )
+    return {}
+  }
+}
+
+/** Never fails the Issue change: the close logs what it could not do. */
+async function closeRunsSafely(
+  organizationId: string,
+  issueIds: readonly string[]
+): Promise<Pick<SerializedIssue, 'closedRuns'>> {
+  try {
+    const { closeRunsForIssuesSafely } =
+      await import('../delivery/delivery.run-auto-close.js')
+    const closedRuns = await closeRunsForIssuesSafely(organizationId, issueIds)
+    return closedRuns.length ? { closedRuns } : {}
+  } catch (error) {
+    getLogger('delivery-workflow').warn(
+      { issueIds, err: error },
+      'issues.run_auto_close_failed'
     )
     return {}
   }
@@ -2924,6 +2947,8 @@ export async function bulkUpdate(
         ? {
             ...result.data,
             ...(await runningSessionsSafely(resolved.tenant.id, issueId)),
+            // After every row committed, so a shared Run sees them all closed.
+            ...(await closeRunsSafely(organizationId, [result.data.id])),
           }
         : result.data
     )
