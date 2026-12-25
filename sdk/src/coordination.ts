@@ -483,14 +483,14 @@ export const savedViewRecordDisplaySchema = savedViewDisplaySchema.extend({
   ...savedDashboardDisplayShapeSchema.partial().shape,
 })
 
-/** Issue views are list views now; an older Issue row is only copied over. */
+/** These lists have list views now; their older rows are only copied over. */
 export type WritableSavedViewSubjectType = Exclude<
   SavedViewSubjectType,
-  'issue'
+  'issue' | 'project' | 'initiative'
 >
 
 export function savedViewFilterSchemaFor(
-  subjectType: WritableSavedViewSubjectType
+  subjectType: Exclude<SavedViewSubjectType, 'issue'>
 ): z.ZodType<unknown> {
   switch (subjectType) {
     case 'project':

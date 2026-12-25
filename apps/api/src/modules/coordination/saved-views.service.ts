@@ -46,18 +46,16 @@ function forbidden(description: string): ProjectsError {
   return getError('projects/forbidden', { description })
 }
 
-/** Their lists read list views, so a view kept here would never be shown. */
-const LIST_VIEW_SUBJECTS = new Set<SavedViewSubjectType>([
-  'issue',
-  'project',
-  'initiative',
-])
-
 function validateFilters(
   subjectType: SavedViewSubjectType,
   filters: unknown
 ): { filters: unknown; error: null } | { filters: null; error: ProjectsError } {
-  if (LIST_VIEW_SUBJECTS.has(subjectType))
+  // Their lists read list views, so a view kept here would never be shown.
+  if (
+    subjectType === 'issue' ||
+    subjectType === 'project' ||
+    subjectType === 'initiative'
+  )
     return {
       filters: null,
       error: getError('projects/invalid-request', {
