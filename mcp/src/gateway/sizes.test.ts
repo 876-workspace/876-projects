@@ -500,20 +500,16 @@ describe('answer sizes', () => {
     expectWithinLimit('describe', result, ANSWER_LIMITS.describeAll)
   })
 
-  // Repaired in phase 6 by the shorter error answer.
-  it.fails(
-    'answers an unknown filter name on issue list with an error',
-    async () => {
-      const g = await gateway()
-      const result = await g.client.callTool({
-        name: 'projects_read',
-        arguments: {
-          resource: 'issue',
-          action: 'list',
-          filter: { colour: 'red' },
-        },
-      })
-      expectWithinLimit('error', result, ANSWER_LIMITS.error)
-    }
-  )
+  it('answers an unknown filter name on issue list with an error', async () => {
+    const g = await gateway()
+    const result = await g.client.callTool({
+      name: 'projects_read',
+      arguments: {
+        resource: 'issue',
+        action: 'list',
+        filter: { colour: 'red' },
+      },
+    })
+    expectWithinLimit('error', result, ANSWER_LIMITS.error)
+  })
 })
