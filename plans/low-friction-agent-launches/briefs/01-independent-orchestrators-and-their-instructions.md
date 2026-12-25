@@ -58,6 +58,15 @@ It never contains "Do not commit", "delegated worker" or a list of forbidden Git
 
 `eight76 reparent <id> --root` makes a session independent through `parentId: null`. Without `--parent` or `--root` the command prints its usage and exits with 2, instead of silently choosing the caller. An unknown option is refused by name. The answer reports the parent that the API returned, not the one that was asked for, and is an error when they differ.
 
+### 6. Parent in another project
+
+One delivery often covers two projects. `reparent` in `agent-session.service.ts` refuses a parent whose Run is in another project (`parent.run.projectId !== row.run.projectId`).
+
+- A session may move under a live session of another project in the same organization when the caller may manage sessions in both projects. Without access to one of them, the answer is the same as for a session that does not exist, so it reveals nothing.
+- Only the lineage moves. The worker keeps its Run, Issue, project and claims.
+- A launch with `--parent` across projects follows the same rule. Check `createDelegation`, the depth limit, cancel, `eight76 children` and the notices for places that assume one project.
+- A person who can read only the worker's project sees that a parent exists, without its title. Pull request 574 does this for `launchedBy`; use the same function.
+
 ## Constraints
 
 - No compatibility paths, aliases or version fields. Delete what you replace.
@@ -72,7 +81,7 @@ Settings for agent types, and rights beyond the text above.
 
 - `vitest run` on every test file you change and the existing tests of every file you change, in `cli`, `mcp`, `sdk` and `apps/api`.
 - Typecheck of those four packages.
-- New tests cover every row of the parent table, both prompt texts, a Brief with a prompt, and `reparent` with `--root`, with nothing and with an unknown option.
+- New tests cover every row of the parent table, both prompt texts, a Brief with a prompt, a move across projects with access to both and to only one, and `reparent` with `--root`, with nothing and with an unknown option.
 
 ## Deliverables
 

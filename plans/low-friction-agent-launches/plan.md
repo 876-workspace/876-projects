@@ -35,13 +35,13 @@ Claude Duet writes Phases 1 to 12 in the cloud, from this folder alone. It has n
 
 | Phase | Name | Issues | Brief |
 | --- | --- | --- | --- |
-| 1 | Independent orchestrators and their instructions | PROJ-1248, PROJ-1205, PROJ-1258, PROJ-1259, PROJ-1265, PROJ-1250 | briefs/01-independent-orchestrators-and-their-instructions.md |
-| 2 | Harness and activity of every session | PROJ-1272, PROJ-1273, PROJ-1274, PROJ-1276, PROJ-1246, PROJ-1247, PROJ-1217 | briefs/02-harness-and-activity-of-every-session.md |
+| 1 | Independent orchestrators and their instructions | PROJ-1248, PROJ-1205, PROJ-1258, PROJ-1259, PROJ-1265, PROJ-1250, PROJ-1280 | briefs/01-independent-orchestrators-and-their-instructions.md |
+| 2 | Harness and activity of every session | PROJ-1272, PROJ-1273, PROJ-1274, PROJ-1276, PROJ-1246, PROJ-1247, PROJ-1217, PROJ-1279 | briefs/02-harness-and-activity-of-every-session.md |
 | 3 | Calls while 876 is slow or unavailable | PROJ-1275, PROJ-1277 | briefs/03-calls-while-876-is-slow-or-unavailable.md |
-| 4 | Short and consistent record calls | PROJ-1267, PROJ-1268, PROJ-1186 | briefs/04-short-and-consistent-record-calls.md |
+| 4 | Short and consistent record calls | PROJ-1267, PROJ-1268, PROJ-1186, PROJ-1281, PROJ-1283 | briefs/04-short-and-consistent-record-calls.md |
 | 5 | Agent types | PROJ-1262, PROJ-1257 | briefs/05-agent-types.md |
 | 6 | One launch check | PROJ-1263, PROJ-1251, PROJ-1143, PROJ-976, PROJ-337, PROJ-1172 | briefs/06-one-launch-check.md |
-| 7 | Start check and true end states | PROJ-1260, PROJ-1269, PROJ-1249, PROJ-1014 | briefs/07-start-check-and-true-end-states.md |
+| 7 | Start check and true end states | PROJ-1260, PROJ-1269, PROJ-1249, PROJ-1014, PROJ-1282 | briefs/07-start-check-and-true-end-states.md |
 | 8 | Delivery approval | PROJ-1266 | briefs/08-delivery-approval.md |
 | 9 | Handover to another account | PROJ-1261 | briefs/09-handover-to-another-account.md |
 | 10 | Batch runs | PROJ-1264 | briefs/10-batch-runs.md |
