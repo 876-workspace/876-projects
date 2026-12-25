@@ -1,4 +1,4 @@
-Build Phases 1 to 16 of the plan "Console interface standard in Projects" in the repository 876-workspace/876-projects. Everything you need is on the branch feature/console-interface-standard, in the folder plans/console-interface-standard.
+Build Phases 2 to 16 of the plan "Console interface standard in Projects" in the repository 876-workspace/876-projects. Everything you need is on the branch feature/console-interface-standard, in the folder plans/console-interface-standard.
 
 HOW TO WORK
 - Do all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.
@@ -23,8 +23,8 @@ READ FIRST
 Read each Brief in full when you start its phase. A Brief wins over your own idea of the design. The code on the branch wins over a Brief when a fact in the Brief is wrong: correct for it and note it in the report.
 
 ORDER
-1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16.
-Phase 2 needs 1. Phases 4 and 5 need 2 and 3. Phase 6 needs 4 and 5. Phases 7, 8, 9 and 11 need 6. Phase 10 needs 7, 8 and 9. Phase 13 needs 10. Phases 12, 14 and 15 need 2. Phase 16 needs all of them.
+2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16.
+Phase 1 is finished and merged. Phase 2 is started: read "Already done" at the top of its Brief, and build the rest. Phases 4 and 5 need 2 and 3. Phase 6 needs 4 and 5. Phases 7, 8, 9 and 11 need 6. Phase 10 needs 7, 8 and 9. Phase 13 needs 10. Phases 12, 14 and 15 need 2. Phase 16 needs all of them.
 Phase 17 is not yours.
 
 FOR EACH PHASE
@@ -47,7 +47,7 @@ PULL REQUESTS
 - No AI attribution in commits or pull requests. A check in the repository rejects it.
 
 TAKE CARE
-- Phases 1 and 2 set the look, and Phase 6 sets the pattern for every other list. Put full screenshots in those pull requests, in light and dark, on desktop and phone.
+- Phase 2 finishes the look, and Phase 6 sets the pattern for every other list. Put full screenshots in those pull requests, in light and dark, on desktop and phone.
 - Phase 3 adds a table and a script that copies stored views. The script defaults to a dry run and never deletes. Test it on fixtures only. The migration must work on an empty database and on one with data.
 - A list must never fall back to unfiltered results.
 - Never print or commit a token, a key or an account name.

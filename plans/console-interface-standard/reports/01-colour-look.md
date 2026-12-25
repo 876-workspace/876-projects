@@ -28,8 +28,9 @@ Projects has Console's Mist colours, tinted cards, floating glass sidebar with c
 | ESLint on the changed TypeScript files | Passed |
 | Contrast of muted text | 5.46 on the card, 5.14 on the frame, 4.95 on a selected row |
 | Contrast of white on the accent | 6.29 |
-| Typecheck | Not run when this was written |
-| Browser screenshots beside Console | Not run when this was written |
+| Typecheck of the web app, on powerhouse with the first two Phase 2 changes | Passed |
+| `/dev/adaptive` lists and shell, desktop light and dark, phone light | Rendered. New colours and headers show; dark is unchanged |
+| Comparison with Console and signed-in pages | Not run. Phase 16 does it |
 
 ## Deviations
 
@@ -44,4 +45,4 @@ Projects has Console's Mist colours, tinted cards, floating glass sidebar with c
 
 ## Follow-up actions
 
-Take the screenshots the Brief asks for before the merge.
+The sidebar is not in the gallery, so nobody has seen it in a browser yet. Phase 2 adds it to the gallery and checks it, light and dark, expanded and collapsed.

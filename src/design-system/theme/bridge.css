@@ -77,8 +77,15 @@
 }
 
 .dark {
-  /* The shared "info" button uses blue-900 in dark mode. */
+  /* The shared primary button is blue-900 in dark mode and blue-800 on hover,
+     under a blue-50 label and ring either way. Hover is the idle colour one
+     step lighter; --console-primary-hover is near white here. */
   --color-blue-900: var(--console-secondary-hover);
+  --color-blue-800: color-mix(
+    in oklab,
+    var(--console-secondary-hover) 90%,
+    var(--console-fg)
+  );
 }
 
 /* ── Shared screens only ──────────────────────────────────────────────────
