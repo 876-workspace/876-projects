@@ -457,7 +457,7 @@ describe('registrar helpers', () => {
       expect(registry.get('issue.get')!.refParam).toBe('issue')
       expect(registry.get('run_step.update')!.refParam).toBe('step')
       expect(registry.get('goal.get')!.refParam).toBe('goal')
-      expect(registry.get('plan.get')!.refParam).toBe('planId')
+      expect(registry.get('plan.get')!.refParam).toBe('plan')
       expect(registry.get('guidance.get')!.refParam).toBe('slug')
       const missing = registry
         .list()

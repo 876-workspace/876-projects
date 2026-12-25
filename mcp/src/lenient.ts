@@ -1,5 +1,43 @@
 import { z } from 'zod'
 
+/**
+ * One published name for each input that names a record: the handler's own
+ * name maps to it. A value may be a key, a slug or an id; ids are resolved
+ * before the operation runs.
+ */
+export const REFERENCE_NAMES: Readonly<Record<string, string>> = {
+  projectId: 'project',
+  projectKey: 'project',
+  goalId: 'goal',
+  goalKey: 'goal',
+  issueId: 'issue',
+  issueKey: 'issue',
+  planId: 'plan',
+  runId: 'run',
+  briefId: 'brief',
+  typeKey: 'type',
+  q: 'search',
+}
+
+const squash = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '')
+/** The allowed field an unknown one most likely means, if any. */
+export function closestField(
+  unknown: string,
+  allowed: readonly string[]
+): string | undefined {
+  const renamed = REFERENCE_NAMES[unknown]
+  if (renamed && allowed.includes(renamed)) return renamed
+  const bare = squash(unknown)
+  return (
+    allowed.find((field) => squash(field) === bare) ??
+    allowed.find(
+      (field) =>
+        squash(field).length > 2 &&
+        (bare.startsWith(squash(field)) || squash(field).startsWith(bare))
+    )
+  )
+}
+
 /** Fields (dotted paths) whose value was converted from a string by the adapter. */
 export type Coercions = string[]
 
@@ -238,9 +276,17 @@ export function inputError(
         return `${path}: expected ${expected}, e.g. ${example(field, issue.expected)}${got}`
       }
       if (issue.code === 'unrecognized_keys') {
+        const parent = schema ? schemaAt(schema, issue.path) : undefined
         const shape =
-          schema instanceof z.ZodObject ? Object.keys(schema.shape) : []
-        return `${path}: unknown field ${issue.keys.join(', ')}${shape.length ? `; allowed fields: ${shape.join(', ')}` : ''}, e.g. remove ${issue.keys[0]}`
+          parent instanceof z.ZodObject ? Object.keys(parent.shape) : []
+        return issue.keys
+          .map((key) => {
+            const use = closestField(key, shape)
+            return use
+              ? `Unknown field \`${key}\`; use \`${use}\``
+              : `Unknown field \`${key}\`${shape.length ? `; allowed fields: ${shape.join(', ')}` : ''}`
+          })
+          .join('; ')
       }
       const message = issue.message.replace(/\n/g, ' ')
       return `${path}: expected a valid value (${message}), e.g. ${example(field)}`
@@ -310,13 +356,33 @@ export const deferredInputError = (value: unknown): string | undefined =>
  */
 export function lenientSchema<T extends z.ZodType>(
   schema: T,
-  options: { deferErrors?: boolean } = {}
+  options: {
+    deferErrors?: boolean
+    /** Earlier input names still accepted, each mapped to its current name. */
+    earlierNames?: Readonly<Record<string, string>>
+  } = {}
 ): T {
   const result = schema.clone()
+  const earlier = Object.entries(options.earlierNames ?? {})
   Object.defineProperty(result, '~standard', {
     value: {
       ...schema['~standard'],
-      validate(value: unknown) {
+      validate(given: unknown) {
+        let value = given
+        if (
+          earlier.length &&
+          value &&
+          typeof value === 'object' &&
+          !Array.isArray(value)
+        ) {
+          const input = { ...(value as Record<string, unknown>) }
+          for (const [old, current] of earlier)
+            if (old in input && !(current in input)) {
+              input[current] = input[old]
+              delete input[old]
+            }
+          value = input
+        }
         const coerced: Coercions = []
         const conflict = conflictingAlias(value, schema)
         if (conflict) {

@@ -68,9 +68,24 @@ export const goalCreateSchema = z.strictObject({
   key: z
     .string()
     .regex(/^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/)
-    .describe('Stable kebab-case key within the Project.'),
+    .describe('Stable kebab-case key within the Project; made from the name when left out.')
+    .optional(),
   ...fields,
 })
+
+/** A kebab-case key from a Goal's name, for a create that names none. */
+export function goalKeyFromName(name: string): string {
+  const words = name
+    .normalize('NFKD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 60)
+    .replace(/-+$/, '')
+  if (!words) return 'goal'
+  return /^[a-z]/.test(words) ? words : `goal-${words}`
+}
 export const goalUpdateSchema = z.strictObject({
   titleSource: z
     .enum(['user', 'agent', 'import'])
@@ -142,13 +157,16 @@ export function registerGoalWriteTools(
           message:
             'Name the observable outcome; plan position belongs in the Issue Plan or Step metadata. Preserve exact user names with titleSource=user.',
         })
-      const result = await client.goals.create(config.organizationId, input)
+      const result = await client.goals.create(config.organizationId, {
+        ...input,
+        key: input.key ?? goalKeyFromName(input.name),
+      })
       if (result.error) return toolError(result.error)
       const trackingWarnings =
         titleSource === 'user'
           ? []
           : [
-              ...humanTitleWarnings(args.name, args.key),
+              ...humanTitleWarnings(args.name, args.key ?? goalKeyFromName(args.name)),
               ...lints.map((lint) => ({
                 code: lint.code,
                 message: lint.message,

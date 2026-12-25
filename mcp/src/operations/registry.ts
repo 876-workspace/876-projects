@@ -79,6 +79,14 @@ export type OperationRegistryOptions = {
   config?: Config
   /** Re-verifies the caller's credential; null when it is still good. */
   authenticate?: () => Promise<CallToolResult | null>
+  /**
+   * Turns each key or slug that names a record into its id, once, before the
+   * operation runs, so permission checks see the id.
+   */
+  resolveReferences?: (
+    op: Operation,
+    input: unknown
+  ) => Promise<{ value: unknown } | { result: CallToolResult }>
 }
 
 const byIdThenName = (a: Operation, b: Operation) =>
@@ -233,7 +241,11 @@ export function createOperationRegistry(
         return op.handler(args, extra)
       const checked = await validateOperation(op, args)
       if (!checked.ok) return checked.result
-      return op.handler(checked.value, extra)
+      const resolved = options.resolveReferences
+        ? await options.resolveReferences(op, checked.value)
+        : { value: checked.value }
+      if ('result' in resolved) return resolved.result
+      return op.handler(resolved.value, extra)
     },
   }
   return registry

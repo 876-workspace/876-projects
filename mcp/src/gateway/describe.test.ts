@@ -75,6 +75,26 @@ describe('projects_describe', () => {
     )
   })
 
+  it('shows the title rule, the headings of each type and an example before an Issue or Brief write', async () => {
+    const g = await connectedGateway()
+    close = g.close
+    const issue = await describeCall(g, { resource: 'issue', action: 'create' })
+    const text = textOf(issue)
+    expect(text).toContain('Title: A plain outcome in sentence case')
+    expect(text).toContain(
+      '- bug: sections Summary, Steps to reproduce, Expected behaviour, Actual behaviour, Impact, Environment. Example:'
+    )
+    expect(issue.structuredContent).toMatchObject({
+      writing: { headings: { 'issue:bug': { needs: [] } } },
+    })
+    const brief = textOf(
+      await describeCall(g, { resource: 'brief', action: 'create' })
+    )
+    expect(brief).toContain('- any type: needs Target design, Tests to write;')
+    const read = textOf(await describeCall(g, { resource: 'issue', action: 'get' }))
+    expect(read).not.toContain('Headings of')
+  })
+
   it('returns an action input schema with no $schema key', async () => {
     const g = await connectedGateway()
     close = g.close
