@@ -101,6 +101,8 @@ export interface AgentSession {
   userName?: string | null
   issueId: string
   issueKey: string | null
+  /** True when the session's Issue is completed or canceled. */
+  issueDone?: boolean
   /** True when the session's Run is on the project's standing no-Issue bucket. */
   unplanned?: boolean
   runId: string

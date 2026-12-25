@@ -657,6 +657,8 @@ export const completeRunBodySchema = z.strictObject({
   taskResolutions: z.array(finalTaskResolutionSchema).max(100).optional(),
   /** Close tasks left open as canceled and record them as unfinished work. */
   recordOpenTasksUnfinished: z.boolean().optional(),
+  /** Complete although Briefs are unfinished, and record why. */
+  openBriefsReason: z.string().trim().min(1).max(1000).optional(),
   waivers: z.array(finalizationWaiverSchema).max(100).optional(),
   /** Optional behaviour changes drafted by the finishing agent on Run completion. */
   behaviourChanges: z

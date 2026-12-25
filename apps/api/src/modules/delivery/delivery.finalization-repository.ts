@@ -450,6 +450,14 @@ export function withRunCompletionWrite<T>(
               updatedAt: timestamp,
             },
           })
+          // A reopened Run is finalized again, so its record names must differ.
+          const earlier =
+            typeof tx.deliveryEvent.count === 'function'
+              ? await tx.deliveryEvent.count({
+                  where: { tenantId, runId, eventType: 'delivery.finalized' },
+                })
+              : 0
+          const again = earlier ? `_${earlier + 1}` : ''
           const root = patch?.finalizingExecutionId
             ? await tx.execution.findFirstOrThrow({
                 where: { tenantId, runId, id: patch.finalizingExecutionId },
@@ -504,7 +512,7 @@ export function withRunCompletionWrite<T>(
             })
             await tx.executionReport.create({
               data: {
-                id: `exreport_finalize_${runId}`,
+                id: `exreport_finalize_${runId}${again}`,
                 tenantId,
                 executionId: root.id,
                 sequence: (report._max.sequence ?? 0) + 1,
@@ -521,7 +529,7 @@ export function withRunCompletionWrite<T>(
                 title: 'Delivery finalization',
                 summary: patch?.completionSummary ?? '',
                 bodyMarkdown: patch?.completionSummary ?? '',
-                sourceRef: `delivery-finalization:${runId}`,
+                sourceRef: `delivery-finalization:${runId}${again}`,
                 submittedAt: timestamp,
                 finalizedAt: timestamp,
                 createdAt: timestamp,
@@ -560,7 +568,7 @@ export function withRunCompletionWrite<T>(
             run.projectId,
             run.issueId,
             runId,
-            `devt_finalization_${runId}`,
+            `devt_finalization_${runId}${again}`,
             {
               subjectType: 'run',
               subjectId: runId,
@@ -624,7 +632,7 @@ export function withRunCompletionWrite<T>(
           ] as const) {
             await tx.deliveryEvent.create({
               data: {
-                id: `devt_finalize_${subjectId}`,
+                id: `devt_finalize_${subjectId}${again}`,
                 tenantId,
                 projectId: run.projectId,
                 issueId: run.issueId,

@@ -534,6 +534,55 @@ export async function updateRun(
   })
 }
 
+/**
+ * Puts a completed Run with unfinished Briefs back into implementing, and its
+ * completed Plan back into active. `null` when the Run does not qualify.
+ */
+export async function reopenCompletedRun(
+  tenantId: string,
+  id: string,
+  params: { executionId: string | null; timestamp: bigint }
+): Promise<RunRow | null> {
+  return withRunTransaction(tenantId, id, async (tx, run) => {
+    // A failed or canceled Run stays closed, whatever its Briefs say.
+    if (!isTerminalRunStatus(run.status)) return null
+    if (run.status === 'failed' || run.status === 'canceled') return null
+    const unfinished = await tx.brief.findFirst({
+      where: { tenantId, runId: id, status: { not: 'completed' } },
+      select: { id: true },
+    })
+    if (!unfinished) return null
+    const updated = await tx.run.update({
+      where: { tenantId, id },
+      data: {
+        status: 'implementing',
+        result: null,
+        completionSummary: null,
+        completedAt: null,
+        updatedAt: params.timestamp,
+      },
+    })
+    if (run.planId)
+      await tx.plan.updateMany({
+        where: { tenantId, id: run.planId, status: 'completed' },
+        data: { status: 'active', updatedAt: params.timestamp },
+      })
+    await recordEntityEvent(tx, {
+      tenantId,
+      entityType: 'run',
+      entityId: id,
+      actor: params.executionId
+        ? { type: 'agent', id: params.executionId }
+        : { type: 'system', id: null },
+      createdAt: params.timestamp,
+      type: 'status_changed',
+      from: run.status,
+      to: updated.status,
+    })
+    return updated
+  })
+}
+
 // Large Runs with many Executions, tasks and verifications exceed Prisma's 5 s default interactive transaction timeout.
 const RUN_TRANSACTION_MAX_WAIT_MS = 2_000
 const RUN_TRANSACTION_TIMEOUT_MS = 20_000
@@ -592,14 +641,11 @@ export function listCompletionReportsByRun(tenantId: string, runId: string) {
   })
 }
 
+/** The latest one: a reopened Run can be finalized again. */
 export function retrieveRunFinalization(tenantId: string, runId: string) {
   return prisma.deliveryEvent.findFirst({
-    where: {
-      tenantId,
-      runId,
-      id: `devt_finalization_${runId}`,
-      eventType: 'delivery.finalized',
-    },
+    where: { tenantId, runId, eventType: 'delivery.finalized' },
+    orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
   })
 }
 
@@ -6157,6 +6203,12 @@ export async function retrieveExecutionWithContext(
     include: {
       runtimeBinding: true,
       brief: { select: { key: true, title: true } },
+      assignedIssue: { select: { identifier: true, creatorActorId: true } },
+      run: {
+        select: {
+          issue: { select: { identifier: true, creatorActorId: true } },
+        },
+      },
     },
   })
 }

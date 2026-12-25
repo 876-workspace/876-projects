@@ -58,6 +58,7 @@ import { recordEndCheckpointSafely } from '../plans/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
+import { OPEN_COMPLETION_BRIEF_STATUSES } from '../delivery/delivery.completion.js'
 import { setOpenRunCreatorIfMissing } from '../delivery/delivery.run-creator-service.js'
 import { deriveRunAttempts } from '../delivery/delivery.attempt-service.js'
 import { deriveRunMilestones } from '../delivery/delivery.milestone-service.js'
@@ -2842,7 +2843,22 @@ export async function end(
               select: { id: true },
             })
           : null
-      if (handingOff || standing || otherLiveRoot) {
+      // PROJ-266: open Briefs keep the Run, or nobody could launch them.
+      const openBrief =
+        !handingOff &&
+        !standing &&
+        !otherLiveRoot &&
+        typeof tx.brief?.findFirst === 'function'
+          ? await tx.brief.findFirst({
+              where: {
+                tenantId,
+                runId: row.runId,
+                status: { in: OPEN_COMPLETION_BRIEF_STATUSES },
+              },
+              select: { id: true },
+            })
+          : null
+      if (handingOff || standing || otherLiveRoot || openBrief) {
         // A handoff ends this execution, not the Run that owns the plan. The
         // next orchestrator can join that existing Run without losing lineage.
         const endedChildren = await repository.endSessionDescendants(

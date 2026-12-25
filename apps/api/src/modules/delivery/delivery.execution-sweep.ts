@@ -7,6 +7,8 @@ import { exceptHandoffSessions } from './handoff-runtime.js'
 export const ORPHAN_SILENCE_SECONDS = 15n * 60n
 /** Most executions one sweep ends, so a read never holds a long transaction. */
 export const SWEEP_LIMIT = 200
+/** How long a session stays queued with nothing left to start it. */
+export const NEVER_STARTED_SECONDS = 24n * 60n * 60n
 
 const open = {
   finishedAt: null,
@@ -208,6 +210,77 @@ export async function mayEndExecutions(
     select: { id: true },
   })
   return candidate !== null
+}
+
+/**
+ * Cancels executions queued for a day that nothing will start: no live
+ * launcher, no execution request and no command waiting for a machine.
+ */
+export async function endNeverStartedExecutions(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  timestamp: bigint,
+  observed?: ReadonlySet<string>
+): Promise<string[]> {
+  const cutoff = timestamp - ORPHAN_SILENCE_SECONDS
+  const liveLauncher = {
+    finishedAt: null,
+    sessionOutcome: null,
+    OR: [
+      { lastServerActivityAt: { gt: cutoff } },
+      { runtimeBinding: { is: liveRuntimeBinding(cutoff) } },
+    ],
+  } satisfies Prisma.ExecutionWhereInput
+  const candidates = await batch(tx, tenantId, {
+    tenantId,
+    ...open,
+    status: 'queued',
+    startedAt: null,
+    createdAt: { lte: timestamp - NEVER_STARTED_SECONDS },
+    ...openRun,
+    parent: { isNot: liveLauncher },
+    AND: [
+      exceptHandoffSessions,
+      { runtimeBinding: { isNot: liveRuntimeBinding(cutoff) } },
+    ],
+  })
+  if (!candidates) return []
+  const ids = (candidates.id as Prisma.StringFilter).in as string[]
+  const [requests, commands] = await Promise.all([
+    tx.runDispatchItem.findMany({
+      where: {
+        tenantId,
+        taskId: { in: ids },
+        state: { notIn: ['completed', 'failed', 'expired', 'cancelled'] },
+      },
+      select: { taskId: true },
+    }),
+    tx.daemonCommand.findMany({
+      where: {
+        tenantId,
+        executionId: { in: ids },
+        status: { in: ['pending', 'acknowledged', 'running'] },
+        expiresAt: { gt: timestamp },
+      },
+      select: { executionId: true },
+    }),
+  ])
+  const held = new Set([
+    ...(observed ?? (await liveObservedExecutionIds(tx, tenantId, cutoff))),
+    ...requests.map((request) => request.taskId),
+    ...commands.map((command) => command.executionId),
+  ])
+  const abandoned = ids.filter((id) => !held.has(id))
+  if (!abandoned.length) return []
+  return endAll(
+    tx,
+    tenantId,
+    { ...candidates, id: { in: abandoned } },
+    timestamp,
+    'Never started.',
+    formatEndReason('canceled', 'never started'),
+    'cancelled'
+  )
 }
 
 /**
