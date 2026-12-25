@@ -30,40 +30,40 @@
 :root {
   /* surfaces: frame < card < raised. Raised is white: inputs, selected and
      hovered rows, active segments, menus, modals. */
-  --console-frame: #eef0f2;
-  --console-card: #fbfbfc;
+  --console-frame: #f3f5fa;
+  --console-card: #fbfcfe;
   --console-raised: #ffffff;
-  --console-secondary: #e7e9ec;
-  --console-secondary-hover: #dfe2e6;
-  --console-track: #e4e6ea;
-  --console-hover: rgb(15 23 42 / 0.04);
+  --console-secondary: #eaedf5;
+  --console-secondary-hover: #e1e5f0;
+  --console-track: #e5e9f2;
+  --console-hover: rgb(30 41 90 / 0.04);
   --console-scrim: rgb(15 23 42 / 0.28);
 
   /* lines */
-  --console-divider: rgb(15 23 42 / 0.06);
-  --console-border: rgb(15 23 42 / 0.08);
-  --console-border-strong: rgb(15 23 42 / 0.14);
+  --console-divider: rgb(30 41 90 / 0.06);
+  --console-border: rgb(30 41 90 / 0.1);
+  --console-border-strong: rgb(30 41 90 / 0.16);
 
   /* text. muted holds 4.5:1 on card; faint is for placeholders, axis ticks
      and disabled text only. */
-  --console-fg: #101214;
-  --console-fg-body: #3f444b;
-  --console-fg-muted: #646a73;
-  --console-fg-faint: #8b9099;
+  --console-fg: #0e1325;
+  --console-fg-body: #3b4259;
+  --console-fg-muted: #5f6782;
+  --console-fg-faint: #8890a8;
   --console-fg-inverse: #ffffff;
 
-  /* actions: the primary button is charcoal; blue is the one accent
+  /* actions: the primary button is ink; indigo is the one accent
      (focus, selection, switches, checkboxes, links, active dock tab). */
-  --console-primary: #1f2226;
-  --console-primary-hover: #33373d;
+  --console-primary: #151a2e;
+  --console-primary-hover: #262c45;
   --console-primary-fg: #ffffff;
-  --console-accent: #255cea;
-  --console-accent-hover: #1e4fd0;
-  --console-accent-fg: #1d4ed8;
-  --console-accent-soft: #e8efff;
-  --console-accent-line: #c9d8fd;
+  --console-accent: #4f46e5;
+  --console-accent-hover: #4338ca;
+  --console-accent-fg: #4338ca;
+  --console-accent-soft: #eef0ff;
+  --console-accent-line: #d4d8fe;
   --console-on-accent: #ffffff;
-  --console-focus: rgb(37 92 234 / 0.4);
+  --console-focus: rgb(79 70 229 / 0.4);
 
   /* tones: the seven fixed app colours. Each has solid (dots, bars, solid
      icons), fg (text), soft (tinted fills), line (tinted borders) and tint
@@ -100,7 +100,7 @@
   --console-teal-tint: #8dd5d0;
   --console-slate: #7b818b;
   --console-slate-fg: #4b515a;
-  --console-slate-soft: #eef0f2;
+  --console-slate-soft: #f0f2f8;
   --console-slate-line: #dde0e5;
   --console-slate-tint: #c4c8cf;
   /* glyphs and switch thumbs on a solid tone fill (solid icon tiles, the
@@ -144,8 +144,7 @@
   --console-insight-fg: #ffffff;
 
   /* elevation */
-  --console-shadow-card:
-    0 1px 2px rgb(16 24 40 / 0.04), 0 1px 3px rgb(16 24 40 / 0.03);
+  --console-shadow-card: 0 1px 2px rgb(30 41 90 / 0.05), 0 4px 14px rgb(30 41 90 / 0.05);
   --console-shadow-control: 0 1px 2px rgb(16 24 40 / 0.07);
   --console-shadow-raised:
     0 1px 2px rgb(16 24 40 / 0.05), 0 8px 24px rgb(16 24 40 / 0.08);
@@ -363,9 +362,9 @@
     --console-text-stat: calc(26px * var(--projects-font-scale, 1));
     --console-text-heading: calc(16px * var(--projects-font-scale, 1));
     --console-heading-weight: 500;
-    --console-text-body: calc(14px * var(--projects-font-scale, 1));
-    --console-text-small: calc(13px * var(--projects-font-scale, 1));
-    --console-text-caption: calc(12px * var(--projects-font-scale, 1));
+    --console-text-body: calc(12.5px * var(--projects-font-scale, 1));
+    --console-text-small: calc(11.5px * var(--projects-font-scale, 1));
+    --console-text-caption: calc(10.5px * var(--projects-font-scale, 1));
     --console-control-lg: 40px;
     --console-control: 34px;
     --console-control-sm: 28px;
