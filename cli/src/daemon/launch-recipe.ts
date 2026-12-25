@@ -25,6 +25,7 @@ import {
 import { getHarnessAuthCheckCommand, runPreflight } from './preflight.js'
 import { detectAccounts, resolveRouteAccount } from './accounts.js'
 import { launchHarnessId } from '../harness.js'
+import { launchModel } from '../model-token.js'
 import { buildChildEnv } from './child-env.js'
 import { headlessInstallEnv } from './root-sandbox.js'
 import { nonInteractiveGitEnv } from './git-env.js'
@@ -225,6 +226,10 @@ export async function buildLaunchRecipe(input: {
     : followUp
   if (model.warning && !warnings.includes(model.warning))
     warnings.push(model.warning)
+  const recordedLaunch = launchModel({
+    model: model.id || recordedModel,
+    omitModelFlag: model.omitModelFlag,
+  }).record
   const account = await resolveRouteAccount(host, route)
   const eligible = await projects.delivery.executions.policyEligibility(
     organizationId,
@@ -234,7 +239,7 @@ export async function buildLaunchRecipe(input: {
         {
           key: selected.routeName,
           harness: route.harness,
-          model: model.id || recordedModel || null,
+          model: recordedLaunch,
           accountRef: account.accountRef ?? null,
         },
       ],
@@ -277,7 +282,7 @@ export async function buildLaunchRecipe(input: {
   const preflight = await runPreflight({
     route: {
       ...route,
-      model: model.id || recordedModel,
+      model: recordedLaunch ?? '',
       authCheck,
       ...(model.omitModelFlag ? { omitModelFlag: true } : {}),
     },
@@ -483,7 +488,7 @@ export async function buildLaunchRecipe(input: {
       envFile: recipeEnvFile,
       route: {
         harness: route.harness,
-        model: model.id || recordedModel,
+        model: recordedLaunch ?? '',
         effort: route.effort ?? null,
         account: route.account ?? account.accountRef ?? route.harness,
       },
