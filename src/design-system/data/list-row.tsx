@@ -66,7 +66,9 @@ function ListRow({
 
   const rowClassName = cn(
     'focus-visible:ring-(--console-focus) flex min-h-17 w-full items-center gap-3 px-card text-left transition-colors outline-none focus-visible:ring-2 focus-visible:ring-inset',
-    href || onClick ? 'hover:bg-hover active:bg-hover' : undefined,
+    href || onClick
+      ? 'hover:bg-hover active:bg-hover md:rounded-row md:hover:bg-raised md:hover:shadow-[0_0_0_1px_var(--console-border),0_1px_3px_rgb(16_24_40/0.06)]'
+      : undefined,
     className
   )
 
@@ -99,7 +101,9 @@ function ListRowGroup({ className, ...props }: React.ComponentProps<'ul'>) {
       data-console-ds
       data-slot="list-row-group"
       className={cn(
-        'bg-panel border-line rounded-card [&>[data-slot=list-row]:not(:last-child)]:after:bg-divider overflow-hidden border [&>[data-has-leading=true]:not(:last-child)]:after:left-[calc(var(--console-card-pad)+52px)] [&>[data-slot=list-row]:not(:last-child)]:after:absolute [&>[data-slot=list-row]:not(:last-child)]:after:right-(--console-card-pad) [&>[data-slot=list-row]:not(:last-child)]:after:bottom-0 [&>[data-slot=list-row]:not(:last-child)]:after:h-px [&>[data-slot=list-row]:not([data-has-leading=true]):not(:last-child)]:after:left-(--console-card-pad)',
+        // From md the rows sit one inset inside the card, so a hovered row
+        // lifts into a rounded tile that never touches the card's edge.
+        'bg-panel border-line rounded-card md:p-2 [&>[data-slot=list-row]:not(:last-child)]:after:bg-divider overflow-hidden border [&>[data-has-leading=true]:not(:last-child)]:after:left-[calc(var(--console-card-pad)+52px)] [&>[data-slot=list-row]:not(:last-child)]:after:absolute [&>[data-slot=list-row]:not(:last-child)]:after:right-(--console-card-pad) [&>[data-slot=list-row]:not(:last-child)]:after:bottom-0 [&>[data-slot=list-row]:not(:last-child)]:after:h-px [&>[data-slot=list-row]:not([data-has-leading=true]):not(:last-child)]:after:left-(--console-card-pad)',
         className
       )}
       {...props}
