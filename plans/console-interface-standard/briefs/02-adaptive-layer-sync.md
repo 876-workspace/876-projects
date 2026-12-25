@@ -13,7 +13,7 @@ Requires Phase 1.
 ### 1. Work from the difference
 
 ```
-git -C /root/projects/876 diff e846551a3 d270cc5ed -- apps/console/src/design-system packages/ui/src/phone-list packages/ui/src/tab-bar
+git -C "$CONSOLE_REPO" diff e846551a3 d270cc5ed -- apps/console/src/design-system packages/ui/src/phone-list packages/ui/src/tab-bar
 ```
 
 Apply each change to the matching Projects file, with the import table in D02. Skip `theme/looks.css` (D01), `views/` (Phase 4), `primitives/data-level-badge.tsx`, `overlays/step-up-dialog.tsx` and test-only changes. For every other file, the report says applied, already present, or left out with the reason.

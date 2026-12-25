@@ -26,28 +26,37 @@ Integration branch: `feature/console-interface-standard`, from 876-projects `0ce
 
 Worker names are first choices. Read live quota before each launch. One session per Claude account at a time.
 
-## Machines, read 2026-12-25 00:35 to 00:44 UTC
+## Branches
 
-| Machine | Workers | Memory free | Use |
+Every branch starts with `feature/console-interface-standard-`.
+
+| Phase | Ending | Phase | Ending |
 | --- | --- | --- | --- |
-| powerhouse | 5 to 7 of 14 | 20 to 22 GB | Workers and heavy checks. Load was 31 on 16 cores, so two more workers at most while the test runs of other plans continue |
-| burst | 5 of 5 at 00:34 and 00:43, none at 00:38 | 26 to 30 GB | Claude only, signed in as claude4. Suited to checks. Another orchestrator uses it in bursts |
-| hz-main | 1 of 3 | 3 GB | No workers and no typecheck |
+| 1 | `01-colour-look` | 9 | `09-customer-time-and-intake-lists` |
+| 2 | `02-adaptive-layer-sync` | 10 | `10-settings-lists-and-tables` |
+| 3 | `03-list-views-contract-and-api` | 11 | `11-record-pages` |
+| 4 | `04-view-heading-and-filters` | 12 | `12-activity-timeline` |
+| 5 | `05-table-controls` | 13 | `13-phone-shell` |
+| 6 | `06-issue-lists` | 14 | `14-shared-controls` |
+| 7 | `07-planning-lists` | 15 | `15-home-layout` |
+| 8 | `08-delivery-lists` | 16 | `16-comparison-and-checks` |
 
-| Account | Left | Note |
-| --- | --- | --- |
-| agy3 (Google AI Pro) | 99% weekly | On powerhouse |
-| agy2 | Unclear | The readings disagree: 99% left, and sign-in needed. Test before use |
-| claude2 | 73% of five hours, 97% weekly | On powerhouse |
-| claude3 | 29% of five hours | Past the 70% line; nothing new |
-| claude4 | 81% of five hours | Runs the orchestrator; no workers |
-| Grok | 29% weekly until 2026-12-31 | Used by the test-suite plan |
-| Codex | None until 2026-12-26 21:58 UTC | Takes the API and list phases after that |
+A phase starts from the integration branch. If a phase it needs is not merged yet, it starts from that phase's branch and merges in the others it needs.
 
-## Each phase
+## Giving phases to Claude Duet
+
+Duet can take Phases 1 to 16. Phase 17 needs the published docs tools, so it stays with a fleet worker.
+
+1. Check the Status table. Do not hand over a phase that a fleet worker holds.
+2. Give the Duet session both repositories: `876-workspace/876-projects` with write access, and `876-workspace/876` with read access. Without the second it cannot copy Console.
+3. Record the handoff: `eight76 handoff create --plan console-interface-standard --briefs 1-16 --agent claude-duet --model <name> --no-key`. This shows Duet as the holder. Change the range if fleet workers have some phases.
+4. Paste the prompt from `tools/duet-prompt.md`, with the same range of phases.
+5. When a pull request arrives, follow "Each phase, on the fleet" from step 4 and import its report.
+
+## Each phase, on the fleet
 
 1. Read the board and quota. Merge `origin/main` into the integration branch.
-2. Create the worktree under `/root/wt`, on powerhouse, from the integration branch. Launch with `eight76 delegate --brief <id> --cwd <worktree>`.
+2. Create a worktree from the integration branch. Launch with `eight76 delegate --brief <id> --cwd <worktree>`.
 3. Watch the worker until it exits.
 4. Read the report and `git diff --stat`, then the risky files. For copied files, compare with Console at the pinned commit.
 5. Run the Brief's checks. Commit, open the pull request, move the Issue to In review, merge, and move it to Done.

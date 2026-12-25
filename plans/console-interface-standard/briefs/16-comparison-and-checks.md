@@ -18,6 +18,8 @@ Requires every phase from 1 to 15.
 6. **Speed.** Compare first load of Issues, Projects and Runs with the integration branch's starting point: requests, bytes of script and time. Use the measurements in `instant-app-loading`. A rise of more than 10% needs a fix or a stated reason.
 7. **Glossary.** Add view, standard view, saved view, condition, field and layout to `GLOSSARY.md`, as 876 uses them.
 
+A cloud agent does items 2 to 7, and item 1 for the gallery pages of both apps. The orchestrator captures the signed-in pages.
+
 ## Verification
 
 - All web and API tests once, all typechecks, ESLint, the new check and the browser specs

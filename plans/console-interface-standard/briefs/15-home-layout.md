@@ -10,7 +10,7 @@ People arrange Home and project overviews with the tiles and editor that Project
 
 - `src/features/insights/` already has a catalog sheet, layout editing, tile menus and renderers for `/dashboards`. Saved dashboards use the `dashboard` saved-view type, which stays (D03).
 - `home-dashboard.tsx` is a fixed layout. `/settings/dashboard` manages custom-module widgets shown under it.
-- The loading plan's Phase 6 (PROJ-1196) makes Home sections independent. Merge it first if it is on `main`. If it is still open, agree the order with its orchestrator before you start.
+- The loading plan's Phase 6 (PROJ-1196) makes Home sections independent. Merge it first if it is on `main`. If it is still open, a fleet worker waits for the orchestrator. A cloud agent goes ahead, keeps each Home section behind its own boundary, and says so in the pull request.
 
 ## Requirements
 
