@@ -17,6 +17,8 @@
 
 ## Outstanding
 
+- `fix/launch-without-model` is on main (pull request 591, `fc5852762`), with the repair of PROJ-1284. Merge main into the integration branch before the first review. Where Phase 14 also changed the Grok seed row, keep main's version, then close PROJ-1284.
+- The other session counted about 29 failing CLI tests on main at `0cefd9fd2`, before its change. Compare test results with main.
 - Phase 16 here starts after Duet's Phase 1 is merged.
 - When a worker ends: read its report and `git diff --stat`, then the risky files; run the checks its Brief names; commit on its branch; open a pull request into the integration branch. Nothing goes to main yet.
 - When claude4 reaches its limit, its workers stop with their changes on disk. Launch the same Brief again after 05:30 UTC.

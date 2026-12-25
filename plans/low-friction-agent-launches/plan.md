@@ -63,7 +63,7 @@ Phases 14 to 19 were added after the plan was handed to Claude Duet. Local worke
 
 - **The API must be released before main moves.** Installed command line tools rebuild themselves from main and would send fields the live API refuses. The integration branch merges to main only after the API and its migrations are deployed from it.
 - **Another delivery is removing and repairing tests** in this repository. Each phase merges main in before its pull request opens, and never restores a test that main deleted.
-- **The branch `fix/launch-without-model` is about to merge to main.** It makes a tool start without a named model and repairs saved folders that begin with `~`. It changes `preflight.ts`, `launch-target.ts`, `launch-recipe.ts`, `run-command.ts`, `delegations.ts`, `usage-preflight.ts`, `accounts.ts`, `offline-launch.ts`, `offline-executions.ts`, `native-worker-command.ts` and `cli/src/integration/doctor.ts`. Phases 1, 5, 6, 12 and 15 merge main in first and keep its fixes.
+- **Main changed the launch code** with pull request 591. Phases 1, 5, 6, 12 and 15 merge main in first and keep its fixes.
 - **An approval widens what an agent may do.** Only a signed-in person can create one, and Phase 8 tests every agent path against it.
 - **Phase 8 and part of Phase 5 change screens.** They reuse the existing settings and page components, and the owner sees screenshots before the release.
 
