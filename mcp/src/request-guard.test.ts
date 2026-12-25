@@ -5,8 +5,11 @@ import { pathToFileURL } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import {
+  createApiAvailability,
   createBuildWatch,
   createRequestGuard,
+  noteApiOutcome,
+  setCallProgress,
   timeoutResult,
   mcpToolSignal,
   toolTimeoutMs,
@@ -131,10 +134,155 @@ describe('tool call timeout', () => {
     expect(late).not.toHaveBeenCalled()
   })
 
-  it('reads the limit from PROJECTS_MCP_TOOL_TIMEOUT_MS', () => {
-    expect(toolTimeoutMs({ PROJECTS_MCP_TOOL_TIMEOUT_MS: '5000' })).toBe(5000)
-    expect(toolTimeoutMs({ PROJECTS_MCP_TOOL_TIMEOUT_MS: 'x' })).toBe(50_000)
-    expect(toolTimeoutMs({})).toBe(50_000)
+  it.each([
+    [{ tool: 'projects_read' }, 12_000],
+    [{ tool: 'projects_context' }, 12_000],
+    [{ tool: 'projects_describe' }, 12_000],
+    [{ tool: 'projects_write', items: 1 }, 25_000],
+    [{ tool: 'projects_write', items: 25 }, 73_000],
+    [{ tool: 'projects_session' }, 25_000],
+    [{ tool: 'projects_workflow', operation: 'execution.report' }, 25_000],
+    [{ tool: 'projects_workflow', operation: 'delegate.wait' }, 50_000],
+    [{ tool: 'projects_workflow', operation: 'plan.import' }, 50_000],
+    [{ tool: 'projects_workflow', operation: 'docs.write' }, 50_000],
+  ] as const)('gives %o a limit of %i ms', (call, ms) => {
+    expect(toolTimeoutMs(call, {})).toBe(ms)
+    expect(toolTimeoutMs(call, { PROJECTS_MCP_TOOL_TIMEOUT_MS: '5000' })).toBe(
+      5000
+    )
+    expect(toolTimeoutMs(call, { PROJECTS_MCP_TOOL_TIMEOUT_MS: 'x' })).toBe(ms)
+  })
+
+  it('reports the items of a batch that finished and the one that may have been saved', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const guard = createRequestGuard()
+    const answer = guard({ tool: 'projects_write', items: 3 }, async () => {
+      setCallProgress(() => '0 a: ok ISS-1\n1 b: may have been saved')
+      return new Promise(() => undefined)
+    })
+    await vi.advanceTimersByTimeAsync(29_000)
+    const text = textOf(await answer)
+    expect(text).toContain('did not answer within 29 s')
+    expect(text).toContain('0 a: ok ISS-1\n1 b: may have been saved')
+  })
+})
+
+const textOf = (result: unknown) =>
+  (result as { content: { text: string }[] }).content
+    .map((part) => part.text)
+    .join('\n')
+const codeOf = (result: unknown) =>
+  (result as { structuredContent?: { error?: { code?: string } } })
+    .structuredContent?.error?.code
+
+describe('pause while 876 is unavailable', () => {
+  const API = 'https://api.example.test'
+  const outage = async () => {
+    noteApiOutcome('outage')
+    return 'failed'
+  }
+  const answer = async () => {
+    noteApiOutcome('answer')
+    return 'answered'
+  }
+  const setup = () => {
+    let now = Date.parse('2026-12-25T10:00:00Z')
+    const guard = createRequestGuard({
+      availability: createApiAvailability(() => now),
+      now: () => now,
+    })
+    const read = (run: () => Promise<unknown>, apiUrl = API) =>
+      guard({ tool: 'projects_read', apiUrl }, run)
+    return { guard, read, advance: (ms: number) => (now += ms) }
+  }
+
+  it('stays open after one failure and pauses after two in a row', async () => {
+    const { read } = setup()
+    await read(outage)
+    expect(await read(answer)).toBe('answered')
+    await read(outage)
+    await read(outage)
+    const paused = await read(answer)
+    expect(codeOf(paused)).toBe('mcp/projects-unavailable')
+    expect(textOf(paused)).toContain(
+      '876 Projects is unavailable. Carry on with your work and do not retry now. Mention it in your report. It will be tried again after'
+    )
+    expect(paused).toMatchObject({
+      structuredContent: { error: { retryable: false } },
+    })
+  })
+
+  it('lets one trial call through after 60 s and answers the others at once', async () => {
+    const { read, advance } = setup()
+    await read(outage)
+    await read(outage)
+    advance(59_000)
+    expect(codeOf(await read(answer))).toBe('mcp/projects-unavailable')
+    advance(1_000)
+    let release!: () => void
+    const trial = read(
+      () =>
+        new Promise((resolve) => {
+          release = () => {
+            noteApiOutcome('answer')
+            resolve('trial')
+          }
+        })
+    )
+    expect(codeOf(await read(answer))).toBe('mcp/projects-unavailable')
+    release()
+    expect(await trial).toBe('trial')
+    expect(await read(answer)).toBe('answered')
+  })
+
+  it('pauses for another 60 s when the trial fails', async () => {
+    const { read, advance } = setup()
+    await read(outage)
+    await read(outage)
+    advance(60_000)
+    await read(outage)
+    advance(59_000)
+    expect(codeOf(await read(answer))).toBe('mcp/projects-unavailable')
+    advance(1_000)
+    expect(await read(answer)).toBe('answered')
+  })
+
+  it('counts a timeout as a failure and a refusal as an answer', async () => {
+    vi.useFakeTimers()
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    const { read } = setup()
+    const slow = read(() => new Promise(() => undefined))
+    await vi.advanceTimersByTimeAsync(12_000)
+    expect(codeOf(await slow)).toBe('mcp/tool-timeout')
+    await read(answer) // a refusal or a missing record is an answer
+    await read(outage)
+    expect(await read(answer)).toBe('answered')
+  })
+
+  it('never pauses a call answered from memory or counts a call that waits on purpose', async () => {
+    const { guard, read } = setup()
+    await guard(
+      { tool: 'projects_workflow', operation: 'delegate.wait', apiUrl: API },
+      outage
+    )
+    await read(outage)
+    expect(await read(answer)).toBe('answered')
+    await read(outage)
+    await read(outage)
+    expect(
+      await guard({ tool: 'projects_describe', apiUrl: API }, async () => 'docs')
+    ).toBe('docs')
+  })
+
+  it('keeps one state per API address', async () => {
+    const { read } = setup()
+    await read(outage, 'https://one.example.test')
+    await read(outage, 'https://one.example.test')
+    expect(
+      codeOf(await read(answer, 'https://one.example.test'))
+    ).toBe('mcp/projects-unavailable')
+    expect(await read(answer, 'https://two.example.test')).toBe('answered')
   })
 })
 
