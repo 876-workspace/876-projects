@@ -243,7 +243,7 @@ describe('lists on views', () => {
   })
 
   it('does not call a default view that leaves records out empty', async () => {
-    rows = []
+    server.rows = []
     const user = userEvent.setup()
     show('projects.plans')
     expect(await screen.findByText('No active plans')).toBeInTheDocument()
