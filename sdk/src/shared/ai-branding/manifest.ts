@@ -46,6 +46,17 @@ export const AI_BRAND_MANIFEST: AiBrandManifest = {
     license: 'MIT',
     verifiedAt: '2026-12-07',
   },
+  'harnesses/claude-duet': {
+    iconKey: 'harnesses/claude-duet',
+    category: 'harnesses',
+    file: 'harnesses/claude-duet.svg',
+    url: '/harnesses/claude-duet.svg',
+    monochrome: false,
+    source: 'manual',
+    sourceUrl:
+      'https://apps.apple.com/us/app/claude-duet-by-anthropic/id6803276000',
+    verifiedAt: '2026-12-25',
+  },
   'harnesses/cline': {
     iconKey: 'harnesses/cline',
     category: 'harnesses',

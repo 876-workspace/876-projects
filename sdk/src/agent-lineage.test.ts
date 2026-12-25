@@ -28,10 +28,12 @@ import {
   resolveAncestorEntry,
   resolveLineage,
   isLaunchedEnv,
+  matchHarnessProcess,
   pidRegistryDir,
   type ProcessIO,
   type PidEntry,
 } from './agent-lineage.js'
+import { harnessCatalogKey } from './ai-catalog/seed/harnesses/harness-names.js'
 
 const dirs: string[] = []
 async function home() {
@@ -98,7 +100,7 @@ describe('native lineage', () => {
     'finds %s including node-hosted package bins',
     async (name) => {
       expect(await findHarnessPid('codex', 42, fakeProcess(name))).toBe(42)
-      expect(await findHarnessPid('gemini', 42, fakeProcess(name))).toBeNull()
+      expect(await findHarnessPid('opencode', 42, fakeProcess(name))).toBeNull()
     }
   )
   it('binds a Remote Control session to its own claude.exe, never the rc host', async () => {
@@ -188,16 +190,16 @@ describe('native lineage', () => {
       PROJECTS_PARENT_SESSION: 'agex_stale_parent',
     }
     expect(isLaunchedEnv(inherited)).toBe(false)
-    expect(
-      await resolveLineage({ env: inherited, homeDir: dir }, io)
-    ).toEqual({ kind: 'none' })
+    expect(await resolveLineage({ env: inherited, homeDir: dir }, io)).toEqual({
+      kind: 'none',
+    })
     expect(isLaunchedEnv({ ...inherited, PROJECTS_BRIEF_ID: 'b' })).toBe(true)
     expect(
       isLaunchedEnv({ ...inherited, PROJECTS_DELEGATION_TOKEN: 't' })
     ).toBe(true)
-    expect(isLaunchedEnv({ ...inherited, PROJECTS_LAUNCHED_BY: 'eight76' })).toBe(
-      true
-    )
+    expect(
+      isLaunchedEnv({ ...inherited, PROJECTS_LAUNCHED_BY: 'eight76' })
+    ).toBe(true)
     expect(isLaunchedEnv({ PROJECTS_LAUNCHED_BY: 'eight76' })).toBe(false)
   })
   it('ignores same-harness and resumed PROJECTS_PARENT_SESSION when not launcher-started', async () => {
@@ -395,7 +397,6 @@ describe('resolveParentSessionExecution (PROJ-210)', () => {
 })
 
 describe('harness from the environment', () => {
-
   it('builds the conversation ref only when the harness exports its session id', async () => {
     const { nativeRefFromEnv } = await import('./agent-lineage.js')
     expect(
@@ -406,5 +407,36 @@ describe('harness from the environment', () => {
     )
     expect(nativeRefFromEnv({ CLAUDECODE: '1' })).toBeUndefined()
     expect(nativeRefFromEnv({ MUSE_SESSION_ID: 'm' })).toBeUndefined()
+  })
+})
+
+describe('names of coding tools', () => {
+  it.each([
+    ['grok', [], 'grok'],
+    ['kilo', [], 'kilo'],
+    ['cline.exe', [], 'cline'],
+    ['muse-bin', [], 'muse'],
+    ['copilot', [], 'copilot'],
+    [
+      'node',
+      ['node', '/usr/lib/node_modules/@openai/codex/bin/codex.js'],
+      'codex',
+    ],
+    ['bash', ['bash'], null],
+  ])('knows the process %s %j', (comm, args, harness) => {
+    expect(matchHarnessProcess(comm, args)).toBe(harness)
+  })
+
+  it.each([
+    ['claude', 'claude-code'],
+    ['Claude Code', 'claude-code'],
+    ['grok', 'grok-build'],
+    ['Grok_Build', 'grok-build'],
+    ['codex-mcp-client', 'codex-cli'],
+    ['agy', 'antigravity'],
+    ['kilo', 'kilo-code'],
+    ['Some New Tool', 'some new tool'],
+  ])('stores %s as %s', (name, key) => {
+    expect(harnessCatalogKey(name)).toBe(key)
   })
 })

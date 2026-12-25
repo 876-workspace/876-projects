@@ -270,8 +270,11 @@ export function resolveHardCompletionBlockers(
   return blockers
 }
 
+/** A Brief in one of these states keeps its Run from completing. */
+export const OPEN_COMPLETION_BRIEF_STATUSES = ['ready', 'dispatched', 'running']
+
 export function isOpenCompletionBriefStatus(status: string): boolean {
-  return status === 'ready' || status === 'dispatched' || status === 'running'
+  return OPEN_COMPLETION_BRIEF_STATUSES.includes(status)
 }
 
 export function resolveResultCompletionBlockers(

@@ -1,8 +1,10 @@
 import { fallbackInitials, resolveBrandIcon } from '@876/projects/shared/ai-branding/resolver'
 import {
+  CLOUD_AGENT_ICON_KEY,
   resolveAiIdentity,
   resolveModelLogoKey,
 } from '@876/projects/shared/ai-branding/identity'
+import { Cloud } from '@/components/ui/icons'
 
 const sizeClasses = {
   14: 'size-3.5',
@@ -24,6 +26,14 @@ export function AiBrandIcon({
 }) {
   const asset = iconKey ? resolveBrandIcon(iconKey) : null
   const dimension = sizeClasses[size]
+  if (iconKey === CLOUD_AGENT_ICON_KEY)
+    return (
+      <Cloud
+        aria-hidden
+        data-testid="cloud-agent-mark"
+        className={`${dimension} shrink-0 ${className ?? ''}`.trim()}
+      />
+    )
   if (asset) {
     const classes = [
       `${dimension} shrink-0 object-contain`,

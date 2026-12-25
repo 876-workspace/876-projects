@@ -4,5 +4,7 @@ export {
   listStored,
   removeStored,
   resolveForProject,
+  retrieve,
   writeStored,
+  type PreferenceActor,
 } from './preferences.service.js'

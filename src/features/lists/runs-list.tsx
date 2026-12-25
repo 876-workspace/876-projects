@@ -69,7 +69,8 @@ export function runTotals(rows: readonly RunListRow[]): ListFooter {
     costs.map((cost) => cost.currency)
   )
   return {
-    summary: `${rows.length} ${rows.length === 1 ? 'run' : 'runs'} on this page`,
+    // The pager below counts the rows.
+    summary: 'Totals on this page',
     totals: {
       ...(durations.length > 0 && {
         duration: `Average ${formatTimelineDuration(
@@ -102,6 +103,7 @@ const definition: ListDefinition<RunListRow> = {
     error: { title: 'Runs could not be loaded' },
   },
   searchPlaceholder: 'Search runs by title or issue…',
+  recordPath: '/runs',
   href: runHref,
   isLive: isOpen,
   footer: runTotals,

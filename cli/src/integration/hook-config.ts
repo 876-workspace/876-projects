@@ -352,7 +352,10 @@ export const Eight76 = async () => ({
   },
   'chat.message': async (input, output) => {
     const m = input?.model
-    const identity = JSON.stringify([m?.modelID, input?.variant, input?.agent])
+    // The provider names the model as OpenCode routes it: deepseek/deepseek-chat.
+    const model =
+      m?.modelID && m?.providerID ? m.providerID + '/' + m.modelID : m?.modelID
+    const identity = JSON.stringify([model, input?.variant, input?.agent])
     if (
       input?.sessionID &&
       m?.modelID &&
@@ -361,7 +364,7 @@ export const Eight76 = async () => ({
       models.set(input.sessionID, identity)
       await send('SessionStart', {
         session_id: input.sessionID,
-        model: m.modelID,
+        model,
         reasoning_effort: input.variant,
         role: input.agent,
         parent_session_id: parents.get(input.sessionID),

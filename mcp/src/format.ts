@@ -41,7 +41,7 @@ import type {
   DecisionHistory,
   DecisionImpact,
   Run,
-  RunList,
+  RunListItem,
   RunStep,
   RunStepList,
   Issue,
@@ -219,6 +219,21 @@ export function formatIssue(issue: Issue): string {
     lines.push(`\nDescription:\n${desc}`)
   }
   lines.push(`Comments: ${issue.commentCount}`)
+  if (issue.runningSessions?.length)
+    lines.push(
+      `Still running, not ended by this change: ${issue.runningSessions
+        .map(
+          (session) =>
+            `${session.executionId}${session.role ? ` (${session.role})` : ''}`
+        )
+        .join(', ')}`
+    )
+  if (issue.closedRuns?.length)
+    lines.push(
+      `Closed Runs: ${issue.closedRuns
+        .map((run) => `${run.id} (${run.result})`)
+        .join(', ')}`
+    )
   if (issue.dependencyWarning)
     lines.push(`\n${formatDependencyWarning(issue.dependencyWarning)}`)
   return lines.join('\n')
@@ -1017,9 +1032,18 @@ export function formatRun(run: Run): string {
   return `#${run.number} ${run.title} [${run.status}${result}] (${run.strategy}${pattern}${session}) (ID: ${run.id})`
 }
 
-export function formatRunList(list: RunList): string {
-  if (list.data.length === 0) return '0 Runs found.'
-  return list.data.map(formatRun).join('\n')
+/** One line per Run: where it stands and how long since it last changed. */
+export function formatRunListItems(
+  runs: readonly RunListItem[],
+  now = Math.floor(Date.now() / 1000)
+): string {
+  if (runs.length === 0) return '0 Runs found.'
+  return runs
+    .map((run) => {
+      const days = Math.max(0, Math.floor((now - run.updatedAt) / 86_400))
+      return `${run.id} ${run.status} — ${run.issueKey} ${run.issueTitle} (${run.issueStatus}), ${days} ${days === 1 ? 'day' : 'days'} old`
+    })
+    .join('\n')
 }
 
 export function formatRunStep(step: RunStep): string {

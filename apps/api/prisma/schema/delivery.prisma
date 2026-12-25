@@ -116,6 +116,7 @@ model Run {
   @@unique([issueId, number])
   @@unique([tenantId, sourceRef])
   @@index([tenantId, waitExpectedUntil])
+  @@index([tenantId, status, updatedAt])
   @@index([tenantId, issueId])
   @@index([tenantId, createdAt])
   @@index([tenantId, updatedAt])
@@ -544,6 +545,9 @@ model Execution {
   briefSnapshot         Json?   @map("brief_snapshot")
   parentExecutionId     String? @map("parent_execution_id")
   delegationDepth       Int     @default(0) @map("delegation_depth")
+  /// The session that launched an independent (top-level) one. Information only:
+  /// it is not lineage, so ending or finalizing it never touches this execution.
+  launchedByExecutionId String? @map("launched_by_execution_id")
   sourceRef             String? @map("source_ref")
   modelProviderKey      String? @map("model_provider_key")
   gatewayProviderKey    String? @map("gateway_provider_key")
@@ -638,6 +642,7 @@ model Execution {
   @@index([tenantId, assignedIssueId])
   @@index([tenantId, continuationOfExecutionId])
   @@index([tenantId, parentExecutionId])
+  @@index([tenantId, launchedByExecutionId])
   @@index([tenantId, stepId])
   @@map("projects_executions")
 }

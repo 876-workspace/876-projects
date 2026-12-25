@@ -591,6 +591,53 @@ describe('issues module', () => {
     expect(txMock.updateIssue).not.toHaveBeenCalled()
   })
 
+  it('names every writing problem of an Issue in one answer', async () => {
+    const create = await request(issuesApp())
+      .post('/v1/organizations/org_test_1/issues')
+      .set('x-876-service-token', 'scoped-test-token')
+      .send({
+        title: 'P10: Apply storage migrations',
+        description: 'Run with Codex Sol high.',
+      })
+    expect(create.status).toBe(400)
+    expect(create.body.error.message).toContain('TITLE_LABEL_CODE')
+    expect(create.body.error.message).toContain('; RECORD_RUN_DETAIL')
+  })
+
+  it('refuses an Issue without a description from an agent and lets a person save one', async () => {
+    const url = '/v1/organizations/org_test_1/issues'
+    const agent = await request(issuesApp())
+      .post(url)
+      .set('x-876-service-token', 'scoped-test-token')
+      .set('x-issue-actor-type', 'agent')
+      .set('x-issue-actor-id', 'agex_1')
+      .send({ projectId: mockProjectRow.id, title: 'Customers keep list filters', typeKey: 'bug' })
+    expect(agent.status).toBe(400)
+    expect(agent.body.error).toMatchObject({
+      param: 'description',
+      message: expect.stringContaining(
+        'description: an Issue needs a description. Headings for bug: Summary, Steps to reproduce'
+      ),
+    })
+    expect(txMock.createIssue).not.toHaveBeenCalled()
+
+    repository.retrieve.mockResolvedValue(mockIssueRow)
+    const cleared = await request(issuesApp())
+      .patch(`${url}/${mockIssueRow.id}`)
+      .set('x-876-service-token', 'scoped-test-token')
+      .set('x-issue-actor-type', 'agent')
+      .set('x-issue-actor-id', 'agex_1')
+      .send({ description: '  ' })
+    expect(cleared.status).toBe(400)
+    expect(txMock.updateIssue).not.toHaveBeenCalled()
+
+    const person = await request(issuesApp())
+      .post(url)
+      .set('x-876-service-token', 'scoped-test-token')
+      .send({ projectId: mockProjectRow.id, title: 'Customers keep list filters' })
+    expect(person.status).not.toBe(400)
+  })
+
   it('returns an advisory with a created Issue that claims an outcome', async () => {
     const response = await request(issuesApp())
       .post('/v1/organizations/org_test_1/issues')
@@ -882,6 +929,7 @@ describe('issues module', () => {
       {
         projectId: mockProjectRow.id,
         title: 'Created by the Codex session',
+        description: 'Customers lose their filters after a reload.',
         creatorUserId: 'usr_spoof',
       },
       {
@@ -962,7 +1010,11 @@ describe('issues module', () => {
     const response = await requestJson(
       'POST',
       '/v1/organizations/org_test_1/issues',
-      { teamId: 'team_platform', title: 'Agent request' },
+      {
+        teamId: 'team_platform',
+        title: 'Agent request',
+        description: 'Customers lose their filters after a reload.',
+      },
       { 'x-issue-actor-type': 'agent', 'x-issue-actor-id': 'agent1' }
     )
     expect(response.status).toBe(201)

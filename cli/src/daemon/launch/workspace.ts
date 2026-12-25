@@ -16,6 +16,8 @@ export type WorkspaceParams = {
   worktreeSetup?: WorktreeSetup
   /** Working folders of the other daemon-managed executions. */
   otherCwds: readonly string[]
+  /** Install the new worktree's packages; false when the agent type needs none or the setting skips them. */
+  installDeps: boolean
   homeDir: string
   env?: Record<string, string | undefined>
 }
@@ -42,6 +44,7 @@ export async function prepareWorkspace(
         executionId: params.executionId,
         homeDir: params.homeDir,
         daemonDir: daemonPaths(params.homeDir, env).dir,
+        installDeps: params.installDeps,
         env,
       })
       return {

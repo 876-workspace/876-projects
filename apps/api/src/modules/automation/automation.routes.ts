@@ -9,6 +9,12 @@ import { notificationList } from './notification-list.js'
 import { automationRunList } from './run-list.js'
 import * as controller from './automation.controller.js'
 
+/** The Inbox counts and the view counts share a path; only the former name a user. */
+const notificationCounts: typeof notificationList.counts = (req, res) =>
+  req.query.userId === undefined
+    ? notificationList.counts(req, res)
+    : controller.getNotificationCounts(req, res)
+
 export function createAutomationRouter(): Router {
   const router = Router({ mergeParams: true })
   const orgScope = attachOrganizationProjectScope()
@@ -69,8 +75,44 @@ export function createAutomationRouter(): Router {
       }),
       attachOrganizationProjectScope(),
     ],
-    notificationList,
+    { ...notificationList, counts: notificationCounts },
     controller.listNotifications
+  )
+  router.post(
+    '/notifications/done',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    attachOrganizationProjectScope(),
+    controller.markNotificationsDone
+  )
+  router.post(
+    '/notifications/:id/done',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    attachOrganizationProjectScope(),
+    controller.doneNotification
+  )
+  router.post(
+    '/notifications/:id/undone',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    attachOrganizationProjectScope(),
+    controller.undoneNotification
+  )
+  router.post(
+    '/notifications/:id/snooze',
+    requireInternalKeyOrSession({
+      module: 'projects',
+      permission: 'projects.view',
+    }),
+    attachOrganizationProjectScope(),
+    controller.snoozeNotification
   )
   router.post(
     '/notifications/:id/read',

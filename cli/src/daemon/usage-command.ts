@@ -10,7 +10,11 @@ import { normalizeLedgerRow } from './usage-ledger.js'
 import { createUsageDependencies, type UsageStepDeps } from './usage-preflight.js'
 import { runPreflight, type RunPreflightOptions } from './preflight.js'
 import { parseHarnessEnd } from './quota-parsers.js'
-import { installRefusalRecord, installScope } from './account-refusal.js'
+import {
+  authRefusalDetail,
+  installRefusalRecord,
+  installScope,
+} from './account-refusal.js'
 import { usageReadingAge } from '@876/projects/usage-ledger'
 import { quotaCheckIn, type FleetStatus } from '@876/projects'
 import { buildFleetContext, formatFleetContext, type FleetContext } from '../fleet-context.js'
@@ -30,14 +34,26 @@ function withLocalErrors(
   return {
     ...context,
     accounts: context.accounts.map((account) => {
-      const failed = snapshot?.accounts.find((local) => local.accountRef === account.accountRef && local.lastError)?.lastError
+      const local = snapshot?.accounts.find(
+        (entry) => entry.accountRef === account.accountRef
+      )
+      const failed = local?.lastError
       return failed
         ? {
             ...account,
             collectorHealth: 'failing' as const,
             error: `${failed.reason} on this machine${failed.cause ? ` (${failed.cause})` : ''}${failed.message ? `: ${failed.message}` : ''}`,
           }
-        : account
+        : local?.message
+          ? {
+              ...account,
+              state: 'unknown' as const,
+              ageSeconds: null,
+              collectorHealth: 'healthy' as const,
+              error: local.message,
+              windows: [],
+            }
+          : account
     }),
   }
 }
@@ -114,7 +130,7 @@ export async function commandUsage(
         account: account.account, accountRef: account.accountRef, harness: account.harness,
         machines: remote?.accounts?.find((entry) => entry.accountRef === account.accountRef)?.machines ?? [],
         state: account.quota, ageSeconds: account.ageSeconds, collectorHealth: account.collectorHealth,
-        error: account.lastError?.message ?? account.lastError?.reason ?? account.refusal ?? (account.freshness !== 'fresh' ? 'stale reading' : null),
+        error: account.lastError?.message ?? account.message ?? account.lastError?.reason ?? account.refusal ?? (account.freshness !== 'fresh' ? 'stale reading' : null),
         windows: account.windows.map((window) => ({
           harness: window.harnessKey, bucket: window.bucket, window: window.windowKind, model: window.scopeModel,
           state: window.quota, usedPercent: window.quota === 'unknown' ? null : window.usedPercent,
@@ -187,7 +203,7 @@ export async function commandUsage(
         // The refusal belongs to this install, so other installs of the account keep launching.
         const install = installScope(await machineId(host.homeDir), harness, (deps.route ?? matching?.[1])?.env, host.homeDir)
         await usage.ledger.recordRoute(installRefusalRecord({ harness, accountRef: resolvedAccountRef, install,
-          detail: parsed.evidence, observedAt: now, observedByExecutionId: null }))
+          detail: await authRefusalDetail(harness, parsed.evidence, host.homeDir), observedAt: now, observedByExecutionId: null }))
       }
     }
     out.log(JSON.stringify(parsed))

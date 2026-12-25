@@ -21,12 +21,12 @@ import {
   WORKER_INSTRUCTIONS,
 } from './agent-instructions.js'
 import { callOperation } from './test-support/operations.js'
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import {
   getCurrentSession,
   setCurrentSession,
   getRequestSession,
   withSessionActivity,
-  harnessKey,
   adoptPidSession,
   getCurrentPidEntry,
   setCurrentPidEntry,
@@ -377,7 +377,7 @@ describe('agent sessions', () => {
           config.organizationId,
           expect.objectContaining({
             identity: {
-              harness: observed ? 'codex' : 'claude-code',
+              harness: observed ? 'codex-cli' : 'claude-code',
               harnessVersion: observed ? '1.2.3' : undefined,
               model: 'model',
               reasoningEffort: 'max',
@@ -389,7 +389,7 @@ describe('agent sessions', () => {
         if (observed)
           expect(s.update).toHaveBeenCalledWith(config.organizationId, 'root', {
             identity: {
-              harness: 'codex',
+              harness: 'codex-cli',
               harnessVersion: '1.2.3',
               source: 'observed',
             },
@@ -442,10 +442,7 @@ describe('agent sessions', () => {
       const root = await callOperation(s.registry, 'session.start', {
         title: 'Build it',
         project: 'PRJ',
-        tasks: [
-          { title: 'One', status: 'done' },
-          { title: 'Two' },
-        ],
+        tasks: [{ title: 'One', status: 'done' }, { title: 'Two' }],
       })
       expect(root.isError).toBeFalsy()
       expect(s.start).toHaveBeenCalledWith(
@@ -482,7 +479,7 @@ describe('agent sessions', () => {
           plan: ['Implement'],
           stage: 'planning',
           identity: expect.objectContaining({
-            harness: 'codex',
+            harness: 'codex-cli',
             harnessVersion: '1.2.3',
             model: 'gpt',
             reasoningEffort: 'high',
@@ -492,7 +489,7 @@ describe('agent sessions', () => {
       )
       expect(s.update).toHaveBeenCalledWith(config.organizationId, 'root', {
         identity: expect.objectContaining({
-          harness: 'codex',
+          harness: 'codex-cli',
           harnessVersion: '1.2.3',
           source: 'observed',
         }),
@@ -635,11 +632,12 @@ describe('agent sessions', () => {
         stage: 'wrong',
       })
       const message = textOf(invalid)
-      // The first failure per operation carries its input schema on later lines.
       expect(message.split('\n')[0]).toContain(
         'stage: accepted values: planning, implementing, verifying, reviewing, blocked, waiting'
       )
-      expect(message).toContain('Input schema:')
+      expect(message).toContain(
+        'Shape: projects_describe {"resource":"session","action":"update"}'
+      )
       const missing = await callOperation(s.registry, 'session.end', {
         outcome: 'completed',
         summary: 'Done',
@@ -817,9 +815,9 @@ describe('agent sessions', () => {
       ['Kilo Code', 'kilo-code'],
       ['agy', 'antigravity'],
       ['Antigravity', 'antigravity'],
-      ['My Tool', 'my-tool'],
+      ['My Tool', 'my tool'],
     ])
-      expect(harnessKey(name!)).toBe(key)
+      expect(harnessCatalogKey(name!)).toBe(key)
   })
 })
 
@@ -1036,6 +1034,7 @@ describe('bundled role defaults', () => {
         model: { value: 'gpt-5', source: 'observed' },
         reasoningEffort: { value: 'high', source: 'observed' },
         role: 'implementer',
+        typeName: null,
       },
       assignment: {
         task: { id: `tsk_${i}`, title: 'Do work' },
@@ -1123,6 +1122,46 @@ describe('bundled role defaults', () => {
     }
   })
 
+  it('answers session.live with the running rows as compact text', async () => {
+    const s = await setup()
+    const agent = {
+      executionId: 'agex_orch',
+      role: 'orchestrator' as const,
+      issueKey: 'PROJ-1',
+      title: 'Orchestrate',
+      harness: 'claude-code',
+      model: 'claude-opus-5-5',
+      effort: 'high',
+      state: 'active' as const,
+      startedAt: '2026-12-20T15:00:00.000Z',
+      lastHeartbeatAt: null,
+      userId: 'usr_me',
+      userName: null,
+      machineId: 'mach_hz',
+      workers: [],
+    }
+    const live = vi.spyOn(s.operator.agentSessions, 'live').mockResolvedValue({
+      data: { object: 'list', data: [agent] },
+      error: null,
+    })
+    try {
+      const res = await callOperation(s.registry, 'session.live', {
+        team: true,
+        machine: 'mach_hz',
+      })
+      expect(live).toHaveBeenCalledWith(config.organizationId, {
+        scope: 'team',
+        machine: 'mach_hz',
+      })
+      expect((res.content[0] as { text: string }).text).toBe(
+        'orchestrator agex_orch active PROJ-1 [claude-code, claude-opus-5-5, high, on mach_hz]'
+      )
+      expect(res.structuredContent).toEqual({ agents: [agent] })
+    } finally {
+      await s.close()
+    }
+  })
+
   it('lists orchestrators with their workers nested under them in the text output', async () => {
     const s = await setup()
     const identity = (harness: string, model: string, role: string | null) => ({
@@ -1141,7 +1180,11 @@ describe('bundled role defaults', () => {
             stage: 'implementing',
             state: 'active',
             title: 'Orchestrate the plan',
-            identity: identity('claude-code', 'claude-opus-5-5', 'orchestrator'),
+            identity: identity(
+              'claude-code',
+              'claude-opus-5-5',
+              'orchestrator'
+            ),
             runtime: { machineId: 'mach_hz' },
             children: [
               {
@@ -1355,35 +1398,52 @@ describe('bundled role defaults', () => {
   it.each([
     { args: { issue: 'PROJ-215' }, placement: { issueKey: 'PROJ-215' } },
     { args: { project: 'STO' }, placement: { projectKey: 'STO' } },
-  ])('passes explicit placement through for an existing hook session', async ({ args, placement }) => {
-    vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-hooked')
-    vi.stubEnv('PROJECTS_PROJECT_ID', 'prj_inventory')
-    await writeState(process.env.HOME!, 'claude-hooked', {
-      organizationId: config.organizationId,
-      harness: 'claude-code',
-      sessionId: 'root',
-    })
-    const s = await setup()
-    s.retrieve.mockResolvedValueOnce({ data: {
-      id: 'root', runId: 'inventory-run', state: 'idle', nativeRef: 'claude-code:claude-hooked',
-    }, error: null } as never)
-    try {
-      const tasks = [{ title: 'Verify the fleet view', status: 'in_progress' }]
-      const result = await callOperation(s.registry, 'session.start', {
-        title: 'Fleet board', role: 'orchestrator', tasks, ...args,
+  ])(
+    'passes explicit placement through for an existing hook session',
+    async ({ args, placement }) => {
+      vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-hooked')
+      vi.stubEnv('PROJECTS_PROJECT_ID', 'prj_inventory')
+      await writeState(process.env.HOME!, 'claude-hooked', {
+        organizationId: config.organizationId,
+        harness: 'claude-code',
+        sessionId: 'root',
       })
-      expect(result.isError).toBeFalsy()
-      const input = s.start.mock.calls[0]?.[1]
-      expect(input).toMatchObject({
-        ...placement, title: 'Fleet board', tasks, nativeRef: 'claude-code:claude-hooked',
-        identity: { role: 'orchestrator' },
-      })
-      expect(input).not.toHaveProperty('projectId')
-      expect(input).not.toHaveProperty('parent')
-    } finally {
-      await s.close()
+      const s = await setup()
+      s.retrieve.mockResolvedValueOnce({
+        data: {
+          id: 'root',
+          runId: 'inventory-run',
+          state: 'idle',
+          nativeRef: 'claude-code:claude-hooked',
+        },
+        error: null,
+      } as never)
+      try {
+        const tasks = [
+          { title: 'Verify the fleet view', status: 'in_progress' },
+        ]
+        const result = await callOperation(s.registry, 'session.start', {
+          title: 'Fleet board',
+          role: 'orchestrator',
+          tasks,
+          ...args,
+        })
+        expect(result.isError).toBeFalsy()
+        const input = s.start.mock.calls[0]?.[1]
+        expect(input).toMatchObject({
+          ...placement,
+          title: 'Fleet board',
+          tasks,
+          nativeRef: 'claude-code:claude-hooked',
+          identity: { role: 'orchestrator' },
+        })
+        expect(input).not.toHaveProperty('projectId')
+        expect(input).not.toHaveProperty('parent')
+      } finally {
+        await s.close()
+      }
     }
-  })
+  )
 
   it('moves an adopted hook session on the standing no-Issue bucket to a named Issue without rejecting as bound (PROJ-243)', async () => {
     vi.stubEnv('CLAUDE_CODE_SESSION_ID', 'claude-bucket')
@@ -1450,18 +1510,30 @@ describe('bundled role defaults', () => {
 
   it('ends a session with a compact result when the API returns a large history', async () => {
     const s = await setup()
-    s.end.mockResolvedValueOnce({ data: {
-      id: 'root', title: 'Fleet board', runId: 'run', stage: 'verifying',
-      state: 'ended', outcome: 'completed', endedAt: '2026-11-30T00:00:00Z',
-      children: [{ id: 'child', summary: 'x'.repeat(84_000) }],
-    }, error: null } as never)
+    s.end.mockResolvedValueOnce({
+      data: {
+        id: 'root',
+        title: 'Fleet board',
+        runId: 'run',
+        stage: 'verifying',
+        state: 'ended',
+        outcome: 'completed',
+        endedAt: '2026-11-30T00:00:00Z',
+        children: [{ id: 'child', summary: 'x'.repeat(84_000) }],
+      },
+      error: null,
+    } as never)
     try {
       setCurrentSession('root')
       const result = await callOperation(s.registry, 'session.end', {
-        outcome: 'completed', summary: 'Done',
+        outcome: 'completed',
+        summary: 'Done',
       })
       expect(result.structuredContent).toMatchObject({
-        sessionId: 'root', runId: 'run', state: 'ended', outcome: 'completed',
+        sessionId: 'root',
+        runId: 'run',
+        state: 'ended',
+        outcome: 'completed',
       })
       expect(Buffer.byteLength(JSON.stringify(result))).toBeLessThan(3_000)
     } finally {
@@ -1561,9 +1633,13 @@ describe('bundled role defaults', () => {
     try {
       // A failed presence probe must not make the local activity look fresh.
       retrieve.mockResolvedValueOnce({
-        data: null, error: { code: 'network/offline', message: 'fixture outage' },
+        data: null,
+        error: { code: 'network/offline', message: 'fixture outage' },
       } as never)
-      expect((await client.callTool({ name: 'projects_describe', arguments: {} })).isError).not.toBe(true)
+      expect(
+        (await client.callTool({ name: 'projects_describe', arguments: {} }))
+          .isError
+      ).not.toBe(true)
       expect(lastSessionActivity('ses_gateway_1')).toBeUndefined()
       retrieve.mockClear()
       // First local-only call adopts ses_gateway_1 from SessionState and pings activity once.

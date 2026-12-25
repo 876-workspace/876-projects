@@ -140,6 +140,18 @@ function revisionsMatch(built: string, target: string): boolean {
   )
 }
 
+async function resolveMcpCandidate(candidate: string): Promise<string | null> {
+  const subMcp = join(candidate, 'mcp')
+  if (await pathExists(join(subMcp, 'package.json'))) return subMcp
+  if (await pathExists(join(candidate, 'package.json'))) return candidate
+  if (
+    (await pathExists(join(candidate, 'dist', '.build-revision'))) ||
+    (await pathExists(join(candidate, '.mcp-builds', 'current', 'REVISION')))
+  )
+    return candidate
+  return null
+}
+
 async function resolveMcpDir(
   homeDir: string,
   env: Record<string, string | undefined>
@@ -154,14 +166,8 @@ async function resolveMcpDir(
   ].filter((c): c is string => Boolean(c))
 
   for (const candidate of rawCandidates) {
-    const subMcp = join(candidate, 'mcp')
-    if (await pathExists(join(subMcp, 'package.json'))) return subMcp
-    if (await pathExists(join(candidate, 'package.json'))) return candidate
-    if (
-      (await pathExists(join(candidate, 'dist', '.build-revision'))) ||
-      (await pathExists(join(candidate, '.mcp-builds', 'current', 'REVISION')))
-    )
-      return candidate
+    const resolved = await resolveMcpCandidate(candidate)
+    if (resolved) return resolved
   }
   return null
 }
@@ -216,12 +222,16 @@ async function revisionContainsTarget(
 export async function inspectMcpBuildCurrency(options: {
   homeDir: string
   env?: Record<string, string | undefined>
+  /** Checkout the running command belongs to; when set, other checkouts are ignored. */
+  repoDir?: string | null
   apiBaseUrl?: string | null
   fetchImpl?: typeof fetch
 }): Promise<McpBuildCurrency> {
   const env = options.env ?? process.env
   const fetchImpl = options.fetchImpl ?? globalThis.fetch.bind(globalThis)
-  const mcpDir = await resolveMcpDir(options.homeDir, env)
+  const mcpDir = options.repoDir
+    ? await resolveMcpCandidate(options.repoDir)
+    : await resolveMcpDir(options.homeDir, env)
   const builtRevision =
     env.PROJECTS_MCP_BUILD_REVISION?.trim() ||
     (mcpDir ? await readBuiltRevision(mcpDir) : null)

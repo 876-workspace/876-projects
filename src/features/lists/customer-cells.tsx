@@ -7,6 +7,8 @@ import {
   engagementDetailHref,
 } from '@/features/customers/data/hrefs'
 
+import { CustomerMark } from '@/design-system/primitives/record-mark'
+
 import { NONE } from './list-cells'
 
 const LINK =
@@ -20,9 +22,12 @@ export const CustomerCell = ({
   id: string
   name: string | null
 }) => (
-  <Link href={customerDetailHref(id)} className={LINK}>
-    {name ?? <span className="text-fg-muted">Name unavailable</span>}
-  </Link>
+  <span className="flex min-w-0 items-center gap-2">
+    {name ? <CustomerMark name={name} /> : null}
+    <Link href={customerDetailHref(id)} className={`min-w-0 ${LINK}`}>
+      {name ?? <span className="text-fg-muted">Name unavailable</span>}
+    </Link>
+  </span>
 )
 
 export const EngagementCell = ({

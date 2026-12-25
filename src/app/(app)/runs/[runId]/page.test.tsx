@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { render } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { PhoneShellHarness } from '@/test/phone-shell-harness'
@@ -47,10 +47,6 @@ describe('Delivery Run route', () => {
         orgId: 'org',
         params: props.params,
       })
-    )
-    expect(screen.getByRole('link', { name: 'Back to Runs' })).toHaveAttribute(
-      'href',
-      '/runs'
     )
   })
   it('does not resolve data after access is denied', async () => {

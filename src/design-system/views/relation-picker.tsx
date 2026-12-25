@@ -10,6 +10,7 @@ import {
 import { X } from '@/components/ui/icons'
 import { useOptionalResourceView } from '@/components/ui/views/resource-view-context'
 import { Checkbox } from '@/design-system/forms/checkbox'
+import { recordMark } from '@/design-system/primitives/record-mark'
 import {
   Popover,
   PopoverContent,
@@ -110,6 +111,7 @@ export function RelationPicker({
                   load={(search) => load({ field: field.id, ...search })}
                   isChosen={(id) => ids.includes(id)}
                   onChoose={({ value: id }) => toggle(id)}
+                  mark={({ label }) => recordMark(field.record, label)}
                 />
               ) : null}
             </PopoverContent>

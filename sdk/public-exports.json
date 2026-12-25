@@ -3,6 +3,7 @@
     ".",
     "./agent-activity",
     "./agent-authority",
+    "./agent-types",
     "./agent-brief",
     "./agent-configuration",
     "./agent-end-reason",
@@ -115,6 +116,7 @@
   },
   "wildcardSources": {
     "./host-contracts/*": [
+      "src/host-contracts/access.ts",
       "src/host-contracts/account.ts",
       "src/host-contracts/billing.ts",
       "src/host-contracts/invoices.ts",

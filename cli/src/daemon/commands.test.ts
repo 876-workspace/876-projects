@@ -52,6 +52,14 @@ beforeEach(async () => {
     maxWorkers: 3,
     commit: '1f880227',
     api: () => api,
+    rexClient: {
+      version: async () => ({ rex_version: '0.0.0', api_revision: 0 }),
+      server: async () => ({
+        rex_version: '0.0.0',
+        api_revision: 0,
+        instance_id: 'test',
+      }),
+    } as never,
     timing: { pollMs: 40, reportWaitMs: 0, reportPollMs: 10 },
     readMeminfo: async () => 'MemAvailable: 8388608 kB',
     readPressure: async () => 'some avg10=0.00',
@@ -1309,8 +1317,9 @@ describe('PROJ-244: eight76 wait return conditions', () => {
     )
     expect(activeCode).toBe(1)
     const activeParsed = JSON.parse(lines[0]!)
-    // Stdout alone is not a session, a file change, or a report, so the exit is no-work.
-    expect(activeParsed.endReason).toBe('no-work')
+    // It ends within 15 s with no report, so it is a failed launch (Brief 15,
+    // launch answers and launch rights), not an inactivity timeout.
+    expect(activeParsed.endReason).toBe('startup-failed')
     expect(activeParsed.waitReason).not.toBe('inactivity-timeout')
     expect(activeParsed.workerEndReason).toBe('crash')
 

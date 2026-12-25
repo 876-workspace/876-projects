@@ -1,3 +1,4 @@
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import { z } from 'zod'
 import {
   AGENT_ACTIVITY_KINDS,
@@ -36,7 +37,8 @@ const singleArray = (value: unknown) =>
   typeof value === 'string' ? [value] : value
 const title = z.string().trim().min(1).max(300)
 const identity = object({
-  harness: z.string().min(1).optional(),
+  // Every write stores the catalog key of a tool (D06).
+  harness: z.string().min(1).transform(harnessCatalogKey).optional(),
   harnessVersion: z.string().min(1).optional(),
   model: z.string().min(1).optional(),
   reasoningEffort: z.string().min(1).optional(),
@@ -139,7 +141,7 @@ export const updateSchema = object({
   identity: identity.optional(),
   identityNativeRef: nativeRefSchema.optional(),
   identityNativePid: z.number().int().positive().optional(),
-  parentId: z.string().trim().min(1).optional(),
+  parentId: z.string().trim().min(1).nullable().optional(),
   issueKey: z.string().trim().min(1).optional(),
   projectId: z.string().trim().min(1).optional(),
   projectKey: z.string().trim().min(1).optional(),
@@ -178,8 +180,12 @@ export const listSchema = object({
   parentId: z.string().min(1).optional(),
   projectId: z.string().min(1).optional(),
   state: enumValue('state', ['live', 'ended', 'all']).optional(),
-  harness: z.string().min(1).optional(),
+  harness: z.string().min(1).transform(harnessCatalogKey).optional(),
   limit: z.coerce.number().int().min(1).optional(),
+})
+export const liveSchema = object({
+  scope: enumValue('scope', ['mine', 'team']).optional(),
+  machine: z.string().trim().min(1).max(200).optional(),
 })
 /** `view=status` answers the session's state alone. */
 export const retrieveSchema = z.object({

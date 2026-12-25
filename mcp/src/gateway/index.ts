@@ -12,7 +12,11 @@ import {
 } from '../agent-session-tools.js'
 import type { Config } from '../config.js'
 import type { OperationRegistry } from '../operations/index.js'
-import { guardToolCall, mcpToolSignal } from '../request-guard.js'
+import {
+  guardToolCall,
+  mcpToolSignal,
+  type ToolCall,
+} from '../request-guard.js'
 import { withLiveWorkSession } from '../work-session.js'
 import { registerContextTool } from './context.js'
 import { registerDescribeTool } from './describe.js'
@@ -21,6 +25,21 @@ import { registerSessionTool } from './session.js'
 import type { GatewayDeps } from './tool-definition.js'
 import { registerWorkflowTool } from './workflow.js'
 import { registerWriteTool } from './write.js'
+
+/** What the guard needs to know of a call: its kind, workflow and size. */
+function toolCallOf(tool: string, args: unknown, apiUrl: string): ToolCall {
+  const fields = (args ?? {}) as { name?: unknown; items?: unknown }
+  return {
+    tool,
+    apiUrl,
+    ...(tool === 'projects_workflow' && typeof fields.name === 'string'
+      ? { operation: fields.name }
+      : {}),
+    ...(tool === 'projects_write' && Array.isArray(fields.items)
+      ? { items: fields.items.length }
+      : {}),
+  }
+}
 
 function withGatewaySession(server: McpServer, deps: GatewayDeps): McpServer {
   return new Proxy(server, {
@@ -38,7 +57,7 @@ function withGatewaySession(server: McpServer, deps: GatewayDeps): McpServer {
       ) =>
         register(name, definition, (args: unknown, extra: ServerContext) =>
           guardToolCall(
-            name,
+            toolCallOf(name, args, deps.config.apiUrl),
             () =>
               withLiveWorkSession(
                 extra,

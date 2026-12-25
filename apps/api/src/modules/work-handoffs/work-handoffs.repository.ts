@@ -1,17 +1,69 @@
-import type { WorkHandoffStatus } from '@876/projects/contracts'
+import {
+  canonicalExternalPullRequest,
+  EXTERNAL_WORK_SOURCE_PREFIX,
+  type WorkHandoffStatus,
+} from '@876/projects/contracts'
 import { Prisma } from '../../db/generated/prisma/client.js'
 import { prisma } from '../../db/index.js'
+import { exceptHandoffSessions } from '../delivery/handoff-runtime.js'
 
 /** Items that still hold their Brief; the partial unique index uses the same list. */
 export const OPEN_ITEM_STATUSES = ['waiting', 'working', 'blocked']
+
+/** Starts the `sourceRef` of every report an agent sends over its key. */
+export const HANDOFF_REPORT_SOURCE_PREFIX = 'work-handoff:'
+
+const issueSelect = {
+  id: true,
+  identifier: true,
+  deletedAt: true,
+  completedAt: true,
+  canceledAt: true,
+  workflowState: { select: { category: true } },
+} satisfies Prisma.IssueSelect
+
+type HandoffIssue = Prisma.IssueGetPayload<{ select: typeof issueSelect }>
+
+// Links carry no position of their own: the order they were added is the order
+// plans show them in, and the Issue number settles a tie.
+const phaseIssues = {
+  where: { issue: { deletedAt: null } },
+  orderBy: [{ createdAt: 'asc' }, { issue: { number: 'asc' } }],
+} satisfies Prisma.PlanPhase$issuesArgs
 
 const handoffInclude = {
   project: { select: { key: true } },
   items: {
     orderBy: { position: 'asc' },
     include: {
-      brief: { select: { key: true, title: true } },
-      issue: { select: { identifier: true } },
+      brief: {
+        select: {
+          key: true,
+          title: true,
+          phase: {
+            select: {
+              issues: {
+                ...phaseIssues,
+                select: { issue: { select: issueSelect } },
+              },
+            },
+          },
+          run: { select: { issue: { select: issueSelect } } },
+        },
+      },
+      issue: { select: issueSelect },
+      execution: {
+        select: {
+          reports: {
+            where: {
+              status: 'final',
+              sourceRef: { startsWith: HANDOFF_REPORT_SOURCE_PREFIX },
+            },
+            select: { id: true },
+            take: 1,
+          },
+        },
+      },
     },
   },
 } satisfies Prisma.WorkHandoffInclude
@@ -19,6 +71,41 @@ const handoffInclude = {
 export type WorkHandoffRow = Prisma.WorkHandoffGetPayload<{
   include: typeof handoffInclude
 }>
+
+export type WorkHandoffItemRow = WorkHandoffRow['items'][number]
+
+/**
+ * The Issues an item stands for now: those of its Brief's phase, else the Run's.
+ * The Issue copied onto the item at creation is only the last resort.
+ */
+export function itemIssues(item: WorkHandoffItemRow): HandoffIssue[] {
+  const linked = item.brief.phase?.issues.map(({ issue }) => issue) ?? []
+  if (linked.length) return linked
+  const own = item.brief.run?.issue ?? item.issue
+  return own && own.deletedAt === null ? [own] : []
+}
+
+function issueCategory(issue: HandoffIssue): 'done' | 'canceled' | 'open' {
+  const category = issue.workflowState?.category
+  if (category ? category === 'completed' : issue.completedAt !== null)
+    return 'done'
+  if (category ? category === 'canceled' : issue.canceledAt !== null)
+    return 'canceled'
+  return 'open'
+}
+
+/** A canceled Issue asks for nothing more, so the others decide. */
+export function issuesDone(issues: HandoffIssue[]): boolean {
+  const categories = issues.map(issueCategory)
+  return categories.includes('done') && !categories.includes('open')
+}
+
+export function issuesCanceled(issues: HandoffIssue[]): boolean {
+  return (
+    issues.length > 0 &&
+    issues.every((issue) => issueCategory(issue) === 'canceled')
+  )
+}
 
 const briefSelect = {
   id: true,
@@ -38,13 +125,7 @@ const briefSelect = {
     select: {
       projectId: true,
       plan: { select: { id: true, title: true } },
-      // Links carry no position of their own: the order they were added is the
-      // order plans show them in, and the Issue number settles a tie.
-      issues: {
-        where: { issue: { deletedAt: null } },
-        orderBy: [{ createdAt: 'asc' }, { issue: { number: 'asc' } }],
-        select: { issueId: true },
-      },
+      issues: { ...phaseIssues, select: { issueId: true } },
     },
   },
 } satisfies Prisma.BriefSelect
@@ -262,4 +343,242 @@ export async function releaseOpenItems(
     select: { executionId: true },
   })
   return released.flatMap(({ executionId }) => executionId ?? [])
+}
+
+/** One spelling for a pull request URL, so two of them compare. */
+export function pullRequestKey(url: string): string {
+  return (canonicalExternalPullRequest(url) ?? url).toLowerCase()
+}
+
+/** Which of these pull requests GitHub has said are merged, as keys. */
+export async function mergedPullRequestKeys(
+  tenantId: string,
+  urls: string[],
+  tx: Prisma.TransactionClient = prisma
+): Promise<Set<string>> {
+  if (!urls.length) return new Set()
+  const wanted = [
+    ...new Set(
+      urls.flatMap((url) => [url, canonicalExternalPullRequest(url) ?? url])
+    ),
+  ]
+  const where = {
+    tenantId,
+    state: 'merged',
+    url: { in: wanted, mode: 'insensitive' as const },
+  }
+  const [pullRequests, links] = await Promise.all([
+    tx.codePullRequest.findMany({ where, select: { url: true } }),
+    tx.workItemDevelopmentLink.findMany({
+      where: { ...where, kind: 'pull-request' },
+      select: { url: true },
+    }),
+  ])
+  return new Set(
+    [...pullRequests, ...links].map(({ url }) => pullRequestKey(url))
+  )
+}
+
+/**
+ * Pull requests linked to a Brief through a session that joined it after the
+ * item was handed over. An earlier attempt's merge says nothing about this one.
+ */
+export async function briefPullRequestUrls(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  item: { briefId: string; createdAt: bigint }
+): Promise<string[]> {
+  const sessions = await tx.execution.findMany({
+    where: {
+      tenantId,
+      briefId: item.briefId,
+      createdAt: { gte: item.createdAt },
+    },
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+    select: {
+      sourceRef: true,
+      developmentLinks: {
+        where: { kind: 'pull-request' },
+        select: { url: true },
+      },
+    },
+  })
+  return sessions.flatMap((session) => [
+    ...session.developmentLinks.map(({ url }) => url),
+    ...(session.sourceRef?.startsWith(EXTERNAL_WORK_SOURCE_PREFIX)
+      ? [session.sourceRef.slice(EXTERNAL_WORK_SOURCE_PREFIX.length)]
+      : []),
+  ])
+}
+
+/**
+ * Whether an 876 worker took over an item's Brief. The handoff's own sessions,
+ * its creator, orchestrators and outside work records are not one. `joinedId`
+ * is a session joining the Brief now, however old it is.
+ */
+export async function otherWorkerStarted(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  handoff: { harnessKey: string; createdByExecutionId: string | null },
+  item: { briefId: string; createdAt: bigint },
+  joinedId?: string
+): Promise<boolean> {
+  const worker = await tx.execution.findFirst({
+    where: {
+      tenantId,
+      briefId: item.briefId,
+      role: { not: 'orchestrator' },
+      ...exceptHandoffSessions,
+      ...(handoff.createdByExecutionId
+        ? { id: { not: handoff.createdByExecutionId } }
+        : {}),
+      AND: [
+        {
+          OR: [
+            ...(joinedId ? [{ id: joinedId }] : []),
+            { createdAt: { gte: item.createdAt } },
+            { startedAt: { gte: item.createdAt } },
+          ],
+        },
+        {
+          OR: [
+            { sourceRef: null },
+            {
+              NOT: { sourceRef: { startsWith: EXTERNAL_WORK_SOURCE_PREFIX } },
+            },
+          ],
+        },
+        {
+          OR: [
+            { harnessKey: null },
+            { harnessKey: { not: handoff.harnessKey } },
+          ],
+        },
+        // A session that ended without ever starting took nothing over.
+        { OR: [{ startedAt: { not: null } }, { finishedAt: null }] },
+      ],
+    },
+    select: { id: true },
+  })
+  return worker !== null
+}
+
+/** What changed; without any of these, every open handoff is looked at. */
+export type HandoffSignal = {
+  tenantId?: string
+  issueIds?: string[]
+  briefId?: string
+  pullRequestUrl?: string
+}
+
+const closedIssue = {
+  OR: [
+    { completedAt: { not: null } },
+    { canceledAt: { not: null } },
+    { workflowState: { category: { in: ['completed', 'canceled'] } } },
+  ],
+} satisfies Prisma.IssueWhereInput
+
+/**
+ * Handoffs that may have something to settle, so that a look at all of them
+ * skips the ones only waiting. Every way an item can move is listed here.
+ */
+const mayHaveChanged: Prisma.WorkHandoffWhereInput = {
+  OR: [
+    { items: { none: { status: { in: OPEN_ITEM_STATUSES } } } },
+    {
+      items: {
+        some: {
+          status: { in: OPEN_ITEM_STATUSES },
+          OR: [
+            { pullRequestUrl: { not: null } },
+            { issue: closedIssue },
+            { brief: { phase: { issues: { some: { issue: closedIssue } } } } },
+            { brief: { run: { issue: closedIssue } } },
+            { brief: { executions: { some: exceptHandoffSessions } } },
+          ],
+        },
+      },
+    },
+  ],
+}
+
+/** Open handoffs a change can concern, in id order, after `after`. */
+export function listSettleableHandoffs(
+  signal: HandoffSignal,
+  after: string | null,
+  limit: number
+) {
+  const { tenantId, issueIds, briefId, pullRequestUrl } = signal
+  const url = pullRequestUrl
+    ? {
+        in: [pullRequestUrl, pullRequestKey(pullRequestUrl)],
+        mode: 'insensitive' as const,
+      }
+    : null
+  const concerns: Prisma.WorkHandoffItemWhereInput[] = [
+    ...(issueIds
+      ? [
+          { issueId: { in: issueIds } },
+          {
+            brief: {
+              phase: { issues: { some: { issueId: { in: issueIds } } } },
+            },
+          },
+          { brief: { run: { issueId: { in: issueIds } } } },
+        ]
+      : []),
+    ...(briefId ? [{ briefId }] : []),
+    ...(url
+      ? [
+          { pullRequestUrl: url },
+          {
+            brief: {
+              executions: { some: { developmentLinks: { some: { url } } } },
+            },
+          },
+          {
+            brief: {
+              executions: {
+                some: {
+                  sourceRef: {
+                    equals: `${EXTERNAL_WORK_SOURCE_PREFIX}${pullRequestKey(pullRequestUrl!)}`,
+                    mode: 'insensitive' as const,
+                  },
+                },
+              },
+            },
+          },
+        ]
+      : []),
+  ]
+  return prisma.workHandoff.findMany({
+    where: {
+      status: 'open',
+      ...(tenantId ? { tenantId } : {}),
+      ...(after ? { id: { gt: after } } : {}),
+      ...(concerns.length
+        ? {
+            items: {
+              some: { status: { in: OPEN_ITEM_STATUSES }, OR: concerns },
+            },
+          }
+        : mayHaveChanged),
+    },
+    orderBy: { id: 'asc' },
+    take: limit,
+    select: { id: true, tenantId: true },
+  })
+}
+
+/** The Brief a session is on. */
+export async function findExecutionBriefId(
+  tenantId: string,
+  executionId: string
+): Promise<string | null> {
+  const row = await prisma.execution.findFirst({
+    where: { tenantId, id: executionId },
+    select: { briefId: true },
+  })
+  return row?.briefId ?? null
 }

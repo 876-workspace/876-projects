@@ -11,10 +11,12 @@ import {
 import { projects } from '@/lib/clients/projects'
 import { projectMetadata } from '@/lib/metadata/record-titles'
 import { PreferenceForm } from '@/features/preferences/preference-form'
+import {
+  AGENT_TYPES_KEY,
+  AgentTypesSection,
+} from '@/features/preferences/agent-types-section'
 import { ProjectDocsPolicySection } from '@/features/docs/settings/project-docs-policy-section'
 
-import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../_components/project-tabs.js'
 import { Page, PageTitle } from '@/design-system/layout/page'
 import { Skeleton } from '@/design-system/data/skeleton'
 import { SectionHeading } from '@/components/patterns/section'
@@ -45,8 +47,6 @@ export default async function ProjectSettingsPage({
 
   return (
     <Page>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <PageTitle>Settings</PageTitle>
       <Suspense fallback={<Skeleton className="h-64" />}>
         <ProjectSettingsData
@@ -134,13 +134,26 @@ async function ProjectPreferencesSection({
     )
   }
 
+  const scope = { type: 'project' as const, id: projectId, projectId }
   return (
-    <PreferenceForm
-      definitions={defsResult.data}
-      values={valsResult.data}
-      scope={{ type: 'project', id: projectId, projectId }}
-      canEdit={canEdit}
-      returnTo={`/projects/${projectId}/settings`}
-    />
+    <div className="flex flex-col gap-6">
+      <PreferenceForm
+        definitions={defsResult.data.filter(
+          (definition) => definition.key !== AGENT_TYPES_KEY
+        )}
+        values={valsResult.data}
+        scope={scope}
+        canEdit={canEdit}
+        returnTo={`/projects/${projectId}/settings`}
+      />
+      <AgentTypesSection
+        resolved={valsResult.data.find(
+          (value) => value.key === AGENT_TYPES_KEY
+        )}
+        scope={scope}
+        canEdit={canEdit}
+        returnTo={`/projects/${projectId}/settings`}
+      />
+    </div>
   )
 }

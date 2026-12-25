@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 
 import { ChevronLeft, MoreHorizontalIcon, Plus } from '@/components/ui/icons'
+import { EntityLabel } from '@/components/ui/components/entity-label'
 
 import { useResolvedActions, useRunAction } from '../actions/action-commands'
 import { ActionMenu } from '../actions/action-menu'
@@ -89,8 +90,26 @@ export function PhoneTopBar({
             aria-hidden={titleVisible ? undefined : 'true'}
             className="ds-topbar-title"
           >
-            <span className="ds-topbar-title-text">{title}</span>
-            {chrome.subtitle ? (
+            {chrome.titleMark && title ? (
+              <EntityLabel
+                kind={chrome.titleMark.kind}
+                name={title}
+                imageUrl={chrome.titleMark.imageUrl}
+                size="sm"
+                className="ds-topbar-title-text"
+              />
+            ) : (
+              <span className="ds-topbar-title-text">{title}</span>
+            )}
+            {chrome.subtitle && chrome.subtitleMark ? (
+              <EntityLabel
+                kind={chrome.subtitleMark.kind}
+                name={chrome.subtitle}
+                imageUrl={chrome.subtitleMark.imageUrl}
+                size="xs"
+                className="ds-topbar-subtitle"
+              />
+            ) : chrome.subtitle ? (
               <span className="ds-topbar-subtitle">{chrome.subtitle}</span>
             ) : null}
           </div>

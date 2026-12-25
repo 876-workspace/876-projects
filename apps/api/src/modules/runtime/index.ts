@@ -1,5 +1,4 @@
 export * from './runtime.schemas.js'
-export { nativeHarnessKey } from './runtime.identity.js'
 export * from './runtime.serializers.js'
 export * from './runtime.observer.service.js'
 export * from './runtime.binding.service.js'

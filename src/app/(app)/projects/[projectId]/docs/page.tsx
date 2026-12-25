@@ -7,8 +7,6 @@ import {
   requireAppAccess,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-import { ProjectBreadcrumb } from '../_components/project-breadcrumb.js'
-import { ProjectTabs } from '../_components/project-tabs.js'
 import { DocsSearchForm } from '@/features/docs/components/docs-shell'
 import { DocsSearchResults } from '@/features/docs/components/docs-data'
 import { DocsPublicationsData } from '@/features/docs/components/docs-publications-data'
@@ -43,8 +41,6 @@ export default async function DocsIndexPage({
   if (query.length === 0) {
     return (
       <Page>
-        <ProjectBreadcrumb projectId={projectId} />
-        <ProjectTabs projectId={projectId} />
         <DocsModeToggle
           base={base}
           userId={userId}
@@ -67,8 +63,6 @@ export default async function DocsIndexPage({
 
   return (
     <Page>
-      <ProjectBreadcrumb projectId={projectId} />
-      <ProjectTabs projectId={projectId} />
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <PageTitle>Docs</PageTitle>
         <DocsSearchForm base={base} query={query} />

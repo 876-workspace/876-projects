@@ -12,7 +12,7 @@ import { Badge } from '@/design-system/primitives/badge'
 import { issueStatusTone } from '@/features/projects/status-tones'
 import { claimsSummary } from '@/features/fleet/issue-claim-label'
 
-import { issueRecordActions } from '../_lib/issue-actions'
+import { issueQuickActions, issueRecordActions } from '../_lib/issue-actions'
 
 /** Who holds the issue's live claims now (a server render reads the clock once). */
 function currentClaims(claims: Issue['claims']) {
@@ -24,8 +24,8 @@ export type IssueHeaderProps = {
   /** Inline controls under the header: status, favourite, reminders, agents. */
   controls?: ReactNode
   parentIssue?: Issue | null
-  issuesHref?: string
   canEdit?: boolean
+  canComment?: boolean
   revision?: number
 }
 
@@ -38,8 +38,8 @@ export function IssueHeader({
   issue,
   controls,
   parentIssue,
-  issuesHref = '/issues',
   canEdit = false,
+  canComment = false,
   revision = issue.revision,
 }: IssueHeaderProps) {
   const claimedBy = currentClaims(issue.claims)
@@ -60,10 +60,6 @@ export function IssueHeader({
         }
         name={issue.title}
         subtitle={issue.identifier}
-        back={{
-          href: issuesHref,
-          label: issuesHref.startsWith('/issues') ? 'Issues' : 'Back',
-        }}
         status={
           issue.state?.name
             ? {
@@ -108,6 +104,13 @@ export function IssueHeader({
           ) : null,
         ]}
         actions={issueRecordActions({ identifier: issue.identifier, canEdit })}
+      />
+      <RecordDetail.QuickActions
+        actions={issueQuickActions({
+          identifier: issue.identifier,
+          canComment,
+          canEdit,
+        })}
       />
       {controls ? (
         <div

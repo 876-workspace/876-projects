@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
-import { harnessNameClaims, launchHarnessId } from './harness.js'
+import { harnessNameClaims, launchHarnessId } from '@876/projects/ai-catalog/seed'
 
 describe('launchHarnessId', () => {
   it('accepts a launch id, catalog name, catalog key or binary in any case', () => {

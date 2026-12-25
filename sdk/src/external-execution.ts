@@ -4,12 +4,39 @@ export const EXTERNAL_WORK_SOURCE_PREFIX = 'external-work:'
 export const externalWorkerHarnessSchema = z.enum([
   'codex-cloud',
   'claude-duet',
+  'grok-bot',
+  'cloud-agent',
 ])
 export type ExternalWorkerHarness = z.infer<typeof externalWorkerHarnessSchema>
 
 export const EXTERNAL_WORKER_LABELS: Record<ExternalWorkerHarness, string> = {
   'codex-cloud': 'Codex cloud',
   'claude-duet': 'Claude Duet',
+  'grok-bot': 'Grok Bot',
+  'cloud-agent': 'Cloud agent',
+}
+
+/** The model an outside agent is known to run, used when none is given. */
+export const EXTERNAL_WORKER_DEFAULT_MODELS: Partial<
+  Record<ExternalWorkerHarness, string>
+> = {
+  'claude-duet': 'claude-opus-5-6',
+}
+
+/**
+ * The model a handoff to this agent records: the one given, else the agent's
+ * known one. Empty when an unnamed cloud agent leaves it out, and null when
+ * the agent needs one.
+ */
+export function externalWorkerModel(
+  harness: ExternalWorkerHarness,
+  model: string | undefined
+): string | null {
+  return (
+    model ??
+    EXTERNAL_WORKER_DEFAULT_MODELS[harness] ??
+    (harness === 'cloud-agent' ? '' : null)
+  )
 }
 
 /** Comparison and display only. This never contacts GitHub or fetches a report. */

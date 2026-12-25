@@ -54,6 +54,8 @@ import {
 export type DataTableColumnMeta = {
   /** Plain column name, for the resize handle. */
   label?: string
+  /** Names the record, so it takes the card's spare width. */
+  grow?: boolean
   align?: 'left' | 'right'
   headerClassName?: string
   cellClassName?: string
@@ -349,14 +351,18 @@ function DataTable<TData extends RowData>({
     table
       .getVisibleLeafColumns()
       .filter((column) => column.id !== 'select')
-      .map((column) => ({ id: column.id, size: column.columnDef.size })),
+      .map((column) => ({
+        id: column.id,
+        size: column.columnDef.size,
+        grow: metaOf(column)?.grow,
+      })),
     columnControls,
     { selectable, settings: Boolean(tableSettings) }
   )
   // An empty table has no columns to line up: it keeps to the card's width.
   const sized = isEmpty ? null : widths
-  // A resized table keeps its widths; an empty last cell takes the rest.
-  const filler = Boolean(sized && !sized.shared)
+  // Without a name column to take it, an empty last cell takes the spare width.
+  const filler = Boolean(sized && !sized.grows)
   const columnCount =
     Math.max(1, table.getVisibleLeafColumns().length) +
     (filler ? 1 : 0) +
@@ -518,7 +524,8 @@ function DataTable<TData extends RowData>({
               className={cn(
                 'group/table-column',
                 pressable && 'cursor-pointer select-none',
-                movable && 'relative',
+                // A pinned cell is sticky, which already holds the resize handle.
+                movable && !pinned && 'relative',
                 meta?.align === 'right' && 'text-right',
                 meta?.headerClassName
               )}
@@ -566,9 +573,9 @@ function DataTable<TData extends RowData>({
                   onKeyDown={(event) => {
                     if (event.key === 'Home') sized.reset(column.id)
                     else if (event.key === 'ArrowLeft')
-                      sized.nudge(column.id, -RESIZE_STEP)
+                      sized.nudge(event.currentTarget, column.id, -RESIZE_STEP)
                     else if (event.key === 'ArrowRight')
-                      sized.nudge(column.id, RESIZE_STEP)
+                      sized.nudge(event.currentTarget, column.id, RESIZE_STEP)
                     else return
                     event.preventDefault()
                   }}

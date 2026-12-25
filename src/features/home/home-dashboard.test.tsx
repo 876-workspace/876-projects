@@ -60,6 +60,21 @@ const metrics: HomeHeadlineMetrics = {
   ),
 }
 const none = { items: [], totalCount: 0, hasMore: false }
+const allEmpty: MyWork['sectionStates'] = {
+  assigned: 'empty',
+  teamIssues: 'empty',
+  assignedGoals: 'empty',
+  created: 'empty',
+  agentWork: 'empty',
+  upcomingEvents: 'empty',
+  dueReminders: 'empty',
+  needsYou: 'empty',
+  inProgress: 'empty',
+  delegated: 'empty',
+  due: 'empty',
+  agenda: 'empty',
+  completedToday: 'empty',
+}
 function work(overrides: Partial<MyWork> = {}): MyWorkResult {
   return {
     data: {
@@ -70,6 +85,14 @@ function work(overrides: Partial<MyWork> = {}): MyWorkResult {
       agentWork: none,
       upcomingEvents: [],
       dueReminders: [],
+      scope: 'user',
+      needsYou: { count: 0 },
+      inProgress: none,
+      delegated: none,
+      due: none,
+      agenda: none,
+      completedToday: none,
+      sectionStates: allEmpty,
       modules: { issues: true, calendar: true },
       sectionErrors: {},
       ...overrides,
@@ -83,7 +106,13 @@ const base = {
   metrics,
   myWork: work(),
   projects: [] as HomeDashboardProjectSummary[],
-  recentlyCompleted: { scope: 'everyone' as const, scopes: [], windowSeconds: 86400 as const, counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 }, rows: [] },
+  recentlyCompleted: {
+    scope: 'everyone' as const,
+    scopes: [],
+    windowSeconds: 86400 as const,
+    counts: { issues: 0, goals: 0, releases: 0, agents: 0, people: 0 },
+    rows: [],
+  },
 }
 
 /** The default Home's sections, wired the way the tiles wire them. */
@@ -199,10 +228,12 @@ describe('Home dashboard', () => {
           ),
           organization: { byKey: {}, error: outage },
         }}
-        myWork={{
-          data: null,
-          error: { code: 'projects/api-unavailable', message: outage },
-        } as unknown as MyWorkResult}
+        myWork={
+          {
+            data: null,
+            error: { code: 'projects/api-unavailable', message: outage },
+          } as unknown as MyWorkResult
+        }
       />
     )
     const text = container.textContent ?? ''
@@ -270,6 +301,7 @@ describe('Home dashboard', () => {
         model: { value: 'gpt-6-sol', source: 'reported' },
         reasoningEffort: emptyIdentityField,
         role: 'implementer',
+        typeName: null,
       },
       taskCounts: { total: 0, done: 0 },
       currentTask: null,

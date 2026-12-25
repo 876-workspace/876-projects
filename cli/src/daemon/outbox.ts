@@ -65,7 +65,13 @@ export type QueuedOp = OutboxOp & {
 }
 export type Delivery =
   | { ok: true; reportId?: string }
-  | { ok: false; retry: boolean; message: string }
+  | {
+      ok: false
+      retry: boolean
+      message: string
+      /** The runtime observer stopped: its queued events can never land. */
+      observerGone?: true
+    }
 
 /**
  * Durable queue of API mutations. Operations for one execution go out in
@@ -88,6 +94,8 @@ export class Outbox {
       warn: (message: string) => void
       onError: (message: string | null) => void
       onDelivered: (op: QueuedOp, result: { reportId?: string }) => void
+      /** Its events were dropped; a new observer is due while the process lives. */
+      onObserverGone?: (executionId: string, observerId: string) => void
     }
   ) {}
 
@@ -173,6 +181,7 @@ export class Outbox {
     const blocked = new Set<string>()
     let changed = false
     for (const op of [...this.ops]) {
+      if (!this.ops.includes(op)) continue
       if (
         op.key.startsWith('rex:') &&
         op.executionId.startsWith('offline-') &&
@@ -199,6 +208,18 @@ export class Outbox {
         this.hooks.onError(null)
         this.hooks.onDelivered(op, result)
         this.ops = this.ops.filter((queued) => queued !== op)
+      } else if (result.observerGone && op.kind === 'runtime-events') {
+        const { observerId } = op.body
+        const gone = this.ops.filter(
+          (queued) =>
+            queued.kind === 'runtime-events' &&
+            queued.body.observerId === observerId
+        )
+        this.hooks.warn(
+          `dropping ${gone.length} runtime event ${gone.length === 1 ? 'batch' : 'batches'} of stopped observer ${observerId}: ${result.message}`
+        )
+        this.ops = this.ops.filter((queued) => !gone.includes(queued))
+        this.hooks.onObserverGone?.(op.executionId, observerId)
       } else if (!result.retry) {
         if (op.key.startsWith('rex:') && op.key.endsWith(':terminal') && /runtime-status-terminal/.test(result.message)) {
           await appendFile(this.file + '.rejected.jsonl', JSON.stringify({ ...op, rejected: result.message }) + '\n', { mode: 0o600 })

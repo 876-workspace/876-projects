@@ -12,5 +12,6 @@ export {
 } from './registry.js'
 export * from './url.js'
 
+export * from './collection-neighbours.js'
 export * from './collection-query.js'
 export * from './resources/index.js'

@@ -11,7 +11,7 @@ import {
   type ProjectIcon,
   type ProjectLogoUpload,
 } from '@876/projects/project-identity'
-import { ProjectMark } from '@/features/projects/project-mark'
+import { ProjectMark } from '@/design-system/primitives/project-mark'
 import { cn } from '../../../lib/utils.js'
 
 import { client } from '@/lib/client'

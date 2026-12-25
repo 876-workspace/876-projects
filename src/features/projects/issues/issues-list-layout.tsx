@@ -127,12 +127,14 @@ function IssueRows({ issues }: { issues: readonly Issue[] }) {
               {shows('priority') && issue.priority !== 'none' ? (
                 <IssuePriorityText issue={issue} />
               ) : null}
-              {shows('project') && issue.projectId
-                ? projectName(issue, reference.projects)
-                : null}
-              {shows('assignee') && issue.assigneeUserId
-                ? personLabel(reference.userLabels, issue.assigneeUserId, '')
-                : null}
+              {shows('project') && issue.projectId ? (
+                <span>{projectName(issue, reference.projects)}</span>
+              ) : null}
+              {shows('assignee') && issue.assigneeUserId ? (
+                <span>
+                  {personLabel(reference.userLabels, issue.assigneeUserId, '')}
+                </span>
+              ) : null}
               {shows('estimate') && issue.estimate !== null ? (
                 <span>
                   <span className="sr-only">Estimate: </span>
@@ -148,7 +150,9 @@ function IssueRows({ issues }: { issues: readonly Issue[] }) {
                   {issue.subIssueCount}
                 </span>
               ) : null}
-              {shows('updated') ? formatDate(issue.updatedAt) : null}
+              {shows('updated') ? (
+                <span>{formatDate(issue.updatedAt)}</span>
+              ) : null}
               {shows('status') ? <IssueStatusBadge issue={issue} /> : null}
             </span>
             <IssueRowMenu issue={issue} />

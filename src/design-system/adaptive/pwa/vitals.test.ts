@@ -37,4 +37,32 @@ describe('field vitals', () => {
       vitalsBatchSchema.safeParse({ ...batch, userAgent: 'x' }).success
     ).toBe(false)
   })
+
+  it('accepts timings, with or without vitals', () => {
+    const timing = {
+      name: 'frame-visible',
+      value: 320,
+      launch: 'installed',
+      worker: 'cold',
+    }
+    const batch = {
+      route: '/',
+      sizeClass: 'compact',
+      perfTier: 'full',
+      connection: '4g',
+      buildId: 'abc',
+      metrics: [],
+      timings: [timing],
+    }
+    const accepts = (timings: unknown[]) =>
+      vitalsBatchSchema.safeParse({ ...batch, timings }).success
+
+    expect(accepts([timing])).toBe(true)
+    expect(accepts([{ ...timing, value: 120_000 }])).toBe(true)
+    expect(accepts([])).toBe(false)
+    expect(accepts([{ ...timing, name: 'tap' }])).toBe(false)
+    expect(accepts([{ ...timing, value: -1 }])).toBe(false)
+    expect(accepts([{ ...timing, value: 120_001 }])).toBe(false)
+    expect(accepts([{ ...timing, issueId: 'iss_1' }])).toBe(false)
+  })
 })

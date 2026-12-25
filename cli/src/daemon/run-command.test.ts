@@ -18,7 +18,15 @@ import {
 
 const cwd = '/work'
 
-const INSTALLS: Record<string, { harness: string; model: string; effort?: string; env?: Record<string, string> }> = {
+const INSTALLS: Record<
+  string,
+  {
+    harness: string
+    model: string
+    effort?: string
+    env?: Record<string, string>
+  }
+> = {
   claude2: {
     harness: 'claude',
     model: 'sonnet',
@@ -77,9 +85,16 @@ function setup(
     killTmux?: RunDeps['killTmux']
     token?: string | null
     brief?: Record<string, unknown> | null
+    preferences?: { key: string; value: unknown }[]
+    /** The session the start check reads; without it the check is skipped. */
+    session?: Record<string, unknown>
   } = {}
 ) {
   const lines: string[] = []
+  const preferencesList = vi.fn().mockResolvedValue({
+    data: options.preferences ?? [],
+    error: null,
+  })
   const create = vi.fn().mockResolvedValue(
     options.created ?? {
       data: { executionId: 'exe_child', runId: 'run_1' },
@@ -136,6 +151,14 @@ function setup(
           delegation: { runtimeUpdate, verify },
           briefs: { retrieve: briefRetrieve },
         },
+        preferences: { list: preferencesList },
+        ...(options.session
+          ? {
+              agentSessions: {
+                retrieve: async () => ({ data: options.session, error: null }),
+              },
+            }
+          : {}),
       },
       launch: { issueDelegationToken },
     } as unknown as DelegationApi,
@@ -193,6 +216,7 @@ describe('parseRunArgs', () => {
       maxRuntimeMs: 600000,
       attach: false,
       json: false,
+      confirmTimeoutMs: 30_000,
       prompt: 'Do the work',
     })
   })
@@ -206,6 +230,7 @@ describe('parseRunArgs', () => {
       cwd: '/work',
       attach: true,
       json: false,
+      confirmTimeoutMs: 30_000,
       prompt: '',
     })
     expect(
@@ -249,10 +274,7 @@ describe('parseRunArgs', () => {
     [['--name', 'n'], 'Pass --brief <id> or the prompt after --.'],
     [['claude2', '--name', 'n', '--', 'x'], 'Unexpected argument claude2.'],
     [['--name', 'n', '--profile'], '--profile needs a value.'],
-    [
-      ['--name', 'n', '--bogus', '--', 'x'],
-      'Unknown option --bogus.',
-    ],
+    [['--name', 'n', '--bogus', '--', 'x'], 'Unknown option --bogus.'],
     [['--name'], '--name needs a value.'],
     [
       ['--name', 'n', '--max-runtime', 'soon', '--', 'x'],
@@ -276,7 +298,15 @@ describe('commandRun', () => {
   it('creates the child Execution and has the daemon start it with the report path', async () => {
     const { run, create, call, lines } = setup()
     expect(
-      await run(...acct('claude2'), '--name', 'p3', '--report', 'r.md', '--', 'Do it')
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'p3',
+        '--report',
+        'r.md',
+        '--',
+        'Do it'
+      )
     ).toBe(0)
     expect(create).toHaveBeenCalledWith(
       'org_1',
@@ -309,8 +339,8 @@ describe('commandRun', () => {
       ...acct('claude2'),
       '--name',
       'granted',
-      '--role',
-      'orchestrator',
+      '--type',
+      'reviewer',
       '--grant',
       'issue.update, goal.manage',
       '--',
@@ -321,7 +351,7 @@ describe('commandRun', () => {
     expect(create).toHaveBeenCalledWith(
       'org_1',
       expect.objectContaining({
-        role: 'orchestrator',
+        role: 'reviewer',
         parentExecutionId: 'exe_parent',
       }),
       expect.objectContaining({ signal: expect.any(AbortSignal) })
@@ -334,6 +364,99 @@ describe('commandRun', () => {
         grants: ['issue.update', 'goal.manage'],
       },
       120_000
+    )
+  })
+
+  it.each([
+    ['orchestrator', true],
+    ['implementer', false],
+    ['reviewer', false],
+    ['verifier', false],
+    ['researcher', false],
+    ['planner', false],
+    ['documenter', false],
+    ['writer', false],
+  ] as const)(
+    'launches a %s by its definition: independent %s',
+    async (type, independent) => {
+      const { run, create } = setup()
+      const code = await run(
+        ...acct('claude2'),
+        '--name',
+        'typed',
+        '--type',
+        type,
+        '--brief',
+        'brf_1'
+      )
+      expect(code).toBe(0)
+      expect(create).toHaveBeenCalledWith(
+        'org_1',
+        expect.objectContaining({
+          role: type,
+          ...(independent
+            ? { independent: true }
+            : { parentExecutionId: 'exe_parent' }),
+        }),
+        expect.anything()
+      )
+    }
+  )
+
+  it('refuses an unknown type with the list of types and creates nothing', async () => {
+    const { run, create, lines } = setup()
+    expect(
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'x',
+        '--type',
+        'tester',
+        '--',
+        'Do it'
+      )
+    ).toBe(2)
+    expect(lines).toEqual([
+      'Unknown agent type "tester". Types: orchestrator, implementer, reviewer, verifier, researcher, planner, documenter, writer.',
+    ])
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('launches a custom type of the organization under its caller', async () => {
+    const { run, create } = setup({
+      preferences: [
+        {
+          key: 'delegation.agentTypes',
+          value: {
+            custom: [
+              {
+                key: 'security-reviewer',
+                name: 'Security reviewer',
+                base: 'reviewer',
+              },
+            ],
+          },
+        },
+      ],
+    })
+    expect(
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'x',
+        '--type',
+        'security-reviewer',
+        '--',
+        'Check it'
+      )
+    ).toBe(0)
+    expect(create).toHaveBeenCalledWith(
+      'org_1',
+      expect.objectContaining({
+        role: 'security-reviewer',
+        parentExecutionId: 'exe_parent',
+      }),
+      expect.anything()
     )
   })
 
@@ -361,7 +484,7 @@ describe('commandRun', () => {
 
     expect(code).toBe(1)
     expect(lines).toEqual([
-      'The launcher credential does not authorize this delegation.',
+      'The launcher credential does not authorize this delegation: it does not hold issue.update. Remove them from --grant, or launch from a session that holds them.',
     ])
     expect(create).not.toHaveBeenCalled()
     expect(call).not.toHaveBeenCalled()
@@ -381,7 +504,15 @@ describe('commandRun', () => {
       },
     })
     expect(
-      await run(...acct('codex1'), '--effort', 'low', '--name', 'p3', '--', 'Do it')
+      await run(
+        ...acct('codex1'),
+        '--effort',
+        'low',
+        '--name',
+        'p3',
+        '--',
+        'Do it'
+      )
     ).toBe(0)
     expect(create).toHaveBeenCalledWith(
       'org_1',
@@ -434,7 +565,9 @@ describe('commandRun', () => {
         warnings: [],
       },
     })
-    expect(await run(...acct('opencode1'), '--name', 'oc', '--', 'Check files')).toBe(0)
+    expect(
+      await run(...acct('opencode1'), '--name', 'oc', '--', 'Check files')
+    ).toBe(0)
     expect(lines).toEqual([
       'oc: started as exe_child on route opencode1. You will get a notice when it ends.',
       'tap: process',
@@ -442,7 +575,14 @@ describe('commandRun', () => {
 
     const jsonRun = setup()
     expect(
-      await jsonRun.run(...acct('claude2'), '--name', 'p3', '--json', '--', 'Do it')
+      await jsonRun.run(
+        ...acct('claude2'),
+        '--name',
+        'p3',
+        '--json',
+        '--',
+        'Do it'
+      )
     ).toBe(0)
     expect(JSON.parse(jsonRun.lines[0]!)).toEqual({
       ok: true,
@@ -621,30 +761,32 @@ describe('commandRun', () => {
     const { run, create, lines } = setup({ parent: undefined })
     expect(await run(...acct('claude2'), '--name', 'n', '--', 'x')).toBe(2)
     expect(create).not.toHaveBeenCalled()
-    expect(lines[0]).toMatch(/No calling execution found/)
+    expect(lines).toEqual([
+      'No calling session was found, and the launch names no Issue or Brief whose orchestrator could be its parent. Pass --parent <id>, or launch from your home machine with --machine <name>.',
+    ])
   })
 
-  it('creates a parent orchestrator session when none exists and --brief resolves its Run (PROJ-164)', async () => {
-    // The calling shell may be a hooked session; this case needs none.
+  it("runs a worker with no caller under the live orchestrator on its Brief's Issue and creates no session", async () => {
     vi.stubEnv('PROJECTS_PARENT_SESSION', '')
     const lines: string[] = []
     const create = vi.fn().mockResolvedValue({
       data: { executionId: 'exe_child', runId: 'run_brief' },
       error: null,
     })
-    const briefRetrieve = vi.fn().mockResolvedValue({
-      data: { id: 'impbrf_1', runId: 'run_brief', title: 'Fix daemon' },
-      error: null,
-    })
-    const runRetrieve = vi.fn().mockResolvedValue({
-      data: { id: 'run_brief', projectId: 'prj_1', issueId: 'iss_1' },
-      error: null,
-    })
-    const sessionStart = vi.fn().mockResolvedValue({
+    const sessionStart = vi.fn()
+    const list = vi.fn().mockResolvedValue({
       data: {
-        session: { id: 'agex_auto_parent' },
-        url: '/agents/agex_auto_parent',
-        workerBrief: '',
+        sessions: [
+          {
+            id: 'agex_orch',
+            title: 'Deliver it',
+            issueId: 'iss_1',
+            issueKey: 'PROJ-1',
+            state: 'idle',
+            identity: { role: 'orchestrator' },
+            children: [],
+          },
+        ],
       },
       error: null,
     })
@@ -666,11 +808,25 @@ describe('commandRun', () => {
         api: {
           organizationId: 'org_1',
           projects: {
-            agentSessions: { start: sessionStart },
+            agentSessions: { start: sessionStart, list },
             delivery: {
               delegations: { create },
-              briefs: { retrieve: briefRetrieve },
-              runs: { retrieve: runRetrieve },
+              briefs: {
+                retrieve: vi.fn().mockResolvedValue({
+                  data: { id: 'impbrf_1', runId: 'run_brief', title: 'Fix' },
+                  error: null,
+                }),
+              },
+              runs: {
+                retrieve: vi.fn().mockResolvedValue({
+                  data: {
+                    id: 'run_brief',
+                    projectId: 'prj_1',
+                    issueId: 'iss_1',
+                  },
+                  error: null,
+                }),
+              },
             },
           },
         } as unknown as DelegationApi,
@@ -679,97 +835,21 @@ describe('commandRun', () => {
     )
 
     expect(code).toBe(0)
-    expect(sessionStart).toHaveBeenCalledWith(
-      'org_1',
-      expect.objectContaining({
-        projectId: 'prj_1',
-        issueKey: 'iss_1',
-        identity: { role: 'orchestrator', source: 'reported' },
-      }),
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
-    )
+    expect(sessionStart).not.toHaveBeenCalled()
     expect(create).toHaveBeenCalledWith(
       'org_1',
       expect.objectContaining({
         briefId: 'impbrf_1',
-        parentExecutionId: 'agex_auto_parent',
+        parentExecutionId: 'agex_orch',
       }),
       expect.objectContaining({ signal: expect.any(AbortSignal) })
     )
-    expect(lines[0]).toContain('agex_auto_parent')
-  })
-
-  it('forwards --issue to delegations.create and uses it when auto-creating a parent orchestrator (PROJ-246)', async () => {
-    vi.stubEnv('PROJECTS_PARENT_SESSION', '')
-    const lines: string[] = []
-    const create = vi.fn().mockResolvedValue({
-      data: { executionId: 'exe_child', runId: 'run_246' },
-      error: null,
-    })
-    const sessionStart = vi.fn().mockResolvedValue({
-      data: {
-        session: { id: 'agex_auto_246' },
-        url: '/agents/agex_auto_246',
-        workerBrief: '',
-      },
-      error: null,
-    })
-    const call = vi.fn().mockResolvedValue({
-      ok: true,
-      executionId: 'exe_child',
-      route: 'claude2',
-      state: 'running',
-      warnings: [],
-    })
-
-    const code = await commandRun(
-      env,
-      { log: (line) => lines.push(line) },
-      [
-        ...acct('claude2'),
-        '--name',
-        'worker-246',
-        '--issue',
-        'PROJ-246',
-        '--',
-        'Fix fleet board attribution',
-      ],
-      {
-        cwd,
-        parentExecutionId: async () => undefined,
-        api: {
-          organizationId: 'org_1',
-          projects: {
-            agentSessions: { start: sessionStart },
-            delivery: {
-              delegations: { create },
-            },
-          },
-        } as unknown as DelegationApi,
-        client: async () => ({ call }),
-      }
-    )
-
-    expect(code).toBe(0)
-    expect(sessionStart).toHaveBeenCalledWith(
-      'org_1',
-      expect.objectContaining({
-        issueKey: 'PROJ-246',
-      }),
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
-    )
-    expect(create).toHaveBeenCalledWith(
-      'org_1',
-      expect.objectContaining({
-        issue: 'PROJ-246',
-        task: 'Fix fleet board attribution',
-        parentExecutionId: 'agex_auto_246',
-      }),
-      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    expect(lines[0]).toBe(
+      'No calling session was found; this launch runs under agex_orch, the live orchestrator on its Issue.'
     )
   })
 
-  describe('auto-created parent (PROJ-210)', () => {
+  describe('calling session from its harness reference (PROJ-210)', () => {
     const launch = async (argv: string[]) => {
       const lines: string[] = []
       const create = vi.fn().mockResolvedValue({
@@ -820,27 +900,6 @@ describe('commandRun', () => {
       )
       return { code, lines, sessionStart, create }
     }
-
-    it('warns in --json output when it has to create a new parent', async () => {
-      vi.stubEnv('PROJECTS_PARENT_SESSION', '')
-      try {
-        const { code, lines } = await launch([
-          ...acct('claude2'),
-          '--name',
-          'w',
-          '--brief',
-          'impbrf_1',
-          '--json',
-        ])
-        expect(code).toBe(0)
-        const result = JSON.parse(lines.at(-1)!)
-        expect(result.warnings[0]).toMatch(
-          /no calling 876 session was found.*agex_caller/
-        )
-      } finally {
-        vi.unstubAllEnvs()
-      }
-    })
 
     it('binds to the hooked caller session instead of a ghost parent', async () => {
       vi.stubEnv('PROJECTS_PARENT_SESSION', 'claude-code:sess-orch')
@@ -949,7 +1008,10 @@ describe('commandRun', () => {
 
   it('reports a failed Execution create', async () => {
     const { run, call, lines } = setup({
-      created: { data: null, error: { code: 'projects/brief-not-found', message: 'Brief not found' } },
+      created: {
+        data: null,
+        error: { code: 'projects/brief-not-found', message: 'Brief not found' },
+      },
     })
     expect(await run(...acct('claude2'), '--name', 'n', '--brief', 'x')).toBe(1)
     expect(call).not.toHaveBeenCalled()
@@ -973,7 +1035,14 @@ describe('commandRun', () => {
 
     const wt = setup()
     expect(
-      await wt.run(...acct('claude2'), '--name', 'wt1', '--worktree', '--', 'Do work')
+      await wt.run(
+        ...acct('claude2'),
+        '--name',
+        'wt1',
+        '--worktree',
+        '--',
+        'Do work'
+      )
     ).toBe(0)
     expect(wt.call).toHaveBeenCalledWith(
       'delegation.start',
@@ -983,6 +1052,92 @@ describe('commandRun', () => {
       }),
       120_000
     )
+  })
+})
+
+describe('commandRun refused launches', () => {
+  const launch = [...acct('claude2'), '--name', 'pair-no', '--', 'do it']
+  const refusedWith = (endDetail: string) => ({
+    parentExecutionId: 'exe_parent',
+    status: 'failed',
+    runtimeStatus: 'startup_failed',
+    endReason: 'startup-failed',
+    endDetail,
+  })
+
+  it.each([
+    [
+      'no local daemon is running',
+      { client: async () => null },
+      'No local daemon is running',
+    ],
+    [
+      'the daemon connection throws',
+      {
+        client: async () => {
+          throw new Error('socket permission denied')
+        },
+      },
+      'socket permission denied',
+    ],
+    [
+      'the daemon request fails',
+      {
+        client: async () => ({
+          call: vi.fn().mockRejectedValue(new Error('request timed out')),
+        }),
+      },
+      'Could not start pair-no: request timed out',
+    ],
+    [
+      'the daemon refuses to start it',
+      { started: { ok: false, error: 'The account is signed out.' } },
+      'The account is signed out.',
+    ],
+  ])('ends the execution when %s', async (_step, options, detail) => {
+    const { run, runtimeUpdate } = setup(options)
+    await run(...launch).catch(() => undefined)
+
+    expect(runtimeUpdate).toHaveBeenLastCalledWith(
+      'org_1',
+      'exe_child',
+      refusedWith(expect.stringContaining(detail) as never)
+    )
+  })
+
+  it('ends the execution when the attach worktree cannot be prepared', async () => {
+    const { run, runtimeUpdate, startTmux } = setup()
+    expect(await run('--attach', '--worktree', ...launch)).toBe(1)
+
+    expect(startTmux).not.toHaveBeenCalled()
+    expect(runtimeUpdate).toHaveBeenLastCalledWith(
+      'org_1',
+      'exe_child',
+      refusedWith(expect.any(String) as never)
+    )
+  })
+
+  const endedAtOnce = {
+    state: 'ended',
+    endReason: { reason: 'startup-failed', detail: 'Not signed in.' },
+  }
+
+  it('answers refused when the worker ended at once without a report', async () => {
+    const { run, lines } = setup({ session: endedAtOnce })
+
+    expect(await run('--json', ...launch)).toBe(1)
+    expect(JSON.parse(lines.at(-1)!)).toEqual({
+      ok: false,
+      executionId: 'exe_child',
+      state: 'refused',
+      error: 'startup-failed: Not signed in.',
+    })
+  })
+
+  it('does not wait for the start check with --no-confirm', async () => {
+    const { run } = setup({ session: endedAtOnce })
+
+    expect(await run('--no-confirm', ...launch)).toBe(0)
   })
 })
 
@@ -1082,7 +1237,16 @@ describe('commandRun --attach', () => {
 
   it('launches interactive codex without exec or --json when no prompt is passed', async () => {
     const { run, create, call, tmuxCalls, lines } = setup()
-    expect(await run('--attach', ...acct('codex1'), '--effort', 'high', '--name', 'pair-codex')).toBe(0)
+    expect(
+      await run(
+        '--attach',
+        ...acct('codex1'),
+        '--effort',
+        'high',
+        '--name',
+        'pair-codex'
+      )
+    ).toBe(0)
 
     expect(create).toHaveBeenCalledWith(
       'org_1',
@@ -1197,7 +1361,15 @@ describe('commandRun --attach', () => {
   it('fails before creating an execution if the attach account does not exist', async () => {
     const { run, create, startTmux, lines } = setup()
     expect(
-      await run('--attach', '--account', 'missing-acct', '--model', 'm', '--name', 'pair')
+      await run(
+        '--attach',
+        '--account',
+        'missing-acct',
+        '--model',
+        'm',
+        '--name',
+        'pair'
+      )
     ).toBe(1)
     expect(create).not.toHaveBeenCalled()
     expect(startTmux).not.toHaveBeenCalled()
@@ -1217,13 +1389,15 @@ describe('commandRun --attach', () => {
         throw new Error('duplicate session: pair-dup')
       },
     })
-    expect(await run('--attach', ...acct('claude2'), '--name', 'pair-dup')).toBe(1)
+    expect(
+      await run('--attach', ...acct('claude2'), '--name', 'pair-dup')
+    ).toBe(1)
     expect(call).not.toHaveBeenCalled()
     expect(runtimeUpdate).toHaveBeenCalledWith('org_1', 'exe_child', {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'crashed',
+      endReason: 'startup-failed',
       endDetail: 'duplicate session: pair-dup',
     })
     expect(lines).toEqual(['duplicate session: pair-dup'])
@@ -1231,13 +1405,15 @@ describe('commandRun --attach', () => {
 
   it('surfaces LaunchResult string errors and marks startup_failed when token issuance fails', async () => {
     const { run, runtimeUpdate, startTmux, lines } = setup({ token: null })
-    expect(await run('--attach', ...acct('claude2'), '--name', 'pair-tok')).toBe(1)
+    expect(
+      await run('--attach', ...acct('claude2'), '--name', 'pair-tok')
+    ).toBe(1)
     expect(startTmux).not.toHaveBeenCalled()
     expect(runtimeUpdate).toHaveBeenCalledWith('org_1', 'exe_child', {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'crashed',
+      endReason: 'startup-failed',
       endDetail: 'Could not issue delegation token for pair-tok: token denied',
     })
     expect(lines).toEqual([
@@ -1249,14 +1425,16 @@ describe('commandRun --attach', () => {
     const { run, runtimeUpdate, killTmux, call, lines } = setup({
       startTmux: async () => ({ pid: 4321, startTime: null }),
     })
-    expect(await run('--attach', ...acct('claude2'), '--name', 'pair-gone')).toBe(1)
+    expect(
+      await run('--attach', ...acct('claude2'), '--name', 'pair-gone')
+    ).toBe(1)
     expect(killTmux).toHaveBeenCalledWith('pair-gone')
     expect(call).not.toHaveBeenCalled()
     expect(runtimeUpdate).toHaveBeenCalledWith('org_1', 'exe_child', {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'crashed',
+      endReason: 'startup-failed',
       endDetail:
         'Attached process 4321 for pair-gone exited before registration.',
     })
@@ -1272,13 +1450,15 @@ describe('commandRun --attach', () => {
     const { run, runtimeUpdate, killTmux, lines } = setup({
       client: failingClient,
     })
-    expect(await run('--attach', ...acct('claude2'), '--name', 'pair-reg')).toBe(1)
+    expect(
+      await run('--attach', ...acct('claude2'), '--name', 'pair-reg')
+    ).toBe(1)
     expect(killTmux).toHaveBeenCalledWith('pair-reg')
     expect(runtimeUpdate).toHaveBeenLastCalledWith('org_1', 'exe_child', {
       parentExecutionId: 'exe_parent',
       status: 'failed',
       runtimeStatus: 'startup_failed',
-      endReason: 'crashed',
+      endReason: 'startup-failed',
       endDetail: 'Could not register pair-reg with local daemon: socket closed',
     })
     expect(lines).toEqual([
@@ -1300,7 +1480,14 @@ describe('commandRun --attach', () => {
       const code = await commandRun(
         customEnv,
         { log: (line) => ctx.lines.push(line) },
-        ['--attach', ...acct('claude2'), '--name', 'pair-no-cache', '--', 'check'],
+        [
+          '--attach',
+          ...acct('claude2'),
+          '--name',
+          'pair-no-cache',
+          '--',
+          'check',
+        ],
         {
           cwd,
           api: {
@@ -1423,5 +1610,143 @@ describe('callingIdentity', () => {
       role: 'orchestrator',
       source: 'reported',
     })
+  })
+})
+
+describe('eight76 run places an orchestrator by its role', () => {
+  const env = { PROJECTS_PARENT_SESSION: 'claude-code:sess-orch' }
+  beforeEach(() => {
+    for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value)
+  })
+
+  it('records the caller as launcher and starts the orchestrator with no parent', async () => {
+    const {
+      run,
+      create,
+      tmuxCalls,
+      issueDelegationToken,
+      call,
+      runtimeUpdate,
+    } = setup()
+
+    expect(
+      await run(
+        '--attach',
+        ...acct('claude2'),
+        '--name',
+        'own',
+        '--brief',
+        'impbrf_1',
+        '--type',
+        'orchestrator'
+      )
+    ).toBe(0)
+
+    expect(create.mock.calls[0]![1]).toMatchObject({
+      independent: true,
+      parentExecutionId: 'exe_parent',
+      role: 'orchestrator',
+    })
+    expect(tmuxCalls[0]!.setEnv).not.toHaveProperty('PROJECTS_PARENT_SESSION')
+    expect(tmuxCalls[0]!.env.PROJECTS_PARENT_SESSION).toBeUndefined()
+    expect(tmuxCalls[0]!.unsetEnv).toContain('PROJECTS_PARENT_SESSION')
+    expect(
+      issueDelegationToken.mock.calls[0]![1].createdByExecutionId
+    ).toBeUndefined()
+    expect(runtimeUpdate.mock.calls[0]![2].parentExecutionId).toBeUndefined()
+    const watch = call.mock.calls.find(
+      ([method]) => method === 'watch.register'
+    )
+    expect(watch![1].parentExecutionId).toBeUndefined()
+  })
+
+  it('launches an orchestrator with no calling session and starts none for it', async () => {
+    vi.stubEnv('PROJECTS_PARENT_SESSION', '')
+    const { run, create } = setup({ parent: undefined })
+
+    expect(
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'own',
+        '--brief',
+        'impbrf_1',
+        '--type',
+        'orchestrator'
+      )
+    ).toBe(0)
+
+    expect(create.mock.calls[0]![1]).toMatchObject({ independent: true })
+    expect(create.mock.calls[0]![1]).not.toHaveProperty('parentExecutionId')
+  })
+
+  it('nests an orchestrator under --parent', async () => {
+    const { run, create } = setup()
+
+    expect(
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'nested',
+        '--brief',
+        'impbrf_1',
+        '--type',
+        'orchestrator',
+        '--parent',
+        'exe_other'
+      )
+    ).toBe(0)
+
+    expect(create.mock.calls[0]![1]).not.toHaveProperty('independent')
+    expect(create.mock.calls[0]![1]).toMatchObject({
+      parentExecutionId: 'exe_other',
+    })
+  })
+
+  it('refuses an orchestrator with no Brief or Issue of its own', async () => {
+    const { run, create, lines } = setup()
+
+    expect(
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'o',
+        '--type',
+        'orchestrator',
+        '--',
+        'Do it'
+      )
+    ).toBe(2)
+    expect(lines).toEqual([
+      'An orchestrator needs --brief <id> or --issue <key> to stand on its own. To launch it under a session, pass --parent <id>.',
+    ])
+    expect(create).not.toHaveBeenCalled()
+  })
+
+  it('sends the prompt given with a Brief as the launch instructions', async () => {
+    const { run, create } = setup()
+
+    expect(
+      await run(
+        ...acct('claude2'),
+        '--name',
+        'w',
+        '--brief',
+        'impbrf_1',
+        '--',
+        'Merge main first.'
+      )
+    ).toBe(0)
+    expect(create.mock.calls[0]![1]).toMatchObject({
+      briefId: 'impbrf_1',
+      continuationNote: 'Merge main first.',
+    })
+    expect(create.mock.calls[0]![1]).not.toHaveProperty('task')
+  })
+
+  it('refuses --independent by name', () => {
+    expect(
+      parseRunArgs(['--name', 'n', '--brief', 'b', '--independent'], cwd)
+    ).toEqual({ error: 'Unknown option --independent.' })
   })
 })

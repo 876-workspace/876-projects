@@ -4,7 +4,6 @@ import {
   type TimelineState,
 } from '@/design-system/data/phase-timeline'
 import type { ReactNode } from 'react'
-import { cn } from '../../../lib/utils.js'
 import type { Result } from '@876/projects/contracts'
 import type { TrackingHealthResult } from '@876/projects/contracts'
 import { Markdown } from '@/components/ui/components/markdown'
@@ -26,6 +25,8 @@ import { BriefSizeBadge } from '../brief-size-badge.js'
 import { runLabel } from '../lib/run-label'
 import { RunTimelineWorkspace } from './timeline/run-timeline-workspace.js'
 import { TimelineHeader } from './timeline/timeline-header.js'
+import { DELIVERY_RUN_SECTIONS, resolveRunSection } from '../lib/run-sections'
+import { RunSectionTabs } from './run-section-tabs.js'
 import {
   formatTimelineDuration,
   formatTimestampUtc,
@@ -46,38 +47,6 @@ import {
   CardHeader,
   CardTitle,
 } from '@/design-system/data/card'
-
-export const DELIVERY_RUN_SECTIONS = [
-  'Overview',
-  'Plan',
-  'Steps',
-  'Tasks',
-  'Orchestration',
-  'Briefs',
-  'Reports',
-  'Decisions',
-  'Verification',
-  'Development',
-  'Runtime',
-  'Activity',
-  'Transcripts & traces',
-] as const
-
-const RUN_SECTION_GROUPS = [
-  { key: 'overview', label: 'Overview', sections: ['overview'] },
-  { key: 'work', label: 'Work', sections: ['plan', 'steps', 'tasks'] },
-  { key: 'agents', label: 'Agents', sections: ['orchestration', 'briefs'] },
-  {
-    key: 'evidence',
-    label: 'Evidence',
-    sections: ['reports', 'verification', 'decisions'],
-  },
-  {
-    key: 'more',
-    label: 'More',
-    sections: ['development', 'runtime', 'activity', 'transcripts'],
-  },
-] as const
 
 const linkClass =
   'focus-visible:outline-info -mx-1 rounded-md px-1 hover:bg-hover focus-visible:outline-2 focus-visible:outline-offset-2'
@@ -1233,112 +1202,6 @@ export function RunActivityPanel({
   )
 }
 
-export function runSectionLabels(canViewTranscripts: boolean) {
-  return DELIVERY_RUN_SECTIONS.filter(
-    (label) => label !== 'Transcripts & traces' || canViewTranscripts
-  )
-}
-
-/** The visible run section: the URL query when valid, Overview otherwise. */
-export function resolveRunSection(
-  query: DeliveryRunQuery,
-  canViewTranscripts = false
-): string {
-  const available = new Set(
-    runSectionLabels(canViewTranscripts).map((label) => label.toLowerCase())
-  )
-  return available.has(query.section ?? 'overview')
-    ? (query.section ?? 'overview')
-    : 'overview'
-}
-
-export function RunTabs({
-  runId,
-  query,
-  canViewTranscripts = false,
-  children,
-}: {
-  runId: string
-  query: DeliveryRunQuery
-  canViewTranscripts?: boolean
-  children: ReactNode
-}) {
-  const sectionLabels = runSectionLabels(canViewTranscripts)
-  const availableSections = new Set(
-    sectionLabels.map((label) => label.toLowerCase())
-  )
-  const activeSection = resolveRunSection(query, canViewTranscripts)
-  const sectionGroups = RUN_SECTION_GROUPS.map((group) => ({
-    ...group,
-    sections: group.sections.filter((section) =>
-      availableSections.has(section)
-    ),
-  })).filter((group) => group.sections.length > 0)
-  const activeGroup =
-    sectionGroups.find((group) =>
-      (group.sections as readonly string[]).includes(activeSection)
-    ) ?? sectionGroups[0]!
-  const sectionHref = (section: string) => pageHref(runId, query, section)
-
-  return (
-    <div className="min-w-0">
-      <nav aria-label="Run sections" className="mt-4 min-w-0">
-        <div className="border-line grid grid-cols-5 border-b sm:hidden">
-          {sectionGroups.map((group) => {
-            const active = group.key === activeGroup.key
-            return (
-              <Link
-                key={group.key}
-                href={sectionHref(group.sections[0]!)}
-                aria-current={active ? 'page' : undefined}
-                className={`focus-visible:outline-info text-caption flex min-h-11 min-w-0 items-center justify-center border-b-2 px-1 text-center font-medium focus-visible:outline-2 focus-visible:outline-offset-2 ${active ? 'border-fg text-fg' : 'text-fg-muted border-transparent'}`}
-              >
-                <span className="truncate">{group.label}</span>
-              </Link>
-            )
-          })}
-        </div>
-        {activeGroup.sections.length > 1 ? (
-          <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 py-2 sm:hidden">
-            {activeGroup.sections.map((section) => (
-              <Link
-                key={section}
-                href={sectionHref(section)}
-                aria-current={activeSection === section ? 'page' : undefined}
-                className={`focus-visible:outline-info text-caption min-h-10 content-center rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 ${activeSection === section ? 'text-fg font-semibold' : 'text-fg-muted'}`}
-              >
-                {sectionLabels.find((label) => label.toLowerCase() === section)}
-              </Link>
-            ))}
-          </div>
-        ) : null}
-        <div className="border-line mt-4 hidden border-b pb-1.5 sm:block">
-          <div className="flex min-w-0 [scrollbar-width:none] items-center gap-1 overflow-x-auto [&::-webkit-scrollbar]:hidden">
-            {sectionLabels.map((label) => {
-              const active = activeSection === label.toLowerCase()
-              return (
-                <Link
-                  key={label}
-                  href={sectionHref(label.toLowerCase())}
-                  aria-current={active ? 'page' : undefined}
-                  className={cn(
-                    'focus-visible:outline-info text-small flex h-8 shrink-0 items-center rounded-sm px-2.5 font-medium whitespace-nowrap transition-colors duration-180 focus-visible:outline-2 focus-visible:outline-offset-1',
-                    active
-                      ? 'bg-raised text-fg shadow-raised'
-                      : 'text-fg-muted hover:text-fg'
-                  )}
-                >
-                  {label}
-                </Link>
-              )
-            })}
-          </div>
-        </div>
-      </nav>
-      {children}
-    </div>
-  )
-}
 export function RunDetailSections({
   detail,
   query,
@@ -1400,35 +1263,34 @@ export function RunDetailSections({
         costCurrency={usageTotals.costCurrency}
         costBasis={usageTotals.costBasis}
       />
-      <RunTabs runId={detail.run.id} query={query}>
-        <section aria-label={activeLabel} className="mt-4">
-          {activeSection === 'overview' ? (
-            <RunOverviewPanel detail={detail} now={now} />
-          ) : activeSection === 'plan' ? (
-            <RunPlanPanel detail={detail} query={query} />
-          ) : activeSection === 'steps' ? (
-            <RunStepsPanel detail={detail} />
-          ) : activeSection === 'tasks' ? (
-            <RunTasksPanel detail={detail} />
-          ) : activeSection === 'orchestration' ? (
-            <RunOrchestrationPanel detail={detail} now={now} query={query} />
-          ) : activeSection === 'briefs' ? (
-            <RunBriefsPanel detail={detail} />
-          ) : activeSection === 'reports' ? (
-            <RunReportsPanel detail={detail} query={query} />
-          ) : activeSection === 'decisions' ? (
-            <RunDecisionsPanel detail={detail} />
-          ) : activeSection === 'verification' ? (
-            <RunVerificationPanel detail={detail} />
-          ) : activeSection === 'development' ? (
-            <RunDevelopmentPanel detail={detail} />
-          ) : activeSection === 'activity' ? (
-            <RunActivityPanel detail={detail} query={query} />
-          ) : (
-            <RunOverviewPanel detail={detail} now={now} />
-          )}
-        </section>
-      </RunTabs>
+      <RunSectionTabs runId={detail.run.id} />
+      <section aria-label={activeLabel} className="mt-4">
+        {activeSection === 'overview' ? (
+          <RunOverviewPanel detail={detail} now={now} />
+        ) : activeSection === 'plan' ? (
+          <RunPlanPanel detail={detail} query={query} />
+        ) : activeSection === 'steps' ? (
+          <RunStepsPanel detail={detail} />
+        ) : activeSection === 'tasks' ? (
+          <RunTasksPanel detail={detail} />
+        ) : activeSection === 'orchestration' ? (
+          <RunOrchestrationPanel detail={detail} now={now} query={query} />
+        ) : activeSection === 'briefs' ? (
+          <RunBriefsPanel detail={detail} />
+        ) : activeSection === 'reports' ? (
+          <RunReportsPanel detail={detail} query={query} />
+        ) : activeSection === 'decisions' ? (
+          <RunDecisionsPanel detail={detail} />
+        ) : activeSection === 'verification' ? (
+          <RunVerificationPanel detail={detail} />
+        ) : activeSection === 'development' ? (
+          <RunDevelopmentPanel detail={detail} />
+        ) : activeSection === 'activity' ? (
+          <RunActivityPanel detail={detail} query={query} />
+        ) : (
+          <RunOverviewPanel detail={detail} now={now} />
+        )}
+      </section>
     </div>
   )
 }

@@ -3,21 +3,18 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { ListRows, WorkProgress } from '@876/projects/contracts'
-import { projectInitials } from '@876/projects/project-identity'
 import { RESOURCE_VIEWS } from '@876/projects/views'
 
-import {
-  Avatar,
-  AvatarFallback,
-  AvatarImage,
-} from '@/design-system/primitives/avatar'
+import { EntityLabel } from '@/components/ui/components/entity-label'
 import { Badge } from '@/design-system/primitives/badge'
 import { formatDate } from '@/features/projects/format-date'
-import { ProjectMark } from '@/features/projects/project-mark'
+import { ProjectMark } from '@/design-system/primitives/project-mark'
+import { TeamMark } from '@/features/records/team-mark'
 import type { StatusTone } from '@/features/projects/status-tones'
 import { personLabel } from '@/lib/people/display'
 
 import type { ListRowContext } from './list-types'
+import { useRecordLink } from './record-link'
 
 const LINK =
   'rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-(--console-focus)'
@@ -49,12 +46,14 @@ export function RecordName({
   /** A count or marker after the name. */
   trailing?: ReactNode
 }) {
+  const linkTo = useRecordLink()
   return (
     <span className="flex min-w-0 items-center gap-2">
       {mark}
-      <span className="min-w-0 flex-1">
+      {/* Cuts a long name with an ellipsis; the padding keeps its focus ring. */}
+      <span className="-m-0.5 min-w-0 flex-1 overflow-hidden p-0.5 text-ellipsis">
         {href ? (
-          <Link href={href} className={`text-fg ${LINK}`}>
+          <Link href={linkTo(href)} className={`text-fg ${LINK}`}>
             {name}
           </Link>
         ) : (
@@ -79,18 +78,13 @@ export function PersonCell({
   empty = '—',
 }: ListRowContext & { id: string | null | undefined; empty?: string }) {
   if (!id) return <span className="text-fg-muted">{empty}</span>
-  const name = personLabel(people, id, empty)
-  const picture = avatars[id]
   return (
-    <span className="flex min-w-0 items-center gap-2">
-      <Avatar size="sm" className="size-5" aria-hidden="true">
-        {picture ? <AvatarImage src={picture} alt="" /> : null}
-        <AvatarFallback className="text-[9px]">
-          {projectInitials(name)}
-        </AvatarFallback>
-      </Avatar>
-      <span className="min-w-0 truncate">{name}</span>
-    </span>
+    <EntityLabel
+      kind="user"
+      size="sm"
+      name={personLabel(people, id, empty)}
+      imageUrl={avatars[id]}
+    />
   )
 }
 
@@ -103,10 +97,13 @@ export function RelatedCell({
   name,
   href,
   hidden,
+  mark,
 }: {
   id: string | null | undefined
   name: string | null
   href?: string
+  /** The record's mark; a project's by default. */
+  mark?: ReactNode
   /** What to say about a record the caller may not read. */
   hidden: string
 }) {
@@ -115,7 +112,9 @@ export function RelatedCell({
   return (
     <span className="flex min-w-0 items-center gap-2">
       <span aria-hidden="true" className="flex">
-        <ProjectMark name={name} className="size-5 rounded-md text-[9px]" />
+        {mark ?? (
+          <ProjectMark name={name} className="size-5 rounded-md text-[9px]" />
+        )}
       </span>
       {href ? (
         <Link href={href} className={`min-w-0 truncate ${LINK}`}>
@@ -134,7 +133,14 @@ export const TeamCell = ({
 }: {
   id: string | null | undefined
   name: string | null
-}) => <RelatedCell id={id} name={name} hidden="Private team" />
+}) => (
+  <RelatedCell
+    id={id}
+    name={name}
+    hidden="Private team"
+    mark={name === null ? undefined : <TeamMark name={name} />}
+  />
+)
 
 export const ProjectCell = ({
   id,

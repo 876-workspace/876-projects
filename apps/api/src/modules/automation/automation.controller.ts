@@ -15,6 +15,7 @@ import {
   getRequestProjectAccessScope,
   resolveProjectActor,
   resolveProjectScope,
+  type AccessibleProjectScope,
 } from '../software/project-access.js'
 import * as tenants from '../tenants/index.js'
 import * as teams from '../teams/index.js'
@@ -25,7 +26,10 @@ import * as preferences from './notification-preferences.service.js'
 import {
   createRuleBodySchema,
   drainBodySchema,
+  inboxListQuerySchema,
   listNotificationsQuerySchema,
+  markNotificationsDoneBodySchema,
+  snoozeNotificationBodySchema,
   notificationParamsSchema,
   organizationParamsSchema,
   previewRuleBodySchema,
@@ -33,6 +37,7 @@ import {
   testRuleBodySchema,
   updateRuleBodySchema,
 } from './automation.schemas.js'
+import * as repository from './automation.repository.js'
 import * as service from './automation.service.js'
 
 const testRuleWithScopeSchema = testRuleBodySchema.extend({
@@ -246,31 +251,144 @@ export async function previewRules(req: Request, res: Response) {
   )
 }
 
+/**
+ * How many of the person's notifications are unread, counting only those the
+ * list would show them in this scope.
+ */
+export async function countUnreadNotifications(
+  organizationId: string,
+  userId: string,
+  scope: AccessibleProjectScope | null
+): Promise<number> {
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant) return 0
+  if (!scope || scope.unrestricted)
+    return repository.countUnreadNotifications(tenant.id, userId)
+  const unread = await repository.listUnreadNotificationSubjects(
+    tenant.id,
+    userId
+  )
+  const visible = await notificationVisibleInScope(
+    organizationId,
+    scope,
+    unread
+  )
+  return visible.size
+}
+
+/** The caller's own Inbox: a session may only read its own `userId`. */
+function ownInboxUser(res: Response, userId: string): boolean {
+  const sessionUserId = getSessionUserId(res)
+  return !sessionUserId || sessionUserId === userId
+}
+
+function visibilityFor(
+  organizationId: string,
+  scope: AccessibleProjectScope | null
+) {
+  if (!scope || scope.unrestricted) return undefined
+  return (rows: readonly service.NotificationRowForScope[]) =>
+    notificationVisibleInScope(organizationId, scope, rows)
+}
+
 export async function listNotifications(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
-  const query = listNotificationsQuerySchema.parse(req.query)
-  const sessionUserId = getSessionUserId(res)
-  if (sessionUserId && query.userId !== sessionUserId)
+  const query = inboxListQuerySchema.parse(req.query)
+  if (!ownInboxUser(res, query.userId))
     return sendProjectsError(res, 'projects/forbidden')
   const result = await service.listNotifications(
     params.organizationId,
-    query.userId
+    query.userId,
+    {
+      ...(query.state ? { state: query.state } : {}),
+      ...(query.reason ? { reason: query.reason } : {}),
+      ...(query.cursor ? { cursor: query.cursor } : {}),
+      ...(query.limit ? { limit: query.limit } : {}),
+    },
+    visibilityFor(params.organizationId, getRequestProjectAccessScope(res))
   )
-  if (result.error === null) {
-    const scope = getRequestProjectAccessScope(res)
-    if (scope && !scope.unrestricted) {
-      const visible = await notificationVisibleInScope(
-        params.organizationId,
-        scope,
-        result.data
-      )
-      result.data = result.data.filter((_, index) => visible.has(index))
-    }
-  }
   return sendProjectsList(
     res,
     result,
     `/v1/organizations/${params.organizationId}/notifications`
+  )
+}
+
+export async function getNotificationCounts(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = listNotificationsQuerySchema.parse(req.query)
+  if (!ownInboxUser(res, query.userId))
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await service.notificationCounts(
+      params.organizationId,
+      query.userId,
+      visibilityFor(params.organizationId, getRequestProjectAccessScope(res))
+    )
+  )
+}
+
+async function notificationAction(
+  req: Request,
+  res: Response,
+  act: (input: {
+    organizationId: string
+    userId: string
+    id: string
+  }) => ReturnType<typeof service.setNotificationDone>
+) {
+  const params = notificationParamsSchema.parse(req.params)
+  const query = listNotificationsQuerySchema.parse(req.query)
+  if (!ownInboxUser(res, query.userId))
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await act({
+      organizationId: params.organizationId,
+      userId: query.userId,
+      id: params.id,
+    })
+  )
+}
+
+export function doneNotification(req: Request, res: Response) {
+  return notificationAction(req, res, (input) =>
+    service.setNotificationDone(input.organizationId, input.userId, input.id, true)
+  )
+}
+
+export function undoneNotification(req: Request, res: Response) {
+  return notificationAction(req, res, (input) =>
+    service.setNotificationDone(input.organizationId, input.userId, input.id, false)
+  )
+}
+
+export function snoozeNotification(req: Request, res: Response) {
+  const body = snoozeNotificationBodySchema.parse(req.body)
+  return notificationAction(req, res, (input) =>
+    service.snoozeNotification(
+      input.organizationId,
+      input.userId,
+      input.id,
+      body.until
+    )
+  )
+}
+
+export async function markNotificationsDone(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const query = listNotificationsQuerySchema.parse(req.query)
+  const body = markNotificationsDoneBodySchema.parse(req.body ?? {})
+  if (!ownInboxUser(res, query.userId))
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await service.markNotificationsDone(
+      params.organizationId,
+      query.userId,
+      body
+    )
   )
 }
 
@@ -296,7 +414,8 @@ export async function readNotification(req: Request, res: Response) {
   }
   const result = await service.readNotification(
     params.organizationId,
-    params.id
+    params.id,
+    getSessionUserId(res) ?? undefined
   )
   return sendProjectsResult(res, result)
 }

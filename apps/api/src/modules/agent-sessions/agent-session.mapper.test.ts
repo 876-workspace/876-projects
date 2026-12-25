@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   liveActivity,
   mapSession,
+  sessionRunSteps,
   sessionTree,
   titleCandidates,
   UNPLANNED_ACTOR_ID,
@@ -337,7 +338,7 @@ describe('mapSession runtimeSummary', () => {
       observerHealth: null,
       openTurnStartedAt: null,
       currentTool: null,
-      filesTouched: { count: 0, recent: [] },
+      filesTouched: { count: null, recent: [] },
       tokens: null,
       lastActivityAt: null,
       waiting: null,
@@ -1180,14 +1181,22 @@ describe('liveActivity', () => {
   it('shows no live activity once the session ended', () => {
     expect(liveActivity(waiting, 'ended', quiet)).toBeNull()
     expect(
-      liveActivity({ ...waiting, kind: 'editing', text: 'Editing layout.tsx' }, 'ended', quiet)
+      liveActivity(
+        { ...waiting, kind: 'editing', text: 'Editing layout.tsx' },
+        'ended',
+        quiet
+      )
     ).toBeNull()
   })
 
   it("follows a stream-json worker's tool events over an older stored line", () => {
     expect(
       liveActivity(waiting, 'active', {
-        currentTool: { name: 'Edit', category: null, startedAt: '2026-12-20T15:05:00.000Z' },
+        currentTool: {
+          name: 'Edit',
+          category: null,
+          startedAt: '2026-12-20T15:05:00.000Z',
+        },
         workSignalAt: '2026-12-20T15:05:00.000Z',
       })
     ).toEqual({
@@ -1199,7 +1208,11 @@ describe('liveActivity', () => {
     })
     expect(
       liveActivity(null, 'active', {
-        currentTool: { name: 'Bash', category: 'build', startedAt: '2026-12-20T15:05:00.000Z' },
+        currentTool: {
+          name: 'Bash',
+          category: 'build',
+          startedAt: '2026-12-20T15:05:00.000Z',
+        },
         workSignalAt: null,
       })?.kind
     ).toBe('running')
@@ -1218,5 +1231,56 @@ describe('liveActivity', () => {
         workSignalAt: '2026-12-20T15:00:20.000Z',
       })
     ).toEqual(waiting)
+  })
+})
+
+describe('sessionRunSteps', () => {
+  const steps = [
+    { id: 'step-1', status: 'planned' },
+    { id: 'step-2', status: 'ready' },
+    { id: 'step-3', status: 'completed' },
+  ]
+  const worker = (extra: Record<string, unknown>) =>
+    ({
+      parentExecutionId: 'root',
+      stepId: null,
+      finishedAt: null,
+      sessionOutcome: null,
+      run: { status: 'implementing', steps },
+      ...extra,
+    }) as unknown as Parameters<typeof sessionRunSteps>[0]
+  const ended = (sessionOutcome: string) => ({
+    finishedAt: 10n,
+    sessionOutcome,
+  })
+
+  it("prefers a worker's own step to its Brief's, running while it is live", () => {
+    const brief = { stepId: 'step-2' }
+    expect(sessionRunSteps(worker({ brief }), 'brief')).toEqual([
+      { id: 'step-2', status: 'running' },
+    ])
+    expect(
+      sessionRunSteps(worker({ brief, stepId: 'step-1' }), 'brief')
+    ).toEqual([{ id: 'step-1', status: 'running' }])
+  })
+
+  it('completes the step of a completed worker and keeps every other one', () => {
+    const status = (extra: Record<string, unknown>) =>
+      sessionRunSteps(worker(extra), 'brief')[0]?.status
+    expect(status({ stepId: 'step-1', ...ended('completed') })).toBe(
+      'completed'
+    )
+    expect(status({ stepId: 'step-1', ...ended('failed') })).toBe('planned')
+    expect(status({ stepId: 'step-3', ...ended('failed') })).toBe('completed')
+    expect(
+      status({ stepId: 'step-1', run: { status: 'completed', steps } })
+    ).toBe('planned')
+  })
+
+  it('gives a worker without a Brief no steps and a root the whole plan', () => {
+    expect(sessionRunSteps(worker({ stepId: 'step-1' }), null)).toEqual([])
+    expect(sessionRunSteps(worker({ parentExecutionId: null }), null)).toBe(
+      steps
+    )
   })
 })

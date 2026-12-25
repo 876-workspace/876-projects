@@ -13,7 +13,10 @@ export async function getTimeOperatorClient(
   config: Config,
   suppliedClient?: Pick<ProjectsOperatorClient, 'host'>
 ): Promise<{
-  entries: Pick<TimeOperations['entries'], 'list' | 'create'>
+  entries: Pick<
+    TimeOperations['entries'],
+    'list' | 'create' | 'retrieve' | 'update' | 'delete'
+  >
 } | null> {
   const client =
     suppliedClient ??
@@ -25,8 +28,15 @@ export async function getTimeOperatorClient(
   const configuration = await client.host.timeConfiguration()
   if (configuration.error) {
     const failure = { data: null, error: configuration.error }
+    const fail = async () => failure
     return {
-      entries: { list: async () => failure, create: async () => failure },
+      entries: {
+        list: fail,
+        create: fail,
+        retrieve: fail,
+        update: fail,
+        delete: fail,
+      },
     }
   }
   if (!configuration.data.enabled) return null

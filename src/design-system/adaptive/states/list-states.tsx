@@ -21,15 +21,17 @@ type StateProps = {
   title: React.ReactNode
   description?: React.ReactNode
   action?: StateAction
+  /** The way to the other records, when the view leaves some out. */
+  otherAction?: StateAction
   className?: string
 }
 
 /**
  * The frame every list state shares (D12): an icon tile, a title, one line
- * and at most one action. Inside the list frame on medium and expanded;
- * centred above the dock with a full-width action on compact (`.ds-state`).
- * It announces itself (`role="status"`, errors `role="alert"`) and never
- * moves focus.
+ * and at most one action, plus the way out of a view that leaves rows out.
+ * Inside the list frame on medium and expanded; centred above the dock with a
+ * full-width action on compact (`.ds-state`). It announces itself
+ * (`role="status"`, errors `role="alert"`) and never moves focus.
  */
 function ListState({
   slot,
@@ -38,6 +40,7 @@ function ListState({
   title,
   description,
   action,
+  otherAction,
   className,
 }: StateProps) {
   return (
@@ -55,6 +58,7 @@ function ListState({
         <p className="ds-state-description">{description}</p>
       ) : null}
       {action ? <StateActionButton action={action} /> : null}
+      {otherAction ? <StateActionButton action={otherAction} /> : null}
     </div>
   )
 }
@@ -88,12 +92,14 @@ export function EmptyState({
   title,
   description,
   action,
+  otherAction,
   className,
 }: {
   icon?: React.ReactNode
   title: React.ReactNode
   description?: React.ReactNode
   action?: StateAction
+  otherAction?: StateAction
   className?: string
 }) {
   return (
@@ -104,6 +110,7 @@ export function EmptyState({
       title={title}
       description={description}
       action={action}
+      otherAction={otherAction}
       className={className}
     />
   )

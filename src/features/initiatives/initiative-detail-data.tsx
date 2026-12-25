@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation'
 import { loadMemberLabels } from '@/features/projects/member-labels'
 import { requireProjectsContext } from '@/lib/auth/require-projects-context'
 import { projects } from '@/lib/clients/projects'
+import { loadInitiative } from '@/lib/records/loaders'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
 import { fromInitiativeEvent } from '@/features/activity/activity-sources'
@@ -10,16 +11,6 @@ import { RecentActivity } from '@/features/activity/recent-activity'
 import { toActivityEntries } from '@/features/activity/to-activity-entry'
 import { InitiativeResources } from './initiative-resources'
 import { InitiativeHeader } from './initiative-header'
-import { initiativeRecordActions } from './initiative-actions'
-import {
-  HEALTH_LABEL,
-  PRIORITY_LABEL,
-  STATUS_LABEL,
-  initiativeHealthTone,
-} from './initiative-display'
-import { RecordDetail } from '@/design-system/adaptive/record-detail/record-detail'
-import { IconTile } from '@/design-system/primitives/icon-tile'
-import { SparklesIcon } from '@/components/ui/icons'
 import { InitiativeProgress } from './initiative-progress'
 import { InitiativeLifecycleActions } from './initiative-lifecycle-actions'
 import { InitiativeProjects } from './initiative-projects'
@@ -37,10 +28,7 @@ export async function InitiativeDetailData({
   canEdit: boolean
 }) {
   const { orgId, userId } = await requireProjectsContext()
-  const initiativeResult = await projects.initiatives.retrieve(
-    orgId,
-    initiativeId
-  )
+  const initiativeResult = await loadInitiative(orgId, initiativeId)
   if (initiativeResult.error?.code === 'projects/initiative-not-found')
     notFound()
   if (initiativeResult.error || !initiativeResult.data)
@@ -142,34 +130,7 @@ export async function InitiativeDetailData({
     null
 
   return (
-    <RecordDetail.Root className="flex min-w-0 flex-col gap-6">
-      <RecordDetail.Header
-        media={
-          <IconTile tone="amber" variant="solid" size="xl">
-            <SparklesIcon aria-hidden="true" />
-          </IconTile>
-        }
-        title={initiative.name}
-        back={{ href: '/initiatives', label: 'Initiatives' }}
-        status={
-          initiative.archivedAt
-            ? { label: 'Archived', tone: 'neutral' }
-            : initiative.health === 'at-risk' ||
-                initiative.health === 'off-track'
-              ? {
-                  label: HEALTH_LABEL[initiative.health],
-                  tone: initiativeHealthTone(initiative.health),
-                }
-              : null
-        }
-        meta={[
-          STATUS_LABEL[initiative.status],
-          initiative.priority === 'none'
-            ? null
-            : PRIORITY_LABEL[initiative.priority],
-        ]}
-        actions={initiativeRecordActions({ id: initiative.id, canEdit })}
-      />
+    <div className="flex min-w-0 flex-col gap-6">
       {canEdit ? <InitiativeLifecycleActions initiative={initiative} /> : null}
       {loadError ? (
         <Callout
@@ -231,6 +192,6 @@ export async function InitiativeDetailData({
           error={activityResult.error?.message}
         />
       </div>
-    </RecordDetail.Root>
+    </div>
   )
 }

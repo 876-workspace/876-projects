@@ -1,8 +1,10 @@
+import type { AgentTypeDefinition } from '@876/projects/agent-types'
+import { readOnlyLaunch } from './daemon/launch/agent-type.js'
 import { BRIEF_ENV, PARENT_SESSION_ENV } from '@876/projects/agent-lineage'
 import { HARNESS_LAUNCH_PROFILES } from '@876/projects/ai-catalog/seed'
 
 import {
-  buildWorkerPreamble,
+  buildLaunchPreamble,
   type WorkerPreambleParams,
 } from './daemon/launch/worker-prompt.js'
 import {
@@ -20,7 +22,8 @@ import {
 } from './daemon/launch-target.js'
 import { headlessInstallEnv, ROOT_SANDBOX_ENV } from './daemon/root-sandbox.js'
 import type { HostEnvironment } from './env.js'
-import { launchHarnessId } from './harness.js'
+import { workerPromptInput } from './harnesses/worker-prompt-input.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import { findBinary } from './harnesses/shared.js'
 import {
   buildDelegatedHarnessCommand,
@@ -47,6 +50,8 @@ export type NativeWorkerCommandInput = {
   brief: WorkerPreambleParams['brief']
   cwd: string
   continuationNote?: string | null
+  /** The launch's agent type; decides the instructions. */
+  type: AgentTypeDefinition
   parentExecutionId: string
   taskId: string
   /** What the caller asked for. */
@@ -119,8 +124,12 @@ export async function buildNativeWorkerCommand(
         route.rawModelIdentifier === route.model ? route.effort : undefined,
       access:
         access === 'standard' ? 'standard' : headlessAccessFor(route.harness),
+      ...(readOnlyLaunch(input.type, route.harness).readOnly
+        ? { readOnly: true }
+        : {}),
     },
-    buildWorkerPreamble({
+    buildLaunchPreamble({
+      type: input.type,
       brief: input.brief,
       cwd: input.cwd,
       continuationNote: input.continuationNote,
@@ -140,6 +149,11 @@ export async function buildNativeWorkerCommand(
   const installEnvPairs = Object.entries(installEnv)
     .filter(([name]) => installKeys.has(name))
     .map(([name, value]) => `${name}=${quote(value)}`)
+  const workerCommand = await workerPromptInput(
+    command,
+    route.harness,
+    input.env.homeDir
+  )
   return [
     'env',
     ...[
@@ -150,6 +164,6 @@ export async function buildNativeWorkerCommand(
     `${BRIEF_ENV}=${quote(input.brief.id)}`,
     `${PARENT_SESSION_ENV}=${quote(input.parentExecutionId)}`,
     ...installEnvPairs,
-    ...command.map(quote),
+    ...workerCommand.map(quote),
   ].join(' ')
 }

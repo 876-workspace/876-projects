@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import {
   mkdirSync,
@@ -1417,6 +1418,58 @@ describe('doctor', () => {
         .filter((c) => c.name.endsWith('build provenance'))
         .map((c) => c.ok)
     ).toEqual([true, true])
+  })
+
+  it('checks the MCP build in the checkout the running command comes from', async () => {
+    const h = home()
+    const checkout = (name: string, stale: boolean) => {
+      const repo = join(h, name)
+      const mcp = join(repo, 'mcp')
+      mkdirSync(join(mcp, 'dist'), { recursive: true })
+      writeFileSync(
+        join(mcp, 'package.json'),
+        JSON.stringify({ name: '@876/projects-mcp', version: '0.1.0' })
+      )
+      writeFileSync(join(mcp, 'index.ts'), 'export const value = 1\n')
+      const git = (...args: string[]) =>
+        execFileSync('git', args, { cwd: repo, encoding: 'utf8' }).trim()
+      git('init', '-q')
+      git('config', 'user.email', 'test@876.test')
+      git('config', 'user.name', 'Test')
+      git('add', '.')
+      git('commit', '-q', '-m', 'base')
+      const built = git('rev-parse', '--short=12', 'HEAD')
+      writeFileSync(join(mcp, 'dist', '.build-revision'), `${built}\n`)
+      if (stale) {
+        writeFileSync(join(mcp, 'index.ts'), 'export const value = 2\n')
+        git('add', '.')
+        git('commit', '-q', '-m', 'newer')
+      }
+      git('update-ref', 'refs/remotes/origin/main', 'HEAD')
+      return repo
+    }
+    try {
+      const running = checkout('running', false)
+      const other = checkout('other', true)
+      const fetchMock = (async () =>
+        new Response('', { status: 200 })) as unknown as typeof fetch
+      const checks = await runDoctor(
+        envFor(h),
+        fetchMock,
+        undefined,
+        {
+          repoDir: running,
+          cli: { status: 'unknown' },
+          mcp: { status: 'unknown' },
+        },
+        { env: { PROJECTS_MCP_SOURCE: other } }
+      )
+      expect(checks.find((check) => check.name === 'mcp build')).toMatchObject({
+        ok: true,
+      })
+    } finally {
+      rmSync(h, { recursive: true, force: true })
+    }
   })
 })
 

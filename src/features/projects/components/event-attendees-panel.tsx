@@ -1,10 +1,10 @@
 'use client'
 
+import { UserAvatar } from '@/components/ui/components/user-avatar'
 import type { AttendeeResponse, EventAttendee } from '@876/projects/contracts'
 import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 
-import { Avatar, AvatarFallback } from '@/design-system/primitives/avatar'
 import { Badge } from '@/design-system/primitives/badge'
 import type { StatusTone } from '@/features/projects/status-tones'
 import { eventsClient } from '@/lib/client/events'
@@ -18,7 +18,6 @@ import {
 } from '@/design-system/data/card'
 import { Callout } from '@/design-system/data/callout'
 import { Button } from '@/design-system/primitives/button'
-import { initialsOf } from './event-summary-helpers'
 
 const RESPONSE_LABELS: Record<string, string> = {
   invited: 'Invited',
@@ -107,9 +106,7 @@ export function EventAttendeesPanel({
                 className="text-small flex flex-wrap items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
               >
                 <span className="text-fg flex min-w-0 items-center gap-2.5">
-                  <Avatar size="sm">
-                    <AvatarFallback>{initialsOf(name)}</AvatarFallback>
-                  </Avatar>
+                  <UserAvatar name={name} />
                   <span className="truncate font-medium">{name}</span>
                   <Badge
                     variant="dot"

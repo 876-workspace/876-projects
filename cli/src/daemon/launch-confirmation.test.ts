@@ -109,6 +109,40 @@ describe('confirmLaunch', () => {
     expect(result).toEqual({ status: 'failed', reason })
   })
 
+  const running = {
+    processStatus: 'running',
+    runtime: { pid: 42, machineId: 'm' },
+  }
+  it.each([
+    [
+      'ends at once without a report',
+      { state: 'ended', summary: 'Ended early' },
+      'failed',
+    ],
+    [
+      'ends at once after filing its report',
+      { state: 'ended', report: { synthetic: false } },
+      'running',
+    ],
+    ['is still running', running, 'running'],
+  ])(
+    'watches a running worker that %s',
+    async (_case, later, status) => {
+      const result = await confirmLaunch({
+        retrieve: vi
+          .fn()
+          .mockResolvedValueOnce({ data: running })
+          .mockResolvedValue({ data: later }),
+        timeoutMs: 30_000,
+        settleMs: 15_000,
+        local: true,
+        pidAlive: () => true,
+        ...clock(),
+      })
+      expect(result.status).toBe(status)
+    }
+  )
+
   it('times out unconfirmed and keeps polling through errors', async () => {
     const retrieve = vi.fn().mockRejectedValue(new Error('offline'))
     const result = await confirmLaunch({

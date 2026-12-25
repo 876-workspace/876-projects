@@ -187,6 +187,14 @@
         "confirm": {
           "type": "boolean",
           "description": "Required for irreversible actions."
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "short",
+            "detail"
+          ],
+          "description": "detail returns the full record of a one-item write."
         }
       },
       "required": [
@@ -300,6 +308,14 @@
             "orchestrator"
           ],
           "description": "On start."
+        },
+        "view": {
+          "type": "string",
+          "enum": [
+            "short",
+            "detail"
+          ],
+          "description": "detail also returns the accounts and machines."
         },
         "issue": {
           "type": "string",

@@ -3,7 +3,8 @@ import { resolveDelegationApi } from './daemon/delegations.js'
 import { resolveHarnessModels } from './daemon/preflight.js'
 import type { HostEnvironment } from './env.js'
 import { discoverHarnesses } from './harnesses/index.js'
-import { launchHarnessId, type HarnessId } from './harness.js'
+import { type HarnessId } from './harness.js'
+import { launchHarnessId } from '@876/projects/ai-catalog/seed'
 import {
   launchableModels,
   loadCatalog,

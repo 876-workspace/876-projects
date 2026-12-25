@@ -1,3 +1,4 @@
+import { harnessCatalogKey } from '@876/projects/ai-catalog/seed'
 import { createHash } from 'node:crypto'
 import { isDeepStrictEqual } from 'node:util'
 import type {
@@ -48,6 +49,12 @@ import {
   releaseLapsed,
 } from '../issue-claims/index.js'
 import { isHandoffSession } from '../delivery/handoff-runtime.js'
+import { moveLineage } from './agent-session.lineage.js'
+import {
+  NO_TAKEOVER,
+  takeOverIdleSessions,
+  withTakeoverWarning,
+} from './agent-session.takeover.js'
 import { pruneUsageHistoryIfDue } from '../delivery/delivery.usage-history.js'
 import {
   liveObservedExecutionIds,
@@ -58,6 +65,7 @@ import { recordEndCheckpointSafely } from '../plans/index.js'
 import { missingChangesetNotices } from '../releases/index.js'
 import { createRunTaskInTransaction } from '../run-tasks/index.js'
 import { UNPLANNED_ACTOR_ID } from '../delivery/delivery.lifecycle.js'
+import { OPEN_COMPLETION_BRIEF_STATUSES } from '../delivery/delivery.completion.js'
 import { setOpenRunCreatorIfMissing } from '../delivery/delivery.run-creator-service.js'
 import { deriveRunAttempts } from '../delivery/delivery.attempt-service.js'
 import { deriveRunMilestones } from '../delivery/delivery.milestone-service.js'
@@ -126,10 +134,16 @@ async function recordStage(
   )
 }
 
-/** Server-written phase checkpoints; a failure never fails the caller. */
+/**
+ * After sessions ended: write their phase checkpoints and close the Runs that
+ * are finished. A failure never fails the caller.
+ */
 async function checkpointEnded(tenantId: string, executionIds: string[]) {
-  if (tenantId && executionIds.length)
-    await recordEndCheckpointSafely(tenantId, executionIds)
+  if (!tenantId || !executionIds.length) return
+  await recordEndCheckpointSafely(tenantId, executionIds)
+  const { closeRunsOfEndedSessionsSafely } =
+    await import('../delivery/delivery.run-auto-close.js')
+  await closeRunsOfEndedSessionsSafely(tenantId, executionIds)
 }
 
 async function execute<T>(
@@ -648,6 +662,47 @@ export async function countActiveAgentSessions(
   return (await listActiveAgentSessions(input)).length
 }
 
+/**
+ * Titles the launcher of each top-level session that has one. A launcher may be
+ * outside the loaded tree; one on another project keeps its title to itself,
+ * since the reader may not have that project.
+ */
+async function nameLaunchers(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  tree: AgentSession[],
+  rows: SessionRow[]
+) {
+  const launched = tree.filter((session) => session.launchedBy)
+  if (!launched.length) return
+  const ids = [
+    ...new Set(launched.map((session) => session.launchedBy!.sessionId)),
+  ]
+  const loaded = new Map(rows.map((row) => [row.id, row]))
+  const missing = ids.filter((id) => !loaded.has(id))
+  const found = missing.length
+    ? await tx.execution.findMany({
+        where: { tenantId, id: { in: missing } },
+        select: {
+          id: true,
+          sessionTitle: true,
+          run: { select: { projectId: true } },
+        },
+      })
+    : []
+  const launchers = new Map(
+    [...found, ...ids.flatMap((id) => loaded.get(id) ?? [])].map((row) => [
+      row.id,
+      row,
+    ])
+  )
+  for (const session of launched) {
+    const launcher = launchers.get(session.launchedBy!.sessionId)
+    if (launcher?.run.projectId === session.projectId)
+      session.launchedBy!.title = launcher.sessionTitle
+  }
+}
+
 /** What a tree shows beyond its rows, already read by the caller. */
 type LoadedTreeInputs = Omit<treeRepository.SessionDetails, 'rows'> & {
   milestones: ReturnType<typeof deriveRunMilestones>
@@ -712,6 +767,7 @@ export function treeWithReports(
           // A synthetic recovery report speaks for 876, not the worker: its
           // summary is never the session's subtitle (PROJ-214).
           summary: report.kind === 'recovery' ? null : (report.summary ?? null),
+          ...(report.kind === 'recovery' ? { synthetic: true } : {}),
           submittedAt: new Date(
             Number(report.submittedAt) * 1000
           ).toISOString(),
@@ -879,19 +935,18 @@ async function treesOf(
     chosen,
     digesting
   )
-  const tree = treeWithReports(
-    chosen.outlines.map(({ row }) => details.rows.get(row.id) ?? row),
-    {
-      ...details,
-      milestones: deriveRunMilestones(
-        organizationId,
-        runIds,
-        evidence.milestones
-      ),
-      attempts: deriveRunAttempts(runIds, evidence.attempts),
-      at: chosen.at,
-    }
-  )
+  const rows = chosen.outlines.map(({ row }) => details.rows.get(row.id) ?? row)
+  const tree = treeWithReports(rows, {
+    ...details,
+    milestones: deriveRunMilestones(
+      organizationId,
+      runIds,
+      evidence.milestones
+    ),
+    attempts: deriveRunAttempts(runIds, evidence.attempts),
+    at: chosen.at,
+  })
+  await nameLaunchers(tx, tenantId, tree, rows)
   const numbers = briefAttemptNumbers(chosen.attempts)
   for (const session of flatten(tree))
     session.attempt = numbers.get(session.id) ?? null
@@ -1519,6 +1574,37 @@ async function onStandingIssue(
   )
 }
 
+/**
+ * A session moved to another project takes its open runtime bindings and
+ * their observers along; the observer remembers the old project so that
+ * events sent before the move are still accepted.
+ */
+async function moveRuntimeProject(
+  tx: Prisma.TransactionClient,
+  tenantId: string,
+  executionId: string,
+  fromProjectId: string,
+  toProjectId: string
+) {
+  if (fromProjectId === toProjectId) return
+  const bindings = await tx.runtimeSessionBinding.findMany({
+    where: { tenantId, executionId, endedAt: null },
+    select: { observerInstanceId: true },
+  })
+  if (!bindings.length) return
+  await tx.runtimeSessionBinding.updateMany({
+    where: { tenantId, executionId, endedAt: null },
+    data: { projectId: toProjectId },
+  })
+  await tx.runtimeObserverInstance.updateMany({
+    where: {
+      tenantId,
+      id: { in: [...new Set(bindings.map((row) => row.observerInstanceId))] },
+    },
+    data: { projectId: toProjectId, movedFromProjectId: fromProjectId },
+  })
+}
+
 /** Moves ad-hoc session tasks and attempts created on the old Run/Issue to the new Run/Issue. */
 async function moveSessionTasks(
   tx: Prisma.TransactionClient,
@@ -1694,6 +1780,21 @@ export async function start(
     tenantId: string
   ) => {
     const timestamp = now()
+    let takeover = NO_TAKEOVER
+    const takeOver = async (
+      successorId: string,
+      runId: string,
+      role: string | null | undefined
+    ) => {
+      if (input.unplanned || normalizeExecutionRole(role) !== 'orchestrator')
+        return
+      takeover = await takeOverIdleSessions(tx, tenantId, {
+        successorId,
+        runId,
+        actorUserId,
+        timestamp,
+      })
+    }
     if (input.nativeRef)
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`native-session:${tenantId}:${input.nativeRef}`}, 0))`
     const existingByRef = input.nativeRef
@@ -1768,6 +1869,14 @@ export async function start(
           ...identityPatch(input.identity, existingByRef),
         },
       })
+      if (moved)
+        await moveRuntimeProject(
+          tx,
+          tenantId,
+          existingByRef.id,
+          existingByRef.run.projectId,
+          moved.projectId
+        )
       if (moved && moved.issueId !== previousIssueId) {
         await moveSessionTasks(
           tx,
@@ -1836,6 +1945,13 @@ export async function start(
         input,
         timestamp
       )
+      // Only an arrival: starting again on its own Run takes nothing over.
+      if (moved && (reroot || moved.runId !== previousRunId))
+        await takeOver(
+          existingByRef.id,
+          moved.runId,
+          input.identity?.role ?? existingByRef.role
+        )
       const session = await sessionById(
         tx,
         tenantId,
@@ -1843,7 +1959,7 @@ export async function start(
         existingByRef.id
       )
       return {
-        session,
+        session: withTakeoverWarning(session, takeover),
         url: sessionWebUrl(existingByRef.id),
         workerBrief: workerBrief(
           existingByRef.parentExecutionId ? existingByRef.id : '{sessionId}',
@@ -1883,9 +1999,9 @@ export async function start(
             return fail('agent-sessions/project-required', {
               param: 'projectKey',
             })
-          const refHarness = input.parent.nativeRef
-            .slice(0, input.parent.nativeRef.indexOf(':'))
-            .toLowerCase()
+          const refHarness = harnessCatalogKey(
+            input.parent.nativeRef.slice(0, input.parent.nativeRef.indexOf(':'))
+          )
           const createdParent = await createRootSessionFromContext(
             tx,
             tenantId,
@@ -1898,6 +2014,11 @@ export async function start(
               timestamp,
               createdByUserId,
             }
+          )
+          await takeOver(
+            createdParent.executionId,
+            createdParent.runId,
+            'orchestrator'
           )
           parent = (await repository.retrieveParent(
             tx,
@@ -2086,9 +2207,10 @@ export async function start(
       })
     }
     await attachSessionRuntime(tx, tenantId, id, input, timestamp)
+    if (!parent) await takeOver(id, runId!, input.identity?.role)
     const session = await sessionById(tx, tenantId, organizationId, id)
     return {
-      session,
+      session: withTakeoverWarning(session, takeover),
       url: sessionWebUrl(id),
       workerBrief: workerBrief(
         parent ? id : '{sessionId}',
@@ -2190,22 +2312,35 @@ export async function status(
 
 /**
  * Moves a live session (and its subtree's depth) under another live session
- * of the same project. Lineage only: Run membership stays as it is (D09).
+ * of the organization, or with `null` to the top level, where the session it
+ * left is recorded as its launcher. Lineage only: Run membership stays as it
+ * is (D09). Its open Issue claims and execution request follow it. A parent on
+ * another project needs `canWrite` for that project.
  */
 async function reparent(
   tx: Prisma.TransactionClient,
   tenantId: string,
   row: SessionRow,
-  parentId: string
+  parentId: string | null,
+  canWrite: (projectId: string) => boolean
 ) {
+  if (parentId === null) {
+    await moveLineage(tx, tenantId, row, null, 0)
+    return
+  }
   const invalid = () =>
     fail('agent-sessions/invalid-parent', { param: 'parentId' })
   if (parentId === row.id) return invalid()
   const parent = await repository.retrieve(tx, tenantId, parentId)
-  if (!parent) return fail('agent-sessions/not-found', { param: 'parentId' })
+  // Without access to its project a parent reads as one that does not exist.
+  if (
+    !parent ||
+    (parent.run.projectId !== row.run.projectId &&
+      !canWrite(parent.run.projectId))
+  )
+    return fail('agent-sessions/not-found', { param: 'parentId' })
   if (parent.finishedAt || parent.sessionOutcome)
     return fail('agent-sessions/ended', { param: 'parentId' })
-  if (parent.run.projectId !== row.run.projectId) return invalid()
   // Walk the new parent's ancestors: reaching this session would be a cycle.
   const seen = new Set<string>()
   let cursor: string | null = parent.parentExecutionId
@@ -2223,30 +2358,7 @@ async function reparent(
   const depth = parent.delegationDepth + 1
   if (depth > (parent.run.delegationMaxDepth ?? 2))
     fail('agent-sessions/depth-exceeded', { param: 'parentId' })
-  const delta = depth - row.delegationDepth
-  await tx.execution.update({
-    where: { id: row.id },
-    data: { parentExecutionId: parent.id, delegationDepth: depth },
-  })
-  if (delta === 0) return
-  let level = [row.id]
-  const moved = new Set(level)
-  while (level.length) {
-    const children: { id: string; delegationDepth: number }[] =
-      await tx.execution.findMany({
-        where: { tenantId, parentExecutionId: { in: level } },
-        select: { id: true, delegationDepth: true },
-      })
-    const next = children.filter((child) => !moved.has(child.id))
-    for (const child of next) {
-      moved.add(child.id)
-      await tx.execution.update({
-        where: { id: child.id },
-        data: { delegationDepth: child.delegationDepth + delta },
-      })
-    }
-    level = next.map((child) => child.id)
-  }
+  await moveLineage(tx, tenantId, row, parent.id, depth)
 }
 
 export async function update(
@@ -2275,7 +2387,9 @@ export async function update(
       input.tasks?.flatMap((task) => (task.issueId ? [task.issueId] : [])) ?? []
     ),
   ]
-  if (hasPlacement || taskIssueRefs.length) {
+  const newParentId = options?.canWriteProject ? input.parentId : null
+  let parentProjectId: string | null = null
+  if (hasPlacement || taskIssueRefs.length || newParentId) {
     const tenant = await resolveEnabledTenant(organizationId)
     if (tenant.error)
       return {
@@ -2294,6 +2408,11 @@ export async function update(
       }
       for (const ref of taskIssueRefs)
         taskIssues.set(ref, await resolveIssue(tenant.data.id, ref))
+      if (newParentId)
+        parentProjectId = await repository.projectOfSession(
+          tenant.data.id,
+          newParentId
+        )
     } catch (error) {
       if (error instanceof SessionError)
         return { data: null, error: getError(error.code, error.options) }
@@ -2304,6 +2423,7 @@ export async function update(
   // session transaction; the locked row still determines which grant matters.
   const candidateProjects = new Set([
     ...(targetContext ? [targetContext.project.id] : []),
+    ...(parentProjectId ? [parentProjectId] : []),
     ...[...taskIssues.values()].flatMap((issue) =>
       issue?.projectId ? [issue.projectId] : []
     ),
@@ -2477,7 +2597,7 @@ export async function update(
       input.parentId !== undefined &&
       input.parentId !== row.parentExecutionId
     )
-      await reparent(tx, tenantId, row, input.parentId)
+      await reparent(tx, tenantId, row, input.parentId, canWrite)
     const stageChanged =
       input.stage && input.stage !== (row.sessionStage ?? 'implementing')
     const previousRunId = row.runId
@@ -2493,6 +2613,13 @@ export async function update(
       },
     })
     if (moved) {
+      await moveRuntimeProject(
+        tx,
+        tenantId,
+        id,
+        row.run.projectId,
+        moved.projectId
+      )
       await moveSessionTasks(
         tx,
         row,
@@ -2585,7 +2712,25 @@ export async function update(
         : { ...row, role: input.identity?.role ?? row.role }
       await replaceTasks(tx, taskRow, input.tasks, timestamp, taskIssues)
     }
-    return sessionById(tx, tenantId, organizationId, id)
+    const arrived =
+      moved &&
+      moved.runId !== previousRunId &&
+      !row.parentExecutionId &&
+      !input.parentId &&
+      normalizeExecutionRole(input.identity?.role ?? row.role) ===
+        'orchestrator'
+    const takeover = arrived
+      ? await takeOverIdleSessions(tx, tenantId, {
+          successorId: id,
+          runId: moved!.runId,
+          actorUserId: options?.actorUserId,
+          timestamp,
+        })
+      : NO_TAKEOVER
+    return withTakeoverWarning(
+      await sessionById(tx, tenantId, organizationId, id),
+      takeover
+    )
   })
 }
 /**
@@ -2775,7 +2920,22 @@ export async function end(
               select: { id: true },
             })
           : null
-      if (handingOff || standing || otherLiveRoot) {
+      // PROJ-266: open Briefs keep the Run, or nobody could launch them.
+      const openBrief =
+        !handingOff &&
+        !standing &&
+        !otherLiveRoot &&
+        typeof tx.brief?.findFirst === 'function'
+          ? await tx.brief.findFirst({
+              where: {
+                tenantId,
+                runId: row.runId,
+                status: { in: OPEN_COMPLETION_BRIEF_STATUSES },
+              },
+              select: { id: true },
+            })
+          : null
+      if (handingOff || standing || otherLiveRoot || openBrief) {
         // A handoff ends this execution, not the Run that owns the plan. The
         // next orchestrator can join that existing Run without losing lineage.
         const endedChildren = await repository.endSessionDescendants(
@@ -2853,23 +3013,21 @@ export async function end(
   }
   return result
 }
-/** Drops sessions on Projects outside `readableIds`, at every depth of the tree. */
+/**
+ * Drops sessions on Projects outside `readableIds`, at every depth of the tree.
+ * The readable sessions under a dropped one take its place and keep its id as
+ * their parent, so their reader sees that a parent exists and nothing else.
+ */
 function sessionsInScope(
   sessions: AgentSession[],
   readableIds: ReadonlySet<string>
 ): AgentSession[] {
-  return sessions
-    .filter(
-      (session) => !session.projectId || readableIds.has(session.projectId)
-    )
-    .map((session) =>
-      session.children?.length
-        ? {
-            ...session,
-            children: sessionsInScope(session.children, readableIds),
-          }
-        : session
-    )
+  return sessions.flatMap((session) => {
+    const children = sessionsInScope(session.children ?? [], readableIds)
+    if (session.projectId && !readableIds.has(session.projectId))
+      return children
+    return [session.children?.length ? { ...session, children } : session]
+  })
 }
 
 /**
@@ -2989,13 +3147,26 @@ export async function reconcileOpenTenants(): Promise<void> {
 }
 
 /**
+ * A session list leaves Run steps out: they belong to the single session and
+ * the Run, and on a list of many sessions they made the answer large.
+ */
+export function withoutRunSteps(sessions: AgentSession[]): AgentSession[] {
+  return sessions.map(({ runSteps: _runSteps, children, ...session }) => ({
+    ...session,
+    ...(children ? { children: withoutRunSteps(children) } : {}),
+  }))
+}
+
+/**
  * Lists the agent session tree. `readableProjectIds`, when set, limits it to
- * the caller's readable Projects before the limit is applied.
+ * the caller's readable Projects before the limit is applied. `everyRoot` lifts
+ * that limit for a reader that filters after it, so no running agent is cut.
  */
 export async function list(
   organizationId: string,
   query: ListAgentSessionsQuery = {},
-  readableProjectIds?: ReadonlySet<string>
+  readableProjectIds?: ReadonlySet<string>,
+  { everyRoot = false }: { everyRoot?: boolean } = {}
 ) {
   const result = await execute(organizationId, async (tx, tenantId) => {
     const at = Date.now()
@@ -3020,7 +3191,7 @@ export async function list(
     const matchesLiveTree = (session: AgentSession): boolean =>
       isActiveAgentSession(session, at) ||
       (session.children ?? []).some(matchesLiveTree)
-    const limit = Math.min(query.limit ?? 50, 200)
+    const limit = everyRoot ? undefined : Math.min(query.limit ?? 50, 200)
     // Runs on the outlines to choose the sessions, then on their full trees.
     const select = (tree: AgentSession[]): AgentSession[] => {
       const scopedRoots = (
@@ -3045,17 +3216,14 @@ export async function list(
     const shownIds = new Set(
       (parent ? flatten(parent.children ?? []) : placed).map(({ id }) => id)
     )
-    return {
-      sessions: select(
-        await treesOf(tx, tenantId, organizationId, {
-          outlines: outlines.filter(({ row }) => inTree.has(row.id)),
-          shownIds,
-          contextIds: parent ? [parent.id] : [],
-          attempts: outlines.map(({ row }) => row),
-          at,
-        })
-      ),
-    }
+    const trees = await treesOf(tx, tenantId, organizationId, {
+      outlines: outlines.filter(({ row }) => inTree.has(row.id)),
+      shownIds,
+      contextIds: parent ? [parent.id] : [],
+      attempts: outlines.map(({ row }) => row),
+      at,
+    })
+    return { sessions: withoutRunSteps(select(trees)) }
   })
   void pruneUsageHistoryIfDue(now())
   return result

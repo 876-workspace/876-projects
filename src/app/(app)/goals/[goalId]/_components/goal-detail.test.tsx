@@ -91,7 +91,6 @@ describe('GoalDetailView', () => {
         {...insightProps}
         goal={goal}
         projectName="Acme"
-        projectKey="ACME"
         summary={summary}
         planning={planning}
         fields={[]}
@@ -116,7 +115,6 @@ describe('GoalDetailView', () => {
         {...insightProps}
         goal={goal}
         projectName="Acme"
-        projectKey="ACME"
         summary={summary}
         planning={planning}
         fields={[]}

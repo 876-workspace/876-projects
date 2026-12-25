@@ -3,7 +3,6 @@ import type {
   AgentSessionRuntime,
   Run,
   RunMilestone,
-  RunStep,
 } from '@876/projects/contracts'
 
 /** Presentational view models for the restored Live card. */
@@ -34,6 +33,8 @@ export type PresenceExecution = {
   live: boolean
   /** Launched but not started yet: no harness, telemetry or activity to show. */
   queued?: boolean
+  /** Ended before it ever ran, so it may have no tool to name. */
+  launchFailed?: boolean
   harnessName: string
   harnessIconKey: string | null
   /** Raw harness key as recorded, for a retry on the same or another model. */
@@ -52,6 +53,8 @@ export type PresenceExecution = {
   todos: PresenceTodo[]
   taskCounts: { total: number; completed: number; inProgress: number }
   role: string | null
+  /** The agent type's name stored at launch, such as "Writer". */
+  typeName?: string | null
   outcome?: string | null
   /** Why it ended, when the supervisor or worker recorded it. */
   endReason?: { reason: StoredEndReason; detail: string | null } | null
@@ -127,7 +130,6 @@ export type PresenceStage =
   | 'waiting'
 
 export type PresenceCardModel = {
-  runSteps?: RunStep[]
   stageHistory?: { stage: PresenceStage; at: string }[]
   milestones?: RunMilestone[]
   attempts?: Run['attempts']
@@ -137,6 +139,8 @@ export type PresenceCardModel = {
   title: string
   /** The lead session's own name when the title is its Goal's. */
   sessionTitle?: string | null
+  /** On an independent orchestrator: the session it was launched from. */
+  launchedBy?: string
   issueKey: string | null
   /** The session sits on the standing no-Issue bucket, so it has no Issue yet. */
   unplanned?: boolean
@@ -156,6 +160,8 @@ export type PresenceCardModel = {
   summary: string | null
   lastActivityAt: number
   executions: PresenceExecution[]
+  /** Other top-level sessions of the Run, listed on the lead's card. */
+  peerIds?: string[]
   todos: PresenceTodo[]
   /** Children's access requests that were not answered yet, from the parent session. */
   pendingAccessRequests?: PresenceAccessRequest[]

@@ -69,13 +69,19 @@ function depths(
   return out
 }
 
+/** Another top-level session of the Run, shown on the lead's card. */
+const isPeer = (session: AgentSession) =>
+  session.parentId !== null && session.rootId === session.id
+
 /**
- * solo: no workers. chain: a worker has workers of its own, or workers ran
- * strictly one after another. Otherwise orchestrated (parallel workers).
+ * solo: no other agents. chain: a worker has workers of its own, or workers ran
+ * strictly one after another. Otherwise orchestrated (parallel workers). The
+ * Run's other orchestrators are not steps, so their workers make no chain.
  */
 export function workflowShape(session: AgentSession): PresenceShape {
-  const workers = flatten(session).slice(1)
-  if (!workers.length) return 'solo'
+  const agents = flatten(session).slice(1)
+  if (!agents.length) return 'solo'
+  const workers = agents.filter((agent) => !isPeer(agent))
   if (workers.some((worker) => (worker.children?.length ?? 0) > 0))
     return 'chain'
   if (workers.length < 2) return 'orchestrated'
@@ -162,6 +168,60 @@ export function hasLiveAgent(session: AgentSession, now: number): boolean {
   )
 }
 
+/** The live orchestrator heard from last leads; the rest follow in that order. */
+function byLead(now: number) {
+  const rank = (session: AgentSession) =>
+    ((session.identity.role ?? 'orchestrator') === 'orchestrator' ? 2 : 0) +
+    (isActiveAgentSession(session, now * 1000) ? 1 : 0)
+  const heard = (session: AgentSession) =>
+    session.lastActivityAt ?? session.startedAt
+  return (a: AgentSession, b: AgentSession) =>
+    rank(b) - rank(a) || heard(b).localeCompare(heard(a))
+}
+
+/** One Run's top-level sessions as the lead's tree, the others as rows in it. */
+function runTree(sessions: AgentSession[], now: number): AgentSession {
+  if (sessions.length === 1) return sessions[0]!
+  const [lead, ...others] = [...sessions].sort(byLead(now))
+  return {
+    ...lead!,
+    accessRequests: sessions.flatMap((entry) => entry.accessRequests ?? []),
+    children: [
+      ...(lead!.children ?? []),
+      // Each keeps its own `rootId`, which is what tells it from a worker.
+      ...others.map((other) => ({
+        ...other,
+        parentId: lead!.id,
+        identity: {
+          ...other.identity,
+          role: other.identity.role ?? 'orchestrator',
+        },
+      })),
+    ],
+  }
+}
+
+/**
+ * One entry per live card: the top-level sessions one person has on a Run. A
+ * session with no Run, or only the standing no-Issue one, keeps its own card. A
+ * session with no recorded user is the viewer's.
+ */
+export function groupSessionsByRun(
+  sessions: readonly AgentSession[],
+  now: number,
+  viewerId = ''
+): AgentSession[] {
+  const runs = new Map<string, AgentSession[]>()
+  for (const session of sessions) {
+    const key =
+      session.runId && !session.unplanned
+        ? `${session.runId} ${session.userId ?? viewerId}`
+        : session.id
+    runs.set(key, [...(runs.get(key) ?? []), session])
+  }
+  return [...runs.values()].map((run) => runTree(run, now))
+}
+
 /** Brief, then Task title when the resolver found nothing better; else unnamed. */
 function namedTitle(session: AgentSession, resolved: string): string {
   if (!isUntitled(resolved)) return resolved
@@ -245,6 +305,7 @@ export function toPresenceExecution(
     // "No progress reported" still has fresh server activity, so it is live.
     live,
     queued,
+    ...(session.launchFailed ? { launchFailed: true } : {}),
     harnessName: identity.harnessName,
     harnessIconKey: identity.harnessIconKey,
     harnessKey: session.identity.harness.value?.trim() || null,
@@ -260,6 +321,7 @@ export function toPresenceExecution(
     // Orchestrator notes are free text; they are kept on the session but not shown.
     summary: summarizeWork(session.report?.summary, session.summary),
     role: session.identity.role,
+    typeName: session.identity.typeName,
     outcome: session.outcome,
     endReason: session.endReason ?? null,
     changedPathCount: session.changedPaths?.length ?? 0,
@@ -313,6 +375,27 @@ const STAGE_PHASE: Record<
   waiting: { label: 'Waiting on you', tone: 'neutral' },
 }
 
+/**
+ * The open Issue of the live session heard from last, else the card's own
+ * Issue while that one is still open.
+ */
+function currentIssueKey(
+  sessions: readonly AgentSession[],
+  now: number
+): string | null {
+  const open = sessions.filter((entry) => entry.issueKey && !entry.issueDone)
+  const newest = open
+    .filter((entry) => isActiveAgentSession(entry, now * 1000))
+    .sort((a, b) =>
+      (b.lastActivityAt ?? b.startedAt).localeCompare(
+        a.lastActivityAt ?? a.startedAt
+      )
+    )[0]
+  return (
+    (newest ?? open.find((entry) => entry === sessions[0]))?.issueKey ?? null
+  )
+}
+
 /** Maps an agent-session tree to the props the restored Live card expects. */
 export function toPresenceCard(
   session: AgentSession,
@@ -362,8 +445,10 @@ export function toPresenceCard(
     : STAGE_PHASE[session.stage]
   const todos = toTodos(session)
   const inProgress = todos.filter((todo) => todo.status === 'in-progress')
+  // A live card names the work in progress, never a finished Issue.
+  const issueKey = terminal ? session.issueKey : currentIssueKey(all, now)
   const sessionTitle = isUntitled(own.title)
-    ? (session.issueKey ?? projectName?.trim() ?? 'Agent run')
+    ? (issueKey ?? projectName?.trim() ?? 'Agent run')
     : own.title
   // An orchestrator's card reads as the Goal it serves (D3).
   const goalName =
@@ -380,23 +465,26 @@ export function toPresenceCard(
     id: session.id,
     title: cardTitle,
     sessionTitle: goalName ? sessionTitle : null,
-    issueKey: session.issueKey,
+    ...(session.launchedBy
+      ? {
+          launchedBy: session.launchedBy.title ?? session.launchedBy.sessionId,
+        }
+      : {}),
+    issueKey,
     ...(session.unplanned ? { unplanned: true } : {}),
     projectName: projectName?.trim() || null,
-    destination: session.issueKey
-      ? `/issues/${encodeURIComponent(session.issueKey)}`
-      : null,
+    destination: issueKey ? `/issues/${encodeURIComponent(issueKey)}` : null,
     status,
     terminal,
     phase,
     stage: terminal ? null : session.stage,
-    runSteps: session.runSteps,
     stageHistory: session.stageHistory,
     milestones: session.milestones,
     attempts: session.runAttempts,
     runId: session.runId,
     note: null,
     shape: workflowShape(session),
+    peerIds: (session.children ?? []).filter(isPeer).map((child) => child.id),
     description: session.currentTask ?? 'Working',
     summary: session.summary,
     lastActivityAt: own.lastActivityAt,

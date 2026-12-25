@@ -38,6 +38,16 @@ it('names the cloud agent and its last message', async () => {
   })
 })
 
+it('shows a phase on each of its Issues', async () => {
+  answer(
+    handoff({
+      items: [item(1, { status: 'working', issueKeys: ['APP-1', 'APP-7'] })],
+    })
+  )
+  await show('APP-7')
+  expect(screen.getByText('With Claude Duet')).toBeInTheDocument()
+})
+
 it.each([
   ['another Issue', 'APP-9', handoff()],
   [
@@ -46,7 +56,11 @@ it.each([
     handoff({
       items: [
         item(1, { status: 'finished' }),
-        item(2, { status: 'released', issueKey: 'APP-1' }),
+        item(2, {
+          status: 'released',
+          issueKey: 'APP-1',
+          issueKeys: ['APP-1'],
+        }),
       ],
     }),
   ],

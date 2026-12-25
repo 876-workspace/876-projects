@@ -22,6 +22,11 @@ import {
   sendAccessFailure,
 } from '../software/project-access.js'
 import * as service from './calendar.service.js'
+import * as preferences from '../preferences/preferences.service.js'
+import {
+  CALENDAR_PREFERENCES_KEY,
+  calendarPreferencesSchema,
+} from '@876/projects/preferences'
 import {
   addAttendeeBodySchema,
   attendeeParamsSchema,
@@ -256,7 +261,11 @@ export async function getCalendar(req: Request, res: Response) {
       throw error
     }
   }
-  const result = await service.getCalendar(params.organizationId, query, modules)
+  const result = await service.getCalendar(
+    params.organizationId,
+    query,
+    modules
+  )
   if (result.error === null && scope && !scope.unrestricted) {
     result.data = {
       ...result.data,
@@ -268,11 +277,37 @@ export async function getCalendar(req: Request, res: Response) {
   return sendProjectsResult(res, result)
 }
 
+/** The person's own time zone preference; UTC when unset or unreadable. */
+async function personalTimeZone(
+  organizationId: string,
+  userId: string
+): Promise<string | undefined> {
+  try {
+    const resolved = await preferences.retrieve(
+      organizationId,
+      CALENDAR_PREFERENCES_KEY,
+      { userId },
+      preferences.serviceActor
+    )
+    if (!('value' in resolved)) return undefined
+    const parsed = calendarPreferencesSchema.safeParse(resolved.value)
+    return parsed.success ? parsed.data.timeZone : undefined
+  } catch {
+    return undefined
+  }
+}
+
 export async function getMyWork(req: Request, res: Response) {
   const params = organizationParamsSchema.parse(req.params)
   const query = myWorkQuerySchema.parse(req.query)
   const sessionUserId = getSessionUserId(res)
   if (sessionUserId && query.userId !== sessionUserId)
+    return sendProjectsError(res, 'projects/forbidden')
+  // Seam for Team Work: a `subject` other than the caller is refused for now.
+  if (
+    query.subject !== undefined &&
+    query.subject !== (sessionUserId ?? query.userId)
+  )
     return sendProjectsError(res, 'projects/forbidden')
   // The session tier already resolved effective modules; internal callers
   // resolve them once per request through the memoized module reader.
@@ -283,9 +318,7 @@ export async function getMyWork(req: Request, res: Response) {
   const restricted = scope && !scope.unrestricted ? scope : null
   const actor = await resolveProjectActor(req, res)
   const principal = effectiveTeamPrincipal(actor)
-  const teamScope = principal
-    ? await listMyWorkTeamScope(principal)
-    : null
+  const teamScope = principal ? await listMyWorkTeamScope(principal) : null
   const ownRequest = (actor.userId ?? actor.attestedUserId) === query.userId
   // Issue sections filter by readable project and Team inside their queries, so
   // counts and the 50-row limit only cover what the caller may see.
@@ -296,18 +329,31 @@ export async function getMyWork(req: Request, res: Response) {
     undefined,
     {
       readableProjectIds: restricted ? [...restricted.readableIds] : null,
-      ...(teamScope ? {
-        ...(!isEffectiveAdmin(actor) ? { readableTeamIds: teamScope.readable } : {}),
-        memberTeamIds: ownRequest ? teamScope.member : [],
-      } : {}),
+      ...(teamScope
+        ? {
+            ...(!isEffectiveAdmin(actor)
+              ? { readableTeamIds: teamScope.readable }
+              : {}),
+            memberTeamIds: ownRequest ? teamScope.member : [],
+          }
+        : {}),
       allowUnassignedWorkspace: restricted
         ? canReadSharedScope(actorFromRequest(req, res))
         : true,
-    }
+    },
+    { timeZone: await personalTimeZone(params.organizationId, query.userId) }
   )
   if (result.error === null && restricted) {
     result.data = {
       ...result.data,
+      agenda: {
+        ...result.data.agenda,
+        items: result.data.agenda.items.filter(
+          (item) =>
+            item.projectId === null ||
+            restricted.readableIds.has(item.projectId)
+        ),
+      },
       upcomingEvents: result.data.upcomingEvents.filter((event) =>
         restricted.readableIds.has(event.projectId)
       ),

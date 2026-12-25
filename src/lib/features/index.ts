@@ -1,7 +1,6 @@
 import 'server-only'
 
 import { cache } from 'react'
-import * as Sentry from '@sentry/nextjs'
 import {
   createAppExperimentResolver,
   createExperimentDecisionsFetcher,
@@ -24,33 +23,6 @@ const UI_FEATURES: ProjectsUiFeatures = {
 }
 
 export const AGENTS_FLAG = 'projects-agents'
-export const resolveEnabledFeatures = cache(
-  async (userId: string, organizationId: string) => {
-    try {
-      const result = await (
-        await getPlatformClient()
-      ).features.evaluate({
-        appSlug: PROJECTS_APP_SLUG,
-        userId,
-        organizationId,
-      })
-      if (result.error) {
-        Sentry.captureMessage(
-          'Projects Live delivery flag evaluation unavailable',
-          { level: 'error', extra: { errorCode: result.error.code } }
-        )
-        return [] as string[]
-      }
-      return result.data.data.map((feature) => feature.slug)
-    } catch {
-      Sentry.captureMessage('Projects feature evaluation unavailable', {
-        level: 'error',
-      })
-      return [] as string[]
-    }
-  }
-)
-
 export async function getFeatures(): Promise<ProjectsFeatures> {
   return { uiFeatures: { ...UI_FEATURES, appSwitcher: !isLocalIdentity() } }
 }

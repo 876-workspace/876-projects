@@ -95,7 +95,7 @@ describe('stored execution serialization', () => {
 
   it.each([
     { status: 'not-a-status' },
-    { runtimeConfiguration: { ...configuration, unexpected: true } },
+    { runtimeConfiguration: { ...configuration, options: 'fast' } },
   ])('reports an unreadable stored row as a server fault: %j', (overrides) => {
     let thrown: unknown
     try {

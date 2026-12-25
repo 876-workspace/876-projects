@@ -27,6 +27,7 @@ import type { HookEvent } from '../../integration/hook-normalize.js'
 import { handleHookEvent } from '../../integration/hook-run.js'
 import type { HookSessionApi } from '../../integration/hook-client.js'
 import { Engine, type EngineOptions } from '../engine.js'
+import { LAUNCH_SETTLE_MS } from '../exit-reasons.js'
 import { Journal } from '../journal.js'
 import type { ObservedProcess, ProcessTable, RawProcess } from '../observer.js'
 import { Outbox, type QueuedOp } from '../outbox.js'
@@ -341,6 +342,7 @@ describe('fleet acceptance: live capture', () => {
       harness: 'codex' | 'claude'
       exitCode?: number
       tail?: string
+      failedLaunchMs?: number
     }) {
       const paths = daemonPaths(home)
       await mkdir(paths.runs, { recursive: true })
@@ -401,6 +403,9 @@ describe('fleet acceptance: live capture', () => {
           reportPollMs: 5,
           killGraceMs: 200,
           reportStableMs: 150,
+          // The fake workers end in about a second. Under 15 s without a
+          // report is a failed launch; these stand in for longer runs.
+          failedLaunchMs: options.failedLaunchMs ?? 0,
         },
         readMeminfo: async () => 'MemAvailable: 8388608 kB',
         readPressure: async () => 'some avg10=0.00',
@@ -623,6 +628,31 @@ describe('fleet acceptance: live capture', () => {
           exitCode: 1,
         })
         expect(JSON.stringify(quiet.delivered)).not.toContain(agent)
+
+        // The same stream from a worker that ends at once: a failed launch
+        // still records its end, and no streamed content.
+        const atOnce = await runEngine({
+          level,
+          lines: agentLines,
+          harness: 'codex',
+          exitCode: 1,
+          failedLaunchMs: LAUNCH_SETTLE_MS,
+        })
+        const refused = atOnce.delivered.find(
+          (op) =>
+            op.kind === 'runtime-update' &&
+            (op.body as { runtimeStatus?: string }).runtimeStatus ===
+              'startup_failed'
+        )
+        expect(refused?.body).toMatchObject({
+          endClass: 'crash',
+          endReason: 'startup-failed',
+          exitCode: 1,
+        })
+        expect(
+          atOnce.delivered.filter((op) => op.kind === 'report')
+        ).toHaveLength(1)
+        expect(JSON.stringify(atOnce.delivered)).not.toContain(agent)
       }
     )
   })

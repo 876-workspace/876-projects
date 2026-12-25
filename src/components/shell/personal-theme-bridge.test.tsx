@@ -74,6 +74,33 @@ it('chooses accessible colors and rejects CSS expressions', () => {
   expect(personalThemeColors('var(--injected)', 'light')).toBeNull()
 })
 
+it('leaves the page background for the next load, and removes it with the theme', () => {
+  const saved = () => localStorage.getItem('876:page-background')
+  document.documentElement.style.background = '#111214'
+  const view = render(
+    <ThemeProvider>
+      <PersonalThemeBridge
+        workspaceId="org_1"
+        initial={{ value: { mode: 'dark' }, revision: 1 }}
+      />
+    </ThemeProvider>
+  )
+
+  expect(JSON.parse(saved()!)).toEqual({ light: '#111214', dark: '#111214' })
+  // The stylesheet follows the theme class from here.
+  expect(document.documentElement.style.background).toBe('')
+
+  view.rerender(
+    <ThemeProvider>
+      <PersonalThemeBridge
+        workspaceId="org_1"
+        initial={{ value: { mode: 'system' }, revision: 0 }}
+      />
+    </ThemeProvider>
+  )
+  expect(saved()).toBeNull()
+})
+
 it('applies a personal palette and saves a quick light/dark change without overwriting browser fallback', async () => {
   localStorage.setItem('theme', 'light')
   const accent = '#a35ee2'

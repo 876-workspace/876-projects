@@ -2,16 +2,14 @@ import { Suspense } from 'react'
 
 import { Page } from '@/design-system/layout/page'
 import type { ActivityParams } from '@/features/activity/activity-params'
-import type { IssueCollection } from '@/features/projects/issues/issue-collection'
 import { IssueDetailData } from './issue-detail-data.js'
 import { IssueDetailSkeleton } from './issue-detail-skeleton.js'
 import type { IssuePageSection } from './issue-route-page.js'
-import { IssueSheetRoot } from './issue-sheet-root.js'
 
 /**
  * Route composition for the issue view inside the existing Projects shell.
- * The issue view owns its scrolling header, route navigation, active page and responsive
- * details rail; global navigation remains in the app shell.
+ * The record's layout owns the header and tabs; this draws the active tab and
+ * the responsive details rail.
  *
  * - Header, overview content, activity timeline and Details card:
  *   sdk-ui/src/issue-detail.tsx
@@ -24,7 +22,6 @@ export function IssuePageComponentComposition({
   orgId,
   userId,
   canEdit,
-  canTrackTime = false,
   canCreateFromSelection = false,
   canToggleVisibility,
   canViewDelivery,
@@ -32,12 +29,10 @@ export function IssuePageComponentComposition({
   issueRef,
   section,
   activity,
-  collection,
 }: {
   orgId: string
   userId: string
   canEdit: boolean
-  canTrackTime?: boolean
   canCreateFromSelection?: boolean
   canToggleVisibility: boolean
   canViewDelivery: boolean
@@ -45,28 +40,23 @@ export function IssuePageComponentComposition({
   issueRef: string
   section: IssuePageSection
   activity?: ActivityParams
-  collection: IssueCollection | null
 }) {
   return (
-    <IssueSheetRoot>
-      <Page>
-        <Suspense fallback={<IssueDetailSkeleton section={section} />}>
-          <IssueDetailData
-            orgId={orgId}
-            userId={userId}
-            canEdit={canEdit}
-            canTrackTime={canTrackTime}
-            canCreateFromSelection={canCreateFromSelection}
-            canToggleVisibility={canToggleVisibility}
-            canViewDelivery={canViewDelivery}
-            canViewDocs={canViewDocs}
-            issueRef={issueRef}
-            section={section}
-            activity={activity}
-            collection={collection}
-          />
-        </Suspense>
-      </Page>
-    </IssueSheetRoot>
+    <Page>
+      <Suspense fallback={<IssueDetailSkeleton section={section} />}>
+        <IssueDetailData
+          orgId={orgId}
+          userId={userId}
+          canEdit={canEdit}
+          canCreateFromSelection={canCreateFromSelection}
+          canToggleVisibility={canToggleVisibility}
+          canViewDelivery={canViewDelivery}
+          canViewDocs={canViewDocs}
+          issueRef={issueRef}
+          section={section}
+          activity={activity}
+        />
+      </Suspense>
+    </Page>
   )
 }
