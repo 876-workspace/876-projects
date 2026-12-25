@@ -1,3 +1,8 @@
+import {
+  NO_NAME_ACCESS,
+  withRecordNames,
+  type NameAccess,
+} from '../../platform/activity-names.js'
 import { getError, type ProjectsError } from '../../http/errors.js'
 import * as projects from '../projects/index.js'
 import * as tenants from '../tenants/index.js'
@@ -22,7 +27,8 @@ export type ActivityFeed = {
 export async function listProjectActivity(
   organizationId: string,
   projectIdOrKey: string,
-  query: ActivityQuery
+  query: ActivityQuery,
+  access: { readableTeamIds?: readonly string[]; names?: NameAccess } = {}
 ): Promise<ServiceResult<ActivityFeed>> {
   const tenant = await tenants.resolveTenant(organizationId)
   if (!tenant)
@@ -31,22 +37,55 @@ export async function listProjectActivity(
   if (!project)
     return { data: null, error: getError('projects/project-not-found') }
 
-  return listActivityForScope(tenant.id, project.id, query)
+  return listActivityForScope(tenant.id, project.id, {
+    ...query,
+    ...access,
+  })
+}
+
+/** The same feed across several projects; `projectIds` undefined reads all. */
+export async function listWorkspaceActivity(
+  tenantId: string,
+  query: ActivityQuery & {
+    projectIds?: readonly string[]
+    readableTeamIds?: readonly string[]
+    names?: NameAccess
+  }
+): Promise<ServiceResult<ActivityFeed>> {
+  const { projectIds, ...page } = query
+  return listActivityForScope(tenantId, projectIds, page)
 }
 
 export async function listActivityForScope(
   tenantId: string,
-  projectId: string | undefined,
-  query: ActivityQuery
+  projectIds: string | readonly string[] | undefined,
+  query: ActivityQuery & {
+    readableTeamIds?: readonly string[]
+    names?: NameAccess
+  }
 ): Promise<ServiceResult<ActivityFeed>> {
   const limit = Math.min(Math.max(query.limit ?? 25, 1), 100)
   const rows = await repository.listActivity(
-    projectId ? { tenantId, projectId } : { tenantId },
-    { limit, cursor: query.cursor }
+    {
+      tenantId,
+      projectIds: typeof projectIds === 'string' ? [projectIds] : projectIds,
+      readableTeamIds: query.readableTeamIds,
+    },
+    { limit, cursor: query.cursor, kind: query.kind, actor: query.actor }
   )
   const hasMore = rows.length > limit
   const paged = hasMore ? rows.slice(0, limit) : rows
-  const items = paged.map(serializeActivityItem)
+  const serialized = paged.map(serializeActivityItem)
+  // Filtered reads are the history surfaces, which show values by name. The
+  // portal reads this feed without a filter and takes no values from it.
+  const items = query.kind
+    ? await withRecordNames(
+        tenantId,
+        serialized,
+        { from: 'fromValue', to: 'toValue' },
+        query.names ?? NO_NAME_ACCESS
+      )
+    : serialized
   const last = items[items.length - 1]
   return {
     data: {

@@ -6,6 +6,7 @@ import type {
   DeliveryRunResult,
   DeliveryRunSources,
 } from '@/types/delivery-run-detail'
+import { parseActivityParams } from '@/features/activity/activity-params'
 import { buildUsageSummaryQueryForRun } from '../components/timeline/timeline-model.js'
 
 export function startDeliveryRun(
@@ -15,6 +16,7 @@ export function startDeliveryRun(
   includeArchives = false
 ): DeliveryRunSources {
   const delivery = projects.delivery
+  const history = parseActivityParams(query)
   const now = nowUnixSeconds()
   const run = delivery.runs.retrieve(orgId, runId)
   const sources: DeliveryRunSources = {
@@ -57,8 +59,10 @@ export function startDeliveryRun(
       startingAfter: query.reportCursor,
     }),
     activity: delivery.runs.activity(orgId, runId, {
-      limit: 50,
-      startingAfter: query.activityCursor,
+      limit: 30,
+      kind: history.kind,
+      actor: history.actor,
+      startingAfter: history.cursor,
     }),
     taskRollups: projects.runtime.taskRollups(orgId, runId),
     usageSummary: run.then((result) =>
