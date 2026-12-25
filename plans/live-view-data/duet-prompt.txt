@@ -1,0 +1,49 @@
+Build Phases 1 to 6 of the plan "Live view data format" in the repository 876-workspace/876-projects. Everything you need is on the branch feature/live-view-data, in the folder plans/live-view-data.
+
+HOW TO WORK
+- Do all of this work yourself in this Claude Duet session. Never start, delegate to or hand off to Claude Code or any other agent.
+- Work from Git only. You have no access to 876 Projects: ignore every instruction in AGENTS.md about sessions, projects_context, eight76, plan imports and fleet checks. The orchestrator updates the records. Do not use a browser.
+- Work straight through all six phases. Do not stop to post progress or to ask whether to continue. Give one report at the end.
+- If something is unclear, read the code, choose the most reasonable option, and write it under Deviations in the phase's report. If a phase is really blocked, write down why, and go on with the next phase that does not depend on it.
+- Never merge a pull request, never push to main or to feature/live-view-data, and never deploy.
+
+READ FIRST
+1. AGENTS.md, for the code rules
+2. plans/live-view-data/plan.md
+3. every file in plans/live-view-data/decisions
+4. plans/live-view-data/runbook.md, for the branch names
+5. both .md files in plans/live-view-data/research
+Read each Brief in full when you start its phase. A Brief wins over your own idea of the design. The code on the branch wins over a Brief when a fact in the Brief is wrong, such as a line number: correct for it and note it in the report. If a Brief and a Decision disagree, follow the Decision and note it.
+
+ORDER
+Do the phases in this order: 1, 2, 3, 4, 5, 6.
+Phase 1 and Phase 2 need nothing. Phase 3 needs 2. Phase 4 needs 3. Phase 5 needs 3 and 4. Phase 6 needs 4 and 5.
+Phase 7 is not yours. It is a guide in 876 Projects that the orchestrator writes after the release.
+
+FOR EACH PHASE
+1. Create the branch named in runbook.md from origin/feature/live-view-data. If a phase it needs is not merged yet, start from that phase's branch, and say so in the pull request.
+2. Merge origin/feature/live-view-data into it, now and again before the pull request. Do not merge main or another feature branch: the orchestrator does that. Keep other people's changes, and never bring back a test that was deleted.
+3. Build everything in the Brief. No parts left for later, no stubs, no compatibility code, no version fields.
+4. Follow .agents/rules/testing.md. Write the tests that the Brief names and no others, unless you find a realistic mistake that nothing catches. Run the test files you changed and the existing tests of the files you changed, then the typecheck of each package you touched. Fix what fails. If a test already failed before your change, say so with its name, and do not change what it expects to make it pass.
+5. Look at your own full diff once, as a reviewer who is trying to find what is wrong with it. Check who may see what, two requests at the same moment, and the size of the answers.
+6. Write the report named in the Brief, with these headings: Summary, Changes, Changed files, Verification, Deviations, Known limitations. List each check as a command with the result you saw. Write "Not run" and the reason for a check you could not run. Under Verification also list every existing test whose expectation you changed or removed, and why.
+7. Set the phase's row in runbook.md to "In review". Change no other row.
+8. Push, and open a pull request into feature/live-view-data.
+
+PULL REQUESTS
+- Title: a conventional commit in plain sentence case, without Issue keys, for example "feat(live-view): Read running agents one level at a time".
+- Body: "## Summary", then "## Verification" with a table of checks, then "## Notes" for limitations.
+- End the Summary with these two lines, with the keys of that phase from the table in plan.md:
+  Issues: PROJ-0000
+  Plan: plans/live-view-data, Phase N
+- No AI attribution in commits or pull requests: no Co-Authored-By, no session link and no "Generated with" line. A check in the repository rejects them.
+
+TAKE CARE
+- Access is the largest risk. A count, a filter, an expanded record, an error or a "deleted" entry must never tell a person about a Project they cannot read, or about a machine or account they may not see.
+- The look of the Agents page and of Home does not change. The owner designs that later.
+- There is no migration in this plan. If you think one is needed, write it under Known limitations and go on without it.
+- Database tests need a throwaway Postgres 17; apps/api/README.md says how. If you cannot start one, write the tests, say "Not run", and the orchestrator runs them. Never use another database.
+- Never print or commit a token, a key or an account name.
+
+AT THE END
+Reply with one table: phase, pull request link, checks passed, checks not run, and anything I have to decide. Below it, give the measured characters of each level from the size test, and list every defect you noticed in code outside your phases, with the file and line, so that it can be filed.
