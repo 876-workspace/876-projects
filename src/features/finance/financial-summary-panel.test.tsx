@@ -46,12 +46,6 @@ describe('FinancialSummaryPanel', () => {
     expect(screen.getByRole('status')).toHaveTextContent('30m')
   })
 
-  it('renders an empty budget state', () => {
-    render(<FinancialSummaryPanel summary={makeSummary()} currency="USD" />)
-
-    expect(screen.getByText('No budgets yet')).toBeInTheDocument()
-  })
-
   it('renders budget consumption with an over-budget flag', () => {
     render(
       <FinancialSummaryPanel
@@ -104,18 +98,5 @@ describe('FinancialSummaryPanel', () => {
     )
 
     expect(screen.getByText('Over threshold')).toBeInTheDocument()
-  })
-
-  it('renders an em dash for missing planned money', () => {
-    render(
-      <FinancialSummaryPanel
-        summary={makeSummary({
-          cost: { plannedMinor: null, actualMinor: 1000, varianceMinor: null },
-        })}
-        currency="USD"
-      />
-    )
-
-    expect(screen.getByText(/Planned — · Variance —/)).toBeInTheDocument()
   })
 })

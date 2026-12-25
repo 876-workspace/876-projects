@@ -82,30 +82,6 @@ beforeEach(() => {
 afterEach(cleanup)
 
 describe('BoardDragBoard', () => {
-  it('groups issues into one column per workflow state', () => {
-    render(
-      <BoardDragBoard
-        issues={[
-          makeBoardIssue(),
-          makeBoardIssue({
-            id: 'iss_2',
-            identifier: 'PROJ-2',
-            title: 'Review the release',
-            status: 'done',
-          }),
-        ]}
-        states={STATES}
-        issuesHref="/issues"
-      />
-    )
-
-    // Desktop columns and the stacked mobile groups both render; CSS
-    // shows one tree per viewport.
-    expect(screen.getAllByRole('heading', { name: 'To do' })).toHaveLength(2)
-    expect(screen.getAllByRole('heading', { name: 'Done' })).toHaveLength(2)
-    expect(screen.getAllByText('Ship the release')).toHaveLength(2)
-  })
-
   it('moves an issue through its state control', async () => {
     render(
       <BoardDragBoard

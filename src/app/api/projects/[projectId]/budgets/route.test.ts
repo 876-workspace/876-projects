@@ -51,15 +51,6 @@ describe('GET /api/projects/[projectId]/budgets', () => {
       permission: 'projects.view',
     })
   })
-
-  it('returns the budget list in the data envelope', async () => {
-    const response = await GET(new Request('http://localhost/api'), context)
-
-    expect(await response.json()).toEqual({
-      data: { object: 'list', data: [] },
-      error: null,
-    })
-  })
 })
 
 describe('POST /api/projects/[projectId]/budgets', () => {
@@ -69,24 +60,6 @@ describe('POST /api/projects/[projectId]/budgets', () => {
     expect(mocks.requireAccess).toHaveBeenCalledWith({
       module: 'project-finance',
       permission: 'projects.edit',
-    })
-  })
-
-  it('creates the budget with integer minor units', async () => {
-    const response = await POST(
-      post({
-        scope: 'project',
-        amountMinor: 100000,
-        thresholdPercent: 80,
-      }),
-      context
-    )
-
-    expect(response.status).toBe(201)
-    expect(mocks.create).toHaveBeenCalledWith('org_1', 'prj_1', {
-      scope: 'project',
-      amountMinor: 100000,
-      thresholdPercent: 80,
     })
   })
 

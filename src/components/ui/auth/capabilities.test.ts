@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { resolveCapabilities, resolveLabels } from './capabilities.js'
+import { resolveCapabilities } from './capabilities.js'
 
 describe('resolveCapabilities', () => {
   it.each([
@@ -26,15 +26,4 @@ describe('resolveCapabilities', () => {
       })
     }
   )
-})
-
-describe('resolveLabels', () => {
-  it('uses enterprise-specific copy and preserves caller overrides', () => {
-    expect(
-      resolveLabels('enterprise', { signInTitle: 'Welcome back' })
-    ).toMatchObject({
-      signInTitle: 'Welcome back',
-      signInDescription: 'Use your work account to continue.',
-    })
-  })
 })

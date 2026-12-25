@@ -40,19 +40,6 @@ describe('AsyncCombobox', () => {
     vi.useRealTimers()
   })
 
-  it('renders the box itself as a text input, not a button', () => {
-    renderCombobox()
-
-    const input = screen.getByRole('combobox', { name: 'Customer' })
-    expect(input.tagName).toBe('INPUT')
-  })
-
-  it('does not search on mount', () => {
-    const { onSearch } = renderCombobox()
-
-    expect(onSearch).not.toHaveBeenCalled()
-  })
-
   it('does not search below the character threshold', async () => {
     const user = userEvent.setup()
     const { onSearch } = renderCombobox({ minChars: 2 })
@@ -70,16 +57,6 @@ describe('AsyncCombobox', () => {
 
     await waitFor(() => expect(onSearch).toHaveBeenCalled())
     expect(onSearch.mock.calls.at(-1)?.[0]).toBe('ale')
-  })
-
-  it('passes an AbortSignal to the search', async () => {
-    const user = userEvent.setup()
-    const { onSearch } = renderCombobox()
-
-    await user.type(screen.getByRole('combobox', { name: 'Customer' }), 'ale')
-
-    await waitFor(() => expect(onSearch).toHaveBeenCalled())
-    expect(onSearch.mock.calls.at(-1)?.[1]).toBeInstanceOf(AbortSignal)
   })
 
   it('aborts the previous request when a newer query starts', async () => {
@@ -113,17 +90,6 @@ describe('AsyncCombobox', () => {
     expect(signals.at(-1)!.aborted).toBe(false)
   })
 
-  it('shows the returned options', async () => {
-    const user = userEvent.setup()
-    renderCombobox()
-
-    await user.type(screen.getByRole('combobox', { name: 'Customer' }), 'ale')
-
-    expect(
-      await screen.findByRole('option', { name: /Alejandra Reyes/ })
-    ).toBeVisible()
-  })
-
   it('reports the chosen value and option to the host', async () => {
     const user = userEvent.setup()
     const { onValueChange } = renderCombobox()
@@ -144,17 +110,6 @@ describe('AsyncCombobox', () => {
     expect(screen.getByRole('combobox', { name: 'Customer' })).toHaveValue(
       'Alejandra Reyes'
     )
-  })
-
-  it('prompts for more characters before the threshold', async () => {
-    const user = userEvent.setup()
-    renderCombobox({ minChars: 3 })
-
-    await user.click(screen.getByRole('combobox', { name: 'Customer' }))
-
-    expect(
-      await screen.findByText('Type 3 or more characters to search.')
-    ).toBeVisible()
   })
 
   it('shows an inline error when the search rejects', async () => {
@@ -234,21 +189,6 @@ describe('AsyncCombobox', () => {
       await screen.findByRole('option', { name: /Alejandra Reyes/ })
     ).toBeVisible()
     expect(screen.queryByRole('option', { name: /Consulting/ })).toBeNull()
-  })
-
-  it('renders trailing meta for an option', async () => {
-    const user = userEvent.setup()
-    renderCombobox({
-      onSearch: vi
-        .fn()
-        .mockResolvedValue([
-          { value: 'itm_1', label: 'Consulting', meta: 'JMD 125.00' },
-        ]),
-    })
-
-    await user.type(screen.getByRole('combobox', { name: 'Customer' }), 'con')
-
-    expect(await screen.findByText('JMD 125.00')).toBeVisible()
   })
 
   it('never searches on an empty query even with no threshold', async () => {

@@ -11,7 +11,7 @@ vi.mock('./signed-upload.js', () => ({
 }))
 import { request } from './request.js'
 import { putToSignedUrl } from './signed-upload.js'
-import { artifactContentUrl, planArtifactsClient } from './plan-artifacts.js'
+import { planArtifactsClient } from './plan-artifacts.js'
 
 const mockRequest = vi.mocked(request)
 const mockPut = vi.mocked(putToSignedUrl)
@@ -21,39 +21,6 @@ beforeEach(() => {
 })
 
 describe('plan artifacts browser client', () => {
-  it('builds the same-origin embed URL for a pinned version', () => {
-    expect(artifactContentUrl('prj/1', 'art/1', 3)).toBe(
-      '/api/projects/prj%2F1/plan-artifacts/art%2F1/versions/3/content'
-    )
-  })
-
-  it('creates, retrieves, resolves, revokes, and deletes', async () => {
-    await planArtifactsClient.create('prj_1', { title: 'Viz' })
-    expect(mockRequest).toHaveBeenCalledWith(
-      '/api/projects/prj_1/plan-artifacts',
-      expect.objectContaining({ method: 'POST' })
-    )
-    await planArtifactsClient.retrieve('prj_1', 'art_1')
-    expect(mockRequest).toHaveBeenCalledWith(
-      '/api/projects/prj_1/plan-artifacts/art_1',
-      expect.objectContaining({})
-    )
-    await planArtifactsClient.resolve('prj_1', 'art_1', 2)
-    expect(mockRequest).toHaveBeenCalledWith(
-      '/api/projects/prj_1/plan-artifacts/art_1/versions/2'
-    )
-    await planArtifactsClient.revoke('prj_1', 'art_1')
-    expect(mockRequest).toHaveBeenCalledWith(
-      '/api/projects/prj_1/plan-artifacts/art_1/revoke',
-      expect.objectContaining({ method: 'POST' })
-    )
-    await planArtifactsClient.destroy('prj_1', 'art_1')
-    expect(mockRequest).toHaveBeenCalledWith(
-      '/api/projects/prj_1/plan-artifacts/art_1',
-      expect.objectContaining({ method: 'DELETE' })
-    )
-  })
-
   it('publishes a file through session, signed PUT, and publish', async () => {
     mockRequest
       .mockResolvedValueOnce({

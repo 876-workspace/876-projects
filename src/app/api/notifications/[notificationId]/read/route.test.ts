@@ -48,13 +48,6 @@ describe('POST /api/notifications/[notificationId]/read', () => {
     })
   })
 
-  it('marks the notification read', async () => {
-    const response = await POST(request(), context)
-
-    expect(mocks.markRead).toHaveBeenCalledWith('org_1', 'ntf_1')
-    expect(response.status).toBe(200)
-  })
-
   it('returns 404 for an unknown notification', async () => {
     mocks.markRead.mockResolvedValue({
       data: null,

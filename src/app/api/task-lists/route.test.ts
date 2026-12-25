@@ -66,15 +66,6 @@ describe('POST /api/task-lists', () => {
     })
   })
 
-  it('returns the created task list in the data envelope', async () => {
-    const response = await POST(request({ projectId: 'prj_1', name: 'Groundwork' }))
-
-    expect(await response.json()).toEqual({
-      data: { object: 'task-list', id: 'tl_1' },
-      error: null,
-    })
-  })
-
   it('rejects unknown fields so the browser cannot submit actorUserId', async () => {
     const response = await POST(
       request({

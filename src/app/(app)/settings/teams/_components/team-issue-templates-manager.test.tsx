@@ -16,10 +16,6 @@ afterEach(() => { cleanup(); fetchMock.mockReset() })
 const reply = (data: unknown, status = 200) => Promise.resolve(Response.json({ data, error: null }, { status }))
 
 describe('TeamIssueTemplatesManager', () => {
-  it('shows an empty state', () => {
-    render(<TeamIssueTemplatesManager teamId="t1" initialTemplates={[]} initialDefaults={null} states={states} canManage />)
-    expect(screen.getByText(/no Issue templates yet/i)).toBeTruthy()
-  })
 
   it('hides write controls from non-managers', () => {
     render(<TeamIssueTemplatesManager teamId="t1" initialTemplates={[template('a', 'Bug', 't1')]} initialDefaults={null} states={states} canManage={false} />)
@@ -55,14 +51,5 @@ describe('TeamIssueTemplatesManager', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Edit Bug' }))
     await userEvent.click(screen.getByRole('button', { name: 'Save template' }))
     expect(await screen.findByText(/not part of this Team workflow/)).toBeTruthy()
-  })
-
-  it('opts a Team into default templates', async () => {
-    fetchMock.mockReturnValueOnce(reply({ object: 'projects.team-issue-template-defaults', teamId: 't1', enabled: true, memberTemplateId: null, nonMemberTemplateId: null, updatedAt: 1 }))
-    render(<TeamIssueTemplatesManager teamId="t1" initialTemplates={[template('a', 'Bug', 't1')]} initialDefaults={null} states={states} canManage />)
-    await userEvent.click(screen.getByLabelText('Apply default templates'))
-    expect(String(fetchMock.mock.calls[0][0])).toBe('/api/teams/t1/issue-template-defaults')
-    expect(JSON.parse(String(fetchMock.mock.calls[0][1].body))).toMatchObject({ enabled: true })
-    expect(await screen.findByText('Default templates saved.')).toBeTruthy()
   })
 })

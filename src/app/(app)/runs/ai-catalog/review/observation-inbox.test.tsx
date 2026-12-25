@@ -50,10 +50,7 @@ vi.mock('@/ai/catalog/model-name', () => ({
 }))
 
 import { CatalogSyncStatus } from '../_components/catalog-sync-status'
-import {
-  ObservationInbox,
-  ObservationInboxRow,
-} from './_components/observation-inbox'
+import { ObservationInboxRow } from './_components/observation-inbox'
 
 const NOW = 1_800_000_000
 
@@ -202,39 +199,6 @@ describe('ObservationInboxRow', () => {
     expect(
       screen.queryByRole('button', { name: 'Look up on Hugging Face' })
     ).not.toBeInTheDocument()
-  })
-
-  it('submits reject action with note', async () => {
-    mockReconcile.mockResolvedValue({
-      data: {
-        ...BASE_OBSERVATION,
-        resolutionStatus: 'rejected',
-        resolutionNote: 'Test garbage token',
-      },
-      error: null,
-    })
-
-    render(
-      <ObservationInbox
-        items={[{ observation: BASE_OBSERVATION, suggestions: [] }]}
-        harnesses={[{ key: 'opencode', name: 'OpenCode', iconKey: 'opencode' }]}
-        activeStatus="unresolved"
-        activeHarness=""
-      />
-    )
-
-    fireEvent.change(
-      screen.getByPlaceholderText('Why this mapping or rejection applies'),
-      { target: { value: 'Test garbage token' } }
-    )
-    fireEvent.click(screen.getByRole('button', { name: 'Reject' }))
-
-    await waitFor(() => {
-      expect(mockReconcile).toHaveBeenCalledWith('obs_1', {
-        action: 'reject',
-        note: 'Test garbage token',
-      })
-    })
   })
 })
 

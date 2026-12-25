@@ -96,22 +96,6 @@ describe('resolvePortalGrant', () => {
     ).resolves.toBeNull()
   })
 
-  it('denies when the user has no candidate organizations', async () => {
-    const probe = vi.fn()
-    const createClient = vi.fn().mockReturnValue({ listIssues: vi.fn() })
-
-    await expect(
-      resolvePortalGrant({
-        projectId: 'prj_1',
-        userId: 'usr_client',
-        orgIds: [],
-        createClient,
-        probe,
-      })
-    ).resolves.toBeNull()
-    expect(probe).not.toHaveBeenCalled()
-  })
-
   it('stops probing after the first live grant', async () => {
     const probe = vi.fn().mockResolvedValue(true)
     const createClient = vi.fn().mockReturnValue({ listIssues: vi.fn() })

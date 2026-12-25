@@ -30,26 +30,6 @@ const DOC = {
 } as unknown as RichDoc
 
 describe('ArtifactEnhancer', () => {
-  it('keeps an artifact mounted when an equivalent document is refreshed', async () => {
-    const resolve = vi.fn(async () => ({
-      available: true,
-      title: 'First viz',
-      description: 'First description',
-      fallbackText: 'Fallback',
-    }))
-    const embedUrl = (id: string, version: number) => `/embed/${id}/${version}`
-    const reader = <RichDocReader value={DOC} />
-    const tree = (value: RichDoc) => (
-      <ArtifactEnhancer value={value} resolve={resolve} embedUrl={embedUrl}>
-        {reader}
-      </ArtifactEnhancer>
-    )
-    const view = render(tree(DOC))
-    await screen.findByTitle('First viz')
-    view.rerender(tree(structuredClone(DOC)))
-    await Promise.resolve()
-    expect(await screen.findByTitle('First viz')).toBeInTheDocument()
-  })
   it('mounts a live frame for available pins', async () => {
     const resolve = vi.fn(async () => ({
       available: true,

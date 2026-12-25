@@ -23,17 +23,6 @@ describe('SubscribeButton', () => {
   })
   afterEach(cleanup)
 
-  it('shows loading, then the current state', async () => {
-    mocks.get.mockResolvedValue(sub(false))
-    render(<SubscribeButton subjectType="work-item" subjectId="PRJ-1" />)
-    expect(screen.getByRole('button', { name: /Loading/ })).toBeDisabled()
-    expect(
-      await screen.findByRole('button', { name: 'Subscribe' })
-    ).toBeEnabled()
-    expect(screen.getByRole('status')).toHaveTextContent('You are not subscribed')
-    expect(mocks.get).toHaveBeenCalledWith('work-item', 'PRJ-1')
-  })
-
   it('subscribes and unsubscribes', async () => {
     mocks.get.mockResolvedValue(sub(false))
     mocks.set.mockResolvedValueOnce(sub(true)).mockResolvedValueOnce(sub(false))

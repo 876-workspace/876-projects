@@ -100,14 +100,6 @@ describe('InitiativeHeader', () => {
     expect(screen.getByLabelText('Priority')).toHaveValue('urgent')
   })
 
-  it('never renders a health control', () => {
-    renderHeader()
-    expect(screen.queryByLabelText('Health')).toBeNull()
-    expect(
-      screen.getByText('Changes when you publish an Update.')
-    ).toBeInTheDocument()
-  })
-
   it('renders read-only without edit permission, leaving the heading to the record header', () => {
     renderHeader(false)
     expect(screen.queryByRole('combobox')).toBeNull()

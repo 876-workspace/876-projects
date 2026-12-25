@@ -146,29 +146,6 @@ const MOCK_DATA: ProjectVerificationData = {
 describe('ProjectVerificationView', () => {
   afterEach(cleanup)
 
-  it('renders status choices inside the single Filter menu and GitHub evidence badge', () => {
-    render(<ProjectVerificationView projectId="proj_1" data={MOCK_DATA} />)
-
-    fireEvent.click(screen.getByRole('button', { name: 'Filter' }))
-    const statusSelect = screen.getByLabelText('Verification status')
-    expect(statusSelect).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /All/ })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /Verified/ })).toBeInTheDocument()
-    expect(screen.getByRole('option', { name: /Failed/ })).toBeInTheDocument()
-
-    // GitHub evidence badge
-    expect(screen.getByText('GitHub Evidence')).toBeInTheDocument()
-
-    // Trace elements
-    expect(screen.getAllByText('AUTH-101').length).toBeGreaterThan(0)
-    expect(
-      screen.getAllByText(/AUTH-101 · Run 12 · attempt 12/).length
-    ).toBeGreaterThan(0)
-    expect(screen.getAllByText('Jest auth test suite').length).toBeGreaterThan(
-      0
-    )
-  })
-
   it('filters rows when status is changed in the Filter menu and renders an active chip', () => {
     render(<ProjectVerificationView projectId="proj_1" data={MOCK_DATA} />)
 

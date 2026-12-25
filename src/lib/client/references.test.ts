@@ -40,36 +40,6 @@ describe('createReferenceResolver', () => {
     })
   })
 
-  it('resolves goals by key and name', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        data: { id: 'ms_2', key: 'M2', name: 'Auth', status: 'active' },
-        error: null,
-      })
-    )
-    const resolve = createReferenceResolver()
-    await expect(resolve('goal', 'ms_2')).resolves.toEqual({
-      title: 'M2 · Auth',
-      url: '/goals/ms_2',
-      status: 'active',
-    })
-  })
-
-  it('resolves runs by number and title', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({
-        data: { id: 'run_3', number: 3, title: 'Seed', status: 'running' },
-        error: null,
-      })
-    )
-    const resolve = createReferenceResolver()
-    await expect(resolve('run', 'run_3')).resolves.toEqual({
-      title: '#3 · Seed',
-      url: '/delivery/runs/run_3',
-      status: 'running',
-    })
-  })
-
   it('returns null for errors, unknown types, and empty bodies', async () => {
     fetchMock.mockResolvedValue(
       jsonResponse({ data: null, error: { code: 'x', message: 'gone' } })

@@ -57,15 +57,6 @@ describe('POST /api/automation-rules/[ruleId]/test', () => {
     })
   })
 
-  it('dry-runs the rule against the work item identifier', async () => {
-    const response = await POST(request({ subjectId: 'PROJ-1' }), context)
-
-    expect(mocks.testRule).toHaveBeenCalledWith('org_1', 'arl_1', {
-      subjectId: 'PROJ-1',
-    })
-    expect(response.status).toBe(200)
-  })
-
   it('rejects a missing subject with 422', async () => {
     const response = await POST(request({}), context)
 

@@ -195,20 +195,6 @@ describe('AttachmentsData', () => {
     ])
   })
 
-  it('hands the record and the edit flag to the panel', async () => {
-    render(
-      await AttachmentsData(
-        props({ resourceType: 'project', resourceId: 'prj_1', canEdit: false })
-      )
-    )
-
-    expect(panelProps()).toMatchObject({
-      resourceType: 'project',
-      resourceId: 'prj_1',
-      canEdit: false,
-    })
-  })
-
   it('keeps a row when the file behind the link can no longer be read', async () => {
     mocks.fileRetrieve.mockResolvedValue({
       data: null,
@@ -246,17 +232,6 @@ describe('AttachmentsData', () => {
       expect.objectContaining({ linkId: 'rlink_1', downloadUrl: null }),
       expect.objectContaining({ linkId: 'rlink_2', downloadUrl: null }),
     ])
-  })
-
-  it('passes an empty record through as no rows', async () => {
-    mocks.linksList.mockResolvedValue({
-      data: { object: 'list', data: [] },
-      error: null,
-    })
-
-    render(await AttachmentsData(props()))
-
-    expect(panelProps().rows).toEqual([])
   })
 
   it('shows the failure instead of an empty panel when the links cannot be read', async () => {

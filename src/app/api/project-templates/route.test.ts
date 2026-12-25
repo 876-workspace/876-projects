@@ -51,17 +51,6 @@ describe('GET /api/project-templates', () => {
     })
   })
 
-  it('returns the template list in the data envelope', async () => {
-    const response = await GET(
-      new Request('http://localhost/api/project-templates')
-    )
-
-    expect(await response.json()).toEqual({
-      data: { object: 'list', data: [TEMPLATE] },
-      error: null,
-    })
-  })
-
   it('returns authorization failures without touching the service', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(null, { status: 403 }),

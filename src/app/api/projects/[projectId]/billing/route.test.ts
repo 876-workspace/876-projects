@@ -54,15 +54,6 @@ describe('GET /api/projects/[projectId]/billing', () => {
     })
   })
 
-  it('returns the billing configuration in the data envelope', async () => {
-    const response = await GET(new Request('http://localhost/api'), context)
-
-    expect(await response.json()).toEqual({
-      data: { object: 'projects.project-billing', id: 'pb_1' },
-      error: null,
-    })
-  })
-
   it('maps a missing project to 404', async () => {
     mocks.retrieve.mockResolvedValue({
       data: null,

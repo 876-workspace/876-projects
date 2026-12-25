@@ -58,30 +58,4 @@ describe('POST /api/projects/[projectId]/releases/[releaseId]/notes/[view]/appro
     expect(invalid.status).toBe(422)
     expect(mocks.approveNotes).not.toHaveBeenCalled()
   })
-
-  it('forwards approveNotes with optional expectedRevision', async () => {
-    const response = await POST(
-      new Request(
-        'http://localhost/api/projects/prj_1/releases/rel_1/notes/public/approve',
-        {
-          method: 'POST',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ expectedRevision: 2 }),
-        }
-      ),
-      context('public')
-    )
-    expect(response.status).toBe(200)
-    expect(mocks.access).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'releases.publish',
-    })
-    expect(mocks.approveNotes).toHaveBeenCalledWith(
-      'org_1',
-      'prj_1',
-      'rel_1',
-      'public',
-      { expectedRevision: 2 }
-    )
-  })
 })

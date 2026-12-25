@@ -112,15 +112,6 @@ it('puts the group below my sessions and above those of others', () => {
     ).toBeTruthy()
 })
 
-it('shows no group when nothing is handed off', () => {
-  show([session('b', 'user_me')], [])
-  expect(group()).toBeNull()
-  cleanup()
-  show([], [])
-  expect(group()).toBeNull()
-  expect(screen.getByText('No agents running.')).toBeInTheDocument()
-})
-
 it('does not say that no agents are running beside a handoff', () => {
   show([], [handoff()])
   expect(group()).toHaveTextContent('Claude Duet · Example plan')

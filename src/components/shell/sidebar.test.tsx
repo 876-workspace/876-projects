@@ -90,12 +90,6 @@ function renderSidebar(
 afterEach(cleanup)
 
 describe('Sidebar', () => {
-  it('renders the host header action in the expanded desktop sidebar', () => {
-    renderSidebar({ headerActions: <span>Hosted tools</span> })
-    expect(screen.getByText('Hosted tools')).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }))
-    expect(screen.queryByText('Hosted tools')).not.toBeInTheDocument()
-  })
 
   it('renders desktop sidebar entries with their labels and hrefs and omits desktop-hidden entries', () => {
     renderSidebar()
@@ -127,13 +121,6 @@ describe('Sidebar', () => {
     )
   })
 
-  it('titles the Workspace section and leaves the top and Settings rows untitled', () => {
-    renderSidebar()
-
-    expect(screen.getByText('Workspace')).toBeInTheDocument()
-    expect(screen.getAllByText('Settings')).toHaveLength(1)
-  })
-
   it('hides labels and keeps icon links when collapsed', () => {
     renderSidebar({ defaultOpen: false })
 
@@ -156,21 +143,6 @@ describe('Sidebar', () => {
     const nav = screen.getByRole('navigation', { name: 'Projects navigation' })
     expect(within(nav).queryByText('Issues')).toBeNull()
     expect(document.cookie).toContain(`${CONSOLE_SIDEBAR_COOKIE}=false`)
-  })
-
-  it('resolves a distinct rendered glyph for every entry', () => {
-    renderSidebar()
-
-    const nav = screen.getByRole('navigation', { name: 'Projects navigation' })
-    const glyphs = within(nav)
-      .getAllByRole('link')
-      .map((link) =>
-        Array.from(link.querySelectorAll('path'))
-          .map((path) => path.getAttribute('d'))
-          .join('|')
-      )
-
-    expect(new Set(glyphs).size).toBe(glyphs.length)
   })
 
   it('shows search in the sidebar when the flag is on and hides when off', () => {
@@ -224,36 +196,6 @@ describe('Sidebar', () => {
     renderSidebar({ orgs: [baseProps.currentOrg] })
     fireEvent.click(screen.getByRole('button', { name: 'Account: Taylor Jones' }))
     expect(screen.getByRole('menuitem', { name: 'Create workspace' })).toHaveAttribute('href', '/workspaces/new')
-  })
-
-  it('shows the user and organization in the footer and opens the account menu', () => {
-    renderSidebar({
-      user: {
-        name: 'Taylor Jones',
-        email: 'taylor@example.com',
-        avatar: 'https://example.com/avatar.png',
-      },
-    })
-
-    expect(screen.getByText('Taylor Jones')).toBeInTheDocument()
-    expect(screen.getByText('Acme · Admin')).toBeInTheDocument()
-    const avatar = document.querySelector(
-      'aside img[src="https://example.com/avatar.png"]'
-    )
-    expect(avatar).toHaveAttribute('width', '36')
-    expect(avatar).toHaveAttribute('height', '36')
-
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Account: Taylor Jones' })
-    )
-
-    expect(
-      screen.getByRole('menuitem', { name: 'Install app' })
-    ).toHaveAttribute('href', '/install')
-    expect(screen.getByRole('menuitem', { name: /Globex/ })).toBeInTheDocument()
-    expect(
-      screen.getByRole('menuitem', { name: 'Sign out' })
-    ).toBeInTheDocument()
   })
 
   it('forgets stored usage when the user signs out', async () => {

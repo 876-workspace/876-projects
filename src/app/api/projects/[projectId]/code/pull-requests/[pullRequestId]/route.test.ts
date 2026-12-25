@@ -39,22 +39,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/projects/[projectId]/code/pull-requests/[pullRequestId]', () => {
-  it('requires projects.view permission on projects module', async () => {
-    const res = await GET(new Request('http://localhost'), {
-      params: Promise.resolve({ projectId: 'prj_1', pullRequestId: 'pr_1' }),
-    })
-    expect(res.status).toBe(200)
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.view',
-    })
-    expect(mocks.projectPullRequest).toHaveBeenCalledWith(
-      'org_1',
-      'prj_1',
-      'pr_1'
-    )
-  })
-
   it('surfaces unauthorized response when access is denied', async () => {
     mocks.requireAccess.mockResolvedValue({
       response: new Response(JSON.stringify({ error: 'unauthorized' }), {

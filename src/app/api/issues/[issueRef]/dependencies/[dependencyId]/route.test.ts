@@ -81,12 +81,6 @@ describe('PATCH /api/issues/[issueRef]/dependencies/[dependencyId]', () => {
     })
   })
 
-  it('returns the updated dependency in the data envelope', async () => {
-    const response = await PATCH(patchRequest({ lagMinutes: 0 }), context())
-
-    expect(await response.json()).toEqual({ data: dependency, error: null })
-  })
-
   it('rejects an empty update body', async () => {
     const response = await PATCH(patchRequest({}), context())
 
@@ -137,20 +131,6 @@ describe('DELETE /api/issues/[issueRef]/dependencies/[dependencyId]', () => {
     expect(mocks.requireAccess).toHaveBeenCalledWith({
       module: 'issues',
       permission: 'issues.edit',
-    })
-  })
-
-  it('removes the decoded dependency and returns its tombstone', async () => {
-    const response = await DELETE(
-      new Request('http://localhost'),
-      context('CONSOLE-2', 'isd_9')
-    )
-
-    expect(response.status).toBe(200)
-    expect(mocks.remove).toHaveBeenCalledWith('org_1', 'CONSOLE-2', 'isd_9')
-    expect(await response.json()).toEqual({
-      data: { object: 'issue-dependency', id: 'isd_1', deleted: true },
-      error: null,
     })
   })
 

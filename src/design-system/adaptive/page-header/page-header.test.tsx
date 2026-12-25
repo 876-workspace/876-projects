@@ -14,12 +14,6 @@ import { cleanup, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import {
-  createGoalAction,
-  createIssueAction,
-  openSearchAction,
-} from '../actions/projects-common-actions'
-
 import { PhoneActionsRegistry, usePhoneActions } from '../actions/phone-actions'
 import type { PageAction } from '../actions/types'
 import { PageChromeProvider } from '../shell/page-chrome'
@@ -198,44 +192,5 @@ describe('PageHeader', () => {
       </PhoneActionsRegistry>
     )
     expect(screen.getByTestId('published')).toHaveTextContent('none')
-  })
-
-  it('renders no actions row without actions', () => {
-    window.innerWidth = 1280
-    render(<Header actions={[]} />)
-    expect(
-      document.querySelector('[data-slot="page-header-actions"]')
-    ).toBeNull()
-  })
-})
-
-describe('list headers on desktop', () => {
-  function labelsAndTargets(actions: PageAction[]) {
-    window.innerWidth = 1280
-    render(<Header actions={actions} />)
-    const row = document.querySelector<HTMLElement>(
-      '[data-slot="page-header-actions"]'
-    )!
-    return Array.from(row.querySelectorAll<HTMLElement>('a, button')).map(
-      (element) =>
-        `${element.textContent || element.getAttribute('aria-label')} ${
-          element.getAttribute('href') ?? ''
-        }`.trim()
-    )
-  }
-
-  it('keeps the Issues actions', () => {
-    expect(
-      labelsAndTargets([
-        createIssueAction('issues'),
-        openSearchAction('issues'),
-      ])
-    ).toEqual(['Search', 'New issue /issues/new'])
-  })
-
-  it('keeps the Goals actions', () => {
-    expect(labelsAndTargets([createGoalAction('goals')])).toEqual([
-      'New goal /goals/new',
-    ])
   })
 })

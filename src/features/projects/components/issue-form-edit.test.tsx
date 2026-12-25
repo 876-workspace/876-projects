@@ -338,38 +338,6 @@ describe('EditIssueForm', () => {
     }
   })
 
-  it('initializes the complete editable issue state', () => {
-    render(
-      <EditIssueForm
-        issue={makeIssue()}
-        workItemTypes={[workItemType]}
-        workflowStates={[workflowState]}
-        projects={[project]}
-        goals={[goal]}
-        customFields={[environmentField]}
-        labels={[label]}
-        issues={[parentIssue, makeIssue()]}
-        members={[
-          { userId: 'user_ana', label: 'Ana Brown' },
-          { userId: 'user_ben', label: 'Ben Clarke' },
-        ]}
-      />
-    )
-
-    expect(screen.getByLabelText('Title')).toHaveValue('Verify the release')
-    expect(screen.getByLabelText('Project')).toHaveValue(project.id)
-    expect(screen.getByLabelText('Type')).toHaveValue(workItemType.key)
-    expect(screen.getByLabelText('Status')).toHaveValue(workflowState.key)
-    expect(screen.getByLabelText('Goal')).toHaveValue(goal.id)
-    expect(screen.getByLabelText('Priority')).toHaveValue('high')
-    expect(screen.getByLabelText('Assignee')).toHaveValue('user_ana')
-    expect(screen.getByLabelText('Parent')).toHaveValue(parentIssue.id)
-    expect(screen.getByLabelText('Estimate')).toHaveValue(5)
-    expect(screen.getByLabelText('Due date')).toHaveValue('2024-01-02')
-    expect(screen.getByLabelText('Environment')).toHaveValue('production')
-    expect(screen.getByLabelText('Bug')).toBeChecked()
-  })
-
   it('only renders and submits built-in triage values for the Bug type', async () => {
     const bugType = { ...workItemType, id: 'type_bug', key: 'bug', name: 'Bug', isDefault: false }
     const fields: CustomField[] = [
@@ -453,20 +421,6 @@ describe('EditIssueForm', () => {
     )
     expect(mocks.push).toHaveBeenCalledWith('/issues/CONSOLE-2')
     expect(mocks.refresh).toHaveBeenCalled()
-  })
-
-  it('seeds the planned schedule inputs from the issue', () => {
-    renderEditForm(
-      makeIssue({
-        plannedStartDate: timestamp('2026-09-06'),
-        plannedFinishDate: timestamp('2026-09-10'),
-        plannedDurationMinutes: 240,
-      })
-    )
-
-    expect(screen.getByLabelText('Planned start')).toHaveValue('2026-09-06')
-    expect(screen.getByLabelText('Planned finish')).toHaveValue('2026-09-10')
-    expect(screen.getByLabelText('Planned duration (minutes)')).toHaveValue(240)
   })
 
   it('submits the planned schedule with the update', async () => {

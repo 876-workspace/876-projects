@@ -16,7 +16,10 @@ function files(dir: string): string[] {
 }
 
 describe('host service credential', () => {
-  afterEach(() => vi.unstubAllEnvs())
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
   beforeEach(() => {
     vi.resetModules()
     createProjectsServiceCredential.mockClear()
@@ -55,18 +58,18 @@ describe('host service credential', () => {
     expect(createProjectsServiceCredential).toHaveBeenCalledTimes(1)
   })
 
-  it('sends the hosted secret in the auth bridge header', async () => {
+  it('keeps the hosted secret off the auth bridge', async () => {
     vi.stubEnv('IDENTITY_PROVIDER', '876')
     vi.stubEnv('API_876_SECRET_KEY', '876_sk_test_secret')
-    let forwarded: Headers | undefined
-    vi.doMock('@876/projects/shared/core/fetch/bridge', () => ({
-      buildSafeBridgePath: () => '/auth/session',
-      copyBridgeResponse: (response: Response) => response,
-      fetchApiBridge: async (_path: string, init: { headers: Headers }) => {
-        forwarded = init.headers
-        return new Response('{}')
-      },
-    }))
+    const fetchImpl = vi.fn<
+      (url: string, init?: RequestInit) => Promise<Response>
+    >(async () => {
+      return new Response('{}', {
+        status: 200,
+        headers: { 'content-type': 'application/json' },
+      })
+    })
+    vi.stubGlobal('fetch', fetchImpl)
     const { GET } = await import('../../app/api/auth/[...path]/route.js')
     const request = {
       method: 'GET',
@@ -78,9 +81,13 @@ describe('host service credential', () => {
     await GET(request as Parameters<typeof GET>[0], {
       params: Promise.resolve({ path: ['session'] }),
     })
-    expect(forwarded?.get('X-876-API-Key')).toBe('876_sk_test_secret')
-    // The Projects API sets the realm when it forwards to Core.
-    expect(forwarded?.has('X-876-Realm')).toBe(false)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+    const [url, init] = fetchImpl.mock.calls[0]!
+    const headers = new Headers(init?.headers)
+    // The Projects API owns the platform key and sets the realm for Core.
+    expect(String(url)).toBe('https://projects.test/auth/session')
+    expect(headers.get('X-876-API-Key')).toBeNull()
+    expect(headers.get('X-876-Realm')).toBeNull()
   })
 
   it('has no removed credential environment reads in web source', () => {

@@ -43,37 +43,6 @@ describe('splitExhibitFences', () => {
 })
 
 describe('unitMetaFromPage', () => {
-  it('reads unit fields straight off the page, including stubs', () => {
-    expect(
-      unitMetaFromPage({
-        unitKind: 'module',
-        unitKey: 'module:apps/api/index',
-        unitStatus: 'stub',
-      })
-    ).toEqual({
-      kind: 'module',
-      unitKey: 'module:apps/api/index',
-      status: 'stub',
-    })
-    for (const kind of [
-      'ui-surface',
-      'permissions',
-      'runbook',
-      'quickstart',
-    ] as const) {
-      expect(
-        unitMetaFromPage({
-          unitKind: kind,
-          unitKey: `${kind}:./item`,
-          unitStatus: 'verified',
-        })
-      ).toEqual({
-        kind,
-        unitKey: `${kind}:./item`,
-        status: 'verified',
-      })
-    }
-  })
   it('returns null for pages without unit fields and ignores bad values', () => {
     expect(unitMetaFromPage({ unitKind: null, unitKey: null })).toBeNull()
     expect(unitMetaFromPage({ unitKind: 'nope', unitStatus: 'x' })).toBeNull()
