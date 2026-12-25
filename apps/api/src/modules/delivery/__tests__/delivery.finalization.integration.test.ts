@@ -598,6 +598,81 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         ).toBeNull()
       }
     )
+    const finish = () =>
+      completeRun(organizationId, runId, {
+        result: 'completed',
+        completionSummary: summary,
+        finalizingExecutionId: executionId,
+        taskResolutions: [{ taskId, status: 'completed' }],
+      })
+    const statusSteps = async () => {
+      const events = await prisma.activityEvent.findMany({
+        where: { tenantId, entityId: runId, eventType: 'run.status_changed' },
+        orderBy: { id: 'asc' },
+      })
+      return events.map((event) => {
+        const { from, to } = event.metadata as { from: string; to: string }
+        return `${from}>${to}`
+      })
+    }
+
+    it.each([
+      [
+        'implementing',
+        ['implementing>verifying', 'verifying>completed'],
+        ['verifying'],
+      ],
+      [
+        'ready',
+        ['implementing>verifying', 'ready>implementing', 'verifying>completed'],
+        ['implementing', 'verifying'],
+      ],
+    ])(
+      'completes a %s Run and records the statuses it passed through',
+      async (status, steps, reached) => {
+        await prisma.run.update({ where: { id: runId }, data: { status } })
+
+        expect((await finish()).data?.status).toBe('completed')
+
+        expect((await statusSteps()).sort()).toEqual(steps)
+        const changes = await prisma.deliveryEvent.findMany({
+          where: { tenantId, runId, eventType: 'run.status-changed' },
+        })
+        expect(
+          changes
+            .map((event) => (event.metadata as { toStatus: string }).toStatus)
+            .sort()
+        ).toEqual(reached)
+      }
+    )
+
+    it.each([
+      ['implementing', 'projects/completion-blocked'],
+      ['blocked', 'projects/invalid-run-transition'],
+    ])(
+      'leaves a %s Run as it was when completion is refused',
+      async (status, code) => {
+        await prisma.run.update({ where: { id: runId }, data: { status } })
+        await prisma.projectDevelopmentPolicy.create({
+          data: {
+            id: `pdp_${runId}`,
+            tenantId,
+            projectId,
+            verificationPolicy: 'required',
+            createdAt: timestamp,
+            updatedAt: timestamp,
+          },
+        })
+
+        expect((await finish()).error?.code).toBe(code)
+
+        expect(
+          (await prisma.run.findFirstOrThrow({ where: { id: runId } })).status
+        ).toBe(status)
+        expect(await statusSteps()).toEqual([])
+      }
+    )
+
     it('does not enter implementation before a root is admitted', async () => {
       await prisma.execution.delete({ where: { id: executionId } })
       await prisma.run.update({

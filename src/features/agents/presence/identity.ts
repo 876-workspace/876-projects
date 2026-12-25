@@ -37,6 +37,8 @@ const HARNESS_PATTERNS: readonly [RegExp, string][] = [
   // Cloud agents come before the products they are named after.
   [/^claude[-\s]duet$/i, 'claude-duet'],
   [/^codex[-\s]cloud$/i, 'codex-cloud'],
+  [/^grok[-\s]bot$/i, 'grok-bot'],
+  [/^cloud[-\s]agent$/i, 'cloud-agent'],
   [/claude/i, 'claude-code'],
   [/codex/i, 'codex-cli'],
   [/open[-\s]?code/i, 'opencode'],

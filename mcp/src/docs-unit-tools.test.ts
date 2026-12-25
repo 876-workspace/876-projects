@@ -4,8 +4,12 @@ import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
 import type { McpServer } from '@modelcontextprotocol/server'
 import type { z } from 'zod'
-import { type DocsGapsResponse } from '@876/projects/contracts'
+import {
+  type DocsGapsResponse,
+  type DocsPageDetail,
+} from '@876/projects/contracts'
 import { DOCS_TOOL_TEXT } from './docs-tool-text.js'
+import { registerDocsReferenceTools } from './docs-reference-tools.js'
 import { policyPreview } from './tool-authorization.js'
 import { MCP_TOOL_POLICY } from './tool-policy.js'
 import {
@@ -41,6 +45,8 @@ function registry() {
     units?: unknown[]
     pageIds?: string[]
     confirm?: boolean
+    ref?: string
+    section?: string
   }) => Promise<{
     isError?: boolean
     content: { text: string }[]
@@ -776,6 +782,126 @@ it('records the Execution on docs.write and ends with the requirement line', asy
   })
   expect(write.mock.calls[0]?.[2].executionId).toBe('agex_1')
   expect(result.content[0].text.endsWith(`\n${requirementLine}`)).toBe(true)
+})
+
+function docsPageDetail(bodyMarkdown: string): DocsPageDetail {
+  return {
+    object: 'projects.docs-page-detail',
+    approval: {
+      awaiting: false,
+      since: null,
+      approvedBy: null,
+      approvedAt: null,
+    },
+    placement: null,
+    page: {
+      object: 'projects.docs-page',
+      id: 'dpg_1',
+      tenantId: 'tnt_123',
+      projectId: 'prj_1',
+      key: 'guides/subscriptions',
+      title: 'Subscriptions',
+      summary: null,
+      entityId: null,
+      unitKind: 'concept',
+      unitKey: 'concept:guides/subscriptions',
+      unitStatus: 'verified',
+      mode: 'overview',
+      audience: 'developer',
+      visibility: 'internal',
+      lifecycle: 'active',
+      parentPageId: null,
+      navigationOrder: 0,
+      publishedRevisionId: 'rev_1',
+      structureVersion: 1,
+      createdAt: 1,
+      updatedAt: 1,
+    },
+    sections: [
+      {
+        object: 'projects.docs-section',
+        id: 'dsc_overview',
+        tenantId: 'tnt_123',
+        projectId: 'prj_1',
+        pageId: 'dpg_1',
+        key: 'overview',
+        title: 'Overview',
+        order: 0,
+        owner: 'authored',
+        bodyMarkdown,
+        sourceFingerprint: null,
+        verifiedRevision: null,
+        verifiedAt: null,
+        visibility: 'internal',
+        version: 1,
+        createdAt: 1,
+        updatedAt: 1,
+      },
+    ],
+    parents: [],
+  }
+}
+
+it('warns in docs.write when a page changed after the caller read it, without refusing the write', async () => {
+  const dir = await directory()
+  await writeFile(join(dir, 'thing.ts'), 'worker checkout')
+  vi.stubEnv('INIT_CWD', dir)
+  vi.stubEnv('PROJECTS_RUN_ID', 'run_1')
+  const { client } = createClient()
+  const { server, tools } = registry()
+  const page = vi.spyOn(client.docs, 'page').mockResolvedValue({
+    data: docsPageDetail('Before.'),
+    error: null,
+  })
+  const write = vi.spyOn(client.docs, 'writeUnits').mockResolvedValue({
+    data: { published: [], errors: [], replayed: false },
+    error: null,
+  })
+  vi.spyOn(client.delivery.runs, 'context').mockResolvedValue(
+    runContext(requirementLine)
+  )
+  registerDocsReferenceTools(server, client, config)
+  registerDocsUnitTools(server, client, config)
+
+  const read = await tools.get('docs_page.get')!.handler({
+    project: 'prj_1',
+    ref: 'guides/subscriptions',
+  })
+  expect(read.isError).not.toBe(true)
+
+  page.mockResolvedValue({ data: docsPageDetail('After.'), error: null })
+  const args = {
+    project: 'prj_1',
+    units: [
+      {
+        unitKey: 'concept:guides/subscriptions',
+        kind: 'concept',
+        title: 'Subscriptions',
+        summary: 'How subscriptions work.',
+        fields: {},
+        sections: [{ heading: 'Overview', markdown: 'After.' }],
+        sources: [{ path: 'thing.ts' }],
+        confidence: 'observed',
+      },
+    ],
+  }
+  const warned = await tools.get('docs.write')!.handler(args)
+  expect(warned.isError).not.toBe(true)
+  expect(warned.content[0]!.text).toContain(
+    'Warning: Docs page prj_1/guides/subscriptions changed since you last read it. Read it again with docs_page.get before relying on its text.'
+  )
+  expect(warned.content[0]!.text.endsWith(`\n${requirementLine}`)).toBe(true)
+  expect(write).toHaveBeenCalledTimes(1)
+
+  const reread = await tools.get('docs_page.get')!.handler({
+    project: 'prj_1',
+    ref: 'guides/subscriptions',
+  })
+  expect(reread.isError).not.toBe(true)
+  const current = await tools.get('docs.write')!.handler(args)
+  expect(current.isError).not.toBe(true)
+  expect(current.content[0]!.text).not.toContain('Warning: Docs page')
+  expect(current.content[0]!.text.endsWith(`\n${requirementLine}`)).toBe(true)
 })
 
 it('appends release changeset notices in formatDocsCheck (I41)', () => {

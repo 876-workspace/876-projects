@@ -7,6 +7,7 @@ import { z } from 'zod'
 
 import type { Operation } from '../operations/index.js'
 import { setCallProgress } from '../request-guard.js'
+import { withCorrectedCall } from './corrections.js'
 import {
   processIdempotencyStore,
   type IdempotencyStore,
@@ -325,6 +326,11 @@ export async function handleWrite(
   if (earlier) return stored(earlier)
 
   const native = dryRun ? nativeDryRun(op) : undefined
+  // A corrected call is offered for one item: a batch is answered line by line.
+  const corrected = (result: CallToolResult) =>
+    args.items.length === 1
+      ? withCorrectedCall(result, 'projects_write', args)
+      : result
   const outcomes: {
     index: number
     ref?: string
@@ -372,6 +378,7 @@ export async function handleWrite(
       : prepared.input
     if (dryRun && !native) {
       const checked = await deps.registry.validate(op.id, input)
+      const refused = checked.ok ? undefined : await corrected(checked.result)
       outcomes.push(
         checked.ok
           ? {
@@ -385,14 +392,19 @@ export async function handleWrite(
               index,
               ref: item.ref,
               ok: false,
-              error: errorMessage(checked.result),
-              result: checked.result,
+              error: errorMessage(refused!),
+              result: refused!,
             }
       )
       continue
     }
     const raw = await deps.registry.dispatch(op.id, input, extra)
-    const result = withNotAuthorizedText(raw, action, resource, item.ref)
+    const result = withNotAuthorizedText(
+      await corrected(raw),
+      action,
+      resource,
+      item.ref
+    )
     outcomes.push({
       index,
       ref: item.ref,
@@ -415,7 +427,10 @@ export async function handleWrite(
   ).length
 
   let output: CallToolResult
-  if (dryRun) {
+  if (dryRun && total === 1 && ok === 0) {
+    // One refused item: the refusal is the answer, with its corrected call.
+    output = withFirstLine(outcomes[0]!.result, line({ ok, total }, true))
+  } else if (dryRun) {
     const lines = outcomes.map((o) =>
       o.ok
         ? mixedBatchLine(o.index, o.ref, { ok: true }) +

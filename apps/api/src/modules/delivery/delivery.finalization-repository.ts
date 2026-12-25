@@ -11,6 +11,7 @@ import type {
   CompleteRunInput,
   RunFinalizationSnapshot,
 } from '@876/projects/contracts'
+import { generateId } from '../../platform/ids.js'
 import { canonicalTaskAttempts } from '../run-tasks/index.js'
 import {
   createIssueTransaction,
@@ -170,6 +171,8 @@ export function withRunCompletionWrite<T>(
         unresolvedWorkSnapshot?: Prisma.InputJsonValue
         verificationSnapshot?: RunFinalizationSnapshot['verification']
         finalization?: RunRow['finalization']
+        /** Statuses the Run passes through before it is completed. */
+        steps?: readonly string[]
       }
     ): Promise<RunRow>
   }) => Promise<T>,
@@ -305,6 +308,7 @@ export function withRunCompletionWrite<T>(
             unresolvedWorkSnapshot?: Prisma.InputJsonValue
             verificationSnapshot?: RunFinalizationSnapshot['verification']
             finalization?: RunRow['finalization']
+            steps?: readonly string[]
           }
         ) => {
           const actorExecutionId =
@@ -554,18 +558,58 @@ export function withRunCompletionWrite<T>(
               waitExpectedUntil: null,
             },
           })
+          const actor = patch?.humanUserId
+            ? { type: 'user' as const, id: patch.humanUserId }
+            : patch?.closedByExecutionId
+              ? { type: 'agent' as const, id: patch.closedByExecutionId }
+              : { type: 'system' as const, id: null }
+          // The statuses passed through are recorded as if each was a call.
+          let from = run.status
+          for (const to of patch?.steps ?? []) {
+            await recordEntityEvent(tx, {
+              tenantId,
+              entityType: 'run',
+              entityId: runId,
+              actor,
+              createdAt: timestamp,
+              type: 'status_changed',
+              from,
+              to,
+            })
+            const step = deliveryEventData(
+              tenantId,
+              run.projectId,
+              run.issueId,
+              runId,
+              generateId('deliveryEvent'),
+              {
+                subjectType: 'run',
+                subjectId: runId,
+                eventType: 'run.status-changed',
+                actorType: patch?.humanUserId
+                  ? 'user'
+                  : actorExecutionId
+                    ? 'execution'
+                    : 'system',
+                actorUserId: patch?.humanUserId ?? null,
+                actorExecutionId,
+                occurredAt: timestamp,
+                metadata: { fromStatus: from, toStatus: to },
+              }
+            )
+            await tx.deliveryEvent.create({
+              data: { ...step, metadata: step.metadata ?? Prisma.DbNull },
+            })
+            from = to
+          }
           await recordEntityEvent(tx, {
             tenantId,
             entityType: 'run',
             entityId: runId,
-            actor: patch?.humanUserId
-              ? { type: 'user', id: patch.humanUserId }
-              : patch?.closedByExecutionId
-                ? { type: 'agent', id: patch.closedByExecutionId }
-                : { type: 'system', id: null },
+            actor,
             createdAt: timestamp,
             type: 'status_changed',
-            from: run.status,
+            from,
             to: 'completed',
             metadata: { result: patch?.result ?? run.result ?? null },
           })

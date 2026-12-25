@@ -39,9 +39,10 @@ const busy = handoff({
       startedAt: 2,
       message: 'Running the tests',
       messageAt: NOW - 360,
+      issueKeys: ['APP-2', 'APP-12'],
     }),
     item(3),
-    item(4, { status: 'released', issueKey: null }),
+    item(4, { status: 'released', issueKey: null, issueKeys: [] }),
   ],
 })
 
@@ -88,6 +89,10 @@ describe('HandoffCard', () => {
     expect(screen.getByRole('link', { name: 'APP-2' })).toHaveAttribute(
       'href',
       '/issues/APP-2'
+    )
+    expect(screen.getByRole('link', { name: 'APP-12' })).toHaveAttribute(
+      'href',
+      '/issues/APP-12'
     )
     expect(
       screen.getByRole('link', { name: 'Pull request #7' })

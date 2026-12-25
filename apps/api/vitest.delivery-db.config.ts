@@ -47,6 +47,7 @@ export default defineConfig({
       'src/modules/agent-sessions/__tests__/*.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.fleet-read.integration.test.ts',
       'src/modules/delivery/__tests__/delivery.run-auto-close.integration.test.ts',
+      'src/modules/delivery/__tests__/delivery.run-list.integration.test.ts',
     ],
     maxWorkers: 1,
     env: {
