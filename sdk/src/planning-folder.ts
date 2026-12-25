@@ -403,6 +403,7 @@ const REPORT_FILE_RE = /^(.+)-report\.md$/
 const WORKER_LINE_RE =
   /^Worker:\s*([^/\n]+?)\s*\/\s*([^/\n]+?)(?:\s*\/\s*([^\n]+))?\s*$/im
 const GOAL_KEY_RE = /^[a-z][a-z0-9]*(?:-[a-z0-9]+)*$/
+const GOAL_ID_RE = /^ms_\w+$/
 const TITLE_ISSUE_KEY_RE = new RegExp(ISSUE_KEY_PATTERN)
 const GOAL_LABEL_PATTERN =
   '(?:\\*\\*Goal:\\*\\*|__Goal:__|(?:\\*\\*Goal\\*\\*|__Goal__|Goal)\\s*:)'
@@ -1077,6 +1078,16 @@ export function planImportGoal(
   return input
     ? { key: GOAL_KEY_RE.test(input) ? input : null, name: input }
     : parsed.goal
+}
+
+/**
+ * The name of the Goal an import creates when no Goal matches `goal`, or null
+ * when the value can only name an existing Goal: a key or an ID.
+ */
+export function planImportNewGoalName(goal: ParsedGoal | null): string | null {
+  const name = goal?.name?.trim()
+  if (!name || GOAL_KEY_RE.test(name) || GOAL_ID_RE.test(name)) return null
+  return name.slice(0, 100)
 }
 
 export function checkPlanningFolderWriting(

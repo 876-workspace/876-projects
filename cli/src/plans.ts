@@ -8,6 +8,7 @@ import {
   formatPlanImportSummary,
   parsePlanningFolder,
   planImportGoal,
+  planImportNewGoalName,
 } from '@876/projects/planning-folder'
 import type { DelegationApi } from './daemon/delegations.js'
 import { resolveDelegationApi } from './daemon/delegations.js'
@@ -506,7 +507,7 @@ export async function plansImportCommand(
   const goalCandidate = planImportGoal(parsed, effectiveGoal)
   const writingFindings = checkPlanningFolderWriting(parsed, {
     createIssue: !effectiveIssue && !parsed.issueKey,
-    newGoalName: goalCandidate?.name ?? goalCandidate?.key ?? null,
+    newGoalName: planImportNewGoalName(goalCandidate),
   })
   if (writingFindings.some((finding) => finding.severity === 'error')) {
     deps.print(`Could not import ${folderName}:`)
