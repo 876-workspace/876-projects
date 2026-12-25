@@ -15,7 +15,11 @@ import {
 } from '../agent-session.mapper.js'
 import * as repository from '../agent-session.repository.js'
 import type { SessionDetails } from '../agent-session.tree-repository.js'
-import { TELEMETRY_LOST_MS, treeWithReports } from '../agent-session.service.js'
+import {
+  nameModels,
+  TELEMETRY_LOST_MS,
+  treeWithReports,
+} from '../agent-session.service.js'
 
 /**
  * A session read the long way: every row of its Run and the whole runtime
@@ -54,6 +58,7 @@ export async function readSessionFromWholeRun(
     attempts: await readRunAttempts(tenantId, runIds, tx),
     at,
   })
+  await nameModels(tx, tree, rows)
   const find = (sessions: AgentSession[]): AgentSession | undefined => {
     for (const session of sessions) {
       const found = session.id === id ? session : find(session.children ?? [])

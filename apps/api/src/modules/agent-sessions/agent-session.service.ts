@@ -40,8 +40,7 @@ import {
   isTerminalExecutionStatus,
   reconcileExpiredDelegateCommands,
 } from '../delivery/index.js'
-import { findShownModel } from '../ai-catalog/ai-catalog.lookup.js'
-import { listModelIdentities } from '../ai-catalog/ai-catalog.repository.js'
+import { findShownModel, listModelIdentities } from '../ai-catalog/index.js'
 import { createIssueInTransaction, resolveIssue } from '../issues/index.js'
 import { setIssueGoalIfMissing } from '../issues/issues.service.js'
 import {
@@ -709,7 +708,7 @@ async function nameLaunchers(
  * Puts the catalog model on each session's identity beside the reported id,
  * which stays as it is. The key stored at launch wins while it still shows.
  */
-async function nameModels(
+export async function nameModels(
   tx: Prisma.TransactionClient,
   tree: AgentSession[],
   rows: SessionRow[]
@@ -957,7 +956,7 @@ async function readShown(
 
 /**
  * The full trees of chosen sessions. Costs two statements however large the
- * Run or the tenant is.
+ * Run or the tenant is, and two more to name models from the catalog.
  */
 async function treesOf(
   tx: Prisma.TransactionClient,
