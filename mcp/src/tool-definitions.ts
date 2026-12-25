@@ -2186,7 +2186,7 @@ export function registerProjectTools(
     'execution.report',
     {
       description:
-        'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before projects_session end. The report follows the report contract from projects_context; use headings that fit the work. The result lists anything the contract expects that the report seems to lack: fix it with a new submission if it matters, it never blocks. Retrying the same sourceRef returns the existing report. Requires projects:write.',
+        'Attach a written report to a session Execution and its Run, never a new Issue. Set execution to the session id. Delegated units submit status=final with result before projects_session end. The report follows the report contract from projects_context; use headings that fit the work. The result lists anything the contract expects that the report seems to lack; it never blocks. Retrying the same sourceRef returns the existing report. Requires projects:write.',
       inputSchema: executionReportSubmitSchema,
       outputSchema: executionReportOutputSchema,
       annotations: CREATE_ANNOTATIONS,

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { coercedFields, lenientSchema } from './lenient.js'
+import { coercedFields, deferredInputError, lenientSchema } from './lenient.js'
+import { connectedGateway } from './gateway/test-support.js'
 
 describe('MCP input normalization', () => {
   it('coerces session, issue and docs style fields and records their paths', async () => {
@@ -95,5 +96,47 @@ describe('MCP input normalization', () => {
       item: '{"unitKey":"one","unit_key":"two"}',
     })
     expect(result.issues?.[0]?.message).toContain('item: expected object')
+  })
+})
+
+describe('unknown field errors', () => {
+  it('list every allowed field of every list operation, naming the search field', async () => {
+    const g = await connectedGateway()
+    try {
+      const lists = g.registry.list().filter((op) => op.action === 'list')
+      expect(lists.length).toBeGreaterThan(30)
+      for (const op of lists) {
+        const result = await op.inputSchema['~standard'].validate({
+          zz_unknown: 1,
+        })
+        const message = result.issues
+          ? result.issues.map((issue) => issue.message).join('\n')
+          : (deferredInputError(result.value) ?? '')
+        const keys = Object.keys(op.inputSchema.shape).map((key) =>
+          key === 'q' ? 'q (search field)' : key
+        )
+        expect(message, op.id).toContain(
+          `allowed fields: ${keys.join(', ') || 'none'},`
+        )
+        const dispatched = await g.registry.validate(op.id, { zz_unknown: 1 })
+        expect(dispatched.ok, op.id).toBe(false)
+        if (!dispatched.ok)
+          expect(JSON.stringify(dispatched.result), op.id).toContain(
+            `allowed fields: ${keys.join(', ') || 'none'},`
+          )
+      }
+      const issueList = lists.find((op) => op.id === 'issue.list')
+      if (!issueList) throw new Error('issue.list is not registered')
+      const query = await issueList.inputSchema['~standard'].validate({
+        query: 'ship',
+      })
+      const queryMessage = query.issues
+        ? query.issues.map((issue) => issue.message).join('\n')
+        : (deferredInputError(query.value) ?? '')
+      expect(queryMessage).toContain('unknown field query')
+      expect(queryMessage).toContain('q (search field)')
+    } finally {
+      await g.close()
+    }
   })
 })

@@ -4467,7 +4467,10 @@ export const executionContextOutputSchema = z.object({
   context: z.object({
     execution: executionPayloadSchema,
     run: runPayloadSchema,
-    issue: issueSchema,
+    // Null for a session on the project's standing no-Issue record.
+    issue: issueSchema.nullable(),
+    projectId: z.string(),
+    unplanned: z.boolean(),
     brief: briefPayloadSchema.nullable(),
     step: runStepPayloadSchema.nullable(),
     parentExecution: executionPayloadSchema.nullable(),

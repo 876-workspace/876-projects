@@ -449,6 +449,8 @@ export async function produceChildReportNotice(params: {
     summary?: string | null
     title?: string | null
   }
+  /** The report replaces an earlier final one. */
+  updated?: boolean
   timestamp?: bigint
   txClient?: Prisma.TransactionClient
 }): Promise<repository.ExecutionNoticeRow | null> {
@@ -468,7 +470,10 @@ export async function produceChildReportNotice(params: {
   })
 
   const reportSummary = params.report.summary || params.report.title || ''
-  const text = `filed a ${params.report.status} report ${params.report.id}: ${reportSummary}`
+  const filed = params.updated
+    ? 'updated its final report'
+    : `filed a ${params.report.status} report`
+  const text = `${filed} ${params.report.id}: ${reportSummary}`
   const summary = `${subject}: ${text}`.slice(0, 300)
   const createdAt = params.timestamp ?? toDbUnixSeconds(nowUnixSeconds())
 

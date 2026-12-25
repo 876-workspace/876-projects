@@ -12,7 +12,12 @@ const {
   preferences,
   usage,
   executionPolicy,
+  takeover,
 } = vi.hoisted(() => ({
+  takeover: {
+    retrievePhase: vi.fn(),
+    listIssueSummaries: vi.fn(),
+  },
   prisma: {
     decisionReference: {
       findMany: vi.fn(),
@@ -37,6 +42,7 @@ const {
     createManagedDelegation: vi.fn(),
     listDelegationSnapshotsByParent: vi.fn(),
     countOpenChildren: vi.fn(),
+    retrieveRun: vi.fn(),
   },
   shared: {
     resolveEnabledTenant: vi.fn(),
@@ -87,6 +93,7 @@ const {
 
 vi.mock('../../../db/index.js', () => ({ prisma }))
 vi.mock('../delivery.repository.js', () => repository)
+vi.mock('../delivery.takeover-repository.js', () => takeover)
 vi.mock('../delivery.service.js', () => shared)
 vi.mock('../delivery.execution-service.js', () => executionService)
 vi.mock('../../ai-catalog/index.js', () => aiCatalog)
@@ -516,6 +523,67 @@ describe('delivery.managed-delegation-service', () => {
           ownerUserId: 'user_ada',
           ownerName: 'Ada Lovelace',
         })
+      )
+    })
+
+    it("assigns and claims the first Issue of the Brief's phase, not the Run's", async () => {
+      repository.retrieveBrief.mockResolvedValueOnce({
+        id: 'brief_later_phase',
+        key: 'later-phase',
+        kind: 'implementation',
+        title: 'Later phase',
+        runId: 'run_parent',
+        phaseId: 'phase_14',
+        status: 'ready',
+        closedAt: null,
+      })
+      repository.listBriefExecutions.mockResolvedValueOnce([])
+      takeover.retrievePhase.mockResolvedValueOnce({
+        issues: [{ issueId: 'iss_phase' }, { issueId: 'iss_second' }],
+      })
+      takeover.listIssueSummaries.mockResolvedValueOnce([
+        { id: 'iss_second' },
+        { id: 'iss_phase' },
+      ])
+      issues.resolveIssue.mockResolvedValue({
+        id: 'iss_phase',
+        projectId: 'prj_1',
+      })
+      let afterCreate: ((tx: unknown) => Promise<void>) | undefined
+      repository.createManagedDelegation.mockImplementationOnce(
+        async (params) => {
+          afterCreate = params.afterCreate
+          return {
+            id: params.execution.id,
+            runId: params.runId,
+            parentExecutionId: params.execution.parentExecutionId,
+            briefId: params.execution.briefId,
+            status: 'queued',
+            runtimeBinding: null,
+            reports: [],
+            pendingAccessRequests: [],
+          }
+        }
+      )
+
+      await createDelegation('org_1', {
+        parentExecutionId: 'exec_parent',
+        briefId: 'brief_later_phase',
+      })
+
+      expect(repository.createManagedDelegation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          execution: expect.objectContaining({
+            assignedIssueId: 'iss_phase',
+          }),
+        })
+      )
+      const tx = {}
+      await afterCreate!(tx)
+      const claims = await import('../../issue-claims/index.js')
+      expect(claims.claimIssue).toHaveBeenCalledWith(
+        tx,
+        expect.objectContaining({ issueId: 'iss_phase' })
       )
     })
 

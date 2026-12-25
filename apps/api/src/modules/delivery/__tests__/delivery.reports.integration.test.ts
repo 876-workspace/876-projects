@@ -116,6 +116,56 @@ describe.runIf(process.env.PROJECTS_DELIVERY_DB_TESTS === '1')(
         },
       })
     })
+    it('keeps one report and one notice for one final report filed three times at once', async () => {
+      for (const [id, parentExecutionId] of [
+        ['delivery_db_parent', null],
+        ['delivery_db_child', 'delivery_db_parent'],
+      ] as const)
+        await prisma.execution.create({
+          data: {
+            id,
+            tenantId,
+            runId,
+            role: 'implementer',
+            parentExecutionId,
+            createdAt: stamp,
+            updatedAt: stamp,
+          },
+        })
+      const file = (sourceRef: string, bodyMarkdown: string) =>
+        createExecutionReport(organizationId, 'delivery_db_child', {
+          status: 'final',
+          result: 'completed',
+          summary: 'Done',
+          bodyMarkdown,
+          sourceRef,
+        })
+      const results = await Promise.all(
+        ['a', 'b', 'c'].map((ref) => file(ref, 'Same'))
+      )
+      expect(new Set(results.map((result) => result.data?.id)).size).toBe(1)
+      const where = { tenantId, executionId: 'delivery_db_child' }
+      const notices = () =>
+        prisma.executionNotice.findMany({
+          where: { tenantId, subjectExecutionId: 'delivery_db_child' },
+          orderBy: { id: 'asc' },
+        })
+      expect(await prisma.executionReport.count({ where })).toBe(1)
+      expect(await notices()).toHaveLength(1)
+
+      await file('d', 'Changed')
+      expect(
+        (
+          await prisma.executionReport.findMany({
+            where,
+            orderBy: { sequence: 'asc' },
+          })
+        ).map((row) => row.status)
+      ).toEqual(['superseded', 'final'])
+      const after = await notices()
+      expect(after).toHaveLength(2)
+      expect(after[1]!.summary).toContain('updated its final report')
+    })
     it('backfills reports idempotently and snapshots executions independently of reports', async () => {
       await prisma.execution.update({
         where: { id: executionId },

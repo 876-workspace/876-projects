@@ -56,7 +56,7 @@ function resolveSelfScope(
   return { target }
 }
 
-const executionInputSchema = z.object({
+const executionInputSchema = z.strictObject({
   executionId: z
     .string()
     .min(1)

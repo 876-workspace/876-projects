@@ -354,16 +354,22 @@ describe('ai catalog seed validity', () => {
     // Cursor, GitHub Copilot, Cline, and Amp have verified active bindings
     expect(byHarness('cursor').length).toBe(21)
     const grokBuild = byHarness('grok-build')
-    expect(grokBuild.map((binding) => binding.modelKey)).toEqual([
+    expect(grokBuild.map((binding) => binding.rawModelIdentifier)).toEqual([
       'grok-4.7',
       'grok-4.7-build-fast',
+      'grok-4.6',
+      'grok-4.5',
+    ])
+    expect(grokBuild.map((binding) => binding.modelKey)).toEqual([
+      'grok-4.7',
+      'grok-4.7',
       'grok-4.6',
       'grok-4.5',
     ])
     for (const key of ['grok-4.7', 'grok-4.7-build-fast', 'grok-4.6']) {
       expect(
         grokBuild
-          .find((binding) => binding.modelKey === key)
+          .find((binding) => binding.rawModelIdentifier === key)
           ?.optionDescriptors.find(
             (descriptor) => descriptor.rawKey === 'effort'
           )
@@ -374,7 +380,7 @@ describe('ai catalog seed validity', () => {
     }
     expect(
       grokBuild
-        .find((binding) => binding.modelKey === 'grok-4.5')
+        .find((binding) => binding.rawModelIdentifier === 'grok-4.5')
         ?.optionDescriptors.find((descriptor) => descriptor.rawKey === 'effort')
     ).toMatchObject({
       options: ['low', 'medium', 'high'],

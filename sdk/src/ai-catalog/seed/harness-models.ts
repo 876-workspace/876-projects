@@ -150,13 +150,14 @@ function antigravityBindings(
 
 function grokBuildBinding(
   modelKey: string,
-  efforts: readonly string[]
+  efforts: readonly string[],
+  rawModelIdentifier = modelKey
 ): SeedHarnessModel {
   return {
     harnessKey: 'grok-build',
     modelKey,
     routeKey: 'native',
-    rawModelIdentifier: modelKey,
+    rawModelIdentifier,
     sourceKey: 'xai',
     lastVerifiedAt: V,
     optionDescriptors: [effortDescriptor('effort', efforts, 'high')],
@@ -477,7 +478,9 @@ export const SEED_HARNESS_MODELS: SeedHarnessModel[] = [
 
   // Grok Build — `grok models` (https://docs.x.ai/build/cli/reference)
   grokBuildBinding('grok-4.7', FOUR_EFFORTS_NO_MAX),
-  grokBuildBinding('grok-4.7-build-fast', FOUR_EFFORTS_NO_MAX),
+  // Grok Build lists this id. models.dev has no such model, so the binding
+  // points at grok-4.7 the way cursorBinding does. No price or limit.
+  grokBuildBinding('grok-4.7', FOUR_EFFORTS_NO_MAX, 'grok-4.7-build-fast'),
   grokBuildBinding('grok-4.6', FOUR_EFFORTS_NO_MAX),
   grokBuildBinding('grok-4.5', THREE_EFFORTS),
 

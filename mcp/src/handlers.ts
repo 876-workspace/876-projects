@@ -618,9 +618,12 @@ export async function handleProjectUpdate(
   )
   if (result.error !== null) return toolError(result.error)
 
-  const state = parsed.data.archived === undefined
-    ? ''
-    : result.data.archivedAt === null ? 'Restored. ' : 'Archived. '
+  const state =
+    parsed.data.archived === undefined
+      ? ''
+      : result.data.archivedAt === null
+        ? 'Restored. '
+        : 'Archived. '
   return toolSuccess(`${state}${formatProject(result.data)}`, {
     project: result.data,
   })
@@ -4147,9 +4150,14 @@ export async function handleExecutionCreate(
   })
 }
 
-export const executionRecordExternalSchema = recordExternalExecutionSchema.safeExtend({
-  run: z.string().trim().min(1).describe('Run ID to attach the reported work to.'),
-})
+export const executionRecordExternalSchema =
+  recordExternalExecutionSchema.safeExtend({
+    run: z
+      .string()
+      .trim()
+      .min(1)
+      .describe('Run ID to attach the reported work to.'),
+  })
 
 export async function handleExecutionRecordExternal(
   client: ProjectsOperatorClient,
@@ -4161,7 +4169,11 @@ export async function handleExecutionRecordExternal(
   const authz = requireWriteCapability(config, 'execution.create')
   if (authz) return authz
   const { run, ...input } = parsed.data
-  const result = await client.delivery.executions.recordExternal(config.organizationId, run, input)
+  const result = await client.delivery.executions.recordExternal(
+    config.organizationId,
+    run,
+    input
+  )
   if (result.error !== null) return toolError(result.error)
   return toolSuccess(formatExecution(result.data), { execution: result.data })
 }
@@ -4228,7 +4240,9 @@ export const workHandoffUpdateSchema = z
     expiresInDays: replaceWorkHandoffKeySchema.shape.expiresInDays
       .unwrap()
       .optional()
-      .describe('replace_key only: days until the new key stops working, 1 to 30.'),
+      .describe(
+        'replace_key only: days until the new key stops working, 1 to 30.'
+      ),
     ...workHandoffPromptFields,
   })
   .refine(
@@ -4469,7 +4483,9 @@ export async function handleExecutionContext(
     },
   }
   const lines = [
-    assigned ? `${assigned.identifier} · ${assigned.title}` : 'No Issue assigned.',
+    assigned
+      ? `${assigned.identifier} · ${assigned.title}`
+      : 'No Issue assigned.',
     ...(unplanned ? [] : [`Run ${run.data.number}: ${run.data.title}`]),
     `Execution ${execution.data.id} (${execution.data.role}, depth ${execution.data.delegationDepth})`,
     brief?.data ? `Brief: ${brief.data.title}` : 'Brief: none assigned',
@@ -4850,6 +4866,8 @@ export async function handleExecutionReportSubmit(
   if (created.data.findings?.length) {
     text += `\n\nReport check (does not block): ${created.data.findings.map((f) => f.text).join(' ')}`
   }
+  if (created.data.status === 'final')
+    text += '\n\nThe report is saved. Nothing more has to be filed.'
   const session = await readSessionState(
     client.agentSessions,
     config.organizationId,

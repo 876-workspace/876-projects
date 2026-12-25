@@ -8,7 +8,7 @@ import { z } from 'zod'
 import type { Config } from '../config.js'
 import { TOOL_FEATURES, toolFeatureEnabled } from '../feature-policy.js'
 import { toolError } from '../format.js'
-import { deferredInputError } from '../lenient.js'
+import { deferredInputError, inputError } from '../lenient.js'
 import { policyPreview, toolPolicyDenial } from '../tool-authorization.js'
 import type { Operation } from './types.js'
 
@@ -98,6 +98,20 @@ export function compactInputSchema(op: Operation): string {
   return JSON.stringify(schema)
 }
 
+function formatIssues(
+  issues: readonly {
+    path?: readonly unknown[]
+    message: string
+    code?: string
+  }[],
+  op: Operation,
+  args: unknown
+): string {
+  if (issues.length > 0 && issues.every((issue) => issue.code))
+    return inputError(new z.ZodError(issues as never), op.inputSchema, args)
+  return issueLines(issues)
+}
+
 function issueLines(
   issues: readonly { path?: readonly unknown[]; message: string }[]
 ) {
@@ -132,7 +146,7 @@ export function createOperationRegistry(
     // The wrapped schema carries the input forgiveness a direct call gets, so
     // validate through its standard-schema entry rather than `safeParse`.
     const result = await op.inputSchema['~standard'].validate(args ?? {})
-    if (result.issues) return { message: issueLines(result.issues) }
+    if (result.issues) return { message: formatIssues(result.issues, op, args) }
     const deferred = deferredInputError(result.value)
     if (deferred) return { message: deferred }
     return { value: result.value }

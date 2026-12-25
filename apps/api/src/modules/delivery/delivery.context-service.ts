@@ -108,6 +108,7 @@ import {
   formatPhaseSection,
   type BriefPhaseContext,
 } from './delivery.phase-context.js'
+import { resolveBriefIssueId } from './delivery.brief-issue.js'
 import {
   extractDecisionDefault,
   findUnscopedOpenDecisions,
@@ -972,14 +973,28 @@ function buildBriefResumeMarkdown(params: {
   brief: SerializedBrief
   resume: BriefResumeContext
   decisionBlockerCount: number
+  /** The Brief's Issues; the first is the assigned one. */
+  issues: readonly { identifier: string; title: string }[]
 }): string {
-  const { brief, resume } = params
+  const { brief, resume, issues } = params
   const briefHeaderLines = [
     clipResumeText(
       `## Brief ${brief.key} (r${resume.revision}) — ${brief.title}`,
       RESUME_SECTION_LIMITS.title
     ),
   ]
+  if (issues.length > 0) {
+    const listed = issues.map(
+      (item, index) =>
+        `${item.identifier} ${item.title}${index === 0 && issues.length > 1 ? ' (assigned)' : ''}`
+    )
+    briefHeaderLines.push(
+      clipResumeText(
+        `${issues.length > 1 ? 'Issues' : 'Issue'}: ${listed.join('; ')}`,
+        RESUME_SECTION_LIMITS.objective
+      )
+    )
+  }
   if (resume.isStale) {
     briefHeaderLines.push(
       `Notice: Your attempt is pinned to r${resume.revision}; head is now r${resume.latestRevision}. Instructions were not silently replaced.`
@@ -1219,10 +1234,13 @@ export async function getBriefContext(
     }
     projectId = runData.projectId
     planId = runData.planId ?? briefPlanId
-    const issueResult = await issues.retrieve(organizationId, runData.issueId)
-    if (issueResult.error !== null)
+  }
+  const briefIssueId = await resolveBriefIssueId(tenant.id, briefRow, runData)
+  if (briefIssueId) {
+    const issueResult = await issues.retrieve(organizationId, briefIssueId)
+    if (issueResult.error === null) issue = issueResult.data
+    else if (runData)
       return { data: null, error: getError('projects/issue-not-found') }
-    issue = issueResult.data
   }
 
   if (options.correction) {
@@ -1315,14 +1333,6 @@ export async function getBriefContext(
         briefId: briefRow.id,
       })
     : null
-  if (!issue && phase?.issues[0]?.id) {
-    const phaseIssueResult = await issues.retrieve(
-      organizationId,
-      phase.issues[0].id
-    )
-    if (phaseIssueResult.error === null) issue = phaseIssueResult.data
-  }
-
   const [
     steps,
     briefs,
@@ -2038,6 +2048,7 @@ export async function getBriefContext(
     brief: serializedBrief,
     resume,
     decisionBlockerCount: decisionBlockers.length,
+    issues: phase?.issues.length ? phase.issues : issue ? [issue] : [],
   })
 
   return {

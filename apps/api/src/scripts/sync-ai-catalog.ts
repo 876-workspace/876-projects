@@ -13,11 +13,23 @@
  * against an empty catalog without connecting to the database.
  */
 import { readFile } from 'node:fs/promises'
-import { disconnectDb } from '../db/index.js'
-import { backfillCatalogLogos } from '../modules/ai-catalog/ai-catalog.logo-backfill.js'
-import { syncBootstrapAiCatalog } from '../modules/ai-catalog/ai-catalog.seed.js'
-import { syncModelsDevCatalog } from '../modules/ai-catalog/sources/models-dev.sync.js'
-import { syncOpenRouterCatalog } from '../modules/ai-catalog/sources/openrouter.sync.js'
+
+import { databaseProblems } from '../db/connection.js'
+
+type LoadedCatalog = {
+  disconnectDb: typeof import('../db/index.js').disconnectDb
+  backfillCatalogLogos: typeof import('../modules/ai-catalog/ai-catalog.logo-backfill.js').backfillCatalogLogos
+  syncBootstrapAiCatalog: typeof import('../modules/ai-catalog/ai-catalog.seed.js').syncBootstrapAiCatalog
+  syncModelsDevCatalog: typeof import('../modules/ai-catalog/sources/models-dev.sync.js').syncModelsDevCatalog
+  syncOpenRouterCatalog: typeof import('../modules/ai-catalog/sources/openrouter.sync.js').syncOpenRouterCatalog
+}
+
+let loaded: LoadedCatalog | undefined
+
+function modules(): LoadedCatalog {
+  if (!loaded) throw new Error('Catalog modules are not loaded.')
+  return loaded
+}
 
 const SUPPORTED_SOURCES = new Set(['seed', 'models-dev', 'openrouter', 'all'])
 
@@ -45,7 +57,7 @@ function parseArgs(argv: readonly string[]) {
 }
 
 async function runSeed(apply: boolean): Promise<boolean> {
-  const { data, error } = await syncBootstrapAiCatalog({ apply })
+  const { data, error } = await modules().syncBootstrapAiCatalog({ apply })
   if (error !== null || data === null) {
     console.error(`Catalogue seed failed: ${error?.code ?? 'unknown error'}`)
     return false
@@ -71,7 +83,7 @@ async function runModelsDev(
     body = JSON.parse(await readFile(filePath, 'utf8')) as unknown
   }
 
-  const summary = await syncModelsDevCatalog({
+  const summary = await modules().syncModelsDevCatalog({
     apply,
     ...(body !== undefined ? { body } : {}),
     skipDatabaseReads: !apply && filePath !== null,
@@ -109,7 +121,7 @@ async function runOpenRouter(
     body = JSON.parse(await readFile(filePath, 'utf8')) as unknown
   }
 
-  const summary = await syncOpenRouterCatalog({
+  const summary = await modules().syncOpenRouterCatalog({
     apply,
     ...(body !== undefined ? { body } : {}),
     skipDatabaseReads: !apply && filePath !== null,
@@ -142,7 +154,7 @@ async function runOpenRouter(
 }
 
 async function runLogoBackfill(apply: boolean): Promise<boolean> {
-  const summary = await backfillCatalogLogos({ apply })
+  const summary = await modules().backfillCatalogLogos({ apply })
   console.log(
     `${apply ? 'Applied' : 'Dry run'} AI catalogue logo backfill: ` +
       `${summary.organizationsUpdated} organizations updated, ` +
@@ -161,6 +173,28 @@ async function main(): Promise<void> {
     )
     process.exitCode = 1
     return
+  }
+
+  const problems = databaseProblems(process.env.PROJECTS_DATABASE_URL)
+  if (problems.length > 0) {
+    for (const problem of problems) console.error(problem)
+    process.exitCode = 1
+    return
+  }
+
+  const [db, logos, seed, modelsDev, openRouter] = await Promise.all([
+    import('../db/index.js'),
+    import('../modules/ai-catalog/ai-catalog.logo-backfill.js'),
+    import('../modules/ai-catalog/ai-catalog.seed.js'),
+    import('../modules/ai-catalog/sources/models-dev.sync.js'),
+    import('../modules/ai-catalog/sources/openrouter.sync.js'),
+  ])
+  loaded = {
+    disconnectDb: db.disconnectDb,
+    backfillCatalogLogos: logos.backfillCatalogLogos,
+    syncBootstrapAiCatalog: seed.syncBootstrapAiCatalog,
+    syncModelsDevCatalog: modelsDev.syncModelsDevCatalog,
+    syncOpenRouterCatalog: openRouter.syncOpenRouterCatalog,
   }
 
   // Upstream model sources run before the harness seed so harness-model
@@ -188,7 +222,7 @@ async function main(): Promise<void> {
       }
     }
   } finally {
-    await disconnectDb()
+    await modules().disconnectDb()
   }
 }
 
