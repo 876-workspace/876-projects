@@ -31,6 +31,26 @@ export async function resolvePlanById(
   return prisma.plan.findFirst({ where: { tenantId, id: planId } })
 }
 
+/**
+ * Ids of the Plans that a key or id names, in `projectIds` when given. Keys are
+ * unique inside a Project only, so one key can name several Plans.
+ */
+export async function listPlanIdsByRef(
+  tenantId: string,
+  ref: string,
+  projectIds?: readonly string[]
+): Promise<string[]> {
+  const plans = await prisma.plan.findMany({
+    where: {
+      tenantId,
+      OR: [{ id: ref }, { key: ref }],
+      ...(projectIds ? { projectId: { in: [...projectIds] } } : {}),
+    },
+    select: { id: true },
+  })
+  return plans.map((plan) => plan.id)
+}
+
 export async function listPlansByIssue(
   tenantId: string,
   projectId: string,

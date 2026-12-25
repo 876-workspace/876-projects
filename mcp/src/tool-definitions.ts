@@ -1446,7 +1446,8 @@ export function registerProjectTools(
   server.registerTool(
     'run.list',
     {
-      description: 'List Runs for an issue, ordered by run number.',
+      description:
+        'List Runs of every project you may read, last changed first. Filter by status, project, goal, issue, plan, issue status, creator or time; status open with issueStatus completed finds open Runs of finished Issues. Age in the text is days since the last change.',
       inputSchema: runsListSchema,
       outputSchema: runsListOutputSchema,
       annotations: READ_ONLY_ANNOTATIONS,
@@ -1511,7 +1512,7 @@ export function registerProjectTools(
     'run.complete',
     {
       description:
-        'Finalize an implementation attempt once with a truthful result, completionSummary and the admitted root finalizingExecutionId. Supply final taskResolutions and permitted waivers in this call. Successful completion requires resolved semantic work, required checks and criteria, and terminal children. Non-success results preserve unresolved work. The server atomically finalizes the Run and root Execution, materializes the root Report, and completes the eligible Issue through its workflow. Git artifacts are required only by the assignment or close policy. Returns the reconciled lifecycle; repeat requests return the original finalization snapshot. Further implementation uses a new Run. Requires projects:write.',
+        'Finalize an implementation attempt once with a truthful result, completionSummary and the admitted root finalizingExecutionId. Supply final taskResolutions and permitted waivers in this call. Successful completion requires resolved semantic work, required checks and criteria, and terminal children; a ready or implementing Run enters verifying in the same call, a blocked one is refused. Non-success results preserve unresolved work. The server atomically finalizes the Run and root Execution, materializes the root Report, and completes the eligible Issue through its workflow. Git artifacts are required only by the assignment or close policy. Returns the reconciled lifecycle; repeat requests return the original finalization snapshot. Further implementation uses a new Run. Requires projects:write.',
       inputSchema: runsCompleteSchema,
       outputSchema: runOutputSchema,
       annotations: UPDATE_ANNOTATIONS,

@@ -279,6 +279,15 @@ export function createDeliveryRouter(): Router {
     controller.listExecutionReports
   )
   router.get(
+    '/delivery/runs',
+    [
+      requireInternalKey,
+      requireModules('delivery'),
+      attachOrganizationProjectScope(),
+    ],
+    controller.listOrganizationRuns
+  )
+  router.get(
     '/delivery/reports/:reportId',
     [requireInternalKey, requireModules('delivery'), guardReport],
     controller.retrieveExecutionReport

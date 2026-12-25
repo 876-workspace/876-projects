@@ -5468,6 +5468,48 @@ export type Run = z.infer<typeof runSchema>
 export const runListSchema = createListSchema(runSchema)
 export type RunList = z.infer<typeof runListSchema>
 
+/** A Run as listed across projects. */
+export const runListItemSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  status: runStatusSchema,
+  issueKey: z.string(),
+  issueTitle: z.string(),
+  issueStatus: z.string(),
+  projectKey: z.string(),
+  planId: z.string().nullable(),
+  updatedAt: z.number().int(),
+  openSessions: z.number().int(),
+})
+export type RunListItem = z.infer<typeof runListItemSchema>
+export const runListItemListSchema = createListSchema(runListItemSchema).extend(
+  {
+    next_cursor: z.string().nullable().optional(),
+  }
+)
+export type RunListItemList = z.infer<typeof runListItemListSchema>
+
+export interface ListRunsParams {
+  /** One or several Run statuses, or `open` for all that have not ended. */
+  status?:
+    | z.infer<typeof runStatusSchema>
+    | 'open'
+    | (z.infer<typeof runStatusSchema> | 'open')[]
+  project?: string
+  goal?: string
+  issue?: string
+  plan?: string
+  /** Category of the Issue's status, such as `completed`. */
+  issueStatus?:
+    'triage' | 'backlog' | 'unstarted' | 'started' | 'completed' | 'canceled'
+  createdBy?: string
+  updatedBefore?: number
+  updatedSince?: number
+  limit?: number
+  /** `next_cursor` of the page before. */
+  startingAfter?: string
+}
+
 export const runPlanAdoptionSchema = z.object({
   object: z.literal('projects.run-plan-adoption'),
   id: z.string(),

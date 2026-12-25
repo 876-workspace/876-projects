@@ -128,7 +128,7 @@ import {
   formatDecisionHistory,
   formatDecisionImpact,
   formatRun,
-  formatRunList,
+  formatRunListItems,
   formatRunStep,
   formatRunStepList,
   formatIssueDeliveryProjection,
@@ -2992,27 +2992,17 @@ export async function handleRunsList(
 ): Promise<ToolResult> {
   const parsed = runsListSchema.safeParse(args)
   if (!parsed.success) return invalidArguments(parsed.error)
-  const result = await client.delivery.runs.list(
+  const result = await client.delivery.runs.listAll(
     config.organizationId,
-    parsed.data.ref
+    parsed.data
   )
   if (result.error !== null) return toolError(result.error)
-  const all = result.data.data
-  const offset = parsed.data.startingAfter
-    ? all.findIndex((run) => run.id === parsed.data.startingAfter) + 1
-    : 0
-  if (parsed.data.startingAfter && offset === 0)
-    return toolError(
-      'projects/invalid-request',
-      'startingAfter: run not found in this result'
-    )
-  const runs = all.slice(offset, offset + (parsed.data.limit ?? 25))
-  const hasMore = offset + runs.length < all.length || result.data.has_more
-  return toolSuccess(formatRunList({ ...result.data, data: runs }), {
+  const { data: runs, has_more: hasMore } = result.data
+  return toolSuccess(formatRunListItems(runs), {
     runs,
     totalCount: result.data.total_count,
     hasMore,
-    nextStartingAfter: hasMore ? (runs.at(-1)?.id ?? null) : null,
+    nextStartingAfter: result.data.next_cursor ?? null,
   })
 }
 

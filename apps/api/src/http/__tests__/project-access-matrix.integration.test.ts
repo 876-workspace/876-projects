@@ -1831,6 +1831,14 @@ describe.runIf(process.env.PROJECTS_KNOWLEDGE_DB_TESTS === '1')(
         },
       },
       {
+        routeTemplate: '/v1/organizations/:organizationId/delivery/runs',
+        path: () => `/v1/organizations/${ORG_ID}/delivery/runs`,
+        checkLeak: (text, hidden) => {
+          expect(text).not.toContain(hidden.runId)
+          expect(text).not.toContain(hidden.issueIdentifier)
+        },
+      },
+      {
         routeTemplate:
           '/v1/organizations/:organizationId/delivery/decision-references',
         path: () =>

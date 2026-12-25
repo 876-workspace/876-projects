@@ -43,6 +43,7 @@ import {
   STEP_KINDS,
   PHASE_NOTE_KINDS,
 } from '@876/projects/contracts'
+import { workflowCategorySchema } from '../work-structure/work-structure.schemas.js'
 
 export const RUN_STATUSES = [
   'proposed',
@@ -470,6 +471,30 @@ export const listExecutionReportsQuerySchema = z
 export type ListExecutionReportsQuery = z.infer<
   typeof listExecutionReportsQuerySchema
 >
+
+const recordRef = z.string().trim().min(1).optional()
+const unixSeconds = z.coerce.number().int().nonnegative().optional()
+
+export const listRunsQuerySchema = z.strictObject({
+  // `open` stands for every status that is not completed, canceled or failed.
+  status: reportFilter(z.enum([...RUN_STATUSES, 'open'])),
+  project: recordRef,
+  goal: recordRef,
+  issue: recordRef,
+  plan: recordRef,
+  issueStatus: workflowCategorySchema.optional(),
+  createdBy: recordRef,
+  updatedBefore: unixSeconds,
+  updatedSince: unixSeconds,
+  limit: z.coerce.number().int().min(1).max(100).default(25),
+  // `next_cursor` of the page before: the last row's updatedAt and id.
+  startingAfter: z
+    .string()
+    .regex(/^\d{1,15}:.+$/)
+    .optional(),
+})
+
+export type ListRunsQuery = z.infer<typeof listRunsQuerySchema>
 
 export const checkParamsSchema = z.strictObject({
   organizationId: z.string().trim().min(1),

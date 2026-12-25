@@ -667,6 +667,8 @@ async function authorizeGrantedWorkerRequest(
     )
     return !target.error && target.data.runId === grant.runId
   }
+  // The route's project scope cuts this list to the grant's own project.
+  if (route === 'GET /delivery/runs') return orchestrator && allowed('run.read')
   if (route === 'GET /delivery/reports')
     return allowed('run.read') && input.query?.runId === grant.runId
   if (route === 'GET /delivery/reports/:reportId') {

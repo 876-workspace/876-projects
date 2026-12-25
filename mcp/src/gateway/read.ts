@@ -109,6 +109,8 @@ const OWN_TEXT_OPERATIONS = new Set([
   'metric.get',
   'metric.list',
   'docs_page.search',
+  // Its line per Run says where the Run stands; the generic line does not.
+  'run.list',
 ])
 
 /** The cursor to continue a list: an explicit nextCursor, or the last record's id when more remain. */

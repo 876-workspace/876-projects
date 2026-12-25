@@ -160,6 +160,8 @@ import {
   issuePlanRevisionListSchema,
   issuePlanSchema,
   runListSchema,
+  runListItemListSchema,
+  type ListRunsParams,
   runPlanAdoptionListSchema,
   runSchema,
   runStepListSchema,
@@ -521,6 +523,27 @@ export function createDeliveryResource(
           signal: options.signal,
         },
         runListSchema
+      )
+    },
+    /** Runs of every project the caller may read, newest change first. */
+    listAll(
+      organizationId: string,
+      params: ListRunsParams = {},
+      options: RequestOptions = {}
+    ) {
+      const { status, ...filters } = params
+      return request(
+        runtime,
+        {
+          method: 'GET',
+          path: `${base(organizationId)}/runs`,
+          query: {
+            ...filters,
+            status: Array.isArray(status) ? status.join(',') : status,
+          },
+          signal: options.signal,
+        },
+        runListItemListSchema
       )
     },
     create(
