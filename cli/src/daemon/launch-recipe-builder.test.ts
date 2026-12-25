@@ -20,6 +20,7 @@ import {
 } from 'vitest'
 import { hostEnvironmentFromProcess } from '../env.js'
 import { buildLaunchRecipe, LaunchRecipeError } from './launch-recipe.js'
+import { getHarnessAuthCheckCommand, runPreflight } from './preflight.js'
 import type { DelegationRejectReason, LaunchRecipeInput } from '@876/projects'
 import type { DelegationApi } from './delegations.js'
 
@@ -31,6 +32,7 @@ const fixture = vi.hoisted(() => ({
   rows: [] as Array<Record<string, unknown>>,
   catalog: true,
   rowsFail: false,
+  route: {} as Record<string, unknown>,
 }))
 vi.mock('./launch-target.js', () => ({
   resolveLaunchWithSdk: async () => ({
@@ -39,6 +41,7 @@ vi.mock('./launch-target.js', () => ({
       harness: fixture.harness,
       model: fixture.model,
       account: fixture.harness,
+      ...fixture.route,
     },
   }),
 }))
@@ -47,11 +50,12 @@ vi.mock('./delegation-access.js', () => ({
   clampDelegatedRoute: (route: unknown) => route,
 }))
 vi.mock('./preflight.js', () => ({
-  getHarnessAuthCheckCommand: () => ['fixture', 'status'],
-  runPreflight: async () =>
+  getHarnessAuthCheckCommand: vi.fn(() => ['fixture', 'status']),
+  runPreflight: vi.fn(async () =>
     fixture.auth
       ? { ok: true }
-      : { ok: false, code: 'auth-required', message: 'Not signed in.' },
+      : { ok: false, code: 'auth-required', message: 'Not signed in.' }
+  ),
 }))
 vi.mock('./accounts.js', () => ({
   resolveRouteAccount: async () => ({ accountRef: fixture.harness }),
@@ -99,6 +103,7 @@ describe('build launch recipe', () => {
   let home: string
   let api: DelegationApi
   beforeEach(async () => {
+    vi.clearAllMocks()
     home = await mkdtemp(join(tmpdir(), 'recipe-test-'))
     Object.assign(fixture, {
       harness: 'codex',
@@ -108,6 +113,7 @@ describe('build launch recipe', () => {
       rows: [],
       catalog: true,
       rowsFail: false,
+      route: {},
     })
     api = {
       organizationId: 'org_fixture',
@@ -181,6 +187,7 @@ describe('build launch recipe', () => {
     } as unknown as DelegationApi
   })
   afterEach(async () => {
+    vi.unstubAllEnvs()
     await rm(home, { recursive: true, force: true })
   })
   const build = (homeDir: string, api: DelegationApi) =>
@@ -244,6 +251,76 @@ describe('build launch recipe', () => {
   it('names the login command when signed out', async () => {
     fixture.auth = false
     await expect(build(home, api)).rejects.toThrow('codex login')
+  })
+  it('uses an explicit authCheck before an install API key variable', async () => {
+    const apiKeyEnv = 'SYNTH_CODEX_CUSTOM_CHECK_KEY'
+    vi.stubEnv(apiKeyEnv, undefined)
+    fixture.route = {
+      authCheck: ['custom-auth', 'status'],
+      apiKeyEnv,
+    }
+    await build(home, api)
+    expect(vi.mocked(runPreflight).mock.calls[0]?.[0].route.authCheck).toEqual([
+      'custom-auth',
+      'status',
+    ])
+    expect(getHarnessAuthCheckCommand).not.toHaveBeenCalled()
+  })
+  it('accepts an API key from the daemon environment without a login command', async () => {
+    const apiKeyEnv = 'SYNTH_CODEX_PROCESS_KEY'
+    vi.stubEnv(apiKeyEnv, 'synthetic-process-key')
+    fixture.route = { apiKeyEnv }
+    await build(home, api)
+    expect(
+      vi.mocked(runPreflight).mock.calls[0]?.[0].route.authCheck
+    ).toBeUndefined()
+    expect(getHarnessAuthCheckCommand).not.toHaveBeenCalled()
+  })
+  it('accepts an API key from the install env file without a login command', async () => {
+    const envFile = join(home, 'codex.env')
+    const apiKeyEnv = 'SYNTH_CODEX_ENV_FILE_KEY'
+    const key = 'synthetic-env-file-key'
+    vi.stubEnv(apiKeyEnv, undefined)
+    await writeFile(envFile, `${apiKeyEnv}=${key}\n`, { mode: 0o600 })
+    fixture.route = { apiKeyEnv, envFile }
+    const recipe = await build(home, api)
+    expect(
+      vi.mocked(runPreflight).mock.calls[0]?.[0].route.authCheck
+    ).toBeUndefined()
+    expect(getHarnessAuthCheckCommand).not.toHaveBeenCalled()
+    expect(JSON.parse(await readFile(recipe.envFile, 'utf8'))[apiKeyEnv]).toBe(
+      key
+    )
+  })
+  it('falls back to the harness login command without authCheck or apiKeyEnv', async () => {
+    await build(home, api)
+    expect(getHarnessAuthCheckCommand).toHaveBeenCalledWith('codex')
+    expect(vi.mocked(runPreflight).mock.calls[0]?.[0].route.authCheck).toEqual([
+      'fixture',
+      'status',
+    ])
+  })
+  it('refuses a missing API key, naming the variable and env file without values', async () => {
+    const envFile = join(home, 'codex.env')
+    const apiKeyEnv = 'SYNTH_CODEX_MISSING_KEY'
+    const unrelatedSecret = 'synthetic-secret-that-must-not-print'
+    vi.stubEnv(apiKeyEnv, undefined)
+    await writeFile(envFile, `OTHER_SECRET=${unrelatedSecret}\n`, {
+      mode: 0o600,
+    })
+    fixture.route = { apiKeyEnv, envFile }
+    const error = await build(home, api).catch((caught: unknown) => caught)
+    expect(error).toBeInstanceOf(LaunchRecipeError)
+    expect(error).toMatchObject({
+      code: 'auth-required',
+      reason: 'invalid-credentials',
+    })
+    const message = (error as Error).message
+    expect(message).toContain(apiKeyEnv)
+    expect(message).toContain(envFile)
+    expect(message).not.toContain(unrelatedSecret)
+    expect(runPreflight).not.toHaveBeenCalled()
+    expect(api.launch.issueDelegationToken).not.toHaveBeenCalled()
   })
   it('builds the recipe with a warning below the live memory floor', async () => {
     fixture.memory = 100
