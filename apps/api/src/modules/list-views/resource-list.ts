@@ -8,7 +8,7 @@ import type {
 import { z, type ZodType } from 'zod'
 import type { ResourceViewsDefinition, ViewGroup } from '@876/projects/views'
 
-import { getError, type ProjectsError } from '../../http/errors.js'
+import { getError } from '../../http/errors.js'
 import {
   sendProjectsList,
   sendProjectsResult,
@@ -29,6 +29,7 @@ import {
   filterConditions,
   selectsView,
   type ListViewParams,
+  type ResolvedListQuery,
 } from '../../platform/views/resolve-list-query.js'
 import type { ListViewer } from './list-views.access.js'
 
@@ -86,6 +87,8 @@ export type ResourceList<Scope, Item extends { id: string }> = {
     request: ListRequest,
     query: Scope
   ) => Promise<Record<string, Array<{ value: string; label: string }>>>
+  /** Sums over every row a view matches, for a list of time or amounts. */
+  totals?: (where: PrismaWhere) => Promise<unknown>
   /** The rows of one page, in any order. */
   items: (request: ListRequest, ids: string[]) => Promise<Item[]>
 }
@@ -99,7 +102,8 @@ const viewSchema = {
   filter: z.string().min(1).optional(),
   q: text(200),
 }
-const pageSchema = {
+/** What a request for rows may ask, beside the list's own scope. */
+export const pageSchema = {
   ...viewSchema,
   /** Reads the named rows as they are now; the view does not limit them. */
   ids: z
@@ -112,17 +116,75 @@ const pageSchema = {
   starting_after: text(160),
   ending_before: text(160),
 }
-const countsSchema = { ...viewSchema, views: text(2000), group: text(100) }
+/** What a request for counts may ask. */
+export const countsSchema = {
+  ...viewSchema,
+  views: text(2000),
+  group: text(100),
+}
 
 /** True when a list request selects a view, not an older set of fields. */
 export const asksForView = (req: Request) =>
   selectsView(req.query as ListViewParams)
 
-/**
- * The three endpoints of a list on views. Lists are defined while modules
- * load, and what reads views reaches back into those modules, so it is
- * imported when a request asks for it.
+/*
+ * Lists are defined while modules load, and what reads views reaches back into
+ * those modules, so it is imported when a request asks for it.
  */
+
+/** The organization and the person a list request is for. */
+export async function openListRequest(
+  req: Request,
+  res: Response
+): Promise<ServiceResult<ListRequest>> {
+  const organizationId = String(req.params.organizationId)
+  const [tenants, { listViewerFrom }] = await Promise.all([
+    import('../tenants/index.js'),
+    import('./list-views.viewer.js'),
+  ])
+  const tenant = await tenants.resolveTenant(organizationId)
+  if (!tenant)
+    return { data: null, error: getError('projects/tenant-not-found') }
+  return {
+    data: {
+      req,
+      res,
+      organizationId,
+      tenantId: tenant.id,
+      viewer: listViewerFrom(req, res),
+    },
+    error: null,
+  }
+}
+
+/** The conditions and the order of the view a request names. */
+export async function resolveListView(
+  request: ListRequest,
+  query: ListViewParams,
+  list: Pick<
+    ResourceList<object, { id: string }>,
+    'resource' | 'fieldMap' | 'sortMap'
+  >
+): Promise<ServiceResult<ResolvedListQuery>> {
+  const { resolveResourceView } = await import('./resolve-resource-view.js')
+  const view = await resolveResourceView({
+    organizationId: request.organizationId,
+    tenantId: request.tenantId,
+    resource: list.resource,
+    sortMap: list.sortMap,
+    fieldMap: (filter) => list.fieldMap(request, filter),
+    query: {
+      ...query,
+      view: query.view ?? `system:${list.resource.defaultView}`,
+    },
+    legacy: [],
+    viewer: request.viewer,
+  })
+  // The request always names a view here, so there is always one.
+  return view.error !== null ? view : { data: view.data!, error: null }
+}
+
+/** The three endpoints of a list on views. */
 export function resourceListHandlers<
   Scope extends object,
   Item extends { id: string },
@@ -130,45 +192,10 @@ export function resourceListHandlers<
   const scope = (list.scope ?? {}) as z.ZodRawShape
   const { resource } = list
 
-  async function open(
-    req: Request,
-    res: Response
-  ): Promise<ServiceResult<ListRequest>> {
-    const organizationId = String(req.params.organizationId)
-    const [tenants, { listViewerFrom }] = await Promise.all([
-      import('../tenants/index.js'),
-      import('./list-views.viewer.js'),
-    ])
-    const tenant = await tenants.resolveTenant(organizationId)
-    if (!tenant)
-      return { data: null, error: getError('projects/tenant-not-found') }
-    return {
-      data: {
-        req,
-        res,
-        organizationId,
-        tenantId: tenant.id,
-        viewer: listViewerFrom(req, res),
-      },
-      error: null,
-    }
-  }
-
   async function resolve(request: ListRequest, query: ListViewParams) {
-    const { resolveResourceView } = await import('./resolve-resource-view.js')
-    const view = await resolveResourceView({
-      organizationId: request.organizationId,
-      tenantId: request.tenantId,
-      resource,
-      sortMap: list.sortMap,
-      fieldMap: (filter) => list.fieldMap(request, filter),
-      query: { ...query, view: query.view ?? `system:${resource.defaultView}` },
-      legacy: [],
-      viewer: request.viewer,
-    })
-    if (view.error !== null)
-      return { data: null, error: view.error as ProjectsError }
-    const { where, orderBy, filter } = view.data!
+    const view = await resolveListView(request, query, list)
+    if (view.error !== null) return view
+    const { where, orderBy, filter } = view.data
     const live =
       list.archives &&
       !filterConditions(filter).some(({ field }) => field === 'archived')
@@ -222,7 +249,7 @@ export function resourceListHandlers<
   return {
     async list(req: Request, res: Response) {
       const query = z.strictObject({ ...scope, ...pageSchema }).parse(req.query)
-      const opened = await open(req, res)
+      const opened = await openListRequest(req, res)
       if (opened.error !== null) return sendProjectsResult(res, opened)
       const request = opened.data
       const [view, rows] = await Promise.all([
@@ -248,11 +275,18 @@ export function resourceListHandlers<
             ),
             hasMore: false,
           }
-      const items = page.ids.length ? await list.items(request, page.ids) : []
+      const [items, totals] = await Promise.all([
+        page.ids.length ? list.items(request, page.ids) : [],
+        view ? list.totals?.({ AND: [rows.data, view.data.where] }) : undefined,
+      ])
       return sendProjectsList(
         res,
         {
-          data: { items: inIdOrder(items, page.ids), hasMore: page.hasMore },
+          data: {
+            items: inIdOrder(items, page.ids),
+            hasMore: page.hasMore,
+            totals,
+          },
           error: null,
         },
         `${req.baseUrl}${req.path}`
@@ -263,7 +297,7 @@ export function resourceListHandlers<
       const query = z
         .strictObject({ ...scope, ...countsSchema })
         .parse(req.query)
-      const opened = await open(req, res)
+      const opened = await openListRequest(req, res)
       if (opened.error !== null) return sendProjectsResult(res, opened)
       const request = opened.data
       const rows = await list.where(
@@ -314,7 +348,7 @@ export function resourceListHandlers<
 
     async viewFields(req: Request, res: Response) {
       const query = z.strictObject(scope).parse(req.query)
-      const opened = await open(req, res)
+      const opened = await openListRequest(req, res)
       if (opened.error !== null) return sendProjectsResult(res, opened)
       const options = (await list.options?.(opened.data, query as Scope)) ?? {}
       return sendProjectsResult(res, {
@@ -325,14 +359,14 @@ export function resourceListHandlers<
   }
 }
 
-type ListHandlers = ReturnType<typeof resourceListHandlers>
+export type ResourceListHandlers = ReturnType<typeof resourceListHandlers>
 
 /** Serves a list's rows, counts and fields at one path, behind one guard. */
 export function routeResourceList(
   router: Router,
   path: string,
   guards: RequestHandler[],
-  handlers: ListHandlers,
+  handlers: ResourceListHandlers,
   /** The older list at the same path, for requests that name no view. */
   older?: Handler
 ) {

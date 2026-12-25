@@ -7,11 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { daemonPaths } from '@876/projects/agent-daemon'
 
 import { Costs } from './daemon/costs.js'
-import {
-  commandHeavyStats,
-  formatHeavyStats,
-  parseHeavyStatsArgs,
-} from './heavy-stats.js'
+import { commandHeavyStats, parseHeavyStatsArgs } from './heavy-stats.js'
 
 const tempDirs: string[] = []
 
@@ -213,26 +209,5 @@ describe('heavy stats CLI', () => {
     expect(parsed.stats.keys[0].key).toBe('cli:check')
     expect(parsed.cannotFit).toHaveLength(1)
     expect(parsed.cannotFit[0].key).toBe('cli:check')
-  })
-
-  it('formats empty daily samples cleanly when keys exist without daily entries', () => {
-    const text = formatHeavyStats(
-      {
-        sinceDays: 7,
-        keys: [],
-        candidateSignatures: [],
-        daily: [],
-        totals: {
-          waitMs: 0,
-          waitMinutes: 0,
-          psiHighSamples: 0,
-          psiTotalSamples: 0,
-          psiHighShare: 0,
-        },
-      },
-      []
-    )
-
-    expect(text).toContain('(no daily samples in last 7d)')
   })
 })

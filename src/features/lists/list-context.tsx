@@ -33,6 +33,7 @@ export function ListViewScope({
   basePath,
   resource,
   scope,
+  module,
   views,
   canEdit,
   people,
@@ -61,8 +62,12 @@ export function ListViewScope({
     }),
     [api, people, avatars, peopleError, views.available]
   )
+  const definition = useMemo(
+    () => listResource(resource, canEdit, module),
+    [resource, canEdit, module]
+  )
   const view = useProjectsResourceView({
-    resource: listResource(resource, canEdit),
+    resource: definition,
     basePath,
     bootstrap: views,
     api,

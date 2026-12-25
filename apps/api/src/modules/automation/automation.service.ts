@@ -629,25 +629,19 @@ export async function createNotificationRecord(
   })
 }
 
-export async function listNotifications(
-  organizationId: string,
-  userId: string
-): Promise<ServiceResult<SerializedNotification[]>> {
-  const resolved = await resolveTenant(organizationId)
-  if (resolved.error) return { data: null, error: resolved.error }
-  const rows = await repository.listNotificationsForUser(
-    resolved.tenant.id,
-    userId
-  )
+/** Notifications as people read them, with where each one leads. */
+export async function presentNotifications(
+  tenantId: string,
+  rows: NotificationRow[]
+): Promise<SerializedNotification[]> {
   const ids = rows
     .filter((row) => row.subjectType === 'discussion' && row.subjectId)
     .map((row) => row.subjectId!)
   const subjects = ids.length
-    ? await repository.notificationPostSubjects(resolved.tenant.id, ids)
+    ? await repository.notificationPostSubjects(tenantId, ids)
     : []
   const byId = new Map(subjects.map((row) => [row.id, row]))
-  return {
-    data: rows.map((row) => {
+  return rows.map((row) => {
       const notification = serializeNotification(row)
       if (row.subjectType === 'project-updates-feed') {
         return { ...notification, href: '/project-updates?view=system%3Afollowing' }
@@ -673,7 +667,21 @@ export async function listNotifications(
             href: `/projects/${encodeURIComponent(post.projectId)}/posts/${encodeURIComponent(post.id)}`,
           }
         : notification
-    }),
+    })
+}
+
+export async function listNotifications(
+  organizationId: string,
+  userId: string
+): Promise<ServiceResult<SerializedNotification[]>> {
+  const resolved = await resolveTenant(organizationId)
+  if (resolved.error) return { data: null, error: resolved.error }
+  const rows = await repository.listNotificationsForUser(
+    resolved.tenant.id,
+    userId
+  )
+  return {
+    data: await presentNotifications(resolved.tenant.id, rows),
     error: null,
   }
 }

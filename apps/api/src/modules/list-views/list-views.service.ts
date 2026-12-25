@@ -5,8 +5,10 @@ import {
   type UpdateListView,
 } from '@876/projects/list-views'
 import {
+  moduleKeyOf,
   RESOURCE_VIEWS,
   validateDefinition,
+  type ResourceViewsDefinition,
   type ViewDefinition,
 } from '@876/projects/views'
 
@@ -61,12 +63,29 @@ async function tenantFor(organizationId: string) {
     : fail(getError('projects/tenant-not-found'))
 }
 
-/** A definition the resource's own registry accepts, or a `views/…` error. */
-function checkDefinition(
+/** The list a view belongs to; a custom module only when they may open it. */
+async function resourceViews(
+  tenantId: string,
   resourceKey: string,
-  definition: unknown
-): ProjectsError | null {
-  const resource = RESOURCE_VIEWS[resourceKey]
+  { roleKeys }: ListViewer
+): Promise<ResourceViewsDefinition | null> {
+  if (Object.hasOwn(RESOURCE_VIEWS, resourceKey))
+    return RESOURCE_VIEWS[resourceKey]!
+  if (moduleKeyOf(resourceKey) === null) return null
+  // Read when a request asks for it: the modules reach back into the lists.
+  const { openModuleViews } =
+    await import('../custom-modules/custom-record-list.js')
+  return openModuleViews(tenantId, resourceKey, roleKeys)
+}
+
+/** A definition the resource's own registry accepts, or a `views/…` error. */
+async function checkDefinition(
+  tenantId: string,
+  resourceKey: string,
+  definition: unknown,
+  viewer: ListViewer
+): Promise<ProjectsError | null> {
+  const resource = await resourceViews(tenantId, resourceKey, viewer)
   if (!resource)
     return getError('views/invalid-filter', {
       param: 'resource',
@@ -82,7 +101,11 @@ function checkDefinition(
 
 async function findVisible(tenantId: string, id: string, viewer: ListViewer) {
   const row = await repository.findView(tenantId, id)
-  return row && canSeeListView(row, viewer) ? row : null
+  return row &&
+    canSeeListView(row, viewer) &&
+    (await resourceViews(tenantId, row.resourceKey, viewer))
+    ? row
+    : null
 }
 
 export async function list(
@@ -99,6 +122,12 @@ export async function list(
       return fail(getError('projects/project-not-found'))
     projectId = project.id
   }
+  // A module they can't open says nothing about its views.
+  if (
+    moduleKeyOf(query.resource) !== null &&
+    !(await resourceViews(tenant.data, query.resource, viewer))
+  )
+    return { data: [], error: null }
   const [rows, favorites] = await Promise.all([
     repository.listViews(tenant.data, {
       resourceKey: query.resource,
@@ -167,7 +196,12 @@ export async function create(
   const tenant = await tenantFor(organizationId)
   if (tenant.error !== null) return tenant
   if (!viewer.userId) return fail(getError('projects/forbidden'))
-  const invalid = checkDefinition(body.resource, body.definition)
+  const invalid = await checkDefinition(
+    tenant.data,
+    body.resource,
+    body.definition,
+    viewer
+  )
   if (invalid) return fail(invalid)
   let projectId: string | null = null
   if (body.projectId) {
@@ -204,7 +238,12 @@ export async function update(
   if (!row) return notFound()
   if (!canEditListView(row, viewer)) return fail(getError('projects/forbidden'))
   if (body.definition !== undefined) {
-    const invalid = checkDefinition(row.resourceKey, body.definition)
+    const invalid = await checkDefinition(
+      tenant.data,
+      row.resourceKey,
+      body.definition,
+      viewer
+    )
     if (invalid) return fail(invalid)
   }
   const { expectedRevision, definition, ...changes } = body

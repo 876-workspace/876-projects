@@ -22,6 +22,20 @@ import type { HostEnvironment } from '../env.js'
 import { RexClient } from '../runtimes/rex-client.js'
 import { withWholeSession } from './api-fake.js'
 
+// The daemon under test must not discover the Rex workers of the machine
+// running it: they count against its worker limit and hold launches queued.
+vi.mock('../runtimes/rex-client.js', async (original) => {
+  const actual = await original<typeof import('../runtimes/rex-client.js')>()
+  return {
+    ...actual,
+    RexClient: class extends actual.RexClient {
+      constructor() {
+        super('rex-absent-in-tests')
+      }
+    },
+  }
+})
+
 const TIMING = {
   pollMs: 40,
   scanMs: 200,

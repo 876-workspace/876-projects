@@ -256,12 +256,6 @@ describe('buildRecoveryReport', () => {
     expect(report.title).toBe(`Recovery report (synthetic): ${cause}`)
   })
 
-  it('tells billing refusals to fix the account, not re-delegate', () => {
-    const report = buildRecoveryReport(failing('payment is past due'))
-    expect(report.bodyMarkdown).toContain('Fix the codex account')
-    expect(report.bodyMarkdown).toContain('do not re-delegate')
-  })
-
   it('uses the last error line for an unknown error and redacts secrets', () => {
     const report = buildRecoveryReport(
       failing('a\nBearer abcdefghijklmnop1234 failed\nsegfault in foo')

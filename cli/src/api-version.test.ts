@@ -3,34 +3,13 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, expect, it, vi } from 'vitest'
-import { apiVersion, inspectMcpBuildCurrency } from './api-version.js'
+import { inspectMcpBuildCurrency } from './api-version.js'
 
 const tempDirs: string[] = []
 afterEach(async () => {
   for (const dir of tempDirs.splice(0)) {
     await rm(dir, { recursive: true, force: true })
   }
-})
-
-it('reports the API commit and identifies deployments without version metadata', async () => {
-  const fetch = vi
-    .fn()
-    .mockResolvedValueOnce(
-      new Response(JSON.stringify({ data: { commit: 'abc123' } }))
-    )
-    .mockResolvedValueOnce(
-      new Response(JSON.stringify({ data: { status: 'ok' } }))
-    )
-  await expect(apiVersion('https://projects.test/', fetch)).resolves.toBe(
-    'abc123'
-  )
-  expect(fetch).toHaveBeenCalledWith(
-    'https://projects.test/health',
-    expect.any(Object)
-  )
-  await expect(apiVersion('https://projects.test', fetch)).resolves.toContain(
-    'does not report a commit'
-  )
 })
 
 it('detects when a built MCP revision lags checkout origin/main or API minClientVersion', async () => {

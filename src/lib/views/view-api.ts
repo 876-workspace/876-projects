@@ -9,11 +9,7 @@ import type {
   ResourceViewCountsParams,
   ResourceViewListParams,
 } from '@876/projects/list-views'
-import {
-  decodeViewState,
-  RESOURCE_VIEWS,
-  type ResourceViewsDefinition,
-} from '@876/projects/views'
+import { decodeViewState, RESOURCE_VIEWS } from '@876/projects/views'
 
 import { projectsErrorStatus } from '@/app/api/_lib/error-status'
 import { DATA_TABLE_DEFAULT_LIMIT } from '@/components/ui/lib/data-table-limit'
@@ -22,6 +18,7 @@ import { canAccess, resolveAccessContext } from '@/lib/auth/access-context'
 import { requireApiAccess } from '@/lib/auth/api-permission'
 import type { ViewListParams } from '@/lib/client/list-views'
 import { projects } from '@/lib/clients/projects'
+import { callerRoleKeys } from '@/lib/custom-modules/module-access'
 import { resolveTeamActorMembershipId } from '@/lib/teams/actor'
 
 import { isListViewResource, listAccess } from './list-access'
@@ -30,8 +27,10 @@ import { isListViewResource, listAccess } from './list-access'
 export type ListViewActor = {
   actorUserId: string
   actorPermissions: readonly string[]
-  /** Set for the Teams list, which shows what this membership may see. */
+  /** Set for lists that show what this membership's teams may see. */
   actorMembershipId?: string
+  /** A custom module may be limited to some of the app's roles. */
+  actorRoleKeys?: readonly string[]
 }
 
 /**
@@ -43,14 +42,22 @@ export async function listViewActor(
   userId: string
 ): Promise<ListViewActor> {
   const access = await resolveAccessContext(userId, orgId)
+  if (access.status !== 'ok')
+    return { actorUserId: userId, actorPermissions: [] }
+  const { context } = access
   return {
     actorUserId: userId,
-    actorPermissions:
-      access.status === 'ok' && canAccess(access.context, 'projects.edit')
-        ? ['projects.edit']
-        : [],
+    actorPermissions: canAccess(context, 'projects.edit')
+      ? ['projects.edit']
+      : [],
+    actorRoleKeys: callerRoleKeys(context.permissions),
   }
 }
+
+const TEAM_LISTS: readonly ListViewResourceKey[] = [
+  'projects.teams',
+  'projects.triage',
+]
 
 /** `listViewActor` for reading one list's rows, counts and fields. */
 export async function listRowsActor(
@@ -60,7 +67,7 @@ export async function listRowsActor(
 ): Promise<ListViewActor> {
   const [actor, actorMembershipId] = await Promise.all([
     listViewActor(orgId, userId),
-    resource === 'projects.teams'
+    TEAM_LISTS.includes(resource)
       ? resolveTeamActorMembershipId(orgId, userId)
       : null,
   ])
@@ -126,6 +133,10 @@ export async function withOwnerNames(
   }))
 }
 
+/** A custom module's list opens on all its records. */
+const defaultView = (resource: ListViewResourceKey) =>
+  RESOURCE_VIEWS[resource]?.defaultView ?? 'all'
+
 /**
  * Reads the view parameters the browser sends. A value that does not decode
  * answers 400 here; nothing reaches the API unfiltered.
@@ -134,7 +145,6 @@ export function readViewParams(
   search: URLSearchParams,
   resourceKey: ListViewResourceKey
 ): (ResourceViewListParams & { error?: undefined }) | { error: string } {
-  const resource: ResourceViewsDefinition = RESOURCE_VIEWS[resourceKey]!
   const decoded = decodeViewState(
     {
       filter: search.get('filter') ?? undefined,
@@ -147,7 +157,7 @@ export function readViewParams(
   if (!decoded.state)
     return { error: decoded.errors[0]?.message ?? 'Invalid view.' }
   return {
-    view: search.get('view') ?? `system:${resource.defaultView}`,
+    view: search.get('view') ?? `system:${defaultView(resourceKey)}`,
     filter: decoded.state.filter,
     sort: decoded.state.sort,
   }

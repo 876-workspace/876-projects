@@ -47,13 +47,15 @@ export function ListStateView({
       return <AccessState section={copy.section} />
     case 'offline':
       return <OfflineState onRetry={onRetry} />
-    case 'error':
+    case 'error': {
+      const cause = error?.code ? copy.error?.causes?.[error.code] : undefined
       return (
         <ErrorState
-          title={copy.error?.title}
-          message={error?.message}
+          title={cause?.title ?? copy.error?.title}
+          message={cause?.description ?? error?.message}
           onRetry={onRetry}
         />
       )
+    }
   }
 }

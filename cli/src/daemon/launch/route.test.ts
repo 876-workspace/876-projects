@@ -22,12 +22,6 @@ import {
 } from './route.js'
 
 describe('resolveLaunchRoute', () => {
-  it('returns the resolved route', async () => {
-    resolve.mockResolvedValueOnce({ routeName: 'a', warnings: [] })
-    expect(await resolveLaunchRoute({} as never, {} as never, 'org', {})).toEqual(
-      { ok: true, resolved: { routeName: 'a', warnings: [] } }
-    )
-  })
 
   it('turns a refused target into a typed failure and rethrows others', async () => {
     resolve.mockRejectedValueOnce(

@@ -17,10 +17,11 @@ import {
   formatEngagementType,
   formatUnixDay,
 } from './constants.js'
+import { relatedRowsHref } from '@/lib/views/related-rows-href'
+import { CustomersTabs } from './customers-tabs.js'
 import {
   CreateEngagementForm,
   CustomerLinkRoleBadge,
-  CustomersSubnav,
   DESTRUCTIVE_BUTTON_CLASS,
   EngagementStatusBadge,
   type FormAction,
@@ -59,7 +60,7 @@ export function CustomerDetailView({
 
   return (
     <div className="space-y-6" data-testid="customer-detail-view">
-      <CustomersSubnav active="customers" />
+      <CustomersTabs />
 
       <div className="flex flex-wrap items-center justify-between gap-3 border-b pb-3">
         <div>
@@ -277,7 +278,11 @@ export function CustomerDetailView({
             Engagements ({customer.engagements.length})
           </h3>
           <a
-            href={`${engagementsListHref()}?billingCustomerId=${encodeURIComponent(customer.id)}`}
+            href={relatedRowsHref(
+              engagementsListHref(),
+              'customer',
+              customer.id
+            )}
             className="text-primary text-xs hover:underline"
           >
             Filter in engagements list

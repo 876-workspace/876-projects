@@ -105,7 +105,13 @@ function Rows<Row extends { id: string }>({
     <Layout rows={rows} people={people} avatars={avatars} />
   ) : (
     <CurrentRows definition={definition} rows={rows}>
-      {(current) => <TableLayout definition={definition} rows={current} />}
+      {(current) => (
+        <TableLayout
+          definition={definition}
+          rows={current}
+          totals={page?.totals}
+        />
+      )}
     </CurrentRows>
   )
 }
@@ -179,9 +185,11 @@ function ActionsCell({
 function TableLayout<Row extends { id: string }>({
   definition,
   rows,
+  totals,
 }: {
   definition: ListDefinition<Row>
   rows: Row[]
+  totals: ListPage<Row>['totals']
 }) {
   const { people, avatars } = useListContext()
   const view = useResourceViewContext()
@@ -192,7 +200,7 @@ function TableLayout<Row extends { id: string }>({
     [definition, context]
   )
   const phoneRow = usePhoneRow(definition)
-  const footer = definition.footer?.(rows)
+  const footer = definition.footer?.(rows, totals)
   const { columns, ...table } = viewTableProps(view, cells, {
     rows,
     groupValue,
@@ -239,7 +247,7 @@ function PhoneRows<Row extends { id: string }>({
             <>
               {draw(current)}
               {definition.footer ? (
-                <PhoneFooter {...definition.footer(current)} />
+                <PhoneFooter {...definition.footer(current, phone.totals)} />
               ) : null}
             </>
           )}
