@@ -62,3 +62,8 @@ The Projects API stores list views and runs them on the server for Issues, Proje
 ## Follow-up actions
 
 Apply the migration before the new API is deployed. Then run the copy script dry, read its list, and run it with `--apply`.
+
+## Corrections after review
+
+- Goal and Initiative `/view-fields` named every team, private ones included. They now name only the teams the caller may read, with a test.
+- A revision conflict returned the current view even when its owner had just made it private. It is now 404.
