@@ -12,6 +12,8 @@ const item = {
   briefKey: 'PRJ-B1',
   title: 'Search index',
   issueKey: 'PRJ-9',
+  issueKeys: ['PRJ-9'],
+  awaitingReview: false,
   status: 'working' as const,
   executionId: 'agex_1',
   message: 'Running the tests',

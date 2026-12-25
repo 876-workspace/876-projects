@@ -272,7 +272,7 @@ describe.skipIf(process.env.PROJECTS_PROJECT_DB_TESTS !== '1')(
       expect(documents.ids.toSorted()).toEqual(['doc_cus_a', 'doc_prj_cl_open'])
 
       const path = LIST_VIEW_PATHS['projects.client-requests']
-      const counts = await get('member', `${path}/counts`, { views: 'all' })
+      const counts = await get('member', `${path}/counts`, { views: 'system:all' })
       expect(counts.body.data.data).toEqual([{ view: 'system:all', count: 2 }])
       const groups = await get('member', `${path}/counts`, {
         view: 'system:all',

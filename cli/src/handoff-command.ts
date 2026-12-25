@@ -4,6 +4,7 @@ import {
   buildWorkHandoffPrompt,
   EXTERNAL_WORKER_LABELS,
   externalWorkerHarnessSchema,
+  externalWorkerModel,
   isLoopbackApiUrl,
   LOOPBACK_HANDOFF_MESSAGE,
   type Brief,
@@ -18,9 +19,11 @@ import { resolveDelegationApi } from './daemon/delegations.js'
 import type { HostEnvironment } from './env.js'
 import { readProjectManifest } from './project-manifest.js'
 
+const AGENTS = externalWorkerHarnessSchema.options.join('|')
+
 const USAGE = `Usage: eight76 handoff <create|list|show|key|revoke|close>
-  handoff create --plan <slug> [--briefs 1-6] --agent <claude-duet|codex-cloud> --model <name> [--days 7] [--no-key] [--branch <name>] [--project <KEY>] [--json]
-  handoff create --brief <id> [--brief <id> ...] --agent <claude-duet|codex-cloud> --model <name> [--days 7] [--no-key] [--branch <name>] [--json]
+  handoff create --plan <slug> [--briefs 1-6] --agent <${AGENTS}> [--model <name>] [--days 7] [--no-key] [--branch <name>] [--project <KEY>] [--json]
+  handoff create --brief <id> [--brief <id> ...] --agent <${AGENTS}> [--model <name>] [--days 7] [--no-key] [--branch <name>] [--json]
   handoff list [--all] [--json]
   handoff show <id> [--json]
   handoff key <id> [--days 7] [--branch <name>] [--json]
@@ -330,7 +333,7 @@ function listLine(handoff: WorkHandoff, now: number): string {
 function showLines(handoff: WorkHandoff, now: number): string[] {
   return [
     `${handoff.title} (${handoff.id})`,
-    `Agent: ${handoff.harnessName}, ${handoff.model}`,
+    `Agent: ${[handoff.harnessName, handoff.model].filter(Boolean).join(', ')}`,
     `State: ${handoff.status}${handoff.closeReason ? ` (${handoff.closeReason})` : ''}`,
     `Key: ${keyState(handoff)}`,
     `Last update: ${ago(handoff.lastContactAt, now)}`,
@@ -453,7 +456,8 @@ async function runCreate(
   if (range && !plan) throw new HandoffError('--briefs goes with --plan.', 2)
   const harness = parseAgent(single(flags, '--agent'))
   const model = single(flags, '--model')
-  if (!model) throw new HandoffError('--model needs a value.', 2)
+  if (externalWorkerModel(harness, model) === null)
+    throw new HandoffError('--model needs a value.', 2)
   const expiresInDays = parseDays(single(flags, '--days'))
   const phaseNumbers = range ? parsePhaseNumbers(range) : null
   const withKey = !flags.switches.has('--no-key')
@@ -478,7 +482,7 @@ async function runCreate(
     await api.projects.delivery.workHandoffs.create(api.organizationId, {
       briefIds,
       harness,
-      model,
+      ...(model ? { model } : {}),
       withKey,
       ...(expiresInDays ? { expiresInDays } : {}),
       ...(deps.executionId ? { createdByExecutionId: deps.executionId } : {}),

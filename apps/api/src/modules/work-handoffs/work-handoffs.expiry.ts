@@ -3,14 +3,16 @@ import { nowUnixSeconds, toDbUnixSeconds } from '../../platform/timestamps.js'
 import { listExpiredHandoffs } from './work-handoffs.agent-repository.js'
 import { lockHandoff, withTransaction } from './work-handoffs.repository.js'
 import { closeLockedHandoff } from './work-handoffs.service.js'
+import { settleHandoffs } from './work-handoffs.settlement.js'
 
 /** A day in which an orchestrator can still replace the key. */
 const EXPIRY_GRACE_SECONDS = 86_400n
 const BATCH = 100
 
 /**
- * Closes the handoffs whose key expired more than a day ago, which ends their
- * open sessions. One that fails is logged and tried again in the next run.
+ * First settles every open handoff, so that shipped work closes as finished.
+ * Then closes the handoffs whose key expired more than a day ago, which ends
+ * their open sessions. One that fails is logged and tried again in the next run.
  */
 export async function closeExpiredHandoffs(): Promise<{
   closed: number
@@ -20,6 +22,7 @@ export async function closeExpiredHandoffs(): Promise<{
   const cutoff = timestamp - EXPIRY_GRACE_SECONDS
   let closed = 0
   let failed = 0
+  await settleHandoffs()
   for (const { id, tenantId } of await listExpiredHandoffs(cutoff, BATCH)) {
     try {
       const done = await withTransaction(async (tx) => {

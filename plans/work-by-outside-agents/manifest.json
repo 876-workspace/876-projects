@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "importedAt": 1798211250,
+  "project": "PROJ",
+  "planId": "wpg_01a2adbe140473f49e0c48fde0d4a7a1",
+  "runId": "imprun_01a2adbe192675c1974f799dbd8848a9",
+  "issueId": "iss_01a2adbbf3e87701b5cdbe9a1d539e89",
+  "issue": "PROJ-1386",
+  "goal": "agent-and-fleet-defect-repairs",
+  "goalId": "ms_01a29dd74a6d757484ebc5511707214a",
+  "files": {
+    "plan.md": {
+      "kind": "plan",
+      "id": "wpg_01a2adbe140473f49e0c48fde0d4a7a1",
+      "action": "created",
+      "base": {
+        "title": "Work by agents outside 876",
+        "body": "Issues: PROJ-1386, PROJ-1387, PROJ-1388, PROJ-1389\n\n## Summary\n\nPersonal and cloud agents deliver through GitHub and often never report to 876. Their handoffs stay open after the work ships, their phases name the wrong Issue, and a pull request made without a handoff is not visible at all. 876 will read the state of this work from Issues and pull requests instead of waiting for a report.\n\n## Verified current state\n\n- A handoff item changes only when the agent calls the reporting API. On 2026-12-25 seven handoffs were open, four of them shipped in full.\n- `placeBrief` stores the first Issue of the Brief's phase, else the Run's Issue. The plan import links no phase to an Issue, so every item named the Run's.\n- `extractPlanPhaseNames` takes the second table column as the phase name.\n- `externalWorkerHarnessSchema` knows `codex-cloud` and `claude-duet` only.\n- The GitHub connection stores every pull request in `CodePullRequest`, with its branch, state and checks. All of them come from two GitHub accounts.\n\n## Decisions\n\n- [Where the state of outside work comes from](decisions/D01-state-from-issues-and-pull-requests.md)\n- [How an outside agent is named](decisions/D02-naming-an-outside-agent.md)\n\n## Phases\n\n| Phase | Name | Issue | Starts after | Brief |\n| --- | --- | --- | --- | --- |\n| 1 | Handoff state, phase Issues and agent identity | PROJ-1386 | None | `briefs/01-handoff-state-and-identity.md` |\n| 2 | Outside pull requests in the live view | PROJ-1389 | 1 | `briefs/02-outside-pull-requests.md` |\n\nPhase 1 also delivers PROJ-1387 and PROJ-1388.\n\n## Risks\n\n- **A worker's pull request shown as outside work.** Phase 2 leaves out every branch and pull request that a Run, Execution or development link names, and tests it.\n- **An Issue closed for another reason.** It finishes the handoff item too. The item says that its Issue is done, not that the agent did it.\n\n## Verification\n\nEach Brief lists its tests. The orchestrator reads the live view after the release.\n"
+      }
+    },
+    "plan.md#goal": {
+      "kind": "goal",
+      "id": "ms_01a29dd74a6d757484ebc5511707214a",
+      "action": "unchanged"
+    },
+    "plan.md#issue": {
+      "kind": "issue",
+      "id": "iss_01a2adbbf3e87701b5cdbe9a1d539e89",
+      "action": "updated"
+    },
+    "briefs/01-handoff-state-and-identity.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2adbe205171a594dda0b8654ec15d",
+      "action": "created",
+      "base": {
+        "title": "Handoff state, phase Issues and agent identity",
+        "objective": "A handoff shows what has really happened to its work, each phase names its own Issue, and each outside agent has its own name and mark.",
+        "body": "Issues: PROJ-1386, PROJ-1387, PROJ-1388 · Report: `plans/work-by-outside-agents/reports/01-handoff-state-and-identity.md`\n\n## Objective\n\nA handoff shows what has really happened to its work, each phase names its own Issue, and each outside agent has its own name and mark.\n\n## Current code\n\n- `apps/api/src/modules/work-handoffs/`: `placeBrief` (service), `serializeWorkHandoff`, `handoffInclude` and `OPEN_ITEM_STATUSES` (repository), `closeLockedHandoff`, and the item transitions in the agent service. `closeReason` is `finished`, `closed` or `expired`.\n- `sdk/src/planning-folder.ts`, `extractPlanPhaseNames`. `delivery.plan-import.ts`, about line 1407, uses `phaseNames` for the title. `plan_phase` rows link Issues through their own table.\n- `apps/api/src/modules/development-links/development-links.github.ts`, `reconcileSignedMerge`: runs for each merged pull request.\n- `sdk/src/external-execution.ts`: the schema and labels of outside agents. `sdk/src/shared/ai-branding/identity.ts`, `CLOUD_AGENTS`, and `sdk/src/ai-catalog/seed/harnesses/first-party.ts` give `claude-duet` the Claude Code icon. `src/features/agents/presence/identity.ts` maps names to keys.\n- `cli/src/handoff-command.ts`: `--agent` and the required `--model`.\n\n## Requirements: handoff state (PROJ-1386)\n\n| What happened | Item |\n| --- | --- |\n| Every Issue of its phase is done | Finished |\n| Its phase has no Issue of its own, and the Run's Issue is done | Finished |\n| A merged pull request is linked to its Brief, or is the item's `pullRequestUrl` | Finished, with that pull request |\n| An 876 worker that is not the handoff's own session starts on its Brief | Released |\n| Its Issue is canceled | Released |\n| None of these | As the agent last reported |\n\n- [ ] The change happens when the Issue, the pull request or the worker changes, through the code that already handles each event. It also runs in the scheduled job that closes expired handoffs, which repairs handoffs that missed an event.\n- [ ] When no item is open and at least one is finished, the handoff closes as `finished`: the key stops, sessions and claims end as in `closeLockedHandoff`, and no Issue changes. When every item was released it closes as `closed`.\n- [ ] `issueKey` is read from the phase's current Issues, not from the copy made at creation. Add `issueKeys` with all of them; the page links each one.\n- [ ] A handoff that closed because its work shipped reads \"Finished 3 h ago\". \"Ready for review\" stays only when the agent itself reported the finish and the pull request is not merged.\n\n## Requirements: phase Issues in a plan import (PROJ-1387)\n\n- [ ] Find the columns by their headings: phase, name or title, Issue or Issues, Brief. Without a usable heading row, keep today's order.\n- [ ] A name is never made only of Issue keys, `none`, `—`, `-`, `n/a`, or a path under `briefs/`. With no name, use the Brief's title.\n- [ ] Every Issue key in the Issue cell links the phase to that Issue, including a range such as `INV-651 to INV-654`. An unknown key, or one of another Project, is a problem line in the answer, not a failure.\n- [ ] Importing again adds missing links, removes none that a person added, and replaces a stored title that breaks the name rule.\n- [ ] The dry run reports the same.\n\n## Requirements: identity (PROJ-1388)\n\n- [ ] Outside agents are `claude-duet` (Claude Duet), `codex-cloud` (Codex cloud), `grok-bot` (Grok Bot) and `cloud-agent` (Cloud agent), in the API, the SDK, the command line and the MCP server.\n- [ ] `--model` is optional for an agent with a known model: `claude-duet` uses `claude-opus-5-6`. The default lives once, in the SDK, and must exist in the AI catalogue seed. The others need `--model`; `cloud-agent` may leave it out and then shows no model.\n- [ ] Claude Duet has its own mark, `harnesses/claude-duet`. The reference is `/root/wt/.chk/duet-icon.jpg`, from its App Store page: a black looped line across a clay (#D97757) rounded shape. Draw it as a clean SVG with a transparent background and no frame. The line must stay readable at 14 px and on a dark page. Follow `src/ai/branding/README.md`: `sources.json` with the App Store URL as the source, the generated manifest, and the sanitizer.\n- [ ] Grok Bot uses the existing Grok mark. Cloud agent uses a plain cloud icon from the icon set, not a brand mark.\n\n## Tests\n\nSee each fail first. One case for each table row; a handoff whose items finish by different routes; a late agent report on a finished item; an import of each table shape in `plans/crm-conversation-editor` (`Phase | Issue | Brief | Who`) and in this plan; an import repeated after a person added a link; the names and marks of the four agents.\n\n## Constraints\n\n- Follow `AGENTS.md`. Change nothing else. Phase 2 of this plan adds the pull requests nobody handed out: don't start on it.\n- Another worker is changing session ownership and the live cards (`plans/live-view-run-ownership`), and one is changing when Runs close (`plans/runs-left-open`). Leave their files alone where you can, and name any you had to touch.\n- Prefer no migration. If one is needed, it only adds.\n- Port 5432 on this machine is a live database. Never connect to it. A throwaway PostgreSQL runs on 127.0.0.1:55438.\n- Don't commit, push, switch branches or start other agents.\n\n## Verification\n\n- The test files you changed and those beside them, run in parallel where they don't depend on each other\n- Type checks of `sdk`, `apps/api` (`NODE_OPTIONS=--max-old-space-size=12288`), `cli`, `mcp` and the web app\n- ESLint on the changed files\n- A screenshot of each mark at 14 px and 20 px, light and dark\n\n## Deliverables\n\nThe uncommitted change and the report: cause, fix, changed files, and a row per check with the result you saw.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "briefs/02-outside-pull-requests.md": {
+      "kind": "brief",
+      "id": "impbrf_01a2adbe23f5749085d3c507e64ac3a4",
+      "action": "created",
+      "base": {
+        "title": "Outside pull requests in the live view",
+        "objective": "An open pull request that no 876 session made is visible in the live view, with its agent, its Issue and its review state, and orchestrators are told about it.",
+        "body": "## Objective\n\nAn open pull request that no 876 session made is visible in the live view, with its agent, its Issue and its review state, and orchestrators are told about it.\n\n## Current code\n\n- `CodePullRequest` in `apps/api/prisma/schema/code.prisma` and `apps/api/src/modules/code/` hold the pull requests the GitHub connection receives.\n- Development links and Executions name the pull requests and branches of 876 workers. `execution.record_external` (`sdk/src/external-execution.ts`) records one outside pull request by hand.\n- `src/features/agents/handoffs/` draws work held by cloud agents. `src/features/agents/agents-page.tsx` places it.\n- `projects_context` returns the Fleet section to an orchestrator.\n\n## Requirements\n\n- [ ] A pull request is outside work when it is open and nothing in 876 made it: no Execution, Run branch, development link by an 876 session, or worker worktree names its URL or head branch. A pull request that an 876 orchestrator opened for its worker is not outside work.\n- [ ] One read, `GET /work-handoffs/outside`, returns these for the projects the caller may read, newest activity first, at most 50: title, URL, repository, agent key and name, model, how the agent is known, Issues, draft, checks state, review state, opened and last activity times. Repositories linked to no readable project are left out.\n- [ ] The Issues are the development links, else the Issue keys in the title, the branch or an `Issues:` line of the body. A key in ordinary prose does not count.\n- [ ] The agent follows `decisions/D02-naming-an-outside-agent.md`. The marks are a commit trailer or a body line that names the product. Store what was found with its evidence when the event is processed; do not store the body.\n- [ ] A person with `projects.edit`, or an orchestrator, can set the agent, model and Issue: in the page, with `eight76 handoff identify <pull request URL> --agent <key> [--model <name>] [--issue <key>]`, and through the MCP `work_handoff` resource. What was set by hand is never replaced.\n- [ ] The live view shows them in the existing group of outside work, with the same row design: title, agent mark and name, Issue links, \"Needs review\", \"Checks failing\" or \"Draft\", and the time. A pull request of an open handoff appears on that handoff, not twice.\n- [ ] It leaves the live view when it merges or closes. Merging moves its linked Issues as any merged pull request does today.\n- [ ] `projects_context` gives an orchestrator one line, such as \"2 pull requests from outside agents wait for review: #453, #513\", and nothing when there are none.\n- [ ] The guidance text for orchestrators (`sdk/src/guidance`) says: outside agents may never report; check their pull requests, branches and Issues; review them like a worker's; keep their records.\n\n## Tests\n\nSee each fail first. Outside and worker pull requests; one that becomes a worker's after a link is added; each way to name an agent, and that a hand-set name survives an event; an unreadable project; an Issue key in prose; the handoff that owns the pull request; the context line.\n\n## Constraints\n\n- Follow `AGENTS.md`. Starts after Phase 1 is merged. Use its agent keys and names.\n- No request to GitHub while a page loads. No new colours or components.\n- A migration only adds.\n- Port 5432 on this machine is a live database. Never connect to it. A throwaway PostgreSQL runs on 127.0.0.1:55438.\n- Don't commit, push, switch branches or start other agents.\n\n## Verification\n\n- The test files you changed and those beside them, run in parallel where they don't depend on each other\n- Type checks of `sdk`, `apps/api` (`NODE_OPTIONS=--max-old-space-size=12288`), `cli`, `mcp` and the web app\n- ESLint on the changed files, and `EXPLAIN` of the new read on the test database\n\n## Deliverables\n\nThe uncommitted change and the report: changed files, contracts added, and a row per check with the result you saw.\n",
+        "size": null,
+        "parent": null,
+        "parentSections": [],
+        "scopePaths": [],
+        "forbiddenPaths": []
+      }
+    },
+    "decisions/D01-state-from-issues-and-pull-requests.md": {
+      "kind": "decision",
+      "id": "impdec_01a2adbe2715734ba1f5f2bb52317749",
+      "action": "created",
+      "base": {
+        "title": "Where the state of outside work comes from",
+        "body": "An outside agent may report to 876, report late, or never report.\n\nIssues and pull requests decide. A handoff item is finished when all Issues of its phase are done, or when its pull request merges. A report from the agent can move an item earlier, never hold it back.",
+        "consequences": "A handoff can finish without the agent saying anything. An item does not claim that the agent did the work."
+      }
+    },
+    "decisions/D02-naming-an-outside-agent.md": {
+      "kind": "decision",
+      "id": "impdec_01a2adbe284370788b2fef987ecf229d",
+      "action": "created",
+      "base": {
+        "title": "How an outside agent is named",
+        "body": "Several people and agents push through the same GitHub accounts.\n\nThe agent comes from, in this order: what a person or orchestrator set, the handoff, then a mark in the pull request text or a commit trailer. Without any of these it is shown as \"Cloud agent\". The GitHub login, the branch name and the writing style are never used.",
+        "consequences": "Some work stays unnamed until someone names it."
+      }
+    }
+  }
+}
