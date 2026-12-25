@@ -6,6 +6,7 @@ import type {
 import { z } from 'zod'
 
 import type { Operation } from '../operations/index.js'
+import { setCallProgress } from '../request-guard.js'
 import {
   processIdempotencyStore,
   type IdempotencyStore,
@@ -249,7 +250,27 @@ export async function handleWrite(
     normalized?: unknown
   }[] = []
 
+  // If the limit cuts the batch short, say which items finished.
+  let current = 0
+  setCallProgress(() =>
+    [
+      ...outcomes.map((o) =>
+        mixedBatchLine(
+          o.index,
+          o.ref,
+          o.ok ? { ok: true, id: o.id } : { ok: false, message: o.error ?? '' }
+        )
+      ),
+      `${current} ${args.items[current]?.ref ?? 'new'}: may have been saved`,
+      ...(args.items.length === current + 2
+        ? [`Item ${current + 1} was not started.`]
+        : args.items.length > current + 2
+          ? [`Items ${current + 1} to ${args.items.length - 1} were not started.`]
+          : []),
+    ].join('\n')
+  )
   for (const [index, item] of args.items.entries()) {
+    current = index
     const prepared = inputFor(op, item)
     if ('error' in prepared) {
       outcomes.push({

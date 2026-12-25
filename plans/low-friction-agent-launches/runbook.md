@@ -16,7 +16,7 @@ Claude Duet: the Briefs of Phases 1 to 12 are as they were first written. Phases
 | --- | --- | --- | --- |
 | 1 | `feature/low-friction-agent-launches-01-independent-orchestrators` | 595 | In review |
 | 2 | `feature/low-friction-agent-launches-02-harness-and-activity` | | Ready |
-| 3 | `feature/low-friction-agent-launches-03-unavailable-876` | | Ready |
+| 3 | `feature/low-friction-agent-launches-03-unavailable-876` | 601 | In review |
 | 4 | `feature/low-friction-agent-launches-04-record-calls` | | Ready |
 | 5 | `feature/low-friction-agent-launches-05-agent-types` | | After Phase 1 |
 | 6 | `feature/low-friction-agent-launches-06-launch-check` | | After Phase 5 |

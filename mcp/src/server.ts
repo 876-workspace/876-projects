@@ -50,11 +50,15 @@ import {
 import { createFeatureCache, featureCacheShare } from './feature-cache.js'
 import { registerGatewayTools } from './gateway/index.js'
 import { createFleetReader } from './fleet.js'
-import { mcpToolSignal } from './request-guard.js'
+import { mcpToolSignal, noteApiOutcome } from './request-guard.js'
+
 import {
   DEFAULT_FEATURES,
   filterFeatureInstructions,
 } from './feature-policy.js'
+
+/** Statuses that mean the API is down or too slow, not that it refused. */
+const OUTAGE_STATUSES = new Set([502, 503, 504])
 
 /**
  * Builds and returns a configured McpServer instance for 876 Projects.
@@ -96,7 +100,15 @@ export function buildProjectsOperatorClient(
         ...(options?.signal ? [options.signal] : []),
       ])
       signal.throwIfAborted()
-      const response = await send(url, { ...options, headers, signal })
+      let response: Response
+      try {
+        response = await send(url, { ...options, headers, signal })
+      } catch (error) {
+        // A network error or the SDK's own deadline; not this call's end.
+        if (!request?.aborted) noteApiOutcome('outage')
+        throw error
+      }
+      noteApiOutcome(OUTAGE_STATUSES.has(response.status) ? 'outage' : 'answer')
       const activeSession = headers.get('x-876-agent-session')?.trim()
       // An unchanged session answers a conditional read with 304.
       const accepted = response.ok || response.status === 304
