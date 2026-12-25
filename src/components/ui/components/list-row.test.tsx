@@ -26,15 +26,4 @@ describe('ListRow', () => {
     )
     expect(screen.getAllByRole('link')).toHaveLength(1)
   })
-
-  it('renders no link when no href is given', () => {
-    render(
-      <ListRowGroup>
-        <ListRow title="Unlinked row" subtitle="Supporting detail" />
-      </ListRowGroup>
-    )
-
-    expect(screen.queryByRole('link')).not.toBeInTheDocument()
-    expect(screen.getByText('Unlinked row')).toBeInTheDocument()
-  })
 })

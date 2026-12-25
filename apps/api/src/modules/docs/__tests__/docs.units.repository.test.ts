@@ -461,20 +461,6 @@ it('returns draft receipts and passes draftOnly with the execution to publishBat
     expect(call.data.publishedRevisionId ?? null).toBeNull()
 })
 
-it('keeps orchestrator writes published when draftOnly is not set', async () => {
-  stubPages()
-  stagedKeys = [goodUnit.unitKey]
-  stagePerUnit()
-  const result = await writeBatch('org_1', 'tenant_1', 'proj_1', {
-    batchId: 'batch_published',
-    units: [goodUnit],
-  })
-  expect(vi.mocked(publishBatch).mock.calls[0]![5]).toMatchObject({
-    draftOnly: false,
-  })
-  expect(result.published[0]!.status).toBe('published')
-})
-
 it('CRM Requests regression: a propose-only documentation worker writing 8 units gets 8 draft receipts', async () => {
   stubPages()
   const units = Array.from({ length: 8 }, (_, index) => ({

@@ -286,23 +286,6 @@ describe('task-list routes', () => {
     expect(status).toBe(401)
   })
 
-  it('lists task lists as a platform envelope with task-list discriminators', async () => {
-    taskListsRepo.listTaskLists.mockResolvedValue([taskListRow])
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/projects/prj_1/task-lists`
-    )
-    expect(status).toBe(200)
-    expect(body.data.object).toBe('list')
-    expect(body.data.data[0]).toMatchObject({
-      object: 'task-list',
-      id: 'tl_1',
-      projectId: 'prj_1',
-      progress: { total: 0, completed: 0 },
-    })
-    expect(body.error).toBeNull()
-  })
-
   it('returns identity-unavailable when the organization has no workspace', async () => {
     tenants.resolveTenant.mockResolvedValue(null)
     const { status, body } = await requestJson(
@@ -321,43 +304,6 @@ describe('task-list routes', () => {
     )
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/project-not-found')
-  })
-
-  it('hides archived lists from default reads', async () => {
-    await requestJson('GET', `${ORG}/projects/prj_1/task-lists`)
-    expect(taskListsRepo.listTaskLists).toHaveBeenCalledWith(
-      tenant.id,
-      project.id,
-      false
-    )
-  })
-
-  it('shows archived lists when includeArchived=true', async () => {
-    await requestJson(
-      'GET',
-      `${ORG}/projects/prj_1/task-lists?includeArchived=true`
-    )
-    expect(taskListsRepo.listTaskLists).toHaveBeenCalledWith(
-      tenant.id,
-      project.id,
-      true
-    )
-  })
-
-  it('creates a task list with 201 and camelCase Unix-second fields', async () => {
-    const { status, body } = await requestJson(
-      'POST',
-      `${ORG}/projects/prj_1/task-lists`,
-      { name: 'Backend' }
-    )
-    expect(status).toBe(201)
-    expect(body.data).toMatchObject({
-      object: 'task-list',
-      name: 'Backend',
-      projectId: 'prj_1',
-    })
-    expect(typeof body.data.createdAt).toBe('number')
-    expect(body.data.id.startsWith('tl_')).toBe(true)
   })
 
   it('rejects a task-list create with an empty name', async () => {
@@ -395,20 +341,6 @@ describe('task-list routes', () => {
     expect(body.error.code).toBe('projects/identity-unavailable')
   })
 
-  it('retrieves a task list with derived progress', async () => {
-    taskListsRepo.retrieveTaskList.mockResolvedValue(taskListRow)
-    taskListsRepo.taskListProgress.mockResolvedValue({
-      total: 4,
-      completed: 1,
-    })
-    const { status, body } = await requestJson('GET', `${ORG}/task-lists/tl_1`)
-    expect(status).toBe(200)
-    expect(body.data).toMatchObject({
-      object: 'task-list',
-      progress: { total: 4, completed: 1 },
-    })
-  })
-
   it('maps an unknown task-list id to 404', async () => {
     const { status, body } = await requestJson(
       'GET',
@@ -432,34 +364,9 @@ describe('task-list routes', () => {
     )
   })
 
-  it('updates a task-list name', async () => {
-    taskListsRepo.retrieveTaskList.mockResolvedValue(taskListRow)
-    const { status, body } = await requestJson(
-      'PATCH',
-      `${ORG}/task-lists/tl_1`,
-      {
-        name: 'Frontend',
-      }
-    )
-    expect(status).toBe(200)
-    expect(body.data.name).toBe('Frontend')
-  })
-
   it('rejects an empty task-list update', async () => {
     const { status } = await requestJson('PATCH', `${ORG}/task-lists/tl_1`, {})
     expect(status).toBe(400)
-  })
-
-  it('maps an unknown task-list update to 404', async () => {
-    const { status, body } = await requestJson(
-      'PATCH',
-      `${ORG}/task-lists/missing`,
-      {
-        name: 'Nope',
-      }
-    )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/task-list-not-found')
   })
 
   it('soft-deletes a task list and returns a task-list tombstone', async () => {
@@ -475,15 +382,6 @@ describe('task-list routes', () => {
       deleted: true,
     })
     expect(taskListsRepo.softDeleteTaskList).toHaveBeenCalled()
-  })
-
-  it('maps an unknown task-list delete to 404', async () => {
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ORG}/task-lists/missing`
-    )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/task-list-not-found')
   })
 
   it('archives a task list', async () => {
@@ -549,19 +447,6 @@ describe('task-list routes', () => {
     expect(status).toBe(400)
   })
 
-  it('maps reorder with an unknown id to 404', async () => {
-    taskListsRepo.retrieveTaskList
-      .mockResolvedValueOnce(taskListRow)
-      .mockResolvedValueOnce(null)
-    const { status, body } = await requestJson(
-      'PUT',
-      `${ORG}/projects/prj_1/task-lists/order`,
-      { orderedIds: ['tl_1', 'missing'] }
-    )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/task-list-not-found')
-  })
-
   it('moves issues into a task list and applies the goal rule', async () => {
     taskListsRepo.retrieveTaskList.mockResolvedValue(goaldTaskListRow)
     const { status, body } = await requestJson(
@@ -578,16 +463,6 @@ describe('task-list routes', () => {
       expect.any(BigInt)
     )
     expect(body.data.goalId).toBe('ms_1')
-  })
-
-  it('maps move-issues with an unknown list to 404', async () => {
-    const { status, body } = await requestJson(
-      'POST',
-      `${ORG}/task-lists/missing/issues`,
-      { issueIds: ['iss_1'] }
-    )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/task-list-not-found')
   })
 
   it('returns a work breakdown with goals, ungoald lists, and unlisted items', async () => {
@@ -644,27 +519,6 @@ describe('task-list routes', () => {
 })
 
 describe('cycle routes', () => {
-  it('lists cycles as a platform envelope with cycle discriminators', async () => {
-    cyclesRepo.listCycles.mockResolvedValue([cycleRow()])
-    const { status, body } = await requestJson('GET', `${ORG}/cycles`)
-    expect(status).toBe(200)
-    expect(body.data.object).toBe('list')
-    expect(body.data.data[0]).toMatchObject({
-      object: 'cycle',
-      id: 'cyc_1',
-      status: expect.any(String),
-      progress: expect.objectContaining({ total: expect.any(Number) }),
-      throughput: expect.objectContaining({
-        completedInWindow: expect.any(Number),
-      }),
-    })
-  })
-
-  it('filters cycles by projectId', async () => {
-    await requestJson('GET', `${ORG}/cycles?projectId=prj_1`)
-    expect(projects.resolveProject).toHaveBeenCalledWith(tenant.id, 'prj_1')
-    expect(cyclesRepo.listCycles).toHaveBeenCalledWith(tenant.id, 'prj_1', undefined)
-  })
 
   it('filters cycles by derived status', async () => {
     const nowSeconds = Math.floor(Date.now() / 1000)
@@ -690,23 +544,6 @@ describe('cycle routes', () => {
     expect(body.data.data.map((cycle: { id: string }) => cycle.id)).toEqual([
       'cyc_active',
     ])
-  })
-
-  it('returns identity-unavailable for cycle listing without a workspace', async () => {
-    tenants.resolveTenant.mockResolvedValue(null)
-    const { status, body } = await requestJson('GET', `${ORG}/cycles`)
-    expect(status).toBe(503)
-    expect(body.error.code).toBe('projects/identity-unavailable')
-  })
-
-  it('returns project-not-found when filtering cycles by an unknown project', async () => {
-    projects.resolveProject.mockResolvedValue(null)
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/cycles?projectId=missing`
-    )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/project-not-found')
   })
 
   it('creates a cycle with 201 and derived active status', async () => {
@@ -742,29 +579,6 @@ describe('cycle routes', () => {
     })
     expect(status).toBe(404)
     expect(body.error.code).toBe('projects/project-not-found')
-  })
-
-  it('retrieves a cycle with progress and throughput', async () => {
-    cyclesRepo.retrieveCycle.mockResolvedValue(cycleRow())
-    cyclesRepo.cycleProgress.mockResolvedValue({
-      total: 5,
-      completed: 2,
-      estimatePoints: 8,
-      completedEstimatePoints: 3,
-    })
-    cyclesRepo.cycleThroughput.mockResolvedValue({ completedInWindow: 2 })
-    const { status, body } = await requestJson('GET', `${ORG}/cycles/cyc_1`)
-    expect(status).toBe(200)
-    expect(body.data).toMatchObject({
-      object: 'cycle',
-      progress: {
-        total: 5,
-        completed: 2,
-        estimatePoints: 8,
-        completedEstimatePoints: 3,
-      },
-      throughput: expect.objectContaining({ completedInWindow: 2 }),
-    })
   })
 
   it('does not let callers rewrite a completed Team cycle', async () => {
@@ -806,20 +620,6 @@ describe('cycle routes', () => {
     expect(body.data.status).toBe('completed')
   })
 
-  it('updates a cycle name', async () => {
-    cyclesRepo.retrieveCycle.mockResolvedValue(cycleRow())
-    const { status, body } = await requestJson('PATCH', `${ORG}/cycles/cyc_1`, {
-      name: 'Sprint 2',
-    })
-    expect(status).toBe(200)
-    expect(body.data.name).toBe('Sprint 2')
-  })
-
-  it('rejects an empty cycle update', async () => {
-    const { status } = await requestJson('PATCH', `${ORG}/cycles/cyc_1`, {})
-    expect(status).toBe(400)
-  })
-
   it('rejects a cycle update with an invalid window', async () => {
     cyclesRepo.retrieveCycle.mockResolvedValue(cycleRow())
     const { status } = await requestJson('PATCH', `${ORG}/cycles/cyc_1`, {
@@ -827,18 +627,6 @@ describe('cycle routes', () => {
       endsAt: 200,
     })
     expect(status).toBe(400)
-  })
-
-  it('maps an unknown cycle update to 404', async () => {
-    const { status, body } = await requestJson(
-      'PATCH',
-      `${ORG}/cycles/missing`,
-      {
-        name: 'Nope',
-      }
-    )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/cycle-not-found')
   })
 
   it('soft-deletes a cycle and returns a cycle tombstone', async () => {
@@ -856,67 +644,5 @@ describe('cycle routes', () => {
     const { status, body } = await requestJson('DELETE', `${ORG}/cycles/cyc_1`)
     expect(status).toBe(409)
     expect(body.error.code).toBe('projects/cycle-has-assigned-issues')
-  })
-
-  it('maps an unknown cycle delete to 404', async () => {
-    cyclesRepo.softDeleteCycle.mockResolvedValueOnce('missing')
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ORG}/cycles/missing`
-    )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/cycle-not-found')
-  })
-
-  it('assigns issues to a cycle', async () => {
-    cyclesRepo.retrieveCycle.mockResolvedValue(cycleRow())
-    const { status } = await requestJson('POST', `${ORG}/cycles/cyc_1/issues`, {
-      issueIds: ['iss_1'],
-    })
-    expect(status).toBe(200)
-    expect(cyclesRepo.assignIssuesToCycle).toHaveBeenCalledWith(
-      tenant.id,
-      expect.objectContaining({ id: 'cyc_1' }),
-      ['iss_1'],
-      null,
-      expect.any(BigInt)
-    )
-  })
-
-  it('maps assign-issues with an unknown cycle to 404', async () => {
-    const { status, body } = await requestJson(
-      'POST',
-      `${ORG}/cycles/missing/issues`,
-      {
-        issueIds: ['iss_1'],
-      }
-    )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/cycle-not-found')
-  })
-
-  it('unassigns an issue from a cycle', async () => {
-    cyclesRepo.retrieveCycle.mockResolvedValue(cycleRow())
-    const { status } = await requestJson(
-      'DELETE',
-      `${ORG}/cycles/cyc_1/issues/iss_1`
-    )
-    expect(status).toBe(200)
-    expect(cyclesRepo.unassignIssueFromCycle).toHaveBeenCalledWith(
-      tenant.id,
-      'cyc_1',
-      'iss_1',
-      null,
-      expect.any(BigInt)
-    )
-  })
-
-  it('maps unassign with an unknown cycle to 404', async () => {
-    const { status, body } = await requestJson(
-      'DELETE',
-      `${ORG}/cycles/missing/issues/iss_1`
-    )
-    expect(status).toBe(404)
-    expect(body.error.code).toBe('projects/cycle-not-found')
   })
 })

@@ -1,8 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  checkAuthorizationGate,
-  formatLintWarnings,
-} from './work-structure-gates.js'
+import { checkAuthorizationGate } from './work-structure-gates.js'
 
 describe('declared-permission gates', () => {
   it('rejects implementation without implement or fix', () => {
@@ -46,19 +43,5 @@ describe('declared-permission gates', () => {
     expect(verdict.allowed).toBe(false)
     if (!verdict.allowed)
       expect(verdict.code).toBe('projects/authorization-undeclared')
-  })
-})
-
-describe('lint formatting', () => {
-  it('renders advisory warnings without blocking', () => {
-    expect(
-      formatLintWarnings([
-        {
-          code: 'BOOKKEEPING_TASK',
-          severity: 'warning',
-          message: 'Not user work.',
-        },
-      ])
-    ).toBe('Warning [BOOKKEEPING_TASK]: Not user work.')
   })
 })

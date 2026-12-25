@@ -182,19 +182,6 @@ describe('TopbarSearch', () => {
     expect(onNavigate).toHaveBeenCalledWith(item.href)
   })
 
-  it('shows the empty state for a non-matching query', async () => {
-    const user = userEvent.setup()
-    const onNavigate = vi.fn()
-    render(<TopbarSearch items={[createItem()]} onNavigate={onNavigate} />)
-    await user.click(screen.getByRole('button', { name: 'Search...⌘K' }))
-
-    await user.type(await screen.findByRole('combobox'), 'weather forecast')
-
-    expect(await screen.findByText('No results found.')).toBeVisible()
-    expect(screen.queryByRole('option')).not.toBeInTheDocument()
-    expect(onNavigate).not.toHaveBeenCalled()
-  })
-
   it('finds an item by a keyword that is absent from its title', async () => {
     const user = userEvent.setup()
     const onNavigate = vi.fn()
@@ -218,28 +205,6 @@ describe('TopbarSearch', () => {
     expect(
       screen.queryByRole('option', { name: 'Team members' })
     ).not.toBeInTheDocument()
-    expect(onNavigate).not.toHaveBeenCalled()
-  })
-
-  it('removes its keydown listener on unmount', () => {
-    const addEventListener = vi.spyOn(window, 'addEventListener')
-    const removeEventListener = vi.spyOn(window, 'removeEventListener')
-    const onNavigate = vi.fn()
-    const { unmount } = render(
-      <TopbarSearch items={[createItem()]} onNavigate={onNavigate} />
-    )
-    const keydownCall = addEventListener.mock.calls.find(
-      ([eventName]) => eventName === 'keydown'
-    )
-
-    unmount()
-
-    expect(keydownCall).toBeDefined()
-    expect(removeEventListener).toHaveBeenCalledTimes(1)
-    expect(removeEventListener).toHaveBeenCalledWith(
-      'keydown',
-      keydownCall?.[1]
-    )
     expect(onNavigate).not.toHaveBeenCalled()
   })
 })

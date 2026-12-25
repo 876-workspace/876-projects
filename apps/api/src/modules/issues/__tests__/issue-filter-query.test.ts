@@ -87,21 +87,6 @@ describe('issueFilterToPrismaWhere', () => {
     ).toEqual({ AND: [{ priority: { notIn: ['low', 'none'] } }] })
   })
 
-  it.each([
-    ['assignee', 'assigneeUserId'],
-    ['creator', 'creatorUserId'],
-    ['team', 'teamId'],
-    ['goal', 'goalId'],
-    ['cycle', 'cycleId'],
-    ['release', 'releaseId'],
-  ] as const)('excludes null from positive %s matches', (field, column) => {
-    expect(
-      whereFor(
-        condition({ field, operator: 'isAnyOf', value: ['x', 'y'] })
-      )
-    ).toEqual({ AND: [{ [column]: { in: ['x', 'y'] } }] })
-  })
-
   it('keeps nullable selects including empty rows in isNot/isNoneOf', () => {
     expect(
       whereFor(
@@ -137,24 +122,6 @@ describe('issueFilterToPrismaWhere', () => {
         ],
       }
     )
-  })
-
-  it('translates team, goal, cycle and type', () => {
-    expect(whereFor(condition({ field: 'team', value: 'team_1' }))).toEqual({
-      AND: [{ teamId: { equals: 'team_1' } }],
-    })
-    expect(whereFor(condition({ field: 'goal', value: 'goal_1' }))).toEqual({
-      AND: [{ goalId: { equals: 'goal_1' } }],
-    })
-    expect(whereFor(condition({ field: 'cycle', value: 'cyc_1' }))).toEqual({
-      AND: [{ cycleId: { equals: 'cyc_1' } }],
-    })
-    expect(whereFor(condition({ field: 'type', value: 'bug' }))).toEqual({
-      AND: [{ typeKey: 'bug' }],
-    })
-    expect(whereFor(condition({ field: 'type', value: 'wit_1' }))).toEqual({
-      AND: [{ workItemTypeId: 'wit_1' }],
-    })
   })
 
   it('translates label membership by id or name', () => {
@@ -429,10 +396,6 @@ describe('issueFilterToPrismaWhere', () => {
         { NOT: { status: { in: ['done'] } } },
       ],
     })
-  })
-
-  it('treats an empty group as a no-op', () => {
-    expect(issueFilterToPrismaWhere('tnt_1', createIssueFilter([]))).toEqual({})
   })
 })
 

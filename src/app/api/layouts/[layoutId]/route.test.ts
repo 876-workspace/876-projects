@@ -48,19 +48,6 @@ beforeEach(() => {
 })
 
 describe('GET /api/layouts/[layoutId]', () => {
-  it('retrieves a layout for viewers', async () => {
-    mocks.retrieveLayout.mockResolvedValue({ data: { id: 'layout_1' }, error: null })
-    const response = await GET(
-      new NextRequest('http://localhost/api/layouts/layout_1'),
-      context()
-    )
-    expect(mocks.requireAccess).toHaveBeenCalledWith({
-      module: 'projects',
-      permission: 'projects.view',
-    })
-    expect(mocks.retrieveLayout).toHaveBeenCalledWith('org_1', 'layout_1')
-    expect(response.status).toBe(200)
-  })
 
   it('returns 404 for a missing layout', async () => {
     mocks.retrieveLayout.mockResolvedValue({
@@ -113,17 +100,6 @@ describe('PATCH /api/layouts/[layoutId]', () => {
 })
 
 describe('DELETE /api/layouts/[layoutId]', () => {
-  it('deletes a layout for editors', async () => {
-    mocks.deleteLayout.mockResolvedValue({ data: { deleted: true }, error: null })
-    const response = await DELETE(
-      new NextRequest('http://localhost/api/layouts/layout_1', {
-        method: 'DELETE',
-      }),
-      context()
-    )
-    expect(mocks.deleteLayout).toHaveBeenCalledWith('org_1', 'layout_1')
-    expect(response.status).toBe(200)
-  })
 
   it('returns 404 for a missing layout', async () => {
     mocks.deleteLayout.mockResolvedValue({

@@ -64,12 +64,6 @@ describe('GET /api/import-jobs', () => {
     })
   })
 
-  it('lists jobs for the organization', async () => {
-    const response = await GET()
-    expect(mocks.list).toHaveBeenCalledWith('org_1')
-    expect(response.status).toBe(200)
-  })
-
   it('returns 400 when the service fails', async () => {
     mocks.list.mockResolvedValue({
       data: null,

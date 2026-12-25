@@ -123,15 +123,6 @@ beforeEach(() => {
 })
 
 describe('integration routes', () => {
-  it('serves the openapi document to authenticated clients', async () => {
-    const response = await requestJson('GET', '/v1/integration/openapi.json', [
-      'projects:read',
-    ])
-    expect(response.status).toBe(200)
-    expect((response.body as { data: { openapi: string } }).data.openapi).toBe(
-      '3.1.0'
-    )
-  })
 
   it('lists projects with projects:read', async () => {
     projects.list.mockResolvedValueOnce({

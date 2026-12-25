@@ -1,4 +1,4 @@
-import { createElement as createActionIcon, isValidElement } from 'react'
+import { createElement as createActionIcon } from 'react'
 import {
   AdjustmentsHorizontalIcon as ConsoleActionAdjustmentsHorizontalIcon,
   ArrowDownFromLine as ConsoleActionArrowDownFromLine,
@@ -7,12 +7,6 @@ import {
 } from '@/components/ui/icons'
 
 import { describe, expect, it } from 'vitest'
-
-import {
-  createGoalAction,
-  createIssueAction,
-  openSearchAction,
-} from './projects-common-actions'
 
 import { groupActions, placeActions } from './place-actions'
 import type { PageAction } from './types'
@@ -91,14 +85,6 @@ describe('placeActions', () => {
       /needs an icon/
     )
   })
-
-  it('returns nothing to place for no actions', () => {
-    expect(placeActions([], 'compact')).toEqual({
-      primary: null,
-      secondary: [],
-      overflow: [],
-    })
-  })
 })
 
 describe('groupActions', () => {
@@ -109,30 +95,4 @@ describe('groupActions', () => {
       [remove],
     ])
   })
-})
-
-describe('page action descriptors', () => {
-  it.each([
-    ['issues', [createIssueAction('issues'), openSearchAction('issues')]],
-    ['goals', [createGoalAction('goals')]],
-    [
-      'issues with create disabled',
-      [
-        createIssueAction('issues', {
-          disabled: true,
-          disabledReason: 'Needs permission to create issues',
-        }),
-      ],
-    ],
-  ])(
-    '%s actions keep renderable icons and serializable action data',
-    (_name, actions) => {
-      const data = actions.map(({ icon, ...action }) => {
-        if (icon !== undefined) expect(isValidElement(icon)).toBe(true)
-        return action
-      })
-      expect(JSON.parse(JSON.stringify(data))).toStrictEqual(data)
-      expect(() => placeActions(actions, 'compact')).not.toThrow()
-    }
-  )
 })

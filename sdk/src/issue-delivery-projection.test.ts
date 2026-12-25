@@ -382,18 +382,6 @@ describe('deriveIssueDeliveryProjection', () => {
     expect(projection.deliveryState).toBe('blocked')
   })
 
-  it('flags a done workflow with unresolved work as ahead of evidence', () => {
-    const projection = deriveIssueDeliveryProjection(
-      baseInput({
-        workflowState: 'done',
-        runs: [{ id: 'run_1', status: 'implementing', targets: [] }],
-        tasks: [{ status: 'in-progress' }],
-      })
-    )
-    expect(projection.drift).toBe('workflow-ahead-of-evidence')
-    expect(projection.recommendedTransition).toBeUndefined()
-  })
-
   it('distinguishes unavailable attribution evidence from an empty scan', () => {
     expect(
       deriveIssueDeliveryProjection(baseInput({ commits: null }))

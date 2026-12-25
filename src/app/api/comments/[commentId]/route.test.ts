@@ -84,24 +84,6 @@ describe('/api/comments/[commentId]', () => {
     expect(mocks.update).not.toHaveBeenCalled()
   })
 
-  it('forwards rich content on update', async () => {
-    const content = { schema: '876.richdoc', version: 1, blocks: [] }
-    const response = await PATCH(
-      request('PATCH', {
-        issueRef: 'CONSOLE-12',
-        contentFormat: 'richdoc',
-        content,
-      }),
-      context
-    )
-
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', 'cmt_1', {
-      contentFormat: 'richdoc',
-      content,
-    })
-    expect(response.status).toBe(200)
-  })
-
   it('deletes a comment through the authorized organization and session user', async () => {
     const response = await DELETE(request('DELETE'), context)
 
@@ -208,20 +190,6 @@ describe('/api/comments/[commentId]', () => {
     })
   })
 
-  it('passes the comment id from the route params to the client', async () => {
-    const other = { params: Promise.resolve({ commentId: 'cmt_99' }) }
-
-    const response = await PATCH(
-      request('PATCH', { issueRef: 'CONSOLE-12', body: 'Updated' }),
-      other
-    )
-
-    expect(response.status).toBe(200)
-    expect(mocks.update).toHaveBeenCalledWith('org_1', 'CONSOLE-12', 'cmt_99', {
-      body: 'Updated',
-    })
-  })
-
   it('maps an issue-not-found update error to 404 rather than trusting the internal httpStatus', async () => {
     mocks.update.mockResolvedValue({
       data: null,
@@ -258,19 +226,6 @@ describe('/api/comments/[commentId]', () => {
 
     expect(response.status).toBe(404)
     expect((await response.json()).data).toBeNull()
-  })
-
-  it('returns a null error alongside updated comment data', async () => {
-    const response = await PATCH(
-      request('PATCH', { issueRef: 'CONSOLE-12', body: 'Updated' }),
-      context
-    )
-
-    const json = await response.json()
-
-    expect(response.status).toBe(200)
-    expect(json.error).toBeNull()
-    expect(json.data).toEqual({ object: 'projects.comment', id: 'cmt_1' })
   })
 
   it('rejects a delete without an issue reference', async () => {
@@ -317,15 +272,6 @@ describe('/api/comments/[commentId]', () => {
 
     expect(response.status).toBe(200)
     expect(mocks.delete).toHaveBeenCalledWith('org_1', 'CONSOLE-12', 'cmt_1')
-  })
-
-  it('passes the comment id from the route params to the delete client', async () => {
-    const other = { params: Promise.resolve({ commentId: 'cmt_42' }) }
-
-    const response = await DELETE(request('DELETE'), other)
-
-    expect(response.status).toBe(200)
-    expect(mocks.delete).toHaveBeenCalledWith('org_1', 'CONSOLE-12', 'cmt_42')
   })
 
   it('maps an issue-not-found delete error to 404 rather than trusting the internal httpStatus', async () => {

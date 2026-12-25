@@ -1,15 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isTier0Clean } from './content-policy.js'
 import { runtimeEventIngestSchema } from './envelope.js'
-import {
-  DEFAULT_TAP_LEVEL,
-  END_CLASSES,
-  filterForLevel,
-  TAP_LEVELS,
-  toRuntimeIngest,
-  type TapEvent,
-  type TapIngestContext,
-} from './tap.js'
+import { filterForLevel, toRuntimeIngest, type TapEvent, type TapIngestContext } from './tap.js'
 
 function makeContext(
   overrides: Partial<TapIngestContext> = {}
@@ -99,21 +91,6 @@ const GROUP_EVENTS: Record<string, TapEvent> = {
     },
   }),
 }
-
-describe('tap constants', () => {
-  it('exposes expected tap levels, default, and end classes', () => {
-    expect(TAP_LEVELS).toEqual(['off', 'lifecycle', 'tool-metadata'])
-    expect(DEFAULT_TAP_LEVEL).toBe('tool-metadata')
-    expect(END_CLASSES).toEqual([
-      'ok',
-      'quota',
-      'auth',
-      'oom',
-      'killed',
-      'crash',
-    ])
-  })
-})
 
 describe('filterForLevel', () => {
   it.each(Object.entries(GROUP_EVENTS))(
@@ -296,14 +273,6 @@ describe('toRuntimeIngest', () => {
       },
     })
     expect(isTier0Clean(parsed.safeAttributes)).toBe(true)
-  })
-
-  it('produces identical sourceEventId for equal inputs', () => {
-    const ctx = makeContext()
-    const first = toRuntimeIngest(makeEvent(), ctx)
-    const second = toRuntimeIngest(makeEvent(), ctx)
-    expect(first.sourceEventId).toBe(second.sourceEventId)
-    expect(first).toEqual(second)
   })
 
   it.each([

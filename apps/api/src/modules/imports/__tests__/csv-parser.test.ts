@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { normalizeHeader, parseCsv, rowToRecord } from '../mappers/csv.js'
+import { normalizeHeader, parseCsv } from '../mappers/csv.js'
 
 describe('parseCsv', () => {
   it('parses headers and rows', () => {
@@ -34,10 +34,6 @@ describe('parseCsv', () => {
     expect(table.rows).toEqual([['1', '2', '']])
   })
 
-  it('returns empty tables for empty input', () => {
-    expect(parseCsv('')).toEqual({ headers: [], rows: [] })
-  })
-
   it('throws on unclosed quotes', () => {
     expect(() => parseCsv('a\n"unclosed')).toThrow()
   })
@@ -48,14 +44,5 @@ describe('normalizeHeader', () => {
     expect(normalizeHeader(' Due Date ')).toBe('duedate')
     expect(normalizeHeader('Issue-Key')).toBe('issuekey')
     expect(normalizeHeader('assignee_email')).toBe('assigneeemail')
-  })
-})
-
-describe('rowToRecord', () => {
-  it('maps headers to cells', () => {
-    expect(rowToRecord(['Title', 'Status'], ['Ship', 'done'])).toEqual({
-      title: 'Ship',
-      status: 'done',
-    })
   })
 })

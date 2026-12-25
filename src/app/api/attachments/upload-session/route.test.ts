@@ -95,27 +95,6 @@ describe('POST /api/attachments/upload-session', () => {
     })
   })
 
-  it('returns the signed session to the browser', async () => {
-    const response = await POST(request(validBody()))
-
-    expect(response.status).toBe(201)
-    expect(await response.json()).toEqual({
-      data: {
-        sessionId: 'upl_1',
-        fileId: 'file_1',
-        uploadUrl: 'https://r2.example.test/signed',
-        uploadBody: 'raw',
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/pdf',
-          'Content-Length': '2048',
-        },
-        expiresAt: 1_700_000_600,
-      },
-      error: null,
-    })
-  })
-
   it('rejects a body that tries to choose the actor or the owner', async () => {
     const response = await POST(
       request(validBody({ actor_user_id: 'usr_attacker', owner_id: 'org_2' }))

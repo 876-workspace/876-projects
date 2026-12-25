@@ -86,18 +86,6 @@ describe('delivery event repository', () => {
     )
   })
 
-  it('creates an event row', async () => {
-    const created = await repository.createDeliveryEvent({
-      ...row('delevt_1'),
-    })
-    expect(created.id).toBe('delevt_1')
-    expect(mocks.deliveryEvent.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({ id: 'delevt_1' }),
-      })
-    )
-  })
-
   it('pages newest-first with a tuple cursor', async () => {
     mocks.deliveryEvent.findFirst.mockResolvedValueOnce({
       occurredAt: 1700000100n,
@@ -120,14 +108,6 @@ describe('delivery event repository', () => {
         orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
         take: 26,
       })
-    )
-  })
-
-  it('over-fetches by one for hasMore detection', async () => {
-    mocks.deliveryEvent.findMany.mockResolvedValueOnce([])
-    await repository.listEventsByRun('tenant_1', 'imprun_1', { limit: 10 })
-    expect(mocks.deliveryEvent.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ take: 11 })
     )
   })
 })

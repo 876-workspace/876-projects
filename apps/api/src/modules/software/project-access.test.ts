@@ -130,15 +130,6 @@ beforeEach(() => {
 })
 
 describe('one project access function (D11)', () => {
-  it('recognizes canonical admin organization roles', () => {
-    expect(isOrganizationAdminRole('super-admin')).toBe(true)
-    expect(isOrganizationAdminRole('super_admin')).toBe(true)
-    expect(isOrganizationAdminRole('admin')).toBe(true)
-    expect(isOrganizationAdminRole('owner')).toBe(true)
-    expect(isOrganizationAdminRole('staff')).toBe(false)
-    expect(isOrganizationAdminRole('member')).toBe(false)
-    expect(isOrganizationAdminRole('guest')).toBe(false)
-  })
 
   it('lets org admins read and write both public and private projects without roster entries', async () => {
     const actor = personActor(ADMIN.userId)

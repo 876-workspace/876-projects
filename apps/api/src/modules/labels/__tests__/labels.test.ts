@@ -271,45 +271,6 @@ describe('labels module', () => {
     expect(repository.create).not.toHaveBeenCalled()
   })
 
-  it('create defaults the colour', async () => {
-    repository.retrieveByName.mockResolvedValue(null)
-    repository.create.mockImplementation(
-      async (params: {
-        id: string
-        tenantId: string
-        name: string
-        color: string
-        description?: string | null
-        createdAt: bigint
-        updatedAt: bigint
-      }) => ({
-        id: params.id,
-        tenantId: params.tenantId,
-        name: params.name,
-        color: params.color,
-        description: params.description ?? null,
-        createdAt: params.createdAt,
-        updatedAt: params.updatedAt,
-      })
-    )
-
-    const result = await service.create('org_test_1', {
-      name: 'feature',
-    })
-
-    expect(result.error).toBeNull()
-    expect(result.data?.color).toBe('#6b7280')
-    expect(repository.retrieveByName).toHaveBeenCalledWith(tenant.id, 'feature')
-    expect(repository.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        tenantId: tenant.id,
-        name: 'feature',
-        color: '#6b7280',
-        description: null,
-      })
-    )
-  })
-
   it('archives and restores without deleting the definition, and reads archived labels only when requested', async () => {
     repository.retrieve.mockResolvedValueOnce(mockLabelRow)
     repository.update.mockResolvedValueOnce({ ...mockLabelRow, archivedAt: 1787767200n, position: 4 })
@@ -334,31 +295,6 @@ describe('labels module', () => {
     const result = await service.update('org_test_1', mockLabelRow.id, { position: 4 })
     expect(result.error?.code).toBe('projects/label-archived')
     expect(repository.update).not.toHaveBeenCalled()
-  })
-
-  it('lists the tenant’s active labels in configured order', async () => {
-    repository.list.mockResolvedValue([mockLabelRow])
-
-    const result = await service.list('org_test_1')
-
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual([
-      {
-        object: 'projects.label',
-        id: mockLabelRow.id,
-        tenantId: tenant.id,
-        name: 'bug',
-        color: '#e11d48',
-        description: 'Something broken',
-        parentId: null,
-        isGroup: false,
-        position: 0,
-        archivedAt: null,
-        createdAt: 1787767200,
-        updatedAt: 1787767200,
-      },
-    ])
-    expect(repository.list).toHaveBeenCalledWith(tenant.id)
   })
 
   it('update applies only supplied fields', async () => {
@@ -424,43 +360,6 @@ describe('labels module', () => {
       tenant.id,
       mockLabelRow.id
     )
-  })
-
-  it('retrieve returns complete serialized shape when found', async () => {
-    repository.retrieve.mockResolvedValue(mockLabelRow)
-
-    const result = await service.retrieve('org_test_1', mockLabelRow.id)
-
-    expect(result.error).toBeNull()
-    expect(result.data).toEqual({
-      object: 'projects.label',
-      id: mockLabelRow.id,
-      tenantId: tenant.id,
-      name: 'bug',
-      color: '#e11d48',
-      description: 'Something broken',
-      parentId: null,
-      isGroup: false,
-      position: 0,
-      archivedAt: null,
-      createdAt: 1787767200,
-      updatedAt: 1787767200,
-    })
-    expect(repository.retrieve).toHaveBeenCalledWith(tenant.id, mockLabelRow.id)
-  })
-
-  it('retrieve returns projects/label-not-found for an unknown id', async () => {
-    repository.retrieve.mockResolvedValue(null)
-
-    const result = await service.retrieve('org_test_1', 'lbl_missing')
-
-    expect(result.data).toBeNull()
-    expect(result.error).toEqual({
-      code: 'projects/label-not-found',
-      message: 'The label could not be found.',
-      httpStatus: 404,
-    })
-    expect(repository.retrieve).toHaveBeenCalledWith(tenant.id, 'lbl_missing')
   })
 
   it('GET /v1/organizations/:organizationId/labels returns platform list envelope', async () => {

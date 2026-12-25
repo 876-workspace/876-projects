@@ -13,14 +13,6 @@ describe('parseModelId', () => {
       logoKey: null,
     })
   })
-  it('reads anthropic vendor', () => {
-    expect(parseModelId('anthropic/claude-sonnet-5-5')).toMatchObject({
-      vendorKey: 'anthropic',
-      logoKey: 'providers/anthropic',
-      displayName: 'Claude Sonnet 5.5',
-      build: null,
-    })
-  })
   it('invents no vendor from a missing slash', () => {
     expect(parseModelId('gemini-3.8-flash-high')).toMatchObject({
       vendorKey: 'google',

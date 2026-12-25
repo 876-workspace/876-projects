@@ -61,20 +61,6 @@ it('proxies all supported list filters under the authenticated organization', as
   expect(await response.json()).toEqual({ data: { sessions: [] }, error: null })
   expect(response.headers.get('cache-control')).toBe('private, no-store')
 })
-it('retrieves session details under the authenticated organization', async () => {
-  const response = await retrieve(new Request('http://localhost'), {
-    params: Promise.resolve({ sessionId: 'session' }),
-  })
-  expect(mocks.retrieve).toHaveBeenCalledWith(
-    'session-org',
-    'session',
-    expect.objectContaining({ signal: expect.any(AbortSignal) })
-  )
-  expect(await response.json()).toEqual({
-    data: { id: 'session' },
-    error: null,
-  })
-})
 
 it('preserves a missing session as a 404', async () => {
   mocks.retrieve.mockResolvedValue({

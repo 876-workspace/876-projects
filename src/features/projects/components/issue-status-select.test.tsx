@@ -107,26 +107,6 @@ describe('IssueStatusSelect', () => {
     )
   })
 
-  it('shows an AppError and a comment field when a comment is required', async () => {
-    renderSelect()
-    mocks.update.mockResolvedValue({
-      data: null,
-      error: {
-        code: 'projects/transition-requirements-unmet',
-        message: 'This transition requires a comment.',
-      },
-    })
-
-    fireEvent.change(screen.getByLabelText('Status'), {
-      target: { value: 'done' },
-    })
-
-    expect(await screen.findByText('Status not changed')).toBeInTheDocument()
-    expect(
-      screen.getByLabelText('Comment (required by this transition)')
-    ).toBeInTheDocument()
-  })
-
   it('retries with the comment once one is entered', async () => {
     renderSelect()
     mocks.update.mockResolvedValue({

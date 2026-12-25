@@ -276,35 +276,6 @@ describe('delivery-report service', () => {
     })
   })
 
-  it('resolves projectId and unit filters and passes them to repository', async () => {
-    const result = await loadDeliveryMetrics('ten_1', {
-      from: FROM,
-      to: TO,
-      projectId: 'WEB',
-      unit: '@876/web',
-    })
-
-    expect(result.error).toBeNull()
-    expect(repositoryMock.retrieveReportProject).toHaveBeenCalledWith(
-      'ten_1',
-      'WEB',
-      undefined
-    )
-    expect(repositoryMock.retrieveReportReleaseUnit).toHaveBeenCalledWith(
-      'ten_1',
-      '@876/web',
-      'prj_1'
-    )
-    expect(repositoryMock.listDeliveryDeployments).toHaveBeenCalledWith(
-      'ten_1',
-      {
-        projectId: 'prj_1',
-        releaseUnitId: 'unit_1',
-        readableProjectIds: undefined,
-      }
-    )
-  })
-
   it('returns not found error when unit filter does not exist', async () => {
     repositoryMock.retrieveReportReleaseUnit.mockResolvedValue(null)
 

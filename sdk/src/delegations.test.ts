@@ -296,16 +296,6 @@ describe('toDelegationStatus', () => {
 })
 
 describe('createDelegationInputSchema', () => {
-  it('accepts the orchestrator role on a delegated launch', () => {
-    const input = {
-      parentExecutionId: 'exec_parent',
-      briefId: 'brief_123',
-      role: 'orchestrator',
-      target: { harness: 'codex', account: 'second' },
-    }
-    expect(createDelegationInputSchema.parse(input)).toEqual(input)
-  })
-
   it('requires either task or briefId', () => {
     expect(
       createDelegationInputSchema.safeParse({

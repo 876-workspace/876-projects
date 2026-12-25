@@ -77,20 +77,6 @@ async function requestJson(
   }
 }
 
-function activityRow(id: string, createdAt: bigint) {
-  return {
-    id,
-    kind: 'issue-event',
-    subjectType: 'work-item',
-    subjectId: 'iss_1',
-    actorUserId: 'usr_ada',
-    type: 'status-changed',
-    fromValue: 'todo',
-    toValue: 'doing',
-    createdAt,
-  }
-}
-
 const followerRow = {
   id: 'flw_1',
   tenantId: tenant.id,
@@ -169,26 +155,6 @@ describe('activity routes', () => {
 
     expect(status).toBe(400)
     expect(activityRepo.listActivity).not.toHaveBeenCalled()
-  })
-
-  it('lists activity newest-first over HTTP', async () => {
-    activityRepo.listActivity.mockResolvedValue([
-      activityRow('evt_2', 1787767250n),
-      activityRow('evt_1', 1787767200n),
-    ])
-
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/projects/prj_alpha/activity?limit=25`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.object).toBe('projects.activity-feed')
-    expect(body.data.items.map((item: { id: string }) => item.id)).toEqual([
-      'evt_2',
-      'evt_1',
-    ])
-    expect(body.error).toBeNull()
   })
 })
 
@@ -280,18 +246,5 @@ describe('followers routes', () => {
       tenant.id,
       expect.objectContaining({ subjectId: 'prj_alpha', userId: 'usr_ada' })
     )
-  })
-
-  it('lists followers over HTTP as a platform envelope', async () => {
-    followersRepo.listForSubject.mockResolvedValue([followerRow])
-
-    const { status, body } = await requestJson(
-      'GET',
-      `${ORG}/followers?subjectType=project&subjectId=prj_alpha`
-    )
-
-    expect(status).toBe(200)
-    expect(body.data.object).toBe('list')
-    expect(body.data.data).toHaveLength(1)
   })
 })

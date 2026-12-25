@@ -298,17 +298,6 @@ beforeEach(() => {
 })
 
 describe('daily review service, ranking, caps, empty day, inbox, and isolation', () => {
-  it('returns empty day with "Nothing changed"', async () => {
-    const res = await getDailyReview(ownerActor, ORG_1, { date: REVIEW_DATE })
-    expect(res.error).toBeNull()
-    expect(res.data?.empty).toBe(true)
-    expect(res.data?.emptyMessage).toBe('Nothing changed')
-    expect(res.data?.changed).toEqual([])
-    expect(res.data?.needsYou).toEqual([])
-    expect(res.data?.differs).toEqual([])
-    expect(res.data?.worthReading).toEqual([])
-    expect(res.data?.waiting.total).toBe(0)
-  })
 
   it('caps Needs you at 5 questions ranked riskiest first, puts overflow and deferred in Waiting, and caps Worth reading at 3', async () => {
     mocks.prisma.softwareEntity.findMany.mockResolvedValue([

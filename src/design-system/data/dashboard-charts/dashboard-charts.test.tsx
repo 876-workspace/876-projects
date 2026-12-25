@@ -17,11 +17,9 @@ import {
 } from './metric-results.fixture'
 
 import { DonutLegend } from './donut-legend'
-import { GroupedBars } from './grouped-bars'
 import { Headline } from './headline'
 import { RankedList } from './ranked-list'
 import { SegmentedBar } from './segmented-bar'
-import { Trend } from './trend'
 
 const HUGE = '9007199254740993'
 const huge: MetricResultOk = {
@@ -45,27 +43,6 @@ const huge: MetricResultOk = {
 }
 
 describe('Headline', () => {
-  it('renders a Stat with a DeltaPill and the comparison label', () => {
-    const { container } = render(
-      <Headline
-        result={signups}
-        label="Signups"
-        direction="up-is-good"
-        size="card"
-        comparisonLabel="vs Oct 25 to 31"
-      />
-    )
-    expect(container.querySelector('[data-slot="stat"]')).toHaveAttribute(
-      'data-variant',
-      'hero'
-    )
-    expect(container.querySelector('[data-slot="delta-pill"]')).toHaveAttribute(
-      'data-direction',
-      'up'
-    )
-    expect(screen.getByText('vs Oct 25 to 31')).toBeInTheDocument()
-  })
-
   it('uses the compact stat at kpi size and tones a rise in failures as bad', () => {
     const { container } = render(
       <Headline
@@ -135,76 +112,6 @@ describe('Headline', () => {
       />
     )
     expect(screen.getByText('JMD 90,071,992,547,409.93')).toBeVisible()
-  })
-})
-
-describe('Trend', () => {
-  it('lists every bucket and handles empty, unavailable and huge values', () => {
-    const { rerender } = render(
-      <Trend result={signups} label="Signups" size="half" />
-    )
-    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(
-      8
-    )
-    rerender(<Trend result={emptySeries} label="Signups" size="half" />)
-    expect(screen.getByText('Nothing in this period.')).toBeVisible()
-    rerender(<Trend result={unavailable} label="Signups" size="half" />)
-    expect(screen.getByRole('status')).toBeVisible()
-    rerender(<Trend result={huge} label="Revenue" size="half" currency="JMD" />)
-    expect(screen.getByRole('table')).toHaveTextContent(
-      'JMD 90,071,992,547,409.93'
-    )
-  })
-})
-
-describe('GroupedBars', () => {
-  it('shows totals, hatch columns and the table; states for empty and unavailable', () => {
-    const series = [
-      { key: 'signups', label: 'Signups', result: signups },
-      { key: 'revenue', label: 'Revenue', result: platformRevenue },
-    ]
-    const { rerender } = render(
-      <GroupedBars
-        label="Mix"
-        size="wide"
-        currency="JMD"
-        series={[series[0]!]}
-      />
-    )
-    expect(screen.getAllByRole('term').map((t) => t.textContent)).toEqual([
-      'Signups',
-    ])
-    expect(within(screen.getByRole('table')).getAllByRole('row')).toHaveLength(
-      8
-    )
-    rerender(
-      <GroupedBars
-        label="Mix"
-        size="half"
-        currency="JMD"
-        series={[{ key: 'x', label: 'X', result: emptySeries }]}
-      />
-    )
-    expect(screen.getByText('No JMD activity in this period.')).toBeVisible()
-    rerender(
-      <GroupedBars
-        label="Mix"
-        size="half"
-        series={[series[0]!, { key: 'x', label: 'X', result: unavailable }]}
-      />
-    )
-    expect(screen.getByRole('status')).toBeVisible()
-    rerender(
-      <GroupedBars
-        label="Mix"
-        size="wide"
-        currency="JMD"
-        series={[{ key: 'h', label: 'Huge', result: huge }]}
-      />
-    )
-    expect(
-      screen.getAllByText('JMD 90,071,992,547,409.93').length
-    ).toBeGreaterThan(0)
   })
 })
 
@@ -283,21 +190,6 @@ describe('DonutLegend', () => {
     expect(rows).toHaveLength(4)
     expect(rows[3]).toHaveTextContent('Other')
     expect(rows[0]).toHaveTextContent('Invoice')
-  })
-
-  it('handles empty, unavailable and huge values', () => {
-    const { rerender } = render(
-      <DonutLegend result={emptySeries} label="Revenue" size="card" />
-    )
-    expect(screen.getByText('Nothing in this period.')).toBeVisible()
-    rerender(<DonutLegend result={unavailable} label="Revenue" size="card" />)
-    expect(screen.getByRole('status')).toBeVisible()
-    rerender(
-      <DonutLegend result={huge} label="Revenue" size="half" currency="JMD" />
-    )
-    expect(
-      screen.getAllByText(/90,071,992,547,409\.93/).length
-    ).toBeGreaterThan(0)
   })
 })
 

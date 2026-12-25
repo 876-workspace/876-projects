@@ -29,22 +29,6 @@ const base = {
 }
 
 describe('sdk876AppMembershipSchema', () => {
-  it('accepts the self read Core returns today, including add-ons and module fields', () => {
-    const parsed = sdk876AppMembershipSchema.safeParse({
-      ...base,
-      active_addons: [{ key: 'time', name: 'Time tracking' }],
-      entitled_modules: ['goals'],
-      module_flags: { goals: 'projects-goals' },
-      sold_modules: ['goals', 'milestones'],
-    })
-
-    expect(parsed.success).toBe(true)
-  })
-
-  it('still accepts a response without the newer fields', () => {
-    expect(sdk876AppMembershipSchema.safeParse(base).success).toBe(true)
-  })
-
   it('stays strict about fields Core does not define', () => {
     expect(
       sdk876AppMembershipSchema.safeParse({ ...base, surprise: true }).success

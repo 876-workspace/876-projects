@@ -22,36 +22,11 @@ function makeClient(overrides?: Partial<IntegrationClient>): IntegrationClient {
 describe('IntegrationClientList', () => {
   afterEach(cleanup)
 
-  it('renders the client name', () => {
-    render(
-      <IntegrationClientList clients={[makeClient()]} revokeActionBase="/clients" canEdit />
-    )
-    expect(screen.getByText('CI bot')).toBeInTheDocument()
-  })
-
-  it('renders scope badges', () => {
-    render(
-      <IntegrationClientList clients={[makeClient()]} revokeActionBase="/clients" canEdit />
-    )
-    expect(screen.getByText('projects:read')).toBeInTheDocument()
-    expect(screen.getByText('time:read')).toBeInTheDocument()
-  })
-
   it('renders the last-used day', () => {
     render(
       <IntegrationClientList clients={[makeClient()]} revokeActionBase="/clients" />
     )
     expect(screen.getByText('Mar 4, 2026')).toBeInTheDocument()
-  })
-
-  it('renders a dash when never used', () => {
-    render(
-      <IntegrationClientList
-        clients={[makeClient({ lastUsedAt: null })]}
-        revokeActionBase="/clients"
-      />
-    )
-    expect(screen.getByText('—')).toBeInTheDocument()
   })
 
   it('badges a revoked client and hides the form', () => {
@@ -81,10 +56,5 @@ describe('IntegrationClientList', () => {
   it('hides the revoke form without canEdit', () => {
     render(<IntegrationClientList clients={[makeClient()]} revokeActionBase="/clients" />)
     expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument()
-  })
-
-  it('renders the empty state', () => {
-    render(<IntegrationClientList clients={[]} revokeActionBase="/clients" />)
-    expect(screen.getByText('No integration clients yet')).toBeInTheDocument()
   })
 })

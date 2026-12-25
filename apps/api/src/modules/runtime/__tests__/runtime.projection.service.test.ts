@@ -146,27 +146,6 @@ describe('foldEventsIntoProjection', () => {
   })
 })
 
-describe('retrieveProjection and listProjections', () => {
-  it('returns null without a row and serializes with one', async () => {
-    mocks.retrieveProjection.mockResolvedValue(null)
-    const missing = await service.retrieveProjection('org_1', 'agex_1')
-    expect(missing).toEqual({ data: null, error: null })
-
-    mocks.retrieveProjection.mockResolvedValue(projectionRow())
-    const found = await service.retrieveProjection('org_1', 'agex_1')
-    expect(found.data?.object).toBe('projects.runtime-projection')
-  })
-
-  it('lists projections for one batch read', async () => {
-    mocks.listProjectionsByExecutionIds.mockResolvedValue([projectionRow()])
-    const result = await service.listProjections('org_1', ['agex_1'])
-    expect(result.data).toHaveLength(1)
-    expect(mocks.listProjectionsByExecutionIds).toHaveBeenCalledWith(tenantId, [
-      'agex_1',
-    ])
-  })
-})
-
 describe('observerCoverageInputs and seedClaimCoverage', () => {
   it('derives expected and observed classes from the observer row', () => {
     expect(

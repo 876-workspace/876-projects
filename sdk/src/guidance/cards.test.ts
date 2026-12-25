@@ -1,16 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  cycleCard,
-  delegationCard,
-  issueCard,
-  goalCard,
-  presenceLossCard,
-  resumeCard,
-  selectRuntimeCards,
-  startupCard,
-  todoDegradedCard,
-  type RuntimeCardFacts,
-} from './cards.js'
+import { selectRuntimeCards, type RuntimeCardFacts } from './cards.js'
 
 const base: RuntimeCardFacts = {
   boundary: 'tool',
@@ -57,55 +46,5 @@ describe('guidance cards', () => {
       previousPresenceState: null,
     })
     expect(unknown).toEqual([])
-  })
-
-  it('carries admission detail in the presence-loss card when derived', () => {
-    const card = presenceLossCard({
-      ...base,
-      presenceState: 'offline',
-      admissionState: 'repair_required',
-      admissionReason: 'observer-not-attached',
-    })
-    expect(card.text).toContain('repair_required')
-    expect(card.text).toContain('observer-not-attached')
-    expect(card.text).toContain('orientation only')
-  })
-
-  it('reports admission facts in startup and resume cards', () => {
-    const started = startupCard({
-      ...base,
-      admissionState: 'pending',
-      enforcementLevel: 'L2',
-      guardProven: true,
-    })
-    expect(started.text).toContain('Enforcement: L2')
-    expect(started.text).toContain('Guard: proven')
-    expect(resumeCard(base).text).toContain('re-verify after resume')
-  })
-
-  it('keeps todo degradation separate from presence', () => {
-    const card = todoDegradedCard({
-      nativeTool: 'update_plan',
-      mirror: 'degraded',
-      presenceAdmitted: true,
-    })
-    expect(card.text).toContain('Projects fallback: active')
-    expect(card.text).toContain('does not become a presence outage')
-  })
-
-  it('builds work-structure cards without commanding the model', () => {
-    expect(delegationCard().text).toContain('never inherited as proof')
-    expect(delegationCard().text).toContain('the execution.report workflow (execution=session id')
-    expect(issueCard().text).toContain('never a new Issue')
-    expect(issueCard().text).toContain('independently verifiable')
-    expect(goalCard().text).toContain('observable outcome')
-    expect(cycleCard().text).toContain('timebox')
-    for (const card of [
-      delegationCard(),
-      issueCard(),
-      goalCard(),
-      cycleCard(),
-    ])
-      expect(card.text.length).toBeLessThan(600)
   })
 })

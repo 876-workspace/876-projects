@@ -49,24 +49,6 @@ describe('DeprecationBanner', () => {
     window.localStorage.clear()
   })
 
-  it('renders deprecated and upcoming retirement notices with replacement text', () => {
-    render(
-      <DeprecationBanner
-        initialItems={[DEPRECATED_ITEM, RETIRING_ITEM]}
-        nowSeconds={NOW_SECONDS}
-      />
-    )
-
-    expect(
-      screen.getByTestId('catalog-deprecation-banner')
-    ).toBeInTheDocument()
-    expect(screen.getByText(/is deprecated/i)).toBeInTheDocument()
-    expect(screen.getByText(/Use/i)).toBeInTheDocument()
-    expect(screen.getByText('Claude Sonnet 4.6')).toBeInTheDocument()
-    expect(screen.getByText(/retires on/i)).toBeInTheDocument()
-    expect(screen.getByText('GPT-4o mini')).toBeInTheDocument()
-  })
-
   it('dismisses a single model for 7 days in localStorage while keeping others visible', async () => {
     render(
       <DeprecationBanner

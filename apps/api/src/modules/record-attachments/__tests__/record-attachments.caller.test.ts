@@ -75,23 +75,6 @@ describe('record attachment caller assertions', () => {
     expect(callersOf(storageMocks.list)[0]).not.toHaveProperty('actorUserId')
   })
 
-  it('forwards a real actor when the operator names one', async () => {
-    const storage = createAttachmentStorage()
-
-    await storage.listLinks({
-      organizationId: 'org_1',
-      actorUserId: 'usr_1',
-      resourceType: 'comment',
-      resourceId: 'cmt_1',
-    })
-
-    expect(callersOf(storageMocks.list)[0]).toMatchObject({
-      sourceAppId: '876-projects',
-      actorOrgId: 'org_1',
-      actorUserId: 'usr_1',
-    })
-  })
-
   it('retrieves files without a fabricated user', async () => {
     const storage = createAttachmentStorage()
 

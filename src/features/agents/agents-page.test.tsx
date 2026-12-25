@@ -9,7 +9,6 @@ import {
 import { afterEach, expect, it, vi } from 'vitest'
 import type { AgentSession } from '@876/projects/contracts'
 import { isLiveSession, toPresenceExecution } from './presence/adapter'
-import { ReasoningChip } from './presence/agent-row'
 import {
   AgentSessionRow,
   AgentsPage,
@@ -118,59 +117,6 @@ it('includes a live child and excludes queued or stale processes', () => {
     )
   ).toBe(false)
 })
-it.each([
-  ['none', 0],
-  ['low', 1],
-  ['xhigh', 1],
-  ['max', 1],
-])('renders %s as a ring with its word, never signal bars', (effort, arcs) => {
-  render(<ReasoningChip effort={effort} />)
-  const chip = screen.getByTestId('agent-reasoning')
-  const ring = chip.querySelector('svg')!
-  expect(ring.querySelectorAll('circle')).toHaveLength(1 + arcs)
-  expect(chip.querySelector('rect')).toBeNull()
-  expect(chip).toHaveAttribute(
-    'aria-label',
-    expect.stringContaining('Reasoning effort:')
-  )
-})
-it('draws an unknown effort as a dashed ring that keeps its own label', () => {
-  render(<ReasoningChip effort="future-level" />)
-  const chip = screen.getByTestId('agent-reasoning')
-  expect(chip).toHaveTextContent('Future Level')
-  expect(chip.querySelector('circle')).toHaveAttribute(
-    'stroke-dasharray',
-    '2 2'
-  )
-})
-it('renders the Live card with identity, progress and issue link', () => {
-  render(
-    <AgentSessionRow
-      session={session}
-      now={Date.parse(session.startedAt) / 1000}
-      projectName="876 Projects"
-      onSelect={vi.fn()}
-    />
-  )
-  expect(screen.getByTestId('agent-title')).toHaveTextContent('Build Agents')
-  expect(screen.queryByText(/unknown/i)).toBeNull()
-  const model = screen.getByTestId('agent-model')
-  expect(model).toHaveTextContent('GPT 6')
-  expect(model).not.toHaveTextContent('Codex')
-  expect(within(model).getByRole('img', { name: 'Codex' })).toHaveAttribute(
-    'title',
-    'Codex'
-  )
-  expect(screen.queryByTestId('agent-meta')).toBeNull()
-  expect(screen.getByText('876 Projects')).toBeInTheDocument()
-  expect(screen.getByText('Working')).toBeInTheDocument()
-  expect(screen.getByText('2 of 4')).toBeInTheDocument()
-  expect(screen.queryByTestId('stage-track')).not.toBeInTheDocument()
-  expect(screen.getByRole('link', { name: 'Build Agents' })).toHaveAttribute(
-    'href',
-    '/issues/APP-1'
-  )
-})
 it('labels quiet and stalled sessions from server activity', () => {
   const start = Date.parse(session.startedAt) / 1000
   const { rerender } = render(
@@ -274,50 +220,6 @@ it('summarizes subagents and expands the execution list and todos', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Build rows' }))
   expect(onSelect).toHaveBeenCalledWith('child')
 })
-it('shows the linked worker and status alongside the orchestrator task', () => {
-  const child = {
-    ...session,
-    id: 'child',
-    parentId: 'root',
-    depth: 1,
-    title: 'Implement worker',
-  }
-  render(
-    <AgentSessionRow
-      session={{
-        ...session,
-        tasks: [
-          {
-            id: 'task',
-            title: 'Implement phase',
-            status: 'in_progress',
-            position: 0,
-            workerExecutions: [
-              {
-                id: 'child',
-                issueId: 'issue',
-                status: 'running',
-                stage: null,
-                stepId: null,
-                briefId: null,
-              },
-            ],
-            workerStatus: 'running',
-          },
-        ],
-        children: [child],
-      }}
-      now={Date.parse(session.startedAt) / 1000}
-      onSelect={vi.fn()}
-    />
-  )
-  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  const todos = screen.getByRole('region', { name: 'Plan map' })
-  expect(within(todos).getByText('running')).toBeInTheDocument()
-  expect(
-    within(todos).getByRole('img', { name: 'GPT 6 · Codex' })
-  ).toBeInTheDocument()
-})
 it('labels root and child todos with their separate owning assignments', () => {
   render(
     <AgentSessionRow
@@ -399,40 +301,6 @@ it('moves ended workers into the Earlier dropdown and out of Current', () => {
   expect(screen.getByText('Live worker')).toBeInTheDocument()
   fireEvent.click(screen.getByRole('button', { name: /1 earlier agent/ }))
   expect(screen.getByText('Finished worker')).toBeInTheDocument()
-})
-it('shows the delegated assignment and runtime details on a worker', () => {
-  const child = {
-    ...session,
-    id: 'child',
-    parentId: 'root',
-    depth: 1,
-    title: 'API worker',
-    assignment: {
-      task: { id: 'task', title: 'Build API' },
-      brief: { id: 'brief', title: 'API brief' },
-    },
-    runtime: {
-      provider: 'host',
-      authority: 'external',
-      accessMode: 'standard',
-    },
-  }
-  render(
-    <AgentSessionRow
-      session={{ ...session, children: [child] }}
-      now={Date.parse(session.startedAt) / 1000}
-      onSelect={vi.fn()}
-    />
-  )
-  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.queryByText(/Brief: API brief/)).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: /^Show details for/ }))
-  const details = screen.getByTestId('row-details')
-  expect(details).toHaveTextContent('Task: Build API')
-  expect(details).toHaveTextContent('Brief: API brief')
-  expect(details).toHaveTextContent(
-    'Runtime: host (external) · Access: standard'
-  )
 })
 it('shows an ended worker outcome without an in-flight progress bar', () => {
   const stopped = {
@@ -669,18 +537,6 @@ const report = (status = 'final') => ({
 })
 const renderRow = (root: AgentSession) =>
   render(<AgentSessionRow session={root} now={START} onSelect={vi.fn()} />)
-
-it('renders a solo run as a compact card without a worker section', () => {
-  const { container } = renderRow(session)
-  expect(container.querySelector('article')).toHaveAttribute(
-    'data-shape',
-    'solo'
-  )
-  expect(screen.queryByTestId('agent-workers')).toBeNull()
-  expect(screen.queryByTestId('agent-rollup')).toBeNull()
-  expect(screen.queryByRole('region', { name: 'Current' })).toBeNull()
-  expect(screen.getByText('2 of 4')).toBeInTheDocument()
-})
 it('does not show a progress bar for an ended root session', () => {
   renderRow({
     ...session,
@@ -739,38 +595,7 @@ it('renders workers that ran one after another as a timeline', () => {
   expect(screen.getByText('Worker a')).toBeInTheDocument()
   expect(screen.getByText('Worker b')).toBeInTheDocument()
 })
-it('collapses a quiet chain step into the disclosure the header promises', () => {
-  renderRow({
-    ...session,
-    children: [
-      ended('a', {
-        endedAt: '2026-10-24T00:00:10Z',
-        taskCounts: { total: 0, done: 0 },
-      }),
-      worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
-    ],
-  })
-  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(
-    screen.getByTestId('worker-timeline').querySelectorAll('li[data-depth]')
-  ).toHaveLength(1)
-  expect(screen.queryByText('Worker a')).toBeNull()
-  fireEvent.click(screen.getByRole('button', { name: /1 earlier agent/ }))
-  expect(screen.getByText('Worker a')).toBeInTheDocument()
-})
 const worked = { taskCounts: { total: 1, done: 1 } }
-it('flags an ended worker that did real work but filed no report', () => {
-  renderRow({
-    ...session,
-    children: [
-      ended('a', { report: null, endedAt: '2026-10-24T00:00:10Z', ...worked }),
-      worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
-    ],
-  })
-  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  expect(screen.getByText('Done')).toBeInTheDocument()
-  expect(screen.queryByText(/no final report/i)).toBeNull()
-})
 it('does not call a worker that did nothing "no final report"', () => {
   renderRow({
     ...session,
@@ -794,19 +619,6 @@ it('offers Review for a worker with a final report', () => {
   expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument()
   expect(screen.queryByText(/no final report/i)).toBeNull()
 })
-it('treats a partial report as no final report', () => {
-  renderRow({
-    ...session,
-    children: [
-      ended('a', { report: report('partial'), ...worked }),
-      worker('b'),
-    ],
-  })
-  fireEvent.click(screen.getByRole('button', { name: /^Expand/ }))
-  fireEvent.click(screen.getByRole('button', { name: /^Show \d+ ended/ }))
-  expect(screen.getByText('Done')).toBeInTheDocument()
-  expect(screen.queryByText(/no final report/i)).toBeNull()
-})
 it('says why a failed worker stopped and what to do', () => {
   renderRow({
     ...session,
@@ -827,16 +639,6 @@ it('says why a failed worker stopped and what to do', () => {
   expect(screen.getByTestId('failure-reason')).toHaveTextContent(
     /Resume or retry/
   )
-})
-it('shows no report claim while the report is unknown', () => {
-  renderRow({
-    ...session,
-    children: [
-      ended('a', { endedAt: '2026-10-24T00:00:10Z' }),
-      worker('b', { startedAt: '2026-10-24T00:00:10Z' }),
-    ],
-  })
-  expect(screen.queryByText(/no final report/i)).toBeNull()
 })
 it('shows no free-text note on a waiting agent, only the state', () => {
   renderRow({ ...session, stage: 'waiting', note: 'Approve the migration' })

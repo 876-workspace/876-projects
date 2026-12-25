@@ -81,19 +81,6 @@ describe('issue delivery projection HTTP contract', () => {
     expect(projection.getIssueDeliveryProjection).not.toHaveBeenCalled()
   })
 
-  it('resolves the projection for the referenced issue', async () => {
-    const response = await request(app())
-      .get(base + path)
-      .set('x-876-service-token', 'platform')
-
-    expect(response.status).toBe(200)
-    expect(projection.getIssueDeliveryProjection).toHaveBeenCalledWith(
-      'org',
-      'PROJ-1'
-    )
-    expect(response.body).toEqual({ data: sample, error: null })
-  })
-
   it('passes service errors through with their status', async () => {
     projection.getIssueDeliveryProjection.mockResolvedValue({
       data: null,

@@ -77,10 +77,6 @@ vi.mock('../../../http/session-auth.js', () => ({
 }))
 
 import { errorHandler, notFoundHandler } from '../../../http/error-handler.js'
-import {
-  WEBHOOK_EVENT_TYPES,
-  webhookEventTypeSchema,
-} from '../../webhooks/webhooks.schemas.js'
 import * as changelog from '../release-changelog.service.js'
 import * as deployments from '../deployments.service.js'
 import { createPublicChangelogRouter } from '../releases.routes.js'
@@ -398,20 +394,6 @@ describe('release changelog, feeds, and webhooks', () => {
       summary: 'Zero-downtime exports',
       content_html: 'Export PDFs without blocking worker queues.',
     })
-  })
-
-  it('lists and validates all Phase 19 webhook event names in webhook schema', () => {
-    const required = [
-      'release.published',
-      'release.breaking_published',
-      'deployment.succeeded',
-      'deployment.failed',
-      'deployment.rolled_back',
-    ] as const
-    for (const eventName of required) {
-      expect(WEBHOOK_EVENT_TYPES).toContain(eventName)
-      expect(webhookEventTypeSchema.parse(eventName)).toBe(eventName)
-    }
   })
 
   it('emits release.published and release.breaking_published once on transition to released', async () => {

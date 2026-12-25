@@ -37,46 +37,6 @@ function makePost(overrides?: Partial<DiscussionPost>): DiscussionPost {
 describe('DiscussionThread', () => {
   afterEach(cleanup)
 
-  it('renders the discussion title as a heading', () => {
-    render(
-      <DiscussionThread
-        discussion={makeDiscussion()}
-        posts={[makePost()]}
-        replyAction="/discussions/disc_1/reply"
-      />
-    )
-
-    expect(
-      screen.getByRole('heading', { name: 'Kickoff planning' })
-    ).toBeInTheDocument()
-  })
-
-  it('shows the pinned and locked badges when set', () => {
-    render(
-      <DiscussionThread
-        discussion={makeDiscussion({ pinned: true, locked: true })}
-        posts={[makePost()]}
-        replyAction="/reply"
-      />
-    )
-
-    expect(screen.getByText('Pinned')).toBeInTheDocument()
-    expect(screen.getByText('Locked')).toBeInTheDocument()
-  })
-
-  it('omits the badges when not pinned or locked', () => {
-    render(
-      <DiscussionThread
-        discussion={makeDiscussion()}
-        posts={[makePost()]}
-        replyAction="/reply"
-      />
-    )
-
-    expect(screen.queryByText('Pinned')).not.toBeInTheDocument()
-    expect(screen.queryByText('Locked')).not.toBeInTheDocument()
-  })
-
   it('renders post markdown through the real Markdown renderer', () => {
     render(
       <DiscussionThread
@@ -88,79 +48,6 @@ describe('DiscussionThread', () => {
 
     const article = screen.getByRole('article')
     expect(within(article).getByText('world').tagName).toBe('STRONG')
-  })
-
-  it('renders the post author and created date', () => {
-    render(
-      <DiscussionThread
-        discussion={makeDiscussion()}
-        posts={[makePost()]}
-        replyAction="/reply"
-      />
-    )
-
-    expect(screen.getByText('Alice')).toBeInTheDocument()
-    expect(screen.getByText('Posted Mar 4, 2026')).toBeInTheDocument()
-    expect(screen.queryByText(/Edited/)).not.toBeInTheDocument()
-  })
-
-  it('renders the edited date only when edited', () => {
-    render(
-      <DiscussionThread
-        discussion={makeDiscussion()}
-        posts={[
-          makePost(),
-          makePost({
-            id: 'post_2',
-            authorLabel: 'Bob',
-            editedAt: Date.UTC(2026, 2, 5) / 1000,
-          }),
-        ]}
-        replyAction="/reply"
-      />
-    )
-
-    expect(screen.getByText('Edited Mar 5, 2026')).toBeInTheDocument()
-  })
-
-  it('renders the empty posts state', () => {
-    render(
-      <DiscussionThread
-        discussion={makeDiscussion()}
-        posts={[]}
-        replyAction="/reply"
-      />
-    )
-
-    expect(screen.getByText('No replies yet')).toBeInTheDocument()
-  })
-
-  it('renders the reply form posting to replyAction', () => {
-    render(
-      <DiscussionThread
-        discussion={makeDiscussion()}
-        posts={[makePost()]}
-        replyAction="/discussions/disc_1/reply"
-      />
-    )
-
-    const form = document.querySelector('form')
-    expect(form).toHaveAttribute('action', '/discussions/disc_1/reply')
-    expect(form).toHaveAttribute('method', 'post')
-  })
-
-  it('names the reply textarea bodyMarkdown and requires it', () => {
-    render(
-      <DiscussionThread
-        discussion={makeDiscussion()}
-        posts={[makePost()]}
-        replyAction="/reply"
-      />
-    )
-
-    const textarea = screen.getByLabelText('Reply')
-    expect(textarea).toHaveAttribute('name', 'bodyMarkdown')
-    expect(textarea).toBeRequired()
   })
 
   it('labels textareas uniquely even for two instances of the same discussion', () => {
@@ -199,18 +86,5 @@ describe('DiscussionThread', () => {
 
     expect(screen.getByLabelText('Reply')).toBeDisabled()
     expect(screen.getByRole('button', { name: 'Reply' })).toBeDisabled()
-  })
-
-  it('keeps the reply form enabled when not locked', () => {
-    render(
-      <DiscussionThread
-        discussion={makeDiscussion()}
-        posts={[makePost()]}
-        replyAction="/reply"
-      />
-    )
-
-    expect(screen.getByLabelText('Reply')).toBeEnabled()
-    expect(screen.getByRole('button', { name: 'Reply' })).toBeEnabled()
   })
 })

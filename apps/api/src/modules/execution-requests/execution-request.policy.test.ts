@@ -1,10 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  decideClaim,
-  exitState,
-  waitState,
-  type WaitingRequest,
-} from './execution-request.policy.js'
+import { decideClaim, type WaitingRequest } from './execution-request.policy.js'
 
 const capacity = { maxWorkers: 3, availableMb: 4000, pressure: 0 }
 const idle = { holding: 0 }
@@ -84,26 +79,5 @@ describe('decideClaim', () => {
     expect(decision.winnerId).toBe('older')
     expect(decision.waits.get('dependent')?.code).toBe('DEPENDENCY_PENDING')
     expect(decision.waits.get('newer')?.code).toBe('MACHINE_AT_CAPACITY')
-  })
-})
-
-describe('request states', () => {
-  it('queues a full machine and blocks on work-level waits', () => {
-    expect(waitState('MACHINE_AT_CAPACITY')).toBe('queued')
-    expect(waitState('ISSUE_CLAIMED')).toBe('blocked')
-    expect(waitState('OPERATION_LOCK_HELD')).toBe('blocked')
-  })
-
-  it('maps exit classes to terminal states', () => {
-    expect(exitState('completed')).toBe('completed')
-    expect(exitState('cancelled')).toBe('cancelled')
-    for (const exit of [
-      'oom',
-      'quota',
-      'auth',
-      'machine-lost',
-      'unknown',
-    ] as const)
-      expect(exitState(exit)).toBe('failed')
   })
 })

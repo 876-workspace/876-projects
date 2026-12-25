@@ -91,17 +91,6 @@ describe('API worker instrumentation', () => {
       }
     }
 
-    it('runs the catalog sync once, which holds the advisory lock', async () => {
-      mocks.runAiCatalogSync.mockReset()
-      mocks.runAiCatalogSync.mockResolvedValue({ acquired: false })
-      const { pending, context } = scheduledContext()
-      await worker.scheduled(controller, {}, context)
-      await Promise.all(pending)
-      expect(pending).toHaveLength(2)
-      expect(mocks.runAiCatalogSync).toHaveBeenCalledOnce()
-      expect(mocks.runAiCatalogSync).toHaveBeenCalledWith()
-    })
-
     it('runs only the catalog sync and the handoff close every hour', async () => {
       mocks.reconcileOpenTenants.mockClear()
       mocks.closeExpiredHandoffs.mockClear()

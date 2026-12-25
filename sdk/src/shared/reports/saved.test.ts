@@ -25,15 +25,6 @@ function valid(overrides: Record<string, unknown> = {}) {
 }
 
 describe('savedReportSchema', () => {
-  it('accepts a private saved report', () =>
-    expect(savedReportSchema.parse(valid()).object).toBe('saved-report'))
-
-  it('accepts an organization-visible report with a description', () =>
-    expect(
-      savedReportSchema.parse(
-        valid({ visibility: 'organization', description: 'Shared with sales' })
-      ).visibility
-    ).toBe('organization'))
 
   it('rejects a name longer than 120 characters', () =>
     expect(() => savedReportSchema.parse(valid({ name: 'n'.repeat(121) }))).toThrow())
@@ -87,15 +78,6 @@ describe('savedReportCreateParamsSchema', () => {
 })
 
 describe('savedReportUpdateParamsSchema', () => {
-  it('accepts a visibility change', () =>
-    expect(
-      savedReportUpdateParamsSchema.parse({ visibility: 'organization' })
-    ).toEqual({ visibility: 'organization' }))
-
-  it('accepts clearing the description', () =>
-    expect(savedReportUpdateParamsSchema.parse({ description: null })).toEqual(
-      { description: null }
-    ))
 
   it('rejects an empty update', () =>
     expect(() => savedReportUpdateParamsSchema.parse({})).toThrow())

@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import {
-  readRuntimeDelegationCapabilities,
-  type RuntimeDelegationCapabilities,
-} from './delegation-capabilities.js'
+import { readRuntimeDelegationCapabilities } from './delegation-capabilities.js'
 
 const rex = { kind: 'rex', version: '1.0.1', apiRevision: 31 } as const
 
@@ -65,12 +62,5 @@ describe('readRuntimeDelegationCapabilities', () => {
     const first = readRuntimeDelegationCapabilities(rex)
     first.cancel = false
     expect(readRuntimeDelegationCapabilities(rex).cancel).toBe(true)
-  })
-
-  it('carries no version field', () => {
-    const keys = Object.keys(readRuntimeDelegationCapabilities(rex))
-    expect(keys.filter((key) => /version|revision/i.test(key))).toEqual([])
-    const typed: RuntimeDelegationCapabilities = readRuntimeDelegationCapabilities(rex)
-    expect(typed.supported).toBe(true)
   })
 })

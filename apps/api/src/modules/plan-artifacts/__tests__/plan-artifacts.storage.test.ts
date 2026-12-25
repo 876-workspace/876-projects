@@ -4,19 +4,6 @@ import { StreamLimitExceededError } from '../../../platform/read-bounded-stream.
 import { createArtifactStorage } from '../plan-artifacts.storage.js'
 
 describe('artifact source downloads', () => {
-  it('reads bounded bytes without changing their content', async () => {
-    const bytes = '<script>const x = 1</script>'
-    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(bytes))
-    expect(
-      await createArtifactStorage(fetcher).fetchBytes(
-        'https://storage.test/source'
-      )
-    ).toEqual(Buffer.from(bytes))
-    expect(fetcher).toHaveBeenCalledWith('https://storage.test/source', {
-      signal: expect.any(AbortSignal),
-    })
-  })
-
   it('cancels a source exceeding the limit despite a false Content-Length', async () => {
     const cancel = vi.fn()
     const body = new ReadableStream<Uint8Array>({

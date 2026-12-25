@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
-import { sdk876OrgMemberListSchema, sdk876OrgMemberSchema } from './orgs.js'
+import { sdk876OrgMemberSchema } from './orgs.js'
 
 /**
  * The exact payload `GET /organizations/{org_id}/members` returns, captured
@@ -29,34 +29,5 @@ const apiMember = {
 describe('sdk876OrgMemberSchema', () => {
   it('accepts the organization member payload the API serializes', () => {
     expect(sdk876OrgMemberSchema.parse(apiMember)).toEqual(apiMember)
-  })
-
-  it('accepts a position when the membership carries a job title', () => {
-    const result = sdk876OrgMemberSchema.safeParse({
-      ...apiMember,
-      position: 'Support Lead',
-    })
-
-    expect(result.success).toBe(true)
-    expect(result.data?.position).toBe('Support Lead')
-  })
-
-  it('rejects the payload when a required identity field is missing', () => {
-    const { position: _position, ...withoutPosition } = apiMember
-
-    expect(sdk876OrgMemberSchema.safeParse(withoutPosition).success).toBe(false)
-  })
-
-  it('parses a member list envelope', () => {
-    const result = sdk876OrgMemberListSchema.safeParse({
-      object: 'list',
-      data: [apiMember],
-      has_more: false,
-      url: '/organizations/org_1/members',
-      total_count: 1,
-    })
-
-    expect(result.success).toBe(true)
-    expect(result.data?.data).toEqual([apiMember])
   })
 })

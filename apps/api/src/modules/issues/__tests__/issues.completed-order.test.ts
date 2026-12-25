@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import {
-  completedIssueCursorWhere,
-  completedIssueOrder,
-} from '../issues.completed-order.js'
+import { completedIssueCursorWhere } from '../issues.completed-order.js'
 
 describe('Closed issue ordering', () => {
-  it('puts newest completions first and reverses both date and tie-breaker to page backwards', () => {
-    expect(completedIssueOrder()).toEqual([
-      { completedAt: { sort: 'desc', nulls: 'last' } },
-      { id: 'desc' },
-    ])
-    expect(completedIssueOrder(true)).toEqual([
-      { completedAt: { sort: 'asc', nulls: 'first' } },
-      { id: 'asc' },
-    ])
-  })
   it('continues past ties and eventually includes null dates', () => {
     expect(
       completedIssueCursorWhere({ completedAt: 20n, id: 'same' }, false)

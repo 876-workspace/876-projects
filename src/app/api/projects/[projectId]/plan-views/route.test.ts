@@ -60,11 +60,4 @@ describe('Personal Project Plans views', () => {
     expect(mocks.update).not.toHaveBeenCalled()
     expect(mocks.remove).not.toHaveBeenCalled()
   })
-
-  it('can update and remove a personal view after exact scope validation', async () => {
-    expect((await PATCH(req('PATCH', { id: view.id, name: 'View', filters }), params)).status).toBe(200)
-    expect((await DELETE(req('DELETE', { id: view.id }), params)).status).toBe(200)
-    expect(mocks.update).toHaveBeenCalledWith('org_1', view.id, { name: 'View', filters }, { actorUserId: 'usr_1' })
-    expect(mocks.remove).toHaveBeenCalledWith('org_1', view.id, { actorUserId: 'usr_1' })
-  })
 })

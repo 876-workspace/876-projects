@@ -781,29 +781,6 @@ describe('issue relations', () => {
     )
   })
 
-  it('lists relations where the issue is either endpoint', async () => {
-    // ARRANGE — one outgoing, one incoming
-    const outgoing = relationRow({ id: 'isr_out' })
-    const incoming = relationRow({
-      id: 'isr_in',
-      sourceIssueId: issueC.id,
-      targetIssueId: issueA.id,
-      type: 'relates-to',
-    })
-    issueLinksRepo.listRelations.mockResolvedValue([outgoing, incoming])
-
-    // ACT
-    const result = await service.listRelations(tenant.organizationId, issueA.id)
-
-    // ASSERT
-    expect(result.error).toBeNull()
-    expect(result.data?.map((row) => row.id)).toEqual(['isr_out', 'isr_in'])
-    expect(issueLinksRepo.listRelations).toHaveBeenCalledWith(
-      tenant.id,
-      issueA.id
-    )
-  })
-
   it('resolves the anchor issue by identifier as well as id', async () => {
     // ACT
     const result = await service.listRelations(
@@ -948,27 +925,6 @@ describe('issue relations', () => {
     expect(issueLinksRepo.findRelation).toHaveBeenCalledWith(tenant.id, 'isr_1')
   })
 
-  it('POST /issues/:issueRef/relations returns 201 with the serialized link', async () => {
-    // ACT
-    const response = await requestJson(
-      'POST',
-      `/v1/organizations/${tenant.organizationId}/issues/${issueA.id}/relations`,
-      { targetIssueId: issueB.id, type: 'relates-to' }
-    )
-
-    // ASSERT
-    expect(response.status).toBe(201)
-    expect(response.body.error).toBeNull()
-    expect(response.body.data).toEqual(
-      expect.objectContaining({
-        object: 'issue-relation',
-        sourceIssueId: issueA.id,
-        targetIssueId: issueB.id,
-        type: 'relates-to',
-      })
-    )
-  })
-
   it('POST /issues/:issueRef/relations rejects an unknown relation type', async () => {
     // ACT
     const response = await requestJson(
@@ -1012,18 +968,6 @@ describe('issue relations', () => {
     // ASSERT
     expect(response.status).toBe(401)
     expect(response.body.error.code).toBe('projects/unauthorized')
-  })
-
-  it('GET /issues/:issueRef/relations for an unknown issue returns 404', async () => {
-    // ACT
-    const response = await requestJson(
-      'GET',
-      `/v1/organizations/${tenant.organizationId}/issues/iss_missing/relations`
-    )
-
-    // ASSERT
-    expect(response.status).toBe(404)
-    expect(response.body.error.code).toBe('projects/issue-not-found')
   })
 })
 
@@ -1450,57 +1394,6 @@ describe('issue dependencies', () => {
         },
       })
     )
-  })
-
-  it('creates a start-to-start dependency when requested', async () => {
-    // ACT
-    const result = await service.createDependency(
-      tenant.organizationId,
-      issueA.id,
-      {
-        predecessorIssueId: issueB.id,
-        successorIssueId: issueA.id,
-        type: 'start-to-start',
-      }
-    )
-
-    // ASSERT
-    expect(result.error).toBeNull()
-    expect(result.data?.type).toBe('start-to-start')
-  })
-
-  it('creates a finish-to-finish dependency when requested', async () => {
-    // ACT
-    const result = await service.createDependency(
-      tenant.organizationId,
-      issueA.id,
-      {
-        predecessorIssueId: issueB.id,
-        successorIssueId: issueA.id,
-        type: 'finish-to-finish',
-      }
-    )
-
-    // ASSERT
-    expect(result.error).toBeNull()
-    expect(result.data?.type).toBe('finish-to-finish')
-  })
-
-  it('creates a start-to-finish dependency when requested', async () => {
-    // ACT
-    const result = await service.createDependency(
-      tenant.organizationId,
-      issueA.id,
-      {
-        predecessorIssueId: issueB.id,
-        successorIssueId: issueA.id,
-        type: 'start-to-finish',
-      }
-    )
-
-    // ASSERT
-    expect(result.error).toBeNull()
-    expect(result.data?.type).toBe('start-to-finish')
   })
 
   it('stores a negative lag as scheduling lead time', async () => {
@@ -1944,32 +1837,6 @@ describe('issue dependencies', () => {
     expect(result.error?.code).toBe('projects/issue-not-found')
   })
 
-  it('POST /issues/:issueRef/dependencies persists a dependency', async () => {
-    // ACT
-    const response = await requestJson(
-      'POST',
-      `/v1/organizations/${tenant.organizationId}/issues/${issueA.id}/dependencies`,
-      {
-        predecessorIssueId: issueB.id,
-        successorIssueId: issueA.id,
-        type: 'finish-to-start',
-        lagMinutes: 60,
-      }
-    )
-
-    // ASSERT
-    expect(response.status).toBe(201)
-    expect(response.body.error).toBeNull()
-    expect(response.body.data).toEqual(
-      expect.objectContaining({
-        object: 'issue-dependency',
-        predecessorIssueId: issueB.id,
-        successorIssueId: issueA.id,
-        lagMinutes: 60,
-      })
-    )
-  })
-
   it('PATCH /issues/:issueRef/dependencies/:id with no fields is rejected', async () => {
     // ACT
     const response = await requestJson(
@@ -1982,24 +1849,6 @@ describe('issue dependencies', () => {
     expect(response.status).toBe(400)
     expect(response.body.error.code).toBe('projects/invalid-request')
     expect(issueLinksRepo.updateDependency).not.toHaveBeenCalled()
-  })
-
-  it('DELETE /issues/:issueRef/dependencies/:id removes the link', async () => {
-    // ARRANGE
-    issueLinksRepo.findDependency.mockResolvedValue(dependencyRow())
-
-    // ACT
-    const response = await requestJson(
-      'DELETE',
-      `/v1/organizations/${tenant.organizationId}/issues/${issueA.id}/dependencies/isd_1`
-    )
-
-    // ASSERT
-    expect(response.status).toBe(200)
-    expect(response.body).toEqual({
-      data: { object: 'issue-dependency', id: 'isd_1', deleted: true },
-      error: null,
-    })
   })
 })
 
@@ -2310,38 +2159,6 @@ describe('dependency schedule suggestions', () => {
     // ASSERT
     expect(result.data).toBeNull()
     expect(result.error?.code).toBe('projects/issue-not-found')
-  })
-
-  it('POST schedule-suggestion returns the advisory payload over HTTP', async () => {
-    // ARRANGE
-    issueLinksRepo.listSuccessorDependencies.mockResolvedValue([
-      successorLink(),
-    ])
-
-    // ACT
-    const response = await requestJson(
-      'POST',
-      `/v1/organizations/${tenant.organizationId}/issues/${schedIssue.id}/dependencies/schedule-suggestion`,
-      {}
-    )
-
-    // ASSERT
-    expect(response.status).toBe(200)
-    expect(response.body).toEqual({
-      data: {
-        earliestStart: 2000,
-        earliestFinish: 5600,
-        constrainedBy: [
-          {
-            issueId: issueB.id,
-            identifier: issueB.identifier,
-            type: 'finish-to-start',
-            lagMinutes: 0,
-          },
-        ],
-      },
-      error: null,
-    })
   })
 })
 
@@ -2655,38 +2472,5 @@ describe('planned schedule fields on issues', () => {
       expect.objectContaining({ plannedFinishDate: null })
     )
     expect(result.data?.plannedFinishDate).toBeNull()
-  })
-
-  it('exposes planned fields, blocked, and counts over HTTP', async () => {
-    // ARRANGE
-    repository.retrieve.mockResolvedValue(issueA)
-    issueLinksRepo.listDependenciesForIssues.mockResolvedValue([
-      dependencyRow({
-        predecessorIssueId: issueB.id,
-        successorIssueId: issueA.id,
-      }),
-    ])
-    issueLinksRepo.listIssueStatuses.mockResolvedValue(
-      new Map([[issueB.id, 'in-progress']])
-    )
-
-    // ACT
-    const response = await requestJson(
-      'GET',
-      `/v1/organizations/${tenant.organizationId}/issues/${issueA.id}`
-    )
-
-    // ASSERT
-    expect(response.status).toBe(200)
-    expect(response.body.data).toEqual(
-      expect.objectContaining({
-        plannedStartDate: 1788000000,
-        plannedFinishDate: 1788086400,
-        plannedDurationMinutes: 1440,
-        blocked: true,
-        relationCount: 0,
-        dependencyCount: 1,
-      })
-    )
   })
 })

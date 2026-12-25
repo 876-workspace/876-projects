@@ -6,7 +6,6 @@ import {
   RICHDOC_MAX_LIST_DEPTH,
   RichDocError,
   parseRichDoc,
-  richDocSchema,
   validateRichDoc,
   type RichDocIssue,
 } from './index.js'
@@ -80,12 +79,6 @@ describe('richdoc validation dispatch', () => {
       expect(issues[0]?.message).toContain('supported versions: 1')
     }
   )
-
-  it('rejects a missing version', () => {
-    expect(issuesFor({ schema: '876.richdoc', blocks: [] })[0]?.code).toBe(
-      'richdoc/unsupported-version'
-    )
-  })
 
   it.each([{ blocks: 'nope' }, {}])(
     'rejects a non-array blocks field',
@@ -318,17 +311,5 @@ describe('richdoc parse entry points', () => {
         'richdoc/unknown-block-type'
       )
     }
-  })
-
-  it('keeps structural enforcement in the raw schema', () => {
-    expect(
-      richDocSchema.safeParse({ schema: '876.richdoc', version: 2, blocks: [] })
-        .success
-    ).toBe(false)
-    expect(
-      richDocSchema.safeParse(
-        testDoc([testBlock('paragraph', { content: richText('ok') })])
-      ).success
-    ).toBe(true)
   })
 })

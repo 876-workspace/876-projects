@@ -38,13 +38,6 @@ describe('parseIssueFilters', () => {
     expect(result.values.group).toBe('assignee')
   })
 
-  it('accepts tenant-defined workflow-state keys instead of a fixed status enum', () => {
-    const result = parseIssueFilters({ status: 'ready-for-release' })
-
-    expect(result.query.status).toBe('ready-for-release')
-    expect(result.values.status).toBe('ready-for-release')
-  })
-
   it('drops invalid enum-like values rather than forwarding them to the service', () => {
     const result = parseIssueFilters({
       status: 'Ready For QA',

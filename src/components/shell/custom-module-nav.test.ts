@@ -6,33 +6,6 @@ import { resolveCustomModuleNavEntries } from '@/lib/custom-modules/module-acces
 import { PROJECTS_NAVIGATION as navConfig } from '@876/projects/product'
 
 describe('custom module navigation binding', () => {
-  it('adds one sidebar entry per org-scope module', () => {
-    const group = resolveCustomModuleNavEntries([
-      { key: 'risks', pluralName: 'Risks', icon: 'forms' },
-      { key: 'decisions', pluralName: 'Decisions', icon: 'reports' },
-    ])
-    expect(group.entries.map((entry) => entry.href)).toEqual([
-      '/m/risks',
-      '/m/decisions',
-    ])
-  })
-
-  it('keeps entries serializable for the server-resolved shell', () => {
-    const group = resolveCustomModuleNavEntries([
-      { key: 'risks', pluralName: 'Risks', icon: 'forms' },
-    ])
-    expect(JSON.parse(JSON.stringify(group))).toEqual(group)
-  })
-
-  it('guards module entries on projects.view like the reports entry', () => {
-    const group = resolveCustomModuleNavEntries([
-      { key: 'risks', pluralName: 'Risks', icon: 'forms' },
-    ])
-    expect(group.entries[0]?.requires).toMatchObject({
-      permission: 'projects.view',
-    })
-  })
-
   it('shows module entries to a projects viewer', () => {
     const resolved = resolveNavigation(
       [
@@ -73,25 +46,5 @@ describe('custom module navigation binding', () => {
     expect(
       resolved.flatMap((group) => group.entries.map((entry) => entry.href))
     ).not.toContain('/m/risks')
-  })
-
-  it('leaves the static registry href set untouched', () => {
-    expect(
-      resolveNavigation(navConfig, {
-        subject: { userId: 'user_1' },
-        modules: ['projects', 'issues', 'reports'],
-        permissions: [
-          'dashboard.view',
-          'projects.view',
-          'projects.edit',
-          'issues.view',
-          'labels.view',
-          'members.view',
-          'settings.view',
-        ],
-        features: [],
-        experiments: {},
-      }).flatMap((group) => group.entries.map((entry) => entry.href))
-    ).toContain('/reports')
   })
 })

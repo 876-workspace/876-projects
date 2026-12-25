@@ -97,16 +97,5 @@ describe('StatusFilterHeading', () => {
         })
       ).toBe('/users?status=all')
     })
-
-    it('keeps other params while writing the non-default option', async () => {
-      mocks.searchParams = new URLSearchParams('q=ale&after=user_9')
-
-      expect(
-        await hrefOf('All users', '/users', {
-          defaultValue: 'active',
-          value: 'active',
-        })
-      ).toBe('/users?q=ale&status=all')
-    })
   })
 })

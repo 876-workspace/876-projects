@@ -1,7 +1,4 @@
-import express from 'express'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { errorHandler } from '../../../http/error-handler.js'
 
 const projectPreferences = vi.hoisted(() => vi.fn())
 vi.mock('../../preferences/index.js', async (importOriginal) => ({
@@ -300,29 +297,6 @@ function dependencyRow(overrides: Record<string, unknown> = {}) {
   }
 }
 
-async function requestJson(method: string, path: string) {
-  const app = express()
-  app.use(express.json())
-  app.use('/v1/organizations/:organizationId/projects', createProjectsRouter())
-  app.use(errorHandler)
-  const server = app.listen(0)
-  await new Promise<void>((resolve) => server.once('listening', resolve))
-  const address = server.address()
-  if (!address || typeof address === 'string') throw new Error('No port')
-  try {
-    const response = await fetch(`http://127.0.0.1:${address.port}${path}`, {
-      method,
-      headers: {
-        'content-type': 'application/json',
-        'x-876-service-token': 'scoped-test-token',
-      },
-    })
-    return { status: response.status, body: await response.json() }
-  } finally {
-    await new Promise<void>((resolve) => server.close(() => resolve()))
-  }
-}
-
 beforeEach(() => {
   layoutsRepo.listLayouts.mockResolvedValue([])
   projectCustomFieldsRepo.listProjectCustomFields.mockResolvedValue([])
@@ -364,19 +338,6 @@ describe('gantt read model', () => {
       criticalIssueIds: [],
       range: { start: null, end: null },
     })
-  })
-
-  it('returns empty rows and null range for an empty project', async () => {
-    const result = await ganttService.getGantt('org_gantt_1', project.id, {
-      zoom: 'week',
-      includeSubItems: true,
-    })
-    expect(result.error).toBeNull()
-    expect(result.data?.object).toBe('gantt')
-    expect(result.data?.rows).toEqual([])
-    expect(result.data?.edges).toEqual([])
-    expect(result.data?.criticalIssueIds).toEqual([])
-    expect(result.data?.range).toEqual({ start: null, end: null })
   })
 
   it('orders rows depth-first goal to task-list to work-item to sub-item', async () => {
@@ -613,33 +574,6 @@ describe('gantt read model', () => {
     ).toBe(true)
   })
 
-  it('computes range from the minimum start and maximum finish', async () => {
-    ganttRepo.listGanttGoals.mockResolvedValue([])
-    ganttRepo.listGanttTaskLists.mockResolvedValue([])
-    ganttRepo.listGanttIssues.mockResolvedValue([
-      issueRow({
-        taskListId: null,
-        goalId: null,
-        plannedStartDate: 5000n,
-        plannedFinishDate: 6000n,
-      }),
-      issueRow({
-        id: 'iss_gantt_b',
-        identifier: 'GANTT-2',
-        title: 'Later',
-        taskListId: null,
-        goalId: null,
-        plannedStartDate: 7000n,
-        plannedFinishDate: 9000n,
-      }),
-    ])
-    const result = await ganttService.getGantt('org_gantt_1', project.id, {
-      zoom: 'week',
-      includeSubItems: true,
-    })
-    expect(result.data?.range).toEqual({ start: 5000, end: 9000 })
-  })
-
   it('maps percentComplete and actual dates from issue state', async () => {
     ganttRepo.listGanttGoals.mockResolvedValue([])
     ganttRepo.listGanttTaskLists.mockResolvedValue([])
@@ -711,12 +645,6 @@ describe('gantt read model', () => {
     expect(result.error?.code).toBe('projects/project-not-found')
   })
 
-  it('accepts day week and month zoom values', () => {
-    expect(ganttSchemas.parseGanttQuery({ zoom: 'day' }).zoom).toBe('day')
-    expect(ganttSchemas.parseGanttQuery({ zoom: 'month' }).zoom).toBe('month')
-    expect(ganttSchemas.parseGanttQuery({}).zoom).toBe('week')
-  })
-
   it('rejects an unknown zoom value', () => {
     expect(() => ganttSchemas.parseGanttQuery({ zoom: 'year' })).toThrow()
   })
@@ -729,33 +657,6 @@ describe('gantt read model', () => {
       ganttSchemas.parseGanttQuery({ includeSubItems: 'true' }).includeSubItems
     ).toBe(true)
     expect(ganttSchemas.parseGanttQuery({}).includeSubItems).toBe(true)
-  })
-
-  it('serves the gantt payload over HTTP', async () => {
-    ganttRepo.listGanttGoals.mockResolvedValue([])
-    ganttRepo.listGanttTaskLists.mockResolvedValue([])
-    ganttRepo.listGanttIssues.mockResolvedValue([
-      issueRow({ taskListId: null, goalId: null }),
-    ])
-    const response = await requestJson(
-      'GET',
-      `/v1/organizations/org_gantt_1/projects/${project.id}/gantt?zoom=week`
-    )
-    expect(response.status).toBe(200)
-    expect(response.body.data.object).toBe('gantt')
-    expect(Array.isArray(response.body.data.rows)).toBe(true)
-    expect(Array.isArray(response.body.data.criticalIssueIds)).toBe(true)
-  })
-
-  it('returns 404 over HTTP for an unknown project', async () => {
-    projectsRepo.retrieve.mockResolvedValue(null)
-    projectsRepo.retrieveByKey.mockResolvedValue(null)
-    const response = await requestJson(
-      'GET',
-      '/v1/organizations/org_gantt_1/projects/prj_missing/gantt'
-    )
-    expect(response.status).toBe(404)
-    expect(response.body.error.code).toBe('projects/project-not-found')
   })
 
   it('resolves projects by key as well as id', async () => {

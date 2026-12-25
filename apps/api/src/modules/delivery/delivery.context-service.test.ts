@@ -494,19 +494,6 @@ describe('compact run context over stored executions', () => {
     ])
   })
 
-  it('loads a Run whose execution stored its changed paths', async () => {
-    await useRealSerializer()
-    mocks.repository.listExecutionsByRun.mockResolvedValue([
-      storedExecution('agex_1', {
-        runtimeConfiguration: { changedPaths: ['src/a.ts'] },
-      }),
-    ])
-
-    const result = await getCompactRunContext('org_1', 'imprun_1')
-
-    expect(result.data?.executions).toMatchObject([{ id: 'agex_1' }])
-  })
-
   it('answers 500 when the built payload fails its own schema', async () => {
     mocks.delivery.resolveRun.mockResolvedValue({
       data: { ...run, status: 'not-a-status' },

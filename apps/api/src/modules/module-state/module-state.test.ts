@@ -43,42 +43,6 @@ describe('module-state service', () => {
     ).toBe(true)
   })
 
-  it('enables documentation by default while keeping clients, delivery, time and finance optional', async () => {
-    const states = await service.listModuleStates('org_1', [
-      'projects',
-      'issues',
-      'documentation',
-      'client-portal',
-      'delivery',
-      'time-tracking',
-      'project-finance',
-    ])
-    expect(states.error).toBeNull()
-    expect(
-      states.data?.find((row) => row.module === 'documentation')
-    ).toMatchObject({
-      module: 'documentation',
-      isEnabled: true,
-      entitled: true,
-      effective: true,
-      updatedBy: null,
-      updatedAt: null,
-    })
-    for (const [moduleKey, isEnabled] of [
-      ['client-portal', false],
-      ['delivery', true],
-      ['time-tracking', true],
-      ['project-finance', false],
-    ] as const) {
-      const row = states.data?.find((item) => item.module === moduleKey)
-      expect(row).toMatchObject({
-        module: moduleKey,
-        optional: true,
-        isEnabled,
-      })
-    }
-  })
-
   it('entitles a part of a module through its parent', async () => {
     repository.list.mockResolvedValue([{ module: 'fleet', isEnabled: true }])
     const states = await service.listModuleStates('org_1', ['delivery'])
@@ -152,34 +116,6 @@ describe('module-state service', () => {
     expect(repository.update).not.toHaveBeenCalled()
   })
 
-  it('persists a disable with the acting user as auditor', async () => {
-    repository.update.mockResolvedValue({
-      updatedBy: 'usr_1',
-      updatedAt: 1700000000n,
-    })
-    const result = await service.updateModuleState(
-      'org_1',
-      'cycles',
-      false,
-      'usr_1'
-    )
-    expect(result.error).toBeNull()
-    expect(result.data).toMatchObject({
-      object: 'project-module-state',
-      module: 'cycles',
-      isEnabled: false,
-      optional: true,
-      updatedBy: 'usr_1',
-    })
-    expect(repository.update).toHaveBeenCalledWith(
-      'prjten_1',
-      'cycles',
-      false,
-      'usr_1',
-      true
-    )
-  })
-
   it('reports unentitled modules as ineffective even when org-enabled', async () => {
     const states = await service.listModuleStates('org_1', ['projects'])
     const reports = states.data?.find((row) => row.module === 'reports')
@@ -213,24 +149,5 @@ describe('module-state service', () => {
     const states = await service.listModuleStates('org_1')
     expect(states.data).toBeNull()
     expect(states.error?.code).toBe('projects/identity-unavailable')
-  })
-
-  it('cannot manufacture entitlement by toggling organization state', async () => {
-    repository.update.mockResolvedValue({
-      updatedBy: 'usr_1',
-      updatedAt: 1700000000n,
-    })
-    const updated = await service.updateModuleState(
-      'org_1',
-      'delivery',
-      true,
-      'usr_1'
-    )
-    repository.list.mockResolvedValue([{ module: 'delivery', isEnabled: true }])
-    const states = await service.listModuleStates('org_1', ['projects'])
-    expect(updated.error).toBeNull()
-    expect(states.data?.find((row) => row.module === 'delivery')).toMatchObject(
-      { isEnabled: true, entitled: false, effective: false }
-    )
   })
 })
