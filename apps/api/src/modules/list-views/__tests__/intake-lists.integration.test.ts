@@ -400,7 +400,7 @@ describe.skipIf(process.env.PROJECTS_PROJECT_DB_TESTS !== '1')(
       const notes = await rows('projects.notifications', {}, 'member')
       expect(notes.ids).toEqual(['ntf_new', 'ntf_read'])
       const counts = await get('member', 'notifications/counts', {
-        views: 'unread',
+        views: 'system:unread',
       })
       expect(counts.body.data.data).toEqual([
         { view: 'system:unread', count: 1 },
