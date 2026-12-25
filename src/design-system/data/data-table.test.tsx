@@ -297,6 +297,16 @@ describe('DataTable as a list on a view', () => {
     expect(onWidthsChange).toHaveBeenLastCalledWith({})
   })
 
+  it('leaves a pinned header sticky when it can also move', () => {
+    render(
+      <DataTable columns={sized} data={people} columnControls={controls} />
+    )
+    const header = (name: RegExp) => screen.getByRole('columnheader', { name })
+    // `relative` would override the pinned cell's sticky position.
+    expect(header(/Name/)).not.toHaveClass('relative')
+    expect(header(/Email/)).toHaveClass('relative')
+  })
+
   it('moves a column by drag, but never across the pinned edge', () => {
     const onOrderChange = vi.fn()
     const table = (pinned: string[]) => (

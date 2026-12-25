@@ -200,7 +200,7 @@ export function createListViewsResource(runtime: Runtime) {
         })
       )
     },
-    /** Counts for a list's standard views, or per group value. */
+    /** Counts for a list's views, or per group value. */
     counts(
       organizationId: string,
       resource: ListViewResourceKey,

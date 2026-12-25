@@ -105,11 +105,13 @@ export const nameColumn = (
   label: string,
   fieldId?: string,
   width = 280
-) =>
-  column(id, label, width, {
+) => ({
+  ...column(id, label, width, {
     hideable: false,
     ...(fieldId ? { field: fieldId } : {}),
-  })
+  }),
+  grow: true,
+})
 
 /** A column people can turn on. */
 export const extraColumn = (...args: Parameters<typeof column>) => ({

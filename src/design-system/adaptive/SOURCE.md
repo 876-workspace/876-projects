@@ -74,6 +74,16 @@ Differences:
 - Relation fields load their names from `/api/list-views/options`, one page at a time.
 - `view-heading.tsx` holds the preference host a menu outside a resource view uses.
 
+Repairs after the lists were first run in a browser, which a sync must keep:
+
+- `components/ui/views/filter-panel-model.ts`: a row the panel added does not run until someone changes it.
+- `design-system/views/filter-panel.tsx`: opens on an empty row, not "created in the last 30 days", and lists a standard view's own conditions.
+- `components/ui/views/use-resource-view.ts`: a link that cannot be read keeps the view it names.
+- `design-system/views/resource-view-parts.tsx`: such a link says "This filter is not valid", not that the view needs repair.
+- `design-system/data/view-heading.tsx`: the title stays on one line.
+- `theme/adaptive.css`: on a phone the timer shares the top bar's row.
+- `adaptive/states/list-states.tsx`, `adaptive/resource-list/{list-state-view.tsx,types.ts}`: an empty default view that leaves records out says "No active …" and offers all of them.
+
 ## Table
 
 From the interface standard plan's Phase 5. Projects has one record table (D07): Console's look with the controls of `@876/ui`'s `DataTable`, so these files are Projects' own and are not copied over by a sync.
