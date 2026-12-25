@@ -43,11 +43,11 @@ import { Button } from '@/design-system/primitives/button'
 import { Input } from '@/design-system/forms/input'
 import { NativeSelect } from '@/design-system/forms/native-select'
 import {
-  ActiveFilterChips,
+  AppliedFilters,
   FilterField,
-  ListFilterMenu,
-  type ActiveFilterChip,
-} from '@/components/patterns/list-filter-menu'
+  FilterMenu,
+  type AppliedFilter,
+} from '@/design-system/overlays/filter-menu'
 import {
   bucketTimestampsByPeriod,
   buildCountRankedMetric,
@@ -408,14 +408,13 @@ export function DeployedReportView({
     URL.revokeObjectURL(url)
   }
 
-  const shippedChips: ActiveFilterChip[] = []
+  const shippedChips: AppliedFilter[] = []
   if (fromDate && fromDate !== defaultFromDate) {
     shippedChips.push({
       id: 'from',
       field: 'From',
       value: fromDate,
       onRemove: () => setFromDate(defaultFromDate),
-      removeLabel: 'Remove from date filter',
     })
   }
   if (toDate && toDate !== defaultToDate) {
@@ -424,7 +423,6 @@ export function DeployedReportView({
       field: 'To',
       value: toDate,
       onRemove: () => setToDate(defaultToDate),
-      removeLabel: 'Remove to date filter',
     })
   }
   if (editionFilter !== 'all') {
@@ -433,7 +431,6 @@ export function DeployedReportView({
       field: 'Edition',
       value: editionFilter,
       onRemove: () => setEditionFilter('all'),
-      removeLabel: 'Remove edition filter',
     })
   }
   const clearShippedFilters = () => {
@@ -470,8 +467,7 @@ export function DeployedReportView({
   const shippedControls =
     tab === 'shipped' ? (
       <>
-        <ListFilterMenu
-          label="Filter"
+        <FilterMenu
           activeCount={shippedChips.length}
           onClear={shippedChips.length > 0 ? clearShippedFilters : undefined}
         >
@@ -504,7 +500,7 @@ export function DeployedReportView({
               <option value="none">none</option>
             </NativeSelect>
           </FilterField>
-        </ListFilterMenu>
+        </FilterMenu>
         <Button
           type="button"
           variant="outline"
@@ -518,8 +514,8 @@ export function DeployedReportView({
 
   const activeChipRow =
     tab === 'shipped' && shippedChips.length > 0 ? (
-      <ActiveFilterChips
-        chips={shippedChips}
+      <AppliedFilters
+        filters={shippedChips}
         onClearAll={clearShippedFilters}
       />
     ) : undefined

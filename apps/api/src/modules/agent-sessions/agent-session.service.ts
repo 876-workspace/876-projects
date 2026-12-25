@@ -134,10 +134,16 @@ async function recordStage(
   )
 }
 
-/** Server-written phase checkpoints; a failure never fails the caller. */
+/**
+ * After sessions ended: write their phase checkpoints and close the Runs that
+ * are finished. A failure never fails the caller.
+ */
 async function checkpointEnded(tenantId: string, executionIds: string[]) {
-  if (tenantId && executionIds.length)
-    await recordEndCheckpointSafely(tenantId, executionIds)
+  if (!tenantId || !executionIds.length) return
+  await recordEndCheckpointSafely(tenantId, executionIds)
+  const { closeRunsOfEndedSessionsSafely } =
+    await import('../delivery/delivery.run-auto-close.js')
+  await closeRunsOfEndedSessionsSafely(tenantId, executionIds)
 }
 
 async function execute<T>(

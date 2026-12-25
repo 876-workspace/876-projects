@@ -21,6 +21,7 @@ export * from './usage-summary.js'
 export * from './gateway-usage.js'
 export * from './notices.js'
 export * from './run-milestones.js'
+export * from './run-closure.js'
 export * from './brief-kind.js'
 export * from './brief-diff.js'
 export * from './types/external-work-item.js'
@@ -377,6 +378,14 @@ export {
   calendarSchema,
   myWorkIssueSchema,
   myWorkSchema,
+  myWorkAgentStateSchema,
+  myWorkSectionStateSchema,
+  myWorkSectionKeySchema,
+  MY_WORK_AGENT_STATES,
+  MY_WORK_SECTION_STATES,
+  MY_WORK_SECTION_KEYS,
+  NOTIFICATION_REASONS,
+  NOTIFICATION_STATES,
   commentSchema,
   commentListSchema,
   workItemTypeSchema,
@@ -602,6 +611,16 @@ export type {
   MyWorkAgentIssueSection,
   MyWorkStatusCategory,
   MyWork,
+  MyWorkAgentState,
+  MyWorkAgendaItem,
+  MyWorkCompletedIssue,
+  MyWorkDelegatedIssue,
+  MyWorkDueIssue,
+  MyWorkSectionKey,
+  MyWorkSectionState,
+  MyWorkTodayStatusCategory,
+  NotificationReason,
+  NotificationState,
   GetGanttQuery,
   CreateBaselineInput,
   RecurrenceInput,

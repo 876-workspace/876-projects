@@ -7,6 +7,7 @@ export const ACTIVITY_KINDS = [
   'goal-event',
   'timesheet-event',
   'automation-run',
+  'comment',
 ] as const
 
 export type ActivityKind = (typeof ACTIVITY_KINDS)[number]

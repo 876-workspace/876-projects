@@ -1,6 +1,5 @@
 import type {
   GoalDetail,
-  GoalEvent,
   GoalPlanning,
   GoalSummary,
 } from '@876/projects/contracts'
@@ -76,18 +75,6 @@ const summary: GoalSummary = {
   progressPercent: 25,
 }
 
-const events: GoalEvent[] = [
-  {
-    object: 'projects.goal-event',
-    id: 'event-1',
-    goalId: 'goal-1',
-    actorUserId: 'user-1',
-    type: 'status-changed',
-    fromValue: 'open',
-    toValue: 'completed',
-    createdAt: 1728604800,
-  },
-]
 const planning: GoalPlanning = {
   object: 'projects.goal-planning',
   goalId: 'goal-1',
@@ -107,7 +94,6 @@ describe('GoalDetailView', () => {
         projectKey="ACME"
         summary={summary}
         planning={planning}
-        events={events}
         fields={[]}
         fieldValues={[]}
         ownerLabels={{}}
@@ -133,7 +119,6 @@ describe('GoalDetailView', () => {
         projectKey="ACME"
         summary={summary}
         planning={planning}
-        events={[]}
         fields={[]}
         fieldValues={[]}
         ownerLabels={{}}

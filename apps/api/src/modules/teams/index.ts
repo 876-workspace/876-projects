@@ -1,4 +1,7 @@
-export { createTeamsRouter } from './teams.routes.js'
+export {
+  createTeamsRouter,
+  createWorkspaceUsersRouter,
+} from './teams.routes.js'
 export { createProjectTeamsRouter } from './project-teams.routes.js'
 export {
   canReadTeamIssue,

@@ -1,6 +1,6 @@
 import { notFound } from 'next/navigation'
 import { CycleDetailClient } from '@/features/projects/components/cycle-detail-client'
-import type { FilterQueryInput } from '@/components/patterns/filter-href'
+import type { SearchParamsInput } from '@/lib/search-params'
 import { loadRecordIssues } from '@/features/projects/issues/issue-list-data'
 import { projects } from '@/lib/clients/projects'
 import { Callout } from '@/design-system/data/callout'
@@ -14,7 +14,7 @@ export async function CycleDetailData({
   orgId: string
   cycleId: string
   canEdit: boolean
-  searchParams: FilterQueryInput
+  searchParams: SearchParamsInput
 }) {
   const cycleResult = await projects.cycles.retrieve(
     orgId,

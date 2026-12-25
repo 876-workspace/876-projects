@@ -17,6 +17,11 @@ import { SubscribeButton } from '@/features/collaboration/components/subscribe-b
 import { IssueAcceptanceCriteriaData } from '@/features/projects/components/issue-acceptance-criteria-data'
 import { IssueAgentActions } from '@/features/projects/components/issue-agent-actions'
 import { IssueDevelopmentLinksData } from '@/features/projects/components/issue-development-links-data'
+import { ActivityHistory } from '@/features/activity/activity-history'
+import type { ActivityParams } from '@/features/activity/activity-params'
+import { fromIssueEvent } from '@/features/activity/activity-sources'
+import { RecentActivity } from '@/features/activity/recent-activity'
+import { toActivityEntries } from '@/features/activity/to-activity-entry'
 import { IssueCommentsLoader } from '@/features/projects/components/issue-comments-loader'
 import { IssueLinksData } from '@/features/projects/components/issue-links-data'
 import { IssuePlannedSchedulePanel } from '@/features/projects/components/issue-planned-schedule-panel'
@@ -25,7 +30,6 @@ import { RemindersData } from '@/features/projects/components/reminders-data'
 import { IssueRemindMeData } from '@/features/projects/components/issue-remind-me-data'
 import { IssueTracesToData } from '@/features/projects/traces/issue-traces-to-data'
 import {
-  activityAgentLabels,
   issueEventExecutionId,
 } from '@/features/projects/activity-agent'
 import { loadActivityAgentMap } from '@/features/projects/load-activity-agents'
@@ -35,7 +39,6 @@ import { projects } from '@/lib/clients/projects'
 import { listViewActor } from '@/lib/views/view-api'
 import { getIssueVisibility } from '@/lib/visibility'
 
-import { IssueActivityTimeline } from './issue-activity.js'
 import { IssueFavoriteAction } from '@/features/projects/components/issue-favorites-data'
 import { IssueHandoffData } from './issue-handoff-data.js'
 import { IssueHeader } from './issue-header.js'
@@ -70,7 +73,7 @@ export async function IssueDetailData({
   canViewDocs = false,
   issueRef,
   section,
-  activityCursor,
+  activity = { kind: 'all' },
   collection,
 }: {
   orgId: string
@@ -83,7 +86,7 @@ export async function IssueDetailData({
   canViewDocs?: boolean
   issueRef: string
   section: IssuePageSection
-  activityCursor?: string
+  activity?: ActivityParams
   /** The list the Issue was opened from. */
   collection: IssueCollection | null
 }) {
@@ -120,9 +123,13 @@ export async function IssueDetailData({
   const commentsPromise = projects.comments.list(orgId, issue.id, {
     limit: 100,
   })
-  const timelineEventsPromise =
+  // The overview shows the newest changes; comments have their own thread.
+  const recentEventsPromise =
     section === 'overview'
-      ? projects.issues.events.list(orgId, issue.identifier, { limit: 100 })
+      ? projects.issues.events.list(orgId, issue.identifier, {
+          kind: 'changes',
+          limit: 5,
+        })
       : Promise.resolve(null)
   const parentPromise = issue.parentIssueId
     ? projects.issues.retrieve(orgId, issue.parentIssueId)
@@ -143,7 +150,7 @@ export async function IssueDetailData({
     statesResult,
     visible,
     commentsResult,
-    timelineEventsResult,
+    recentEventsResult,
     releasesResult,
     typesResult,
   ] = await Promise.all([
@@ -154,7 +161,7 @@ export async function IssueDetailData({
     statesPromise,
     visibilityPromise,
     commentsPromise,
-    timelineEventsPromise,
+    recentEventsPromise,
     releasesPromise,
     typesPromise,
   ])
@@ -162,11 +169,10 @@ export async function IssueDetailData({
     ? issue.creatorActorId
     : null
   const agentActors = await loadActivityAgentMap(orgId, [
-    ...(timelineEventsResult?.data?.data ?? []).map(issueEventExecutionId),
+    ...(recentEventsResult?.data?.data ?? []).map(issueEventExecutionId),
     creatorExecutionId,
   ])
   const creatorAgentLabel = creatorExecutionId ? agentActors[creatorExecutionId]?.label : null
-  const agentLabels = activityAgentLabels(agentActors)
   const enrichmentError =
     fieldsResult.error ??
     membersResult.error ??
@@ -375,6 +381,16 @@ export async function IssueDetailData({
                   </div>
                 </Suspense>
               ) : null}
+              <RecentActivity
+                href={`/issues/${encodeURIComponent(issue.identifier)}/activity`}
+                entries={toActivityEntries(
+                  (recentEventsResult?.data?.data ?? []).map((event) =>
+                    fromIssueEvent(event, issue.identifier)
+                  ),
+                  { people: membersResult.labels, agents: agentActors }
+                )}
+                error={recentEventsResult?.error?.message}
+              />
               <div className="mt-6">
                 <IssueCommentsLoader
                   orgId={orgId}
@@ -387,20 +403,8 @@ export async function IssueDetailData({
                       ? undefined
                       : (commentsResult.data?.data ?? [])
                   }
-                  events={timelineEventsResult?.data?.data ?? []}
-                  agentLabels={agentLabels}
-                  agentActors={agentActors}
                 />
               </div>
-              {timelineEventsResult?.error ? (
-                <Callout
-                  tone="negative"
-                  role="alert"
-                  label="Some activity could not be loaded"
-                >
-                  {timelineEventsResult.error.message}
-                </Callout>
-              ) : null}
               {canViewDocs && issue.projectId ? (
                 <Suspense
                   fallback={
@@ -471,7 +475,7 @@ export async function IssueDetailData({
               <IssueActivityData
                 orgId={orgId}
                 issueRef={issue.identifier}
-                cursor={activityCursor}
+                params={activity}
               />
             </Suspense>
           ) : null}
@@ -628,62 +632,41 @@ function IssueDeliverySections({
 async function IssueActivityData({
   orgId,
   issueRef,
-  cursor,
+  params,
 }: {
   orgId: string
   issueRef: string
-  cursor?: string
+  params: ActivityParams
 }) {
   const [events, members] = await Promise.all([
     projects.issues.events.list(orgId, issueRef, {
-      limit: 50,
-      startingAfter: cursor,
+      kind: params.kind,
+      actor: params.actor,
+      limit: 30,
+      startingAfter: params.cursor,
     }),
     loadMemberLabels(orgId),
   ])
-  if (events.error)
-    return (
-      <Callout
-        tone="negative"
-        role="alert"
-        label="Activity could not be loaded"
-      >
-        {events.error.message}
-      </Callout>
-    )
-
   const eventList = events.data?.data ?? []
-  const agentActors = await loadActivityAgentMap(
+  const agents = await loadActivityAgentMap(
     orgId,
     eventList.map(issueEventExecutionId)
   )
-  const agentLabels = activityAgentLabels(agentActors)
 
   return (
-    <div className="space-y-4">
-      <IssueActivityTimeline
-        events={eventList}
-        userLabels={members.labels}
-        agentLabels={agentLabels}
-        agentActors={agentActors}
-      />
-      {events.data?.has_more ? (
-        <Link
-          className="text-info text-sm hover:underline"
-          href={`/issues/${encodeURIComponent(issueRef)}/activity?cursor=${encodeURIComponent(events.data.data.at(-1)!.id)}`}
-        >
-          More activity
-        </Link>
-      ) : null}
-      {cursor ? (
-        <Link
-          className="text-info text-sm hover:underline"
-          href={`/issues/${encodeURIComponent(issueRef)}/activity`}
-        >
-          First activity page
-        </Link>
-      ) : null}
-    </div>
+    <ActivityHistory
+      href={`/issues/${encodeURIComponent(issueRef)}/activity`}
+      params={params}
+      entries={toActivityEntries(
+        eventList.map((event) => fromIssueEvent(event, issueRef)),
+        { people: members.labels, agents }
+      )}
+      nextCursor={
+        events.data?.has_more ? (eventList.at(-1)?.id ?? null) : null
+      }
+      people={members.memberOptions}
+      error={events.error?.message}
+    />
   )
 }
 

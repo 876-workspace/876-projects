@@ -6,13 +6,11 @@ import {
   requireAppPermission,
   requireProjectsContext,
 } from '@/lib/auth/require-projects-context'
-
-import { UsersListData } from './_components/users-list-data.js'
-import { UsersListSkeleton } from './_components/users-list-skeleton.js'
-import { UsersShell } from './_components/users-shell.js'
-import { USER_STATUS_OPTIONS } from './_lib/user-status.js'
-import { resolveListView } from '@/lib/personalization/list-view'
 import { Callout } from '@/design-system/data/callout'
+import { Skeleton } from '@/design-system/data/skeleton'
+
+import { UsersRailData } from './_components/users-rail-data.js'
+import { UsersShell } from './_components/users-shell.js'
 
 export default async function UsersLayout({
   children,
@@ -21,43 +19,26 @@ export default async function UsersLayout({
 }) {
   await requireAppPermission('members.view')
   const context = await requireProjectsContext()
-  const [result, statusView] = await Promise.all([
-    resolveCrmAccessViewer(context.orgId),
-    resolveListView('users.status', undefined, USER_STATUS_OPTIONS, 'active'),
-  ])
+  const result = await resolveCrmAccessViewer(context.orgId)
 
   // An outage is not a denial. Saying "not found" for either would tell the
   // operator something untrue and give them nothing to act on.
   if (result.status === 'unavailable')
     return (
-      <UsersShell
-        list={null}
-        preferredStatus={statusView.value}
-        statusPreference={statusView.preference}
-      >
-        <Callout
-          tone="negative"
-          role="alert"
-          label="Access could not be verified"
-        >{`Member access is temporarily unavailable (${result.code}). Try again shortly.`}</Callout>
-      </UsersShell>
+      <Callout
+        tone="negative"
+        role="alert"
+        label="Access could not be verified"
+      >{`Member access is temporarily unavailable (${result.code}). Try again shortly.`}</Callout>
     )
 
   if (!result.viewer.canReadMembers) redirect('/no-access')
 
   return (
     <UsersShell
-      preferredStatus={statusView.value}
-      statusPreference={statusView.preference}
-      list={
-        <Suspense fallback={<UsersListSkeleton />}>
-          <UsersListData
-            orgId={context.orgId}
-            userId={context.userId}
-            canInviteMembers={Boolean(result.viewer.canInviteMembers)}
-            canManageMembers={Boolean(result.viewer.canManageMembers)}
-            viewerMembershipId={result.viewer.membershipId}
-          />
+      rail={
+        <Suspense fallback={<Skeleton className="h-64" />}>
+          <UsersRailData orgId={context.orgId} />
         </Suspense>
       }
     >

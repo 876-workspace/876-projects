@@ -119,6 +119,9 @@ export const LIST_VIEW_PATHS = {
   'projects.triage': 'triage',
   'projects.captures': 'captures',
   'projects.notifications': 'notifications',
+  'projects.users': 'workspace-users',
+  'projects.webhook-deliveries': 'webhook-deliveries',
+  'projects.automation-runs': 'automation-runs',
 } as const
 /** A list with its own page, or the records of one custom module. */
 export type ListViewResourceKey =
@@ -145,6 +148,10 @@ export interface ResourceViewListParams {
 export interface ListScope {
   project?: string
   team?: string
+  /** The webhook endpoint whose deliveries a list shows. */
+  endpoint?: string
+  /** The automation rule whose runs a list shows. */
+  rule?: string
 }
 
 /** The record an Issue list belongs to. */

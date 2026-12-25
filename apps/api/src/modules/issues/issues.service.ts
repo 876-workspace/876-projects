@@ -1,3 +1,9 @@
+import type { ActivityFilter } from '@876/projects/activity-kinds'
+import {
+  NO_NAME_ACCESS,
+  withRecordNames,
+  type NameAccess,
+} from '../../platform/activity-names.js'
 import { createHash } from 'node:crypto'
 import type { ListViewer } from '../list-views/index.js'
 import { namedIssueOrder } from './issue-view-fields.js'
@@ -2640,10 +2646,14 @@ async function updateWithoutOutbound(
     }
   }
 
-  // Closing never ends a session (PROJ-107), so the answer names what runs on.
-  const running =
+  // Closing never ends a session (PROJ-107), so the answer names what runs on
+  // and which Runs had nothing left to do.
+  const closing =
     !transaction && statusChanged && isClosedCategory(targetStatus?.category)
-      ? await runningSessionsSafely(tenant.id, updatedRow.id)
+      ? {
+          ...(await runningSessionsSafely(tenant.id, updatedRow.id)),
+          ...(await closeRunsSafely(organizationId, [updatedRow.id])),
+        }
       : {}
 
   const enrichment = await repository.getBatchEnrichment([updatedRow.id])
@@ -2666,7 +2676,7 @@ async function updateWithoutOutbound(
         ...structure,
       }),
       ...writing.fields,
-      ...running,
+      ...closing,
       ...(dependencyScheduleWarning
         ? { scheduleWarning: 'dependency-date-conflict' as const }
         : {}),
@@ -2702,6 +2712,25 @@ async function runningSessionsSafely(
     getLogger('delivery-workflow').warn(
       { issueId, err: error },
       'issues.running_sessions_lookup_failed'
+    )
+    return {}
+  }
+}
+
+/** Never fails the Issue change: the close logs what it could not do. */
+async function closeRunsSafely(
+  organizationId: string,
+  issueIds: readonly string[]
+): Promise<Pick<SerializedIssue, 'closedRuns'>> {
+  try {
+    const { closeRunsForIssuesSafely } =
+      await import('../delivery/delivery.run-auto-close.js')
+    const closedRuns = await closeRunsForIssuesSafely(organizationId, issueIds)
+    return closedRuns.length ? { closedRuns } : {}
+  } catch (error) {
+    getLogger('delivery-workflow').warn(
+      { issueIds, err: error },
+      'issues.run_auto_close_failed'
     )
     return {}
   }
@@ -2918,6 +2947,8 @@ export async function bulkUpdate(
         ? {
             ...result.data,
             ...(await runningSessionsSafely(resolved.tenant.id, issueId)),
+            // After every row committed, so a shared Run sees them all closed.
+            ...(await closeRunsSafely(organizationId, [result.data.id])),
           }
         : result.data
     )
@@ -3668,7 +3699,13 @@ export function restoreIssue(
 export async function listIssueActivity(
   organizationId: string,
   issueRef: string,
-  query: { limit?: number; starting_after?: string } = {}
+  query: {
+    limit?: number
+    starting_after?: string
+    kind?: ActivityFilter
+    actor?: string
+  } = {},
+  names: NameAccess = NO_NAME_ACCESS
 ): Promise<ServiceResult<{ items: SerializedIssueEvent[]; hasMore: boolean }>> {
   const resolved = await resolveTenant(organizationId)
   if (resolved.error) return { data: null, error: resolved.error }
@@ -3676,13 +3713,44 @@ export async function listIssueActivity(
   if (!issue || issue.deletedAt !== null)
     return { data: null, error: getError('projects/issue-not-found') }
   const limit = Math.min(Math.max(query.limit ?? 50, 1), 100)
-  const rows = await repository.listEvents(resolved.tenant.id, issue.id, {
-    ...query,
-    limit,
+  // Either filter asks for history: newest first, with comments and names.
+  // Without them the list stays the oldest-first event log integrations read.
+  const history = Boolean(query.kind ?? query.actor)
+  const rows = history
+    ? await repository.listHistory(resolved.tenant.id, issue.id, {
+        kind: query.kind ?? 'all',
+        actor: query.actor,
+        limit,
+        startingAfter: query.starting_after,
+      })
+    : await repository.listEvents(resolved.tenant.id, issue.id, {
+        starting_after: query.starting_after,
+        limit,
+      })
+  const items = rows.slice(0, limit).map((row) => {
+    const event = serializeIssueEvent(row)
+    // An agent's event keeps the person it worked for, so history can say who
+    // launched it. The event log itself never presents them as the actor.
+    return history && row.actorType === 'agent' && row.actorUserId
+      ? {
+          ...event,
+          metadata: {
+            ...event.metadata,
+            launchedByUserId: row.actorUserId,
+          },
+        }
+      : event
   })
   return {
     data: {
-      items: rows.slice(0, limit).map(serializeIssueEvent),
+      items: history
+        ? await withRecordNames(
+            resolved.tenant.id,
+            items,
+            { from: 'fromValue', to: 'toValue' },
+            names
+          )
+        : items,
       hasMore: rows.length > limit,
     },
     error: null,

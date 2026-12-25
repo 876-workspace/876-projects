@@ -1,8 +1,14 @@
 import { render, screen } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import { CapacityTable } from './capacity-table.js'
 import type { CapacityRow } from '@/types/reporting'
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/settings',
+  useSearchParams: () => new URLSearchParams(),
+}))
 
 function row(overrides: Partial<CapacityRow> = {}): CapacityRow {
   return {

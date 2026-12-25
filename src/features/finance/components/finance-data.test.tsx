@@ -12,6 +12,12 @@ const mocks = vi.hoisted(() => ({
   listBudgets: vi.fn(),
 }))
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn() }),
+  usePathname: () => '/settings',
+  useSearchParams: () => new URLSearchParams(),
+}))
+
 vi.mock('@/lib/auth/require-projects-context', () => ({
   requireProjectsContext: mocks.requireContext,
 }))

@@ -10,6 +10,12 @@
   },
   "sideEffects": false,
   "exports": {
+    "./activity-kinds": {
+      "projects-source": "./src/activity-kinds.ts",
+      "types": "./dist/activity-kinds.d.ts",
+      "import": "./dist/activity-kinds.js",
+      "default": "./dist/activity-kinds.js"
+    },
     "./customers": {
       "projects-source": "./src/customers.ts",
       "types": "./dist/customers.d.ts",

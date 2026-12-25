@@ -181,10 +181,13 @@ export const listManageable = teamEndpoint(async (req, res) => {
   }
   return sendProjectsList(res, rows.map(serializeTeam), req.baseUrl)
 })
-export const peopleProjection = teamEndpoint(async (req, res) => {
+/**
+ * Each person's Projects access, Teams and project collaborations, limited to
+ * what the caller may see. It needs `resolvePeopleContext`, and a caller who
+ * holds `members.view`.
+ */
+export async function projectsPeople(req: Request, res: Response) {
   const { principal, people } = teamContext(res)
-  if (!principal.permissions.includes('members.view'))
-    return sendProjectsError(res, 'projects/forbidden')
   const readableTeams =
     principal.permissions.includes('members.view') &&
     teamContext(res).flags.has('projects_teams_schema')
@@ -323,6 +326,13 @@ export const peopleProjection = teamEndpoint(async (req, res) => {
     teams: teamsByMembership.get(person.membershipId) ?? [],
     projects: projectsByMembership.get(person.membershipId) ?? [],
   }))
+  return data
+}
+export const peopleProjection = teamEndpoint(async (req, res) => {
+  const { principal } = teamContext(res)
+  if (!principal.permissions.includes('members.view'))
+    return sendProjectsError(res, 'projects/forbidden')
+  const data = await projectsPeople(req, res)
   return res.json({
     data: {
       object: 'list',

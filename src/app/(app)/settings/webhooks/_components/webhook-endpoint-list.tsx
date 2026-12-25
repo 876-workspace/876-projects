@@ -1,58 +1,134 @@
-import type { WebhookEndpoint } from '@/features/platform/types'
+'use client'
 
+import type { WebhookEndpoint } from '@/features/platform/types'
+import { CompleteList } from '@/features/lists/complete-list'
+import { RecordName } from '@/features/lists/list-cells'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import type { ListLoadError } from '@/design-system/adaptive/resource-list/types'
+import { completeColumns } from '@/design-system/data/complete-table'
+import { PageTitle } from '@/design-system/layout/page'
 import { Badge } from '@/design-system/primitives/badge'
 
-/** Projects-owned webhook endpoint list. */
+const endpointHref = ({ id }: WebhookEndpoint) =>
+  `/settings/webhooks/${encodeURIComponent(id)}`
+
+const eventsOf = ({ eventTypes }: WebhookEndpoint) =>
+  eventTypes.length === 1 ? '1 event' : `${eventTypes.length} events`
+
+const enabledOf = ({ enabled }: WebhookEndpoint) =>
+  enabled ? 'Enabled' : 'Disabled'
+
+const signedOf = ({ hasSecret }: WebhookEndpoint) =>
+  hasSecret ? 'Signed' : 'Unsigned'
+
+const Enabled = ({ endpoint }: { endpoint: WebhookEndpoint }) => (
+  <Badge variant="dot" tone={endpoint.enabled ? 'positive' : 'neutral'}>
+    {enabledOf(endpoint)}
+  </Badge>
+)
+
+/** An endpoint this many failures in a row is failing. */
+const FAILING = 5
+
+const COLUMNS = completeColumns<WebhookEndpoint>([
+  {
+    id: 'url',
+    label: 'Endpoint',
+    value: (row) => row.url,
+    cell: (row) => <RecordName name={row.url} href={endpointHref(row)} />,
+  },
+  {
+    id: 'status',
+    label: 'Status',
+    value: enabledOf,
+    cell: (row) => <Enabled endpoint={row} />,
+  },
+  {
+    id: 'events',
+    label: 'Events',
+    value: (row) => row.eventTypes.length,
+    cell: eventsOf,
+  },
+  { id: 'signed', label: 'Signed', value: signedOf, cell: signedOf },
+  {
+    id: 'failures',
+    label: 'Consecutive failures',
+    align: 'right',
+    value: (row) => row.consecutiveFailures,
+    cell: (row) => (
+      <span
+        className={
+          row.consecutiveFailures >= FAILING
+            ? 'text-bad font-semibold'
+            : 'text-fg-muted'
+        }
+        data-slot={
+          row.consecutiveFailures >= FAILING
+            ? 'endpoint-failing'
+            : 'endpoint-failures'
+        }
+      >
+        {row.consecutiveFailures}
+      </span>
+    ),
+  },
+])
+
+const PHONE_ROW = {
+  label: (row: WebhookEndpoint) => `Open ${row.url}`,
+  primary: (row: WebhookEndpoint) => row.url,
+  secondary: (row: WebhookEndpoint) => [
+    eventsOf(row),
+    signedOf(row),
+    row.consecutiveFailures > 0
+      ? `${row.consecutiveFailures} consecutive failures`
+      : null,
+  ],
+  meta: (row: WebhookEndpoint) => <Enabled endpoint={row} />,
+}
+
+const HEADER = {
+  title: <PageTitle>Webhooks</PageTitle>,
+  actions: [
+    newAction('settings.webhooks', '/settings/webhooks/new', 'New endpoint'),
+  ],
+}
+
+const COPY = {
+  section: 'Webhook endpoints',
+  noun: 'endpoints',
+  empty: {
+    title: 'No webhook endpoints yet',
+    description: 'Signed https endpoints receive project events.',
+  },
+  noResults: { title: 'No endpoints match' },
+  error: { title: 'Webhook endpoints could not be loaded' },
+}
+
+const SEARCH = {
+  placeholder: 'Search endpoints…',
+  text: (row: WebhookEndpoint) => `${row.url} ${row.eventTypes.join(' ')}`,
+}
+
+/** The endpoints that receive project events. */
 export function ProjectsWebhookEndpointList({
   endpoints,
+  error,
 }: {
   endpoints: readonly WebhookEndpoint[]
+  error?: ListLoadError | null
 }) {
-  if (endpoints.length === 0) {
-    return (
-      <p className="text-fg-muted text-small py-12 text-center">
-        No webhook endpoints yet
-      </p>
-    )
-  }
-
   return (
-    <ul data-slot="webhook-endpoint-list" className="flex flex-col">
-      {endpoints.map((endpoint) => (
-        <li key={endpoint.id} className="border-line border-b py-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-fg text-caption min-w-0 flex-1 font-mono break-all">
-              {endpoint.url}
-            </span>
-            <Badge variant="dot" tone={endpoint.enabled ? 'positive' : 'neutral'}>
-              {endpoint.enabled ? 'Enabled' : 'Disabled'}
-            </Badge>
-          </div>
-          <p className="text-fg-muted text-caption mt-2">
-            {endpoint.eventTypes.length === 1
-              ? '1 event'
-              : `${endpoint.eventTypes.length} events`}
-            {endpoint.hasSecret ? ' · Signed' : ' · Unsigned'}
-          </p>
-          <p className="text-caption mt-1">
-            <span className="text-fg-muted">Consecutive failures </span>
-            <span
-              className={
-                endpoint.consecutiveFailures >= 5
-                  ? 'text-bad font-semibold tabular-nums'
-                  : 'text-fg-muted tabular-nums'
-              }
-              data-slot={
-                endpoint.consecutiveFailures >= 5
-                  ? 'endpoint-failing'
-                  : 'endpoint-failures'
-              }
-            >
-              {endpoint.consecutiveFailures}
-            </span>
-          </p>
-        </li>
-      ))}
-    </ul>
+    <CompleteList
+      resource="projects.webhooks"
+      copy={COPY}
+      rows={endpoints}
+      columns={COLUMNS}
+      phoneRow={PHONE_ROW}
+      href={endpointHref}
+      search={SEARCH}
+      header={HEADER}
+      error={error}
+    />
   )
 }

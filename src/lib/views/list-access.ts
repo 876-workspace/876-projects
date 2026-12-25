@@ -59,6 +59,15 @@ const LIST_ACCESS: Readonly<
   'projects.triage': { module: 'issues', permission: 'issues.view' },
   'projects.captures': { module: 'issues', permission: 'issues.view' },
   'projects.notifications': { module: 'projects', permission: 'projects.view' },
+  'projects.users': { module: 'projects', permission: 'members.view' },
+  'projects.webhook-deliveries': {
+    module: 'integrations',
+    permission: 'projects.view',
+  },
+  'projects.automation-runs': {
+    module: 'automation',
+    permission: 'settings.edit',
+  },
 }
 
 /** The API also checks which roles a module is limited to. */

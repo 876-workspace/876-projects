@@ -34,6 +34,8 @@ import {
 } from '../../http/result.js'
 import * as contextService from './delivery.context-service.js'
 import { findPlanProjectId } from '../plans/index.js'
+import * as autoCloseService from './delivery.run-auto-close.js'
+import { admitRunCompletion, callerSessionIds } from './delivery.run-closer.js'
 import * as eventService from './delivery.event-service.js'
 import * as issueProjectionService from './delivery.issue-projection-service.js'
 import * as executionService from './delivery.execution-service.js'
@@ -139,6 +141,7 @@ import {
   refreshDelegationTokenBodySchema,
   updateRunBodySchema,
   updateDevelopmentPolicyBodySchema,
+  closeFinishedRunsBodySchema,
   completeRunBodySchema,
   humanRunFinalizationSchema,
   operatorActorBodySchema,
@@ -156,6 +159,8 @@ import * as tenants from '../tenants/index.js'
 import {
   canReadSharedScope,
   getRequestProjectAccessScope,
+  isEffectiveAdmin,
+  isPlainService,
   resolveProjectActor,
 } from '../software/project-access.js'
 
@@ -410,13 +415,58 @@ export async function completeRun(req: Request, res: Response) {
     req.body === undefined || req.body === null
       ? {}
       : completeRunBodySchema.parse(req.body)
+  const humanUserId = getSessionUserId(res)
+  if (!humanUserId) {
+    const admission = await admitRunCompletion({
+      organizationId: params.organizationId,
+      runId: params.runId,
+      finalizingExecutionId: body.finalizingExecutionId,
+      callerIds: callerSessionIds(req, res),
+      requestUserId:
+        res.locals.projectsAuth?.userId ?? getActorUserId(req, res),
+    })
+    if (admission.error)
+      return sendProjectsResult(res, { data: null, error: admission.error })
+    if (admission.closedByExecutionId) {
+      // The caller is not on the Run, so there is no root of it to finalize.
+      const { finalizingExecutionId: _caller, ...closing } = body
+      return sendProjectsResult(
+        res,
+        await service.completeRun(
+          params.organizationId,
+          params.runId,
+          closing,
+          null,
+          false,
+          undefined,
+          true,
+          admission.closedByExecutionId
+        )
+      )
+    }
+  }
   return sendProjectsResult(
     res,
     await service.completeRun(
       params.organizationId,
       params.runId,
       body,
-      getSessionUserId(res)
+      humanUserId
+    )
+  )
+}
+
+/** Only an organization admin or a service credential may close Runs in bulk. */
+export async function closeFinishedRuns(req: Request, res: Response) {
+  const params = organizationParamsSchema.parse(req.params)
+  const actor = await resolveProjectActor(req, res)
+  if (!isPlainService(actor) && !isEffectiveAdmin(actor))
+    return sendProjectsError(res, 'projects/forbidden')
+  return sendProjectsResult(
+    res,
+    await autoCloseService.closeFinishedRuns(
+      params.organizationId,
+      closeFinishedRunsBodySchema.parse(req.body ?? {})
     )
   )
 }
@@ -501,6 +551,8 @@ export async function getRunActivity(req: Request, res: Response) {
     await eventService.listRunActivity(params.organizationId, params.runId, {
       limit: query.limit,
       ...(query.starting_after ? { startingAfter: query.starting_after } : {}),
+      ...(query.kind ? { kind: query.kind } : {}),
+      ...(query.actor ? { actor: query.actor } : {}),
     }),
     `/v1/organizations/${params.organizationId}/delivery/runs/${params.runId}/activity`
   )

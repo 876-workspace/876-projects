@@ -1,5 +1,8 @@
 'use client'
 
+import { fromOverviewEvent } from '@/features/activity/activity-sources'
+import { RecentActivity } from '@/features/activity/recent-activity'
+import { toActivityEntries } from '@/features/activity/to-activity-entry'
 import { defaultLayout, type LayoutTile } from '@876/projects/contracts'
 import type {
   Label,
@@ -27,7 +30,6 @@ import { projectStatusTone } from '@/features/projects/status-tones'
 import { ProjectMark } from '@/features/projects/project-mark'
 import { formatProjectStatus } from '@/features/projects/status-badges'
 
-import { ActivityList } from './activity-list.js'
 import { HealthBadge } from './health-badge.js'
 import {
   HeadlineGrid,
@@ -390,12 +392,13 @@ export function ProjectOverview(props: ProjectOverviewProps) {
     ],
     'project-activity': [
       'Activity',
-      <ActivityList
+      <RecentActivity
         key="activity"
-        events={props.recentActivity}
-        memberLabels={memberLabels}
-        agentActors={props.agentActors}
-        now={now}
+        href={`/projects/${encodeURIComponent(project.id)}/activity`}
+        entries={toActivityEntries(
+          props.recentActivity.map(fromOverviewEvent),
+          { people: memberLabels, agents: props.agentActors }
+        )}
       />,
     ],
   }

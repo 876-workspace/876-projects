@@ -35,6 +35,9 @@ const mockPrisma = vi.hoisted(() => ({
   plan: {
     findMany: vi.fn(),
   },
+  comment: {
+    findMany: vi.fn().mockResolvedValue([]),
+  },
   activityEvent: {
     findMany: vi.fn(),
   },

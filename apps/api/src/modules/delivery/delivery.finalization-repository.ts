@@ -165,6 +165,7 @@ export function withRunCompletionWrite<T>(
       timestamp: bigint,
       patch?: Partial<CompleteRunInput> & {
         requestedFinalizerId?: string | null
+        closedByExecutionId?: string | null
         humanUserId?: string | null
         unresolvedWorkSnapshot?: Prisma.InputJsonValue
         verificationSnapshot?: RunFinalizationSnapshot['verification']
@@ -299,12 +300,15 @@ export function withRunCompletionWrite<T>(
           timestamp,
           patch?: Partial<CompleteRunInput> & {
             requestedFinalizerId?: string | null
+            closedByExecutionId?: string | null
             humanUserId?: string | null
             unresolvedWorkSnapshot?: Prisma.InputJsonValue
             verificationSnapshot?: RunFinalizationSnapshot['verification']
             finalization?: RunRow['finalization']
           }
         ) => {
+          const actorExecutionId =
+            patch?.requestedFinalizerId ?? patch?.closedByExecutionId ?? null
           if (patch?.cancelChildren) {
             const canceledChildren = await tx.execution.updateManyAndReturn({
               where: {
@@ -556,7 +560,9 @@ export function withRunCompletionWrite<T>(
             entityId: runId,
             actor: patch?.humanUserId
               ? { type: 'user', id: patch.humanUserId }
-              : { type: 'system', id: null },
+              : patch?.closedByExecutionId
+                ? { type: 'agent', id: patch.closedByExecutionId }
+                : { type: 'system', id: null },
             createdAt: timestamp,
             type: 'status_changed',
             from: run.status,
@@ -575,11 +581,11 @@ export function withRunCompletionWrite<T>(
               eventType: 'delivery.finalized',
               actorType: patch?.humanUserId
                 ? 'user'
-                : patch?.requestedFinalizerId
+                : actorExecutionId
                   ? 'execution'
                   : 'system',
               actorUserId: patch?.humanUserId ?? null,
-              actorExecutionId: patch?.requestedFinalizerId ?? null,
+              actorExecutionId,
               occurredAt: timestamp,
               metadata: JSON.parse(
                 JSON.stringify(
@@ -590,12 +596,12 @@ export function withRunCompletionWrite<T>(
                     result: completed.result,
                     finalizerType: patch?.humanUserId
                       ? 'human'
-                      : patch?.requestedFinalizerId
+                      : actorExecutionId
                         ? 'execution'
                         : 'system',
                     finalizedBy:
                       patch?.humanUserId ??
-                      patch?.requestedFinalizerId ??
+                      actorExecutionId ??
                       'system:reconciler',
                     run: serializeRun({
                       ...completed,
@@ -642,11 +648,11 @@ export function withRunCompletionWrite<T>(
                 subjectId,
                 actorType: patch?.humanUserId
                   ? 'user'
-                  : patch?.requestedFinalizerId
+                  : actorExecutionId
                     ? 'execution'
                     : 'system',
                 actorUserId: patch?.humanUserId ?? null,
-                actorExecutionId: patch?.requestedFinalizerId ?? null,
+                actorExecutionId,
                 occurredAt: timestamp,
                 createdAt: timestamp,
                 metadata: { result: completed.result },

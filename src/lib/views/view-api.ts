@@ -57,6 +57,7 @@ export async function listViewActor(
 const TEAM_LISTS: readonly ListViewResourceKey[] = [
   'projects.teams',
   'projects.triage',
+  'projects.users',
 ]
 
 /** `listViewActor` for reading one list's rows, counts and fields. */
@@ -195,9 +196,9 @@ const readScope = <Key extends string>(
 export const readIssueScope = (search: URLSearchParams): IssueListScope =>
   readScope(search, ['project', 'team', 'goalId', 'cycleId', 'label'])
 
-/** The project or team another list is kept inside. */
+/** The record another list is kept inside, such as a project or a rule. */
 export const readListScope = (search: URLSearchParams): ListScope =>
-  readScope(search, ['project', 'team'])
+  readScope(search, ['project', 'team', 'endpoint', 'rule'])
 
 /** `readViewParams` for the counts of a list's views or groups. */
 export function readViewCountsParams(

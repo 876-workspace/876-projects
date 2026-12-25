@@ -1,112 +1,177 @@
+'use client'
+
+import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import type { ClientAppError } from '@876/projects/shared/core/client/index'
+
 import { formatDay } from '@/features/finance/format-money'
 import type { IntegrationClient } from '@/features/platform/types'
-
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from '@/design-system/data/card'
+import { CompleteList } from '@/features/lists/complete-list'
+import { RecordName } from '@/features/lists/list-cells'
+import { ListRowMenu, phoneRowActions } from '@/features/lists/list-row-menu'
+import type { ListRowAction } from '@/features/lists/list-types'
+import { newAction } from '@/design-system/adaptive/actions/projects-common-actions'
+import type { ListLoadError } from '@/design-system/adaptive/resource-list/types'
+import { Callout } from '@/design-system/data/callout'
+import { completeColumns } from '@/design-system/data/complete-table'
+import { PageTitle } from '@/design-system/layout/page'
 import { Badge } from '@/design-system/primitives/badge'
-import { Button } from '@/design-system/primitives/button'
+import { buttonVariants } from '@/design-system/primitives/button'
+import { integrationClientsClient } from '@/lib/client'
+import Link from 'next/link'
 
-function trimBase(base: string): string {
-  return base.replace(/\/+$/, '')
+const statusOf = ({ revokedAt }: IntegrationClient) =>
+  revokedAt === null ? 'Active' : 'Revoked'
+
+const Status = ({ client }: { client: IntegrationClient }) => (
+  <Badge variant="dot" tone={client.revokedAt === null ? 'positive' : 'neutral'}>
+    {statusOf(client)}
+  </Badge>
+)
+
+const scopesOf = ({ scopes }: IntegrationClient) =>
+  scopes.length === 0 ? 'No scopes' : scopes.join(' ')
+
+const lastUsedOf = ({ lastUsedAt }: IntegrationClient) =>
+  lastUsedAt === null ? '—' : formatDay(lastUsedAt)
+
+const COPY = {
+  section: 'Integration clients',
+  noun: 'clients',
+  empty: {
+    title: 'No integration clients yet',
+    description:
+      'Clients call the Projects API with scoped credentials. A secret is shown once, when its client is created.',
+  },
+  noResults: { title: 'No clients match' },
+  error: { title: 'Integration clients could not be loaded' },
 }
 
-/** Projects-owned integration client list. */
+const SEARCH = {
+  placeholder: 'Search clients…',
+  text: (row: IntegrationClient) => `${row.name} ${row.scopes.join(' ')}`,
+}
+
+const HEADER = {
+  title: <PageTitle>Integrations</PageTitle>,
+  actions: [
+    newAction('settings.integrations', '/settings/integrations/new', 'New client'),
+  ],
+}
+
+/** The clients that call the API, and revoking them. */
 export function ProjectsIntegrationClientList({
   clients,
-  revokeActionBase,
-  canEdit = false,
+  error: loadError,
 }: {
   clients: readonly IntegrationClient[]
-  revokeActionBase: string
-  canEdit?: boolean
+  error?: ListLoadError | null
 }) {
-  if (clients.length === 0) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>Clients</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <p className="text-fg-muted text-small py-12 text-center">
-            No integration clients yet
-          </p>
-        </CardContent>
-      </Card>
-    )
-  }
+  const router = useRouter()
+  const [pendingId, setPendingId] = useState<string | null>(null)
+  const [error, setError] = useState<ClientAppError | null>(null)
+
+  const { columns, phoneRow } = useMemo(() => {
+    async function revoke(clientId: string) {
+      setPendingId(clientId)
+      setError(null)
+      const result = await integrationClientsClient.revoke(clientId)
+      setPendingId(null)
+      if (result.error || !result.data) {
+        setError({
+          code: result.error?.code ?? 'projects/integration-revoke-failed',
+          message: result.error?.message ?? 'The client could not be revoked.',
+        })
+        return
+      }
+      router.refresh()
+    }
+    const actionsOf = (row: IntegrationClient): ListRowAction[] =>
+      row.revokedAt === null
+        ? [
+            {
+              label: 'Revoke',
+              destructive: true,
+              disabled: pendingId === row.id,
+              onSelect: () => void revoke(row.id),
+            },
+          ]
+        : []
+    return {
+      columns: completeColumns<IntegrationClient>([
+        {
+          id: 'name',
+          label: 'Client',
+          value: (row) => row.name,
+          cell: (row) => <RecordName name={row.name} />,
+        },
+        {
+          id: 'status',
+          label: 'Status',
+          value: statusOf,
+          cell: (row) => <Status client={row} />,
+        },
+        {
+          id: 'scopes',
+          label: 'Scopes',
+          cellClassName: 'font-mono whitespace-normal',
+          cell: scopesOf,
+        },
+        {
+          id: 'lastUsed',
+          label: 'Last used',
+          value: (row) => row.lastUsedAt,
+          cell: lastUsedOf,
+        },
+        {
+          id: 'created',
+          label: 'Created',
+          value: (row) => row.createdAt,
+          cell: (row) => formatDay(row.createdAt),
+        },
+        {
+          id: 'actions',
+          label: 'Actions',
+          align: 'right',
+          cell: (row) => <ListRowMenu actions={actionsOf(row)} />,
+        },
+      ]),
+      phoneRow: {
+        primary: (row: IntegrationClient) => row.name,
+        secondary: (row: IntegrationClient) => [
+          scopesOf(row),
+          `Created ${formatDay(row.createdAt)}`,
+        ],
+        meta: (row: IntegrationClient) => <Status client={row} />,
+        actions: (row: IntegrationClient) => phoneRowActions(actionsOf(row)),
+      },
+    }
+  }, [pendingId, router])
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Clients</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <ul data-slot="integration-client-list" className="flex flex-col">
-          {clients.map((client) => {
-            const revoked = client.revokedAt !== null
-            return (
-              <li key={client.id} className="border-line border-b py-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-fg text-small font-medium">
-                    {client.name}
-                  </span>
-                  <Badge variant="dot" tone={revoked ? 'neutral' : 'positive'}>
-                    {revoked ? 'Revoked' : 'Active'}
-                  </Badge>
-                </div>
-                <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
-                  {client.scopes.length === 0 ? (
-                    <span className="text-fg-muted text-caption">No scopes</span>
-                  ) : (
-                    client.scopes.map((scope) => (
-                      <span
-                        key={scope}
-                        className="text-fg-muted text-caption font-mono"
-                      >
-                        {scope}
-                      </span>
-                    ))
-                  )}
-                </div>
-                <p className="text-fg-muted text-caption mt-2">
-                  Last used{' '}
-                  {client.lastUsedAt === null ? (
-                    <span>—</span>
-                  ) : (
-                    <span>{formatDay(client.lastUsedAt)}</span>
-                  )}
-                </p>
-                <p className="text-fg-muted text-caption mt-1">
-                  Created {formatDay(client.createdAt)}
-                </p>
-                {revoked ? (
-                  <p className="text-fg-muted text-caption mt-1">
-                    Revoked {formatDay(client.revokedAt ?? 0)}
-                  </p>
-                ) : canEdit ? (
-                  <form
-                    action={`${trimBase(revokeActionBase)}/${encodeURIComponent(client.id)}`}
-                    method="post"
-                    className="mt-3"
-                  >
-                    <Button type="submit" variant="secondary" size="sm">
-                      Revoke
-                    </Button>
-                  </form>
-                ) : null}
-              </li>
-            )
-          })}
-        </ul>
-      </CardContent>
-      <CardFooter className="text-fg-muted text-caption border-t">
-        {`${clients.length} clients in this view`}
-      </CardFooter>
-    </Card>
+    <CompleteList
+      resource="projects.integration-clients"
+      copy={COPY}
+      rows={clients}
+      columns={columns}
+      phoneRow={phoneRow}
+      search={SEARCH}
+      header={HEADER}
+      error={loadError}
+    >
+      <div>
+        <Link
+          href="/settings/integrations/github"
+          className={buttonVariants({ variant: 'outline', size: 'sm' })}
+        >
+          GitHub App
+        </Link>
+      </div>
+      {error ? (
+        <Callout tone="negative" role="alert" label="Client not revoked">
+          {error.message}
+        </Callout>
+      ) : null}
+    </CompleteList>
   )
 }

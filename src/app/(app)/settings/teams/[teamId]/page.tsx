@@ -232,7 +232,6 @@ export default async function TeamMembersPage({
           ) : (
             <ProjectsTemplateList
               templates={projectTemplates.data?.data ?? []}
-              hrefBase="/settings/templates"
             />
           )}
         </section>
