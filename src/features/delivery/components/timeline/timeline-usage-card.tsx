@@ -1,6 +1,7 @@
 'use client'
 
 import { SrTable } from '@/components/ui/dashboard/charts/sr-table'
+import { tokenParts, totalTokens } from '@876/projects/contracts'
 import { resolveModelLogoKey } from '@876/projects/shared/ai-branding/identity'
 import { AiBrandIcon } from '@/ai/branding/react/ai-brand-icon'
 import { ModelName } from '@/ai/catalog/model-name'
@@ -23,6 +24,7 @@ import { cn } from '@/lib/utils'
 import {
   costBasisLabel,
   formatCacheHitRate,
+  formatCacheSavings,
   formatCompactNumber,
   formatUsd,
   statusBadgeTone,
@@ -60,58 +62,56 @@ export function TimelineUsageCard({
     ? null
     : formatUsd(usage.costUsd, usage.currency)
   const formattedCacheHitRate = formatCacheHitRate(usage.cacheHitRate)
-  const formattedCacheSavings =
-    usage.cacheSavings !== null
-      ? formatUsd(usage.cacheSavings, usage.currency)
-      : null
+  const cacheSavings = formatCacheSavings(usage.cacheSavings, usage.currency)
+  const parts = tokenParts(usage)
 
   const segments: BarSegment[] = [
-    ...(usage.plainInputTokens > 0
+    ...(parts.uncachedInput > 0
       ? [
           {
             key: 'input',
             label: 'Input',
-            tokens: usage.plainInputTokens,
+            tokens: parts.uncachedInput,
             tone: 'blue' as const,
           },
         ]
       : []),
-    ...(usage.cachedInputTokens > 0
+    ...(parts.cachedInput > 0
       ? [
           {
             key: 'cached',
             label: 'Cached',
-            tokens: usage.cachedInputTokens,
+            tokens: parts.cachedInput,
             tone: 'violet' as const,
           },
         ]
       : []),
-    ...(usage.cacheWriteTokens > 0
+    ...(parts.cacheWrite > 0
       ? [
           {
             key: 'cache-write',
             label: 'Cache write',
-            tokens: usage.cacheWriteTokens,
+            tokens: parts.cacheWrite,
             tone: 'teal' as const,
           },
         ]
       : []),
-    ...(usage.outputTokens > 0
+    ...(parts.visibleOutput > 0
       ? [
           {
             key: 'output',
             label: 'Output',
-            tokens: usage.outputTokens,
+            tokens: parts.visibleOutput,
             tone: 'green' as const,
           },
         ]
       : []),
-    ...(usage.reasoningTokens > 0
+    ...(parts.reasoning > 0
       ? [
           {
             key: 'reasoning',
             label: 'Reasoning',
-            tokens: usage.reasoningTokens,
+            tokens: parts.reasoning,
             tone: 'amber' as const,
           },
         ]
@@ -249,7 +249,7 @@ export function TimelineUsageCard({
             </dl>
 
             {formattedCacheHitRate !== null ||
-            formattedCacheSavings !== null ? (
+            cacheSavings !== null ? (
               <p className="text-caption text-fg-muted tabular-nums">
                 {formattedCacheHitRate !== null ? (
                   <>
@@ -260,14 +260,14 @@ export function TimelineUsageCard({
                   </>
                 ) : null}
                 {formattedCacheHitRate !== null &&
-                formattedCacheSavings !== null
+                cacheSavings !== null
                   ? ' · '
                   : null}
-                {formattedCacheSavings !== null ? (
+                {cacheSavings !== null ? (
                   <>
-                    Cache savings:{' '}
+                    {cacheSavings.isCost ? 'Cache cost' : 'Cache savings'}:{' '}
                     <span className="text-fg font-medium">
-                      {formattedCacheSavings}
+                      {cacheSavings.amount}
                     </span>
                   </>
                 ) : null}
@@ -354,7 +354,7 @@ export function TimelineUsageCard({
                 </p>
                 <ul className="divide-divider flex flex-col divide-y text-xs tabular-nums">
                   {usage.modelGroups.map((group) => {
-                    const groupTotal = group.inputTokens + group.outputTokens
+                    const groupTotal = totalTokens(group)
                     const groupCost =
                       group.costBasis === 'unknown' || group.cost === null
                         ? null

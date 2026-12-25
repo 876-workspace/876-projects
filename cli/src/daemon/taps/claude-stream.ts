@@ -5,6 +5,7 @@ import type { TapAttributes } from '@876/projects/runtime/tap'
 
 import { deriveToolActivity } from '../../integration/hook-activity.js'
 import type { HookEvent } from '../../integration/hook-normalize.js'
+import { claudeTokenAttributes } from './claude-usage.js'
 import type {
   ParsedLine,
   ParsedTapEvent,
@@ -315,18 +316,13 @@ export function createClaudeStreamParser(
     const usage = asRecord(message.usage)
     if (messageId && usage && !countedMessages.has(messageId)) {
       countedMessages.add(messageId)
-      const tokensIn = asNumber(usage.input_tokens)
-      const tokensOut = asNumber(usage.output_tokens)
-      const tokensCached = asNumber(usage.cache_read_input_tokens)
       taps.push(
         makeTap(
           'model.completed',
           at,
           {
             ...(model ? { model } : {}),
-            ...(tokensIn !== undefined ? { tokensIn } : {}),
-            ...(tokensOut !== undefined ? { tokensOut } : {}),
-            ...(tokensCached !== undefined ? { tokensCached } : {}),
+            ...claudeTokenAttributes(usage),
           },
           { nativeAgentId: parentAgentId, turnId }
         )

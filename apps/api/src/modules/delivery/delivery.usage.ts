@@ -25,13 +25,14 @@ import type {
   RecordLimitSnapshotsInput,
   RecordLimitSnapshotsResult,
   RecordUsageResult,
+  TokenCounts as Tokens,
   UsageAccountLimits,
   UsageObservationInput,
   UsageSummaryGroup,
   UsageSummaryGroupBy,
   UsageSummaryQuery,
 } from '@876/projects'
-import { usageObservationInputSchema } from '@876/projects'
+import { totalTokens, usageObservationInputSchema } from '@876/projects'
 import { USAGE_FRESH_SECONDS } from '@876/projects/usage-ledger'
 
 const ROLLUP_QUALITIES = ['reported', 'estimated']
@@ -44,14 +45,6 @@ type Observation = Awaited<
 type PricingRow = Awaited<
   ReturnType<typeof prisma.aiModelRoutePricing.findMany>
 >[number]
-
-type Tokens = {
-  inputTokens: number
-  cachedInputTokens: number
-  cacheWriteTokens: number
-  outputTokens: number
-  reasoningTokens: number
-}
 
 function emptyTokens(): Tokens {
   return {
@@ -257,13 +250,18 @@ export function observationCost(
     .div(MILLION)
 }
 
+/** What cache reads saved, less what cache writes cost above plain input. Can be negative. */
 export function observationCacheSavings(
-  row: Pick<Observation, 'inputTokens' | 'cachedInputTokens'>,
+  row: Pick<
+    Observation,
+    'inputTokens' | 'cachedInputTokens' | 'cacheWriteTokens'
+  >,
   price: ObservationCostPrice
 ): Prisma.Decimal {
-  const { inputRate, cachedRate } = resolveEffectiveRates(row, price)
+  const { inputRate, cachedRate, writeRate } = resolveEffectiveRates(row, price)
   return new Prisma.Decimal(row.cachedInputTokens)
     .mul(inputRate.sub(cachedRate))
+    .sub(new Prisma.Decimal(row.cacheWriteTokens).mul(writeRate.sub(inputRate)))
     .div(MILLION)
 }
 
@@ -1037,14 +1035,8 @@ export async function usageByRun(tenantId: string, runIds: string[]) {
   })
   return new Map(
     [...groups].map(([runId, group]) => {
-      const { tokens } = group
-      const total =
-        tokens.inputTokens +
-        tokens.cachedInputTokens +
-        tokens.cacheWriteTokens +
-        tokens.outputTokens +
-        tokens.reasoningTokens
-      return [runId, { tokens: total || null, cost: pricedCost(group) }]
+      const tokens = totalTokens(group.tokens) || null
+      return [runId, { tokens, cost: pricedCost(group) }]
     })
   )
 }

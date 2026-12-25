@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 import type { AiDeliveryUsageRow } from '@876/projects'
+import { totalTokens } from '@876/projects/contracts'
 
 import type {
   AiDeliveryBreakdown,
@@ -23,7 +24,6 @@ import {
   resolveInitialBreakdown,
   splitModelEffort,
   switchBreakdownState,
-  totalRowTokens,
   type AiDeliveryDrillState,
   type DrillBreadcrumbNames,
 } from '../ai-delivery-drilldown.js'
@@ -39,6 +39,7 @@ import { ModelName } from '@/ai/catalog/model-name'
 import {
   costBasisLabel,
   formatCacheHitRate,
+  formatCacheSavings,
   formatUsd,
   summarizeUsageTotals,
 } from '@/features/delivery/components/timeline/timeline-model'
@@ -296,9 +297,13 @@ export async function AiDeliveryHeadlineData({
     costHintParts.push(`excludes ${summary.unpricedObservations} unpriced`)
   }
   const cacheHitLabel = formatCacheHitRate(summary.cacheHitRate) ?? '—'
+  const cacheSavings = formatCacheSavings(
+    summary.cacheSavings,
+    summary.costCurrency
+  )
   const cacheSavingsHint =
-    summary.cacheSavings !== null && summary.cacheSavings > 0
-      ? `Saved ${formatUsd(summary.cacheSavings, summary.costCurrency)}`
+    cacheSavings && summary.cacheSavings !== 0
+      ? `${cacheSavings.isCost ? 'Cost' : 'Saved'} ${cacheSavings.amount}`
       : undefined
 
   const items: DashboardKpiItem[] = [
@@ -1018,7 +1023,7 @@ function UsageTable({
               period && nextDrill ? buildAiDeliveryHref(period, nextDrill) : null
 
             const cost = formatUsageRowCost(row)
-            const tokens = totalRowTokens(row)
+            const tokens = totalTokens(row)
             const duration = formatUsageDuration(row.averageDurationMs)
 
             let attribution: ReactNode

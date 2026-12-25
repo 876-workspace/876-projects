@@ -215,15 +215,6 @@ export function buildDrillBreadcrumbs(
   }))
 }
 
-export function totalRowTokens(
-  row: Pick<
-    AiDeliveryUsageRow,
-    'inputTokens' | 'outputTokens' | 'reasoningTokens'
-  >
-): number {
-  return row.inputTokens + row.outputTokens + row.reasoningTokens
-}
-
 export type FormattedRowCost = {
   primary: string
   basisLabel: string

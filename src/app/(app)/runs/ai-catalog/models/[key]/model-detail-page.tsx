@@ -29,6 +29,7 @@ import {
 import {
   costBasisLabel,
   formatCacheHitRate,
+  formatCacheSavings,
   formatUsd,
 } from '@/features/delivery/components/timeline/timeline-model'
 import {
@@ -570,10 +571,12 @@ export async function ModelDetailData({
   const formattedCacheHit = modelCostGroup
     ? formatCacheHitRate(modelCostGroup.cacheHitRate)
     : null
-  const formattedCacheSavings =
-    modelCostGroup && modelCostGroup.cacheSavings !== null
-      ? formatUsd(modelCostGroup.cacheSavings, modelCostGroup.currency ?? 'USD')
-      : null
+  const cacheSavings = modelCostGroup
+    ? formatCacheSavings(
+        modelCostGroup.cacheSavings,
+        modelCostGroup.currency ?? 'USD'
+      )
+    : null
 
   const modelsDevUrl = model.upstreamModelId
     ? `https://models.dev/?q=${encodeURIComponent(model.upstreamModelId)}`
@@ -839,8 +842,8 @@ export async function ModelDetailData({
                     <dt className="text-fg-muted text-caption">Cache</dt>
                     <dd className="text-fg text-small mt-1 font-medium">
                       {formattedCacheHit ?? '—'}
-                      {formattedCacheSavings
-                        ? ` · ${formattedCacheSavings} saved`
+                      {cacheSavings
+                        ? ` · ${cacheSavings.amount} ${cacheSavings.isCost ? 'cost' : 'saved'}`
                         : ''}
                     </dd>
                   </div>
