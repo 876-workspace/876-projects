@@ -633,6 +633,11 @@ export async function retryIssueLifecycle(
     await cascadeGoalStatusForIssueSafely(tenant.data.id, run.issueId, {
       organizationId,
     })
+    const { settleHandoffsSafely } = await import('../work-handoffs/index.js')
+    await settleHandoffsSafely({
+      tenantId: tenant.data.id,
+      issueIds: [run.issueId],
+    })
   }
   return result ?? { data: null, error: getError('projects/run-not-found') }
 }

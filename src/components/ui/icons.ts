@@ -38,6 +38,7 @@ import {
   ClipboardDocumentIcon,
   ClipboardDocumentListIcon,
   CodeBracketIcon,
+  CloudIcon,
   CommandLineIcon,
   ComputerDesktopIcon,
   Cog6ToothIcon,
@@ -340,6 +341,7 @@ export const StarOutline = StarOutlineIcon
 export const Sun = SunIcon
 export const SunMoon = SunIcon
 export const Terminal = CommandLineIcon
+export const Cloud = CloudIcon
 export const Trash = TrashIcon
 export const TrendingDown = ArrowTrendingDownIcon
 export const TrendingUp = ArrowTrendingUpIcon

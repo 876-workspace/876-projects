@@ -2646,6 +2646,9 @@ async function updateWithoutOutbound(
     }
   }
 
+  if (!transaction && statusChanged && isClosedCategory(targetStatus?.category))
+    await settleHandoffs(tenant.id, [updatedRow.id])
+
   // Closing never ends a session (PROJ-107), so the answer names what runs on.
   const running =
     !transaction && statusChanged && isClosedCategory(targetStatus?.category)
@@ -2711,6 +2714,15 @@ async function runningSessionsSafely(
     )
     return {}
   }
+}
+
+/** Handoffs to cloud agents follow their Issues; call it after the commit. */
+async function settleHandoffs(
+  tenantId: string | undefined,
+  issueIds: string[]
+): Promise<void> {
+  const { settleHandoffsSafely } = await import('../work-handoffs/index.js')
+  await settleHandoffsSafely({ tenantId, issueIds })
 }
 
 async function cascadeGoalsSafely(
@@ -2911,14 +2923,18 @@ export async function bulkUpdate(
   }
 
   await cascadeGoalsSafely(resolved.tenant.id, organizationId, affectedGoalIds)
+  const statusSet = body.issueIds.filter((issueId) =>
+    (body.operationsByIssue?.[issueId] ?? body.operations).some(
+      (operation) => operation.type === 'set-status'
+    )
+  )
+  if (statusSet.length) await settleHandoffs(resolved.tenant.id, statusSet)
 
   const data: SerializedIssue[] = []
   for (const issueId of body.issueIds) {
     const result = await retrieve(organizationId, issueId)
     if (result.error) return { data: null, error: result.error }
-    const moved = (body.operationsByIssue?.[issueId] ?? body.operations).some(
-      (operation) => operation.type === 'set-status'
-    )
+    const moved = statusSet.includes(issueId)
     data.push(
       moved && isClosedCategory(result.data.state?.category)
         ? {
@@ -3335,6 +3351,9 @@ export async function advanceForDeliverySafely(
       results.push({ moved: false, reason: 'error' })
     }
   }
+  // An Issue already Done is looked at again, which repairs a missed handoff.
+  if (target === 'done' && issueRefs.length)
+    await settleHandoffs(undefined, [...new Set(issueRefs)])
   return results
 }
 

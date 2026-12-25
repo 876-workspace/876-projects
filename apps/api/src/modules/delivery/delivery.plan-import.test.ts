@@ -22,10 +22,13 @@ const mocks = vi.hoisted(() => ({
   plansLinksUpdate: vi.fn(),
   planPhasesCreatePhase: vi.fn(),
   planPhasesListPhases: vi.fn(),
+  planPhasesUpdatePhase: vi.fn(),
+  planPhasesAddPhaseIssues: vi.fn(),
   deliveryCreateRun: vi.fn(),
   deliveryUpdateRun: vi.fn(),
   planServiceListSteps: vi.fn(),
   planServiceCreateStep: vi.fn(),
+  planServiceUpdateStep: vi.fn(),
   planServiceCreateBrief: vi.fn(),
   planServiceCreatePhaseBrief: vi.fn(),
   planServiceUpdateBrief: vi.fn(),
@@ -131,6 +134,8 @@ vi.mock('../preferences/index.js', () => ({
 vi.mock('../plans/plan-phases.service.js', () => ({
   createPhase: mocks.planPhasesCreatePhase,
   listPhases: mocks.planPhasesListPhases,
+  updatePhase: mocks.planPhasesUpdatePhase,
+  addPhaseIssues: mocks.planPhasesAddPhaseIssues,
 }))
 
 vi.mock('./delivery.service.js', () => ({
@@ -141,6 +146,7 @@ vi.mock('./delivery.service.js', () => ({
 vi.mock('./delivery.plan-service.js', () => ({
   listSteps: mocks.planServiceListSteps,
   createStep: mocks.planServiceCreateStep,
+  updateStep: mocks.planServiceUpdateStep,
   createBrief: mocks.planServiceCreateBrief,
   createPhaseBrief: mocks.planServiceCreatePhaseBrief,
   updateBrief: mocks.planServiceUpdateBrief,
@@ -3374,5 +3380,135 @@ describe('delivery.plan-import', () => {
       undefined,
       'plan:active-header-plan'
     )
+  })
+
+  describe('the phase table', () => {
+    const table = (rows: string) =>
+      `# Plan\n\n## Phases\n\n| Phase | Issue | Brief | Who |\n| --- | --- | --- | --- |\n${rows}\n`
+    const files = [
+      {
+        path: 'plan.md',
+        content: table(
+          '| Phase 1 | CRM-1 to CRM-2, CRM-9, OTHER-1 | `briefs/01-editor.md` | Claude Duet |'
+        ),
+      },
+      {
+        path: 'briefs/01-editor.md',
+        content: '# Conversation editor\n\nBuild the editor.',
+      },
+    ]
+    const PROBLEMS = [
+      { path: 'plan.md', message: 'Issue CRM-9: projects/issue-not-found' },
+      {
+        path: 'plan.md',
+        message: 'Issue OTHER-1: The Issue belongs to another Project.',
+      },
+    ]
+
+    function mockIssues() {
+      mocks.issuesRetrieve.mockImplementation(async (_org, key: string) => {
+        if (key === 'CRM-9') return failure('projects/issue-not-found')
+        return ok({
+          id: `iss_${key}`,
+          projectId: key === 'OTHER-1' ? 'prj_other' : projectId,
+        })
+      })
+    }
+    function run(dryRun = false) {
+      return importPlanningFolder(orgId, projectId, {
+        folder: 'test-folder',
+        files,
+        dryRun,
+      })
+    }
+
+    it('links a new phase to its Issues and names it after the Brief', async () => {
+      mockFresh()
+      mockIssues()
+
+      const result = await run()
+
+      expect(result.error).toBeNull()
+      expect(mocks.planPhasesCreatePhase).toHaveBeenCalledWith(
+        orgId,
+        projectId,
+        'plan_1',
+        {
+          number: 1,
+          title: 'Conversation editor',
+          issueIds: ['iss_CRM-1', 'iss_CRM-2'],
+        }
+      )
+      expect(result.data?.problems).toEqual(expect.arrayContaining(PROBLEMS))
+    })
+
+    // A person linked iss_person; CRM-2 is missing and the title is a key.
+    const stored = {
+      id: 'phase_1',
+      number: 1,
+      title: 'CRM-1',
+      issueIds: ['iss_person', 'iss_CRM-1'],
+    }
+
+    it('adds only the missing links on a repeat and replaces a bad title', async () => {
+      mockFresh()
+      mockIssues()
+      mocks.planPhasesListPhases.mockResolvedValue(ok([stored]))
+      mocks.planPhasesUpdatePhase.mockResolvedValue(ok(stored))
+      mocks.planPhasesAddPhaseIssues.mockResolvedValue(ok(stored))
+      mocks.planServiceListSteps.mockResolvedValue(
+        ok([{ id: 'impstp_1', key: 'phase-1', title: 'CRM-1' }])
+      )
+      mocks.planServiceUpdateStep.mockResolvedValue(ok({ id: 'impstp_1' }))
+
+      const result = await run()
+
+      expect(result.error).toBeNull()
+      expect(mocks.planPhasesAddPhaseIssues).toHaveBeenCalledExactlyOnceWith(
+        orgId,
+        projectId,
+        'plan_1',
+        'phase_1',
+        ['iss_CRM-2']
+      )
+      expect(mocks.planPhasesUpdatePhase).toHaveBeenCalledExactlyOnceWith(
+        orgId,
+        projectId,
+        'plan_1',
+        'phase_1',
+        { title: 'Conversation editor' }
+      )
+      expect(mocks.planServiceUpdateStep).toHaveBeenCalledExactlyOnceWith(
+        orgId,
+        'impstp_1',
+        { title: 'Conversation editor' }
+      )
+      expect(result.data?.items).toContainEqual(
+        expect.objectContaining({ kind: 'phase', action: 'updated' })
+      )
+    })
+
+    it('reports the same in a dry run and writes nothing', async () => {
+      mockFresh()
+      mockIssues()
+      mocks.repositoryFindPlanBySourceRef.mockResolvedValue({
+        id: 'plan_1',
+        status: 'active',
+      })
+      mocks.plansRetrieve.mockResolvedValue(
+        ok({ page: { currentRevisionId: 'rev_1' }, links: [] })
+      )
+      mocks.planPhasesListPhases.mockResolvedValue(ok([stored]))
+
+      const result = await run(true)
+
+      expect(result.error).toBeNull()
+      expect(result.data?.problems).toEqual(expect.arrayContaining(PROBLEMS))
+      expect(result.data?.items).toContainEqual(
+        expect.objectContaining({ kind: 'phase', action: 'updated' })
+      )
+      expect(mocks.planPhasesAddPhaseIssues).not.toHaveBeenCalled()
+      expect(mocks.planPhasesUpdatePhase).not.toHaveBeenCalled()
+    })
   })
 })

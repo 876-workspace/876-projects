@@ -1904,6 +1904,7 @@ export function registerProjectTools(
   server.registerTool(
     'execution.record_external',
     {
+      // TODO(guidance): name all four outside agents, not only these two.
       description: 'Record a completed handoff from Codex cloud or Claude Duet on a Run and its Brief or Issue. Attach its GitHub PR URL and report for review. This does not launch an agent, verify the report or accept the Execution.',
       inputSchema: executionRecordExternalSchema,
       outputSchema: executionOutputSchema,

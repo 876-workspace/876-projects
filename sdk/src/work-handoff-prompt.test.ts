@@ -24,6 +24,7 @@ const item = (
   briefKey: `PRJ-B${position}`,
   title,
   issueKey: `PRJ-${900 + position}`,
+  issueKeys: [`PRJ-${900 + position}`],
   status: 'waiting',
   executionId: null,
   message: null,
@@ -31,6 +32,7 @@ const item = (
   startedAt: null,
   finishedAt: null,
   pullRequestUrl: null,
+  awaitingReview: false,
 })
 
 const handoff: WorkHandoff = workHandoffSchema.parse({
