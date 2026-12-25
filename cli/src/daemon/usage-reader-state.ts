@@ -15,6 +15,8 @@ export type ReaderState = {
     cause?: string
     message?: string
   } | null
+  /** A successful read without limits says what the provider reported. */
+  message?: string
   /** When a read last succeeded; kept through later failures. */
   lastSuccessAt: number | null
   /** Watched while signed out; a change makes the account due at once. */

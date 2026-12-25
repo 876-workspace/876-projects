@@ -609,16 +609,7 @@ export function readClaudeUsage(
     confidence?: LimitConfidence
   }
 ): LedgerRow[] {
-  let body = text
-  if (body.trimStart().startsWith('{')) {
-    try {
-      const parsed = JSON.parse(body) as { result?: unknown }
-      if (typeof parsed.result === 'string') body = parsed.result
-    } catch {
-      // plain text output
-    }
-  }
-  const clean = body.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
+  const clean = claudeUsageText(text)
   const bucket = (ctx.buckets ?? createBucketMap()).bucketOf('claude', null)
   const rows: LedgerRow[] = []
   for (const line of clean.split(/\r?\n/)) {
@@ -657,6 +648,33 @@ export function readClaudeUsage(
     })
   }
   return rows
+}
+
+/** Claude Code's JSON result body, ANSI removed. */
+function claudeUsageText(text: string): string {
+  let body = text
+  if (body.trimStart().startsWith('{')) {
+    try {
+      const parsed = JSON.parse(body) as { result?: unknown }
+      if (typeof parsed.result === 'string') body = parsed.result
+    } catch {
+      // plain text output
+    }
+  }
+  return body.replace(/\u001b\[[0-9;]*[a-zA-Z]/g, '')
+}
+
+/**
+ * A successful Claude Code usage answer with no limit lines is still a
+ * report: either the subscription header or the notice that the plan ended.
+ */
+export function isClaudeUsageReport(text: string): boolean {
+  const clean = claudeUsageText(text).replace(/\s+/g, ' ').trim().toLowerCase()
+  return (
+    clean.includes(
+      'you are currently using your subscription to power your claude code usage'
+    ) || /claude code (?:can't|can’t) use your claude subscription/.test(clean)
+  )
 }
 
 export type OpenRouterKeyResponse = {

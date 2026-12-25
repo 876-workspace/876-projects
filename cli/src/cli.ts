@@ -1609,11 +1609,27 @@ async function commandRecipeInner(
             unconfirmedWarning(recipe.executionId, check.waitedMs)
           )
         const result = delegateLaunchResult(recipe, started, options.usage)
+        const warnings = [...notes, ...result.warnings]
+        if (options.wait)
+          return commandWait(
+            env,
+            out,
+            [
+              recipe.executionId,
+              '--timeout',
+              String(options.timeoutMs),
+              ...(options.inactivityRaw !== undefined
+                ? ['--inactivity-timeout', options.inactivityRaw]
+                : []),
+              ...(options.json ? ['--json'] : []),
+            ],
+            { warnings }
+          )
         out.log(
           JSON.stringify(
             {
               ...result,
-              warnings: [...notes, ...result.warnings],
+              warnings,
               ...launchedBy,
             },
             null,

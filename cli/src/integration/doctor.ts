@@ -194,6 +194,7 @@ export async function runDoctor(
   const buildCurrency = await inspectMcpBuildCurrency({
     homeDir: env.homeDir,
     env: processEnv,
+    ...(builds?.repoDir ? { repoDir: builds.repoDir } : {}),
     apiBaseUrl,
     fetchImpl,
   })
