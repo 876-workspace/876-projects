@@ -434,6 +434,13 @@ export async function markDuplicate(
       }
     })
 
+    // Marking a duplicate cancels it, so its Runs may have nothing left to do.
+    if (result.statusChanged) {
+      const { closeRunsForIssuesSafely } =
+        await import('../delivery/delivery.run-auto-close.js')
+      await closeRunsForIssuesSafely(organizationId, [result.updated.id])
+    }
+
     return {
       data: {
         relation: serializeIssueRelation(result.relation),

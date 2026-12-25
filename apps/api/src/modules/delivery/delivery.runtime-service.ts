@@ -711,6 +711,9 @@ export async function updateDelegationRuntime(
   ) {
     const { recordEndCheckpointSafely } = await import('../plans/index.js')
     await recordEndCheckpointSafely(tenant.data.id, [executionId])
+    const { closeRunsOfEndedSessionsSafely } =
+      await import('./delivery.run-auto-close.js')
+    await closeRunsOfEndedSessionsSafely(tenant.data.id, [executionId])
   }
   return { data: { updated: true }, error: null }
 }
